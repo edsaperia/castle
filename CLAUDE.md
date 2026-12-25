@@ -15,7 +15,7 @@ When this file describes the code differently from how it is, follow the code, s
 
 Every open ask of Ed, recorded the turn it is made; an item is removed when he answers.
 
-- (none yet)
+- **1. What kind of game is it?** (asked 2026-12-25 23:40 UTC, in the coordinator's session): the heart of the game in a sentence, offered as castle defence, castle building, exploring a castle, or a Night Factor-style runner set in a castle, or his own idea. Next asks, one at a time once this is answered: how it plays (controls, how a round ends, the score), then the look (3D like Night Factor or 2D, the mood).
 
 ## Glossary
 
