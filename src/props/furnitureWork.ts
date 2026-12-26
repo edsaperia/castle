@@ -66,7 +66,7 @@ function reversed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 export class Joinery extends Work<FurnitureStuff> {
-  readonly flames: THREE.Vector3[] = [];
+  readonly flames: { at: THREE.Vector3; high: number }[] = [];
 
   constructor() { super(furnitureBox); }
 
@@ -158,7 +158,71 @@ export class Joinery extends Work<FurnitureStuff> {
   candle(x: number, y: number, z: number, stick = 0.2): this {
     this.add('gilding', lathe([[0.05, 0], [0.05, 0.012], [0.014, 0.03], [0.012, stick * 0.5], [0.02, stick * 0.6], [0.012, stick * 0.7], [0.034, stick], [0.034, stick + 0.01], [0, stick + 0.01]], x, y, z, 8));
     this.add('wax', rod(0.0125, y + stick, y + stick + 0.13, { x, z }));
-    this.flames.push(new THREE.Vector3(x, y + stick + 0.13, z));
+    this.flames.push({ at: new THREE.Vector3(x, y + stick + 0.13, z), high: 0.05 });
+    return this;
+  }
+
+  /** Tongues of flame on a fire that burns from one side to another, in the middle the highest. */
+  fire(from: number, to: number, y: number, z: number, high: number): this {
+    const count = Math.max(3, Math.round((to - from) / (high * 0.36)));
+    for (let k = 0; k < count; k++) {
+      const share = (k + 0.5) / count;
+      this.flames.push({ at: new THREE.Vector3(from + (to - from) * share, y, z + (k % 2 ? 0.05 : -0.05)), high: high * (0.62 + 0.38 * Math.sin(share * Math.PI) - (k % 2 ? 0.1 : 0)) });
+    }
+    return this;
+  }
+
+  /** A box whose top is narrower and shallower than its foot. Both have their backs at the same place. */
+  tapered(stuff: FurnitureStuff, [wide, deep]: readonly [number, number], [narrow, shallow]: readonly [number, number], from: number, to: number, x = 0, back = 0): this {
+    const shape = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5).toNonIndexed();
+    const position = shape.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      const isTop = position.getY(i) > 0.5;
+      position.setXYZ(i, x + position.getX(i) * (isTop ? narrow : wide), isTop ? to : from, back + position.getZ(i) * (isTop ? shallow : deep));
+    }
+    shape.computeVertexNormals();
+    return this.solid(stuff, shape);
+  }
+
+  /** A barrel standing on its end, its staves swelling to the middle, with hoops; open, if something is to be in it. */
+  barrel(x: number, y: number, z: number, radius: number, height: number, timber: Timber, lie?: THREE.Matrix4, inside?: FurnitureStuff): this {
+    const own = new Joinery();
+    const end = radius * 0.82;
+    const swell = (share: number) => end + (radius - 0.008 - end) * Math.sin(share * Math.PI);
+    own.cloth(timber, lathe([0, 0.25, 0.5, 0.75, 1].map((share) => [swell(share), share * height] as const), 0, 0, 0, 14), false, [1, 0.8]);
+    for (const share of [0.06, 0.28, 0.72, 0.94]) own.cloth('iron', lathe([[swell(share) + 0.008, share * height - 0.018], [swell(share) + 0.008, share * height + 0.018]], 0, 0, 0, 14));
+    const lid = new THREE.CircleGeometry(end - 0.01, 14).rotateX(-Math.PI / 2);
+    own.level(inside ?? timber, lid.clone().translate(0, height - (inside ? 0.1 : 0.03), 0));
+    // Its rim, and its other end where that shows.
+    own.cloth(timber, lathe([[end, height], [end - 0.025, height], [end - 0.03, height - 0.11]], 0, 0, 0, 14), false, [1, 0.1]);
+    if (lie) own.level(timber, lid.rotateX(Math.PI).translate(0, 0.02, 0));
+    this.take(own, (lie ?? new THREE.Matrix4()).clone().setPosition(x, y, z));
+    return this;
+  }
+
+  /** A full sack tied at its neck, leaning a little. */
+  sack(x: number, y: number, z: number, wide: number, high: number, lean = 0, turn = 0): this {
+    const own = new Joinery();
+    const profile = [[0.36, 0], [0.47, 0.08], [0.5, 0.3], [0.45, 0.55], [0.3, 0.74], [0.12, 0.83], [0.1, 0.86], [0.2, 1]] as const;
+    own.cloth('sacking', lathe(profile.map(([r, h]) => [r * wide, h * high] as const), 0, 0, 0, 9).scale(1, 1, 0.82));
+    own.cloth('rope', lathe([[0.125 * wide, 0.82 * high], [0.125 * wide, 0.87 * high]], 0, 0, 0, 9).scale(1, 1, 0.82));
+    this.take(own, new THREE.Matrix4().makeRotationZ(lean).premultiply(new THREE.Matrix4().makeRotationY(turn)).setPosition(x, y, z));
+    return this;
+  }
+
+  /** A box of slats, open at the top, with something heaped in it. */
+  crate(x: number, y: number, z: number, wide: number, high: number, deep: number, timber: Timber, full?: FurnitureStuff): this {
+    for (const side of [-1, 1]) {
+      for (const share of [0.17, 0.5, 0.83]) {
+        this.solid(timber, box(wide, high * 0.27, 0.016, x, y + high * share, z + side * (deep / 2 - 0.008)));
+        this.solid(timber, box(0.016, high * 0.27, deep - 0.034, x + side * (wide / 2 - 0.01), y + high * share, z));
+      }
+      for (const way of [-1, 1]) this.solid(timber, box(0.035, high - 0.01, 0.035, x + side * (wide / 2 - 0.036), y + high / 2, z + way * (deep / 2 - 0.034)));
+    }
+    this.solid(full ? 'soot' : timber, box(wide - 0.05, 0.02, deep - 0.05, x, y + (full ? high * 0.72 : 0.02), z));
+    if (!full) return this;
+    const [across, back] = [Math.max(2, Math.floor((wide - 0.1) / 0.115)), Math.max(2, Math.floor((deep - 0.1) / 0.115))];
+    for (let c = 0; c < across; c++) for (let r = 0; r < back; r++) this.add(full, ball(0.06, x + ((c + 0.5) / across - 0.5) * (wide - 0.09), y + high * 0.72 + 0.045 + ((c + r) % 3) * 0.008, z + ((r + 0.5) / back - 0.5) * (deep - 0.09), 6));
     return this;
   }
 
@@ -187,10 +251,10 @@ export class Joinery extends Work<FurnitureStuff> {
     const size = metres(1);
     work.take(this, new THREE.Matrix4().makeScale(size, size, size));
     const group = work.build(name, furnitureMaterial(library));
-    for (const at of this.flames) group.add(flame(metres(0.05), at.clone().multiplyScalar(size)));
+    for (const { at, high } of this.flames) group.add(flame(metres(high), at.clone().multiplyScalar(size)));
     if (isLamp && this.flames.length) {
-      const middle = this.flames.reduce((sum, at) => sum.add(at), new THREE.Vector3()).multiplyScalar(size / this.flames.length);
-      group.add(flameLight(0.35, metres(4), middle.add(new THREE.Vector3(0, metres(0.12), metres(0.1)))));
+      const middle = this.flames.reduce((sum, { at }) => sum.add(at), new THREE.Vector3()).multiplyScalar(size / this.flames.length);
+      group.add(flameLight(this.flames[0].high > 0.1 ? 0.9 : 0.35, metres(4), middle.add(new THREE.Vector3(0, metres(0.12), metres(0.1)))));
     }
     return group;
   }

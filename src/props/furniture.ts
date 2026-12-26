@@ -7,12 +7,20 @@ import { canopyBed, dayBed, fourPoster, singleBed, truckleBed } from './beds';
 import { chest, consoleTable, desk, dresser, vanity, wardrobe } from './cabinets';
 import { inMetres, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
 import { cardTable, chessTable, globeOnStand } from './pastimes';
+import { bookcase, bookcaseAndLadder, readingTable } from './library';
+import { breadOven, kitchenHearth, panRack, waterButt, workTable } from './kitchen';
+import { cart, hayHeap, stalls, strewnStraw, tackRail, waterTrough } from './stables';
+import { barrels, bottleRack, crates, firewood, ropes, sacks } from './stores';
 import { bath, foldingScreen, washstand } from './washing';
 
 const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
   'Four-poster bed': fourPoster, 'Canopy bed': canopyBed, 'Single bed': singleBed, 'Truckle bed': truckleBed, 'Day bed': dayBed,
   Chest: chest, Dresser: dresser, Wardrobe: wardrobe, Desk: desk, 'Console table': consoleTable, Vanity: vanity,
   Washstand: washstand, Bath: bath, 'Folding screen': foldingScreen, 'Chess table': chessTable, 'Card table': cardTable, Globe: globeOnStand,
+  'Kitchen hearth': kitchenHearth, 'Bread oven': breadOven, 'Work table': workTable, 'Pan rack': panRack, 'Water butt': waterButt,
+  Barrels: barrels, Sacks: sacks, Crates: crates, 'Bottle rack': bottleRack, Ropes: ropes, Firewood: firewood,
+  'Tall bookcase': bookcase, 'Bookcase and ladder': bookcaseAndLadder, 'Reading table': readingTable,
+  Stalls: stalls, 'Tack rail': tackRail, 'Hay heap': hayHeap, 'Water trough': waterTrough, Cart: cart, Straw: strewnStraw,
 };
 
 /** The largest of a kind that fits a space, or nothing if none does. */

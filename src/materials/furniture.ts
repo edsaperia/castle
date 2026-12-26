@@ -11,9 +11,10 @@ const PATCHES = {
   globe: [4, 2], oak: [2, 2], walnut: [2, 2], stone: [2, 2], carved: [2, 2],
   'red velvet': [2, 2], 'blue velvet': [2, 2], 'green velvet': [2, 2],
   'red quilt': [2, 2], 'blue quilt': [2, 2], 'green quilt': [2, 2],
-  chessboard: [2, 2], mirror: [2, 2], water: [2, 2], copper: [2, 2], screen: [2, 2],
+  chessboard: [2, 2], mirror: [2, 2], water: [2, 2], copper: [2, 2], screen: [2, 2], straw: [2, 2],
   books: [2, 1], linen: [1, 1], iron: [1, 1], gilding: [1, 1], pewter: [1, 1], leather: [1, 1], page: [1, 1], felt: [1, 1], china: [1, 1],
   ivory: [1, 1], ebony: [1, 1], wax: [1, 1], hearts: [1, 1], spades: [1, 1], 'card back': [1, 1], glass: [1, 1],
+  sacking: [1, 1], rope: [1, 1], bark: [1, 1], 'cut wood': [1, 1], bread: [1, 1], onion: [1, 1], herbs: [1, 1], apple: [1, 1], cabbage: [1, 1], soot: [1, 1], meat: [1, 1], map: [1, 1],
 } as const satisfies Record<string, readonly [number, number]>;
 export type FurnitureStuff = keyof typeof PATCHES;
 export const FURNITURE_STUFFS = Object.keys(PATCHES) as FurnitureStuff[];
@@ -163,12 +164,69 @@ const card = (suit: (x: number, y: number) => boolean, colour: Colour): Painter 
 };
 const cardBack: Painter = (x, y) => (Math.min(x, 1 - x, y, 1 - y) < 0.1 ? [PAPER, 1] : Math.abs(cell(x + y, 5)) > 0.7 || Math.abs(cell(x - y + 1, 5)) > 0.7 ? [PAPER, 0.95] : [RED, 1]);
 
+const STRAW: Colour = [196, 162, 88];
+const STRAW_DARK: Colour = [150, 116, 60];
+const STRAW_LIGHT: Colour = [224, 198, 130];
+/** Straw: short strokes laid across each other, some pale and some in the shade of others. */
+const straw: Painter = (x, y, wear) => {
+  for (let layer = 0; layer < 3; layer++) {
+    const turn = layer * 1.1 + 0.4;
+    const [along, across] = [x * Math.cos(turn) + y * Math.sin(turn) + 2, y * Math.cos(turn) - x * Math.sin(turn) + 2];
+    const row = Math.floor(across * 36);
+    const place = along * 6 + hash01(row, layer) * 3;
+    if (hash01(row * 7 + Math.floor(place), layer + 20) > 0.45 && Math.abs((across * 36) % 1 - 0.5) < 0.36 && place % 1 < 0.86) return [layer === 1 ? STRAW : STRAW_LIGHT, 0.78 + 0.3 * hash01(row, layer + 40) + 0.12 * wear];
+  }
+  return [STRAW_DARK, 0.8 + 0.3 * wear];
+};
+const SACKING: Colour = [172, 142, 98];
+const SACKING_DARK: Colour = [158, 129, 87];
+const sacking: Painter = (x, y, wear) => [(Math.floor(x * 29) + Math.floor(y * 29)) % 2 ? SACKING : SACKING_DARK, 0.92 + 0.24 * wear];
+const ROPE: Colour = [176, 144, 92];
+/** Twisted strands, slanting across. */
+const rope: Painter = (x, y, wear) => [ROPE, 0.62 + 0.5 * Math.abs(Math.sin((x + y * 2) * Math.PI * 4)) + 0.12 * wear];
+const BARK: Colour = [96, 74, 56];
+const bark: Painter = (x, y, wear) => [BARK, 0.6 + 0.4 * Math.abs(Math.sin(x * 26 + 3 * Math.sin(y * 9))) + 0.3 * wear];
+const CUT: Colour = [200, 162, 108];
+const RING: Colour = [156, 112, 68];
+/** The end of a log: rings round its middle, and a split. */
+const cutWood: Painter = (x, y, wear) => {
+  const out = Math.hypot(x - 0.47, y - 0.52);
+  if (out > 0.46) return [BARK, 0.8];
+  return [Math.sin(out * 60) > 0.55 || (Math.abs(x - 0.47) < 0.012 && y > 0.5) ? RING : CUT, 0.88 + 0.2 * wear];
+};
+const CRUST: Colour = [178, 116, 58];
+const FLOURED: Colour = [222, 190, 142];
+const bread: Painter = (x, y, wear) => [Math.abs(cell(y + x * 0.25, 4)) > 0.8 ? FLOURED : CRUST, 0.86 + 0.3 * wear];
+const ONION: Colour = [196, 138, 74];
+const onion: Painter = (x, _y, wear) => [ONION, 0.8 + 0.22 * Math.abs(Math.sin(x * 30)) + 0.2 * wear];
+const HERB: Colour = [92, 112, 64];
+const HERB_DARK: Colour = [60, 76, 44];
+const herbs: Painter = (x, y, wear) => [Math.sin(x * 41 + 4 * Math.sin(y * 13)) > 0.1 ? HERB : HERB_DARK, 0.84 + 0.36 * wear];
+const APPLE: Colour = [164, 52, 40];
+const APPLE_GREEN: Colour = [150, 146, 64];
+const apple: Painter = (x, y, wear) => [Math.sin(x * 6.3) + y * 0.8 > 0.75 ? APPLE_GREEN : APPLE, 0.88 + 0.26 * wear];
+const CABBAGE: Colour = [126, 152, 92];
+const VEIN: Colour = [186, 200, 148];
+const cabbage: Painter = (x, y, wear) => [Math.abs(cell(x + 0.12 * Math.sin(y * 9), 5)) > 0.86 ? VEIN : CABBAGE, 0.8 + 0.34 * wear];
+const MEAT: Colour = [138, 72, 44];
+const FAT: Colour = [202, 158, 112];
+const meat: Painter = (x, y, wear) => [Math.sin(x * 14 + 5 * wear) > 0.72 ? FAT : MEAT, 0.8 + 0.34 * wear + 0.1 * y];
+/** A chart of a coast, with its lines of course. */
+const map: Painter = (x, y, wear) => {
+  if (Math.min(x, 1 - x, y, 1 - y) < 0.04) return [LINE, 1];
+  const shore = Math.sin(x * 7) * 0.12 + Math.sin(x * 17 + 1) * 0.05 + 0.45 - y;
+  if (Math.abs(shore) < 0.014) return [INK, 1];
+  if (Math.abs(cell(x + y, 3)) > 0.985 || Math.abs(cell(x - y + 1, 3)) > 0.985) return [RED, 1.2];
+  return [shore > 0 ? LAND : PAPER, 0.94 + 0.14 * wear];
+};
+
 const PAINTERS: Partial<Record<FurnitureStuff, Painter>> = {
   globe, chessboard, books, mirror, carved, copper, pewter, water, screen, china,
   'red velvet': velvet([128, 26, 34]), 'blue velvet': velvet([36, 56, 108]), 'green velvet': velvet([36, 78, 56]),
   'red quilt': quilt([140, 40, 42]), 'blue quilt': quilt([54, 78, 126]), 'green quilt': quilt([62, 100, 72]),
   linen: plain([222, 214, 194], 0.22), leather: plain([98, 60, 38], 0.5), felt: plain([44, 92, 64], 0.24), page: MARGINS,
   ivory: plain([228, 214, 180], 0.2), ebony: plain([48, 36, 34], 0.4), wax: plain([238, 226, 194], 0.1), glass: plain([70, 96, 74], 0.5),
+  straw, sacking, rope, bark, 'cut wood': cutWood, bread, onion, herbs, apple, cabbage, meat, map, soot: plain([44, 38, 36], 0.5),
   hearts: card(heart, RED), spades: card(spade, INK), 'card back': cardBack,
 };
 
