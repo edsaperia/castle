@@ -5,11 +5,11 @@ import { openMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
 import { merged, type Finding, type Hunted } from './finding';
 import { propInDoorwayFindings, propInStoneFindings, propOverlapFindings, roadFindings } from './props';
-import { degenerateFindings, floatingFindings, lookFindings, vaultFindings, vaultStepFindings, zFightingFindings } from './stone';
+import { denseLookFindings, degenerateFindings, floatingFindings, lookFindings, vaultFindings, vaultSeamFindings, vaultStepFindings, zFightingFindings } from './stone';
 import { roomFindings, routeFindings } from './walking';
 
 /** The checks by name. */
-export const CHECKS = ['look', 'vaults', 'vault steps', 'z-fighting', 'floating', 'degenerate', 'routes', 'rooms', 'prop overlaps', 'props in stone', 'props in doorways', 'road'] as const;
+export const CHECKS = ['look', 'dense look', 'vaults', 'vault seams', 'vault steps', 'z-fighting', 'floating', 'degenerate', 'routes', 'rooms', 'prop overlaps', 'props in stone', 'props in doorways', 'road'] as const;
 export type CheckName = (typeof CHECKS)[number];
 
 /** A castle as the checks need it: its plan, its stone, its land, how the player meets them all, and its solid props. */
@@ -30,7 +30,9 @@ export function huntCastle(name: string, recipe: RecipeRequest, seed: number, on
   const { plan, ground, built, walkable, isOnLand } = buildToHunt(recipe, seed);
   const checks: Record<CheckName, () => Finding[]> = {
     'look': () => lookFindings(built),
+    'dense look': () => denseLookFindings(built),
     'vaults': () => vaultFindings(built),
+    'vault seams': () => vaultSeamFindings(built),
     'vault steps': () => vaultStepFindings(built),
     'z-fighting': () => zFightingFindings(built),
     'floating': () => floatingFindings(built, isOnLand),

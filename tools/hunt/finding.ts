@@ -5,6 +5,7 @@ export const KINDS = {
   'hole': { visibility: 3, what: 'a look from inside a room meets nothing, where nothing of the outside should be in sight' },
   'back face': { visibility: 3, what: 'a look from inside a room meets the back of a face: a crack or gap seen into the inside of the stone' },
   'vault gap': { visibility: 3, what: 'a look up at a ceiling meets the back of a face, nothing, or a room that cannot be seen from there' },
+  'vault seam': { visibility: 3, what: 'where the vaults of two cells of one room meet, they are at different heights, or one is seen from behind: webs that do not meet, and gaps between them' },
   'vault step': { visibility: 2, what: 'neighbouring places under one ceiling, away from its arches and piers, have ceilings at very different heights: vaults or webs meet at different heights' },
   'unseen room': { visibility: 2, what: 'a look from inside a room meets a room that the page does not draw from there' },
   'z-fighting': { visibility: 2, what: 'two faces of different materials lie in the same plane, facing the same way, and overlap: they flicker' },

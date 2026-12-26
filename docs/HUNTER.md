@@ -11,7 +11,7 @@ npm run hunt:pictures -- hunt-report/shots.json hunt-report/pictures
 
 It writes `hunt-report/` (not committed): `report.md`, the faults ranked; `findings.json`, all of them; and `shots.json`, the worst three finds of each kind, which `hunt:pictures` takes from the player's eye on the built site. `hunt:pictures` needs a global Playwright, as `test/browser/offline.ts` does, and takes about a minute to make each castle in the browser, then a moment for each shot of it.
 
-A castle takes about 25 s to make and hunt through, so 200 take about 20 minutes on four cores.
+A castle takes about 45 s to make and hunt through, so 200 take about 40 minutes on four cores.
 
 ## The castles
 
@@ -24,7 +24,9 @@ Each is in `tools/hunt/`, takes a castle and gives findings: a kind, a place in 
 | Check | Finds | How |
 |---|---|---|
 | `look` | hole, back face, unseen room | `look` in `test/helpers/castleChecks.ts`: 60 looks from every cell of every room with a ceiling. A look that meets nothing where no outside is in sight is a hole; one that meets the back of a face sees through a crack into the stone; one that meets a room the page does not draw from there sees what will not be drawn. |
+| `dense look` | back face | Looks from many more places in every room with a ceiling, on each of its storeys: at the player's eye over the middle of each cell and a third and two thirds of the way to each corner, 160 ways, mostly up. It finds the gaps that the first `look` passes by, such as Ed's in seed 427942 (corridor-64, where a vault, a wall's end and the arch over a diagonal way fail to meet by a pushed-in corner), and takes most of the hunt's time: about 20 s a castle. |
 | `vaults` | vault gap | Looks up at every ceiling, from the middle of each cell and half way to each corner, straight up and in two rings at 25° and 50°: it must meet the room's own ceiling from the front, or what can be seen from there. Under great arches over open space too, from what stands under them. |
+| `vault seams` | vault seam | Looks straight up from either side of every way between two cells of one room, 5 cm from it, at the player's eye: the two cells' vaults must meet at one height (within 10 cm, beams of timber ceilings aside), both seen from the front. And round each corner that cells of one room share, from 3 to 40 cm off, whatever is seen must be seen from the front. |
 | `vault steps` | vault step | Looks straight up from places 12 cm apart, kept 18 cm in from each cell's edges, away from arches and piers: two neighbours whose ceilings differ by more than 70 cm are where vaults or webs meet at different heights. |
 | `z-fighting` | z-fighting | Faces of different materials in the same plane (within 1 mm), facing the same way and overlapping by more than 0.002 square units, flicker. The castle keeps faces that must not flicker 4 mm apart or more (a threshold is sunk 0.002 under its floor), which the depth buffer tells apart up to 40 units off, so those are not counted. |
 | `floating` | floating piece | Joins each mesh's faces into pieces by the corners they share: a piece of up to 2,000 faces that comes within 1 cm of no other face, and of no land, touches nothing. |

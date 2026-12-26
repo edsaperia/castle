@@ -33,6 +33,52 @@ export function lookFindings(castle: Built): Finding[] {
   return found;
 }
 
+/** Ways to look from each place in the dense look: spread over the sphere, more of them upwards, where the vaults are. */
+const DENSE_WAYS: THREE.Vector3[] = Array.from({ length: 160 }, (_, i) => {
+  // From straight up to a little below level, evenly over that cap of the sphere.
+  const up = 1 - ((i + 0.5) / 160) * 1.3;
+  const [level, turn] = [Math.sqrt(1 - up * up), i * 2.39996];
+  return new THREE.Vector3(level * Math.cos(turn), up, level * Math.sin(turn));
+});
+/** Shares of the way from a cell's middle to each of its corners that the dense look stands at. */
+const DENSE_PLACES = [0.35, 0.7];
+
+/**
+ * Looks from many places in every room with a ceiling, at the player's eye: the middle of each cell, and a third and two
+ * thirds of the way to each of its corners, 160 ways, mostly up. What it meets from behind is a crack or a gap seen
+ * into the stone, such as where a vault, a wall and an arch fail to meet by a corner.
+ */
+export function denseLookFindings(castle: Built): Finding[] {
+  const { tree, owners } = facesOf(castle.dressed);
+  const { storeys } = castle.dressed;
+  const isInside = insideOf(tree);
+  const ray = new THREE.Ray();
+  const found: Finding[] = [];
+  const steps = new Set(castle.plan.stairs.flatMap(({ bottom, over }) => (over ?? []).map((cell) => `${bottom.floor} ${cell}`)));
+  for (const room of castle.plan.rooms) {
+    if (room.openToSky || NOT_LOOKED_UP.has(room.kind) || room.kind === 'stairwell') continue;
+    for (let floor = room.floor; floor < room.floor + room.floorsHigh; floor++) {
+      const feet = (floor - 1) * 2;
+      for (const id of room.cells) {
+        if (steps.has(`${floor} ${id}`)) continue;
+        const { centre: [cx, cy], cell } = storeys.cells.get(id)!;
+        const places: [number, number][] = [[cx + 0.013, cy + 0.007], ...DENSE_PLACES.flatMap((share) => cell.outline.map(([x, y]): [number, number] => [cx + (x - cx) * share + 0.011, cy + (y - cy) * share + 0.005]))];
+        for (const [x, y] of places) {
+          const origin = toDrawn(x, y, feet + 0.8);
+          if (isInside(origin)) continue;
+          for (const way of DENSE_WAYS) {
+            ray.set(origin, way);
+            const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+            if (!hit || hit.face!.normal.dot(way) <= 1e-4) continue;
+            found.push({ kind: 'back face', at: [hit.point.x, -hit.point.z, hit.point.y], room: room.id, eye: [x, y, feet + 0.8], detail: `the back of a face of ${owners[hit.faceIndex!]}, seen from ${x.toFixed(2)}, ${y.toFixed(2)}, ${(feet + 0.8).toFixed(2)} in ${room.id}`, size: 1 });
+          }
+        }
+      }
+    }
+  }
+  return found;
+}
+
 /** Kinds of room whose ceilings are not looked at: on a stair the eye is in its steps. */
 const NOT_LOOKED_UP: ReadonlySet<string> = new Set(['stairTower', 'straightStair']);
 /** Ways up from each place: straight up, and two rings round it. */
@@ -41,6 +87,16 @@ const UP: THREE.Vector3[] = [new THREE.Vector3(0, 1, 0), ...[25, 50].flatMap((ti
   return new THREE.Vector3(Math.sin(t) * Math.cos(turn), Math.cos(t), Math.sin(t) * Math.sin(turn));
 }))];
 const LEVEL: THREE.Vector3[] = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 3), 0, Math.sin((i * Math.PI) / 3)));
+
+/** Whether a place, in the drawing's frame, is inside the stone: a look across from it meets the back of a face close by. */
+function insideOf(tree: ReturnType<typeof facesOf>['tree']): (origin: THREE.Vector3) => boolean {
+  const ray = new THREE.Ray();
+  return (origin) => LEVEL.some((way) => {
+    ray.set(origin, way);
+    const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+    return hit !== null && hit.distance < 0.6 && hit.face!.normal.dot(way) > 1e-4;
+  });
+}
 
 /** Under great arches the ground is so far down at least, and the vault so high at most. */
 const UNDER_ARCH = { deepest: 12, highest: 1.3 };
@@ -79,11 +135,7 @@ export function vaultFindings(castle: Built): Finding[] {
   const sightlines = new Sightlines(storeys);
   const ray = new THREE.Ray();
   const found: Finding[] = [];
-  const isInside = (origin: THREE.Vector3) => LEVEL.some((way) => {
-    ray.set(origin, way);
-    const hit = tree.raycastFirst(ray, THREE.DoubleSide);
-    return hit !== null && hit.distance < 0.6 && hit.face!.normal.dot(way) > 1e-4;
-  });
+  const isInside = insideOf(tree);
   for (const { owner: own, cells, floorAt } of ceilingsOf(castle, tree)) {
     for (const id of cells) {
       const { centre: [cx, cy], cell } = storeys.cells.get(id)!;
@@ -176,6 +228,97 @@ export function vaultStepFindings(castle: Built): Finding[] {
     }
   }
   return found;
+}
+
+/** Places on either side of a seam are this far from it, and this far apart along it. */
+const SEAM = { off: 0.05, apart: 0.1, ends: 0.25 };
+/** Seams are looked up at from the height of the player's eye: by a corner a vault comes down lower than 1.2. */
+const EYE = 0.8;
+/** How far from a corner that cells share it is looked up round. */
+const CORNER_RING = [0.03, 0.06, 0.12, 0.2, 0.3, 0.4];
+/** Ceilings on either side of a seam that differ by more than this do not meet: 10 cm. */
+const SEAM_STEP = 0.05;
+
+/**
+ * Looks straight up from either side of every way between two cells of one room, on the room's top storey: there the
+ * vaults of the two cells meet, along the same arch or none, and so must be at one height, both seen from the front.
+ */
+export function vaultSeamFindings(castle: Built): Finding[] {
+  const { tree, owners } = facesOf(castle.dressed);
+  const materials = materialsOf(castle.dressed);
+  const isInside = insideOf(tree);
+  const ray = new THREE.Ray();
+  const up = new THREE.Vector3(0, 1, 0);
+  const found: Finding[] = [];
+  const rooms = castle.plan.rooms.filter((room) => !room.openToSky && !NOT_LOOKED_UP.has(room.kind) && room.kind !== 'stairwell');
+  for (const room of rooms) {
+    const floor = room.floor + room.floorsHigh - 1;
+    const feet = (floor - 1) * 2;
+    const own = new Set(room.cells);
+    for (const { floor: on, between: [a, b], edge: [p, q] } of castle.plan.openings) {
+      if (on !== floor || !own.has(a) || !own.has(b)) continue;
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const [ux, uy] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+      const ceilingAt = (x: number, y: number) => {
+        ray.set(toDrawn(x, y, feet + EYE), up);
+        const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+        if (!hit) return { z: Infinity, isSeen: false, what: 'nothing' };
+        const isSeen = owners[hit.faceIndex!] === room.id && hit.face!.normal.y < 0;
+        return { z: hit.point.y, isSeen, isBeam: materials[hit.faceIndex!] === 'Rough timber', what: isSeen ? 'its ceiling' : `the ${hit.face!.normal.y < 0 ? 'front' : 'back'} of a face of ${owners[hit.faceIndex!]}` };
+      };
+      for (let along = SEAM.apart / 2; along < length - SEAM.apart / 4; along += SEAM.apart) {
+        const [x, y] = [p[0] + ux * along, p[1] + uy * along];
+        const sides: [number, number][] = [[x - uy * SEAM.off, y + ux * SEAM.off], [x + uy * SEAM.off, y - ux * SEAM.off]];
+        // Beside a pushed-in corner a place this close may be in a third cell.
+        if (!sides.every(([sx, sy]) => [a, b].includes(castle.dressed.storeys.cellAt(sx, sy) ?? ''))) continue;
+        // Not from inside a pier or a corbel at the seam's end.
+        if (sides.some(([sx, sy]) => isInside(toDrawn(sx, sy, feet + EYE)))) continue;
+        const [left, right] = sides.map(([sx, sy]) => ceilingAt(sx, sy));
+        // Both looks meet a pier or a column's top alike where one stands at the seam. A timber ceiling's beams stop at it.
+        // Near the ends the vaults come down steeply to their corners, where only what is seen from behind counts.
+        const isNearEnd = along < SEAM.ends || along > length - SEAM.ends;
+        if (left.isSeen && right.isSeen && (isNearEnd || Math.abs(left.z - right.z) <= SEAM_STEP || left.isBeam || right.isBeam)) continue;
+        if (!left.isSeen && !right.isSeen && left.what === right.what) continue;
+        found.push({
+          kind: 'vault seam', at: [x, y, Math.min(left.z, right.z, feet + 2)], room: room.id, eye: [x - ux * 0.8 + uy * 0.5, y - uy * 0.8 - ux * 0.5, feet + 0.8],
+          detail: `over the way between ${a} and ${b} in ${room.id}, one side meets ${left.what} ${left.z.toFixed(2)} up and the other ${right.what} ${right.z.toFixed(2)} up`, size: 1,
+        });
+      }
+    }
+    // Round each corner that two or more of its cells share, close in: whatever is seen there must be seen from the front.
+    const corners = new Map<string, { at: readonly [number, number]; count: number }>();
+    for (const id of room.cells) {
+      for (const at of castle.dressed.storeys.cells.get(id)!.cell.outline) {
+        const key = `${at[0].toFixed(3)} ${at[1].toFixed(3)}`;
+        corners.set(key, { at, count: (corners.get(key)?.count ?? 0) + 1 });
+      }
+    }
+    for (const { at: [cx, cy], count } of corners.values()) {
+      if (count < 2) continue;
+      for (const reach of CORNER_RING) {
+        for (let k = 0; k < 16; k++) {
+          const [x, y] = [cx + reach * Math.cos((k + 0.5) * (Math.PI / 8)), cy + reach * Math.sin((k + 0.5) * (Math.PI / 8))];
+          if (!own.has(castle.dressed.storeys.cellAt(x, y) ?? '')) continue;
+          // Not from inside a pier or a column that stands at the corner.
+          if (isInside(toDrawn(x, y, feet + EYE))) continue;
+          ray.set(toDrawn(x, y, feet + EYE), up);
+          const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+          if (!hit || hit.face!.normal.y < 0) continue;
+          found.push({
+            kind: 'vault seam', at: [x, y, hit.point.y], room: room.id, eye: [cx + (x - cx) * 6, cy + (y - cy) * 6, feet + 0.8],
+            detail: `beside the corner at ${cx.toFixed(2)}, ${cy.toFixed(2)} in ${room.id}, a look up meets the back of a face of ${owners[hit.faceIndex!]} ${hit.point.y.toFixed(2)} up`, size: 1,
+          });
+        }
+      }
+    }
+  }
+  return found;
+}
+
+/** The material of each face, numbered as `facesOf` numbers them. */
+function materialsOf({ rooms, outside }: DressedCastle): string[] {
+  const all = [...[...rooms.values()].flat(), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers')];
+  return all.flatMap(({ material, index }) => Array.from({ length: index.length / 3 }, () => material));
 }
 
 /** Every mesh of the castle's stone, with who it belongs to. */
