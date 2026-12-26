@@ -34,7 +34,6 @@ const text = (folder: string, file: string) => readFileSync(join(folder, file), 
 beforeAll(async () => {
   await buildSite(first);
   await buildSite(second, true);
-  await buildSite(again);
 });
 afterAll(() => rmSync(temporary, { recursive: true, force: true }));
 
@@ -60,7 +59,8 @@ describe('the files kept for offline', () => {
 });
 
 describe('the version', () => {
-  it('changes when a file changes, and not otherwise', () => {
+  it('changes when a file changes, and not otherwise', async () => {
+    await buildSite(again);
     expect(siteOf(first).version).toMatch(/^[0-9a-f]{12}$/);
     expect(siteOf(second).version).not.toBe(siteOf(first).version);
     expect(siteOf(again)).toEqual(siteOf(first));

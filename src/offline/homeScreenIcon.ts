@@ -80,7 +80,8 @@ function chunk(name: string, data: Buffer) {
 
 /** The castle's icon for a phone's home screen, as a square PNG with no transparency. */
 export function drawHomeScreenIcon(size: number) {
-  const samples = 3;
+  // Across and down each pixel, to smooth the edges. The large ones need fewer.
+  const samples = size < 256 ? 3 : 2;
   const row = size * 3 + 1;
   const pixels = Buffer.alloc(size * row);
   for (let j = 0; j < size; j++) {
