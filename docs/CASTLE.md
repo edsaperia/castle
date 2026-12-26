@@ -35,6 +35,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
 | `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
+| `diagnostic.ts` | What `?debug` in the address shows |
 | `blueprint.ts`, `blueprintView.ts` | The plan as lines in the order they are drawn, and the drawing of them |
 | `chooser.ts`, `address.ts` | The form for the recipe, and the page's address |
 | `castleView.ts`, `castleMaterials.ts` | The drawing |
@@ -106,6 +107,15 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - Lamps of one kind are drawn all at once: the nearest 3 in full, and the rest in a far simpler shape.
 - While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths, the grass, the water and the dust.
 - If pictures come slowly, they are drawn with fewer pixels, as on `walk.html`.
+
+## When something goes wrong
+
+A phone has no console, so the page says it itself.
+
+- **A castle that cannot be made** is told with the reason, also when a thread cannot start, dies, or hands over something that cannot be read. The next castle gets a new thread in place of the failed one. After 30 seconds the page says what it still waits for.
+- **After that**, a notice over the view tells of a picture that cannot be drawn, of graphics that the browser has taken away, and, for 10 seconds, of furnishings that cannot be made. One failed picture does not stop the walk.
+- **`?debug` in the address** (`&debug` after other things) shows a panel in the top-left corner: how far the making has got, the first errors, where the player is, what the move stick does and what the walk is told, the graphics chip, and the browser. It is made to be screenshot.
+- **`node test/browser/iphone.ts [folder for screenshots]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes about a minute, so CI does not run it. Run it after a change to the controls or to these messages.
 
 ## Known limits
 

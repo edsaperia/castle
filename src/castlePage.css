@@ -208,3 +208,53 @@ body.drawing #making {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Shown in place of the full-screen button on an iPhone, until it is read. */
+#full-screen-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+#full-screen-hint[hidden] {
+  display: none;
+}
+
+#full-screen-hint p {
+  margin: 0 0 0 4px;
+}
+
+#full-screen-hint button {
+  flex: none;
+}
+
+body #options #controls:has(#full-screen-hint:not([hidden])) {
+  width: 340px;
+  /* A phone held sideways has little height, and Safari's own bars take some of it. */
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+}
+
+/* What `?debug` in the address shows. A notice goes over it. */
+body:has(#diagnostic) #making {
+  z-index: 5;
+}
+
+#diagnostic {
+  position: fixed;
+  z-index: 4;
+  top: calc(4px + env(safe-area-inset-top));
+  left: calc(4px + env(safe-area-inset-left));
+  box-sizing: border-box;
+  max-width: min(440px, 60%);
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(20 20 20 / 78%);
+  color: #fff;
+  font: 11px/1.35 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
