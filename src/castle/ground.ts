@@ -85,7 +85,8 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const turn = turnFor(terrain);
   const isLevel = new Set(alsoLevel);
   const stone: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id)).map(({ centre }) => centre);
-  const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id) || isLevel.has(id)).map(({ centre }) => centre);
+  /** Besides the castle's own cells. */
+  const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => !storeys.isInside(id) && isLevel.has(id)).map(({ centre }) => centre);
   for (const { inward, edge: [p, q] } of plan.gates) {
     for (let out = 1; out <= Math.max(FORECOURT, startOut(plan) + 1); out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
   }
@@ -110,14 +111,14 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const [x, y] = [positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y];
     if (Math.abs(x) > reach || Math.abs(y) > reach) return;
     const [px, py] = turned([x, y], -turn);
-    let nearest = Infinity;
+    let toStone = Infinity;
+    for (const [mx, my] of stone) toStone = Math.min(toStone, (px - mx) ** 2 + (py - my) ** 2);
+    let nearest = toStone;
     for (const [mx, my] of middles) nearest = Math.min(nearest, (px - mx) ** 2 + (py - my) ** 2);
     const own = smoothstep(LEVEL_WITHIN + further, OWN_BEYOND + further, Math.sqrt(nearest));
     heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
     if (!moat) return;
-    let away = Infinity;
-    for (const [mx, my] of stone) away = Math.min(away, (px - mx) ** 2 + (py - my) ** 2);
-    away = Math.sqrt(away) - CELL_REACH;
+    let away = Math.sqrt(toStone) - CELL_REACH;
     for (const [[mx, my], radius] of outer) away = Math.min(away, Math.hypot(px - mx, py - my) - radius);
     awayFrom.set(i, away);
     const depth = moatDepth(plan, moat, away, px, py);
