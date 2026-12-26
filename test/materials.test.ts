@@ -70,7 +70,7 @@ describe('materials', () => {
     });
   });
 
-  it('are all made in under 5 seconds', () => {
+  it('are all made in under 5 seconds [timed]', () => {
     const start = performance.now();
     for (const make of Object.values(ALL)) normalMap(make(3));
     const taken = performance.now() - start;
