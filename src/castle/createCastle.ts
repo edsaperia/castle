@@ -76,12 +76,12 @@ export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Play
   return placePlayer(x, 0.05, -y, Math.atan2(-inward[0], inward[1]));
 }
 
-interface Planned { plan: FloorPlan; terrain?: Terrain }
+export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
 const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
 
 /** The plan of a castle. A wall that follows the edge of its site has to know the land first; any other does not. */
-function planFor(recipe: RecipeRequest, seed: number): Planned {
+export function planFor(recipe: RecipeRequest, seed: number): Planned {
   let terrain: Terrain | undefined;
   const plan = firstPlan(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
     terrain = terrainFor(recipe, own);

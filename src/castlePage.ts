@@ -1,4 +1,5 @@
 import { readAddress, skyOver, writeAddress } from './castle/address';
+import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
@@ -36,37 +37,46 @@ let eye: View | undefined;
 const materials = workshop.make('materials', null)
   .then((pictures) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures)));
 
-/** Makes a castle on the other threads. Until it is ready, the player walks on in the last one. */
+const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
+const isDrawing = () => document.body.classList.contains('drawing');
+
+/** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
   const own = ++latest;
   const began = performance.now();
-  making.textContent = 'Building the castle…';
-  document.body.classList.toggle('walking', walk !== undefined);
-  document.body.classList.add('making');
+  sheet.begin();
+  document.body.classList.add('making', 'drawing');
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   void workshop.make('glass', { seed, tiles: [] });
   try {
+    // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
+    workshop.make('blueprint', { recipe, seed }).then((blueprint) => { if (own === latest) sheet.draw(blueprint); }, () => {});
     const land = workshop.make('land', { recipe, seed });
-    // A recipe that is refused is refused by both, and it is enough to hear it once.
     land.catch(() => {});
     const stone = await workshop.make('stone', { recipe, seed });
     const glass = await workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
     if (own !== latest) return;
-    const next = openCastle(stone, await land);
-    view ??= createCastleView(canvas, await materials);
+    const [outdoors, ready] = [await land, await materials];
+    if (own !== latest) return;
+    sheet.finish();
+    const next = openCastle(stone, outdoors);
+    view ??= createCastleView(canvas, ready);
     await view.show(next, glass, createSky(skyOver(next.plan.seed, asked.sky)), () => own === latest);
     if (own !== latest) return;
     castle = next;
     walk = createWalk(castle.level, castle.start);
   } catch (error) {
     if (own !== latest) return;
+    sheet.end();
+    document.body.classList.remove('drawing');
     making.textContent = `This castle cannot be made. ${(error as Error).message}`;
     return;
   }
   canvas.dataset.made = String(Math.round(performance.now() - began));
   link.href = `?${writeAddress(location.search, recipe, castle.plan.seed)}`;
   link.textContent = `Seed ${castle.plan.seed}`;
-  document.body.classList.remove('making');
+  sheet.end();
+  document.body.classList.remove('making', 'drawing');
   await furnish(castle, () => own === latest);
 }
 
@@ -79,9 +89,23 @@ async function furnish(into: OpenCastle, isWanted: () => boolean) {
   canvas.dataset.furnished = into.plan.seed.toString();
 }
 
+// The cog's panel closes by the cog, by a press anywhere else, by Esc, and when something in it has been chosen.
+const [cog, panel] = [element<HTMLButtonElement>('#cog'), element('#controls')];
+function openPanel(isOpen: boolean) {
+  panel.hidden = !isOpen;
+  cog.setAttribute('aria-expanded', String(isOpen));
+}
+cog.addEventListener('click', () => {
+  openPanel(panel.hidden !== false);
+  cog.blur();
+});
+document.addEventListener('pointerdown', ({ target }) => { if (!element('#options').contains(target as Node)) openPanel(false); }, { capture: true });
+window.addEventListener('keydown', ({ key }) => { if (key === 'Escape') openPanel(false); });
+
 /** Buttons give the keyboard back to the walk, or the space bar and Enter would press them again. */
 const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventListener('click', () => {
   button.blur();
+  openPanel(false);
   act();
 });
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
@@ -114,7 +138,8 @@ let before = performance.now();
 function frame(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
-  if (walk && view) {
+  // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
+  if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
     walk.look(left, up);
     walk.advance(seconds, controls.wish());

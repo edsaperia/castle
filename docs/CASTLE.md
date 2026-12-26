@@ -2,7 +2,11 @@
 
 The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
 
-Every visit makes another castle from the same recipe. **Choose** on the page opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
+
+The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, and the seed. It closes by the cog, a press anywhere else, or Esc.
+
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -26,6 +30,7 @@ Every visit makes another castle from the same recipe. **Choose** on the page op
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
 | `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
+| `blueprint.ts`, `blueprintView.ts` | The plan as lines in the order they are drawn, and the drawing of them |
 | `chooser.ts`, `address.ts` | The form for the recipe, and the page's address |
 | `castleView.ts`, `castleMaterials.ts` | The drawing |
 
@@ -74,7 +79,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Speed
 
-- **Other threads** do the slow work: the plan and its stone on one, the land on another, the stone and timber textures and the furnishings on a third, the glass on a fourth. Until a new castle is ready the player walks on in the last one.
+- **Other threads** do the slow work: the plan and its stone on one, the land on another, the stone and timber textures and the furnishings on a third, the glass on a fourth.
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
 - **Trees** more than 22 units off are four-sided cones.
 - Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. The windows are not seen through.
@@ -87,7 +92,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Known limits
 
-- A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The page goes on meanwhile, but for about a second at the very end, when the graphics chip is given the new castle.
+- A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
 - Fireplaces have no chimneys, and doorways no doors.
 - The furnishings throw no shadows.
 - Lamps throw no shadows.

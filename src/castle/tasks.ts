@@ -3,7 +3,8 @@
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
 import type { LightPicture } from '../props/glazedCells';
 import type { RecipeRequest } from '../recipe/recipe';
-import { buildLand, buildStone, packLand, packStone, type PackedLand, type PackedStone } from './createCastle';
+import { blueprintOf, type Blueprint } from './blueprint';
+import { buildLand, buildStone, packLand, packStone, planFor, type PackedLand, type PackedStone, type Planned } from './createCastle';
 import { designsFor, glassSheet, paintTile, prepareGlazing } from './glassSheet';
 import type { Model } from './furnish';
 import type { GlassTile } from './glassTiles';
@@ -18,9 +19,22 @@ let library: MaterialLibrary | undefined;
 let makeModels: ReturnType<typeof createModelMaker> | undefined;
 const paintMaterials = () => new Map(MATERIAL_NAMES.filter((name) => name !== 'Rubble wall').map((name) => [name, surfacePicture(tilingSurface(name, LIBRARY_SEED))]));
 
+/** The last plan made for a blueprint, for the stone that is asked for next. It is used once, for then it is given away. */
+let planned: { key: string; planned: Planned } | undefined;
+
 export const TASKS = {
+  /** The lines of the castle's plan, to show while the rest is made. */
+  blueprint: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): Blueprint => {
+    planned = { key: JSON.stringify([recipe, seed]), planned: planFor(recipe, seed) };
+    return blueprintOf(planned.planned.plan);
+  },
+
   /** The castle's plan, its stone and what is in it. */
-  stone: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedStone => packStone(buildStone(recipe, seed)),
+  stone: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedStone => {
+    const ready = planned?.key === JSON.stringify([recipe, seed]) ? planned.planned : planFor(recipe, seed);
+    planned = undefined;
+    return packStone(buildStone(recipe, seed, ready));
+  },
 
   /** The land that the same castle stands on. */
   land: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedLand => packLand(buildLand(recipe, seed)),

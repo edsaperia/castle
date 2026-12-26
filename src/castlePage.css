@@ -4,13 +4,106 @@
   font-variant-numeric: tabular-nums;
 }
 
-#making {
-  z-index: 1;
+/* One cog in the corner. All that is open while it is closed is the cog itself. */
+#options {
+  position: fixed;
+  z-index: 3;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
 }
 
-/* On the move, so that the castle can still be seen and walked while the next one is made. */
-.walking #making {
-  top: calc(72px + env(safe-area-inset-top));
+.looking #options {
+  visibility: hidden;
+}
+
+#cog {
+  width: 48px;
+  height: 48px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(250 247 240 / 85%);
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#cog svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+
+/* `body` makes this outrank the bar's own place in style.css and walkPage.css, whichever the build links last. */
+body #options #controls {
+  position: static;
+  width: 200px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px;
+  background: #faf7f0;
+  pointer-events: auto;
+}
+
+body #options #controls[hidden] {
+  display: none;
+}
+
+#this-castle {
+  padding: 12px 8px;
+  color: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#blueprint {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  background-color: #1d4a7a;
+  background-image: linear-gradient(rgb(219 233 245 / 9%) 1px, transparent 1px), linear-gradient(90deg, rgb(219 233 245 / 9%) 1px, transparent 1px);
+  background-position: center;
+  background-size: 24px 24px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s, visibility 0.35s;
+}
+
+#blueprint.shown {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+#sheet {
+  width: 100%;
+  height: 100%;
+}
+
+#making {
+  z-index: 2;
+}
+
+/* On the blueprint, a note at the foot of the sheet. Without it, a notice over the view. */
+body.drawing #making {
+  top: auto;
+  right: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: calc(16px + env(safe-area-inset-left));
+  transform: none;
+  padding: 8px 12px;
+  border: 1px solid #dbe9f5;
+  border-radius: 0;
+  background: #1d4a7a;
+  color: #dbe9f5;
 }
 
 #chooser {
