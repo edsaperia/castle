@@ -1,0 +1,65 @@
+#caption {
+  position: fixed;
+  left: 50%;
+  top: calc(12px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(calc(100% - 24px), 640px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgb(250 247 240 / 85%);
+  line-height: 1.35;
+}
+
+#caption h1 {
+  margin: 0 0 2px;
+  font-size: 18px;
+}
+
+#caption p {
+  margin: 0;
+  font-size: 15px;
+}
+
+#caption button {
+  margin-top: 8px;
+}
+
+#sketches {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgb(250 247 240 / 85%);
+}
+
+button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#sketches button {
+  touch-action: pan-x;
+}
+
+button[aria-pressed='true'] {
+  border-color: #4d463c;
+  background: #4d463c;
+  color: #fffdf8;
+}
