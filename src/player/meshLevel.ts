@@ -2,7 +2,7 @@
 // than a small one.
 import * as THREE from 'three';
 import { MeshBVH, type SerializedBVH } from 'three-mesh-bvh';
-import type { Level } from './level';
+import type { Hit, Level } from './level';
 
 /** The triangles of a level as plain arrays, with nothing worked out yet. */
 export interface Solids { positions: Float32Array; index: Uint32Array }
@@ -47,6 +47,7 @@ export const createMeshLevel = (geometries: readonly THREE.BufferGeometry[]): Le
 
 function levelOf(tree: MeshBVH): Level {
   const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  const anyRay = new THREE.Ray();
 
   // Working space for `nearest`: the box searched, and the part of a triangle between two heights, as x, z pairs.
   const search = new THREE.Box3();
@@ -78,6 +79,17 @@ function levelOf(tree: MeshBVH): Level {
       ray.origin.set(x, top, z);
       const hit = tree.raycastFirst(ray, THREE.DoubleSide, 0, top - bottom);
       return hit?.point.y;
+    },
+
+    cast(x, y, z, dx, dy, dz, far): Hit | undefined {
+      anyRay.origin.set(x, y, z);
+      anyRay.direction.set(dx, dy, dz);
+      const hit = tree.raycastFirst(anyRay, THREE.DoubleSide, 0, far);
+      if (!hit?.face) return undefined;
+      // Seen from behind, a face is still met: its normal is turned to face the line.
+      const { x: nx, y: ny, z: nz } = hit.face.normal;
+      const back = nx * dx + ny * dy + nz * dz > 0 ? -1 : 1;
+      return { distance: hit.distance, nx: nx * back, ny: ny * back, nz: nz * back };
     },
 
     nearest(x, z, bottom, top, radius) {

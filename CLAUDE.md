@@ -35,10 +35,11 @@ When this file describes the code differently from how it is, follow the code, s
   - Kitchens, stables and store rooms: chosen by `src/castle/workRooms.ts`; their pieces, and a library's, are more chamber furniture, made in `src/props/kitchen.ts`, `stables.ts`, `stores.ts` and `library.ts` ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
   - `src/player/`: the first-person player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
+  - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
-  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/` and `src/player/meshLevel.ts`.
+  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/player/meshLevel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
