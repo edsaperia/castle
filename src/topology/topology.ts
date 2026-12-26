@@ -29,6 +29,16 @@ export interface Topology {
   connections: Connection[];
   /** The separate paths the recipe asked for, side by side in order, each the ids from the entrance to the top room. */
   paths: string[][];
-  /** Each place's id and the id of its mirror image (its own, on the mirror line); null without mirror symmetry. */
+  /** Each place's id and the id of its mirror image (its own, on the mirror line); null with any other symmetry, or none. */
   mirror: Record<string, string> | null;
+  /** Only with a symmetry about the castle's middle. */
+  round?: RoundTopology;
+}
+
+/** How a symmetry about the castle's middle moves the places. */
+export interface RoundTopology {
+  /** For each motion of the symmetry, in the order of `MOTIONS`, each place's id and the id of its image. */
+  images: Record<string, string>[];
+  /** One place out of each set of images, joined to each other as far as can be: the motions carry them onto all the rest. */
+  sector: string[];
 }

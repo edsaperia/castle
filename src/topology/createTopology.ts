@@ -1,5 +1,6 @@
-import { readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
+import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
+import { createRoundTopology } from './createRoundTopology';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
 type Side = 'left' | 'right';
@@ -24,11 +25,14 @@ interface Draft {
  * way in per path, and there can never be more separate paths than were asked for.
  *
  * With mirror symmetry the first path is the mirror image of the last, and so on inwards. Whatever is done
- * to one path is done to its mirror image in the same step.
+ * to one path is done to its mirror image in the same step. The symmetries about the castle's middle are made in
+ * `createRoundTopology.ts`.
  */
 export function createTopology(request: RecipeRequest, seed: number): Topology {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
+  const symmetry = routeSymmetry(reading.recipe);
+  if (symmetry !== 'none' && symmetry !== 'mirror') return createRoundTopology(reading.recipe, symmetry, seed);
   return new TopologyMaker(reading.recipe, seed).make();
 }
 
@@ -45,7 +49,7 @@ class TopologyMaker {
 
   constructor(private readonly recipe: CastleRecipe, seed: number) {
     this.rng = createRng(seed);
-    this.mirrored = recipe.symmetry === 'mirror';
+    this.mirrored = routeSymmetry(recipe) === 'mirror';
     this.pathCount = recipe.pathsToTopRoom;
     this.entrance = draft('entrance', 1);
     this.topRoom = draft('topRoom', recipe.floors);
