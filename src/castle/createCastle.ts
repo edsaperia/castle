@@ -19,7 +19,7 @@ import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import { layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import type { MeshData } from './meshData';
-import { Storeys } from './storeys';
+import { Storeys, type Grille } from './storeys';
 
 /** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
 export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' };
@@ -144,14 +144,14 @@ export interface PackedStone {
   dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
   cloths: CastleCloths;
   /** What its storeys were made with, besides the plan. They are quick to make again. */
-  storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[] };
+  storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[]; grilles: readonly Grille[] };
   level: PackedLevel;
 }
 export interface PackedLand { land: Land; turn: number; toPlan: number[]; level: PackedLevel }
 
 export const packStone = ({ plan, dressed: whole, level }: Stone): PackedStone => {
   const { plan: _, storeys, ...dressed } = whole;
-  return { plan, dressed, cloths: placeCloths(whole), storeys: { raised: storeys.raised, towers: storeys.towers }, level };
+  return { plan, dressed, cloths: placeCloths(whole), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles }, level };
 };
 export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnType<typeof buildLand>): PackedLand =>
   ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), level });
@@ -168,9 +168,9 @@ export interface OpenCastle {
   start: Player;
 }
 
-export function openCastle({ plan, dressed, cloths, storeys: { raised, towers }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
+export function openCastle({ plan, dressed, cloths, storeys: { raised, towers, grilles }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
   return {
-    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, cloths, land,
+    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land,
     turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: bothLevels(openMeshLevel(level), openMeshLevel(outdoors)), start: startBefore(plan),
   };
 }

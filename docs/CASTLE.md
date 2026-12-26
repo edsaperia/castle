@@ -18,6 +18,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
+| `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
 | `daylight.ts` | Works out how much soft light reaches each corner of each room |
@@ -100,7 +101,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
 - **Rock's grain** on the ground, which is slow noise, is worked out only where the ground is bare and near enough to show it.
 - **Trees** more than 22 units off are four-sided cones.
-- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. The windows are not seen through.
+- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.

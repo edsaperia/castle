@@ -23,8 +23,21 @@ export interface Side {
 /** What fills a cell on a floor: a room, stone through and through, or nothing. */
 export type Filling = Room | 'solid' | undefined;
 
-/** A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. */
-export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate';
+/**
+ * A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. A `grille`, as wide as a doorway, and
+ * a `greatGrille`, as wide as a gate, are shut with bars: they are seen through, and not walked through.
+ */
+export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate' | 'grille' | 'greatGrille';
+
+/** A closed gate or portcullis in a wall between two real spaces, which is none of the plan's openings. */
+export interface Grille {
+  floor: number;
+  /** Its front faces the first. */
+  between: [string, string];
+  edge: [Point, Point];
+  way: 'grille' | 'greatGrille';
+  kind: 'iron gate' | 'portcullis';
+}
 
 /**
  * What stands on a cell's side, as far as this cell sees it.
@@ -82,8 +95,8 @@ export class Storeys {
   /** What has been found to stand on each side, by floor. */
   private readonly stands = new Map<Side, Standing[]>();
 
-  /** `raised` gives a room more floors of height than the plan does, and `towers` adds solid storeys, as [floor, cell]. */
-  constructor(readonly plan: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = []) {
+  /** `raised` gives a room more floors of height than the plan does, `towers` adds solid storeys, as [floor, cell], and `grilles` ways to see through. */
+  constructor(readonly plan: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = [], readonly grilles: readonly Grille[] = []) {
     this.cuts = plan.floors[0].cuts;
     this.cells = cellsOf(this.cuts);
     for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
@@ -112,6 +125,10 @@ export class Storeys {
     return floor;
   }
 
+  private grille(floor: number, one: string, side: Side): Grille | undefined {
+    return this.grilles.find((grille) => grille.floor === floor && grille.between.includes(one) && isEdge(grille.edge, side));
+  }
+
   opening(floor: number, one: string, other: string | undefined): Opening | undefined {
     return this.openings.get(`${floor} ${one} ${other}`);
   }
@@ -135,7 +152,10 @@ export class Storeys {
     // The plan's openings are all the ways there are; an edge can be shared along only part of its length.
     const isWay = opening !== undefined && isEdge(opening.edge, side);
     if (isBuilt(here) || isBuilt(there)) {
-      if (!isWay) return WALL;
+      if (!isWay) {
+        const grille = this.grille(floor, cell, side);
+        return grille ? { kind: 'wall', opening: grille.way } : WALL;
+      }
       if (opening.kind !== 'arcade') return { kind: 'wall', opening: 'doorway' };
       return { kind: 'wall', opening: [cell, side.beyond!].some((id) => this.hasSharpEnd(id, side)) ? 'narrowArcade' : 'arcade' };
     }
