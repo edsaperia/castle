@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import type { Point } from '../src/grid/grid';
+import { tick } from '../src/player/movement';
+import { groundGeometry } from '../src/render/terrainView';
+import { heightAt } from '../src/terrain/heightfield';
+import { facesOf } from './helpers/castleChecks';
+import { lookRound, walkEveryRoute } from './helpers/grandChecks';
+
+/** One of each kind of site, with the keep on a great bridge in the first and on the far bank in the second. The bed is this far down. */
+const CASES = [['river', 1, true, 2.05], ['gorge', 2, false, 9.05]] as const;
+
+/** Places in the plan: so many cells in from the gate's side, from the channel's middle, and so many along it. */
+const CELL = 1.7071;
+const placeOf = (a: number, b: number): Point => [((a - b) * CELL) / Math.SQRT2, ((a + b) * CELL) / Math.SQRT2];
+
+describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed) => {
+  let castle: Castle;
+  /** How high the land is at a place in the plan. */
+  let landAt: (at: Point) => number;
+  beforeAll(() => {
+    castle = createCastle({ ...DEMO_RECIPE, siteKind }, seed);
+    const { terrain, toPlan } = castle.ground;
+    const toMap = toPlan.clone().invert();
+    landAt = ([x, y]) => {
+      const at = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
+      return heightAt(terrain.field, at.x, -at.z) - at.y;
+    };
+  });
+
+  it('is walked on its land along every route to the top room', () => {
+    expect(castle.plan.channel).toMatchObject({ kind: siteKind, keepOnBridge });
+    walkEveryRoute(castle);
+  });
+  it('has no holes, and draws all that can be seen', () => lookRound(castle));
+
+  it('stands with the water right under its channel, and level banks to either side', () => {
+    for (let b = -12; b <= 12; b++) {
+      expect(landAt(placeOf(0, b))).toBeLessThan(-bed + 0.6);
+      expect(landAt(placeOf(0, b))).toBeGreaterThan(-bed - 0.6);
+    }
+    for (const id of castle.plan.rooms.filter(({ kind }) => kind === 'courtyard').flatMap(({ cells }) => cells)) expect(Math.abs(landAt(castle.dressed.storeys.cells.get(id)!.centre))).toBeLessThan(0.15);
+  });
+
+  it('stands on piers that go down into the bed, just where the plan has them', () => {
+    const piers = castle.plan.channel!.bridges.flatMap((bridge) => bridge.piers);
+    expect(piers.length).toBeGreaterThan(3);
+    for (const [x, y] of piers) {
+      // Stone all the way from under the bed to where the vaults spring, 0.3 thick or more.
+      const [foot, head] = [landAt([x, y]) - 0.4, (castle.plan.channel!.lowest - 1) * 2 - 2.8];
+      for (let z = foot; z < head; z += 0.4) expect(castle.level.nearest(x, -y, z, z + 0.1, 0.5), `at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)} up`).toBeDefined();
+    }
+  });
+
+  it('is closed underneath: from the water one sees only stone and sky', () => {
+    const { tree, owners } = facesOf(castle.dressed);
+    const land = new MeshBVH(groundGeometry(castle.ground.terrain).applyMatrix4(castle.ground.toPlan), { indirect: true });
+    const ray = new THREE.Ray();
+    let [met, backs] = [0, 0];
+    const rooms = new Set<string>();
+    for (const a of [-1.6, -0.7, 0.4, 1.3]) {
+      for (let b = -13.3; b < 13; b += 1.1) {
+        const [x, y] = placeOf(a, b);
+        const eye = siteKind === 'river' ? -0.8 : -3.5;
+        // Not from inside a pier.
+        if (castle.level.nearest(x, -y, eye - 0.1, eye + 0.1, 0.5)) continue;
+        for (let i = 0; i < 40; i++) {
+          const up = (i + 0.5) / 40;
+          const [level, turn] = [Math.sqrt(1 - up * up), i * 2.39996];
+          ray.origin.set(x, eye, -y);
+          ray.direction.set(level * Math.cos(turn), up, level * Math.sin(turn));
+          const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+          if (!hit) continue;
+          const earth = land.raycastFirst(ray, THREE.DoubleSide);
+          if (earth && earth.distance < hit.distance) continue;
+          met++;
+          if (owners[hit.faceIndex!] !== 'outside') rooms.add(owners[hit.faceIndex!]);
+          else if (hit.face!.normal.dot(ray.direction) > 1e-4) backs++;
+        }
+      }
+    }
+    expect(met).toBeGreaterThan(1000);
+    // Through an open door high up one may see a room.
+    expect([...rooms].filter((id) => !castle.plan.openings.some(({ floor, between }) => between.some((cell) => { const r = castle.dressed.storeys.at(floor, cell); return typeof r === 'object' && r.id === id; })
+      && between.some((cell) => { const r = castle.dressed.storeys.at(floor, cell); return typeof r === 'object' && r.openToSky; })))).toEqual([]);
+    expect(backs / met).toBeLessThan(0.002);
+  });
+
+  it('keeps the player out of the water, from its courts and from the land outside', () => {
+    const inwards = [placeOf(1, 0), placeOf(-1, 0)].map(([x, y]) => [x / CELL, y / CELL] as const);
+    /** Walks a way for ten seconds. */
+    const walk = ([x, y]: Point, [dx, dy]: readonly [number, number]) => {
+      let player = { ...castle.start, x, y: 0.05, z: -y, yaw: Math.atan2(-dx, dy) };
+      for (let i = 0; i < 600; i++) player = tick(castle.level, player, { right: 0, forward: 1, fast: true });
+      return player;
+    };
+    let tried = 0;
+    // From cells on the banks beside open water, and from beyond the walls at both ends.
+    const { storeys } = castle.dressed;
+    for (const [side, way] of [[-1, inwards[0]], [1, inwards[1]]] as const) {
+      for (let b = -18; b <= 18; b++) {
+        const from = placeOf(side * 3.6, b);
+        const here = storeys.at(1, storeys.cellAt(...from));
+        const beyond = storeys.at(1, storeys.cellAt(...placeOf(side * 2, b)));
+        if (beyond !== undefined || (here !== undefined && (here === 'solid' || !here.openToSky))) continue;
+        tried++;
+        expect(walk(from, way).y, `from ${from.map((v) => v.toFixed(1)).join(', ')}`).toBeGreaterThan(-1.6);
+      }
+    }
+    expect(tried).toBeGreaterThan(8);
+  });
+});
