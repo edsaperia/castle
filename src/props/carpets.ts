@@ -1,25 +1,31 @@
 import * as THREE from 'three';
 import { CARPET_BORDER, CARPET_FIELD, fitCarpet, type CarpetKind, type Floor } from '../fitting';
-import { BORDER_VERSIONS, CARPET_DESIGNS, carpetBorder, carpetField, FIELD_VERSIONS, type CarpetDesign } from '../materials/carpets';
+import { BORDER_VERSIONS, CARPET_DESIGNS, carpetBorder, carpetField, dyesOf, FIELD_VERSIONS, type CarpetDesign } from '../materials/carpets';
 import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { deriveSeed } from '../materials/noise';
 import { pickVersions, versionBox } from '../materials/sheet';
 import { pick, type Surface } from '../materials/surface';
 import { createRng } from '../rng';
 import { metres } from '../scale';
+import { carpetEdge, FRINGE } from './carpetEdge';
+import type { Contact } from './contactShadow';
 import { shared } from './shared';
 import { fillWithVersions, Rectangles, slowTone } from './versionedFace';
 
 /**
- * How far a carpet's top is above the floor: enough never to flicker against it, and less than the 0.004 at which
- * `src/lighting/` lays pools of light, so that they fall on the carpet and not under it.
+ * How thick a carpet is: 2 cm, a deep pile, so that it is seen to lie on the floor. `src/lighting/` lays pools of light a
+ * little higher (`POOL_LIFT`), so that they fall on the carpet and not under it.
  */
-export const CARPET_RAISE = metres(0.005);
+export const CARPET_RAISE = metres(0.02);
+/** How far a carpet's contact shadow spreads over the floor. */
+const SHADOW = metres(0.1);
 
 export interface CarpetOptions {
   kind?: CarpetKind;
   design?: CarpetDesign;
   seed?: number;
+  /** A fringe at each end, which lies 0.04 past its length. Left out, it has one if the floor is long enough. */
+  isFringed?: boolean;
 }
 
 function wool(surface: Surface, name: string): THREE.MeshStandardMaterial {
@@ -77,5 +83,16 @@ export function carpet(library: MaterialLibrary, floor: Floor, options: CarpetOp
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  const { isFringed = floor.length - length >= FRINGE.long * 2 } = options;
+  const binding = shared(library, 'carpet edge', () => {
+    const [r, g, b] = dyesOf(library.seed).figure;
+    const material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).multiplyScalar(0.42), roughness: 1 });
+    material.name = 'Carpet edge';
+    return material;
+  });
+  const edging = new THREE.Mesh(carpetEdge(width, length, CARPET_RAISE, isFringed), binding);
+  edging.receiveShadow = true;
+  group.add(edging);
+  group.userData.contact = { on: 'floor', width, height: length, middle: [0, 0], spread: SHADOW } satisfies Contact;
   return group;
 }

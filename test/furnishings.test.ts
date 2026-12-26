@@ -36,8 +36,9 @@ describe('fitted furnishings', () => {
     ['Great window', () => greatWindow(library, { width: 4.4, height: 6 }, { tracery: 'Circles' }), { x: 4.24, y: 5.878268 }],
     ['Great window', () => greatWindow(library, { width: 4.4, height: 6 }, { tracery: 'Branching bars' }), { x: 4.24, y: 5.878268 }],
     ['Rose window', () => fittedRoseWindow(library, { width: 3, height: 2 }), { x: 2, y: 2 }],
-    ['Large rug', () => carpet(library, { width: 2, length: 3 }), { x: 1.9, y: 0, z: 2.7 }],
-    ['Runner', () => carpet(library, { width: 0.9, length: 7 }, { kind: 'Runner' }), { x: 0.6, y: 0, z: 7 }],
+    // Without the fringe, which lies past a carpet's length where there is room.
+    ['Large rug', () => carpet(library, { width: 2, length: 3 }, { isFringed: false }), { x: 1.9, y: 0.012, z: 2.7 }],
+    ['Runner', () => carpet(library, { width: 0.9, length: 7 }, { kind: 'Runner' }), { x: 0.6, y: 0.012, z: 7 }],
     // A bench on each side stands 0.04 off and is 0.15 wide, so 0.38 more in all. A flame's tip is the highest thing.
     ['Trestle table', () => banquetTable(library, { width: 2, length: 2.174 }), { x: 0.78, z: 1.2 }],
     ['Feasting table', () => banquetTable(library, { width: 2.174, length: 6.588 }, { kind: 'Feasting table' }), { x: 1.03, z: 5.4 }],
@@ -172,8 +173,9 @@ describe('a carpet', () => {
   it('lies above the floor and under the pools of light', () => {
     const rug = carpet(library, { width: 3, length: 4 });
     const { min, max } = propBounds(rug!);
-    expect(min.y).toBeCloseTo(CARPET_RAISE, 6);
-    expect(max.y).toBeCloseTo(CARPET_RAISE, 6);
+    // Its edge comes down to the floor, and its binding stands 0.002 over its pile.
+    expect(min.y).toBeCloseTo(0, 6);
+    expect(max.y).toBeCloseTo(CARPET_RAISE + 0.002, 6);
     expect(CARPET_RAISE).toBeGreaterThanOrEqual(0.002);
 
     const window = lancetRow(library, { width: 2, height: 2 })!;
@@ -184,7 +186,7 @@ describe('a carpet', () => {
     lights.show(createSky({ hour: 12, season: 'spring', weather: 'clear' }));
     const pools = lights.object.children[0].children.filter(({ name }) => name === 'Light pool');
     expect(pools).toHaveLength(1);
-    expect(propBounds(pools[0]).min.y).toBeGreaterThan(CARPET_RAISE + 0.001);
+    expect(propBounds(pools[0]).min.y).toBeGreaterThan(max.y + 0.001);
     lights.dispose();
   });
 

@@ -3,6 +3,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { deriveSeed } from '../materials/noise';
 import { circle, pointedArch, slab } from '../props/arches';
 import { chandelier, floorCandelabrum, wallTorch } from '../props/candles';
+import { contactShadowsIn } from '../props/contactShadow';
 import { banner, lectern, painting, woodenDoor } from '../props/furnishings';
 import { box, Parts } from '../props/parts';
 import { pointedWindow, roseWindow, traceriedWindow } from '../props/windows';
@@ -89,6 +90,9 @@ export function buildHall(library: MaterialLibrary): Hall {
     place(banner(library, { seed: seed(`south banner ${side}`) }), side * metres(3), metres(2.6), south, Math.PI);
   }
   place(painting(library, { subject: 'landscape', seed: seed('landscape') }), east, metres(1.8), middle, -Math.PI / 2);
+
+  const shadows = contactShadowsIn(object);
+  if (shadows) object.add(shadows);
 
   const stone = (name: 'Flagstone floor' | 'Ashlar wall'): SideStone => ({ map: library.get(name).map!, span: library.span(name) });
   return { object, windows, stoneOf: ({ facing }) => stone(facing.z > 0.5 ? 'Flagstone floor' : 'Ashlar wall') };
