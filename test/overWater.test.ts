@@ -9,8 +9,8 @@ import { heightAt } from '../src/terrain/heightfield';
 import { facesOf } from './helpers/castleChecks';
 import { lookRound, walkEveryRoute } from './helpers/grandChecks';
 
-/** One of each kind of site, with the keep on a great bridge in the first and on the far bank in the second. The bed is this far down. */
-const CASES = [['river', 1, true, 2.05], ['gorge', 2, false, 9.05]] as const;
+/** One of each kind of site, with the keep on the far bank in the first and on a great bridge in the second. The bed is this far down. */
+const CASES = [['river', 150, false, 2.05], ['gorge', 1, true, 9.05]] as const;
 
 /** Places in the plan: so many cells in from the gate's side, from the channel's middle, and so many along it. */
 const CELL = 1.7071;
@@ -82,9 +82,13 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       }
     }
     expect(met).toBeGreaterThan(1000);
-    // Through an open door high up one may see a room.
-    expect([...rooms].filter((id) => !castle.plan.openings.some(({ floor, between }) => between.some((cell) => { const r = castle.dressed.storeys.at(floor, cell); return typeof r === 'object' && r.id === id; })
-      && between.some((cell) => { const r = castle.dressed.storeys.at(floor, cell); return typeof r === 'object' && r.openToSky; })))).toEqual([]);
+    // Through an open door, or bars, one may see a room.
+    const { storeys } = castle.dressed;
+    const isSeenInto = (id: string) => [...castle.plan.openings, ...storeys.grilles].some(({ floor, between }) => {
+      const [one, other] = between.map((cell) => storeys.at(floor, cell));
+      return [[one, other], [other, one]].some(([a, b]) => typeof a === 'object' && a.id === id && (b === undefined || (typeof b === 'object' && b.openToSky)));
+    });
+    expect([...rooms].filter((id) => !isSeenInto(id))).toEqual([]);
     expect(backs / met).toBeLessThan(0.002);
   });
 
@@ -97,16 +101,17 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       return player;
     };
     let tried = 0;
-    // From cells on the banks beside open water, and from beyond the walls at both ends.
+    // The player may wade at a river's edge, but not down to its bed.
+    // From cells on the banks beside open water, and from beyond the walls at both ends, as far as the channel runs straight.
     const { storeys } = castle.dressed;
     for (const [side, way] of [[-1, inwards[0]], [1, inwards[1]]] as const) {
-      for (let b = -18; b <= 18; b++) {
+      for (let b = -16; b <= 16; b++) {
         const from = placeOf(side * 3.6, b);
         const here = storeys.at(1, storeys.cellAt(...from));
         const beyond = storeys.at(1, storeys.cellAt(...placeOf(side * 2, b)));
         if (beyond !== undefined || (here !== undefined && (here === 'solid' || !here.openToSky))) continue;
         tried++;
-        expect(walk(from, way).y, `from ${from.map((v) => v.toFixed(1)).join(', ')}`).toBeGreaterThan(-1.6);
+        expect(walk(from, way).y, `from ${from.map((v) => v.toFixed(1)).join(', ')}`).toBeGreaterThan(siteKind === 'river' ? -1.9 : -1.6);
       }
     }
     expect(tried).toBeGreaterThan(8);

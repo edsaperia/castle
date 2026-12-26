@@ -795,7 +795,8 @@ class Dresser {
     for (const { id, sides } of this.storeys.cells.values()) {
       if (this.undersides.get(`${floor} ${id}`) !== facets) continue;
       for (const { from, to, beyond } of sides) {
-        if (this.undersides.get(`${floor} ${beyond}`) === facets) continue;
+        // Where a wall stands beside the vault there is no face, and the last one ends at it.
+        if (this.undersides.get(`${floor} ${beyond}`) === facets || isBuilt(this.storeys.at(floor, beyond))) continue;
         const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
         starts.set(pointKey(from), angle);
         ends.set(pointKey(to), angle);
