@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: topology</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/topology.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Castle topology</h1>
+      <p id="summary" role="status"></p>
+      <div id="diagram"></div>
+      <ul id="legend"></ul>
+      <p><a href="./">The sketch grid in 3D</a></p>
+    </main>
+    <form id="recipe">
+      <div class="field">
+        <label for="floors">Floors</label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="One floor fewer">−</button>
+          <input id="floors" type="number" inputmode="numeric" step="1" />
+          <button type="button" data-step="1" aria-label="One floor more">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="paths">Paths to the top room</label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="One path fewer">−</button>
+          <input id="paths" type="number" inputmode="numeric" step="1" />
+          <button type="button" data-step="1" aria-label="One path more">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="rooms">Other destination rooms</label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="One room fewer">−</button>
+          <input id="rooms" type="number" inputmode="numeric" step="1" />
+          <button type="button" data-step="1" aria-label="One room more">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="symmetry">Symmetry</label>
+        <select id="symmetry">
+          <option value="none">None</option>
+          <option value="mirror">Mirror</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="seed">Seed</label>
+        <input id="seed" type="number" inputmode="numeric" step="1" />
+      </div>
+      <button type="button" id="new-seed">New seed</button>
+    </form>
+    <script type="module" src="/src/topologyPage.ts"></script>
+  </body>
+</html>
