@@ -25,6 +25,8 @@ export interface Walls {
   towers: number[];
   /** Low buildings against the outer of two rings, each a cell for a stair and one for its door. */
   leanTos: [number, number][];
+  /** How many cells further in the inner of two rings stands than the outer; 0 with one ring. */
+  ringInset: number;
   /** How far each cell is from the outside, in steps and diagonal steps: 1 on the curtain wall. 0 is outside. */
   depth: Uint8Array;
 }
@@ -43,6 +45,8 @@ export interface WallRequest {
   hallHalfWidth: number;
   /** With two rings, how far it reaches in past the inner one. */
   hallPastRing: number;
+  /** How wide the outer bailey is between them, in cells. */
+  baileyWidth: number;
   /** How far the site reaches in each direction, for a wall that follows its edge: see `siteEdge.ts`. */
   edge?: readonly number[];
 }
@@ -52,10 +56,10 @@ const LONG_EDGE = 1 + Math.SQRT1_2;
 const OCTAGON_REACH = Math.hypot(0.5, (1 + Math.SQRT2) / 2);
 /** How deep the entrance hall is behind a single wall. */
 const HALL_DEEP = 3;
-/** From the outside in: the outer ring, a bailey two cells wide, and the inner ring. */
-const INNER_RING = 4;
 /** Towers along a straight stretch of wall are at least this many steps apart. */
 const TOWER_SPACING = 4;
+/** And on a slanting one, where that is two corners along. */
+const CORNER_SPACING = 4;
 /** An irregular wall comes in to this share of the way out where the site is narrowest. */
 const NARROWEST = 0.68;
 
@@ -100,17 +104,20 @@ export function makeWalls(request: WallRequest, lattice: Lattice, rng: Rng): Wal
 class WallMaker {
   private readonly images: Int32Array[];
   private readonly cells: number[];
+  /** How deep the inner of two rings is: past the outer one and the bailey. */
+  private readonly innerRing: number;
 
   constructor(private readonly request: WallRequest, private readonly lattice: Lattice, private readonly rng: Rng) {
     this.images = request.motions.map((motion) => imagesOf(lattice, motion));
     this.cells = Array.from({ length: lattice.count }, (_, cell) => cell);
+    this.innerRing = request.baileyWidth + 2;
   }
 
   make(): Walls {
     const { lattice, request: { shape, isRound, hallHalfWidth: half, floors, hasFreeWings, hallPastRing } } = this;
     const { a, b } = lattice;
     // A plain square needs none of what the other shapes do, and comes out as it always has.
-    const isPlain = shape === 'square' && !hasFreeWings && !isRound;
+    const isPlain = shape === 'square' && !hasFreeWings && !isRound && this.request.motions.every(({ aa }) => aa === 1);
     const inside = this.shapeOf(shape);
     if (hasFreeWings) this.cutCorner(inside);
     const depth = this.depths(inside);
@@ -123,7 +130,7 @@ class WallMaker {
 
     const isDouble = shape === 'concentric';
     const wallFloors = isDouble ? (floors >= 4 ? 2 : 1) : floors >= 5 ? 2 : 1;
-    const hallDeep = isDouble ? INNER_RING + hallPastRing : HALL_DEEP;
+    const hallDeep = isDouble ? this.innerRing + hallPastRing : HALL_DEEP;
     const front = this.cells.filter((cell) => Math.abs(b(cell)) <= half && a(cell) >= -deep && a(cell) < (isRound ? half + 1 : -deep + hallDeep));
     const hall = isRound ? this.withImages(front) : front;
     const isHall = new Set(hall);
@@ -132,13 +139,13 @@ class WallMaker {
     for (const cell of this.cells) {
       if (!inside[cell] || isHall.has(cell)) continue;
       if (depth[cell] === 1) curtain[cell] = isDouble ? 1 : wallFloors;
-      else if (isDouble && depth[cell] === INNER_RING) curtain[cell] = wallFloors;
-      else if (isDouble && depth[cell] < INNER_RING) bailey[cell] = 1;
+      else if (isDouble && depth[cell] === this.innerRing) curtain[cell] = wallFloors;
+      else if (isDouble && depth[cell] < this.innerRing) bailey[cell] = 1;
     }
     const gate = lattice.at(-deep, 0);
     const gates = isRound ? this.withImages([gate]) : [gate];
     const towers = isPlain ? this.squareTowers({ deep, wide }) : this.towers(curtain, depth, isHall, isDouble);
-    return { deep, back, wide, isStraight: shape === 'square', inside, curtain, bailey, hall, gates, towers, leanTos: isDouble ? this.leanTos(depth, isHall) : [], depth };
+    return { deep, back, wide, isStraight: shape === 'square', inside, curtain, bailey, hall, gates, towers, ringInset: isDouble ? this.innerRing - 1 : 0, leanTos: isDouble && this.request.baileyWidth > 1 ? this.leanTos(depth, isHall) : [], depth };
   }
 
   private below(count: number): number {
@@ -225,10 +232,10 @@ class WallMaker {
 
   /** How far the wall may stand out at each angle: as the site's own edge goes, or as one made up here. */
   private reachOfSite(): (angle: number) => number {
-    const { request: { radius, edge }, rng } = this;
+    const { request: { radius, edge, motions }, rng } = this;
     if (edge && edge.length > 0) {
-      // The shape of the edge, drawn in until three quarters of it stand on the footprint.
-      const usual = edge.slice().sort((x, y) => x - y)[Math.floor(edge.length / 4)];
+      // The shape of the edge, drawn in until most of it is inside the footprint. Only what stands out furthest is cut off.
+      const usual = edge.slice().sort((x, y) => x - y)[Math.floor(edge.length * 0.7)];
       const share = Math.min(1, radius / usual);
       return (angle) => {
         const at = ((angle / (2 * Math.PI) + 1) % 1) * edge.length;
@@ -236,8 +243,17 @@ class WallMaker {
         return Math.max(NARROWEST * radius, (one + (next - one) * (at % 1)) * share);
       };
     }
-    const waves = [2, 3, 4, 5, 7].map((times) => ({ times, turn: rng() * 2 * Math.PI, height: (0.6 + 0.8 * rng()) / Math.sqrt(times) }));
-    const height = (angle: number) => waves.reduce((sum, wave) => sum + wave.height * Math.cos(wave.times * angle + wave.turn), 0);
+    const waves = [2, 3, 4, 5, 7, 8].map((times) => ({ times, turn: rng() * 2 * Math.PI, height: (0.6 + 0.8 * rng()) / Math.sqrt(times) }));
+    // Where the wall is to be symmetric, so is the edge: at each angle it is the mean of all the images'.
+    const anglesOf = (angle: number) => {
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      const [a, b] = [x + y, y - x];
+      return motions.map(({ aa, ab, ba, bb }) => {
+        const [c, d] = [aa * a + ab * b, ba * a + bb * b];
+        return Math.atan2(c + d, c - d);
+      });
+    };
+    const height = (angle: number) => anglesOf(angle).reduce((total, one) => total + waves.reduce((sum, wave) => sum + wave.height * Math.cos(wave.times * one + wave.turn), 0), 0);
     const all = Array.from({ length: 72 }, (_, i) => height((i / 72) * 2 * Math.PI));
     const [low, high] = [Math.min(...all), Math.max(...all)];
     // Above its middling height the edge is beyond the footprint, so that most of the wall stands well out.
@@ -303,9 +319,13 @@ class WallMaker {
     const wall = this.cells.filter((cell) => curtain[cell] > 0);
     for (const cell of wall) if (depth[cell] === 1 && neighbours[cell].some((n) => isHall.has(n))) add(cell, 0);
     const outwards = (cell: number) => neighbours[cell].filter((n) => n < 0 || depth[n] < depth[cell]).length;
-    for (const ring of isDouble ? [1, INNER_RING] : [1]) {
+    for (const ring of isDouble ? [1, this.innerRing] : [1]) {
       const own = wall.filter((cell) => depth[cell] === ring);
-      for (const cell of own) if (outwards(cell) === 2) add(cell, 0);
+      // On a slanting stretch every other cell is a corner, so there they are spaced too, starting from its ends.
+      const isEnd = (cell: number) => neighbours[cell].some((n) => n >= 0 && depth[n] === ring && outwards(n) === 1);
+      const corners = own.filter((cell) => outwards(cell) === 2);
+      for (const cell of corners) if (isEnd(cell)) add(cell, 0);
+      for (const cell of corners) add(cell, CORNER_SPACING);
       const straight = own.filter((cell) => outwards(cell) === 1).map((cell) => [this.rng(), cell]).sort((x, y) => x[0] - y[0]);
       for (const [, cell] of straight) add(cell, TOWER_SPACING);
     }

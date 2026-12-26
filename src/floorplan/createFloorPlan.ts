@@ -10,7 +10,7 @@ import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import type { FloorPlan, Gate, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
-import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, type LayoutRequest } from './layOut';
+import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { vary } from './vary';
 import { makeWalls, NoWall, type Walls } from './walls';
@@ -96,6 +96,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       hallHalfWidth: isRound ? ARM_HALF_WIDTH : hallHalfWidth(topology.paths.length),
       // Many routes need more ways out of the hall.
       hallPastRing: topology.paths.length >= CROWDED_PATHS ? 3 : 2,
+      baileyWidth: topology.paths.length >= MANY_PATHS ? 1 : 2,
     }, lattice, rng);
     const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng };
     const layout = isRound ? layOutRound(request, symmetry) : layOut(request);

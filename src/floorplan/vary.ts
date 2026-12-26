@@ -11,6 +11,8 @@ const CHANGED = 0.2;
  * in another wall, or a wall across them. Every cell keeps its kind, and every room its way in.
  */
 export function vary(building: Building, motions: readonly Motion[], rng: Rng): void {
+  // Each change is made in one place only.
+  building.endSymmetry();
   const { lattice, rooms } = building;
   const images = motions.map((motion) => imagesOf(lattice, motion));
   const pick = <T>(choices: readonly T[]): T => choices[Math.floor(rng() * choices.length)];

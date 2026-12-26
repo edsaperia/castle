@@ -1,15 +1,20 @@
 import { createFloorPlan, NoFloorPlan } from './floorplan/createFloorPlan';
 import { findCrossings } from './floorplan/crossings';
 import type { FloorPlan, RoomKind } from './floorplan/floorPlan';
-import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type Symmetry } from './recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type CurtainWall, type RecipeRequest, type SiteKind, type Symmetry, type SymmetryDegree } from './recipe/recipe';
 import { ROOM_COLOURS } from './render/floorPlanBlocks';
+import { siteEdge } from './floorplan/siteEdge';
 import { createFloorPlanView, ROUTE_COLOURS } from './render/floorPlanView';
+import { generateTerrain } from './terrain/terrain';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const floors = find<HTMLInputElement>('#floors');
 const rooms = find<HTMLInputElement>('#rooms');
 const paths = find<HTMLInputElement>('#paths');
 const symmetry = find<HTMLSelectElement>('#symmetry');
+const degree = find<HTMLSelectElement>('#degree');
+const wall = find<HTMLSelectElement>('#wall');
+const site = find<HTMLSelectElement>('#site');
 const seed = find<HTMLInputElement>('#seed');
 const form = find<HTMLFormElement>('#recipe');
 const panel = find<HTMLDetailsElement>('#panel');
@@ -64,20 +69,37 @@ function showFloors() {
   view.showFloors(highest);
 }
 
+let lastEdge: { key: string; edge: number[] } | null = null;
+
+/** The edge of the site on the terrain that this seed makes. */
+function edgeOf(siteKind: SiteKind, seed: number): number[] {
+  const key = `${siteKind} ${seed}`;
+  if (lastEdge?.key !== key) lastEdge = { key, edge: siteEdge(generateTerrain({ seed, siteKind })) };
+  return lastEdge.edge;
+}
+
 function show() {
+  // Without symmetry there is nothing for it to hold for.
+  degree.disabled = symmetry.value === 'none';
   // An empty box reads as NaN, which the recipe refuses.
   const request: RecipeRequest = {
     floors: floors.valueAsNumber,
     otherDestinationRooms: rooms.valueAsNumber,
     pathsToTopRoom: paths.valueAsNumber,
     symmetry: symmetry.value as Symmetry,
+    symmetryDegree: degree.value as SymmetryDegree,
+    curtainWall: wall.value as CurtainWall,
+    siteKind: site.value as SiteKind,
   };
   const reading = readRecipe(request);
   const refusals = reading.ok ? [] : reading.refusals;
   if (!Number.isInteger(seed.valueAsNumber)) refusals.push('The seed must be a whole number.');
   let plan: FloorPlan | null = null;
   try {
-    if (reading.ok && refusals.length === 0) plan = createFloorPlan(reading.recipe, seed.valueAsNumber);
+    if (reading.ok && refusals.length === 0) {
+      const { curtainWall, siteKind } = reading.recipe;
+      plan = createFloorPlan(reading.recipe, seed.valueAsNumber, { edge: curtainWall === 'irregular' ? edgeOf(siteKind, seed.valueAsNumber) : undefined });
+    }
   } catch (error) {
     if (!(error instanceof NoFloorPlan)) throw error;
     refusals.push(error.message);
@@ -107,6 +129,9 @@ floors.valueAsNumber = DEFAULT_RECIPE.floors;
 rooms.valueAsNumber = DEFAULT_RECIPE.otherDestinationRooms;
 paths.valueAsNumber = DEFAULT_RECIPE.pathsToTopRoom;
 symmetry.value = DEFAULT_RECIPE.symmetry;
+degree.value = DEFAULT_RECIPE.symmetryDegree;
+wall.value = DEFAULT_RECIPE.curtainWall;
+site.value = DEFAULT_RECIPE.siteKind;
 // `floorplan.html?seed=12` opens a given seed.
 const asked = Number(new URLSearchParams(location.search).get('seed') ?? 1);
 seed.valueAsNumber = Number.isInteger(asked) ? asked : 1;

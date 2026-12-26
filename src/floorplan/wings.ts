@@ -9,7 +9,6 @@ import type { Walls } from './walls';
  */
 export function raiseWings(building: Building, walls: Walls, core: ReadonlySet<number>, rng: Rng): void {
   const { lattice, floors } = building;
-  const isDouble = walls.leanTos.length > 0;
   const walk = Math.max(...walls.curtain) + 1;
   const wings = [0, 1, 2, 3].map(() => ({
     depth: 1 + Math.floor(rng() * 3),
@@ -18,7 +17,7 @@ export function raiseWings(building: Building, walls: Walls, core: ReadonlySet<n
   for (let cell = 0; cell < lattice.count; cell++) {
     if (!building.inside[cell] || walls.curtain[cell] || walls.bailey[cell] || core.has(cell)) continue;
     const { depth, height } = wings[wallSide(lattice.a(cell), lattice.b(cell))];
-    if (walls.depth[cell] > (isDouble ? 4 : 1) + depth) continue;
+    if (walls.depth[cell] > walls.ringInset + 1 + depth) continue;
     let top = height;
     for (let floor = 1; floor <= floors; floor++) {
       const owner = building.owner[floor][cell];

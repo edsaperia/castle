@@ -42,7 +42,39 @@
           <label for="symmetry">Symmetry</label>
           <select id="symmetry">
             <option value="none">None</option>
-            <option value="mirror">Mirror</option>
+            <option value="mirror">Mirror, through the gate</option>
+            <option value="axisMirror">Mirror, corner to corner</option>
+            <option value="halfTurn">Half turn</option>
+            <option value="quarterTurn">Quarter turn</option>
+            <option value="twoMirrors">Two mirrors</option>
+            <option value="fourMirrors">Four mirrors</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="degree">What is symmetric</label>
+          <select id="degree">
+            <option value="full">Everything</option>
+            <option value="nearly">Nearly everything</option>
+            <option value="core">The core, not the wings</option>
+            <option value="routes">Outline and routes</option>
+            <option value="outline">Outline only</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wall">Curtain wall</label>
+          <select id="wall">
+            <option value="square">Square</option>
+            <option value="octagonal">Octagonal</option>
+            <option value="irregular">Along the site’s edge</option>
+            <option value="concentric">Two rings</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="site">Site</label>
+          <select id="site">
+            <option value="valley">Valley</option>
+            <option value="crag">Crag</option>
+            <option value="coast">Coast</option>
           </select>
         </div>
         <div class="field">

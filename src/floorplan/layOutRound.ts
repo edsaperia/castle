@@ -2,6 +2,7 @@ import type { Symmetry } from '../recipe/recipe';
 import { isMirror, MOTIONS } from '../symmetry/symmetry';
 import type { Connection } from '../topology/topology';
 import { Building, type Side } from './building';
+import { OutOfEffort } from './corridors';
 import {
   CROWDED_PATHS, DeadEnd, LayoutMaker, MANY_PATHS, OCTAGON_HALL, range, rect, ROOM_SHAPES, SMALL_SHAPES,
   type Layout, type LayoutRequest, type Shape, type StairSite,
@@ -314,7 +315,11 @@ class RoundLayoutMaker extends LayoutMaker {
     const linked = this.linksOn(floor);
     const linkedAbove = floor + 1 === this.floors ? this.linksOn(floor + 1) : [];
     let best: { score: number; order: StairSite[] } | null = null;
-    for (const order of orders(stairs)) {
+    const all = orders(stairs);
+    // This is work too, and counts as some of the searching a castle may have.
+    this.request.effort.left -= Math.ceil((all.length * turns.length ** paths.length) / 4);
+    if (this.request.effort.left <= 0) throw new OutOfEffort();
+    for (const order of all) {
       for (let choice = 0; choice < turns.length ** paths.length; choice++) {
         const turned = order.map((site, i) => this.turned(site, turns[Math.floor(choice / turns.length ** i) % turns.length]));
         const score = this.tangleOf(floor, paths, turned, linked, linkedAbove) + 4 * this.request.rng();
@@ -376,12 +381,26 @@ class RoundLayoutMaker extends LayoutMaker {
     for (const { one, other, motion } of linked) {
       const [here, there] = [lines[indexOf.get(one)!], lines[indexOf.get(other)!].map((cell) => building.image(motion, cell))];
       sum += Math.min(...here.flatMap((cell) => there.map((far) => this.apart(cell, far))));
+      // The hall parts the ground floor, and nothing can be joined through it.
+      if (floor === 1 && this.groundOf(here[1]) !== this.groundOf(there[1])) sum += 100;
     }
     for (const { one, other, motion } of linkedAbove) {
       sum += 0.7 * this.apart(order[indexOf.get(one)!].at, building.image(motion, order[indexOf.get(other)!].at));
     }
     return sum;
   }
+
+  /** Which part of the ground floor a cell is in, of those that the arms of the hall divide it into. */
+  private groundOf(cell: number): string {
+    const { walls: { hall }, lattice } = this;
+    const [a, b] = [lattice.a(cell), lattice.b(cell)];
+    this.arms ??= [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([x, y]) => hall.includes(lattice.at(4 * x, 4 * y)));
+    // The arms in the order they come round the middle; a cell is between the last one before it and the next.
+    const turn = (x: number, y: number) => (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI);
+    return String(this.arms.filter(([x, y]) => turn(x, y) < turn(a, b)).length % this.arms.length);
+  }
+
+  private arms?: number[][];
 
   /** On the mirror line a corridor goes straight on, not in from one side. */
   protected override endsOf(ones: readonly number[], others: readonly number[] | null, cells: readonly number[]): [number, number | null] {

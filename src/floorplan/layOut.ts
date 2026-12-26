@@ -353,9 +353,8 @@ export class LayoutMaker {
     this.buildRanges(sideDepths);
   }
 
-  /** How far inside the outer wall the inner one stands, if there are two. */
   protected get ringInset(): number {
-    return this.walls.bailey.some((is) => is > 0) ? 3 : 0;
+    return this.walls.ringInset;
   }
 
   /** The lower ranges along the curtain wall: on the left, on the right and behind. */
@@ -973,6 +972,9 @@ export class LayoutMaker {
       const [first, last] = this.endsOf(ones, others, cells);
       settle(from, first);
       if (last !== null) settle(to, last);
+      // A link to an image of its own path has both its junctions on one corridor, and they must keep their order.
+      const stretch = junctions.get(from)?.stretch;
+      if (stretch && last !== null && stretch === junctions.get(this.locate(to).own)?.stretch && !leavesPlaces(stretch)) throw new DeadEnd('a link’s two ends are out of order');
       this.buildCorridor(floor, first, cells, last, { from, to });
     };
     const link = (from: string, to: string) => {
