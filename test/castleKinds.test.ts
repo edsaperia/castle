@@ -55,7 +55,8 @@ describe('castles of every kind', () => {
       const outdoors = dressed.lamps.filter(({ room }) => room === null);
       expect(outdoors).toHaveLength(plan.gates.length * 2);
       for (const { edge: [p, q] } of plan.gates) {
-        expect(outdoors.filter(({ at }) => Math.hypot(at[0] - (p[0] + q[0]) / 2, at[1] - (p[1] + q[1]) / 2) < 1)).toHaveLength(2);
+        // Beside the gate itself, or no further from it than the middle of a gatehouse's passage: hypot(0.9, 1.5) = 1.75.
+        expect(outdoors.filter(({ at }) => Math.hypot(at[0] - (p[0] + q[0]) / 2, at[1] - (p[1] + q[1]) / 2) < 1.76)).toHaveLength(2);
       }
     });
   });

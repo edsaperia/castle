@@ -6,7 +6,7 @@ While a castle is made, the page draws its **blueprint**: the curtain wall, the 
 
 The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, and the seed. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -18,6 +18,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
+| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -55,7 +56,7 @@ It reads the floor plan only through what `FloorPlan` promises.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
 
-- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches, great doors standing open and a portcullis drawn up into its arch ([DOORS.md](DOORS.md)).
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
 
 ## Furnishings
@@ -99,7 +100,10 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Speed
 
-- **Other threads** do the slow work: the plan and its stone on one, the land on another, the stone and timber textures and the furnishings on a third, the glass on a fourth.
+- **Other threads** do the slow work, four of them (`workshop.ts`). Everything waits for the stone, so its thread makes the plan and the stone and nothing else. The second paints textures; the third the glass, then textures; the fourth grows the land, paints the flags, lays the land and works out how the player meets the stone. The land is grown before there is a plan, and the plan is made once and handed on.
+- **The furnishings** are asked for once the castle is shown: started sooner, they take the few cores a phone has from the castle itself. Three threads make them, sorted so that no picture is painted twice.
+- **The painting is quick but plain at heart:** `brushwork`, `noiseField` and `normalMap` must give the very numbers of their plain versions, kept in `test/helpers/plainPainting.ts`, or every texture would change.
+- **`?debug`** says how long each stage and each thread's task took.
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
 - **Rock's grain** on the ground, which is slow noise, is worked out only where the ground is bare and near enough to show it.
 - **Trees** more than 22 units off are four-sided cones.
@@ -122,7 +126,7 @@ A phone has no console, so the page says it itself.
 
 ## Known limits
 
-- A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
+- On the build machine, which has four processor cores and draws without a graphics chip, the first castle of a visit takes about 3.5 s to make, and the next ones about 2 s. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
 - Fireplaces have no chimneys.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.

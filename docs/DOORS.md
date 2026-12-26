@@ -33,7 +33,7 @@ In the castle:
 
 ## Open doors
 
-- **Each gate** has great doors, studded, with a wicket in one, and a portcullis drawn up into its arch. These doors open outwards: straight inside a front gate the routes always turn aside, through where the leaves would stand.
+- **Each gate** has great doors, studded, with a wicket in one, and a portcullis drawn up into its arch, but at a palace's porch. A gatehouse has a second portcullis in its front arch, and its doors stand along its passage ([ENTRANCES.md](ENTRANCES.md)). These doors open outwards: straight inside a front gate the routes always turn aside, through where the leaves would stand.
 - **Every other door opens into a room** rather than a corridor, and into the grander of two rooms. Never into a stair.
 - **Grand rooms** (the gate hall, a great hall, the top room and the other destination rooms) have studded doors with scrolls on their straps, double where the way is wide.
 - **Rooms of one or two cells** have a single leaf, however wide the way, and larger ones double doors.

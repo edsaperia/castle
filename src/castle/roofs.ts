@@ -150,7 +150,7 @@ export function spire(maker: MeshMaker, outline: readonly Point[], centre: Point
 }
 
 /** A small gilded ball under a point. */
-function finial(maker: MeshMaker, [x, y, z]: Place, size: number) {
+export function finial(maker: MeshMaker, [x, y, z]: Place, size: number) {
   const ring = [0, 1, 2, 3].map((i): Place => [x + size * Math.cos((i * Math.PI) / 2), y + size * Math.sin((i * Math.PI) / 2), z + size]);
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % 4];

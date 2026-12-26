@@ -75,18 +75,22 @@ function measureFaults({ size, spacing, heights }: Heightfield, colours: ArrayLi
     for (let top = 0; top + TILE_SQUARES < size; top += TILE_SQUARES) {
       for (let left = 0; left + TILE_SQUARES < size; left += TILE_SQUARES) {
         const at = (x: number, y: number) => (top + y) * size + left + x;
-        for (const [ax, ay, bx, by, cx, cy] of row) {
-          const [a, b, m] = [at(ax, ay), at(bx, by), at((ax + bx) / 2, (ay + by) / 2)];
+        // No lists are made in here, for there are 200,000 of these.
+        for (let t = 0; t < row.length; t++) {
+          const corners = row[t];
+          const ax = corners[0], ay = corners[1], bx = corners[2], by = corners[3], cx = corners[4], cy = corners[5];
+          const mx = (ax + bx) / 2, my = (ay + by) / 2;
+          const a = at(ax, ay), b = at(bx, by), m = at(mx, my);
           const long = Math.hypot(ax - bx, ay - by) * spacing;
           let fault = Math.max(Math.abs(heights[m] - (heights[a] + heights[b]) / 2),
             off(colours, a, b, m) * long * COLOUR_COUNTS, off(facings, a, b, m) * long * FACING_COUNTS);
           let reach = 0;
-          for (const [px, py, qx, qy] of [[cx, cy, ax, ay], [bx, by, cx, cy]]) {
-            const [x, y] = [(px + qx) / 2, (py + qy) / 2];
+          for (let side = 0; side < 2; side++) {
+            const x = ((side ? bx : cx) + (side ? cx : ax)) / 2, y = ((side ? by : cy) + (side ? cy : ay)) / 2;
             if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
             const child = at(x, y);
             fault = Math.max(fault, faults[child]);
-            reach = Math.max(reach, reaches[child] + Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2) * spacing);
+            reach = Math.max(reach, reaches[child] + Math.hypot(x - mx, y - my) * spacing);
           }
           faults[m] = Math.max(faults[m], fault);
           reaches[m] = Math.max(reaches[m], reach);

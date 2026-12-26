@@ -1,11 +1,13 @@
 import { readAddress, skyOver, writeAddress } from './castle/address';
+import { blueprintOf } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openCastle, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
-import { LIBRARY_SEED } from './castle/tasks';
+import type { Model } from './castle/furnish';
+import { crewFor, FOR_FURNISHINGS, LIBRARY_SEED, MATERIAL_SHARES } from './castle/tasks';
 import { showDiagnostic } from './castle/diagnostic';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
@@ -37,15 +39,31 @@ let lastFailure = '';
 /** For the browser checks: somewhere else to draw from. */
 let eye: View | undefined;
 
-const materials = workshop.make('materials', null)
-  .then((pictures) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures)));
+// The first castle's panes of glass come before the walls on their thread, for they are sooner needed.
+const seedAsked = asked.seed ?? anySeed();
+void workshop.make('glass', { seed: seedAsked, tiles: [] });
+/** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
+const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
+  .then((shares) => new Map(shares.flatMap((share) => [...share])));
+const materials = Promise.all([painted, workshop.make('plants', null)])
+  .then(([pictures, plants]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants));
+const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
+// Whoever waits for it is told why it failed.
+drawing.catch(() => {});
 
 const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
 const isDrawing = () => document.body.classList.contains('drawing');
 
 /** What the making has got to, since when. */
 let stage = { name: 'starting', since: performance.now() };
-const reach = (name: string) => { stage = { name, since: performance.now() }; };
+/** The stages of this castle so far, and how long each took. */
+let stages: { name: string; seconds: number }[] = [];
+/** Where in the list of all tasks this castle's begin. */
+let firstTask = 0;
+const reach = (name: string) => {
+  stages.push({ name: stage.name, seconds: (performance.now() - stage.since) / 1000 });
+  stage = { name, since: performance.now() };
+};
 /** A castle that takes longer than this, in milliseconds, is said to: it takes a phone some seconds. */
 const LONG = 30_000;
 
@@ -66,32 +84,40 @@ async function build(seed: number) {
   sheet.begin();
   lastFailure = '';
   reach('making the stone');
+  [stages, firstTask] = [[], latest === 1 ? 0 : workshop.took.length];
   setTimeout(() => {
     if (own === latest && isDrawing()) making.textContent = `This is taking longer than usual. Still ${stage.name}.`;
   }, LONG);
   document.body.classList.add('making', 'drawing');
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
-  void workshop.make('glass', { seed, tiles: [] });
+  if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    workshop.make('blueprint', { recipe, seed }).then((blueprint) => { if (own === latest) sheet.draw(blueprint); }, () => {});
-    const land = workshop.make('land', { recipe, seed });
-    land.catch(() => {});
-    const stone = await workshop.make('stone', { recipe, seed });
-    reach('painting the glass');
-    const glass = await workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
+    const planned = workshop.make('plan', { recipe, seed });
+    planned.then((plan) => { if (own === latest) sheet.draw(blueprintOf(plan)); }, () => {});
+    void workshop.make('terrain', { recipe, seed }).catch(() => {});
+    // The flags first, which are soon painted, for the land takes until the stone is ready.
+    const cloths = planned.then((plan) => workshop.make('cloths', plan.seed));
+    const land = planned.then((plan) => workshop.make('land', { recipe, plan }));
+    for (const work of [land, cloths]) work.catch(() => {});
+    const { solids, ...stone } = await workshop.make('stone', { recipe, seed });
     if (own !== latest) return;
+    // All that the stone decides, at once, each on a thread of its own.
+    const level = workshop.make('level', solids, { isGiven: true });
+    const glass = workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
+    for (const work of [level, glass]) work.catch(() => {});
     reach('laying the land');
     const outdoors = await land;
     if (own !== latest) return;
     reach('painting the walls');
-    const ready = await materials;
+    const shownIn = await drawing;
     if (own !== latest) return;
     reach('putting it together');
     sheet.finish();
-    const next = openCastle(stone, outdoors);
-    view ??= createCastleView(canvas, ready);
-    await view.show(next, glass, createSky(skyOver(next.plan.seed, asked.sky)), () => own === latest);
+    const shape = openShape(stone, outdoors);
+    await shownIn.show(shape, { glass, cloths }, createSky(skyOver(shape.plan.seed, asked.sky)), () => own === latest);
+    if (own !== latest) return;
+    const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
     castle = next;
     walk = createWalk(castle.level, castle.start);
@@ -112,7 +138,12 @@ async function build(seed: number) {
   if (areGraphicsLost) tell(GRAPHICS_LOST);
   reach('furnishing');
   try {
-    await furnish(castle, () => own === latest);
+    // Not sooner, or a phone would share out its few cores and the castle itself would be later.
+    const { furnishings, doors, railings } = castle.dressed;
+    await makeFurnishings([...furnishings.models, ...doors.models, ...railings.models]);
+    if (own !== latest) return;
+    await view!.furnish(castle, store!);
+    canvas.dataset.furnished = castle.plan.seed.toString();
     if (own === latest) reach('done');
   } catch (error) {
     console.error(error);
@@ -125,13 +156,26 @@ async function build(seed: number) {
   }
 }
 
-/** The furnishings come a little after the castle: they are inside, and the player starts outside. */
-async function furnish(into: OpenCastle, isWanted: () => boolean) {
-  store ??= createModelStore(await materials);
-  const missing = store.missing([...into.dressed.furnishings.models, ...into.dressed.doors.models, ...into.dressed.railings.models]);
-  if (missing.length) store.add(missing, await workshop.make('furnishings', missing));
-  if (isWanted()) await view!.furnish(into, store);
-  canvas.dataset.furnished = into.plan.seed.toString();
+/** The crews whose threads have the pictures they need, or soon will: the first paints them itself. */
+const supplied = new Set([0]);
+
+/**
+ * Makes those of a castle's furnishings that no castle before it had, on every thread but the stone's. They come a little
+ * after the castle: they are inside, and the player starts outside.
+ */
+async function makeFurnishings(models: readonly Model[]) {
+  const into = store ??= createModelStore(await materials);
+  const pictures = await painted;
+  const crews = new Map<number, Model[]>();
+  for (const model of into.missing(models)) crews.set(crewFor(model), [...(crews.get(crewFor(model)) ?? []), model]);
+  await Promise.all([...crews].map(async ([crew, own]) => {
+    // Not waited for: a thread takes its orders in turn, and the page may be too busy to hear of this one for a while.
+    if (!supplied.has(crew)) {
+      supplied.add(crew);
+      workshop.make('lend', new Map(FOR_FURNISHINGS.map((name) => [name, pictures.get(name)!])), { thread: crew + 1 }).catch(() => supplied.delete(crew));
+    }
+    into.add(own, await workshop.make('furnishings', own, { thread: crew + 1 }), String(crew));
+  }));
 }
 
 // The cog's panel closes by the cog, by a press anywhere else, by Esc, and when something in it has been chosen.
@@ -246,13 +290,14 @@ if (new URLSearchParams(location.search).has('debug')) {
   };
   showDiagnostic((errors) => ({
     stage: stage.name, seconds: (performance.now() - stage.since) / 1000, errors,
+    stages, tasks: workshop.took.slice(firstTask).map(({ task, seconds }) => ({ name: task, seconds })),
     hasWalk: walk !== undefined, isDrawing: isDrawing(), isMaking: document.body.classList.contains('making'), pictures,
     player: walk?.player, stick: controls.moveStick, wish: controls.wish(),
     graphics: graphics(), code: new URL(import.meta.url).pathname.split('/').at(-1)!, userAgent: navigator.userAgent,
   }));
 }
 
-build(asked.seed ?? anySeed());
+build(seedAsked);
 
 /** For the browser checks: looks from any place in the plan, x and y on the ground and z up. */
 Object.assign(window, {
