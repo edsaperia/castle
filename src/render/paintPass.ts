@@ -61,16 +61,20 @@ void main() {
   if (v2 < calmest) { paint = m2; calmest = v2; }
   if (v3 < calmest) { paint = m3; }
   const vec3 LUMA = vec3(0.3, 0.59, 0.11);
+  vec3 around = whole / float((2 * REACH + 1) * (2 * REACH + 1));
+  // The calmest patch is often the darker beside a light, so it is brought half way back to the brightness round it:
+  // otherwise candlelit rooms would darken.
+  paint *= clamp(mix(1.0, dot(around, LUMA) / max(dot(paint, LUMA), 0.001), 0.5), 0.8, 1.25);
   float light = dot(paint, LUMA);
   // Edges lost in shadow, crisp in light.
   // Only in the deepest shadow, and only half way, or a dim room would look out of focus rather than painted.
-  paint = mix(paint, whole / float((2 * REACH + 1) * (2 * REACH + 1)), 0.5 * (1.0 - smoothstep(0.04, 0.2, light)));
+  paint = mix(paint, around, 0.5 * (1.0 - smoothstep(0.04, 0.2, light)));
   // Where the patches differ most an edge is drawn a little darker, as a painter's line, in the light.
   vec4 lights = vec4(dot(m0, LUMA), dot(m1, LUMA), dot(m2, LUMA), dot(m3, LUMA));
   float edge = max(max(lights.x, lights.y), max(lights.z, lights.w)) - min(min(lights.x, lights.y), min(lights.z, lights.w));
   paint *= 1.0 - 0.1 * smoothstep(0.08, 0.3, edge) * smoothstep(0.25, 0.6, light);
-  // Warm lights, cool shadows.
-  paint += (light - 0.45) * vec3(0.04, 0.005, -0.04);
+  // Warm lights, and cool only the deepest shadows: a candlelit room is dim all over, and must stay warm.
+  paint += max(light - 0.5, 0.0) * vec3(0.08, 0.01, -0.08) + min(light - 0.12, 0.0) * vec3(0.12, 0.0, -0.12);
   // The canvas's weave and its grain, in the page's own pixels, so that it is the same on any screen.
   vec2 at = gl_FragCoord.xy / pixelRatio;
   float weave = sin(at.x * 2.2) * sin(at.y * 2.2);
@@ -81,7 +85,7 @@ void main() {
 }`;
 
 /** Pixels between taps: the cheap filter's three taps are spread further, to cover nearly as much. */
-const SPACING: Record<PaintQuality, number> = { full: 1.5, cheap: 2.2 };
+const SPACING: Record<PaintQuality, number> = { full: 1.5, cheap: 1.8 };
 
 export function createPaintPass({ quality, samples }: { quality: PaintQuality; samples: number }): PaintPass {
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true, samples });
