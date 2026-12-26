@@ -54,8 +54,8 @@ void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
-const materials = Promise.all([painted, workshop.make('plants', null)])
-  .then(([pictures, plants]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants));
+const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('ivy', null)])
+  .then(([pictures, plants, ivy]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, ivy));
 const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
 // Whoever waits for it is told why it failed.
 drawing.catch(() => {});

@@ -7,6 +7,9 @@ import { H, type Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, leavesOf, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
+import { isOnGround, outerWalls } from './outerWalls';
+import { streakWalls } from './rainStreaks';
+import { growIvy, PartMaker, type OnWalls } from './wallPlants';
 import { bakeLight, type LightSource, type LightWay, type RoomLamp } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
@@ -25,7 +28,7 @@ import { buildEntrance } from './entranceStone';
 import { spiralFlight, straightFlight } from './stairs';
 import { guardSide, openFlight, slab } from './flights';
 import { corbelFacets, faceOver, heightOver, undersideOf, HALF_BAND, vaultFacets, type Facet, type Rows } from './greatVaults';
-import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
+import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { depthsOf, spansOver, type Span } from './overChannel';
 import { withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
@@ -82,6 +85,8 @@ export interface DressedCastle {
   standing: readonly Point[];
   /** Where slits and ivy are on the outside walls, so that no banner hangs over them. */
   onWalls: readonly OnWall[];
+  /** What grows on its outside walls, and what the rain has left there. */
+  wallParts: OnWalls;
 }
 
 /** A stretch of an outside wall, between two places in plan as seen from the open cell on its left, and two heights. */
@@ -258,10 +263,11 @@ class Dresser {
       this.patches.set('garden', others);
     }
     const outside = [...this.patches.values()].map((maker) => maker.finish());
-    shadeOutside([...outside, openDoors, openRailings], storeys);
+    const wallParts = this.weatherWalls(lamps);
+    shadeOutside([...outside, wallParts.meshes, openDoors, openRailings], storeys);
     bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), [...lamps, ...candles]);
     return {
-      plan: this.whole, storeys, rooms, roomNumbers, garden, lamps, candles, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls, standing: this.standing,
+      plan: this.whole, storeys, rooms, roomNumbers, garden, lamps, candles, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls, wallParts, standing: this.standing,
       wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, about.ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
@@ -280,6 +286,28 @@ class Dresser {
     const key = `${Math.floor(x / PATCH + 0.5)},${Math.floor(y / PATCH + 0.5)}`;
     if (!this.patches.has(key)) this.patches.set(key, new MeshMaker());
     return this.patches.get(key)!;
+  }
+
+  /** Grows ivy on the outside walls, and streaks them with rain. */
+  private weatherWalls(lamps: readonly Lamp[]): OnWalls {
+    const { storeys, plan, roofs, windows, chance } = this;
+    const walls = outerWalls({
+      plan, storeys, roofs, windows,
+      blindHole: (floor, id, i) => (this.isBlind(storeys, floor, id, i) ? this.blind.get(blindKey(floor, id, i))?.hole ?? wayThrough('gate', 2) : undefined),
+    });
+    const into = new PartMaker();
+    streakWalls(walls, chance, into);
+    growIvy({
+      walls, chance,
+      mayStart: (wall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
+      isRuined: ({ cell, side }) => { const { beyond } = storeys.cells.get(cell)!.sides[side]; return [...roofs.values()].some((roof) => roof.kind === 'broken' && roof.cell === beyond); },
+      clear: [
+        ...lamps.filter(({ room }) => room === null).map(({ at }) => ({ at, radius: 0.55 })),
+        // The slits for archers.
+        ...this.onWalls.filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.5).map(({ from, to, low, high }) => ({ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (low + high) / 2] as const, radius: (high - low) / 2 + 0.2 })),
+      ],
+    }, into);
+    return into.finish();
   }
 
   private hasVault(room: Room): boolean {
@@ -549,14 +577,14 @@ class Dresser {
       growTuft(maker, plant, frame.at(along, HALF_WALL + 0.01, FLOOR - 0.01), 0.28 + 0.34 * roll('ledge size'), roll('ledge turn'));
       if (roll('hanging') < 0.35 && !hasHole) {
         const [wide, high] = [Math.min(length * 0.8, 1), 0.9 + 0.6 * roll('hanging long')];
-        growIvy(maker, 'hanging ivy', frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
+        hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
         this.takeWall(frame, wide, floor * FLOOR - high, floor * FLOOR);
       }
     }
     if (floor > 1 || this.storeys.isOverChannel(id) || isRoom(this.storeys.at(1, id)) && this.storeys.isInside(id) && roll('court') > 0.35) return;
     if (!hasHole && length > 1.5 && roll('climbing') < 0.14) {
       const high = 1.5 + 1.1 * roll('climbing high');
-      growIvy(maker, 'climbing ivy', frame, length / 2, HALF_WALL + 0.025, -0.05, 1.5, high, roll('climbing'));
+      // `growIvy` grows this wall's ivy, if any. This only keeps banners off, as it always has.
       this.takeWall(frame, 1.5, 0, high);
     }
     for (let k = 0; k < 3; k++) {

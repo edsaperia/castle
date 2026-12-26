@@ -49,7 +49,7 @@ function sheet(maker: MeshMaker, [lx, ly]: readonly [number, number], [rx, ry]: 
 }
 
 /** A tuft or a shrub standing free, on two sheets that cross. `roll` is from 0 to 1. */
-export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy' | 'climbing ivy'>, [x, y, z]: Place, size: number, roll: number) {
+export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy'>, [x, y, z]: Place, size: number, roll: number) {
   const tiles = PLANT_TILES[plant];
   const tile = tiles[Math.floor(roll * 97) % tiles.length];
   for (const turn of [roll * Math.PI, roll * Math.PI + Math.PI / 2]) {
@@ -58,11 +58,11 @@ export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy' |
   }
 }
 
-/** Ivy flat against a wall, out from it a little so that its leaves stand clear. It hangs from `z`, or climbs from it. */
-export function growIvy(maker: MeshMaker, plant: 'hanging ivy' | 'climbing ivy', frame: Frame, along: number, out: number, z: number, wide: number, high: number, roll: number) {
-  const tiles = PLANT_TILES[plant];
+/** Ivy that hangs from `z` flat against a wall, out from it a little so that its leaves stand clear. */
+export function hangIvy(maker: MeshMaker, frame: Frame, along: number, out: number, z: number, wide: number, high: number, roll: number) {
+  const tiles = PLANT_TILES['hanging ivy'];
   const tile = tiles[Math.floor(roll * 97) % tiles.length];
-  const foot = plant === 'hanging ivy' ? z - high : z;
+  const foot = z - high;
   // As seen from in front of the wall, its frame runs from right to left.
   const [left, right] = [frame.at(along + wide / 2, out, foot), frame.at(along - wide / 2, out, foot)];
   sheet(maker, [left[0], left[1]], [right[0], right[1]], left[2], high, tile);

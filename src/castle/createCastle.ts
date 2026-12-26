@@ -23,6 +23,7 @@ import { buildApproach, ROAD } from './entranceStone';
 import { buildGarden } from './gardenStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
+import { trimmedRound } from './wallPlants';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
 import { forecourtCells } from './railings';
@@ -199,8 +200,10 @@ export interface PackedLand { land: Land; turn: number; toPlan: number[]; approa
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 
-export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
-  ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
+export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape => {
+  const cloths = placeCloths({ plan, storeys, ...dressed });
+  return { plan, dressed: { ...dressed, wallParts: trimmedRound(dressed.wallParts, cloths.hung) }, cloths, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } };
+};
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, approach, start, level }: Outdoors): PackedLand => ({
   land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, start, level,
