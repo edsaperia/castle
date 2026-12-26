@@ -12,7 +12,7 @@ import type { Ray, Target } from '../prototypes/hits';
 import { CALM, think, type GuardState, type Mind } from './brain';
 import { findPath, findPathToAny, type NavGraph } from './navigation';
 import type { Patrol } from './patrols';
-import { facing, hearingOf, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards, type IsClear, type Place } from './senses';
+import { hearingOf, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards, type IsClear, type Place } from './senses';
 import { GUARDS, type GuardTuning } from './tuning';
 
 /** What is drawn of a guard. */
@@ -438,6 +438,3 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     describe: () => guards.map((guard, i) => `${i} ${guard.mind.state} ${guard.mind.awareness.toFixed(2)} at ${guard.x.toFixed(2)} ${guard.y.toFixed(2)} ${guard.z.toFixed(2)}`).join('; '),
   };
 }
-
-/** The way a guard faces, for drawing its lantern and its cone. */
-export const guardFacing = (body: GuardBody) => facing(body.yaw);
