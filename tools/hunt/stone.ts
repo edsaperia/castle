@@ -201,13 +201,16 @@ export function degenerateFindings({ dressed }: Built): Finding[] {
   return found;
 }
 
-/** Planes closer than this, and normals closer than this, are the same. */
-const SAME_PLANE = 2e-3;
+/**
+ * Planes closer than this, and normals closer than this, are the same: 1 mm. The castle keeps faces that must not
+ * flicker 4 mm apart or more (a threshold is sunk 0.002 under the floor), which the depth buffer tells apart 40 units off.
+ */
+const SAME_PLANE = 5e-4;
 const SAME_NORMAL = 0.9995;
 /** Overlaps smaller than this, in square units, are not counted: faces that only share an edge overlap by rounding. */
 const SMALLEST_OVERLAP = 2e-3;
 
-interface Tri { owner: string; material: string; a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; normal: THREE.Vector3; d: number }
+interface Tri { id: number; owner: string; material: string; a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; normal: THREE.Vector3; d: number }
 
 /**
  * Faces of different materials in the same plane, facing the same way, that overlap: the graphics chip draws one or the
@@ -215,6 +218,7 @@ interface Tri { owner: string; material: string; a: THREE.Vector3; b: THREE.Vect
  */
 export function zFightingFindings({ dressed }: Built): Finding[] {
   const buckets = new Map<string, Tri[]>();
+  let count = 0;
   for (const { owner, mesh } of meshesOf(dressed)) {
     const { positions: p, index } = mesh;
     for (let i = 0; i < index.length; i += 3) {
@@ -226,7 +230,7 @@ export function zFightingFindings({ dressed }: Built): Finding[] {
       const key = `${Math.round(normal.x * 50)} ${Math.round(normal.y * 50)} ${Math.round(normal.z * 50)} ${Math.round(d * 100)}`;
       let bucket = buckets.get(key);
       if (!bucket) buckets.set(key, (bucket = []));
-      bucket.push({ owner, material: mesh.material, a, b, c, normal, d });
+      bucket.push({ id: count++, owner, material: mesh.material, a, b, c, normal, d });
     }
   }
   const found: Finding[] = [];
@@ -252,7 +256,7 @@ export function zFightingFindings({ dressed }: Built): Finding[] {
     for (const t of tris) {
       for (const k of cellsOf(t)) for (const o of grid.get(k)!) {
         if (o === t || o.material === t.material || o.normal.dot(t.normal) < SAME_NORMAL || Math.abs(o.d - t.d) > SAME_PLANE) continue;
-        const pair = [t, o].map((x) => `${x.a.x.toFixed(3)},${x.a.y.toFixed(3)},${x.a.z.toFixed(3)},${x.material}`).sort().join('|');
+        const pair = t.id < o.id ? `${t.id} ${o.id}` : `${o.id} ${t.id}`;
         if (seen.has(pair)) continue;
         seen.add(pair);
         const area = overlap(t, o, axes);

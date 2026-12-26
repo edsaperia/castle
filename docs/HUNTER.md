@@ -26,18 +26,22 @@ Each is in `tools/hunt/`, takes a castle and gives findings: a kind, a place in 
 | `look` | hole, back face, unseen room | `look` in `test/helpers/castleChecks.ts`: 60 looks from every cell of every room with a ceiling. A look that meets nothing where no outside is in sight is a hole; one that meets the back of a face sees through a crack into the stone; one that meets a room the page does not draw from there sees what will not be drawn. |
 | `vaults` | vault gap | Looks up at every ceiling, from the middle of each cell and half way to each corner, straight up and in two rings at 25° and 50°: it must meet the room's own ceiling from the front, or what can be seen from there. Under great arches over open space too, from what stands under them. |
 | `vault steps` | vault step | Looks straight up from places 12 cm apart, kept 18 cm in from each cell's edges, away from arches and piers: two neighbours whose ceilings differ by more than 70 cm are where vaults or webs meet at different heights. |
-| `z-fighting` | z-fighting | Faces of different materials in the same plane (within 2 mm), facing the same way and overlapping by more than 0.002 square units, flicker. |
+| `z-fighting` | z-fighting | Faces of different materials in the same plane (within 1 mm), facing the same way and overlapping by more than 0.002 square units, flicker. The castle keeps faces that must not flicker 4 mm apart or more (a threshold is sunk 0.002 under its floor), which the depth buffer tells apart up to 40 units off, so those are not counted. |
 | `floating` | floating piece | Joins each mesh's faces into pieces by the corners they share: a piece of up to 2,000 faces that comes within 1 cm of no other face, and of no land, touches nothing. |
 | `degenerate` | degenerate triangle | Triangles with no area, or a corner that is not a number. |
 | `routes` | stuck on a route | `walkEveryRoute`'s walk on the castle on its land: up the road and each route to the top room. |
-| `rooms` | room unreachable | Walks from the gate to one step inside every room but stairs, by the shortest way through the plan's openings and stairs, taking a way through a chamber last (a chamber's furniture keeps clear only of the plan's own routes). It walks straight from place to place, as `walkTo` does, so a table in the way is a find even where a player would walk round it: each says which prop is nearest. |
+| `rooms` | room unreachable | Walks from the gate to one step inside every room but stairs, by the shortest way through the plan's openings and stairs, taking a way through a chamber last (a chamber's furniture keeps clear only of the plan's own routes). It walks from the middle of one way through to the next, as `walkTo` does, and where it sticks on one floor it looks for a way round on squares 8 cm across, each free if the player's body fits there with a floor under it. A find says which prop stands nearest. |
 | `prop overlaps` | props overlap | Solid props' blocks, 1 cm smaller all round, that overlap. |
 | `props in stone` | prop in stone | Solid props' blocks, 3 cm smaller and lifted 5 cm off the floor, that meet the stone. Doors and railings, which stand against walls, are left out. |
 | `props in doorways` | prop in doorway | Solid props but doors in the way between two rooms: as wide as the way through (`wayThrough`), 40 cm out to each side, up to 2 m. |
 | `road` | prop on road | Trees, and solid props, on the road up to the gate. |
 
+## In `npm test`
+
+`test/faultHunter.test.ts` plants a fault of each kind in a small castle (a block of stone in the air, a rug of slates on a floor, a piece taken out of a ceiling, a chest in a doorway, in a wall and in another chest, a tree on the road) and checks that the hunter finds it where it was planted, and not before. It also hunts three castles for the kinds of fault that none of the first hunt's 191 castles had (holes, props in each other or in the stone, and anything on the road), and fails on any. Together they take about 40 s.
+
 ## What it does not do yet
 
 - It finds what can be measured from the data. Faces poking through other faces, ribs that end in mid-air but touch something at their other end, and the moat and water against their banks are not looked for.
-- The walks go straight from place to place. A player can walk round a table that stops the walker.
+- The walk round is on one floor only: on a stair the walker goes straight, as the routes' own tests do.
 - `look` and `vaults` look from fixed places, so a small crack seen only from somewhere else is missed.

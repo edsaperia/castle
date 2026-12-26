@@ -12,18 +12,22 @@ import { roomFindings, routeFindings } from './walking';
 export const CHECKS = ['look', 'vaults', 'vault steps', 'z-fighting', 'floating', 'degenerate', 'routes', 'rooms', 'prop overlaps', 'props in stone', 'props in doorways', 'road'] as const;
 export type CheckName = (typeof CHECKS)[number];
 
-export function huntCastle(name: string, recipe: RecipeRequest, seed: number, only: readonly CheckName[] = CHECKS): Hunted {
-  const started = performance.now();
+/** A castle as the checks need it: its plan, its stone, its land, how the player meets them all, and its solid props. */
+export function buildToHunt(recipe: RecipeRequest, seed: number) {
   const planned = planFor(recipe, seed);
   const { plan, dressed, level: stoneLevel } = buildStone(recipe, seed, planned);
   const { ground, start, level: landLevel } = buildLand(recipe, seed, planned);
   const land = openMeshLevel(landLevel);
   const level = bothLevels(openMeshLevel(stoneLevel), land);
-  const built = { plan, dressed };
   const props = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ block }) => block).map(({ model, at }) => ({ kind: models[model].kind, at })));
-  const walkable = { plan, level, start, approach: ground.approach, props };
   // On the land, or in it.
   const isOnLand = (x: number, y: number, z: number) => land.surfaceBelow(x, -y, z + 3, z - 0.05) !== undefined;
+  return { plan, dressed, ground, built: { plan, dressed }, walkable: { plan, level, start, approach: ground.approach, props }, isOnLand };
+}
+
+export function huntCastle(name: string, recipe: RecipeRequest, seed: number, only: readonly CheckName[] = CHECKS): Hunted {
+  const started = performance.now();
+  const { plan, ground, built, walkable, isOnLand } = buildToHunt(recipe, seed);
   const checks: Record<CheckName, () => Finding[]> = {
     'look': () => lookFindings(built),
     'vaults': () => vaultFindings(built),
