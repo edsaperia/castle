@@ -417,7 +417,7 @@ export function plainPicture(outline: readonly { x: number; y: number }[], colou
   return colourTexture({ width, height, data: new Uint8Array(pixels) });
 }
 
-/** Reads the pane, its picture and its glass from a window made in `src/props/windows.ts`, once it has been put in its place. */
+/** Reads the pane, its picture and its glass from a window made in `src/props/`, once it has been put in its place. */
 export function windowOfProp(prop: THREE.Object3D, reveal: number): Pick<LightWindow, 'pane' | 'picture' | 'glass'> {
   prop.updateWorldMatrix(true, true);
   let found: ReturnType<typeof windowOfProp> | undefined;
@@ -432,7 +432,8 @@ export function windowOfProp(prop: THREE.Object3D, reveal: number): Pick<LightWi
     found = {
       // Three's -z is the plan's north.
       pane: { foot: { x: foot.x, y: -foot.z, z: foot.y }, inward: { x: inward.x, y: -inward.z }, width: max.x - min.x, height: max.y - min.y, reveal },
-      picture: glass.emissiveMap as THREE.DataTexture,
+      // Glass made of repeating panels carries a picture of the whole window beside them.
+      picture: (object.userData.lightPicture ?? glass.emissiveMap) as THREE.DataTexture,
       glass,
     };
   });

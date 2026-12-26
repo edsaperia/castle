@@ -43,7 +43,7 @@ export function tilingSurface(name: MaterialName, seed: number): Surface {
   return brushwork(TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork'), BRUSHWORK[name]);
 }
 
-function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Surface, isColour: boolean): THREE.DataTexture {
+export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Surface, isColour: boolean): THREE.DataTexture {
   const result = new THREE.DataTexture(new Uint8Array(pixels.buffer as ArrayBuffer), width, height);
   result.colorSpace = isColour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   result.wrapS = result.wrapT = tiles ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;

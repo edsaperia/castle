@@ -1,0 +1,119 @@
+html,
+body {
+  background: #26252c;
+}
+
+#view {
+  cursor: grab;
+}
+
+#view:active {
+  cursor: grabbing;
+}
+
+#fit {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(250 247 240 / 85%);
+  pointer-events: none;
+}
+
+#controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#controls .size {
+  flex: 1 1 150px;
+}
+
+#controls input[type='range'] {
+  flex: 1;
+  min-width: 60px;
+  height: 44px;
+  margin: 0;
+  accent-color: #4d463c;
+}
+
+/* Wide enough for the longest size, so the slider keeps its length as it moves. */
+#controls output {
+  width: 3.8em;
+  font-variant-numeric: tabular-nums;
+}
+
+#controls select,
+#seed {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+}
+
+#seed {
+  width: 6em;
+}
+
+
+.seeds {
+  display: flex;
+  gap: 8px;
+}
+
+@media (width < 480px) {
+  #controls {
+    width: 100%;
+  }
+
+  #controls select {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+
+  .size span {
+    width: 3.4em;
+  }
+}
+
+/* On a phone held sideways, two rows, to leave the picture as tall as it can be. */
+@media (height < 480px) and (width >= 640px) {
+  body #controls {
+    width: calc(100% - 24px);
+    padding: 4px 8px;
+    gap: 0 8px;
+  }
+
+  /* The menus and the seed, and then the sliders. */
+  body #controls .size {
+    order: 1;
+    flex: 1 1 40%;
+  }
+
+  body #controls #kind {
+    flex: 1;
+  }
+
+  body #controls label:not(.size) {
+    font-size: 0;
+  }
+
+  body #controls select,
+  body #controls button,
+  body #seed {
+    min-height: 40px;
+  }
+
+  body #seed {
+    width: 5em;
+    font-size: 16px;
+  }
+}

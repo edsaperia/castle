@@ -5,7 +5,7 @@ import { deriveSeed, noiseField } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
 /** Whether a point is on a shape. The shape is centred on 0, 0 and reaches about 1 up and down. */
-type Figure = (x: number, y: number) => boolean;
+export type Figure = (x: number, y: number) => boolean;
 
 export const fleurDeLis: Figure = (x, y) => {
   const ax = Math.abs(x);
@@ -28,13 +28,13 @@ export const quatrefoil: Figure = (x, y) => {
   return petals && (eye < 0.16 || eye > 0.26);
 };
 
-const cross: Figure = (x, y) => {
+export const cross: Figure = (x, y) => {
   const [ax, ay] = [Math.abs(x), Math.abs(y)];
   // Arms that widen towards their ends.
   return (ax < 0.9 && ay < 0.1 + 0.26 * ax * ax) || (ay < 0.9 && ax < 0.1 + 0.26 * ay * ay);
 };
 
-const tower: Figure = (x, y) => {
+export const tower: Figure = (x, y) => {
   const ax = Math.abs(x);
   const wall = y > -0.85 && y < 0.3 && ax < 0.5;
   const top = y >= 0.3 && y < 0.55 && ax < 0.64;
@@ -44,7 +44,7 @@ const tower: Figure = (x, y) => {
   return (wall || top || battlements) && !door && !slit;
 };
 
-const star: Figure = (x, y) => {
+export const star: Figure = (x, y) => {
   const turn = Math.PI / 4;
   const angle = Math.abs((((Math.atan2(y, x) % turn) + turn) % turn) - turn / 2) / (turn / 2);
   return Math.hypot(x, y) < 0.4 + 0.5 * angle ** 1.5;
