@@ -6,9 +6,10 @@
 import { direction } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import { flowerBox, type FlowerTile } from '../materials/flowers';
-import { ivyBox, type IvyTile } from '../materials/ivy';
+import { climberBox, type ClimberTile } from '../materials/climbers';
 import { FLOOR, HALF_WALL, PIER } from './measures';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
+import type { HungCloth } from './cloths';
 import { pointKey, wallKey, type OuterWall, type WallBox } from './outerWalls';
 
 /** A stretch of one of the meshes' index. */
@@ -16,7 +17,7 @@ export interface Stretch { mesh: number; from: number; to: number }
 
 /** Something on the walls that can be drawn or left out by itself. */
 export interface WallPart {
-  kind: 'ivy' | 'roses' | 'streaks';
+  kind: 'ivy' | 'wisteria' | 'roses' | 'streaks';
   /** The way its wall faces, in plan. */
   out: Point;
   /** It is shown where the wall is this shady, from the first to the second: -1 is a wall that faces south, and 1 one that faces north. */
@@ -132,10 +133,12 @@ export interface IvyOptions {
   isRuined(wall: OuterWall): boolean;
   /** Places on the walls to keep clear besides their holes, such as torches: where, and how far round. */
   clear: readonly { at: Place; radius: number }[];
+  /** Whether leaves that reach so far round a place would lie over a banner. */
+  isOverBanner(at: Place, reach: number): boolean;
 }
 
 /** Grows ivy, and gives the places it starts from. */
-export function growIvy({ walls, chance, mayStart, isRuined, clear }: IvyOptions, into: PartMaker): Point[] {
+export function growIvy({ walls, chance, mayStart, isRuined, clear, isOverBanner }: IvyOptions, into: PartMaker): Point[] {
   const [from, to] = [new Map<string, OuterWall[]>(), new Map<string, OuterWall[]>()];
   const onGround = [...walls.values()].filter(({ floor }) => floor === 1);
   for (const wall of onGround) {
@@ -153,14 +156,14 @@ export function growIvy({ walls, chance, mayStart, isRuined, clear }: IvyOptions
     started.push(foot);
     const roll = (what: string) => chance(`ivy ${what} ${wall.cell} ${wall.side}`);
     const maker = new MeshMaker();
-    growOne(maker, wall, unrolled(wall, 4, from, to), walls, roll, isRuined(wall), clear);
+    growOne(maker, wall, unrolled(wall, 4, from, to), walls, roll, isRuined(wall), clear, isOverBanner);
     // On one that faces north nearly every plant is shown, and on one that faces south about one in five.
     into.add({ kind: 'ivy', out: wall.out, shade: [1.6 * roll('shade') - 1.15, Infinity] }, maker);
   }
   return started;
 }
 
-function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], walls: ReadonlyMap<string, OuterWall>, roll: (what: string) => number, isRuined: boolean, clear: IvyOptions['clear']) {
+function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], walls: ReadonlyMap<string, OuterWall>, roll: (what: string) => number, isRuined: boolean, clear: IvyOptions['clear'], isOverBanner: IvyOptions['isOverBanner']) {
   let top = 1;
   while (walls.has(wallKey(top + 1, first.cell, first.side))) top++;
   const highest = isRuined ? top * FLOOR + 0.6 : Math.min(top * FLOOR + 0.3, 2 + 6.5 * roll('high') ** 1.6);
@@ -175,9 +178,9 @@ function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], wa
     return across <= 0 || up <= 0 ? 0 : Math.min(1, across * 3.2) * Math.min(1, up * 3) * (1 - 0.3 * (z / highest));
   };
   let count = 0;
-  const card = (at: Place, along: Point, out: Point, size: number, turn: number, tile: IvyTile, tall = size) => {
-    if (clear.some((one) => Math.hypot(one.at[0] - at[0], one.at[1] - at[1], one.at[2] - at[2]) < one.radius)) return;
-    const [u, v, w, h] = ivyBox(tile);
+  const card = (at: Place, along: Point, out: Point, size: number, turn: number, tile: ClimberTile, tall = size) => {
+    if (clear.some((one) => Math.hypot(one.at[0] - at[0], one.at[1] - at[1], one.at[2] - at[2]) < one.radius) || isOverBanner(at, size * 0.38)) return;
+    const [u, v, w, h] = climberBox(tile);
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     // Seen from before the wall, `along` runs from right to left. The foot of a cluster hangs a little further out.
     const corner = (x: number, y: number): Place => {
@@ -185,7 +188,7 @@ function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], wa
       const lift = y < 0 ? 0.025 : 0;
       return [at[0] - along[0] * l + out[0] * lift, at[1] - along[1] * l + out[1] * lift, at[2] + z];
     };
-    maker.picture('Ivy', [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], (k) => [[u, v], [u + w, v], [u + w, v + h], [u, v + h]][k] as [number, number]);
+    maker.picture('Climbers', [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], (k) => [[u, v], [u + w, v], [u + w, v + h], [u, v + h]][k] as [number, number]);
     count++;
   };
   const isClear = (holes: readonly WallBox[], along: number, z: number, half: number) => holes.every((hole) => along + half < hole.from || along - half > hole.to || z + half < hole.low || z - half > hole.high);
@@ -241,6 +244,90 @@ function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], wa
   }
 }
 
+/** Wisteria: the most on a castle, how far its boughs reach each way, and how far apart plants are. */
+const WISTERIA = { most: 6, least: 2, more: 2.2, apart: 7, fromIvy: 3.6 };
+/** Its boughs run along a wall at one of these heights. Its flowers hang from them. */
+const BOUGHS = [1.62, 1.95, 2.3];
+
+export interface WisteriaOptions extends Omit<IvyOptions, 'isRuined'> {
+  /** How likely it is on a wall, from 0 to 1. */
+  likes(wall: OuterWall): number;
+  ivy: readonly Point[];
+}
+
+/** Trains wisteria along walls that get the sun: up from the ground, then to both sides. Gives places all along its boughs. */
+export function growWisteria({ walls, chance, mayStart, likes, clear, isOverBanner, ivy }: WisteriaOptions, into: PartMaker): Point[] {
+  const [from, to] = [new Map<string, OuterWall[]>(), new Map<string, OuterWall[]>()];
+  const onGround = [...walls.values()].filter(({ floor }) => floor === 1);
+  for (const wall of onGround) {
+    from.set(pointKey(wall.from), [...(from.get(pointKey(wall.from)) ?? []), wall]);
+    to.set(pointKey(wall.to), [...(to.get(pointKey(wall.to)) ?? []), wall]);
+  }
+  const started: Point[] = [];
+  const along: Point[] = [];
+  const tries = onGround.filter((wall) => wall.length > 0.9 && mayStart(wall))
+    .map((wall) => ({ wall, roll: chance(`wisteria ${wall.cell} ${wall.side}`) / Math.max(1e-6, likes(wall)) })).filter(({ roll }) => roll < 1).sort((a, b) => a.roll - b.roll);
+  for (const { wall } of tries) {
+    if (started.length >= WISTERIA.most) break;
+    const foot: Point = [(wall.from[0] + wall.to[0]) / 2, (wall.from[1] + wall.to[1]) / 2];
+    const isNear = (far: number) => ([x, y]: Point) => Math.hypot(x - foot[0], y - foot[1]) < far;
+    if (started.some(isNear(WISTERIA.apart)) || ivy.some(isNear(WISTERIA.fromIvy))) continue;
+    const roll = (what: string) => chance(`wisteria ${what} ${wall.cell} ${wall.side}`);
+    // It stops at a corner, as a gardener would tie it.
+    const strip = unrolled(wall, 4, from, to);
+    const own = strip.findIndex((piece) => piece.wall === wall);
+    const isStraight = (piece: Piece) => piece.wall.along[0] * wall.along[0] + piece.wall.along[1] * wall.along[1] > 0.99;
+    let [first, last] = [own, own];
+    while (first > 0 && isStraight(strip[first - 1])) first--;
+    while (last < strip.length - 1 && isStraight(strip[last + 1])) last++;
+    const reach = WISTERIA.least + WISTERIA.more * roll('reach');
+    const [low, high] = [Math.max(-reach, strip[first].start + 0.3), Math.min(reach, strip[last].start + strip[last].wall.length - 0.3)];
+    const placeAt = (s: number, z: number, out: number): Place => [foot[0] + wall.along[0] * s + wall.out[0] * (HALF_WALL + out), foot[1] + wall.along[1] * s + wall.out[1] * (HALF_WALL + out), z];
+    /** Whether a hanging spray fits at a place: bare wall behind all of it, or no more of a window than its clear edge. */
+    const fits = (s: number, z: number, wide: number, tall: number) => {
+      const ground = strip.slice(first, last + 1).find((piece) => s >= piece.start && s <= piece.start + piece.wall.length);
+      if (!ground) return false;
+      return [z - tall / 2, z + tall / 2].every((height) => {
+        const own = walls.get(wallKey(Math.max(1, Math.floor(height / FLOOR) + 1), ground.wall.cell, ground.wall.side));
+        return own !== undefined && height > own.low && height < own.high - (own.isTop ? 0.15 : 0);
+      }) && strip.slice(first, last + 1).every(({ wall: { cell, side }, start }) => [1, 2].every((floor) => (walls.get(wallKey(floor, cell, side))?.holes ?? [])
+        .every((hole) => s + wide / 2 < start + hole.from || s - wide / 2 > start + hole.to || z + tall / 2 < hole.low || z - tall / 2 > hole.high)))
+        && clear.every((one) => { const [x, y] = placeAt(s, z, 0); return Math.hypot(one.at[0] - x, one.at[1] - y, one.at[2] - z) > one.radius + wide / 3; })
+        && [-tall / 3, 0, tall / 3].every((up) => !isOverBanner(placeAt(s, z + up, 0), wide * 0.4));
+    };
+    const sprays = (bough: number, far: number, tier: number) => {
+      const found: { s: number; z: number; wide: number; tall: number }[] = [];
+      for (let i = Math.ceil((low * far + 0.3) / 0.29); i * 0.29 <= high * far - 0.3; i++) {
+        const own = (what: string) => roll(`${what} ${tier} ${i}`);
+        const s = i * 0.29 + (own('along') - 0.5) * 0.16;
+        const share = Math.abs(s) / reach;
+        const [wide, tall] = [(0.66 + 0.24 * own('wide')) * (1 - 0.25 * share), (0.66 + 0.34 * own('tall')) * (1 - 0.35 * share)];
+        // It dips and climbs on its way.
+        const z = bough - tall * 0.3 + 0.1 * Math.sin(s * 1.9 + roll('dip') * 6) + 0.12 * (own('up') - 0.5);
+        if (fits(s, z, wide * 0.8, tall * 0.85)) found.push({ s, z, wide, tall });
+      }
+      return found;
+    };
+    const [best] = BOUGHS.map((height) => ({ height, found: sprays(height, 1, 0) })).sort((a, b) => b.found.length - a.found.length);
+    if (best.found.length < 6 || !best.found.some(({ s }) => Math.abs(s) < 0.4)) continue;
+    // Shorter boughs over and under the first.
+    best.found.push(...sprays(best.height + 0.5, 0.3 + 0.4 * roll('over'), 1), ...sprays(best.height - 0.42, 0.2 + 0.3 * roll('under'), 2));
+    const maker = new MeshMaker();
+    const sheet = (tile: ClimberTile, s: number, z: number, wide: number, tall: number, out: number, isTurned = false) => {
+      const [u, v, w, h] = climberBox(tile);
+      const [left, right] = isTurned ? [u + w, u] : [u, u + w];
+      const corner = (x: number, y: number) => placeAt(s + (x * wide) / 2, z + (y * tall) / 2, out);
+      maker.picture('Climbers', [corner(1, -1), corner(-1, -1), corner(-1, 1), corner(1, 1)], (k) => [[left, v], [right, v], [right, v + h], [left, v + h]][k] as [number, number]);
+    };
+    sheet('wisteria trunk', 0, best.height / 2 - 0.02, 0.27, best.height + 0.08, 0.02);
+    best.found.forEach(({ s, z, wide, tall }, i) => sheet('wisteria', s, z, wide, tall, 0.045 + 0.014 * (i % 3), roll(`turned ${i}`) < 0.5));
+    started.push(foot);
+    along.push(...best.found.map(({ s, z }): Point => { const [x, y] = placeAt(s, z, 0); return [x, y]; }));
+    into.add({ kind: 'wisteria', out: wall.out, shade: [-Infinity, 0.6 - 0.9 * roll('shade')] }, maker);
+  }
+  return along;
+}
+
 /** The most rose bushes trained up a castle's walls, how far apart they start, and how far from ivy. */
 const ROSES = { most: 12, apart: 2.6, fromIvy: 2.2, wide: 0.72 };
 
@@ -252,7 +339,7 @@ export interface RoseOptions extends Omit<IvyOptions, 'isRuined'> {
 }
 
 /** Trains climbing roses up walls that get the sun, and up both sides of a door and over it. */
-export function growRoses({ walls, chance, mayStart, likes, clear, ivy }: RoseOptions, into: PartMaker): void {
+export function growRoses({ walls, chance, mayStart, likes, clear, isOverBanner, ivy }: RoseOptions, into: PartMaker): void {
   const started: Point[] = [];
   const isDoor = ({ low, from, to }: WallBox) => low < 0.1 && to - from < 1.2;
   const tries = [...walls.values()].filter((wall) => wall.floor === 1 && wall.length > 0.9 && (mayStart(wall) || wall.holes.some(isDoor)))
@@ -296,6 +383,7 @@ export function growRoses({ walls, chance, mayStart, likes, clear, ivy }: RoseOp
         const half = (length / count) * 0.62;
         // Up to the sill of any window over it, and in no other way of one.
         const over = Math.min(...holes.filter((hole) => hole.from < middle + half * 0.8 && hole.to > middle - half * 0.8).map(({ low }) => low));
+        if ([0.4, 1.2].some((z) => isOverBanner([from[0] + along[0] * middle, from[1] + along[1] * middle, z], half))) continue;
         const high = Math.min(1 + 1.3 * roll(`tall ${k}`), over + 0.06, wall.high - 0.2);
         if (high > 0.5) sheet('climbing roses', Math.max(0.02, middle - half), Math.min(length - 0.02, middle + half), -0.04, high, 0.028 + k * 0.012);
       }
@@ -306,29 +394,14 @@ export function growRoses({ walls, chance, mayStart, likes, clear, ivy }: RoseOp
   }
 }
 
-/** What hangs on a wall: the middle of its top on the wall's face, the way it faces, and its size. */
-interface Hung { room: string | null; at: Place; facing: number; width: number; height: number }
+/** A banner on an outside wall: the middle of its top on the wall's face, the way it faces, and its size. */
+export type Hanging = Pick<HungCloth, 'room' | 'at' | 'facing' | 'width' | 'height'>;
 
-/** Takes away the leaves that would lie over what hangs on the walls. */
-export function trimmedRound({ meshes, parts }: OnWalls, hung: readonly Hung[]): OnWalls {
+/** Whether a round of leaves at a place on a wall would lie over a banner. */
+export function overBanner(hung: readonly Hanging[]): (at: Place, reach: number) => boolean {
   const outside = hung.filter(({ room }) => room === null).map((one) => ({ ...one, out: [Math.cos(one.facing), Math.sin(one.facing)] }));
-  const isOver = ({ positions }: MeshData, first: number) => {
-    // The middle of a card: between two corners across from each other.
-    const [x, z, y] = [0, 1, 2].map((k) => (positions[first * 3 + k] + positions[(first + 2) * 3 + k]) / 2);
-    return outside.some(({ at, out, width, height }) => {
-      const [dx, dy] = [x - at[0], -y - at[1]];
-      return Math.abs(dx * out[0] + dy * out[1]) < 0.3 && Math.abs(dy * out[0] - dx * out[1]) < width / 2 + 0.14 && z > at[2] - height - 0.1 && z < at[2] + 0.2;
-    });
-  };
-  const indices = meshes.map((): number[] => []);
-  const trimmed = parts.map((part): WallPart => ({
-    ...part,
-    parts: part.parts.map(({ mesh, from, to }) => {
-      const [{ index }, into] = [meshes[mesh], indices[mesh]];
-      const start = into.length;
-      for (let i = from; i < to; i += 6) if (part.kind === 'streaks' || !isOver(meshes[mesh], index[i])) into.push(...index.subarray(i, i + 6));
-      return { mesh, from: start, to: into.length };
-    }),
-  }));
-  return { meshes: meshes.map((mesh, i) => ({ ...mesh, index: Uint32Array.from(indices[i]) })), parts: trimmed };
+  return ([x, y, z], reach) => outside.some(({ at, out, width, height }) => {
+    const [dx, dy] = [x - at[0], y - at[1]];
+    return Math.abs(dx * out[0] + dy * out[1]) < 0.3 && Math.abs(dy * out[0] - dx * out[1]) < width / 2 + reach && z > at[2] - height - reach && z < at[2] + reach + 0.05;
+  });
 }

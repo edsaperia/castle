@@ -10,7 +10,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
-import { placeCloths, type CastleCloths } from './cloths';
+import type { CastleCloths } from './cloths';
 import { chanceOf } from './chance';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
@@ -22,7 +22,6 @@ import { groundFall, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
-import { trimmedRound } from './wallPlants';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
 import { plantGrounds, type Planted, type Planting } from './planting';
@@ -212,7 +211,7 @@ export function createCastle(recipe: RecipeRequest, seed: number): Castle {
 /** A castle's stone as plain data, which one thread can hand to another. */
 export interface PackedStone {
   plan: FloorPlan;
-  dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
+  dressed: Omit<DressedCastle, 'plan' | 'storeys' | 'cloths'>;
   cloths: CastleCloths;
   /** What its storeys were made with, besides the plan. They are quick to make again. */
   storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[]; grilles: readonly Grille[] };
@@ -225,10 +224,8 @@ export interface PackedLand { land: Land; turn: number; toPlan: number[]; approa
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 
-export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape => {
-  const cloths = placeCloths({ plan, storeys, ...dressed });
-  return { plan, dressed: { ...dressed, wallParts: trimmedRound(dressed.wallParts, cloths.hung) }, cloths, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } };
-};
+export const packShape = ({ plan, storeys, cloths, ...dressed }: DressedCastle): PackedShape =>
+  ({ plan, dressed, cloths, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, approach, planted, start, level }: Outdoors): PackedLand => ({
   land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, planting: planted && { meshes: planted.meshes, plots: planted.plots }, start, level,
@@ -254,7 +251,7 @@ export interface CastleShape {
 export interface OpenCastle extends CastleShape { level: Level }
 
 export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, approach, planting, start, grounds }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, planting, start, grounds };
+  return { plan, dressed: { ...dressed, plan, cloths, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, planting, start, grounds };
 }
 export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
   ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)) });

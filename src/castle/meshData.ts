@@ -6,7 +6,7 @@ import type { MaterialName } from '../materials/library';
 export type Place = readonly [x: number, y: number, z: number];
 
 /** What a face is made of: one of the castle's materials, or stained glass, which looks one way from inside and another from outside, or a plant's picture. */
-export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants' | 'Water' | 'Flowers' | 'Ivy' | 'Rain streaks';
+export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants' | 'Water' | 'Flowers' | 'Climbers' | 'Rain streaks';
 
 export interface MeshData {
   material: CastleMaterial;

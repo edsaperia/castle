@@ -7,9 +7,10 @@ import { H, type Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, leavesOf, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
+import { placeCloths, type CastleCloths } from './cloths';
 import { isOnGround, outerWalls, type OuterWall } from './outerWalls';
 import { streakWalls } from './rainStreaks';
-import { growIvy, growRoses, PartMaker, type OnWalls } from './wallPlants';
+import { growIvy, growRoses, growWisteria, overBanner, PartMaker, type OnWalls } from './wallPlants';
 import { bakeLight, type LightSource, type LightWay, type RoomLamp } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
@@ -87,6 +88,8 @@ export interface DressedCastle {
   onWalls: readonly OnWall[];
   /** What grows on its outside walls, and what the rain has left there. */
   wallParts: OnWalls;
+  /** Its flags, pennants and banners. */
+  cloths: CastleCloths;
 }
 
 /** A stretch of an outside wall, between two places in plan as seen from the open cell on its left, and two heights. */
@@ -263,12 +266,15 @@ class Dresser {
       this.patches.set('garden', others);
     }
     const outside = [...this.patches.values()].map((maker) => maker.finish());
-    const wallParts = this.weatherWalls(lamps);
+    const wideCeilings = new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, about.ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const)));
+    const cloths = placeCloths({ plan: this.whole, storeys, roofs: this.roofs, windows: this.windows, lamps, onWalls: this.onWalls, wideCeilings });
+    // After the banners, which nothing grows over.
+    const wallParts = this.weatherWalls(lamps, cloths);
     shadeOutside([...outside, wallParts.meshes, openDoors, openRailings], storeys);
     bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), [...lamps, ...candles]);
     return {
       plan: this.whole, storeys, rooms, roomNumbers, garden, lamps, candles, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls, wallParts, standing: this.standing,
-      wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, about.ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
+      wideCeilings, cloths,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
@@ -288,8 +294,8 @@ class Dresser {
     return this.patches.get(key)!;
   }
 
-  /** Grows ivy on the outside walls, and streaks them with rain. */
-  private weatherWalls(lamps: readonly Lamp[]): OnWalls {
+  /** Grows ivy, wisteria and roses on the outside walls, and streaks them with rain. */
+  private weatherWalls(lamps: readonly Lamp[], { hung }: CastleCloths): OnWalls {
     const { storeys, plan, roofs, windows, chance } = this;
     const walls = outerWalls({
       plan, storeys, roofs, windows,
@@ -298,7 +304,7 @@ class Dresser {
     const into = new PartMaker();
     streakWalls(walls, chance, into);
     const about = {
-      walls, chance,
+      walls, chance, isOverBanner: overBanner(hung),
       mayStart: (wall: OuterWall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
       clear: [
         ...lamps.filter(({ room }) => room === null).map(({ at }) => ({ at, radius: 0.55 })),
@@ -317,7 +323,8 @@ class Dresser {
       // The sun hardly gets down into a small court.
       return court.cells.length < 4 ? 0 : wall.holes.some(({ low }) => low < 0.1) ? 0.6 : 0.3;
     };
-    growRoses({ ...about, ivy, likes }, into);
+    const wisteria = growWisteria({ ...about, ivy, likes: (wall) => (likes(wall) === 0 ? 0 : isRoom(storeys.at(1, wall.cell)) ? 0.6 : 0.25) }, into);
+    growRoses({ ...about, ivy: [...ivy, ...wisteria], likes }, into);
     return into.finish();
   }
 

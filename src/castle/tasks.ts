@@ -2,7 +2,7 @@
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
 import { paintFlowers } from '../materials/flowers';
-import { paintIvy } from '../materials/ivy';
+import { paintClimbers } from '../materials/climbers';
 import { clothSheet } from '../materials/flags';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
@@ -102,8 +102,8 @@ export const TASKS = {
   /** The picture of the flowers in the gardens, in all seasons, the same for every castle. */
   flowers: (_: null): Uint8Array<ArrayBuffer> => paintFlowers(LIBRARY_SEED),
 
-  /** The picture of the ivy, in all seasons, the same for every castle. */
-  ivy: (_: null): Uint8Array<ArrayBuffer> => paintIvy(LIBRARY_SEED),
+  /** The picture of the ivy and the wisteria, in all seasons, the same for every castle. */
+  climbers: (_: null): Uint8Array<ArrayBuffer> => paintClimbers(LIBRARY_SEED),
 
   /** Some of the pieces that furnish rooms. */
   furnishings: (models: readonly Model[]): PackedModels => {

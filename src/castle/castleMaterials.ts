@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { lessRepeated, varietyOf } from '../materials/variedMaterial';
-import { IVY_SHEET, ivyShift, paintIvy } from '../materials/ivy';
+import { CLIMBER_SHEET, climberShift, paintClimbers } from '../materials/climbers';
 import { paintFlowers, seasonShift } from '../materials/flowers';
 import { flowerMaterial, sameOnBothSides } from '../props/flowerMaterial';
 import { flowing } from '../props/water';
@@ -18,19 +18,19 @@ export interface CastleMaterials {
   light: CastleLight;
   weather: Weather;
   get(name: Exclude<CastleMaterial, 'Stained glass' | 'Stained glass from outside'>): THREE.Material;
-  /** What the ivy and the flowers look like. */
+  /** What the climbers and the flowers look like. */
   setSeason(season: Season): void;
   /** Moves the water: the time in seconds. */
   flow(seconds: number): void;
 }
 
-/** `plants` is what `paintPlants` paints, `flowers` what `paintFlowers` does and `ivy` what `paintIvy` does, perhaps on another thread. */
-export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Array<ArrayBuffer> = paintPlants(1), flowers: Uint8Array<ArrayBuffer> = paintFlowers(1), ivy: Uint8Array<ArrayBuffer> = paintIvy(1)): CastleMaterials {
+/** `plants` is what `paintPlants` paints, `flowers` what `paintFlowers` does and `climbers` what `paintClimbers` does, perhaps on another thread. */
+export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Array<ArrayBuffer> = paintPlants(1), flowers: Uint8Array<ArrayBuffer> = paintFlowers(1), climbers: Uint8Array<ArrayBuffer> = paintClimbers(1)): CastleMaterials {
   const light = createCastleLight();
   const made = new Map<CastleMaterial, THREE.Material>();
   const weather = createWeather();
-  const leaves = lightByCorner(cutOut(ivy, IVY_SHEET, 'Ivy'), light);
-  made.set('Ivy', leaves);
+  const leaves = lightByCorner(cutOut(climbers, CLIMBER_SHEET, 'Climbers'), light);
+  made.set('Climbers', leaves);
   made.set('Rain streaks', streakMaterial(weather));
   const water = flowing(lightByCorner(new THREE.MeshLambertMaterial(), light));
   made.set('Water', water.material);
@@ -43,7 +43,7 @@ export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Arr
     flow: water.flow,
     setSeason(season) {
       inBloom.map!.offset.y = seasonShift(season);
-      leaves.map!.offset.y = ivyShift(season);
+      leaves.map!.offset.y = climberShift(season);
     },
     get(name) {
       let material = made.get(name);

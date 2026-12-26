@@ -1,11 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
-import { placeCloths } from '../src/castle/cloths';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { showsAt, trimmedRound, type OnWalls, type WallPart } from '../src/castle/wallPlants';
+import { showsAt, type OnWalls, type WallPart } from '../src/castle/wallPlants';
 import type { Point } from '../src/grid/grid';
-import { IVY_SEASONS, IVY_SHEET, IVY_TILES, paintIvy } from '../src/materials/ivy';
+import { CLIMBER_SEASONS, CLIMBER_SHEET, CLIMBER_TILES, paintClimbers } from '../src/materials/climbers';
 import { createMaterialLibrary } from '../src/materials/library';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { drawnColour } from './helpers/drawnSurface';
@@ -104,28 +103,56 @@ describe('ivy on a castle', () => {
     expect(south).toBeGreaterThan(0);
   });
 
-  it('is trimmed round banners, and nowhere else', () => {
-    let taken = 0;
+  it('and nothing else that grows lies over a banner', () => {
+    let near = 0;
     for (const castle of castles) {
-      const { hung } = placeCloths(castle);
-      const [all, left] = [castle.wallParts, trimmedRound(castle.wallParts, hung)];
-      const banners = hung.filter(({ room }) => room === null);
-      expect(left.parts).toHaveLength(all.parts.length);
-      all.parts.forEach((part, i) => {
-        const [had, has] = [cardsOf(all, part), cardsOf(left, left.parts[i])];
-        if (part.kind === 'streaks') expect(has).toEqual(had);
-        const isOver = ({ x, y, z }: (typeof had)[number], spare: number) => banners.some(({ at, facing, width, height }) => {
-          const [dx, dy] = [x - at[0], y - at[1]];
-          return Math.abs(dx * Math.cos(facing) + dy * Math.sin(facing)) < 0.3 && Math.abs(dy * Math.cos(facing) - dx * Math.sin(facing)) < width / 2 + spare && z < at[2] + spare && z > at[2] - height - spare;
-        });
-        if (part.kind === 'ivy') {
-          expect(has.filter((card) => isOver(card, 0))).toEqual([]);
-          expect(had.length - has.length).toBeLessThanOrEqual(had.filter((card) => isOver(card, 0.25)).length);
-          taken += had.length - has.length;
+      const banners = castle.cloths.hung.filter(({ room }) => room === null);
+      for (const part of castle.wallParts.parts) {
+        if (part.kind === 'streaks') continue;
+        for (const { x, y, z } of cardsOf(castle.wallParts, part)) {
+          for (const { at, facing, width, height } of banners) {
+            const [dx, dy] = [x - at[0], y - at[1]];
+            if (Math.abs(dx * Math.cos(facing) + dy * Math.sin(facing)) > 0.3) continue;
+            const aside = Math.abs(dy * Math.cos(facing) - dx * Math.sin(facing));
+            if (aside < width / 2 + 0.6 && z < at[2] && z > at[2] - height) near++;
+            expect(aside < width / 2 && z < at[2] && z > at[2] - height, part.kind).toBe(false);
+          }
         }
-      });
+      }
     }
-    expect(taken).toBeGreaterThan(5);
+    expect(near).toBeGreaterThan(5);
+  });
+});
+
+describe('wisteria on a castle', () => {
+  const wisteriaOf = ({ wallParts }: DressedCastle) => wallParts.parts.filter(({ kind }) => kind === 'wisteria');
+
+  it('goes up from the ground and along the wall, over no window, and off the ivy', () => {
+    let plants = 0;
+    for (const castle of castles) {
+      expect(wisteriaOf(castle).length).toBeLessThanOrEqual(6);
+      const ivy = ivyOf(castle).flatMap((plant) => cardsOf(castle.wallParts, plant));
+      for (const plant of wisteriaOf(castle)) {
+        plants++;
+        const [trunk, ...sprays] = cardsOf(castle.wallParts, plant);
+        expect(Math.min(...trunk.corners.map(([, , z]) => z))).toBeLessThan(0.05);
+        expect(sprays.length).toBeGreaterThan(5);
+        const spread = Math.max(...sprays.map(({ x, y }) => Math.hypot(x - sprays[0].x, y - sprays[0].y)));
+        // Wider than one wall of 1.71, and the flowers over the player's head or near it: 0.875.
+        expect(spread).toBeGreaterThan(1.2);
+        for (const { x, y, z } of sprays) {
+          expect(z).toBeGreaterThan(0.8);
+          for (const window of castle.windows) {
+            const { along, out } = before(castle, window, x, y);
+            if (out > 0 && out < 0.4) expect(Math.abs(along) < window.width / 2 && z > window.foot && z < window.top).toBe(false);
+          }
+          for (const leaf of ivy) expect(Math.hypot(leaf.x - x, leaf.y - y, leaf.z - z)).toBeGreaterThan(0.1);
+        }
+        // It is shown to the south, and not to the north.
+        expect([showsAt(plant, [-plant.out[0], -plant.out[1]]), showsAt(plant, plant.out)]).toEqual([true, false]);
+      }
+    }
+    expect(plants).toBeGreaterThan(2);
   });
 });
 
@@ -214,7 +241,7 @@ describe('streaks of rain', () => {
 });
 
 describe('weathered stone', () => {
-  const materials = createCastleMaterials(createMaterialLibrary(1), new Uint8Array(768 * 384 * 4), new Uint8Array(IVY_SHEET.width * IVY_SHEET.height * 4));
+  const materials = createCastleMaterials(createMaterialLibrary(1), new Uint8Array(768 * 384 * 4), new Uint8Array(CLIMBER_SHEET.width * CLIMBER_SHEET.height * 4));
   materials.weather.set([0, 1], 7);
   const PLACES = Array.from({ length: 300 }, (_, i) => [((i * 0.7548776662) % 1) * 9, ((i * 0.569840291) % 1) * 9] as const);
   /** The mean colour of a stretch of wall, 9 long and from `low` to `low` + 3 high. North is y in plan, so -z as drawn. */
@@ -252,13 +279,13 @@ describe('weathered stone', () => {
   });
 });
 
-describe('the picture of ivy', () => {
+describe('the picture of the climbers', () => {
   it('is red in autumn, green in summer, and sparse in winter', () => {
-    const pixels = paintIvy(1);
-    const { width, height } = IVY_SHEET;
-    const size = width / IVY_TILES.length;
-    expect(height / size).toBe(IVY_SEASONS.length);
-    const seasons = IVY_SEASONS.map((_, row) => {
+    const pixels = paintClimbers(1);
+    const { width, height } = CLIMBER_SHEET;
+    const size = width / CLIMBER_TILES.length;
+    expect(height / size).toBe(CLIMBER_SEASONS.length);
+    const seasons = CLIMBER_SEASONS.map((_, row) => {
       let [r, g, leaves] = [0, 0, 0];
       // The three clusters, without the stems.
       for (let y = row * size; y < (row + 1) * size; y++) for (let x = 0; x < 3 * size; x++) {
@@ -273,5 +300,28 @@ describe('the picture of ivy', () => {
     for (const green of [spring, summer]) expect(green.red).toBeLessThan(0.95);
     expect(summer.covered).toBeGreaterThan(0.2);
     expect(winter.covered).toBeLessThan(summer.covered * 0.6);
+  });
+
+  it('has wisteria lilac in spring, green in summer, yellow in autumn and bare in winter', () => {
+    const pixels = paintClimbers(1);
+    const size = CLIMBER_SHEET.width / CLIMBER_TILES.length;
+    const left = CLIMBER_TILES.indexOf('wisteria') * size;
+    const [spring, summer, autumn, winter] = CLIMBER_SEASONS.map((_, row) => {
+      const counts = { lilac: 0, green: 0, yellow: 0, all: 0 };
+      for (let y = row * size; y < (row + 1) * size; y++) for (let x = left; x < left + size; x++) {
+        const [r, g, b, a] = pixels.subarray((y * CLIMBER_SHEET.width + x) * 4);
+        if (a === 0) continue;
+        counts.all++;
+        if (b > g * 1.2) counts.lilac++;
+        else if (g > r * 1.1) counts.green++;
+        else if (r > g && g > b * 1.6) counts.yellow++;
+      }
+      return counts;
+    });
+    expect(spring.lilac).toBeGreaterThan(spring.all * 0.4);
+    expect(summer.green).toBeGreaterThan(summer.all * 0.4);
+    expect(autumn.yellow).toBeGreaterThan(autumn.all * 0.4);
+    expect(winter.all).toBeLessThan(summer.all * 0.6);
+    for (const { lilac } of [autumn, winter]) expect(lilac).toBe(0);
   });
 });

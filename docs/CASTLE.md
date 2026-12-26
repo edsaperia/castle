@@ -25,6 +25,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
 | `grounds.ts` | The lawns and garden plots on the flat land round the castle ([GROUNDS.md](GROUNDS.md)) |
+| `weathering.ts`, `rainStreaks.ts`, `wallPlants.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in them ([PLANTING.md](PLANTING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
@@ -99,7 +100,7 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 ## Age
 
-Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
+Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
 
 ## Grass
 

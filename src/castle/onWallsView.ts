@@ -20,7 +20,7 @@ const CARD = 6;
 export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleMaterials, north: Point): OnWallsView {
   const object = new THREE.Group();
   object.name = 'On the walls';
-  const shown = parts.filter((part) => showsAt(part, north)).map(({ ball: [x, y, z, radius], parts: stretches }) => ({ ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), stretches }));
+  const shown = parts.filter((part) => showsAt(part, north)).map(({ kind, ball: [x, y, z, radius], parts: stretches }) => ({ isIvy: kind === 'ivy', ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), stretches }));
   const drawn = meshes.map((data) => {
     const geometry = castleGeometry(data);
     const index = new THREE.BufferAttribute(data.index.slice(), 1).setUsage(THREE.DynamicDrawUsage);
@@ -32,14 +32,14 @@ export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleM
     // Each part is looked at by itself.
     mesh.frustumCulled = false;
     object.add(mesh);
-    return { mesh, index, all: data.index, isIvy: data.material === 'Ivy' };
+    return { mesh, index, all: data.index };
   });
   /** `every` is one in so many cards of each part that is shown, or 0 for none of them. */
   function draw(every: readonly number[]) {
-    drawn.forEach(({ mesh, index, all, isIvy }, k) => {
+    drawn.forEach(({ mesh, index, all }, k) => {
       const into = index.array as Uint32Array;
       let count = 0;
-      shown.forEach(({ stretches }, i) => {
+      shown.forEach(({ stretches, isIvy }, i) => {
         const part = every[i] ? stretches.find((one) => one.mesh === k) : undefined;
         if (!part) return;
         const step = CARD * (isIvy ? every[i] : 1);
