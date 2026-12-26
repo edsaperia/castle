@@ -75,6 +75,8 @@ With `siteKind` `river` or `gorge` the castle stands across a **channel**: five 
 
 The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms, and with anything grand, or less of it. This is rare, and only with many paths: see the pull request for the measured rates.
 
+The walkable castle waits for its plan, so the busiest loops are written for speed: the search for corridors (`corridors.ts`), and the choice of places for arches (`grand.ts`) and stairs (`layOut.ts`). A change that is only for speed must draw the same random numbers in the same order and settle ties the same way, or every seed gets another castle. `test/corridors.test.ts` compares the search with its plain form, kept in `test/helpers/plainCorridors.ts`: a change that is meant to find other corridors changes both.
+
 ## Promises, each tested
 
 - Every room can be reached from the gate.

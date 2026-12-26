@@ -566,7 +566,9 @@ export class LayoutMaker {
   /** How many other rooms' cells are right beside these. Corridors need the space between. */
   protected crowding(cells: readonly number[], floor: number): number {
     const owner = this.building.owner[floor];
-    return cells.reduce((sum, cell) => sum + this.lattice.neighbours[cell].filter((n) => n >= 0 && owner[n] >= 0 && !cells.includes(n)).length, 0);
+    let count = 0;
+    for (const cell of cells) for (const n of this.lattice.neighbours[cell]) if (n >= 0 && owner[n] >= 0 && !cells.includes(n)) count++;
+    return count;
   }
 
   protected shapesFor(place: string): { wanted: readonly Shape[]; small: readonly Shape[] } {
@@ -813,6 +815,7 @@ export class LayoutMaker {
       && floors.every((floor) => building.isFree(floor, cell) && !this.keepClear[floor].has(cell));
     /** The most junctions and waypoints that any path has to fit in on a floor. */
     const most = (floor: number) => Math.max(...this.freePaths().map((path) => this.pathPlaces[path][floor].length));
+    const [mostHere, mostAtTop] = [most(floor), most(this.floors)];
     this.placeStairwells(floor);
     {
       const sites = new Map<number, StairSite>();
@@ -821,25 +824,28 @@ export class LayoutMaker {
         const walkUp = this.walkFrom(floor === 1 ? building.rooms[this.gateHall].cells : [start], floor);
         const walkOn = floor + 1 === this.floors ? this.walkFrom(building.rooms[this.topRoom].cells, this.floors) : null;
         const others = building.withImages([...[...sites.values()].map((site) => site.at), ...building.stairwells.flatMap(({ cells, from, to }) => (from <= floor && to > floor ? [cells[4]] : []))]);
-        const wanted = Math.max(5 + this.request.rng() * 8, 1.5 * most(floor));
+        const wanted = Math.max(5 + this.request.rng() * 8, 1.5 * mostHere);
         const straight = this.request.rng() < 0.25;
         let best: { score: number; add: () => StairSite } | null = null;
         const consider = (cells: number[], arrives: number, foot: number, head: number, kind: 'spiral' | 'straight') => {
           const [up, on] = [walkUp[foot], walkOn ? walkOn[head] : 0];
-          if (up === Infinity || on === Infinity || up <= most(floor) || on <= (walkOn ? most(this.floors) : -1)) return;
+          if (up === Infinity || on === Infinity || up <= mostHere || on <= (walkOn ? mostAtTop : -1)) return;
           // A door behind other stairs would send its corridor all the way round them.
           const detour = Math.max(0, up - this.straightWalk(floor, start, foot)) + (walkOn ? Math.max(0, on - this.apart(this.crown, head)) : 0);
           const huddle = [...others, ...building.withImages([foot]).slice(1)].reduce((sum, other) => sum + Math.max(0, 5 - this.apart(other, foot)), 0);
+          const all = [...cells, foot, head];
+          if (!building.isApart([...new Set(all)])) return;
+          const luck = 4 * this.request.rng();
+          // The rest takes longer to work out, and can make it no better than this: a tower's place counts for 5 at most.
+          if (best && 0.6 * Math.abs(up - wanted) + 1.2 * detour + 1.5 * huddle + luck - 5.01 > best.score) return;
           // Where all the paths come together, each has a sector of its own to go out through.
           const sector = [...(floor === 1 ? [this.gateMiddle()] : []), ...(walkOn ? [this.crown] : [])].reduce((sum, middle) =>
             sum + others.reduce((worst, other) => Math.max(worst, 0.4 - this.turnBetween(middle, other, foot)), 0), 0);
-          const all = [...cells, foot, head];
-          if (!building.isApart([...new Set(all)])) return;
           const raised = all.filter((cell) => !building.isRoomy(floor + 1, cell)).length;
           // A stair tower likes an outside corner, and to stand on another stair's tower.
           const exposed = lattice.neighbours[cells[0]].filter((n) => n < 0 || building.height[n] < floor + 1).length;
           const score = 0.6 * Math.abs(up - wanted) + 1.2 * detour + 1.5 * huddle + 15 * sector + 6 * raised - (kind === 'spiral' ? 1.5 * Math.min(exposed, 2) + (building.octagons.has(cells[0]) ? 2 : 0) : 0)
-            + 2 * (this.crowding(cells, floor) + this.crowding(cells, floor + 1) + this.crowding([foot], floor) + this.crowding([head], floor + 1)) + 4 * this.request.rng();
+            + 2 * (this.crowding(cells, floor) + this.crowding(cells, floor + 1) + this.crowding([foot], floor) + this.crowding([head], floor + 1)) + luck;
           if (best && score >= best.score) return;
           const takes = (on: number, door: number) => this.leavesSpace([...cells, door], on, 0) && lattice.neighbours[door].some((n) =>
             !cells.includes(n) && building.isFree(on, n) && !building.curtain[n]);
@@ -1269,6 +1275,7 @@ export class LayoutMaker {
     const stretches: Stretch[] = [];
     const nets: Net[] = [];
     const line = this.linePath();
+    const [besideLine, onLine] = [this.usable(floor, this.pathSide), this.usable(floor, 'line')];
     for (const path of [...this.freePaths(), ...(line === null ? [] : [line])]) {
       const start = floor === 1 ? this.gateHall : this.stairsFor.get(`${path}/${floor - 1}`)!.top;
       const end = floor === this.floors ? this.topRoom : this.stairsFor.get(`${path}/${floor}`)!.bottom;
@@ -1287,7 +1294,7 @@ export class LayoutMaker {
           stretches.push({ from, to, ids: waiting, next, path: paths[path], cells: [], at: waiting.map(() => null) });
           nets.push({
             from: building.rooms[from].cells, to: building.rooms[to].cells, ownCells: waiting.length > 0,
-            allowed: this.usable(floor, path === line ? 'line' : this.pathSide),
+            allowed: path === line ? onLine : besideLine,
           });
         }
         [from, waiting] = [to, []];
