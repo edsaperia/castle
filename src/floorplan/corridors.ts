@@ -11,9 +11,19 @@ export interface Net {
   ownCells?: boolean;
 }
 
+/** How much searching a castle may still have. It counts searches, not time, so a castle comes out the same on any machine. */
+export interface Effort {
+  left: number;
+}
+
+/** A castle has used up its searching without being finished. */
+export class OutOfEffort extends Error {}
+
 const ROUNDS = 24;
 /** What a turn costs, against 1 for a cell. */
 const TURN = 0.6;
+/** What it costs to run beside another corridor, which leaves no space between for rooms to hang from either. */
+const BESIDE = 0.7;
 
 /**
  * Finds corridors that share no cell with each other, or returns null if it cannot.
@@ -22,12 +32,20 @@ const TURN = 0.6;
  * round, with shared cells dearer each time, until each cell is left to the corridor that needs it most. (This is how
  * circuit boards are routed: "negotiated congestion".) Two groups already side by side need no corridor: an empty list.
  */
-export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (cell: number) => number, rng: Rng): number[][] | null {
+export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (cell: number) => number, effort: Effort, rng: Rng): number[][] | null {
   const { neighbours, count } = lattice;
   const own = new Float64Array(count);
   for (let cell = 0; cell < count; cell++) own[cell] = costOf(cell) + rng() * 0.5;
   const history = new Float64Array(count);
   const users = new Uint8Array(count);
+  /** How many corridor cells are right beside each cell. */
+  const beside = new Uint8Array(count);
+  const mark = (path: readonly number[], change: 1 | -1) => {
+    for (const cell of path) {
+      users[cell] += change;
+      for (const n of neighbours[cell]) if (n >= 0) beside[n] += change;
+    }
+  };
   const search = makeSearch(lattice);
   const allowed = nets.map((net) => Uint8Array.from({ length: count }, (_, cell) => (net.allowed(cell) ? 1 : 0)));
 
@@ -37,12 +55,15 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
   for (let round = 0; round < ROUNDS; round++) {
     const crowding = 0.5 * 1.35 ** round;
     for (const i of waiting) {
-      for (const cell of found[i]) users[cell]--;
-      const path = search(nets[i], allowed[i], (cell) => (own[cell] + history[cell]) * (1 + crowding * users[cell]));
+      if (effort.left-- <= 0) throw new OutOfEffort();
+      mark(found[i], -1);
+      const path = search(nets[i], allowed[i], (cell) => (own[cell] + history[cell] + BESIDE * beside[cell]) * (1 + crowding * users[cell]));
       if (!path) return null;
-      for (const cell of path) users[cell]++;
+      mark(path, 1);
       found[i] = path;
     }
+    // Once over again for all of them, now that each can see where the others are.
+    if (round === 0 && waiting.length > 1) continue;
     waiting = found.flatMap((path, i) => (path.some((cell) => users[cell] > 1) ? [i] : []));
     if (waiting.length === 0) return found;
     for (let cell = 0; cell < count; cell++) if (users[cell] > 1) history[cell] += 0.5;

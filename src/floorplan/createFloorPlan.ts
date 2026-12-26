@@ -5,6 +5,7 @@ import { createTopology } from '../topology/createTopology';
 import type { Topology } from '../topology/topology';
 import { SOLID, type Building } from './building';
 import { findCrossings } from './crossings';
+import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import type { FloorPlan, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, makeLattice, sharedEdge, type Lattice } from './lattice';
@@ -16,34 +17,46 @@ export const LARGEST_FOOTPRINT = 32;
 
 const ATTEMPTS = 150;
 /** After this many dead ends, the topology's rooms are kept small. */
-const ROOMY_ATTEMPTS = 8;
+const ROOMY_ATTEMPTS = 2;
 const LONG_EDGE = 1 + Math.SQRT1_2;
 /** From an octagon's middle to its corners. */
 const OCTAGON_REACH = Math.hypot(0.5, (1 + Math.SQRT2) / 2);
 
+/** Searches for a corridor that one castle may have before it is refused: about 4 seconds' worth on the build machine. */
+const SEARCHES = 20_000;
+
+/** Why a recipe that can be read still has no floor plan. Its message is for the person who asked. */
+export class NoFloorPlan extends Error {}
+
+/** The disc to stand in, and how many searches to spend, if not the usual. */
+export interface FloorPlanOptions {
+  radius?: number;
+  searches?: number;
+}
+
 /**
- * Lays a castle out on the sketch grid. The same recipe, seed and footprint always give the same plan.
+ * Lays a castle out on the sketch grid. The same recipe, seed and options always give the same plan.
  *
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
- * route passes over another where one can.
+ * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, footprint: { radius: number } = { radius: SITE_RADIUS }): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
-  const { radius } = footprint;
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
   const topology = createTopology(reading.recipe, seed);
-  let without: FloorPlan | null = null;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const plan = tryFloorPlan(reading.recipe, topology, seed, radius, attempt);
-    if (!plan) continue;
-    if (!canCross(reading.recipe) || findCrossings(plan).length > 0) return plan;
-    without ??= plan;
+  const effort = { left: searches };
+  try {
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const plan = tryFloorPlan(reading.recipe, topology, seed, radius, attempt, effort);
+      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
+    }
+  } catch (error) {
+    if (!(error instanceof OutOfEffort)) throw error;
   }
-  if (without) return without;
-  throw new Error(`No floor plan was found for this castle in ${ATTEMPTS} attempts.`);
+  throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms.`);
 }
 
 /**
@@ -56,15 +69,15 @@ export function canCross({ pathsToTopRoom, floors, symmetry }: CastleRecipe): bo
 }
 
 /** One attempt, or null at a dead end. */
-export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, radius: number, attempt: number): FloorPlan | null {
+export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, radius: number, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
   const rng = createRng(seed * 7919 + attempt * 104729 + 1);
   const reach = Math.ceil(radius / LONG_EDGE) + 1;
   const lattice = makeLattice(reach);
   const extents = extentsWithin(radius);
   const extent = extents[Math.floor(rng() * extents.length)];
   try {
-    const layout = layOut(topology, lattice, extent, attempt >= ROOMY_ATTEMPTS, rng);
-    fillIn(layout.building, layout.crown, topology.mirror !== null, rng);
+    const layout = layOut(topology, lattice, extent, attempt >= ROOMY_ATTEMPTS, effort, rng);
+    fillIn(layout.building, layout.building.rooms[layout.topRoom].cells, topology.mirror !== null, rng);
     return new Writer(recipe, topology, seed, radius, lattice, extent, layout).write();
   } catch (error) {
     if (error instanceof DeadEnd) return null;

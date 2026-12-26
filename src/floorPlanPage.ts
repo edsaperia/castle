@@ -1,4 +1,4 @@
-import { createFloorPlan } from './floorplan/createFloorPlan';
+import { createFloorPlan, NoFloorPlan } from './floorplan/createFloorPlan';
 import { findCrossings } from './floorplan/crossings';
 import type { FloorPlan, RoomKind } from './floorplan/floorPlan';
 import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type Symmetry } from './recipe/recipe';
@@ -75,13 +75,19 @@ function show() {
   const reading = readRecipe(request);
   const refusals = reading.ok ? [] : reading.refusals;
   if (!Number.isInteger(seed.valueAsNumber)) refusals.push('The seed must be a whole number.');
-  summary.classList.toggle('refused', refusals.length > 0);
-  if (!reading.ok || refusals.length > 0) {
+  let plan: FloorPlan | null = null;
+  try {
+    if (reading.ok && refusals.length === 0) plan = createFloorPlan(reading.recipe, seed.valueAsNumber);
+  } catch (error) {
+    if (!(error instanceof NoFloorPlan)) throw error;
+    refusals.push(error.message);
+  }
+  summary.classList.toggle('refused', plan === null);
+  if (!plan) {
     // The last castle stays in view behind the reason.
     summary.textContent = `This castle cannot be made. ${refusals.join(' ')}`;
     return;
   }
-  const plan = createFloorPlan(reading.recipe, seed.valueAsNumber);
   summary.textContent = describe(plan);
   const wasAll = shown.max === '' || shown.value === shown.max;
   shown.max = String(plan.recipe.floors);

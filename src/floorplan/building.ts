@@ -61,9 +61,9 @@ export class Building {
 
   /** Returns a function that puts everything back as it is now. */
   remember(): () => void {
-    const { owner, height, octagons, squares, rooms, openings } = this;
+    const { owner, height, octagons, squares, rooms, openings, stairs } = this;
     const [owners, heights, octagon, square] = [owner.map((cells) => cells.slice()), height.slice(), new Set(octagons), new Set(squares)];
-    const [roomCount, openingCount] = [rooms.length, openings.length];
+    const [roomCount, openingCount, stairCount] = [rooms.length, openings.length, stairs.length];
     return () => {
       owners.forEach((cells, floor) => owner[floor].set(cells));
       height.set(heights);
@@ -71,6 +71,7 @@ export class Building {
       this.squares = new Set(square);
       rooms.length = roomCount;
       openings.length = openingCount;
+      stairs.length = stairCount;
     };
   }
 

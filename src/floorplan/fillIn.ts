@@ -17,7 +17,7 @@ const SMALLEST_COURT = 3;
  * Fills everything that is built but not yet used with rooms, and gives each one way in, so that every room can be
  * reached and no new way round is made. Ground that is not built on becomes courtyards.
  */
-export function fillIn(building: Building, crown: number, mirrored: boolean, rng: Rng): void {
+export function fillIn(building: Building, topRoom: readonly number[], mirrored: boolean, rng: Rng): void {
   const { lattice, floors, wallFloors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell]);
   const walk = wallFloors + 1;
@@ -129,8 +129,7 @@ export function fillIn(building: Building, crown: number, mirrored: boolean, rng
 
   for (let floor = 1; floor <= floors; floor++) {
     // Under the top room its octagons go all the way down, and make a hall on each floor.
-    const under = [crown, ...lattice.neighbours[crown]].filter((cell) => building.inside[cell]);
-    if (under.every((cell) => waits(floor, cell))) add('chamber', floor, under);
+    if (topRoom.every((cell) => waits(floor, cell))) add('chamber', floor, topRoom.slice());
     if (floor === walk) {
       for (const stretch of groups((cell) => building.curtain[cell] === 1 && waits(floor, cell) && !building.octagons.has(cell))) add('wallWalk', floor, stretch);
     }

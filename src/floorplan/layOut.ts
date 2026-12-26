@@ -1,7 +1,7 @@
 import type { Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { Building, FREE, SOLID, TAKEN, type Side } from './building';
-import { findCorridors, type Net } from './corridors';
+import { findCorridors, type Effort, type Net } from './corridors';
 import { DIRECTIONS, type Lattice } from './lattice';
 
 /** The curtain wall's middle line runs `deep` cells before and behind the middle of the castle, and `wide` either side. */
@@ -30,6 +30,12 @@ const rect = (deep: number, wide: number, b0 = 0): Shape =>
 const ROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const OCTAGON_HALL: Shape = { cells: [[0, 0], ...ROUND], octagons: ROUND };
 const HALF_OCTAGON_HALL: Shape = { cells: [[0, 0], [1, 0], [-1, 0], [0, -1]], octagons: [[1, 0], [-1, 0], [0, -1]] };
+/** Two such halls run together along a, sharing an octagon in the middle: more sides, for more ways in. */
+const LONG_OCTAGONS = [[0, 0], [2, 0], [-2, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+const LONG_HALL: Shape = { cells: [...LONG_OCTAGONS, [1, 0], [-1, 0]], octagons: LONG_OCTAGONS };
+const HALF_LONG_HALL: Shape = {
+  cells: [...LONG_OCTAGONS, [1, 0] as const, [-1, 0] as const].filter(([, b]) => b <= 0), octagons: LONG_OCTAGONS.filter(([, b]) => b <= 0),
+};
 const OCTAGON: Shape = { cells: [[0, 0]], octagons: [[0, 0]] };
 
 const ROOM_SHAPES = [rect(2, 2), rect(2, 2), rect(2, 3), rect(3, 2), rect(3, 3), rect(2, 4), OCTAGON_HALL, OCTAGON];
@@ -38,12 +44,14 @@ const SMALL_SHAPES = [rect(1, 2), rect(2, 1), rect(1, 1)];
 const LINE_SHAPES = [rect(2, 2, -1), rect(3, 2, -1), HALF_OCTAGON_HALL];
 const SMALL_LINE_SHAPES = [rect(1, 2, -1), rect(1, 1)];
 
-/** How often one floor's corridors are tried before the whole castle is laid out again, and what hangs on each try. */
-const FLOOR_ATTEMPTS = 6;
-const HANGING_ATTEMPTS = 12;
+/** How often a floor is tried with other stairs, its corridors with the same stairs, and what hangs on the same corridors. */
+const STEP_ATTEMPTS = 4;
+const FLOOR_ATTEMPTS = 3;
+const HANGING_ATTEMPTS = 8;
 
 const HALL_DEEP = 3;
-const HALL_HALF_WIDTH = 2;
+/** From this many paths, the gate hall is wider and the top room longer, to have a way in for each. */
+const MANY_PATHS = 7;
 
 /** This castle can't be finished; another try, with other random choices, may be. */
 export class DeadEnd extends Error {}
@@ -78,8 +86,8 @@ export interface Layout {
 }
 
 /** Lays the topology out: the halls and rooms, the stairs, and corridors for every connection. `cramped` keeps the rooms small. */
-export function layOut(topology: Topology, lattice: Lattice, extent: Extent, cramped: boolean, rng: Rng): Layout {
-  return new LayoutMaker(topology, lattice, extent, cramped, rng).make();
+export function layOut(topology: Topology, lattice: Lattice, extent: Extent, cramped: boolean, effort: Effort, rng: Rng): Layout {
+  return new LayoutMaker(topology, lattice, extent, cramped, effort, rng).make();
 }
 
 class LayoutMaker {
@@ -98,13 +106,21 @@ class LayoutMaker {
   private readonly pathPlaces: string[][][];
   /** The cells rooms may stand on: everything inside the curtain wall, and the gatehouse's stretch of it. */
   private readonly region: number[] = [];
+  private readonly hallHalfWidth: number;
+  /** How far the top room reaches from its middle, along a. */
+  private readonly topReach: number;
+  private stepsLeft: number;
   private gateHall = -1;
   private topRoom = -1;
   private crown = -1;
 
   constructor(private readonly topology: Topology, private readonly lattice: Lattice, private readonly extent: Extent,
-    private readonly cramped: boolean, private readonly rng: Rng) {
+    private readonly cramped: boolean, private readonly effort: Effort, private readonly rng: Rng) {
     this.floors = topology.floors;
+    this.stepsLeft = 12 + 4 * this.floors;
+    const isMany = topology.paths.length >= MANY_PATHS;
+    this.hallHalfWidth = isMany ? 3 : 2;
+    this.topReach = isMany ? 2 : 1;
     this.mirrored = topology.mirror !== null;
     this.building = new Building(lattice, this.floors, this.floors >= 5 ? 2 : 1);
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
@@ -125,8 +141,7 @@ class LayoutMaker {
     if (line === null) this.placeTopRoom();
     else this.layOutLinePath(line);
     this.buildUp();
-    this.chooseStairs();
-    for (const floor of range(1, this.floors)) this.layOutFloor(floor);
+    this.layOutFrom(1);
     return { building: this.building, gateHall: this.gateHall, topRoom: this.topRoom, crown: this.crown };
   }
 
@@ -186,7 +201,7 @@ class LayoutMaker {
       for (let b = -wide; b <= (this.mirrored ? 0 : wide); b++) {
         const cell = lattice.at(a, b);
         building.inside[cell] = 1;
-        const gatehouse = a === -deep && Math.abs(b) <= HALL_HALF_WIDTH;
+        const gatehouse = a === -deep && Math.abs(b) <= this.hallHalfWidth;
         if ((Math.abs(a) === deep || Math.abs(b) === wide) && !gatehouse) {
           building.curtain[cell] = 1;
           for (let floor = 1; floor <= building.wallFloors; floor++) building.owner[floor][cell] = SOLID;
@@ -197,7 +212,7 @@ class LayoutMaker {
     }
     // Towers at the corners, either side of the gate, and along the sides.
     const along = this.between(-1, 1);
-    for (const [a, b] of [[-deep, wide], [deep, wide], [-deep, HALL_HALF_WIDTH + 1], [along, wide]]) {
+    for (const [a, b] of [[-deep, wide], [deep, wide], [-deep, this.hallHalfWidth + 1], [along, wide]]) {
       building.octagons.add(lattice.at(a, -b));
       if (!this.mirrored) building.octagons.add(lattice.at(a, b));
     }
@@ -205,7 +220,7 @@ class LayoutMaker {
 
   private buildGateHall() {
     const { building, lattice, extent: { deep } } = this;
-    const cells = this.region.filter((cell) => lattice.a(cell) < -deep + HALL_DEEP && Math.abs(lattice.b(cell)) <= HALL_HALF_WIDTH);
+    const cells = this.region.filter((cell) => lattice.a(cell) < -deep + HALL_DEEP && Math.abs(lattice.b(cell)) <= this.hallHalfWidth);
     const floorsHigh = this.floors >= 3 ? 2 : 1;
     this.gateHall = building.addRoom('gateHall', 1, cells, { floorsHigh, place: 'entrance' });
     building.openInside(cells, 1);
@@ -213,7 +228,7 @@ class LayoutMaker {
     this.keepClearRound(cells, 1);
     // The gatehouse stands one floor over the hall, and at least as high as the wall-walk.
     const height = Math.min(this.floors, Math.max(floorsHigh, building.wallFloors) + 1);
-    this.buildUpTo({ a0: -deep, a1: -deep + HALL_DEEP, b0: -HALL_HALF_WIDTH - 1, b1: HALL_HALF_WIDTH + 1 }, height);
+    this.buildUpTo({ a0: -deep, a1: -deep + HALL_DEEP, b0: -this.hallHalfWidth - 1, b1: this.hallHalfWidth + 1 }, height);
   }
 
   private keepClearRound(cells: readonly number[], floor: number) {
@@ -230,7 +245,8 @@ class LayoutMaker {
 
   private setTopRoom(centre: number) {
     const { building, lattice } = this;
-    const shape = this.mirrored ? HALF_OCTAGON_HALL : OCTAGON_HALL;
+    const [half, whole] = this.topReach > 1 ? [HALF_LONG_HALL, LONG_HALL] : [HALF_OCTAGON_HALL, OCTAGON_HALL];
+    const shape = this.mirrored ? half : whole;
     const cells = this.fit(shape, lattice.a(centre), lattice.b(centre), this.floors, 1);
     if (!cells) throw new DeadEnd('no space for the top room');
     this.topRoom = this.put(shape, cells, centre, 'topRoom', this.floors, 1, 'top-room');
@@ -242,7 +258,7 @@ class LayoutMaker {
   private placeTopRoom() {
     const { deep, wide } = this.extent;
     const across = this.mirrored ? 0 : this.between(-Math.floor(wide / 3), Math.floor(wide / 3));
-    this.setTopRoom(this.lattice.at(this.between(0, deep - 4), across));
+    this.setTopRoom(this.lattice.at(this.between(this.topReach - 1, deep - 3 - this.topReach), across));
   }
 
   /** The keep round the top room, a step down round that, and lower ranges along the curtain wall, with courts between. */
@@ -251,7 +267,7 @@ class LayoutMaker {
     const roomsAtTop = this.topology.places.filter(({ kind, floor }) => kind === 'destinationRoom' && floor === floors).length;
     const area = 26 + 9 * this.topology.paths.length + 9 * roomsAtTop;
     const [a, b] = [lattice.a(this.crown), lattice.b(this.crown)];
-    const keep: Rect = { a0: a - 2, a1: a + 2, b0: b - 2, b1: b + 2 };
+    const keep: Rect = { a0: a - 1 - this.topReach, a1: a + 1 + this.topReach, b0: b - 2, b1: b + 2 };
     const left = this.between(2, 3);
     const sideDepths = [left, this.mirrored ? left : this.between(2, 3)];
     // The keep leaves a court at least one cell wide between itself and the ranges, and two before the gate hall.
@@ -366,7 +382,7 @@ class LayoutMaker {
   // The middle path of a mirrored castle. It can only run along the mirror line, so its places stand in a row there.
 
   private layOutLinePath(path: number) {
-    const { building, lattice, floors, extent: { deep } } = this;
+    const { building, lattice, floors, topReach, extent: { deep } } = this;
     const hallEnd = -deep + HALL_DEEP - 1;
     /** The places in line on each floor, with how deep each is, a corridor cell for each stair's door, and spare cells. */
     const rows = (roomDepth: () => number) => range(1, floors).map((floor) => {
@@ -394,10 +410,12 @@ class LayoutMaker {
         const length = row.reduce((sum, { depth }) => sum + depth, 0);
         const front = Math.min(floor, isTop ? floor : floor + 1) <= hallFloors ? hallEnd + 1 : 1 - deep;
         const spares = range(0, Math.round(9 * generous) + 1).filter((spare) => {
-          const end = at + ahead * (length + spare + (isTop ? 2 : 1));
-          const reach = isTop ? 1 : 0;
+          const end = at + ahead * (length + spare + 1 + (isTop ? topReach : 0));
+          const reach = isTop ? topReach : 0;
           if (end - reach < front || end + reach > deep - 1) return false;
-          return isTop ? !clash(end - 1) && !clash(end + 1) && !stairs.includes(end) : !clash(end);
+          if (!isTop) return !clash(end);
+          // The top room's octagons on the line are every other cell of it, its last ones among them.
+          return stairs.every((stair) => Math.abs(stair - end) > topReach + 1 || (stair - end - topReach) % 2 === 0);
         });
         if (spares.length === 0) {
           fits = false;
@@ -412,8 +430,8 @@ class LayoutMaker {
           placed.push({ id, from: Math.min(near, far), to: Math.max(near, far), floor });
           at = far + (j === gapAfter ? ahead * spare : 0);
         }
-        // The stair, or the middle of the top room, whose own cells are three deep.
-        at += ahead * (isTop ? 2 : 1);
+        // The stair, or the middle of the top room.
+        at += ahead * (1 + (isTop ? topReach : 0));
         stairs.push(at);
       }
       if (!fits) continue;
@@ -494,21 +512,22 @@ class LayoutMaker {
     this.stairsFor.set(`${path}/${floor}`, { bottom, top });
   }
 
-  private chooseStairs() {
+  /** Chooses the stairs up from a floor, one for each path off the mirror line. */
+  private chooseStairs(floor: number) {
     const { building, lattice } = this;
     const side: Side = this.mirrored ? 'half' : 'all';
     const free = (cell: number, floors: number[]) => building.onSide(cell, side) && !building.curtain[cell]
       && floors.every((floor) => building.isFree(floor, cell) && !this.keepClear[floor].has(cell));
     /** The most junctions and waypoints that any path has to fit in on a floor. */
     const most = (floor: number) => Math.max(...this.freePaths().map((path) => this.pathPlaces[path][floor].length));
-    for (const floor of range(1, this.floors - 1)) {
+    {
       const sites = new Map<number, StairSite>();
       for (const path of this.shuffled(this.freePaths())) {
         const start = building.rooms[floor === 1 ? this.gateHall : this.stairsFor.get(`${path}/${floor - 1}`)!.top].cells[0];
         const walkUp = this.walkFrom(floor === 1 ? building.rooms[this.gateHall].cells : [start], floor);
         const walkOn = floor + 1 === this.floors ? this.walkFrom(building.rooms[this.topRoom].cells, this.floors) : null;
         const others = [...sites.values()].map((site) => site.at);
-        const wanted = 5 + this.rng() * 8;
+        const wanted = Math.max(5 + this.rng() * 8, 1.5 * most(floor));
         const straight = this.rng() < 0.25;
         let best: { score: number; add: () => StairSite } | null = null;
         const consider = (cells: number[], arrives: number, foot: number, head: number, kind: 'spiral' | 'straight') => {
@@ -593,7 +612,24 @@ class LayoutMaker {
     }
     const scored = orders.map((order) => ({ order, score: floor === 1 ? 0 : this.tangle(floor, paths, order) + 4 * this.rng() }));
     const { order } = scored.reduce((least, one) => (one.score < least.score ? one : least));
+    if (floor > 1 && floor < this.floors - 1) this.untangle(floor, paths, order);
     paths.forEach((path, i) => this.giveStair(path, floor, order[i]));
+  }
+
+  /** Swaps pairs of stairs for as long as that makes a floor's corridors less awkward. */
+  private untangle(floor: number, paths: number[], order: StairSite[]) {
+    let score = this.tangle(floor, paths, order);
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 0; i < order.length; i++) {
+        for (let j = i + 1; j < order.length; j++) {
+          [order[i], order[j]] = [order[j], order[i]];
+          const swapped = this.tangle(floor, paths, order);
+          if (swapped < score) [score, improved] = [swapped, true];
+          else [order[i], order[j]] = [order[j], order[i]];
+        }
+      }
+    }
   }
 
   /** How awkward a floor's corridors would be: how many cross as straight lines, and how far apart linked paths are. */
@@ -676,6 +712,20 @@ class LayoutMaker {
     return [mean(this.lattice.a), mean(this.lattice.b)];
   }
 
+  /**
+   * Lays out this floor and those above it: the stairs up from it, then its rooms and corridors, then the next floor.
+   * If the floors above cannot be finished, this one is laid out again.
+   */
+  private layOutFrom(floor: number) {
+    if (floor > this.floors) return;
+    this.retry(STEP_ATTEMPTS, () => {
+      if (this.stepsLeft-- <= 0) throw new DeadEnd('too many steps back');
+      if (floor < this.floors) this.chooseStairs(floor);
+      this.layOutFloor(floor);
+      this.layOutFrom(floor + 1);
+    });
+  }
+
   /** Rooms and corridors for one floor. */
   private layOutFloor(floor: number) {
     this.retry(FLOOR_ATTEMPTS, () => {
@@ -708,7 +758,7 @@ class LayoutMaker {
   /** Does something, and if it reaches a dead end, undoes it and tries other choices, a few times. */
   private retry(attempts: number, act: () => void) {
     const undo = this.building.remember();
-    const placed = new Map(this.placeRooms);
+    const [placed, stairs] = [new Map(this.placeRooms), new Map(this.stairsFor)];
     for (let attempt = 1; ; attempt++) {
       try {
         act();
@@ -717,7 +767,9 @@ class LayoutMaker {
         if (!(error instanceof DeadEnd) || attempt === attempts) throw error;
         undo();
         this.placeRooms.clear();
+        this.stairsFor.clear();
         for (const [id, room] of placed) this.placeRooms.set(id, room);
+        for (const [key, ends] of stairs) this.stairsFor.set(key, ends);
       }
     }
   }
@@ -754,21 +806,40 @@ class LayoutMaker {
     };
     const { building, lattice: { neighbours } } = this;
     const freeBeside = (cell: number) => neighbours[cell].filter((n) => n >= 0 && this.usable(floor, 'all')(n)).length;
-    /** The candidates with a free cell beside them for every way still to come. */
+    /**
+     * Whether the junctions of a corridor can all still have cells, in order, with a free cell beside each for every
+     * way it is to have. One of them may be tried at a position.
+     */
+    const leavesPlaces = ({ ids, cells, at }: Stretch, tried = -1, position = -1): boolean => {
+      let next = 0;
+      return ids.every((id, i) => {
+        const chosen = i === tried ? position : at[i];
+        if (chosen !== null) {
+          if (chosen < next) return false;
+          next = chosen + 1;
+          return true;
+        }
+        while (next < cells.length && freeBeside(cells[next]) < (owed.get(id) ?? 0)) next++;
+        return next++ < cells.length;
+      });
+    };
+    /** The candidates with a free cell beside them for every way still to come, that leave the others theirs. */
     const roomy = (id: string) => {
       const cells = candidates(id);
       if (building.owner[floor][cells[0]] !== TAKEN) return cells;
-      const fit = cells.filter((cell) => freeBeside(cell) >= owed.get(id)!);
+      const { stretch, index } = junctions.get(id)!;
+      const fit = cells.filter((cell) => freeBeside(cell) >= owed.get(id)! && leavesPlaces(stretch, index, stretch.cells.indexOf(cell)));
       return fit.length > 0 ? fit : cells;
     };
     const isKept = (cell: number, ...by: string[]) => neighbours[cell].some((n) => keeps.has(n) && !by.includes(keeps.get(n)!));
 
-    // What hangs on the paths: links between them first, which need the most space, then rooms.
+    // What hangs on the paths: links between them, and rooms.
     const { mirror, places } = this.topology;
     const hung = this.hungOn(floor);
     const roomsBeside = places.filter(({ id, floor: on }) => on === floor && this.side.has(id) && !this.placeRooms.has(id) && !junctions.has(id));
     const beside = new Set(roomsBeside.map(({ id }) => id));
     for (const id of hung.flatMap(({ from, to }) => [from, to])) owed.set(id, (owed.get(id) ?? 0) + 1);
+    if (!stretches.every((stretch) => leavesPlaces(stretch))) throw new DeadEnd('a corridor is too shut in for its junctions');
     const join = (from: string, to: string, meetsImage = false) => {
       const [ones, others] = [roomy(from), meetsImage ? null : roomy(to)];
       const side: Side = meetsImage || !mirror ? 'all' : 'half';
@@ -779,11 +850,11 @@ class LayoutMaker {
       if (last !== null) settle(to, last);
       this.buildCorridor(floor, first, cells, last, { from, to });
     };
-    for (const { from, to } of this.shuffled(hung.filter(({ from, to }) => !beside.has(from) && !beside.has(to)))) {
+    const link = (from: string, to: string) => {
       if (mirror && mirror[from] === to) join(this.side.get(from) === 'half' ? from : to, this.side.get(from) === 'half' ? to : from, true);
       else if (this.side.has(from) && this.side.has(to)) join(from, to);
-    }
-    for (const { id } of roomsBeside) {
+    };
+    const hangRoom = (id: string) => {
       const ways = hung.filter(({ from, to }) => (from === id && this.side.has(to)) || (to === id && this.side.has(from)));
       const targets = ways.map(({ from, to }) => this.pick(candidates(from === id ? to : from)));
       const aim = (axis: (cell: number) => number) => targets.reduce((sum, cell) => sum + axis(cell), 0) / targets.length + (this.rng() - 0.5) * 5;
@@ -791,7 +862,16 @@ class LayoutMaker {
         ways.map(({ from, to }) => this.walkFrom(roomy(from === id ? to : from), floor)),
         (cell) => !isKept(cell, ...ways.flatMap(({ from, to }) => [from, to])));
       for (const { from, to } of ways) join(from, to);
-    }
+    };
+    // Mostly links first, then rooms that join two paths, then rooms with one way in; but no order suits every floor.
+    const jobs = [
+      ...hung.filter(({ from, to }) => !beside.has(from) && !beside.has(to)).map(({ from, to }) => ({ turn: this.rng(), act: () => link(from, to) })),
+      ...roomsBeside.map(({ id }) => {
+        const joins = hung.filter(({ from, to }) => from === id || to === id).length > 1;
+        return { turn: this.rng() + (joins ? 0.3 : 0.8), act: () => hangRoom(id) };
+      }),
+    ];
+    for (const { act } of jobs.sort((x, y) => x.turn - y.turn)) act();
     for (const stretch of stretches) this.divide(floor, stretch, candidates);
   }
 
@@ -850,7 +930,7 @@ class LayoutMaker {
     const { building, lattice } = this;
     // Outside what is built a corridor is dearer: across a court on the ground, on a roof, or a bridge.
     const cost = (cell: number) => (building.isBuilt(floor, cell) || building.curtain[cell] ? 1 : building.isBuilt(floor - 1, cell) ? 1.6 : 2.2);
-    const found = findCorridors(lattice, nets, cost, this.rng);
+    const found = findCorridors(lattice, nets, cost, this.effort, this.rng);
     if (!found) throw new DeadEnd(`the corridors of floor ${floor} do not fit`);
     return found;
   }

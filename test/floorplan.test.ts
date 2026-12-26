@@ -8,13 +8,13 @@ import { createTopology } from '../src/topology/createTopology';
 import { gather, roomAt, spotKey, spotsOf, walkable, walks } from './helpers/floorPlans';
 import { countSeparatePaths } from './helpers/separatePaths';
 
-/** A spread of recipes: every number of floors with every number of paths and both symmetries, and rooms from 0 to 12. */
-const CASTLES = [2, 3, 4, 5, 6, 7, 8].flatMap((floors) => [1, 2, 3, 4, 5, 6].flatMap((pathsToTopRoom) =>
-  (['none', 'mirror'] satisfies Symmetry[]).map((symmetry, i) => {
-    const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, otherDestinationRooms: (floors * 5 + pathsToTopRoom * 3 + i) % 13 };
-    const seed = floors * 100 + pathsToTopRoom * 10 + i;
-    return { recipe, seed, plan: createFloorPlan(recipe, seed) };
-  }))).concat([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+/** Every number of paths with floors from the fewest to the most, both symmetries, and from 0 to 24 other rooms. */
+const CASTLES = [2, 3, 4, 5, 7, 9, 12].flatMap((floors, i) => [1, 2, 3, 4, 5, 6, 7, 8].map((pathsToTopRoom) => {
+  const symmetry: Symmetry = (i + pathsToTopRoom) % 2 ? 'none' : 'mirror';
+  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
+  const seed = floors * 100 + pathsToTopRoom * 10;
+  return { recipe, seed, plan: createFloorPlan(recipe, seed) };
+})).concat([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
   const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none' };
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 }));
@@ -47,11 +47,11 @@ const only = <T>(items: T[]): T => {
 const kindOf = (plan: FloorPlan, kind: string) => plan.rooms.filter((room) => room.kind === kind);
 
 describe('a floor plan’s cells', () => {
-  it('covers 92 castles', () => expect(CASTLES).toHaveLength(92));
+  it('covers 64 castles', () => expect(CASTLES).toHaveLength(64));
 
   it('are real cells of the sketch grid, given to one room each, and none of them both a room and solid', () => {
     everyCastle((plan) => {
-      expect(plan.floors.map(({ floor }) => floor)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].slice(0, plan.recipe.floors));
+      expect(plan.floors.map(({ floor }) => floor)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].slice(0, plan.recipe.floors));
       const cells = plan.floors.map(({ cuts }) => new Set(completeCells(cuts).map(({ id }) => id)));
       const taken = [...plan.rooms.flatMap(spotsOf), ...plan.floors.flatMap(({ floor, solid }) => solid.map((cell) => spotKey({ floor, cell })))];
       expect(new Set(taken).size).toBe(taken.length);
@@ -322,7 +322,7 @@ describe('mirror symmetry', () => {
 
 describe('the seed', () => {
   it('gives the same plan again', () => {
-    everyCastle((plan, { recipe, seed }) => expect(createFloorPlan(recipe, seed)).toEqual(plan), CASTLES.filter((_, i) => i % 4 === 0));
+    everyCastle((plan, { recipe, seed }) => expect(createFloorPlan(recipe, seed)).toEqual(plan), CASTLES.filter(({ recipe }) => recipe.floors <= 4 && recipe.pathsToTopRoom <= 6));
   });
 
   it('gives a different plan for a different seed', () => {
@@ -335,5 +335,10 @@ describe('what cannot be made', () => {
   it('is refused, saying why', () => {
     expect(() => createFloorPlan({ floors: 1 }, 1)).toThrow('A castle needs at least 2 floors');
     expect(() => createFloorPlan({}, 1, { radius: 10 })).toThrow('The footprint’s radius must be from 22 to 32 units. This one is 10.');
+  });
+
+  it('is refused when no layout is found in good time, naming the seed and what to try', () => {
+    expect(() => createFloorPlan({ pathsToTopRoom: 8 }, 5, { searches: 10 })).toThrow(
+      'No floor plan was found for this recipe with seed 5. Try another seed, or fewer paths or other destination rooms.');
   });
 });

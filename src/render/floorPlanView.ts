@@ -7,7 +7,7 @@ import { completeCells, type Cell, type Point } from '../grid/grid';
 import { buildBlocks, landingSide, middleOf } from './floorPlanBlocks';
 
 /** The colours of the paths on `topology.html` (`.path-1` and on, in topology.css), so that each route keeps its own. */
-export const ROUTE_COLOURS = [0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17];
+export const ROUTE_COLOURS = [0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17, 0x6a4ce2, 0x9c4a1a];
 const SKY = 0xcfd6da;
 const LINE_RADIUS = 0.13;
 /** How far over the floor a route is drawn. */
