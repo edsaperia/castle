@@ -5,8 +5,10 @@ import { dressCastle } from '../src/castle/dressCastle';
 import { housesOf } from '../src/materials/flags';
 import { createMaterialLibrary } from '../src/materials/library';
 import { paintingPicture } from '../src/materials/paintings';
-import { choiceKey, collectionOf, COLLECTION, PAINTING_SUBJECTS, paintingPixels, sizeOf, UPRIGHT, type PaintingChoice } from '../src/paintingFitting';
+import { choiceKey, collectionOf, COLLECTION, fitAltarpiece, PAINTING_SUBJECTS, paintingPixels, sizeOf, UPRIGHT, type PaintingChoice } from '../src/paintingFitting';
 import { painting } from '../src/props/furnishings';
+import { altarpiece } from '../src/props/altarpiece';
+import { propBounds } from '../src/props/parts';
 import type { Surface } from '../src/materials/surface';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
@@ -130,5 +132,39 @@ describe("a castle's paintings", () => {
       paintingPicture(work, width / height, paintingPixels(Math.max(width, height) * 0.8));
     }
     expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
+describe('an altarpiece', () => {
+  it('is the largest of three panels that fits, the middle twice as wide as each wing', () => {
+    // 2.4 by 2: a wing is the least of 0.36 (the most), 2.4 / 4.6 = 0.52 and (2 - 0.08) / 2.6 = 0.74, so 0.36; overall
+    // 0.36 × 4.6 = 1.656 wide and 0.36 × 2.6 + 0.08 = 1.016 high.
+    const big = fitAltarpiece({ width: 2.4, height: 2 })!;
+    expect(big.wing).toBeCloseTo(0.36, 6);
+    expect(big.width).toBeCloseTo(1.656, 6);
+    expect(big.height).toBeCloseTo(1.016, 6);
+    // 0.9 by 0.6: a wing is the least of 0.9 / 4.6 = 0.196 and 0.52 / 2.6 = 0.2, so 0.196.
+    expect(fitAltarpiece({ width: 0.9, height: 0.6 })!.wing).toBeCloseTo(0.9 / 4.6, 6);
+    // 0.5 wide leaves a wing of 0.109, less than the least, 0.12.
+    expect(fitAltarpiece({ width: 0.5, height: 2 })).toBeUndefined();
+  });
+
+  it('has a picture in each panel, the middle twice as wide, the same again for its seed, its wings turned to the room', () => {
+    const library = createMaterialLibrary(1);
+    const pictures = (group: THREE.Group) => group.children
+      .filter((mesh) => ((mesh as THREE.Mesh).material as THREE.Material).name !== 'Gilding')
+      .map((mesh) => ((mesh as THREE.Mesh).material as THREE.MeshStandardMaterial).map!.image as { width: number; height: number; data: Uint8Array });
+    const once = altarpiece(library, { width: 2.4, height: 2 }, { seed: 4 })!;
+    const found = pictures(once);
+    expect(found.length).toBe(3);
+    const widths = found.map(({ width }) => width).sort((a, b) => a - b);
+    expect(Math.abs(widths[2] - widths[0] * 2)).toBeLessThanOrEqual(1);
+    const again = pictures(altarpiece(library, { width: 2.4, height: 2 }, { seed: 4 })!);
+    expect(again.map(({ data }) => Array.from(data.subarray(0, 4000)))).toEqual(found.map(({ data }) => Array.from(data.subarray(0, 4000))));
+    // Turned on their hinges, the wings' outer edges stand further from the wall than the middle panel does.
+    const flat = propBounds(altarpiece(library, { width: 2.4, height: 2 }, { seed: 4, open: 0 })!);
+    expect(propBounds(once).max.z).toBeGreaterThan(flat.max.z + 0.05);
+    expect(propBounds(once).min.z).toBeGreaterThanOrEqual(-1e-6);
+    expect(altarpiece(library, { width: 0.5, height: 2 })).toBeUndefined();
   });
 });

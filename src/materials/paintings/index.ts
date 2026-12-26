@@ -7,6 +7,9 @@ import { paintInOils, pixelsFor, type OilLook, type Scene } from './oils';
 import { portraitScene } from './portraits';
 import { stillLifeScene } from './stillLife';
 import { battleScene, devotionalScene, huntScene } from './stories';
+import { createRng } from '../../rng';
+import { deriveSeed } from '../noise';
+import { pick, type Colour } from '../surface';
 
 const SCENES: Record<PaintingSubject, (seed: number, shape: number, houses: readonly Arms[]) => Scene> = {
   Portrait: (seed, shape, [house]) => portraitScene(seed, shape, house),
@@ -33,4 +36,21 @@ export function paintingPicture({ subject, seed, house }: PaintingChoice, shape:
   const houses = house ? [...housesOf(house.seed).slice(house.house), ...housesOf(house.seed).slice(0, house.house)] : [];
   const [width, height] = pixelsFor(shape, long);
   return paintInOils(seed, width, height, SCENES[subject](seed, shape, houses), LOOKS[subject]);
+}
+
+/**
+ * The three pictures of an altarpiece, left wing, middle and right wing: in the middle one figure seated or blessing,
+ * perhaps with two kneeling before it; on each wing one standing figure in prayer, turned towards the middle, the two
+ * wings' mantles alike. `wing` and `middle` are their shapes, width over height.
+ */
+export function altarpiecePictures(seed: number, wing: number, middle: number, long: number): [Surface, Surface, Surface] {
+  const rng = createRng(deriveSeed(seed, 'altarpiece'));
+  const centre = devotionalScene(deriveSeed(seed, 'middle'), middle, { company: pick(['alone', 'kneeling'] as const, rng()), pose: pick(['seated', 'blessing'] as const, rng()), arch: 'pointed' });
+  const mantle = pick<Colour>([[120, 30, 34], [40, 90, 70], [96, 60, 110]], rng());
+  const sides = [0, 1].map((k) => devotionalScene(deriveSeed(seed, `wing ${k}`), wing, { company: 'alone', pose: 'praying', arch: 'pointed', mantle }));
+  const paint = (scene: Scene, shape: number, label: string) => {
+    const [width, height] = pixelsFor(shape, long);
+    return paintInOils(deriveSeed(seed, label), width, height, scene, LOOKS.Devotional);
+  };
+  return [paint(sides[0], wing, 'left'), paint(centre, middle, 'middle'), paint(sides[1], wing, 'right')];
 }

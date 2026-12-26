@@ -24,7 +24,8 @@ import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
 import { wallTapestry } from '../props/wallTapestry';
 import { painting } from '../props/furnishings';
-import { CANVAS_SIZES, PAINTING_SUBJECTS, sizeOf, type PaintingChoice, type PaintingFrame, type PaintingSubject } from '../paintingFitting';
+import { altarpiece } from '../props/altarpiece';
+import { fitAltarpiece, CANVAS_SIZES, PAINTING_SUBJECTS, sizeOf, type PaintingChoice, type PaintingFrame, type PaintingSubject } from '../paintingFitting';
 import { METRES_PER_UNIT } from '../scale';
 import { TRACERIES, type Tracery } from '../props/windowPlans';
 
@@ -234,6 +235,14 @@ export const KINDS: readonly Kind[] = [
       const choice = paintingFor(design, width, height, library.seed);
       return choice && painting(library, { ...sizeOf(choice), choice });
     },
+  },
+  {
+    name: 'Altarpiece', place: 'wall', isAtEyeLevel: true, designs: ['Wings open', 'Wings flat'], first: [2.4, 2], most: [4, 4],
+    fit(width, height) {
+      const found = fitAltarpiece({ width, height });
+      return found && { counts: 'three panels, the middle twice as wide as each wing', size: [found.width, found.height] };
+    },
+    make: (library, width, height, design) => altarpiece(library, { width, height }, { open: design === 'Wings open' ? 0.3 : 0 }),
   },
   {
     name: 'Tapestry', place: 'wall', isHung: true, designs: TAPESTRY_DESIGNS, first: [3, 1.9], most: [12, 6],

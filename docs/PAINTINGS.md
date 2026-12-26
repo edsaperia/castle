@@ -57,9 +57,13 @@ Sizes are overall, frame and all, in grid units (2 m). A portrait, a still life 
 
 `furnish.ts` hangs them: never the same picture twice in one room, the least hung first, and a great canvas only in a hall, gallery, solar or the top room, on a wall 0.2 wider than it with nothing before it. In the demo castles about 250 paintings hang, each of the twelve in 15 to 45 places. A wall with something low before it gets a canvas or a panel, whose foot clears it.
 
+## Altarpieces
+
+For chapels (the chapel builder's ask, #78): `altarpiece` in `src/props/altarpiece.ts` is three gilt-framed upright panels on a low gilt base, the middle twice as wide as each wing, the wings turned 0.3 radians towards the room on their hinges (`open: 0` lays them flat). `fitAltarpiece` in `src/paintingFitting.ts` gives the largest that fits the space over an altar: a wing at most 0.36 wide and at least 0.12, each panel 2.4 times as tall as a wing is wide, a frame of a tenth of a wing all round. The middle shows one figure seated or blessing, sometimes with two kneeling before it; each wing one figure in prayer, the two wings' mantles alike (`altarpiecePictures`). In the castle it is the furnishing kind `'Altarpiece'`, made by `models.ts` like any other, its `version` choosing its pictures.
+
 ## Showing them
 
-`furnishings.html` has a *Painting* with every subject and a *House portrait*, each in one frame, as large as the wall allows. The old `landscapePicture` and `portraitPicture` (`src/materials/pictures.ts`) are kept for `materials.html` and the light page.
+`furnishings.html` has a *Painting* with every subject and a *House portrait*, each in one frame, as large as the wall allows, and an *Altarpiece* with its wings open or flat. The old `landscapePicture` and `portraitPicture` (`src/materials/pictures.ts`) are kept for `materials.html` and the light page.
 
 ## Tests
 

@@ -21,13 +21,14 @@ import type { Side, Storeys } from './storeys';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
+  | 'Altarpiece'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
-  'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
+  'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind)),
 ]);
 

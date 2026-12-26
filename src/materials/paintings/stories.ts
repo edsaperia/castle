@@ -139,16 +139,28 @@ function robedFigure(cx: number, headY: number, size: number, mantle: Colour, un
  * A quiet scene of devotion on a gold ground: under an arch, one robed figure with a halo, standing or seated, perhaps
  * with two smaller figures beside it or two kneeling before it, lilies, and stars, gold or a far land behind.
  */
-export function devotionalScene(seed: number, shape: number): Scene {
+export interface DevotionalParts {
+  company: 'alone' | 'three' | 'kneeling';
+  pose: 'praying' | 'blessing' | 'seated';
+  arch: 'pointed' | 'round';
+  /** The mantle's colour, for panels that should match. */
+  mantle: Colour;
+}
+
+export function devotionalScene(seed: number, shape: number, asked: Partial<DevotionalParts> = {}): Scene {
   const rng = createRng(deriveSeed(seed, 'devotion'));
   const tooling = sampler(seed, 'tooling', [24, 24], 2);
   const land = sampler(seed, 'land', [4, 8], 4);
-  const mantle: Colour = pick([[34, 56, 120], [40, 70, 130], [120, 30, 34], [40, 90, 70]], rng());
+  // Everything is rolled whether it is asked for or not, so that asking for one part leaves the rest as they were.
+  const rolled = {
+    mantle: pick<Colour>([[34, 56, 120], [40, 70, 130], [120, 30, 34], [40, 90, 70]], rng()),
+    arch: pick(['pointed', 'round'] as const, rng()),
+    behind: pick(['stars', 'gold', 'land'] as const, rng()),
+    company: pick(['alone', 'three', 'kneeling', 'kneeling'] as const, rng()),
+    pose: pick(['praying', 'blessing', 'seated'] as const, rng()),
+  };
+  const { mantle, arch, behind, company, pose } = { ...rolled, ...asked };
   const under: Colour = mantle[2] > 100 ? [150, 36, 40] : [40, 60, 120];
-  const arch = pick(['pointed', 'round'] as const, rng());
-  const behind = pick(['stars', 'gold', 'land'] as const, rng());
-  const company = pick(['alone', 'three', 'kneeling', 'kneeling'] as const, rng());
-  const pose = pick(['praying', 'blessing', 'seated'] as const, rng());
   const hasLilies = rng() < 0.6;
   const figures = [robedFigure(0, pose === 'seated' ? 0.62 : 0.7, company === 'three' ? 0.04 : 0.05, mantle, under, pose, tooling)];
   if (company === 'three') for (const k of [-1, 1]) figures.push(robedFigure(k * 0.25 * shape, 0.56, 0.034, pick(CLOTHES, rng()), pick(CLOTHES, rng()), 'praying', tooling));

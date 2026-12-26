@@ -9,6 +9,7 @@ import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
+import { altarpiece } from '../props/altarpiece';
 import { banner, lectern, painting } from '../props/furnishings';
 import { furniture } from '../props/furniture';
 import { railingPost, railings, stoneBay } from '../props/railings';
@@ -76,6 +77,8 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Bookshelf': return bookshelf(library, { width: w, height: l }, { kind: 'Leather books', seed: version + 1 });
     case 'Landscape painting': return painting(library, { subject: 'landscape', width, height: length, seed: version + 1, ...(choice && { choice }) });
     case 'Portrait painting': return painting(library, { subject: 'portrait', width, height: length, seed: version + 1, ...(choice && { choice }) });
+    // Fitted to its own size, so the largest that fits is the one asked for.
+    case 'Altarpiece': return altarpiece(library, { width: w, height: l }, { seed: version + 1 });
     case 'Banner': return banner(library, { width, height: length, seed: version + 1 });
     case 'Lectern': return lectern(library);
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });

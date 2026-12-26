@@ -39,7 +39,7 @@ function darkWood(library: MaterialLibrary): THREE.MeshStandardMaterial {
 }
 
 /** A frame round a picture `width` by `height`, `depth` out from the wall, its foot at height 0. */
-function frameGeometry(width: number, height: number, depth: number, border: number, style: PaintingFrame): THREE.BufferGeometry {
+export function frameGeometry(width: number, height: number, depth: number, border: number, style: PaintingFrame): THREE.BufferGeometry {
   const section = SECTIONS[style];
   // Each side in short steps for a carved frame, so that its leaves can rise and fall along it.
   const steps = style === 'Carved' ? Math.max(4, Math.round(((width + height) / border) * CARVED.perBorder / 2) * 2) : 1;

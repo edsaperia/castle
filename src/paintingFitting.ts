@@ -103,3 +103,18 @@ export function collectionOf(castleSeed: number): PaintingChoice[] {
 
 /** A key for a choice, for telling two apart. */
 export const choiceKey = ({ subject, seed, frame, size, house }: PaintingChoice): string => `${subject} ${seed} ${frame} ${size}${house ? ` ${house.seed}/${house.house}` : ''}`;
+
+/**
+ * An altarpiece of three upright panels, the middle twice as wide as each wing, on a low gilt base (the chapel builder's
+ * ask, #78). Each panel is this many times as tall as a wing is wide; the base and the frames' share are below.
+ */
+export const ALTARPIECE = { tall: 2.4, base: 0.08, frame: 0.1, most: 0.36, least: 0.12 } as const;
+export interface AltarpieceFit { width: number; height: number; wing: number }
+
+/** The largest altarpiece that fits a wall `width` wide with `height` above the altar, in grid units; nothing if none does. */
+export function fitAltarpiece({ width, height }: { width: number; height: number }): AltarpieceFit | undefined {
+  // Four wing-widths and a frame on each side of each panel across; the panel and the base up.
+  const wing = Math.min(ALTARPIECE.most, width / (4 + 6 * ALTARPIECE.frame), (height - ALTARPIECE.base) / (ALTARPIECE.tall + 2 * ALTARPIECE.frame));
+  if (wing < ALTARPIECE.least) return undefined;
+  return { wing, width: wing * (4 + 6 * ALTARPIECE.frame), height: wing * (ALTARPIECE.tall + 2 * ALTARPIECE.frame) + ALTARPIECE.base };
+}
