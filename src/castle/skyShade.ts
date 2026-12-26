@@ -9,7 +9,13 @@ const FINE = 0.3;
 /** Ways looked in: this many round, at each of these heights above level, in radians. */
 const ROUND = 12;
 const HEIGHTS = [0.12, 0.5, 1.05];
-const FURTHEST = 16;
+const FURTHEST = 14;
+/** How far off it looks along each way: closely at first, then in longer steps. */
+const STEPS = (() => {
+  const steps = [FINE];
+  while (steps.at(-1)! < FURTHEST) steps.push(steps.at(-1)! + Math.max(FINE, steps.at(-1)! * 0.35));
+  return steps;
+})();
 /** What the pale stone all round throws back where the sky is hidden. */
 const THROWN_BACK = 0.32;
 
@@ -32,11 +38,14 @@ class Blocks {
   private readonly half: number;
   private readonly storeysHigh: number;
   private readonly filled: Uint8Array;
+  /** Nothing is over this. */
+  readonly highest: number;
 
   constructor(storeys: Storeys) {
     this.half = storeys.plan.footprint.radius + 3;
     this.across = Math.ceil((this.half * 2) / FINE);
     this.storeysHigh = storeys.highest + 1;
+    this.highest = this.storeysHigh * FLOOR;
     this.filled = new Uint8Array(this.across * this.across * this.storeysHigh);
     for (let row = 0; row < this.across; row++) {
       for (let column = 0; column < this.across; column++) {
@@ -49,7 +58,10 @@ class Blocks {
 
   isFilled(x: number, y: number, z: number): boolean {
     if (z < 0) return true;
-    const [column, row, storey] = [Math.floor((x + this.half) / FINE), Math.floor((y + this.half) / FINE), Math.floor(z / FLOOR)];
+    // This runs millions of times for a castle, so it makes no lists.
+    const column = Math.floor((x + this.half) / FINE);
+    const row = Math.floor((y + this.half) / FINE);
+    const storey = Math.floor(z / FLOOR);
     if (storey >= this.storeysHigh || column < 0 || row < 0 || column >= this.across || row >= this.across) return false;
     return this.filled[(storey * this.across + row) * this.across + column] === 1;
   }
@@ -68,7 +80,6 @@ class Blocks {
     return storey * FLOOR;
   }
 
-  get highest() { return this.storeysHigh * FLOOR; }
 }
 
 const WAYS = HEIGHTS.flatMap((up, j) => Array.from({ length: ROUND }, (_, i) => {
@@ -77,50 +88,68 @@ const WAYS = HEIGHTS.flatMap((up, j) => Array.from({ length: ROUND }, (_, i) => 
   return { x: Math.cos(turn) * Math.cos(up), y: Math.sin(turn) * Math.cos(up), z: Math.sin(up), weight: Math.cos(up) };
 }));
 
-function shareAt(blocks: Blocks, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
-  // From a little in front of the face, clear of its own block, whose edges are only as fine as the blocks are.
-  const [px, py, pz] = [x + nx * 0.36, y + ny * 0.36, Math.max(0.05, z + nz * 0.1)];
-  let [seen, all] = [0, 0];
-  for (const way of WAYS) {
-    const facing = way.x * nx + way.y * ny + way.z * nz;
-    const weight = way.weight * (Math.max(0, facing) + 0.08);
+/** The share of the sky, as it counts for a face that way, that is not hidden from a place. */
+function skySeen(blocks: Blocks, px: number, py: number, pz: number, nx: number, ny: number, nz: number): number {
+  let seen = 0;
+  let all = 0;
+  for (let i = 0; i < WAYS.length; i++) {
+    const { x, y, z, weight: band } = WAYS[i];
+    const facing = x * nx + y * ny + z * nz;
+    const weight = band * (Math.max(0, facing) + 0.08);
     all += weight;
     if (facing < -0.15) continue;
     let isHidden = false;
-    for (let far = FINE; far < FURTHEST; far += Math.max(FINE, far * 0.22)) {
-      const height = pz + way.z * far;
+    for (const far of STEPS) {
+      const height = pz + z * far;
       if (height > blocks.highest) break;
-      if (blocks.isFilled(px + way.x * far, py + way.y * far, height)) {
+      if (blocks.isFilled(px + x * far, py + y * far, height)) {
         isHidden = true;
         break;
       }
     }
     if (!isHidden) seen += weight;
   }
-  let share = THROWN_BACK + (1 - THROWN_BACK) * (seen / all);
-  if (Math.abs(nz) < 0.5) {
-    share *= near(z - blocks.floorUnder(px, py, z), FOOT);
-    const under = blocks.topOver(x - nx * 0.36, y - ny * 0.36, z) - LEDGE_DEEP - z;
-    if (under > -0.01) share *= near(under, LEDGE);
-  }
-  return Math.max(DARKEST, share * (LOW.share + (1 - LOW.share) * Math.min(1, Math.max(0, z) / LOW.until)));
+  return seen / all;
 }
+
+/** The ways a face can look, as far as the sky it sees goes: eight round, up and down. */
+const FACINGS: (readonly [number, number, number])[] = [
+  ...Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4), 0] as const), [0, 0, 1], [0, 0, -1],
+];
 
 /** Writes each outside corner's share of the sky's light, in place of all of it. */
 export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys: Storeys): void {
   const blocks = new Blocks(storeys);
-  // Faces share their corners' places, and there are far fewer places than corners.
-  const known = new Map<string, number>();
+  // Corners within a hand's breadth or two that face the same way see much the same sky, and looking is the slow part.
+  const known = new Map<number, number>();
   for (const { material, positions, normals, light } of outside.flat()) {
     // A plant's leaves face every way, whatever its flat sheets do: it is lit as from above.
     const isPlant = material === 'Ledge plants';
     for (let i = 0; i < positions.length / 3; i++) {
-      const [x, y, z] = [positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1]];
-      const [nx, ny, nz] = isPlant ? [0, 0, 1] : [normals[i * 4] / 127, -normals[i * 4 + 2] / 127, normals[i * 4 + 1] / 127];
-      const key = `${Math.round(x * 16)},${Math.round(y * 16)},${Math.round(z * 16)},${Math.round(nx * 4)},${Math.round(ny * 4)},${Math.round(nz * 4)}`;
-      let share = known.get(key);
-      if (share === undefined) known.set(key, (share = shareAt(blocks, x, y, isPlant ? z + 0.3 : z, nx, ny, nz)));
-      light[i * 4 + 3] = Math.round(255 * Math.min(1, share));
+      const x = positions[i * 3];
+      const y = -positions[i * 3 + 2];
+      const z = positions[i * 3 + 1] + (isPlant ? 0.3 : 0);
+      const nx = isPlant ? 0 : normals[i * 4] / 127;
+      const ny = isPlant ? 0 : -normals[i * 4 + 2] / 127;
+      const nz = isPlant ? 1 : normals[i * 4 + 1] / 127;
+      // From a little in front of the face, clear of its own block, whose edges are only as fine as the blocks are.
+      const px = x + nx * 0.36;
+      const py = y + ny * 0.36;
+      const pz = Math.max(0.05, z + nz * 0.1);
+      // Up, down, or the nearest of eight ways round.
+      const facing = nz > 0.6 ? 8 : nz < -0.6 ? 9 : (Math.round(Math.atan2(ny, nx) / (Math.PI / 4)) + 8) % 8;
+      const [column, row, storey] = [Math.round(px * 2) + 128, Math.round(py * 2) + 128, Math.round(pz * 1.5)];
+      const key = ((column * 256 + row) * 128 + storey) * 10 + facing;
+      let seen = known.get(key);
+      if (seen === undefined) known.set(key, (seen = skySeen(blocks, px, py, pz, ...FACINGS[facing])));
+      let share = THROWN_BACK + (1 - THROWN_BACK) * seen;
+      if (Math.abs(nz) < 0.5) {
+        share *= near(z - blocks.floorUnder(px, py, z), FOOT);
+        const under = blocks.topOver(x - nx * 0.36, y - ny * 0.36, z) - LEDGE_DEEP - z;
+        if (under > -0.01) share *= near(under, LEDGE);
+      }
+      share *= LOW.share + (1 - LOW.share) * Math.min(1, Math.max(0, z) / LOW.until);
+      light[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(DARKEST, share)));
     }
   }
 }
