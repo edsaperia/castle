@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { averageGlow, stainedGlassPointedWindow, stainedGlassRoseWindow, stainedGlassTraceriedWindow } from '../materials/glass';
+import { stainedGlassPointedWindow, stainedGlassRoseWindow, stainedGlassTraceriedWindow } from '../materials/glass';
 import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import type { Surface } from '../materials/surface';
 import { metres } from '../scale';
@@ -24,13 +24,10 @@ function glazedOpening(library: MaterialLibrary, name: string, outlineAt: (inset
   glass.name = 'Stained glass';
   glass.side = THREE.DoubleSide;
   parts.addWith(glass, pictureFace(inner, depth * 0.35));
-  const group = parts.build(name);
-  const [r, g, b] = averageGlow(surface);
-  group.userData.glowColour = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).getHex();
-  return group;
+  return parts.build(name);
 }
 
-/** The size of the picture for an opening: its height over its width. */
+/** The outline of a pointed opening, drawn in from its edge on every side. */
 const pointed = (width: number, height: number) => (inset: number) =>
   pointedArch(width - inset * 2, height - inset * 2).map((p) => p.add(new THREE.Vector2(0, inset)));
 

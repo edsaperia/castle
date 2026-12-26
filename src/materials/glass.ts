@@ -1,5 +1,5 @@
 import { createRng } from '../rng';
-import { clamp01, deriveSeed, hash01, noiseField, smoothstep } from './noise';
+import { deriveSeed, hash01, noiseField, smoothstep } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
 /** The stone between openings. Every other pane number is a piece of glass. */
@@ -245,13 +245,4 @@ export function stainedGlassRoseWindow(seed: number, span = 1): Surface {
     return STONE;
   };
   return glaze(seed, 512, 512, span, paneAt, { colourOf: schemeColours(seed, scheme), lead: 1.1 });
-}
-
-/** How brightly a window lights the air in front of it: its average glow, as a colour from 0 to 1. */
-export function averageGlow({ glow }: Surface): Colour {
-  if (!glow) return [0, 0, 0];
-  const sums = [0, 0, 0];
-  for (let i = 0; i < glow.length; i += 4) for (let c = 0; c < 3; c++) sums[c] += glow[i + c];
-  const scale = 4 / glow.length / 255;
-  return [clamp01(sums[0] * scale), clamp01(sums[1] * scale), clamp01(sums[2] * scale)];
 }
