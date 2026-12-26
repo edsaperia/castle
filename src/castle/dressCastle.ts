@@ -342,7 +342,9 @@ class Dresser {
     const stands: Standing[] = sides.map((side, i) => (roof
       ? (roof.edges[i] ? { kind: 'battlements' } : storeys.standing(floor, id, side))
       : storeys.standing(floor, id, side)));
-    if (!here && !roof && stands.every(({ kind }) => kind === 'clear') && storeys.at(floor + 1, id) === undefined) {
+    if (!here && !roof && stands.every(({ kind }) => kind === 'clear') && storeys.at(floor + 1, id) === undefined
+      // Where a corner of a building only touches it, its share of the pier there goes in it all the same.
+      && !sides.some(({ from }) => walls.has(pointKey(from)))) {
       if (floor === 1) this.pave(cell);
       return;
     }
@@ -389,7 +391,8 @@ class Dresser {
       }
       if (!indoors && foot === 0 && floor === 1) panel(maker, 'Ashlar wall', frame, 0, side.length, HALF_WALL, -FOOTING, 0);
       if (!indoors) {
-        this.ledge(maker, frame, floor, side, mitres);
+        // Under a room that hangs out over it, there is no ledge: its top would be in that room's floor.
+        if (!isBuilt(storeys.at(floor + 1, id))) this.ledge(maker, frame, floor, side, mitres);
         this.plantsOnWall(maker, frame, floor, cell, i, hole !== undefined, stand.opening !== null);
       }
       // A ledge at the foot of a hall's upper storey, broken by its tall windows.
@@ -615,11 +618,13 @@ class Dresser {
     const base = (floor - 1) * FLOOR;
     maker.level('Carved stone', centre, cell.outline, base + FLOOR - 0.12, true);
     for (const side of sides) {
-      if (isBuilt(storeys.at(floor, side.beyond))) continue;
+      // Beside a great arch, the arch's own face ends it.
+      if (isBuilt(storeys.at(floor, side.beyond)) || this.undersides.has(`${floor} ${side.beyond}`)) continue;
       const width = side.length - 2 * PIER;
       const hole: Hole | undefined = side.length < 0.9 ? undefined : { width, springing: FLOOR - 0.22 - width / 2, top: FLOOR - 0.22, sill: 0 };
       const over = storeys.at(floor + 1, side.beyond);
-      const isShared = isRoom(over) && over.floor === floor + 1;
+      // A landing in the open is a plain slab, and leaves this side to be seen.
+      const isShared = isRoom(over) && over.floor === floor + 1 && !this.isLanding(floor + 1, side.beyond!);
       this.spandrel(maker, frameOf(side.from, side.to, base), hole, HALF_WALL);
       if (!isShared) this.spandrel(maker, frameOf(side.to, side.from, base), hole, 0);
     }
@@ -744,7 +749,9 @@ class Dresser {
       // Nothing hangs on the walls beside it, from where its arches spring.
       this.onWalls.push({ from, to, low: Math.min(heightOver(facets, from), heightOver(facets, to)), high: floor * FLOOR });
       if (this.undersides.get(`${floor} ${beyond}`) === facets) continue;
-      const out = isBuilt(storeys.at(floor + 1, id)) ? HALF_WALL : 0;
+      // Under the outer half of the wall over it. A walk or a room that goes on beside it has an underside of its own.
+      const over = storeys.at(floor + 1, beyond);
+      const out = isBuilt(storeys.at(floor + 1, id)) && !(isRoom(over) && over.floor === floor + 1) ? HALF_WALL : 0;
       for (let on = floor; on >= 1 && !isBuilt(storeys.at(on, id)); on--) {
         if (isBuilt(storeys.at(on, beyond))) continue;
         faceOver(maker, facets, from, to, on === 1 ? -Infinity : (on - 1) * FLOOR, on * FLOOR, out);
