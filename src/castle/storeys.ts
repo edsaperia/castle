@@ -104,7 +104,7 @@ export class Storeys {
   }
 
   isGate(floor: number, side: Side): boolean {
-    return floor === this.plan.gate.floor && isEdge(this.plan.gate.edge, side);
+    return this.plan.gates.some((gate) => floor === gate.floor && isEdge(gate.edge, side));
   }
 
   standing(floor: number, cell: string, side: Side): Standing {

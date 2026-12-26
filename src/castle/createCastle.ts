@@ -1,18 +1,19 @@
 // A whole castle to walk in, from a recipe and a seed: its plan, its stone, its land, and where the player starts.
 import * as THREE from 'three';
+import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
 import { createMeshLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
-import type { RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
-import { generateTerrain } from '../terrain/terrain';
+import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
-import { layGround, type CastleGround } from './ground';
+import { layGround, turnFor, type CastleGround } from './ground';
 import type { MeshData } from './meshData';
 
 /** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
@@ -34,11 +35,11 @@ const SEEDS_TRIED = 40;
 /** The player starts this far before the gate: 14 m. */
 const START_BEFORE_GATE = 7;
 
-/** The plan for a seed, or for the first one after it that has a plan. */
-export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions = {}): FloorPlan {
+/** The plan for a seed, or for the first one after it that has a plan. The options can differ from seed to seed. */
+export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   for (let next = seed; ; next++) {
     try {
-      return createFloorPlan(recipe, next, options);
+      return createFloorPlan(recipe, next, typeof options === 'function' ? options(next) : options);
     } catch (error) {
       if (!(error instanceof NoFloorPlan) || next >= seed + SEEDS_TRIED - 1) throw error;
     }
@@ -67,9 +68,15 @@ export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Play
 }
 
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
-  const plan = firstPlan(recipe, seed);
+  // A wall that follows the edge of its site has to know the land first; any other is planned before it, on any land.
+  const landOf = (own: number) => generateTerrain({ seed: own, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
+  let land: Terrain | undefined;
+  const plan = firstPlan(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
+    land = landOf(own);
+    return { edge: siteEdge(land, turnFor(land)) };
+  });
   const dressed = dressCastle(plan);
-  const ground = layGround(generateTerrain({ seed: plan.seed, siteKind: plan.recipe.siteKind }), plan, dressed.storeys);
-  const land = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  return { plan, dressed, ground, level: createMeshLevel([...land, ...castleSolids(dressed)]), start: startBefore(plan) };
+  const ground = layGround(land ?? landOf(plan.seed), plan, dressed.storeys);
+  const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
+  return { plan, dressed, ground, level: createMeshLevel([...outdoors, ...castleSolids(dressed)]), start: startBefore(plan) };
 }

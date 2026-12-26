@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { eyesUsedTo } from '../lighting/shaft';
 import type { Sky } from '../sky/sky';
-import { MOST_LAMPS, type Lamp } from './lamps';
+import { MOST_LAMPS, MOST_LAMPS_OUTSIDE, type Lamp } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
 const FLAME_LIGHT = new THREE.Color(0xffae6a);
@@ -33,12 +33,12 @@ export interface CastleLight {
 
 /** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
 export function lampPixels(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer> } {
-  const [width, height] = [MOST_LAMPS * 2, roomNumbers.size + 1];
+  const [width, height] = [MOST_LAMPS_OUTSIDE * 2, roomNumbers.size + 1];
   const data = new Float32Array(width * height * 4);
   const counts = new Uint8Array(height);
   lamps.forEach(({ room, light: [x, y, z], strength, reach }, i) => {
     const row = room === null ? 0 : roomNumbers.get(room);
-    if (row === undefined || counts[row] >= MOST_LAMPS) return;
+    if (row === undefined || counts[row] >= (row === 0 ? MOST_LAMPS_OUTSIDE : MOST_LAMPS)) return;
     const at = (row * width + counts[row]++ * 2) * 4;
     data.set([x, z, -y, strength, reach, (i * 0.618034) % 1, 0, 0], at);
   });
@@ -53,7 +53,7 @@ const BLANK = (() => {
 
 export function createCastleLight(): CastleLight {
   const uniforms = {
-    lamps: { value: new THREE.DataTexture(new Float32Array(MOST_LAMPS * 8), MOST_LAMPS * 2, 1, THREE.RGBAFormat, THREE.FloatType) },
+    lamps: { value: new THREE.DataTexture(new Float32Array(MOST_LAMPS_OUTSIDE * 8), MOST_LAMPS_OUTSIDE * 2, 1, THREE.RGBAFormat, THREE.FloatType) },
     lampColour: { value: FLAME_LIGHT.clone().multiplyScalar(LAMP_GAIN) },
     sunThroughGlass: { value: BLANK as THREE.Texture },
     throughGlass: { value: 1 },
@@ -88,7 +88,7 @@ const PARS = `
   /** The light that a room's lamps throw on a face there, before its own colour. Both are in the scene's coordinates. */
   vec3 lampsOn(int room, vec3 place, vec3 facing) {
     float sum = 0.0;
-    for (int i = 0; i < ${MOST_LAMPS}; i++) {
+    for (int i = 0; i < ${MOST_LAMPS_OUTSIDE}; i++) {
       vec4 lamp = texelFetch(lamps, ivec2(i * 2, room), 0);
       if (lamp.w <= 0.0) break;
       vec2 more = texelFetch(lamps, ivec2(i * 2 + 1, room), 0).xy;

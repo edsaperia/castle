@@ -77,7 +77,6 @@ class Dresser {
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
   private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
-  private readonly gateOutward: Point;
 
   constructor(private readonly plan: FloorPlan) {
     this.chance = chanceOf(plan.seed);
@@ -85,7 +84,6 @@ class Dresser {
     const raised = new Map(plan.rooms.filter(({ kind }) => kind === 'topRoom').map(({ id }) => [id, 1]));
     this.storeys = new Storeys(plan, raised, raiseTowers(new Storeys(plan, raised), plan, this.chance));
     this.roofs = layOutRoofs(this.storeys);
-    this.gateOutward = [-plan.gate.inward[0], -plan.gate.inward[1]];
   }
 
   dress(): DressedCastle {
@@ -429,8 +427,9 @@ class Dresser {
   private buildPiersUnderBridges() {
     const { storeys, plan } = this;
     const cellsAt = new Map<string, string[]>();
-    for (const { id, cell } of storeys.cells.values()) {
-      for (const p of cell.outline) cellsAt.set(pointKey(p), [...(cellsAt.get(pointKey(p)) ?? []), id]);
+    for (const { id, sides } of storeys.cells.values()) {
+      // Its sides are divided at its neighbours' corners, which can be on the middle of its own.
+      for (const { from: p } of sides) cellsAt.set(pointKey(p), [...(cellsAt.get(pointKey(p)) ?? []), id]);
     }
     const done = new Set<string>();
     for (const room of plan.rooms.filter(({ floor }) => floor > 1)) {
@@ -448,14 +447,14 @@ class Dresser {
     }
   }
 
-  /** Paving on the way to the gate. */
+  /** Paving on the way to each gate. */
   private pave({ cell, centre }: PlanCell) {
-    const { gate } = this.plan;
-    const middle: Point = [(gate.edge[0][0] + gate.edge[1][0]) / 2, (gate.edge[0][1] + gate.edge[1][1]) / 2];
-    const [dx, dy] = [centre[0] - middle[0], centre[1] - middle[1]];
-    const out = dx * this.gateOutward[0] + dy * this.gateOutward[1];
-    const aside = Math.abs(dx * this.gateOutward[1] - dy * this.gateOutward[0]);
-    if (out > 0 && out < PAVED_BEFORE_GATE * 1.707 && aside < 0.5) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
+    const isPaved = this.plan.gates.some(({ edge: [p, q], inward }) => {
+      const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
+      const out = -(dx * inward[0] + dy * inward[1]);
+      return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
+    });
+    if (isPaved) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
   }
 
   // Stairs.
@@ -503,9 +502,10 @@ class Dresser {
         add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width);
       }
     }
-    const { gate } = this.plan;
-    const gateSide = this.storeys.cells.get(gate.cell)!.sides.find((side) => this.storeys.isGate(1, side))!;
-    add((this.storeys.at(1, gate.cell) as Room).id, gateSide, 0, 1.7, 1.24);
+    for (const { cell } of this.plan.gates) {
+      const gateSide = this.storeys.cells.get(cell)!.sides.find((side) => this.storeys.isGate(1, side))!;
+      add((this.storeys.at(1, cell) as Room).id, gateSide, 0, 1.7, 1.24);
+    }
     return sources;
   }
 
