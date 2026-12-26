@@ -15,7 +15,7 @@ export interface Place {
   floor: number;
 }
 
-/** One edge of the graph. It can be walked both ways; a climb is written from its lower end to its upper end. */
+/** One edge of the graph. It can be walked both ways; a climb is written from its lower end to its upper end, whichever way its path goes. */
 export interface Connection {
   from: string;
   to: string;
@@ -36,6 +36,11 @@ export interface Topology {
    * a single place, which is the stairwell's landing. Images are left out.
    */
   stairwells?: { path: number; from: number; to: number }[];
+  /**
+   * Only with descents: where a path climbs from `floor` to the one above, goes down again, and climbs back, with the
+   * places it passes on the way: `upper` on the floor above, then `lower` on `floor`. Images are left out.
+   */
+  descents?: { path: number; floor: number; upper: string[]; lower: string[] }[];
   /** Only with a symmetry about the castle's middle. */
   round?: RoundTopology;
 }

@@ -33,7 +33,7 @@ A corridor over open air is a **bridge**; one on top of the curtain wall is part
 
 ## Grand architecture (`grand.ts`)
 
-Seven dials in the recipe, all off by default. Ed's ruling: "mostly buildable, some magic".
+Eight dials in the recipe, all off by default. Ed's ruling: "mostly buildable, some magic".
 
 | Property | Values | What it asks for |
 |---|---|---|
@@ -42,6 +42,7 @@ Seven dials in the recipe, all off by default. Ed's ruling: "mostly buildable, s
 | `greatTowers` | 0 to 8 | Towers of 4 to 21 cells that rise over the rest of the castle |
 | `towerRise` | 1 to 6 | How many storeys they may rise |
 | `stairwells` | 0 to 4 | Paths that climb several floors by one open stairwell |
+| `descents` | 0 to 3 | The most times any one route goes down a floor on its way to the top; at least one route does it that often |
 | `scales` | 1 to 3 | At how many sizes the castle's eight-sided shape repeats |
 | `magic` | 0 to 3 | Which rules of building may be broken |
 
@@ -51,6 +52,7 @@ With a symmetry about the middle, or a mirror, grand things come in sets, so the
 - **Great arches.** A rectangle of cells, 2 to 4 wide and 2 to 9 long, from the third floor or higher, between two supports that are built from the ground up. There is at least one floor of air under it, and the ground below stays a court, a passage or a low room. It carries at least two rooms, and routes may run through it. **No arch is longer than 3 cells (10 m)**: a longer block has a pair of piers at each joint. In castles with large rooms, a hall with rooms over it is listed as an arch too, and has piers only where it is more than 3 cells broad both ways.
 - **Great towers.** Each keeps its cells for rooms of its own, from the ground to its top, so no route goes through. It has its own stairs round a landing, which lead to every storey. Some have a solid turret on each corner. With great towers `plan.floors` goes on over the recipe's floors; the top room stays on the recipe's top floor.
 - **Open stairwells.** Three cells by three, with a middle that is air all the way up. Each storey's climb is a **flight** over three cells, from a landing at one corner to the next floor's landing at the opposite one. It is a path's own way up, so on the floors between its ends that path has a single place, the landing, where links and side rooms can still hang. The stairwell is one room on each storey; only the lowest has a floor.
+- **Descents.** A route climbs to a floor, crosses a little of it, goes down another stair to the floor it came from, walks on there, and climbs again by a third stair. The two extra stairs are spirals a short walk away. It happens at most once from each floor, never down to the ground floor or from the top one, and never on a route in an open stairwell or along a mirror line. Unless one route and its images need more, at most two routes go down from the same floor, since three stairs each leave little space. The number of separate routes stays exact, and so do crossings.
 - **Scales.** The grid's octagons with nearly even sides reach 1, 2, 5 and 12 cells out, and each is about 1 + √2 times the one before: that is the width of an octagon with sides of 1. So the wall, 12 cells out, comes again as a keep 5 out, and again as great towers 2 out: eight sides, with an octagon turret over each corner. It needs an eight-sided wall. A single octagon is the smallest size of the same shape.
 - **Magic** adds one freedom at each step. 1: arches need no piers, however long. 2: a stairwell may stand in a court with no walls to hold its flights. 3: each great tower carries another of 3 by 3 cells, on a stem of 2 by 2. Nothing else ever stands on nothing but a bridge.
 
@@ -58,7 +60,7 @@ Grand things are put down after the walls and the keep and before the routes, wh
 
 ## When no castle is found
 
-The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms. This is rare, and only with many paths: see the pull request for the measured rates.
+The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms, and with anything grand, or less of it. This is rare, and only with many paths: see the pull request for the measured rates.
 
 ## Promises, each tested
 
@@ -135,7 +137,7 @@ Each goes with every kind and degree of symmetry, except that `eightfold` needs 
 - Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs. Only great towers rise over the castle.
 - `castle.html` does not know arches with piers, open stairwells or storeys over the top room yet, so its recipe asks for nothing grand.
-- Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused.
+- Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused. So are castles whose routes go down 2 or 3 times and have 6 or more paths.
 - Floors of the curtain wall under its wall-walk are solid.
 - The outer ring of a concentric castle with 7 or 8 paths has no way up to its wall-walk, so it has none.
 - Recipes with 7 or 8 paths and no symmetry can take a second or more, and are sometimes refused.

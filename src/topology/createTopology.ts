@@ -1,7 +1,7 @@
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { createRoundTopology } from './createRoundTopology';
-import { chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
+import { chooseDescents, chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
 type Side = 'left' | 'right';
@@ -48,6 +48,8 @@ class TopologyMaker {
   /** The gaps between neighbouring paths that already have something across them, as `gapKey` names them. */
   private readonly bridged = new Set<string>();
   private readonly climbs: StairwellClimb[];
+  /** Where paths go down and up again, with the waypoints they pass. */
+  private readonly descents: { path: number; floor: number; upper: Draft[]; lower: Draft[] }[] = [];
 
   constructor(private readonly recipe: CastleRecipe, seed: number) {
     this.rng = createRng(seed);
@@ -64,7 +66,19 @@ class TopologyMaker {
     this.addRooms();
     this.addLinks();
     this.fillWithWaypoints();
+    this.addDescents();
     return this.write();
+  }
+
+  /** Each has a waypoint or two on the floor above and again on its own floor, and so has its mirror image. */
+  private addDescents() {
+    const free = range(this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount);
+    for (const { path, floor } of chooseDescents(this.recipe.descents, free, this.mirrored ? 2 : 1, this.recipe.floors, this.climbs, this.rng)) {
+      const some = (on: number) => range(1 + this.below(2)).map(() => draft('waypoint', on));
+      const [upper, lower] = [some(floor + 1), some(floor)];
+      this.descents.push({ path, floor, upper, lower });
+      if (this.mirrored) this.descents.push({ path: this.twinPath(path), floor, upper: upper.map(pairWithNew), lower: lower.map(pairWithNew) });
+    }
   }
 
   // Choosing at random.
@@ -248,6 +262,7 @@ class TopologyMaker {
         drafts.add(place);
         if (place.right?.kind === 'destinationRoom') drafts.add(place.right);
       }
+      for (const { upper, lower } of this.descents) for (const place of [...upper, ...lower]) if (place.floor === i + 1) drafts.add(place);
     }
     drafts.add(this.topRoom);
 
@@ -263,8 +278,10 @@ class TopologyMaker {
 
     const connections: Connection[] = [];
     const connect = (from: Draft, to: Draft) =>
-      connections.push({ from: id(from), to: id(to), kind: from.floor === to.floor ? 'level' : 'climb' });
-    const paths = this.onPath.map((stretches) => [this.entrance, ...stretches.flat(), this.topRoom]);
+      connections.push({ from: id(from.floor > to.floor ? to : from), to: id(from.floor > to.floor ? from : to), kind: from.floor === to.floor ? 'level' : 'climb' });
+    const paths = this.onPath.map((stretches, path) => [this.entrance, ...stretches.flatMap((stretch, i) => [
+      ...stretch, ...this.descents.filter((one) => one.path === path && one.floor === i + 1).flatMap(({ upper, lower }) => [...upper, ...lower]),
+    ]), this.topRoom]);
     for (const path of paths) path.slice(1).forEach((place, i) => connect(path[i], place));
     // Everything beside a path is joined once from its left end. A room at the left end belongs to the place on its right.
     for (const place of paths.flatMap((path) => path.slice(1, -1))) {
@@ -278,6 +295,7 @@ class TopologyMaker {
       connections,
       paths: paths.map((path) => path.map(id)),
       ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
+      ...(this.descents.length > 0 ? { descents: this.descents.filter(({ path }) => !this.mirrored || path < this.twinPath(path)).map(({ path, floor, upper, lower }) => ({ path, floor, upper: upper.map(id), lower: lower.map(id) })) } : {}),
       mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,
     };
   }

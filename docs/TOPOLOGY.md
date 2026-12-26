@@ -12,7 +12,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 | `symmetry` | `none`, `mirror`, `axisMirror`, `halfTurn`, `quarterTurn`, `twoMirrors`, `fourMirrors`, `eightfold` ([what each is](FLOORPLAN.md#kinds-of-symmetry-symmetry-in-the-recipe)) | `none` |
 | `symmetryDegree` (how much of the castle it holds for) | `outline`, `routes`, `core`, `nearly`, `full` | `full` |
 | `curtainWall` (for the floor plan, and ignored by the topology) | `square`, `octagonal`, `irregular`, `concentric` | `square` |
-| `roomSizes`, `greatArches`, `greatTowers`, `towerRise`, `stairwells`, `scales`, `magic` | [grand architecture](FLOORPLAN.md#grand-architecture-grandts); of these, the topology reads only `stairwells` | nothing grand |
+| `roomSizes`, `greatArches`, `greatTowers`, `towerRise`, `stairwells`, `descents`, `scales`, `magic` | [grand architecture](FLOORPLAN.md#grand-architecture-grandts); of these, the topology reads only `stairwells` and `descents` | nothing grand |
 | `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and ignored by the topology) | `valley`, `crag`, `coast` | `valley` |
 
 `readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are not a rule of the game: Ed asked for larger ones for the combined demo (2026-12-26), and the generator is tested on every recipe within them. A property it does not know is refused, so that a misspelling is not ignored.
@@ -26,7 +26,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 Plain data:
 
 - **places**, each on a floor (floor 1 is the ground): the **entrance** (floor 1), the **top room** (top floor), the other **destination rooms**, **junctions** (where paths meet or split: three or four connections) and **waypoints** (where a path goes straight on, such as the foot or head of a stair: two connections);
-- **connections** between two places: **level** (on one floor) or **climb** (a stair, up exactly one floor);
+- **connections** between two places: **level** (on one floor) or **climb** (a stair between a floor and the next, written from its lower end);
 - **paths**: the separate paths the recipe asked for, side by side in order, each a list of places from the entrance to the top room;
 - **mirror**: each place's mirror image, itself on the mirror line; `null` with any other symmetry, or none;
 - **round**, only with a symmetry about the castle's middle: each motion's image of every place, and the **sector**, one place out of each set of images.
@@ -41,6 +41,8 @@ Plain data:
 With mirror symmetry, whatever is done to one path is done to its mirror image in the same step. With a symmetry about the castle's middle (`createRoundTopology.ts`) only one sector is made this way, and then repeated by each motion. With the degree `outline` the topology has no symmetry at all.
 
 With `stairwells` in the recipe, some paths climb three or more floors by one open stairwell. On the floors between its ends such a path has a single place, the stairwell's landing. `topology.stairwells` says which paths, and from which floor to which.
+
+With `descents`, one path goes down a floor exactly that many times on its way to the top, and the others up to as often. There the path runs: its places on a floor, one or two waypoints on the floor above (`upper`), one or two back on the floor (`lower`), and then its places on the floor above. Nothing hangs on those waypoints. `topology.descents` lists them. The topology page does not ask for descents, and its diagram is not made for them.
 
 Two promises for the floor plan stage:
 

@@ -449,6 +449,6 @@ describe('a grand castle is still a castle', () => {
 
   it('is refused in good time, saying what to ask less of, when there is no space', () => {
     expect(() => createFloorPlan({ greatTowers: 8, greatArches: 8, floors: 4, pathsToTopRoom: 8 }, 1, { searches: 400 })).toThrow(
-      'No floor plan was found for this recipe with seed 1. Try another seed, or fewer paths or other destination rooms, or fewer great towers, stairwells or arches.');
+      'No floor plan was found for this recipe with seed 1. Try another seed, or fewer paths or other destination rooms, or fewer great towers, stairwells, arches or times to go down.');
   });
 });

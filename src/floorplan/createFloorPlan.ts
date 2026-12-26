@@ -69,7 +69,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
     if (!(error instanceof OutOfEffort)) throw error;
   }
   throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms`
-    + `${grandWork > 0 ? ', or fewer great towers, stairwells or arches' : ''}.`);
+    + `${grandWork > 0 ? ', or fewer great towers, stairwells, arches or times to go down' : ''}.`);
 }
 
 /**
@@ -150,8 +150,8 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
 }
 
 /** Whether a recipe asks for anything grand. */
-const isGrand = ({ greatTowers, stairwells, greatArches, roomSizes, scales }: CastleRecipe) =>
-  greatTowers + stairwells + greatArches > 0 || roomSizes !== 'usual' || scales > 1;
+const isGrand = ({ greatTowers, stairwells, descents, greatArches, roomSizes, scales }: CastleRecipe) =>
+  greatTowers + stairwells + descents + greatArches > 0 || roomSizes !== 'usual' || scales > 1;
 
 /** How often a castle with grand things is filled again if some room of its own can't be reached, before its routes are given up. */
 const FILLINGS = 4;

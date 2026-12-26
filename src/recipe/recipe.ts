@@ -48,6 +48,8 @@ export interface CastleRecipe {
   towerRise: number;
   /** How many of the paths climb several floors by one open stairwell. */
   stairwells: number;
+  /** The most times that any route goes down a floor on its way to the top. At least one route does it that often. */
+  descents: number;
   /** How many blocks of rooms are carried on arches over open space. */
   greatArches: number;
   /** At how many sizes the castle's shape repeats: 1 for its wall alone, 2 for its keep too, 3 for its great towers too. */
@@ -78,13 +80,14 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   greatTowers: 0,
   towerRise: 2,
   stairwells: 0,
+  descents: 0,
   greatArches: 0,
   scales: 1,
   magic: 0,
   siteKind: 'valley',
 };
 
-type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'greatArches' | 'scales' | 'magic';
+type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
@@ -109,6 +112,7 @@ const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: strin
   greatTowers: { name: 'great towers', least: 0, tooFew: 'A castle cannot have fewer than 0 great towers.', most: 8 },
   towerRise: { name: 'storeys that great towers rise', least: 1, tooFew: 'A great tower rises at least 1 storey over the rest of the castle.', most: 6 },
   stairwells: { name: 'open stairwells', least: 0, tooFew: 'A castle cannot have fewer than 0 open stairwells.', most: 4 },
+  descents: { name: 'times a route goes down', least: 0, tooFew: 'A route cannot go down fewer than 0 times.', most: 3 },
   greatArches: { name: 'great arches', least: 0, tooFew: 'A castle cannot have fewer than 0 great arches.', most: 8 },
   scales: { name: 'scales', least: 1, tooFew: 'A castle has its own shape at 1 scale at least.', most: 3 },
   magic: { name: 'steps of magic', least: 0, tooFew: 'Magic cannot be less than 0.', most: 3 },
@@ -190,7 +194,7 @@ function pathsOffLines(symmetry: Symmetry, paths: number): number {
 
 /** Why the grand things asked for can't be had together. */
 function grandRefusals(recipe: CastleRecipe): string[] {
-  const { floors, stairwells, greatArches, greatTowers, magic, scales, curtainWall, pathsToTopRoom } = recipe;
+  const { floors, stairwells, descents, greatArches, greatTowers, magic, scales, curtainWall, pathsToTopRoom } = recipe;
   const refusals: string[] = [];
   if (stairwells > 0 && floors < 3) refusals.push(`An open stairwell climbs at least 3 floors. This recipe has ${floors}.`);
   if (greatArches > 0 && floors < 4) refusals.push(`Great arches carry rooms over at least 2 floors of open space, so a castle needs at least 4 floors for them. This recipe has ${floors}.`);
@@ -199,6 +203,13 @@ function grandRefusals(recipe: CastleRecipe): string[] {
   if (stairwells > able) {
     refusals.push(able === 0 ? 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'
       : `Each open stairwell is one path’s way up, and only ${able === 1 ? '1 path' : `${able} paths`} of this recipe can have one. It asks for ${stairwells}.`);
+  }
+  if (descents > 0 && descents > floors - 3) {
+    refusals.push(`A route can go down once from each floor between the second and the top one, so ${descents === 1 ? 'going down once' : `going down ${descents} times`} needs at least ${descents + 3} floors. This recipe has ${floors}.`);
+  }
+  if (descents > 0 && able === 0) refusals.push('A path along a mirror line cannot turn aside to go down, and this recipe has no other.');
+  else if (descents > 0 && Math.ceil(stairwells / MOTIONS[symmetry].length) >= able / MOTIONS[symmetry].length) {
+    refusals.push('A path that climbs by an open stairwell does not go down again, so at least one path must be left without. This recipe gives a stairwell to all of them.');
   }
   if (scales > 1 && curtainWall !== 'octagonal' && curtainWall !== 'concentric') {
     refusals.push(`The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "${curtainWall}".`);

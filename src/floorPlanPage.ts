@@ -21,6 +21,7 @@ const arches = find<HTMLInputElement>('#arches');
 const towers = find<HTMLInputElement>('#towers');
 const rise = find<HTMLInputElement>('#rise');
 const wells = find<HTMLInputElement>('#wells');
+const descents = find<HTMLInputElement>('#descents');
 const scales = find<HTMLSelectElement>('#scales');
 const magic = find<HTMLSelectElement>('#magic');
 const seed = find<HTMLInputElement>('#seed');
@@ -71,12 +72,14 @@ function describe(plan: FloorPlan): string {
   const places = new Set(findCrossings(plan).map(({ floor, cell }) => `${floor}/${cell}`)).size;
   const routes = count === 1 ? '1 route from the gate to the crown.' : `${count} separate routes from the gate to the crown.`;
   const crossings = places === 0 ? '' : places === 1 ? ' They pass over each other in 1 place.' : ` They pass over each other in ${places} places.`;
+  const down = plan.routes.flatMap((route) => route.filter(({ floor }, i) => i > 0 && floor < route[i - 1].floor)).length;
+  const descending = down === 0 ? '' : ` They go down a floor in ${down === 1 ? '1 place' : `${down} places`} on the way.`;
   const several = (number: number, one: string, more: string) => (number === 0 ? [] : [number === 1 ? `1 ${one}` : `${number} ${more}`]);
   const grand = [
     ...several(plan.arches.length, 'great arch', 'great arches'), ...several(plan.towers.length, 'great tower', 'great towers'),
     ...several(plan.stairwells.length, 'open stairwell', 'open stairwells'),
   ];
-  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
+  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
 }
 
 function showFloors() {
@@ -111,6 +114,7 @@ function show() {
     greatTowers: towers.valueAsNumber,
     towerRise: rise.valueAsNumber,
     stairwells: wells.valueAsNumber,
+    descents: descents.valueAsNumber,
     scales: Number(scales.value),
     magic: Number(magic.value),
   };
@@ -172,6 +176,7 @@ arches.valueAsNumber = DEFAULT_RECIPE.greatArches;
 towers.valueAsNumber = DEFAULT_RECIPE.greatTowers;
 rise.valueAsNumber = DEFAULT_RECIPE.towerRise;
 wells.valueAsNumber = DEFAULT_RECIPE.stairwells;
+descents.valueAsNumber = DEFAULT_RECIPE.descents;
 scales.value = String(DEFAULT_RECIPE.scales);
 magic.value = String(DEFAULT_RECIPE.magic);
 // `floorplan.html?seed=12` opens a given seed.

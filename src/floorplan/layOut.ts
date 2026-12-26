@@ -150,9 +150,11 @@ export class LayoutMaker {
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
+    const apart = new Set((topology.descents ?? []).flatMap(({ upper, lower }) => [...upper, ...lower]));
     this.pathPlaces = topology.paths.map((path) => {
       const byFloor: string[][] = Array.from({ length: this.floors + 1 }, () => []);
-      for (const id of path.slice(1, -1)) byFloor[this.floorOf.get(id)!].push(id);
+      // The places of a descent are laid out apart, with its stairs.
+      for (const id of path.slice(1, -1)) if (!apart.has(id)) byFloor[this.floorOf.get(id)!].push(id);
       return byFloor;
     });
   }
@@ -651,7 +653,58 @@ export class LayoutMaker {
 
   /** The places at a path's climb from this floor: the last on it, and the first on the next. */
   protected climbOf(path: number, floor: number): [string, string] {
-    return [this.pathPlaces[path][floor].at(-1)!, this.pathPlaces[path][floor + 1][0]];
+    return [this.pathPlaces[path][floor].at(-1)!, this.descentAt(path, floor)?.upper[0] ?? this.pathPlaces[path][floor + 1][0]];
+  }
+
+  /** Where a path climbs from this floor, goes down to it again and climbs back, if it does. */
+  private descentAt(path: number, floor: number) {
+    return this.topology.descents?.find((one) => one.path === path && one.floor === floor);
+  }
+
+  /** The ways a path goes on each floor besides its main one, from door to door: those of its descents. */
+  private readonly sideLegs = new Map<string, { start: number; end: number; ids: string[]; next: string }[]>();
+
+  /** Puts down a descent's two other stairs, down and up again, and moves the head of the path's climb to the second. */
+  private placeDescents(floor: number) {
+    for (const path of this.freePaths()) {
+      const descent = this.descentAt(path, floor);
+      const first = this.stairsFor.get(`${path}/${floor}`);
+      if (!descent || !first) continue;
+      const { upper, lower } = descent;
+      const down = this.pickStair(floor, floor + 1, first.top);
+      const again = this.pickStair(floor, floor, down.bottom);
+      this.nameStair([lower[0], upper.at(-1)!], down);
+      this.nameStair([lower.at(-1)!, this.pathPlaces[path][floor + 1][0]], again);
+      this.stairsFor.set(`${path}/${floor}`, { bottom: first.bottom, top: again.top });
+      this.sideLegs.set(`${path}/${floor}/upper`, [{ start: first.top, end: down.top, ids: upper, next: lower[0] }]);
+      this.sideLegs.set(`${path}/${floor}/lower`, [{ start: down.bottom, end: again.bottom, ids: lower, next: this.pathPlaces[path][floor + 1][0] }]);
+    }
+  }
+
+  /** A spiral stair up from a floor, a short walk on one of its two floors from where the path is. */
+  private pickStair(floor: number, walkOn: number, from: number): StairSite {
+    const { building, lattice } = this;
+    const walk = this.walkFrom(building.rooms[from].cells, walkOn);
+    const canTake = (cell: number) => cell >= 0 && this.onSide(cell, this.pathSide) && !building.curtain[cell]
+      && [floor, floor + 1].every((on) => building.isFree(on, cell) && !this.keepClear[on].has(cell));
+    const wanted = 3 + 2 * this.request.rng();
+    let best: { score: number; cell: number; door: number } | null = null;
+    for (const cell of this.region) {
+      if (!canTake(cell) || !building.canBeOctagon(cell)) continue;
+      for (const door of lattice.neighbours[cell]) {
+        if (!canTake(door) || walk[door] === Infinity || walk[door] < 2 || !building.isApart([cell, door])) continue;
+        const raised = [cell, door].filter((one) => !building.isRoomy(floor + 1, one)).length;
+        const score = Math.abs(walk[door] - wanted) + 3 * raised + 2 * (this.crowding([cell, door], floor) + this.crowding([cell, door], floor + 1))
+          - (building.octagons.has(cell) ? 1 : 0) + 4 * this.request.rng();
+        if (best && score >= best.score) continue;
+        const hasWayOut = [floor, floor + 1].every((on) => this.leavesSpace([cell, door], on, 0)
+          && lattice.neighbours[door].some((n) => n !== cell && n >= 0 && building.isFree(on, n) && !building.curtain[n]));
+        if (hasWayOut) best = { score, cell, door };
+      }
+    }
+    if (!best) throw new DeadEnd(`no space for a stair down to floor ${floor}`);
+    building.addOctagon(best.cell);
+    return this.addStair(floor, 'spiral', [best.cell], best.cell, best.door, best.door);
   }
 
   /** Builds a stair and the corridor cell before each of its doors. `giveStair` says whose it is. */
@@ -675,9 +728,13 @@ export class LayoutMaker {
    * Makes a stair a path's climb from this floor. A waypoint is the foot or head of a stair, so if there is one at
    * either end of the climb, the cell before that door is it.
    */
-  protected giveStair(path: number, floor: number, { room, bottom, top }: StairSite) {
+  protected giveStair(path: number, floor: number, site: StairSite) {
+    this.nameStair(this.climbOf(path, floor), site);
+    this.stairsFor.set(`${path}/${floor}`, { bottom: site.bottom, top: site.top });
+  }
+
+  private nameStair([from, to]: readonly [string, string], { room, bottom, top }: StairSite) {
     const { building } = this;
-    const [from, to] = this.climbOf(path, floor);
     const connection = { from, to };
     building.nameRoom(room, { place: null, connection });
     for (const [door, place] of [[bottom, from], [top, to]] as const) {
@@ -688,7 +745,6 @@ export class LayoutMaker {
         building.nameRoom(door, { place: null, connection });
       }
     }
-    this.stairsFor.set(`${path}/${floor}`, { bottom, top });
   }
 
   /** Chooses the stairs up from a floor, one for each path off the mirror line. */
@@ -757,6 +813,7 @@ export class LayoutMaker {
       }
       this.dealStairs(floor, sites);
     }
+    this.placeDescents(floor);
   }
 
   /** Puts down the open stairwells that start on this floor. Each is all of its path's stairs up to its highest landing. */
@@ -1182,7 +1239,19 @@ export class LayoutMaker {
         if (room === undefined) waiting.push(id);
         else reach(room, id);
       }
-      reach(end, floor === this.floors ? 'top-room' : this.pathPlaces[path][floor + 1][0]);
+      reach(end, floor === this.floors ? 'top-room' : this.climbOf(path, floor)[1]);
+      // And the ways of a descent: over from the floor below, or down here from the floor above.
+      const descents = [...(this.descentAt(path, floor - 1) ? this.sideLegs.get(`${path}/${floor - 1}/upper`)! : []),
+        ...(floor < this.floors && this.descentAt(path, floor) ? this.sideLegs.get(`${path}/${floor}/lower`)! : [])];
+      for (const leg of descents) {
+        [from, waiting] = [leg.start, []];
+        for (const id of leg.ids) {
+          const room = this.placeRooms.get(id);
+          if (room === undefined) waiting.push(id);
+          else reach(room, id);
+        }
+        reach(leg.end, leg.next);
+      }
     }
     this.corridors(floor, nets).forEach((cells, i) => {
       const stretch = stretches[i];

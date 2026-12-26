@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { roomSizes: 'usual', greatTowers: 0, towerRise: 2, stairwells: 0, greatArches: 0, scales: 1, magic: 0 };
+const NOTHING_GRAND = { roomSizes: 'usual', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0 };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);
@@ -116,6 +116,12 @@ describe('the castle recipe', () => {
     [{ scales: 2 }, 'The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "square".'],
     [{ scales: 3, curtainWall: 'concentric', symmetry: 'halfTurn', pathsToTopRoom: 2 }, 'Inside two rings there is no space for great towers round a keep in the very middle. A castle with this symmetry can repeat its shape at 3 scales only within one wall, "octagonal".'],
     [{ scales: 3, curtainWall: 'octagonal', symmetry: 'fourMirrors', pathsToTopRoom: 4 }, 'Between four mirrors there is no space for eight-sided great towers, so the shape can repeat at 2 scales at most. This recipe asks for 3.'],
+    [{ descents: -1 }, 'A route cannot go down fewer than 0 times. This recipe asks for -1.'],
+    [{ descents: 4, floors: 8 }, 'The generator makes at most 3 times a route goes down for now. This recipe asks for 4.'],
+    [{ descents: 1, floors: 3 }, 'A route can go down once from each floor between the second and the top one, so going down once needs at least 4 floors. This recipe has 3.'],
+    [{ descents: 3, floors: 5 }, 'A route can go down once from each floor between the second and the top one, so going down 3 times needs at least 6 floors. This recipe has 5.'],
+    [{ descents: 1, pathsToTopRoom: 1, symmetry: 'mirror' }, 'A path along a mirror line cannot turn aside to go down, and this recipe has no other.'],
+    [{ descents: 1, stairwells: 2, pathsToTopRoom: 2 }, 'A path that climbs by an open stairwell does not go down again, so at least one path must be left without. This recipe gives a stairwell to all of them.'],
     [{ magic: 1 }, 'Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.'],
   ])('refuses the grand thing in %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);
