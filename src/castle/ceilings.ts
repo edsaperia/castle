@@ -36,6 +36,35 @@ export function vaultCorners(outline: readonly Point[], centre: Point, floorsHig
   });
 }
 
+/** The arch over an open edge, as both its cells have it: its height `k` of the way from either end to the middle. */
+function agreedArch(length: number, floorsHigh: number): (k: number) => number {
+  const { springing, edge } = vaultHeights(floorsHigh);
+  const rise = Math.min(edge - springing, length * 1.2);
+  const steepness = Math.max(1, rise / (length / 2));
+  return (k) => springing + (archHeight(k, 1, steepness) / steepness) * rise;
+}
+
+/**
+ * Stone between a cell's rib and the arch over half a side of the octagon beside it, which is open to it. The octagon's
+ * arch is at its lowest where the cell's side is pushed in, and at its highest at the cell's outer corner.
+ */
+function fillBesideOctagon(maker: MeshMaker, a: VaultCorner, b: VaultCorner, centre: Point, base: number, floorsHigh: number) {
+  const [outer, inner] = distance(a.at, centre) > distance(b.at, centre) ? [a, b] : [b, a];
+  const arch = agreedArch(1, floorsHigh);
+  const share = 1 - distance(inner.at, centre) / distance(outer.at, centre);
+  const line = [0, 0.15, 0.35, 0.6, 0.8, 1].map((k) => {
+    const [x, y] = along(outer.at, inner.at, k);
+    return { x, y, rib: base + outer.rib(k * share), arch: base + arch(1 - k) };
+  });
+  line.slice(1).forEach((q, i) => {
+    const p = line[i];
+    const sheet: Place[] = [[p.x, p.y, p.arch], [q.x, q.y, q.arch], [q.x, q.y, q.rib], [p.x, p.y, p.rib]];
+    // Seen from this cell where the rib is the higher, and from the octagon where the arch is.
+    maker.face('Carved stone', sheet);
+    maker.face('Carved stone', [...sheet].reverse());
+  });
+}
+
 /**
  * A vault over a cell, its floor at `base`. `isOpen` says which edges have no wall under them: those get a rib along
  * them, half in each cell.
@@ -49,8 +78,11 @@ export function vault(maker: MeshMaker, outline: readonly Point[], centre: Point
 
   corners.forEach((a, i) => {
     const b = corners[(i + 1) % corners.length];
-    // A side that points straight at the middle is all under one rib.
-    if (inLine(a.at, b.at, centre)) return;
+    // A side that points straight at the middle is all under one rib. It runs along half a side of the octagon beside it.
+    if (inLine(a.at, b.at, centre)) {
+      if (isOpen(i)) fillBesideOctagon(maker, a, b, centre, base, floorsHigh);
+      return;
+    }
     const length = distance(a.at, b.at);
     const middle = along(a.at, b.at, 1 / 2);
     const rise = Math.min(edgeTop - Math.max(a.foot, b.foot), length * 1.2);
@@ -71,9 +103,15 @@ export function vault(maker: MeshMaker, outline: readonly Point[], centre: Point
       ...stops.slice(0, -1).reverse().map((k) => web(a, 1 - k, 1 - inward)),
     ]));
     if (!isOpen(i)) return;
-    // The rib along an open edge: its underside and the side this cell sees.
+    // The agreed arch over an open edge springs from the same height in both cells. Where this cell's web is higher,
+    // stone fills the space between.
+    const { springing } = vaultHeights(floorsHigh);
+    const agreed = agreedArch(length, floorsHigh);
+    // The rib along the edge: its underside and the side this cell sees.
     const n = leftOf(direction(a.at, b.at));
-    const line = [...stops.map((k) => [k / 2, edgeAt(a, k)]), ...stops.slice(0, -1).reverse().map((k) => [1 - k / 2, edgeAt(b, k)])];
+    const line = [...stops.map((k) => [k / 2, agreed(k)]), ...stops.slice(0, -1).reverse().map((k) => [1 - k / 2, agreed(k)])];
+    const webLine = [...stops.map((k) => [k / 2, edgeAt(a, k)]), ...stops.slice(0, -1).reverse().map((k) => [1 - k / 2, edgeAt(b, k)])];
+    const isRaised = Math.max(a.foot, b.foot) > springing + 1e-6;
     const on = ([k, z]: number[], into: number, down: number): Place => {
       const [x, y] = along(a.at, b.at, k);
       return [x + n[0] * into, y + n[1] * into, base + z - down];
@@ -81,6 +119,7 @@ export function vault(maker: MeshMaker, outline: readonly Point[], centre: Point
     const deep = RIB.deep * 1.6;
     line.slice(1).forEach((q, j) => {
       const p = line[j];
+      if (isRaised) maker.face('Carved stone', [on(q, 0, 0), on(p, 0, 0), on(webLine[j], 0, 0), on(webLine[j + 1], 0, 0)]);
       maker.face('Carved stone', [on(p, 0, deep), on(p, RIB.half * 1.6, deep), on(q, RIB.half * 1.6, deep), on(q, 0, deep)]);
       maker.face('Carved stone', [on(q, RIB.half * 1.6, deep), on(p, RIB.half * 1.6, deep), on(p, RIB.half * 1.6, 0), on(q, RIB.half * 1.6, 0)]);
     });

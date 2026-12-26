@@ -11,8 +11,8 @@ export interface DaylightSource {
 }
 
 /** What still gets to the darkest corner, as a share of the sky's light outside. */
-const DARKEST = 0.1;
-const STRENGTH = 1.1;
+const DARKEST = 0.22;
+const STRENGTH = 1.6;
 
 export function bakeDaylight(rooms: ReadonlyMap<string, readonly MeshData[]>, sources: ReadonlyMap<string, readonly DaylightSource[]>): void {
   for (const [room, meshes] of rooms) {

@@ -1,11 +1,14 @@
 // Sizes the dressing shares, in grid units (2 m). Heights are over the floor they stand on.
 import { FLOOR_HEIGHT, WALL_THICKNESS } from '../architecture/measures';
+import type { WayKind } from './storeys';
 
 export const FLOOR = FLOOR_HEIGHT;
 /** A shared wall is split half into each cell (Ed's ruling A3): this is one half. An outside wall has one half outside. */
 export const HALF_WALL = WALL_THICKNESS;
 /** The shaft or pier round every corner where walls meet. It covers their ends, and carries the vault's ribs. */
 export const PIER = 0.19;
+/** A column standing free, where a room's cells are open to each other all round. */
+export const COLUMN = 0.125;
 /** The top of the vaults and the underside of timber ceilings, under the floor above. */
 export const VAULT_TOP = 1.9;
 export const TIMBER_CEILING = 1.86;
@@ -29,9 +32,10 @@ export interface Hole {
 
 const pointed = (width: number) => (width * Math.sqrt(3)) / 2;
 
-export function wayThrough(kind: 'doorway' | 'arcade' | 'gate', length: number): Hole {
+export function wayThrough(kind: WayKind, length: number): Hole {
   if (kind === 'gate') return { width: 1.24, springing: 0.82, top: 1.72, sill: 0 };
   if (kind === 'arcade') return { width: length - 2 * PIER - 0.02, springing: 0.95, top: length < 1.5 ? 1.5 : 1.66, sill: 0 };
+  if (kind === 'narrowArcade') return { width: length - 0.68, springing: 0.95, top: 1.6, sill: 0 };
   const width = length < 1.5 ? 0.56 : 0.86;
   return { width, springing: 0.82, top: 0.82 + pointed(width), sill: 0 };
 }

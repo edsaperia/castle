@@ -67,6 +67,7 @@ export interface HalfWall {
   onlyOver?: boolean;
 }
 
+const GLASS = 0.006;
 const SURROUND = { width: 0.065, proud: 0.03 };
 
 export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glazed = false, surround = true, foot = 0, thickness = HALF_WALL, onlyOver = false }: HalfWall) {
@@ -104,7 +105,8 @@ export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hol
     const middle = length / 2;
     line.slice(1).forEach(([s, z], i) => {
       const [r, y] = line[i];
-      maker.face('Window glass', [at(middle, 0, hole.sill), at(s, 0, z), at(r, 0, y)]);
+      // Each half has its own sheet, a hair apart.
+      maker.face('Window glass', [at(middle, GLASS, hole.sill), at(r, GLASS, y), at(s, GLASS, z)]);
     });
   }
   if (front === thickness) return;

@@ -1,6 +1,6 @@
 // A whole castle to walk in, from a recipe and a seed: its plan, its stone, its land, and where the player starts.
 import * as THREE from 'three';
-import { createFloorPlan, NoFloorPlan } from '../floorplan/createFloorPlan';
+import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
 import { createMeshLevel } from '../player/meshLevel';
@@ -31,12 +31,12 @@ const SEEDS_TRIED = 40;
 const START_BEFORE_GATE = 7;
 
 /** The plan for a seed, or for the first one after it that has a plan. */
-export function firstPlan(recipe: RecipeRequest, seed: number, tried = SEEDS_TRIED): FloorPlan {
+export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions = {}): FloorPlan {
   for (let next = seed; ; next++) {
     try {
-      return createFloorPlan(recipe, next);
+      return createFloorPlan(recipe, next, options);
     } catch (error) {
-      if (!(error instanceof NoFloorPlan) || next >= seed + tried - 1) throw error;
+      if (!(error instanceof NoFloorPlan) || next >= seed + SEEDS_TRIED - 1) throw error;
     }
   }
 }

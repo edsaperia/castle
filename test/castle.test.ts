@@ -1,22 +1,248 @@
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
-import { createCastle, DEMO_RECIPE } from '../src/castle/createCastle';
+import { readAddress } from '../src/castle/address';
+import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { Sightlines } from '../src/castle/sight';
+import { createFloorPlan } from '../src/floorplan/createFloorPlan';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { createMeshLevel } from '../src/player/meshLevel';
+import type { RecipeRequest } from '../src/recipe/recipe';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
 
-const CASTLES = [1, 2, 3].map((seed) => createCastle(DEMO_RECIPE, seed));
+/** Whole castles on their land, one on each kind of site. */
+const ON_LAND = ([['valley', 1], ['crag', 2], ['coast', 3]] as const).map(([siteKind, seed]) => createCastle({ ...DEMO_RECIPE, siteKind }, seed));
+
+/** Castles of other shapes and sizes, on flat ground. */
+const RECIPES: [RecipeRequest, number][] = [
+  [{ floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 0 }, 5],
+  [{ floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 4 }, 6],
+  [{ floors: 4, pathsToTopRoom: 3, otherDestinationRooms: 4, symmetry: 'mirror' }, 7],
+  [{ floors: 7, pathsToTopRoom: 5, otherDestinationRooms: 12 }, 8],
+  [{ floors: 12, pathsToTopRoom: 4, otherDestinationRooms: 10, symmetry: 'mirror' }, 9],
+  [{ floors: 5, pathsToTopRoom: 7, otherDestinationRooms: 6, symmetry: 'mirror' }, 10],
+];
+const ON_THE_FLAT = RECIPES.map(([recipe, seed]) => {
+  const plan = firstPlan(recipe, seed);
+  const dressed = dressCastle(plan);
+  const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
+  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+});
+const EVERY = [...ON_LAND, ...ON_THE_FLAT];
+
+/** Runs a check on each castle, and names the one that fails it. */
+function each<T extends { plan: FloorPlan }>(castles: readonly T[], check: (castle: T) => void) {
+  expect(castles.length).toBeGreaterThan(0);
+  for (const castle of castles) {
+    try {
+      check(castle);
+    } catch (error) {
+      (error as Error).message = `${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}: ${(error as Error).message}`;
+      throw error;
+    }
+  }
+}
+
+const HEIGHT = 0.875; // the player, 1.75 m
+const HALF_WIDTH = 0.125; // 0.25 m
+const STEP = 0.2; // the highest step, 0.4 m
 
 describe('walking the dressed castle', () => {
-  it('goes from the start, in at the gate, and along every route to the top room', () => {
-    for (const { plan, level, start } of CASTLES) {
-      expect(plan.routes).toHaveLength(4);
+  it('goes from before the gate along every route to the top room, on every kind of site', () => {
+    each(EVERY, ({ plan, level, start }) => {
+      expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
+      const topFloor = (plan.recipe.floors - 1) * 2;
       plan.routes.forEach((route, i) => {
+        let player;
         try {
-          const { player } = walkTo(level, start, waypointsOf(plan, route));
-          expect(player.y).toBeCloseTo(10, 1); // the sixth floor, 2 units each
+          ({ player } = walkTo(level, start, waypointsOf(plan, route)));
         } catch (error) {
-          (error as Error).message = `seed ${plan.seed}, route ${i + 1}: ${(error as Error).message}`;
+          (error as Error).message = `route ${i + 1}: ${(error as Error).message}`;
           throw error;
         }
+        expect(player.y).toBeCloseTo(topFloor, 2);
+        // At the edge of the cell the crown stands in, which reaches no more than half an octagon's width (1.207) from it.
+        expect(Math.hypot(player.x - plan.crown.at[0], player.z + plan.crown.at[1])).toBeLessThan(1.27);
       });
+    });
+  });
+
+  it('starts 14 m before the gate, facing it', () => {
+    each(ON_LAND, ({ plan: { gate: { edge: [p, q], inward } }, start }) => {
+      const [dx, dy] = [(p[0] + q[0]) / 2 - start.x, (p[1] + q[1]) / 2 + start.z];
+      expect(Math.hypot(dx, dy)).toBeCloseTo(7, 6);
+      expect(dx * inward[0] + dy * inward[1]).toBeCloseTo(7, 6);
+      expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(inward[0], 6), expect.closeTo(inward[1], 6)]);
+    });
+  });
+});
+
+describe('the ways through', () => {
+  it('are all wide and high enough for the player, with nothing in them and a floor under them', () => {
+    let ways = 0;
+    each(EVERY, ({ plan, level, dressed }) => {
+      const edges = [...plan.openings, { floor: 1, edge: plan.gate.edge, kind: 'gate' as const, between: [plan.gate.cell, 'outside'] }];
+      for (const { floor, edge: [p, q], kind, between } of edges) {
+        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const [nx, ny] = [-(q[1] - p[1]) / length, (q[0] - p[0]) / length];
+        const inFlight = between.every((cell) => dressed.storeys.at(floor, cell) === dressed.storeys.at(floor, between[0]))
+          && plan.stairs.some(({ room, kind: stair }) => stair === 'straight' && plan.rooms.find(({ id }) => id === room)!.cells.includes(between[0]) && Math.abs(plan.rooms.find(({ id }) => id === room)!.floor - floor + 0.5) < 1);
+        if (inFlight) continue;
+        ways++;
+        // The crown's own stand is a little further in than this.
+        for (const across of between.includes(plan.crown.cell) ? [-0.12, 0, 0.12] : [-0.24, -0.12, 0, 0.12, 0.24]) {
+          const [x, z] = [(p[0] + q[0]) / 2 + nx * across, -((p[1] + q[1]) / 2 + ny * across)];
+          const base = (floor - 1) * 2;
+          const where = `${kind} between ${between.join(' and ')} on floor ${floor}`;
+          const ground = level.surfaceBelow(x, z, base + STEP + 0.05, base - STEP - 0.05);
+          expect(ground, `the floor in the ${where}`).toBeDefined();
+          expect(level.nearest(x, z, ground! + STEP + 1e-4, ground! + HEIGHT, HALF_WIDTH), `what is in the way in the ${where}`).toBeUndefined();
+        }
+      }
+    });
+    expect(ways).toBeGreaterThan(5000);
+  });
+});
+
+describe('the crown', () => {
+  it('stands in the top room, on the top floor, in reach of the player', () => {
+    each(EVERY, ({ plan, dressed, level }) => {
+      const [x, y, z] = dressed.crown;
+      expect(z).toBe((plan.recipe.floors - 1) * 2);
+      const under = dressed.storeys.at(plan.recipe.floors, dressed.storeys.cellAt(x, y));
+      expect(under).toMatchObject({ kind: 'topRoom' });
+      // The stand is there to be met, waist high.
+      expect(level.nearest(x + 0.3, -y, z + 0.3, z + 0.5, 0.2)).toBeDefined();
+    });
+  });
+});
+
+/** Every triangle of a castle, with the room it belongs to. */
+function facesOf({ rooms, outside }: DressedCastle) {
+  const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().map((mesh) => ({ id: 'outside', mesh }))];
+  const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
+  const index = new Uint32Array(all.reduce((sum, { mesh }) => sum + mesh.index.length, 0));
+  const owners: string[] = [];
+  let [corners, count] = [0, 0];
+  for (const { id, mesh } of all) {
+    positions.set(mesh.positions, corners * 3);
+    mesh.index.forEach((i, k) => { index[count + k] = i + corners; });
+    corners += mesh.positions.length / 3;
+    count += mesh.index.length;
+    for (let i = 0; i < mesh.index.length; i += 3) owners.push(id);
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
+  return { tree: new MeshBVH(geometry, { indirect: true }), owners };
+}
+
+describe('what is seen', () => {
+  /** Looks 60 ways from the middle of every cell of every room with a ceiling. */
+  function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean } | null) => void) {
+    const { tree, owners } = facesOf(castle.dressed);
+    const ray = new THREE.Ray();
+    for (const room of castle.plan.rooms) {
+      // On a stair the eye would be inside its steps.
+      if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair') continue;
+      for (const id of room.cells) {
+        const [x, y] = castle.dressed.storeys.cells.get(id)!.centre;
+        const feet = (room.floor - 1) * 2;
+        for (let i = 0; i < 60; i++) {
+          const up = ((i + 0.5) / 60) * 2 - 1;
+          const [level, turn] = [Math.sqrt(1 - up * up), i * 2.39996];
+          ray.origin.set(x + 0.03, feet + 0.8, -y + 0.02);
+          ray.direction.set(level * Math.cos(turn), up, level * Math.sin(turn));
+          const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+          visit({ room: room.id, x: x + 0.03, y: y - 0.02, feet }, hit && { owner: owners[hit.faceIndex!], isBack: hit.face!.normal.dot(ray.direction) > 1e-4 });
+        }
+      }
     }
+  }
+  const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]];
+
+  it('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind', () => {
+    each(SOME, (castle) => {
+      const sightlines = new Sightlines(castle.dressed.storeys);
+      let [rays, backs] = [0, 0];
+      const holes: string[] = [];
+      let last = { at: '', outside: false };
+      look(castle, ({ room, x, y, feet }, hit) => {
+        rays++;
+        if (hit?.isBack) backs++;
+        if (last.at !== `${x} ${y} ${feet}`) last = { at: `${x} ${y} ${feet}`, outside: sightlines.from(x, y, feet).outside };
+        if (!hit && !last.outside) holes.push(room);
+      });
+      expect(rays).toBeGreaterThan(40_000);
+      expect(holes).toEqual([]);
+      expect(backs / rays).toBeLessThan(0.0005);
+    });
+  });
+
+  it('is always among the rooms that are drawn', () => {
+    each(SOME, (castle) => {
+      const sightlines = new Sightlines(castle.dressed.storeys);
+      let drawn = 0;
+      let last = { at: '', sight: sightlines.from(0, 0, 0) };
+      const missing = new Set<string>();
+      let looks = 0;
+      look(castle, ({ room, x, y, feet }, hit) => {
+        if (last.at !== `${x} ${y} ${feet}`) {
+          last = { at: `${x} ${y} ${feet}`, sight: sightlines.from(x, y, feet) };
+          drawn += last.sight.rooms.size;
+          looks++;
+        }
+        if (hit && !(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) missing.add(`${hit.owner} from ${room}`);
+      });
+      expect([...missing]).toEqual([]);
+      // And it is few of the castle's 400 rooms and more.
+      expect(castle.dressed.rooms.size).toBeGreaterThan(400);
+      expect(drawn / looks).toBeLessThan(40);
+    });
+  });
+});
+
+describe('making a castle', () => {
+  it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
+    const [once, again, other] = [4, 4, 5].map((seed) => dressCastle(createFloorPlan(DEMO_RECIPE, seed)));
+    const shapes = ({ rooms, outside, windows, crown }: DressedCastle) => ({ rooms: [...rooms], outside, windows, crown });
+    expect(shapes(again)).toEqual(shapes(once));
+    expect(other.windows).not.toEqual(once.windows);
+  });
+
+  it('takes under 5 seconds, land and all', () => {
+    const start = performance.now();
+    createCastle(DEMO_RECIPE, 11);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  it('goes on to the next seed by itself when one is refused', () => {
+    // With so few searches allowed, some of these seeds have no plan.
+    const [recipe, options] = [{ floors: 6, pathsToTopRoom: 6 }, { searches: 400 }];
+    const made = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+      try {
+        return createFloorPlan(recipe, seed, options).seed;
+      } catch {
+        return null;
+      }
+    });
+    const refused = made.findIndex((seed, i) => seed === null && made.slice(i).some((later) => later !== null));
+    expect(refused).toBeGreaterThanOrEqual(0);
+    expect(firstPlan(recipe, refused + 1, options).seed).toBe(made.slice(refused).find((seed) => seed !== null));
+  });
+
+  it('refuses a recipe that cannot be read, saying why', () => {
+    expect(() => firstPlan({ floors: 1 }, 1)).toThrow('A castle needs at least 2 floors');
+  });
+});
+
+describe('the address', () => {
+  it('asks for the demo’s castle and any seed when it says nothing', () => {
+    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' } });
+  });
+
+  it('sets the recipe and the seed', () => {
+    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag')).toEqual({
+      seed: 12, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag' },
+    });
   });
 });

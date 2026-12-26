@@ -23,6 +23,9 @@ export interface Side {
 /** What fills a cell on a floor: a room, stone through and through, or nothing. */
 export type Filling = Room | 'solid' | undefined;
 
+/** A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. */
+export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate';
+
 /**
  * What stands on a cell's side, as far as this cell sees it.
  *
@@ -32,7 +35,7 @@ export type Filling = Room | 'solid' | undefined;
  */
 export type Standing =
   | { kind: 'clear' | 'battlements' | 'parapet' }
-  | { kind: 'wall'; opening: 'doorway' | 'arcade' | 'gate' | null };
+  | { kind: 'wall'; opening: WayKind | null };
 
 const CLEAR: Standing = { kind: 'clear' };
 const WALL: Standing = { kind: 'wall', opening: null };
@@ -111,11 +114,28 @@ export class Storeys {
     const opening = this.opening(floor, cell, side.beyond);
     // The plan's openings are all the ways there are; an edge can be shared along only part of its length.
     const isWay = opening !== undefined && isEdge(opening.edge, side);
-    if (isBuilt(here) || isBuilt(there)) return isWay ? { kind: 'wall', opening: opening.kind === 'arcade' ? 'arcade' : 'doorway' } : WALL;
+    if (isBuilt(here) || isBuilt(there)) {
+      if (!isWay) return WALL;
+      if (opening.kind !== 'arcade') return { kind: 'wall', opening: 'doorway' };
+      return { kind: 'wall', opening: [cell, side.beyond!].some((id) => this.hasSharpEnd(id, side)) ? 'narrowArcade' : 'arcade' };
+    }
     if (!isRoom(here) || here.kind === 'courtyard' || isWay) return CLEAR;
     // Now a wall-walk or a bridge, beside open air or another walk.
     if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
     return { kind: 'battlements' };
+  }
+
+  /** Whether a cell has a corner sharper than a right angle at either end of one of its sides, as beside an octagon. */
+  private hasSharpEnd(id: string, side: Side): boolean {
+    const { sides } = this.cells.get(id)!;
+    return sides.some(({ from: at, to }, i) => {
+      const { from } = sides[(i + sides.length - 1) % sides.length];
+      const isEnd = samePoint(at, side.from) || samePoint(at, side.to);
+      const [ax, ay, bx, by] = [from[0] - at[0], from[1] - at[1], to[0] - at[0], to[1] - at[1]];
+      // The angle inside the cell, which lies to the left of its sides.
+      const angle = Math.atan2(bx * ay - by * ax, ax * bx + ay * by);
+      return isEnd && angle > 0 && angle < 1.2;
+    });
   }
 
   /** Whether a cell is within the curtain wall: something of the castle is there on some floor. */

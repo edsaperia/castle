@@ -12,15 +12,16 @@ export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre
   const riser = steps[0].top;
   for (const step of [...steps, top]) {
     const [low, high] = [base + Math.max(0, step.top - riser - 0.07), base + step.top];
-    const at = (z: number) => step.outline.map(([x, y]): Place => [x, y, z]);
+    // Anticlockwise: along the wall, in to the newel, round it, and out again.
+    const outline = [...step.outline].reverse();
+    const at = (z: number) => outline.map(([x, y]): Place => [x, y, z]);
     maker.face('Carved stone', at(high));
     if (step.top > riser) maker.face('Carved stone', at(low).reverse());
-    step.outline.forEach((p, i) => {
-      // The outer end is against the wall, and the inner one inside the newel.
-      if (i !== 2 && i !== 4) return;
-      const q = step.outline[(i + 1) % step.outline.length];
+    // Its two ends: the riser, and the back over the steps below.
+    for (const i of [1, 4]) {
+      const [p, q] = [outline[i], outline[(i + 1) % outline.length]];
       maker.face('Carved stone', [[...p, low], [...q, low], [...q, high], [...p, high]]);
-    });
+    }
   }
   const newel = { at: centre, from: 0, to: 2 * Math.PI };
   pier(maker, 'Carved stone', newel, base, plainPier(NEWEL_RADIUS, 0, FLOOR + PARAPET + 0.12, true));
