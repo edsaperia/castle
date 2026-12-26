@@ -1,16 +1,16 @@
 // Offline mode in a real Chromium, at the size of a phone held sideways, on `vite preview` of the build:
-//   node test/browser/offline.ts [folder for screenshots]
-// It takes about a minute without a graphics card, so CI does not run it. It needs Playwright, which this
+//   node test/browser/offline.ts [folder for screenshots, or -] [button]
+// With `button`, only the cog's Check for updates is tried. All of it takes some two minutes without a graphics card, so CI does not run it. It needs Playwright, which this
 // project does not list: a global one will do, found through NODE_PATH.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview, type Plugin } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const pictures = process.argv[2];
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
 const temporary = mkdtempSync(join(tmpdir(), 'castle-offline-browser-'));
 const limit = { timeout: 60_000 };
 
@@ -31,6 +31,8 @@ function createSite(port: number) {
     // `mpa`, so that a missing file is a 404 as on GitHub Pages, and not the front page.
     async start() { server = await preview({ logLevel: 'silent', appType: 'mpa', build: { outDir }, preview: { port, strictPort: true } }); },
     stop: () => server.close(),
+    /** As in the middle of a deploy: one file is not the one that the version says. */
+    breakOneFile: () => appendFileSync(join(outDir, 'index.html'), '<!-- half deployed -->'),
   };
 }
 
@@ -78,6 +80,14 @@ async function checkCastle() {
   await picture('offline-castle');
   step('offline, a refresh of the castle works');
 
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#options button').first().click();
+  await page.click('#copy-debug');
+  await page.waitForFunction(() => document.querySelector('#copy-debug')!.textContent === 'Copied', null, limit);
+  const version = kept.name.slice('castle '.length);
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(`\nOffline: page came from the kept site; kept: ${version} (this page)\n`));
+  step('the debug info says that the page is from the kept version');
+
   // The castle page may keep its buttons in a panel, behind the first button of #options.
   if (!await page.isVisible('#new-castle')) await page.locator('#options button').first().click();
   await page.click('#new-castle');
@@ -92,6 +102,8 @@ async function checkCastle() {
   step('offline, an old link to castle.html reaches the castle');
   assert.deepEqual(errors, []);
   step('offline, no errors on the castle page');
+  // A page left open goes on drawing, and starves those after it where there is no graphics card.
+  await context.close();
 }
 
 async function checkOtherPages() {
@@ -114,6 +126,7 @@ async function checkOtherPages() {
   step(`offline, the ${names.length} other pages open, after a visit to only one of them`);
   assert.deepEqual(errors, []);
   step('offline, no errors on the other pages');
+  await context.close();
 }
 
 async function checkUpdates() {
@@ -166,10 +179,84 @@ async function checkUpdates() {
   await site.stop();
   assert.deepEqual(errors, []);
   step('updates, no page errors');
+  await context.close();
+}
+
+async function checkUpdateButton() {
+  const site = createSite(4394);
+  await site.deploy('first');
+  await site.start();
+  const { context, page, errors, picture } = await openPhone();
+  const build = () => page.evaluate(() => document.body.dataset.build);
+  const versionShown = async () => /^Version (\w{12}), build /.exec((await page.textContent('#version'))!)?.[1];
+  /** Opens the cog's panel on a page that has just loaded, once it knows its version. */
+  const openPanel = async () => {
+    await page.waitForFunction(() => document.body.dataset.build, null, limit);
+    await page.locator('#options button').first().click();
+    await page.waitForFunction(() => /^Version \w{12},/.test(document.querySelector('#version')!.textContent!), null, limit);
+  };
+  const check = async (says: string) => {
+    await page.click('#update');
+    await page.waitForFunction((words: string) => document.querySelector('#update-says')!.textContent === words, says, limit)
+      .catch(async (error: Error) => { throw new Error(`the page says "${await page.textContent('#update-says')}", not "${says}"`, { cause: error }); });
+    // And it can be seen, in a panel that scrolls.
+    const [words, panel] = [(await page.locator('#update-says').boundingBox())!, (await page.locator('#controls').boundingBox())!];
+    assert.ok(words.y >= panel.y && words.y + words.height <= panel.y + panel.height + 1, `"${says}" is in sight`);
+  };
+  const deploy = async (name: string) => {
+    await site.stop();
+    await site.deploy(name);
+  };
+
+  await page.goto(`${site.address}?seed=12&floors=2&paths=1&rooms=1`, limit);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await openPanel();
+  await check('Up to date.');
+  const first = await versionShown();
+  step(`Check for updates says that a first visit is up to date, and its version is shown: ${first}`);
+
+  await deploy('second');
+  await site.start();
+  await check('A new version is ready.');
+  assert.equal(await build(), 'first');
+  assert.equal(await versionShown(), first);
+  assert.equal(await page.textContent('#update'), 'Update now');
+  await page.locator('#version').scrollIntoViewIfNeeded();
+  await picture('update-ready');
+  // All of it is on the device already.
+  await context.setOffline(true);
+  await page.click('#update');
+  await page.waitForFunction(() => document.body.dataset.build === 'second', null, limit);
+  await context.setOffline(false);
+  await openPanel();
+  const second = await versionShown();
+  assert.notEqual(second, first);
+  step('a second version is fetched whole, and Update now opens it, even offline');
+
+  await deploy('third');
+  site.breakOneFile();
+  await site.start();
+  await check('There is a new version, but it could not all be fetched. Try again.');
+  assert.equal(await page.textContent('#update'), 'Check for updates');
+  await page.reload();
+  await openPanel();
+  assert.deepEqual([await build(), await versionShown()], ['second', second]);
+  step('a third version that is only half there is not opened');
+
+  assert.deepEqual(errors, []);
+  await context.setOffline(true);
+  await check('Offline: can’t check.');
+  step('offline, it says so');
+  await site.stop();
+  // The browser itself writes down that it could not ask.
+  assert.deepEqual(errors, ['Failed to load resource: net::ERR_FAILED']);
+  step('checking for updates, no page errors');
+  await context.close();
 }
 
 try {
-  await Promise.all([checkCastle(), checkOtherPages(), checkUpdates()]);
+  if (process.argv[3] !== 'button') await Promise.all([checkCastle(), checkOtherPages(), checkUpdates()]);
+  await checkUpdateButton();
 } finally {
   await browser.close();
   rmSync(temporary, { recursive: true, force: true });

@@ -9,7 +9,13 @@ export interface Controls {
   takeLook(seconds: number): { left: number; up: number };
   /** The browser's number for the thumb on the move stick, if there is one, and how far it pushes. */
   readonly moveStick: { touch: number | undefined; push: Push };
+  readonly lookStick: { touch: number | undefined; push: Push };
+  /** What was last heard of touches, for a report of what went wrong: in words, and when, as `performance.now` has it. */
+  readonly touches: readonly TouchNote[];
 }
+
+export interface TouchNote { words: string; at: number }
+const MOST_NOTES = 12;
 
 /** Radians for each pixel the mouse moves: a sweep of 18 cm at 800 pixels to the inch turns right round. */
 const MOUSE_TURN = 0.0022;
@@ -97,21 +103,72 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
     up -= movementY * MOUSE_TURN;
   });
 
-  surface.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'touch') return;
-    const stick = event.clientX < window.innerWidth / 2 ? moveStick : lookStick;
-    if (!stick.isFree()) return;
+  const touches: TouchNote[] = [];
+  const note = (words: string) => {
+    touches.push({ words, at: performance.now() });
+    if (touches.length > MOST_NOTES) touches.shift();
+  };
+  const nameOf = (stick: typeof moveStick) => (stick === moveStick ? 'move' : 'look');
+  const placeOf = ({ clientX, clientY }: PointerEvent) => `${Math.round(clientX)}, ${Math.round(clientY)}`;
+  const stickFor = ({ clientX }: PointerEvent) => (clientX < window.innerWidth / 2 ? moveStick : lookStick);
+  function take(stick: typeof moveStick, event: PointerEvent) {
     surface.setPointerCapture(event.pointerId);
     stick.press(event);
+  }
+  /** The last touch to land on the surface, unless it has been lifted; and how often one has moved. */
+  let newest: PointerEvent | undefined;
+  let moves = { touch: NaN, count: 0 };
+  // This comes before the surface hears of it, which it does not if the touch is on a button.
+  window.addEventListener('pointerdown', ({ target, pointerId, pointerType }) => {
+    newest = undefined;
+    if (pointerType === 'touch' && target !== surface) note(`touch ${pointerId} down on ${(target as Element).id || (target as Element).tagName}`);
+  }, { capture: true });
+  surface.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    newest = event;
+    const stick = stickFor(event);
+    note(`touch ${event.pointerId} down at ${placeOf(event)}: ${stick.isFree() ? nameOf(stick) : 'no stick free'}`);
+    if (stick.isFree()) take(stick, event);
   });
-  surface.addEventListener('pointermove', (event) => sticks.find((stick) => stick.holds(event.pointerId))?.drag(event));
+  surface.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'touch') return;
+    const isSame = moves.touch === event.pointerId && touches.at(-1)?.words.startsWith(`touch ${event.pointerId} moved`);
+    moves = { touch: event.pointerId, count: isSame ? moves.count + 1 : 1 };
+    if (isSame) touches.pop();
+    note(`touch ${event.pointerId} moved, ${moves.count} times, to ${placeOf(event)}`);
+    sticks.find((stick) => stick.holds(event.pointerId))?.drag(event);
+  });
   for (const end of ['pointerup', 'pointercancel'] as const) {
-    surface.addEventListener(end, (event) => sticks.find((stick) => stick.holds(event.pointerId))?.release());
+    surface.addEventListener(end, (event) => {
+      if (event.pointerType === 'touch') note(`touch ${event.pointerId} ${end.slice('pointer'.length)}`);
+      if (newest?.pointerId === event.pointerId) newest = undefined;
+      sticks.find((stick) => stick.holds(event.pointerId))?.release();
+    });
+  }
+
+  // A browser may never say that a touch has ended. Its stick would then wait for it for ever, and take no other. The
+  // older touch events say how many fingers are on the glass, so a stick held by one that is not there is let go.
+  const letGoOfLost = (isThere: (stick: typeof moveStick) => boolean) => {
+    for (const stick of sticks) {
+      if (stick.isFree() || isThere(stick)) continue;
+      note(`${nameOf(stick)} let go of touch ${stick.touch}, never lifted`);
+      stick.release();
+    }
+  };
+  window.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    letGoOfLost((stick) => newest !== undefined && stick.holds(newest.pointerId));
+    if (!newest || sticks.some((stick) => stick.holds(newest!.pointerId))) return;
+    note(`touch ${newest.pointerId} given ${nameOf(stickFor(newest))}`);
+    take(stickFor(newest), newest);
+  }, { passive: true });
+  for (const end of ['touchend', 'touchcancel'] as const) {
+    window.addEventListener(end, (event) => { if (event.touches.length === 0) letGoOfLost(() => false); }, { passive: true });
   }
   surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
-    moveStick,
+    moveStick, lookStick, touches,
     wish() {
       if (!moveStick.isFree()) return wishFromStick(moveStick.push);
       let [right, forward] = [0, 0];
