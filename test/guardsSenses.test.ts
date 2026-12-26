@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CALM, think, type Mind, type Percept } from '../src/guards/brain';
-import { daylightOf, hearingOf, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards } from '../src/guards/senses';
+import { crouchedTuning, daylightOf, hearingOf, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards } from '../src/guards/senses';
 import { GUARDS, type GuardTuning } from '../src/guards/tuning';
 
 /** Round numbers, so that every expected value can be worked out by hand. */
@@ -8,7 +8,7 @@ const T: GuardTuning = {
   ...GUARDS,
   sightRange: 10, sightHalfAngle: Math.PI / 4, eyeHeight: 0.8, chestHeight: 0.6, catchReach: 0.5,
   light: { dayOutside: 1, nightOutside: 0.2, dayInside: 0.6, nightInside: 0.4 }, carriedLight: 0.5, lanternReach: 2, darkest: 0.1,
-  hearRunning: 6, hearWalking: 2,
+  hearRunning: 6, hearWalking: 2, crouchedSight: 0.5, crouchedChest: 0.3, hearCreeping: 1,
   noticeRate: 1, forgetRate: 0.5, suspicious: 0.3, hearRate: 1, loseAfter: 2, searchFor: 3, stunnedFor: 4,
 };
 const CLEAR = () => true;
@@ -49,6 +49,25 @@ describe('a guard’s sight', () => {
     // From the origin to (−1, 0, −1) is 45° to the left of −z.
     expect(yawTowards({ x: 0, y: 0, z: 0 }, { x: -1, y: 0, z: -1 })).toBeCloseTo(Math.PI / 4, 9);
     expect(turnBetween(3, -3)).toBeCloseTo(2 * Math.PI - 6, 9);
+  });
+});
+
+describe('a crouched player', () => {
+  it('is seen half as far off, and looked at lower down', () => {
+    const crouched = crouchedTuning(T);
+    // Reach 10 × 0.5 = 5: not at 5; at 2, (1 − 2 / 5) × 1.15 = 0.69.
+    expect(sightOf(guard, { x: 0, y: 0, z: -5 }, 1, CLEAR, crouched)).toBe(0);
+    expect(sightOf(guard, { x: 0, y: 0, z: -2 }, 1, CLEAR, crouched)).toBeCloseTo(0.69, 6);
+    const asked: number[] = [];
+    sightOf(guard, { x: 0, y: 0, z: -2 }, 1, (_, to) => { asked.push(to.y); return true; }, crouched);
+    expect(asked).toEqual([0.3]);
+  });
+
+  it('is heard creeping only within 1', () => {
+    expect(hearingOf(guard, { x: 0.5, y: 0, z: 0 }, 'creeping', CLEAR, T)).toBeCloseTo(0.5, 9);
+    expect(hearingOf(guard, { x: 1.5, y: 0, z: 0 }, 'creeping', CLEAR, T)).toBe(0);
+    // Where walking would be heard.
+    expect(hearingOf(guard, { x: 1.5, y: 0, z: 0 }, 'walking', CLEAR, T)).toBeCloseTo(0.25, 9);
   });
 });
 

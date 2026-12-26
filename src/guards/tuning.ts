@@ -46,6 +46,14 @@ export const GUARDS = {
   hearWalking: metres(2.5),
   hearRate: 0.9,
 
+  /**
+   * A crouched player (`player.crouching`, from the fox's crouch) is a smaller target, seen this share as far off and
+   * looked at lower down, and creeping is heard only this near.
+   */
+  crouchedSight: 0.65,
+  crouchedChest: metres(0.8),
+  hearCreeping: metres(1),
+
   /** A chasing guard that has not seen the player for this long goes to search where it last did. */
   loseAfter: 5,
   /** How long it searches there before going back to its patrol. */

@@ -89,6 +89,24 @@ describe('guards in the castle', () => {
     expect(states.has('suspicious')).toBe(true);
   });
 
+  it('grow sure of a crouched player more slowly than of one who stands', () => {
+    /** How sure, from the same place ahead of the same guard, after a third of a second. */
+    const sureAfter = (isCrouched: boolean) => {
+      const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+      run(guards, AWAY, 3);
+      const i = patrols.findIndex((_, k) => guards.spotAhead(k) !== undefined);
+      const spot = guards.spotAhead(i)!;
+      // `crouching` comes with the fox (PR #74); the guards read it if it is there.
+      const player = { ...placePlayer(spot.x, spot.y, spot.z), standing: true, crouching: isCrouched };
+      run(guards, player, 0.3);
+      return guards.bodies[i].awareness;
+    };
+    const [standing, crouched] = [sureAfter(false), sureAfter(true)];
+    expect(standing).toBeGreaterThan(0);
+    expect(crouched).toBeGreaterThan(0);
+    expect(crouched).toBeLessThan(standing * 0.9);
+  });
+
   it('lose a player who gets away, search, and go back to their rounds', () => {
     const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
     run(guards, AWAY, 3);

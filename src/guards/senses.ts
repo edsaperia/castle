@@ -9,6 +9,12 @@ export interface Place { readonly x: number; readonly y: number; readonly z: num
 /** Facing as the player faces: 0 is along -z, and it grows to the left. */
 export interface Looker extends Place { readonly yaw: number }
 
+/** How the player moves, for hearing: creeping is moving while crouched. */
+export type Pace = 'still' | 'creeping' | 'walking' | 'running';
+
+/** The tuning a guard looks by at a crouched player: less far, and lower down. */
+export const crouchedTuning = (t: GuardTuning): GuardTuning => ({ ...t, sightRange: t.sightRange * t.crouchedSight, chestHeight: t.crouchedChest });
+
 /** Whether nothing solid is between two places. */
 export type IsClear = (from: Place, to: Place) => boolean;
 
@@ -60,10 +66,10 @@ export function sightOf(guard: Looker, player: Place, light: number, isClear: Is
 }
 
 /** How strongly a guard hears the player, 0 if not at all: running carries, walking only very near, through walls by half. */
-export function hearingOf(guard: Place, player: Place, pace: 'still' | 'walking' | 'running', isClear: IsClear, t: GuardTuning = GUARDS): number {
+export function hearingOf(guard: Place, player: Place, pace: Pace, isClear: IsClear, t: GuardTuning = GUARDS): number {
   if (pace === 'still') return 0;
   const distance = Math.hypot(player.x - guard.x, (player.y - guard.y) * 1.5, player.z - guard.z);
-  const full = pace === 'running' ? t.hearRunning : t.hearWalking;
+  const full = pace === 'running' ? t.hearRunning : pace === 'creeping' ? t.hearCreeping : t.hearWalking;
   if (distance >= full) return 0;
   const ear = { x: guard.x, y: guard.y + t.eyeHeight, z: guard.z };
   const reach = isClear(ear, { x: player.x, y: player.y + t.chestHeight, z: player.z }) ? full : full / 2;
