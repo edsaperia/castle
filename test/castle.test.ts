@@ -119,9 +119,9 @@ describe('the ways through', () => {
         const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
         const isWalked = plan.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === floor && between.includes(spot.cell) && between.includes(route[i - 1].cell) && spot.cell !== route[i - 1].cell));
         // Furniture may stand in the open middle of a chamber, off every route. That every way into such a room can still
-        // be walked to from every other, and to each piece, is tried in castleFurniture.test.ts.
+        // be walked to from every other, and to each piece, is tried in castleFurniture.test.ts, and what a chapel keeps clear in chapel.test.ts.
         const chamber = dressed.storeys.at(floor, between[0]);
-        if (kind === 'open' && !isWalked && typeof chamber === 'object' && pieces.some(({ room, model }) => room === chamber.id && models[model].furniture)) continue;
+        if (kind === 'open' && !isWalked && typeof chamber === 'object' && (pieces.some(({ room, model }) => room === chamber.id && models[model].furniture) || dressed.chapel.pieces.some(({ room }) => room === chamber.id))) continue;
         // So can a stair up a court's wall, which takes up half of the cells it stands in. Beside that a clear 80 cm is left.
         const stair = kind === 'open' && floor === 1 && plan.walkways.some(({ kind: one, sides }) => one === 'outsideStair' && sides.some(({ cell }) => between.includes(cell)));
         if ((leaf || stair) && !isWalked && length > 1.5) {
