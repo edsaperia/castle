@@ -7,23 +7,36 @@ import { guardSide, openFlight, slab } from '../flights';
 import { FLOOR } from '../measures';
 import type { MeshMaker } from '../meshData';
 import { spiralFlight, straightFlight } from '../stairs';
+import { guardBay, type Rails } from '../walkways';
+import { OUTDOORS } from '../doors';
+
+declare module '../feature' {
+  interface Made {
+    /** Where the balustrades of the open stairwells stand. The walkways' feature builds them with its own. */
+    stairs: Rails;
+  }
+}
 
 export const stairs = feature({
   name: 'stairs',
 
   make(castle) {
-    for (const stair of castle.storeys.plan.stairs) buildStair(castle, stair);
-    buildLandings(castle);
+    const rails: Rails = { bays: [], posts: [] };
+    for (const stair of castle.storeys.plan.stairs) buildStair(castle, rails, stair);
+    buildLandings(castle, rails);
+    return rails;
   },
 });
 
-function wellMaker({ storeys, outsideAt, inRoom }: Building, { isMagic, cells, from }: Stairwell): MeshMaker {
-  const middle = storeys.cells.get(cells[4])!.centre;
-  return isMagic ? outsideAt(middle) : inRoom((storeys.at(from, cells[4]) as Room).id);
+/** Which room a stairwell's balustrades are in. */
+const wellRoom = ({ storeys }: Building, { isMagic, cells, from }: Stairwell) => (isMagic ? OUTDOORS : (storeys.at(from, cells[4]) as Room).id);
+
+function wellMaker(castle: Building, well: Stairwell): MeshMaker {
+  return well.isMagic ? castle.outsideAt(castle.storeys.cells.get(well.cells[4])!.centre) : castle.inRoom(wellRoom(castle, well));
 }
 
 /** The landings of the open stairwells, but for the lowest, which is on the floor. Where no flight goes on there is a balustrade. */
-function buildLandings(castle: Building) {
+function buildLandings(castle: Building, rails: Rails) {
   const { storeys } = castle;
   const { plan } = storeys;
   for (const well of plan.stairwells) {
@@ -38,19 +51,19 @@ function buildLandings(castle: Building) {
       const wayTo = (beyond: string) => direction(centre, storeys.cells.get(beyond)!.centre);
       if (i > 0) slab(maker, centre, wayTo(inner[0].beyond!), height);
       // In the open it has a walk's own battlements instead.
-      if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!)) guardSide(maker, centre, wayTo(beyond!), height);
+      if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!)) guardSide((from, to) => guardBay(rails, wellRoom(castle, well), from, to), centre, wayTo(beyond!), height);
     });
   }
 }
 
-function buildStair(castle: Building, { kind, room: roomId, bottom, top, over }: FloorPlan['stairs'][number]) {
+function buildStair(castle: Building, rails: Rails, { kind, room: roomId, bottom, top, over }: FloorPlan['stairs'][number]) {
   const { storeys } = castle;
   const { plan } = storeys;
   const base = (bottom.floor - 1) * FLOOR;
   if (kind === 'flight') {
     const [first, corner, last] = over!.map((id) => storeys.cells.get(id)!.centre);
     const well = plan.stairwells.find(({ cells }) => cells.includes(bottom.cell))!;
-    openFlight(wellMaker(castle, well), [first, corner, last], storeys.cells.get(well.cells[4])!.centre, base, well.isMagic);
+    openFlight(wellMaker(castle, well), (from, to) => guardBay(rails, wellRoom(castle, well), from, to), [first, corner, last], storeys.cells.get(well.cells[4])!.centre, base, well.isMagic);
     return;
   }
   const maker = castle.inRoom(roomId);

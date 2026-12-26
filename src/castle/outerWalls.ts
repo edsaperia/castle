@@ -5,6 +5,7 @@ import { blindKey } from './doors';
 import type { Building } from './feature';
 import { isUnderEntrance, wallCoveredTo } from './entrances';
 import { FLOOR, wayThrough, type Hole } from './measures';
+import { alongWalkways } from './walkways';
 import { isBuilt, isIndoors, isRoom, pointKey, type PlanCell, type Side } from './storeys';
 
 /** A rectangle on a wall: from and to along it, and heights over the plan's ground. */
@@ -40,6 +41,7 @@ const MOULDING = 0.07;
 
 export function outerWalls({ plan, storeys, roofs, windows, blind }: Pick<Building, 'plan' | 'storeys' | 'roofs' | 'windows' | 'blind'>): Map<string, OuterWall> {
   const walls = new Map<string, OuterWall>();
+  const { isTaken } = alongWalkways(plan);
   /** The hole of a closed way that leads nowhere, which is known from one side of its wall. */
   const blindHole = (floor: number, id: string, i: number, from: Point, beyond: string | undefined): Hole | undefined => {
     const own = blind.get(blindKey(floor, id, i));
@@ -53,6 +55,8 @@ export function outerWalls({ plan, storeys, roofs, windows, blind }: Pick<Buildi
     const over = storeys.at(floor + 1, id);
     // What hangs over the open cell leaves its walls in the dry, and piers and arches before them.
     if (over !== undefined && over !== here) return;
+    // Nor is a wall bare that a walkway runs along or a stair stands against.
+    if (isTaken(floor, from, to)) return;
     let low = floor === 1 ? -0.05 : base;
     const roof = roofs.get(`${floor} ${id}`);
     if (roof) {

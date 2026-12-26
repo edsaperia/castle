@@ -6,7 +6,7 @@ While a castle is made, the page draws its **blueprint**: the curtain wall, the 
 
 The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, the sensitivity of the controls ([PLAYER.md](PLAYER.md)), copy debug info, check for updates ([OFFLINE.md](OFFLINE.md)), the seed and the version. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -21,6 +21,8 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `compoundPier.ts`, `vaultRibs.ts` | Compound pillars in grand rooms (great halls, gate halls, the top room, any room over a storey high), each cell drawing its corner's share, with a shaft under each rib and arch; and the wide vaults' ribs along their creases and arches, springing from those shafts |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
+| `walkways.ts` | Galleries, balconies, stairs up the walls of courts, and all stone balustrades ([WALKWAYS.md](WALKWAYS.md)) |
+| `cloisters.ts` | The arches of cloisters, with a low wall and a slender column in each |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `workRooms.ts` | Which rooms are the kitchen, the stable and the store rooms ([FURNITURE.md](FURNITURE.md)) |
@@ -120,7 +122,7 @@ These parts are not features, and stay in files of their own:
 
 ## Grand architecture
 
-Everything the floor plan's grand dials ask for is drawn. The demo's own recipe has two great arches, an open stairwell, two great towers and large rooms, no magic, and routes that go down a floor once.
+Everything the floor plan's grand dials ask for is drawn. The demo's own recipe has two great arches, an open stairwell, two great towers and large rooms, no magic, and routes that go down a floor once; and some walkways at height and a cloister ([WALKWAYS.md](WALKWAYS.md)).
 
 - **Great arches.** The block of rooms stands on vaults from pier to pier, with arches on all four sides that meet in creases. Each bay is at most 3 cells (10 m) long, and its piers stand where the plan says: on the ground, or on the roof of what is below. Half piers stand against the walls at its ends. The vaults spring at least 2.4 m over the ground, so one can walk under them.
 - **A vault is a height for every place in plan,** made of flat facets, and each cell takes its own share of it (`undersideOf`). So it fits any shape of cells, octagons and all, and neighbours always meet.

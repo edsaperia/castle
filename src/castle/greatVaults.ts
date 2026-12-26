@@ -31,15 +31,16 @@ const area = (outline: readonly Point[]) => outline.reduce((sum, [x, y], i) => {
 
 /**
  * One bay of vault: arches on all four of its sides, meeting in creases from corner to corner. `linesA` and `linesB` are
- * the lines its piers stand on. `isEnd` says on which of its sides (low a, high a, low b, high b) nothing follows.
+ * the lines its piers stand on. `isEnd` says on which of its sides (low a, high a, low b, high b) nothing follows. `widest`
+ * is half the widest arch of all the bays beside each other, which must curve alike to meet.
  */
-export function vaultFacets(rows: Rows, [a0, a1]: readonly [number, number], [b0, b1]: readonly [number, number], isEnd: readonly [boolean, boolean, boolean, boolean], springing: number, top: number): Facet[] {
+export function vaultFacets(rows: Rows, [a0, a1]: readonly [number, number], [b0, b1]: readonly [number, number], isEnd: readonly [boolean, boolean, boolean, boolean], springing: number, top: number, widest = Math.max(a1 - a0, b1 - b0) / 2 - HALF_BAND): Facet[] {
   const [ma, mb] = [(a0 + a1) / 2, (b0 + b1) / 2];
   const [ha, hb] = [(a1 - a0) / 2, (b1 - b0) / 2];
   const [ra, rb] = [ha - HALF_BAND, hb - HALF_BAND];
   const rise = top - springing;
   // Both ways arch alike, as shares of their spans, so that they meet along the creases.
-  const steep = Math.max(1, rise / Math.max(ra, rb));
+  const steep = Math.max(1, rise / widest);
   const heightAt = (t: number) => springing + (archHeight(1 - t, 1, steep) / archHeight(1, 1, steep)) * rise;
   const facets: Facet[] = [];
   const add = (outline: Point[], plane: Facet['plane']) => {

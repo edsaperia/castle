@@ -7,6 +7,7 @@ import { isIndoors, isRoom, type Grille, type Storeys } from './storeys';
 
 /** The share of a way that its bars leave open, for light. */
 export const OPEN_BETWEEN_BARS = 0.65;
+export const openShare = ({ kind }: Pick<Grille, 'kind'>): number => (kind === 'open arch' ? 1 : OPEN_BETWEEN_BARS);
 
 /** What a grille is for, each with the most of them in a castle. */
 const MOST = { court: 4, gateHall: 2, overlook: 3, hall: 3, room: 3, corridor: 3 };
