@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
-import { entrancesOf, groundFall, inFrame, isUnderEntrance, outOfFrame, type Entrance } from '../src/castle/entrances';
+import { entrancesOf, groundFall, inFrame, isUnderEntrance, moatDepth, moatOf, outOfFrame, wayOut, type Entrance } from '../src/castle/entrances';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { completeCells } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
@@ -86,6 +86,60 @@ describe('the entrances of a castle', () => {
     // A castle laid out round its middle reads as a palace more often.
     expect(share(mirrored, 'porch')).toBeGreaterThan(share(plain, 'porch'));
     expect(share(crag, 'porch')).toBe(0);
+    // Of the gatehouses, four in ten have a barbican, four a moat alone, and two neither.
+    const onCrag = firstPlan({ ...DEMO_RECIPE, entrance: 'any', siteKind: 'crag' }, 3);
+    const outworks = Array.from({ length: 300 }, (_, seed) => entrancesOf({ ...onCrag, seed })[0]);
+    const part = (holds: (one: Entrance) => boolean) => outworks.filter(holds).length / 300;
+    expect(Math.abs(part(({ barbican }) => barbican !== undefined) - 0.4)).toBeLessThan(0.09);
+    expect(part(({ bridge }) => bridge === undefined)).toBeGreaterThan(0.12);
+    expect(part(({ bridge }) => bridge === undefined)).toBeLessThan(0.28);
+  });
+});
+
+describe('a moat and a barbican', () => {
+  const asked = (plan: FloorPlan, entrance: 'moat' | 'barbican') => ({ ...plan, recipe: { ...plan.recipe, entrance } });
+
+  it('are before a gatehouse, with a bridge at every gate, and the barbican at the front one only', () => {
+    const [moat, barbican] = (['moat', 'barbican'] as const).map((entrance) => entrancesOf(asked(plans.fourGatehouses, entrance)));
+    for (const all of [moat, barbican]) expect(all.map(({ kind, bridge }) => [kind, bridge !== undefined])).toEqual(Array(4).fill(['gatehouse', true]));
+    expect(moat.some((one) => one.barbican)).toBe(false);
+    expect(barbican.map((one) => one.barbican !== undefined)).toEqual([true, false, false, false]);
+  });
+
+  it('have a drawbridge that spans the water between its landing and the towers, and a bridge past the far bank', () => {
+    const plan = asked(plans.gatehouse, 'moat');
+    const [{ bridge, gatehouse }] = entrancesOf(plan);
+    // The moat is 6.4 out from the front arch at most. The drawbridge is 2.9 long: 5.8 m.
+    expect(bridge!.from).toBe(gatehouse!.passage.length);
+    expect(bridge!.lands - bridge!.from).toBeCloseTo(2.9, 9);
+    expect(bridge!.to).toBeGreaterThan(gatehouse!.passage.length + 6.4);
+  });
+
+  it('have the barbican’s gate in its side, so that nobody comes straight at the drawbridge', () => {
+    const plan = asked(plans.gatehouse, 'barbican');
+    const { side, gateOut, halfWidth, from, to } = entrancesOf(plan)[0].barbican!;
+    const { places, heading } = wayOut(plan);
+    expect(heading).toEqual([side, 0]);
+    expect(places.at(-1)![1]).toBe(gateOut);
+    expect(places.at(-1)![0] * side).toBeGreaterThan(halfWidth);
+    expect(gateOut - 1.2).toBeGreaterThan(from + 0.95);
+    expect(gateOut + 1.2).toBeLessThan(to - 0.95);
+  });
+
+  it('are wet all round on open land, and dry before the front alone on a rock', () => {
+    const plan = asked(plans.gatehouse, 'moat');
+    const crag = { ...plan, recipe: { ...plan.recipe, siteKind: 'crag' as const } };
+    expect(moatOf(plan)).toEqual({ isWet: true, isRound: true });
+    expect(moatOf(crag)).toEqual({ isWet: false, isRound: false });
+    expect(moatOf(plans.gatehouse)).toBeNull();
+    const [entrance] = entrancesOf(plan);
+    const [front, behind] = [outOfFrame(entrance, 8, 3), outOfFrame(entrance, 8, -30)];
+    // By how far from the stone: none at its foot or past 6.4, and 1 deep in the middle, or 2.1 on rock.
+    const depths = (one: FloorPlan, at: readonly [number, number]) => [0.2, 3.3, 6.5].map((away) => moatDepth(one, moatOf(one)!, away, ...at));
+    expect(depths(plan, front)).toEqual([0, 1, 0]);
+    expect(depths(plan, behind)).toEqual([0, 1, 0]);
+    expect(depths(crag, front)).toEqual([0, 2.1, 0]);
+    expect(depths(crag, behind)).toEqual([0, 0, 0]);
   });
 });
 

@@ -1,5 +1,7 @@
 import type { FloorPlan, Route, Spot } from '../../src/floorplan/floorPlan';
 import { completeCells, H, type Point } from '../../src/grid/grid';
+import type { Approach } from '../../src/castle/approach';
+import { entrancesOf, outOfFrame, wayOut } from '../../src/castle/entrances';
 import type { Level } from '../../src/player/level';
 import { tick, type Player } from '../../src/player/movement';
 
@@ -46,6 +48,16 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
     if (next) places.push({ at: between(spot.floor, spot.cell, next.cell), height: isStraight(spot) && isStraight(next) ? NaN : heightOf(spot.floor), name: `the way on from ${name}` });
   });
   return places;
+}
+
+/** From the foot of the road, up it and in through all that stands before the front gate. */
+export function wayUp(plan: FloorPlan, approach: Approach | null): Waypoint[] {
+  if (!approach) return [];
+  const [entrance] = entrancesOf(plan);
+  return [
+    ...approach.path.map(({ at }, i): Waypoint => ({ at, height: NaN, name: `place ${i} of the road` })).reverse(),
+    ...wayOut(plan).places.slice(1).reverse().map(([u, v]): Waypoint => ({ at: outOfFrame(entrance, u, v), height: NaN, name: `${v.toFixed(1)} before the gate` })),
+  ];
 }
 
 /** Walks straight to each place in turn. Says where it got stuck, or what floor it was on when it should not have been. */
