@@ -16,6 +16,8 @@ const toDrawn = (x: number, y: number, z: number) => new THREE.Vector3(x, z, -y)
 
 /** Looks round from every room (`look` in test/helpers): holes, back faces, and rooms seen that are not drawn from there. */
 export function lookFindings(castle: Built): Finding[] {
+  const { tree } = facesOf(castle.dressed);
+  const ray = new THREE.Ray();
   const sightlines = new Sightlines(castle.dressed.storeys);
   let last = { at: '', sight: sightlines.from(0, 0, 0) };
   const found: Finding[] = [];
@@ -27,7 +29,11 @@ export function lookFindings(castle: Built): Finding[] {
       return;
     }
     const eye = [x, y, feet + 0.8] as const;
-    if (hit.isBack) found.push({ kind: 'back face', at: hit.at, room, eye, detail: `the back of a face of ${hit.owner}, seen ${from}`, size: 1 });
+    // As `look` sets it: from its place, to what it met.
+    const [origin, met] = [toDrawn(x, y, feet + 0.8), toDrawn(...hit.at)];
+    ray.set(origin, met.clone().sub(origin).normalize());
+    const isBack = hit.isBack && isTrulyBack(tree, ray, { distance: met.distanceTo(origin), face: { normal: ray.direction } });
+    if (isBack) found.push({ kind: 'back face', at: hit.at, room, eye, detail: `the back of a face of ${hit.owner}, seen ${from}`, size: 1 });
     else if (!(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) found.push({ kind: 'unseen room', at: hit.at, room, eye, detail: `${hit.owner} is seen ${from}, and is not drawn from there`, size: 1 });
   });
   return found;
@@ -69,7 +75,7 @@ export function denseLookFindings(castle: Built): Finding[] {
           for (const way of DENSE_WAYS) {
             ray.set(origin, way);
             const hit = tree.raycastFirst(ray, THREE.DoubleSide);
-            if (!hit || hit.face!.normal.dot(way) <= 1e-4) continue;
+            if (!hit || !isTrulyBack(tree, ray, hit)) continue;
             found.push({ kind: 'back face', at: [hit.point.x, -hit.point.z, hit.point.y], room: room.id, eye: [x, y, feet + 0.8], detail: `the back of a face of ${owners[hit.faceIndex!]}, seen from ${x.toFixed(2)}, ${y.toFixed(2)}, ${(feet + 0.8).toFixed(2)} in ${room.id}`, size: 1 });
           }
         }
@@ -87,6 +93,21 @@ const UP: THREE.Vector3[] = [new THREE.Vector3(0, 1, 0), ...[25, 50].flatMap((ti
   return new THREE.Vector3(Math.sin(t) * Math.cos(turn), Math.cos(t), Math.sin(t) * Math.sin(turn));
 }))];
 const LEVEL: THREE.Vector3[] = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 3), 0, Math.sin((i * Math.PI) / 3)));
+
+/** A front face this close behind the back of one is what the player sees there, as near as makes no odds: 60 cm. */
+const SEE_THROUGH = 0.3;
+
+/**
+ * Whether what a look met first, the back of a face, shows as a gap. The graphics chip draws no backs of faces, so the
+ * player sees the first front face along the look: where that is close behind, as where a sheet of stone seen from both
+ * sides has two faces in one place (the vault builder, #82) or one wall's face pokes into another's from behind, all is
+ * well; where it is far behind, or there is none, the player sees through.
+ */
+function isTrulyBack(tree: ReturnType<typeof facesOf>['tree'], ray: THREE.Ray, hit: { distance: number; face?: { normal: THREE.Vector3 } | null }): boolean {
+  if (hit.face!.normal.dot(ray.direction) <= 1e-4) return false;
+  const front = tree.raycast(ray, THREE.DoubleSide).filter(({ face }) => face!.normal.dot(ray.direction) < 0).reduce((least, { distance }) => Math.min(least, distance), Infinity);
+  return front > hit.distance + SEE_THROUGH;
+}
 
 /** Whether a place, in the drawing's frame, is inside the stone: a look across from it meets the back of a face close by. */
 function insideOf(tree: ReturnType<typeof facesOf>['tree']): (origin: THREE.Vector3) => boolean {
@@ -118,7 +139,11 @@ function ceilingsOf({ plan }: Built, tree: ReturnType<typeof facesOf>['tree']): 
     floorAt(x: number, y: number) {
       ray.set(toDrawn(x, y, (floor - 1) * 2 - UNDER_ARCH.highest), down);
       const hit = tree.raycastFirst(ray, THREE.DoubleSide);
-      return hit && hit.distance < UNDER_ARCH.deepest && hit.face!.normal.y > 0.5 ? hit.point.y : undefined;
+      if (!hit || hit.distance > UNDER_ARCH.deepest || hit.face!.normal.y <= 0.5) return undefined;
+      // Not where that is the top of a cap or a pier close under the vault, which would put the eye over the vault.
+      ray.set(toDrawn(x, y, hit.point.y + 0.05), new THREE.Vector3(0, 1, 0));
+      const over = tree.raycastFirst(ray, THREE.DoubleSide);
+      return over && over.distance < 1.3 ? undefined : hit.point.y;
     },
   }));
   return [...rooms, ...arches];
@@ -160,7 +185,7 @@ export function vaultFindings(castle: Built): Finding[] {
           }
           const owner = owners[hit.faceIndex!];
           const at = [hit.point.x, -hit.point.z, hit.point.y] as const;
-          if (hit.face!.normal.dot(way) > 1e-4) found.push({ kind: 'vault gap', at, room: room.id, eye: seen, detail: `the back of a face of ${owner} is met ${from}`, size: 1 });
+          if (isTrulyBack(tree, ray, hit)) found.push({ kind: 'vault gap', at, room: room.id, eye: seen, detail: `the back of a face of ${owner} is met ${from}`, size: 1 });
           else if (owner !== own && !(owner === 'outside' ? sight.outside : sight.rooms.has(owner))) found.push({ kind: 'vault gap', at, room: room.id, eye: seen, detail: `${owner}, not drawn from there, is met ${from}`, size: 1 });
         }
       }
@@ -303,7 +328,7 @@ export function vaultSeamFindings(castle: Built): Finding[] {
           if (isInside(toDrawn(x, y, feet + EYE))) continue;
           ray.set(toDrawn(x, y, feet + EYE), up);
           const hit = tree.raycastFirst(ray, THREE.DoubleSide);
-          if (!hit || hit.face!.normal.y < 0) continue;
+          if (!hit || !isTrulyBack(tree, ray, hit)) continue;
           found.push({
             kind: 'vault seam', at: [x, y, hit.point.y], room: room.id, eye: [cx + (x - cx) * 6, cy + (y - cy) * 6, feet + 0.8],
             detail: `beside the corner at ${cx.toFixed(2)}, ${cy.toFixed(2)} in ${room.id}, a look up meets the back of a face of ${owners[hit.faceIndex!]} ${hit.point.y.toFixed(2)} up`, size: 1,
