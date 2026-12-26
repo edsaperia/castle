@@ -103,6 +103,20 @@ describe('a banquet table', () => {
     expect(fitBanquetTable({ width: 2.174, length: 6.588 }, 'Feasting table')).toEqual({ kind: 'Feasting table', middles: 8, width: 0.65, length: near(5.4) });
   });
 
+  it.each([
+    // The table of rooms in docs/FURNISHINGS.md: what is clear inside, and the length of each kind.
+    ['a tilted square', 1.467, 1.467, 0.6, undefined],
+    ['an octagon', 2.174, 2.174, 1.2, 1.2],
+    ['a hall of 2 tilted squares', 1.467, 3.174, 1.8, undefined],
+    ['a hall of 4 tilted squares', 1.467, 6.588, 5.4, undefined],
+    ['a hall of 2 octagons', 2.174, 4.588, 3.6, 3.6],
+  ])('suits %s', (_, width, length, trestle, feasting) => {
+    const long = (kind: 'Trestle table' | 'Feasting table') => fitBanquetTable({ width, length }, kind)?.length;
+    expect(long('Trestle table')).toBeCloseTo(trestle);
+    if (feasting) expect(long('Feasting table')).toBeCloseTo(feasting);
+    else expect(long('Feasting table')).toBeUndefined();
+  });
+
   it('is nothing in a room too narrow to sit at it, or too short', () => {
     // A trestle table with room to sit and climb in takes 0.4 + 2 × 0.45.
     expect(fitBanquetTable({ width: 1.29, length: 5 })).toBeUndefined();
