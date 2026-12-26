@@ -6,7 +6,7 @@
 // Plain data, no Three.js.
 import { brushwork, type BrushworkLook } from './brushwork';
 import { deriveSeed, hash01, lerp, noiseField, wrap } from './noise';
-import type { Surface } from './surface';
+import type { Pieces, Surface } from './surface';
 
 export type Triple = readonly [red: number, green: number, blue: number];
 
@@ -25,8 +25,9 @@ export const MOST_TONE = 3.2;
 const SIZE = 256;
 /** Pixels nearer than this to another stone are left out when a stone is measured: they are joint and shadow. */
 const EDGE = 9;
-/** Marks smaller than this many pixels stay as they are. */
+/** Marks smaller than this many pixels stay as they are, and on smooth stone, where there is nothing but marks to see, smaller than this. */
 const SMALLEST_MARK = 20;
+const SMALLEST_MARK_ON_SMOOTH = 4;
 
 /** The logarithm of the light that each of a picture's 256 steps stands for. */
 const LOG_LIGHT = Float32Array.from({ length: 256 }, (_, i) => Math.log(Math.max(((i / 255 + 0.055) / 1.055) ** 2.4, 0.002)));
@@ -79,8 +80,11 @@ function level(pattern: Float32Array): number {
 
 /** Paints a surface with the brush, and works out its tones. Everything is measured at the size of the patterns, which is plenty for tones. */
 export function brushworkWithTones(surface: Surface, seed: number, look: BrushworkLook): Surface {
-  const { width, height, colour, pieces } = surface;
-  if (!pieces || width !== height) throw new Error('Only a square surface made of stones, tiles or boards has tones to vary');
+  const { width, height, colour } = surface;
+  if (width !== height || width % SIZE) throw new Error('Tones are worked out for square surfaces of 256 or 512 pixels');
+  // Smooth stone is all one piece.
+  const pieces: Pieces = surface.pieces ?? { of: new Int32Array(width * height) };
+  const smallest = surface.pieces ? SMALLEST_MARK : SMALLEST_MARK_ON_SMOOTH;
   const step = width / SIZE;
   const count = SIZE * SIZE;
   const [pixelOf, pieceOf] = [new Int32Array(count), new Int32Array(count)];
@@ -126,7 +130,7 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     for (let i = 0; i < count; i++) if (inside[i]) { squares += log[i] ** 2; places++; }
     const most = 2 * Math.sqrt(squares / Math.max(places, 1));
     const weight = inside.map((value, i) => (Math.abs(log[i]) < most ? value : 0));
-    return { stones, marks: blurred(log, weight, Math.round(SMALLEST_MARK / 2 / step)) };
+    return { stones, marks: blurred(log, weight, Math.round(smallest / 2 / step)) };
   });
 
   // The brush spreads the stones' own tones along with the colours, so that both end in the same ragged edges.
@@ -146,12 +150,14 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     });
   });
 
+  // Where there are two kinds, wear and colour that suit one look wrong on the other: pale wear taken off a dark tile
+  // leaves a scorch. So there only the lightness of whole tiles changes.
+  const isOneKind = kinds === 1;
+  if (!isOneKind) for (const { marks } of measured) marks.fill(0);
   const tone = measured.map(({ marks }, c) => sumOf([painted[c], 1], [marks, 1]));
   const lightness = sumOf([tone[0], 0.3], [tone[1], 0.6], [tone[2], 0.1]);
   level(lightness);
   // What each channel does along with the lightness, and then the main way the rest of its colour goes.
-  // Where there are two kinds, one's colours would look wrong on the other, so there only the lightness changes.
-  const isOneKind = kinds === 1;
   const alongLightness = tone.map((channel) => dot(isOneKind ? channel : tone[1], lightness));
   const rest = tone.map((channel, c) => {
     const own = sumOf([channel, 1], [lightness, -alongLightness[c]]);
@@ -185,11 +191,8 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
   [lightness, hue, ...spare].forEach((pattern, k) => {
     for (let i = 0; i < count; i++) patterns[i * 4 + k] = (pattern[i] / MOST_TONE / 2 + 0.5) * 255;
   });
+  // Done with, and too large to hand about for nothing.
+  delete surface.pieces;
   surface.tones = { size: SIZE, patterns, lightness: alongLightness as [number, number, number], hue: way.map((value) => value * hueSpread) as [number, number, number] };
   return surface;
-}
-
-/** Four smooth random patterns, for the mix to wander by. */
-export function wanderingNoise(size: number, seed: number): Uint8ClampedArray {
-  return Uint8ClampedArray.from({ length: size * size * 4 }, (_, i) => hash01(i, seed) * 256);
 }

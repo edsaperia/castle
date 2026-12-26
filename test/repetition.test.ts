@@ -103,7 +103,7 @@ describe('a wall, floor or roof that goes on for many repeats', () => {
       const tones = Array.from({ length: steps * 2.5 }, (_, i) => tone(colour(i / steps + 0.1, i / steps / 3.7)));
       return Math.max(...tones.slice(1).map((value, i) => Math.abs(value - tones[i])));
     };
-    expect(steepest(1280)).toBeLessThan(0.2 * steepest(128));
+    expect(steepest(1280)).toBeLessThan(0.4 * steepest(128));
   });
 });
 

@@ -40,14 +40,17 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
 };
 
-/** Seen over large areas and without joints, so that one part of the picture can fade into another. */
-const WITHOUT_JOINTS: ReadonlySet<MaterialName> = new Set(['Carved stone', 'Rough timber']);
+/** How the surfaces that are seen over large areas are kept from looking repeated (`variedMaterial.ts`). The rest are small, or figured cloth. */
+const VARIED: Partial<Record<MaterialName, 'tones' | 'patches'>> = {
+  'Ashlar wall': 'tones', 'Carved stone': 'tones', 'Rubble wall': 'tones', 'Flagstone floor': 'tones',
+  'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Rough timber': 'patches',
+};
 
 export function tilingSurface(name: MaterialName, seed: number): Surface {
   const own = deriveSeed(seed, name);
   const [surface, strokes] = [TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork')];
-  if (surface.pieces) return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
-  if (WITHOUT_JOINTS.has(name)) surface.isInPatches = true;
+  if (VARIED[name] === 'tones') return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
+  surface.isInPatches = VARIED[name] === 'patches';
   return brushwork(surface, strokes, BRUSHWORK[name]);
 }
 
