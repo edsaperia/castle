@@ -34,8 +34,8 @@ In grid units, 2 m each. A round piece keeps its proportions, as large as its sp
 `layGardens` works from the dressed castle's cells, and everything is chosen by its seed.
 
 - **In the middle of a court**, at the place with the most room round it: a tiered fountain where there are 2.1 clear (rarer after a castle's first), or a basin fountain, a well or a statue.
-- **A garden** in any court with four or more cells of grass: paths from the middle out to the paving on up to four sides, a low hedge just inside the edge of the grass with a gap for each path, tubs at some of its corners, and in the beds benches that face the middle, bird baths, statues, sundials, urns, pillars and planters, in turn.
-- **In smaller courts**, one small piece for each five cells.
+- **A garden** in any court with four or more cells of grass: paths from the middle out to the paving on up to four sides, a low hedge just inside the edge of the grass with a gap for each path, tubs at some of its corners, and in the beds benches that face the middle, bird baths, statues, sundials, urns, pillars and planters: at each place the next kind in turn that there is room for, and no more than two of a kind.
+- **In smaller courts**, one small piece for each five cells, sometimes a bench that faces the middle.
 - **Before each gate**, up to three pairs to either side of the paving: statues, pillars (some fallen), urns or planters. In about half of castles on each side, the last pillars of an older building stand in a row before the wall.
 
 A court ringed by a cloister is a court like any other here: the walk is its rim, and its garth is laid out as above.

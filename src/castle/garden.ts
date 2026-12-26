@@ -1,6 +1,6 @@
 // What stands in the castle's courts and before its gates, as plain data: which piece, how large and where. Nothing stands
 // on a route, near a door, or against a wall, and a player can still get from every door of a court to every other.
-import { fitBench, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
+import { BENCH, fitBench, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
 import type { Gate, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
@@ -194,18 +194,24 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
       return undefined;
     };
 
+    /** A bench that faces the middle, as long as there is room for. */
+    const standBench = (at: Point, heart: Point | undefined, apart: number) => {
+      const facing = heart ? Math.atan2(heart[1] - at[1], heart[0] - at[0]) : facingFor(at);
+      return [0.85, BENCH.least].some((long) => stand(fitBench(long), at, facing, apart));
+    };
+
     if (inner.length >= GARDEN_CELLS) layGarden();
     else {
       const byRoom = [...places].filter((at) => fromWalls(at) > 0.8).sort((a, b) => fromWalls(b) - fromWalls(a) || Math.hypot(...minus(a, centroid)) - Math.hypot(...minus(b, centroid)));
-      standCentre(byRoom.slice(0, 6));
+      const heart = standCentre(byRoom.slice(0, 6));
       // A few smaller things about the rest of it.
       const most = Math.floor(cells.length / 5);
       let stood = 0;
-      const small = ['Bird bath', 'Urn', 'Planter', 'Sundial', 'Pillar'] as const;
+      const small = ['Stone bench', 'Bird bath', 'Urn', 'Planter', 'Sundial', 'Pillar'] as const;
       for (const at of [...places].sort((a, b) => chance(`place ${room.id} ${a}`) - chance(`place ${room.id} ${b}`))) {
         if (stood >= most) break;
         const kind = pick(`small ${room.id} ${stood}`, small);
-        if (stand(smallPiece(kind, `${room.id} ${stood}`), at, facingFor(at), 1.1)) stood++;
+        if (kind === 'Stone bench' ? standBench(at, heart, 0.7) : stand(smallPiece(kind, `${room.id} ${stood}`), at, facingFor(at), 1.1)) stood++;
       }
     }
     pieces.push(...court);
@@ -271,13 +277,21 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
 
       const kinds = ['Stone bench', 'Bird bath', 'Statue', 'Sundial', 'Urn', 'Pillar', 'Planter'] as const;
       const turn = Math.floor(chance(`beds ${room.id}`) * kinds.length);
+      const used = new Map<string, number>();
       let k = 0;
       for (const { id, centre } of nearest(open.map((cell) => cell.centre), heart ?? centroid).map((at) => storeys.cells.get(storeys.cellAt(...at)!)!)) {
         if (onPath.has(id) || chance(`bed ${id}`) < 0.3) continue;
-        const kind = kinds[(turn + k) % kinds.length];
         const facing = heart ? Math.atan2(heart[1] - centre[1], heart[0] - centre[0]) : facingFor(centre);
-        const model = kind === 'Stone bench' ? fitBench(0.85) : kind === 'Statue' ? statueOf(`bed ${room.id}`, k, 0.62) : smallPiece(kind, id);
-        if (stand(model, centre, facing, 0.3)) k++;
+        // The next kind in turn that there is room for, and no more than two of a kind.
+        const next = kinds.findIndex((_, i) => {
+          const kind = kinds[(turn + k + i) % kinds.length];
+          const many = used.get(kind) ?? 0;
+          if (many >= 2 || !(kind === 'Stone bench' ? standBench(centre, heart, 0.3)
+            : stand(kind === 'Statue' ? statueOf(`bed ${room.id}`, k + i, 0.62) : smallPiece(kind, id), centre, facing, 0.3))) return false;
+          used.set(kind, many + 1);
+          return true;
+        });
+        if (next >= 0) k += next + 1;
       }
     }
   }

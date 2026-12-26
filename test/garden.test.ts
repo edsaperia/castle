@@ -93,6 +93,11 @@ describe('the pieces', () => {
 });
 
 describe('the castle’s courts and forecourts', () => {
+  it('have benches in the usual castle too, where the courts are small', () => {
+    // The first and last are made from the front page's own recipe.
+    expect([castles[0], castles[4]].flatMap(({ garden }) => garden.pieces.map(({ model }) => model.kind))).toContain('Stone bench');
+  });
+
   it('have pieces of every sort between them, and most have one in the middle', () => {
     const kinds = new Set(castles.flatMap(({ garden }) => garden.pieces.map(({ model }) => model.kind)));
     for (const kind of ['Statue', 'Pillar', 'Tiered fountain', 'Basin fountain', 'Bird bath', 'Sundial', 'Stone bench', 'Urn', 'Planter', 'Hedge', 'Garden path'] as const) expect(kinds).toContain(kind);
