@@ -14,6 +14,9 @@ export const COLUMN = 0.125;
 export const VAULT_TOP = 1.9;
 export const TIMBER_CEILING = 1.86;
 export const PARAPET = 0.5;
+/** The moulded ledge along the top of an outside wall, and the one inside at the foot of a hall's upper storey. */
+export const LEDGE = { proud: 0.05, deep: 0.15 } as const;
+export const INNER_LEDGE = { proud: 0.06, deep: 0.1 } as const;
 /** How far outside walls go into the ground, which is not quite level. */
 export const FOOTING = 0.6;
 
