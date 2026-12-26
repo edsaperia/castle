@@ -1,8 +1,8 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `castle.html`. A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
 
-Every visit makes another castle from the same recipe. The recipe and the seed can be set in the address: `castle.html?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. The recipe and the seed can be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 

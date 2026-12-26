@@ -2,7 +2,7 @@ import type { RecipeRequest, SiteKind, Symmetry } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { DEMO_RECIPE } from './createCastle';
 
-/** What the page's address asks for: `castle.html?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&site=crag&season=winter&weather=snow&time=dusk`. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&site=crag&season=winter&weather=snow&time=dusk`. */
 export interface Address {
   recipe: RecipeRequest;
   /** Left out, each visit to the page makes another castle. */
