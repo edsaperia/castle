@@ -5,10 +5,10 @@ import type { Terrain } from '../terrain/terrain';
 import { chooseViewpoint } from '../terrain/viewpoint';
 import { groundColours } from './terrainColours';
 
-const HORIZON = new THREE.Color(0xd5dfe6);
+export const HORIZON = new THREE.Color(0xd5dfe6);
 const ZENITH = new THREE.Color(0x6f9fcb);
 const SUN = new THREE.Vector3(-0.62, 0.55, 0.42).normalize();
-const EARTH = 0x7a6a55;
+export const EARTH = 0x7a6a55;
 const STONE = 0xb3aea4;
 /** The first view: this far from the castle site, and this far above it. */
 const VIEW_DISTANCE = 135;
@@ -68,14 +68,14 @@ function sheet(field: Heightfield, heights: ArrayLike<number>, index: ArrayLike<
     .setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1));
 }
 
-function groundGeometry(terrain: Terrain): THREE.BufferGeometry {
+export function groundGeometry(terrain: Terrain): THREE.BufferGeometry {
   const { field } = terrain;
   return sheet(field, field.heights, squares(field.size, field.heights, () => true))
     .setAttribute('color', new THREE.BufferAttribute(groundColours(terrain), 3));
 }
 
 /** The cut sides of the map, down to a flat bottom, so that it reads as a block of land from outside. */
-function sidesGeometry(field: Heightfield): THREE.BufferGeometry {
+export function sidesGeometry(field: Heightfield): THREE.BufferGeometry {
   const { size, heights } = field;
   const bottom = heights.reduce((a, b) => Math.min(a, b)) - 12;
   const rim: [number, number][] = [];
@@ -96,7 +96,7 @@ function sidesGeometry(field: Heightfield): THREE.BufferGeometry {
 }
 
 /** One sheet of water over every square that has any: lakes flat, rivers following their beds. Deep water is less clear. */
-function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.BufferGeometry {
+export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.BufferGeometry {
   const { size, heights } = field;
   const surface = new Float32Array(heights.length);
   const colours = new Float32Array(heights.length * 4);
@@ -142,7 +142,7 @@ function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.Buf
 }
 
 /** A cone on a stick, 1 high, with its foot at the origin. */
-function treeGeometry(): THREE.BufferGeometry {
+export function treeGeometry(): THREE.BufferGeometry {
   const cone = new THREE.ConeGeometry(0.3, 0.86, 6, 1, true).translate(0, 0.57, 0).toNonIndexed();
   const stick = new THREE.CylinderGeometry(0.04, 0.05, 0.3, 4, 1, true).translate(0, 0.05, 0).toNonIndexed();
   const count = cone.attributes.position.count + stick.attributes.position.count;
@@ -186,7 +186,7 @@ function siteMarker({ field, site }: Terrain): THREE.Group {
 }
 
 /** Colours by point, with finer noise worked out for each pixel: grain in the colour, and roughness on steep ground. */
-function createGroundMaterial(): THREE.Material {
+export function createGroundMaterial(): THREE.Material {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -229,7 +229,7 @@ function createGroundMaterial(): THREE.Material {
 }
 
 /** A dome of sky, pale at the horizon. Below the horizon it stays pale, so the land's far edge fades into it. */
-function createSky(): THREE.Mesh {
+export function createSky(): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
