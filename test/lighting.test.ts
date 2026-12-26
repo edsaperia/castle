@@ -1,7 +1,14 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { chordPicture } from '../src/lighting/chordPicture';
 import { openingPicture } from '../src/lighting/openingPicture';
-import { poolsOf, roomSides, shaftLength } from '../src/lighting/pools';
-import { glassGlow, placeInShaft, pointInShaft, shaftThrough, type DirectLight, type Shaft, type WindowPane } from '../src/lighting/shaft';
+import { poolsOf, roomSides, shaftLength, sideOf } from '../src/lighting/pools';
+import { createSharpness } from '../src/lighting/sharpness';
+import { darkenRoundPictures } from '../src/lighting/pictureLight';
+import { eyesUsedTo, glassGlow, placeInShaft, pointInShaft, shaftThrough, type DirectLight, type Shaft, type WindowPane } from '../src/lighting/shaft';
+import { shaftMatrix, windowOfProp } from '../src/lighting/windowLights';
+import { createMaterialLibrary } from '../src/materials/library';
+import { pointedWindow, roseWindow, traceriedWindow } from '../src/props/windows';
 import type { Season, Weather } from '../src/sky/settings';
 import { createSky } from '../src/sky/sky';
 
@@ -137,6 +144,13 @@ describe('a light pool', () => {
     expectExtent(onWall.corners.map(({ up }) => up), [0.6, 1]);
   });
 
+  it('faces into the room, its corners going anticlockwise like those of the side it lies on', () => {
+    for (const { side, corners } of poolsOf(south, lit(south, sun), shortRoom)) {
+      const pool = sideOf(corners.map(({ point }) => point));
+      for (const axis of ['x', 'y', 'z'] as const) expect(pool.facing[axis]).toBeCloseTo(side.facing[axis]);
+    }
+  });
+
   it('is long at dusk, reaching up the wall across the room', () => {
     const west: WindowPane = { ...south, foot: { x: -2, y: 5, z: 2 }, inward: { x: 1, y: 0 } };
     const highest = (hour: number) => Math.max(...poolsOf(west, lit(west, direct(hour, 'summer')), longRoom)
@@ -179,5 +193,121 @@ describe('the picture of a plain opening', () => {
     expect(at(0, 7)).toEqual([0, 0, 0, 255]);
     expect(at(7, 7)).toEqual([0, 0, 0, 255]);
     expect(at(1, 0)).toEqual([0x20, 0x40, 0x60, 255]);
+  });
+});
+
+describe('the average colour along lines across a picture', () => {
+  /** The left half black and the right half white. */
+  const halves = { width: 4, height: 4, data: Array.from({ length: 64 }, (_, i) => (i % 4 === 3 || i % 16 >= 8 ? 255 : 0)) };
+  const chords = chordPicture(halves);
+  /** `angle` in 64ths of half a turn; `offset` from 0 to 127, 64 being just past the middle. */
+  const at = (angle: number, offset: number) => [...chords.data.slice((angle * 128 + offset) * 4, (angle * 128 + offset) * 4 + 3)];
+
+  it('mixes the light of both halves along a level line', () => {
+    // Half the light of white is 188 as a colour, not 128.
+    expect(at(0, 64)).toEqual([188, 188, 188]);
+    expect(at(0, 30)).toEqual([188, 188, 188]);
+  });
+
+  it('is one half\'s own colour along an upright line', () => {
+    // An upright line goes up, so its left side is a quarter turn anticlockwise.
+    expect(at(32, 80)).toEqual([0, 0, 0]);
+    expect(at(32, 48)).toEqual([255, 255, 255]);
+  });
+
+  it('is black where a line misses the picture', () => {
+    expect(at(0, 2)).toEqual([0, 0, 0]);
+    expect(at(0, 125)).toEqual([0, 0, 0]);
+  });
+
+  it('ends where it began, the other way round', () => {
+    for (const offset of [20, 50, 64, 100]) expect(at(64, offset)).toEqual(at(0, 127 - offset));
+    // Steeply, a line on the right is mostly white and its twin on the left mostly black.
+    expect(at(24, 48)[0]).toBeGreaterThan(at(24, 79)[0]);
+  });
+});
+
+describe('the drawing', () => {
+  it('stretches each shaft along the same light as the plain numbers do', () => {
+    const shaft = lit(south, direct(10, 'summer'));
+    const matrix = shaftMatrix(south, shaft);
+    for (const [across, up, along] of [[0, 0, 0], [1, 0, 0], [0.3, 1, 2], [0.5, 0.5, 5]]) {
+      const drawn = new THREE.Vector3(across, up, along).applyMatrix4(matrix);
+      const point = pointInShaft(south, shaft, { across, up, along });
+      // Three's y is up, and its -z is north.
+      expect(drawn.x).toBeCloseTo(point.x);
+      expect(drawn.y).toBeCloseTo(point.z);
+      expect(drawn.z).toBeCloseTo(-point.y);
+    }
+  });
+
+  it('finds the glass of each of the three windows, wherever it is put', () => {
+    const library = createMaterialLibrary(3);
+    for (const window of [
+      pointedWindow(library, { width: 1, height: 2 }), traceriedWindow(library, { width: 1, height: 2 }), roseWindow(library, { diameter: 1 }),
+    ]) {
+      // In an east wall, 3 east and 4 north: it looks west.
+      window.position.set(3, 1.5, -4);
+      window.rotation.y = -Math.PI / 2;
+      const { pane, picture, glass } = windowOfProp(window, 0.1);
+      expect(pane.inward.x).toBeCloseTo(-1);
+      expect(pane.inward.y).toBeCloseTo(0);
+      expect(pane.foot.y).toBeCloseTo(4);
+      // Within the stone surround.
+      expect(pane.foot.z).toBeGreaterThan(1.5);
+      expect(pane.foot.z).toBeLessThan(1.7);
+      expect(pane.width).toBeGreaterThan(0.75);
+      expect(pane.width).toBeLessThan(0.95);
+      expect(pane.reveal).toBe(0.1);
+      expect(glass!.emissiveMap).toBe(picture);
+    }
+    expect(() => windowOfProp(new THREE.Group(), 0)).toThrow('has no glass');
+  });
+
+  it('keeps a lamp with a picture dark outside its picture, in this version of Three.js', () => {
+    expect(darkenRoundPictures()).toBe(true);
+  });
+});
+
+describe('eyes', () => {
+  it('are used to a clear day, and find the light of a clear night brighter', () => {
+    expect(eyesUsedTo(createSky({ hour: 12, season: 'spring', weather: 'clear' }))).toBeCloseTo(1);
+    expect(eyesUsedTo(createSky({ hour: 0, season: 'spring', weather: 'clear' }))).toBeGreaterThan(2);
+  });
+
+  it('never make overcast light look as strong as clear light', () => {
+    const seen = (weather: Weather) => eyesUsedTo(createSky({ hour: 12, season: 'spring', weather })) * direct(12, 'spring', weather).strength;
+    for (const weather of ['overcast', 'mist', 'rain', 'storm', 'snow'] as const) expect(seen(weather)).toBeLessThan(seen('clear') / 2);
+  });
+});
+
+describe('the sharpness of the picture', () => {
+  /** Draws for some seconds at one picture every `gap` milliseconds, from a start time. */
+  const draw = (sharpness: ReturnType<typeof createSharpness>, from: number, seconds: number, gap: number) => {
+    for (let now = from; now < from + seconds * 1000; now += gap) sharpness.count(now);
+  };
+
+  it('stays as asked on a device that keeps up', () => {
+    const sharpness = createSharpness(2);
+    draw(sharpness, 0, 20, 16.7);
+    expect(sharpness.now()).toBe(2);
+  });
+
+  it('goes down on one that does not, but never below 1', () => {
+    for (const gap of [40, 400]) {
+      const sharpness = createSharpness(2);
+      draw(sharpness, 0, 5, gap);
+      expect(sharpness.now()).toBeLessThan(2);
+      draw(sharpness, 5000, 30, gap);
+      expect(sharpness.now()).toBe(1);
+    }
+  });
+
+  it('does not mind a slow start, or the page being hidden for a while', () => {
+    const sharpness = createSharpness(2);
+    draw(sharpness, 0, 1.4, 100);
+    draw(sharpness, 1400, 4, 16.7);
+    draw(sharpness, 60_000, 4, 16.7);
+    expect(sharpness.now()).toBe(2);
   });
 });

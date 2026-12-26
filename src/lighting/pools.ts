@@ -43,7 +43,8 @@ function cutOutline(outline: readonly Point[], depthOf: (point: Point) => number
 /** Where a shaft lands. The sides must be those of one convex room, so that none stands in another's light. */
 export function poolsOf(pane: WindowPane, shaft: Shaft, sides: readonly Side[]): Pool[] {
   const { left, right, bottom, top } = shaft.open;
-  const glass = [[left, bottom], [right, bottom], [right, top], [left, top]].map(([across, up]) => pointInShaft(pane, shaft, { across, up, along: 0 }));
+  // Clockwise as seen from the room, and so anticlockwise where the light lands, as the sides are.
+  const glass = [[left, bottom], [left, top], [right, top], [right, bottom]].map(([across, up]) => pointInShaft(pane, shaft, { across, up, along: 0 }));
   return sides.flatMap((side) => {
     const squareness = -dot(shaft.travel, side.facing);
     if (squareness <= 1e-6) return [];

@@ -27,6 +27,8 @@ darkenRoundPictures();
 
 /** How far off the lamp stands: so far that its light is as good as parallel, like the sun's. */
 const FAR_OFF = 400;
+/** The shadows start this far along the light, so that the glass, at 0, does not stand in its own light. */
+const PAST_GLASS = 0.01;
 
 /** A lamp that throws a window's picture into the room exactly along the sky's light, with shadows. */
 export function createPictureLight(picture: THREE.Texture): PictureLight {
@@ -34,7 +36,8 @@ export function createPictureLight(picture: THREE.Texture): PictureLight {
   lamp.map = picture;
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(512, 1024);
-  lamp.shadow.bias = -0.002;
+  lamp.shadow.bias = -0.003;
+  lamp.shadow.normalBias = 0.03;
   lamp.shadow.radius = 2;
   const { camera, matrix: toPicture } = lamp.shadow;
   // The shadow's view is the shaft itself: across and up the pane, and along the light. Three.js would aim a square cone.
@@ -61,10 +64,10 @@ export function createPictureLight(picture: THREE.Texture): PictureLight {
       lamp.angle = Math.atan(Math.hypot(pane.width, pane.height) / FAR_OFF);
       // The wall the light lands on is within the view, so what is beyond it stays dark.
       const depth = length * 1.1 + 0.2;
-      toPicture.makeScale(1, 1, 1 / depth).multiply(matrix.clone().invert());
+      toPicture.makeScale(1, 1, 1 / depth).setPosition(0, 0, -PAST_GLASS / depth).multiply(matrix.clone().invert());
       camera.matrixWorldInverse.copy(matrix).invert();
       camera.matrixWorld.copy(matrix);
-      projection.set(2, 0, 0, -1, 0, 2, 0, -1, 0, 0, 2 / depth, -1, 0, 0, 0, 1);
+      projection.set(2, 0, 0, -1, 0, 2, 0, -1, 0, 0, 2 / depth, -1 - (2 * PAST_GLASS) / depth, 0, 0, 0, 1);
       onlyView.multiplyMatrices(projection, camera.matrixWorldInverse);
     },
     dispose() { lamp.dispose(); },

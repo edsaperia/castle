@@ -82,3 +82,9 @@ export function glassGlow(pane: WindowPane, { ambient, direct }: Sky): { colour:
   const strength = ambient.strength * 0.35 + through;
   return { colour: through > ambient.strength * 0.35 ? direct.colour : ambient.sky, strength };
 }
+
+/** Light from the whole sky on a clear day, which eyes are used to by day. */
+const CLEAR_DAYLIGHT = 2.3;
+
+/** How much brighter everything from outside looks to eyes used to a darker sky: 1 on a clear day, more than 2 on a clear night. */
+export const eyesUsedTo = ({ ambient }: Pick<Sky, 'ambient'>): number => Math.max(1, CLEAR_DAYLIGHT / Math.max(ambient.strength, 0.5)) ** 0.9;

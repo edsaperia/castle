@@ -5,14 +5,18 @@ import { createFlicker } from '../props/candles';
 import { metres } from '../scale';
 import type { Sky } from '../sky/sky';
 import { buildHall, HALL } from './hall';
+import { eyesUsedTo } from './shaft';
+import { createSharpness } from './sharpness';
 import { createWindowLights } from './windowLights';
 
 export interface HallView {
   show(sky: Sky): void;
   /** What the last picture cost: things drawn, triangles, and the sharpness settled on, in pixels to one on the page. */
   cost(): { draws: number; triangles: number; shafts: number; pools: number; sharpness: number };
-  /** Shows or hides the shafts, dust and pools, to measure them. */
-  showWindowLights(shown: boolean): void;
+  /** The shafts, dust, pools and the great window's lamp, to hide and so measure. */
+  windowLights: THREE.Object3D;
+  /** Stands the camera somewhere and points it at something, in Three.js's x, y and z. */
+  look(from: THREE.Vector3Tuple, to: THREE.Vector3Tuple): void;
 }
 
 /** The camera stays this far from the walls. */
@@ -20,27 +24,8 @@ const ELBOW_ROOM = metres(0.5);
 /** The share of the light outside that finds its way in without a direction, off the reveals and through the glass. */
 const DAYLIGHT_INSIDE = 0.13;
 
-/** How sharp to draw: less when pictures take too long, never less than 1 pixel to one on the page. */
-function createSharpness(most: number, change: (sharpness: number) => void) {
-  let [sharpness, slow, counted, last] = [most, 0, 0, 0];
-  return {
-    now: () => sharpness,
-    count(milliseconds: number) {
-      const took = milliseconds - last;
-      last = milliseconds;
-      // A long gap is a page that was hidden, not a slow picture.
-      if (took > 250) return;
-      counted++;
-      if (took > 24) slow++;
-      if (counted < 45) return;
-      if (slow > 22 && sharpness > 1) {
-        sharpness = Math.max(1, sharpness - 0.25);
-        change(sharpness);
-      }
-      counted = slow = 0;
-    },
-  };
-}
+/** Sixty pictures a second at most, whatever the screen can do, to spare a phone's battery. */
+const FRAME = 1000 / 60;
 
 /** `coveredBelow` says how many pixels at the bottom of the canvas are under the controls. */
 export function createHallView(canvas: HTMLCanvasElement, library: MaterialLibrary, coveredBelow: () => number): HallView {
@@ -84,12 +69,15 @@ export function createHallView(canvas: HTMLCanvasElement, library: MaterialLibra
     camera.setViewOffset(width, clear, 0, 0, width, height);
     camera.userData.pixelsHigh = clear * sharpness.now();
   }
-  const sharpness = createSharpness(Math.min(window.devicePixelRatio, 2), () => resize());
+  const sharpness = createSharpness(Math.min(window.devicePixelRatio, 2));
   new ResizeObserver(resize).observe(canvas);
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let drawn = -Infinity;
   renderer.setAnimationLoop((now: number) => {
-    sharpness.count(now);
+    if (now - drawn < FRAME - 4) return;
+    drawn = now;
+    if (sharpness.count(now)) resize();
     const seconds = still.matches ? 0 : now / 1000;
     controls.update();
     keepInside();
@@ -105,10 +93,14 @@ export function createHallView(canvas: HTMLCanvasElement, library: MaterialLibra
       ambient.color.setHex(sky.ambient.sky);
       ambient.groundColor.setHex(sky.ambient.ground);
       // Shafts light the room a little too, off whatever they fall on.
-      ambient.intensity = sky.ambient.strength * DAYLIGHT_INSIDE + lights.count().shafts * sky.direct.strength * 0.02;
+      ambient.intensity = eyesUsedTo(sky) * (sky.ambient.strength * DAYLIGHT_INSIDE + lights.count().shafts * sky.direct.strength * 0.02);
       renderer.shadowMap.needsUpdate = true;
     },
     cost: () => ({ draws: renderer.info.render.calls, triangles: renderer.info.render.triangles, ...lights.count(), sharpness: sharpness.now() }),
-    showWindowLights(shown) { lights.object.visible = shown; },
+    windowLights: lights.object,
+    look(from, to) {
+      camera.position.set(...from);
+      controls.target.set(...to);
+    },
   };
 }

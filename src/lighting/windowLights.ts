@@ -3,16 +3,17 @@ import { hash01 } from '../materials/noise';
 import { skyward } from '../render/skyDome';
 import type { Colour } from '../sky/colour';
 import type { Sky } from '../sky/sky';
+import { CHORD_ANGLES, CHORD_OFFSETS, chordPicture, FURTHEST, type Pixels } from './chordPicture';
 import { openingPicture } from './openingPicture';
 import { createPictureLight, type PictureLight } from './pictureLight';
 import { poolsOf, shaftLength, type Pool, type Side } from './pools';
-import { glassGlow, rightOf, shaftThrough, type Point, type Shaft, type WindowPane } from './shaft';
+import { eyesUsedTo, glassGlow, rightOf, shaftThrough, type Point, type Shaft, type WindowPane } from './shaft';
 
 /** A window that lets light into a room. */
 export interface LightWindow {
   pane: WindowPane;
   /** What the light through it looks like, filling the pane; black wherever none comes through. */
-  picture: THREE.Texture;
+  picture: THREE.DataTexture;
   /** The room it lights: its floor and walls, as `roomSides` gives them. */
   sides: readonly Side[];
   /** The window's own glass, to shine as brightly as the sky behind it. */
@@ -45,7 +46,9 @@ export interface WindowLights {
 /** The shaft and its dust are clipped to as many of the room's sides as it lands on: a floor and a few walls. */
 const MOST_SIDES = 6;
 /** Light spreads by this much of the way it has come, as from a sun or moon a little larger than life. */
-const SPREAD = 0.022;
+const SPREAD = 0.012;
+/** The glass pictures are painted to look right shining; the light through them has to outshine a room's candles. */
+const LET_THROUGH = 1.5;
 /** Three's lights are in these units: a white wall square to a light of strength pi is as bright as it can be. */
 const PER_PI = 1 / Math.PI;
 
@@ -66,12 +69,14 @@ const SHAFT_VERTEX = `
   }`;
 
 /**
- * No steps along the ray: where the ray enters and leaves the shaft is worked out exactly, and one stretched texture
- * read gives the average colour of the glass between. The light is then as strong as the lit air is thick, so it fades
- * to nothing at the shaft's sides and runs smoothly into the floor and walls.
+ * No steps along the ray: where the ray enters and leaves the shaft is worked out exactly. The light is as strong as the
+ * lit air between is thick, so it fades to nothing at the shaft's sides and runs smoothly into the floor and walls.
+ * Its colour takes two texture reads. A ray that crosses the whole shaft takes the average along that line of the glass,
+ * worked out beforehand; one that crosses only a little of it takes the colour of the glass there.
  */
 const SHAFT_FRAGMENT = `
-  uniform sampler2D picture;
+  #include <common>
+  uniform sampler2D picture, chords;
   uniform vec3 light, travel;
   uniform vec4 open;
   uniform vec4 sides[${MOST_SIDES}];
@@ -101,10 +106,18 @@ const SHAFT_FRAGMENT = `
     vec3 through = ray * (leave - enter);
     float thickness = (leave - enter) * length(fromEye);
 
-    vec2 soft = (0.02 + ${SPREAD} * middle.z) / paneSize;
-    vec2 aside = normalize(vec2(-through.y, through.x) + 1e-6) * soft;
-    vec2 stretch = through.xy + sign(through.xy + 1e-6) * soft * 0.5;
-    vec3 glass = textureGrad(picture, middle.xy, stretch, aside).rgb;
+    // How much of the whole line across the glass the ray's light came through.
+    vec2 whole = (step(0.0, ray.xy) - eye.xy) / ray.xy, start = (step(ray.xy, vec2(0.0)) - eye.xy) / ray.xy;
+    float share = clamp((leave - enter) / max(min(whole.x, whole.y) - max(start.x, start.y), 1e-6), 0.0, 1.0);
+    float soft = 0.02 + ${SPREAD} * middle.z;
+    vec2 size = vec2(textureSize(picture, 0));
+    float blur = max(length(through.xy * size) * 0.5, soft / paneSize.x * size.x);
+    vec3 here = textureLod(picture, middle.xy, log2(blur)).rgb;
+    vec2 way = normalize(ray.y < 0.0 ? -ray.xy : ray.xy);
+    float offset = dot(middle.xy - 0.5, vec2(-way.y, way.x));
+    vec2 line = vec2(0.5 + offset / ${(2 * FURTHEST).toFixed(6)}, (acos(clamp(way.x, -1.0, 1.0)) / PI * ${CHORD_ANGLES}.0 + 0.5) / ${CHORD_ANGLES + 1}.0);
+    vec3 across = textureLod(chords, line, log2(max(soft * ${CHORD_OFFSETS / 2}.0, 1.0))).rgb;
+    vec3 glass = mix(here, across, smoothstep(0.1, 0.6, share));
 
     // Dust throws light on more than back, so a shaft is brightest looking towards its window.
     float ahead = 0.5 - 0.5 * dot(normalize(fromEye), travel);
@@ -138,8 +151,13 @@ const POOL_FRAGMENT = `
   varying vec3 place;
   varying vec2 stoneAt;
   void main() {
-    vec2 soft = (0.006 + ${SPREAD} * place.z) / paneSize;
-    vec3 glass = textureGrad(picture, place.xy, dFdx(place.xy) + vec2(soft.x, 0.0), dFdy(place.xy) + vec2(0.0, soft.y)).rgb;
+    vec2 soft = (0.004 + ${SPREAD * 0.75} * place.z) / paneSize;
+    // Four reads, a little apart, hide the squares of the small copies of the picture that a blurred read comes from.
+    vec2 right = dFdx(place.xy) * 0.5 + vec2(soft.x * 0.5, 0.0), up = dFdy(place.xy) * 0.5 + vec2(0.0, soft.y * 0.5);
+    vec3 glass = 0.25 * (textureGrad(picture, place.xy + 0.5 * right + 0.25 * up, right, up).rgb
+      + textureGrad(picture, place.xy - 0.5 * right - 0.25 * up, right, up).rgb
+      + textureGrad(picture, place.xy + 0.5 * up - 0.25 * right, right, up).rgb
+      + textureGrad(picture, place.xy - 0.5 * up + 0.25 * right, right, up).rgb);
     vec2 low = smoothstep(open.xz, open.xz + soft, place.xy);
     vec2 high = smoothstep(open.yw, open.yw - soft, place.xy);
     gl_FragColor = vec4(glass * light * texture2D(stone, stoneAt).rgb * low.x * low.y * high.x * high.y, 1.0);
@@ -166,11 +184,13 @@ const DUST_VERTEX = `
     vec4 seen = viewMatrix * modelMatrix * vec4(spot, 1.0);
     // Turning, a mote catches the light and loses it.
     float glint = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(seconds * (0.5 + mote.w) + mote.x * 90.0), 3.0);
-    float size = pixels * (0.0035 + 0.004 * mote.w) / max(-seen.z, 0.05);
+    float size = pixels * (0.002 + 0.0025 * mote.w) / max(-seen.z, 0.05);
     // One smaller than a pixel is drawn a pixel wide and fainter; one very near is left out.
-    colour = textureLod(picture, spot.xy, 3.0).rgb * light * glint * min(size * size, 1.0) * exp(-spot.z / fade)
+    vec3 glass = textureLod(picture, spot.xy, 4.0).rgb;
+    glass = mix(vec3(dot(glass, vec3(0.3, 0.6, 0.1))), glass, 0.5);
+    colour = glass * light * 0.6 * glint * min(size * size, 1.0) * exp(-spot.z / fade)
       * inside * smoothstep(0.15, 0.5, -seen.z);
-    gl_PointSize = clamp(size, 1.0, 8.0);
+    gl_PointSize = clamp(size, 1.0, 5.0);
     gl_Position = inside > 0.0 ? projectionMatrix * seen : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 
@@ -195,12 +215,14 @@ const WHITE = (() => {
   return texture;
 })();
 
-/** The same picture, read across long slanting lines, as a shaft needs. */
-function stretchable(picture: THREE.Texture): THREE.Texture {
-  const copy = picture.clone();
-  copy.anisotropy = 16;
-  copy.needsUpdate = true;
-  return copy;
+function colourTexture({ width, height, data }: { width: number; height: number; data: Uint8Array }): THREE.DataTexture {
+  const texture = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, width, height);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** Turns places in a shaft (0 to 1 across and up the pane, and grid units along) into places in the scene. */
@@ -246,12 +268,13 @@ function dustGeometry(count: number, seed: number): THREE.BufferGeometry {
   return geometry;
 }
 
-function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach = 12, motes = 160 }: WindowLightsOptions) {
+function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach = 12, motes = 260 }: WindowLightsOptions) {
   const { pane, glass } = window;
   const group = new THREE.Group();
-  const picture = stretchable(window.picture);
+  const chords = colourTexture(chordPicture(window.picture.image as Pixels));
   const shared = {
-    picture: uniform(picture),
+    picture: uniform(window.picture),
+    chords: uniform(chords),
     light: uniform(new THREE.Color()),
     travel: uniform(new THREE.Vector3()),
     open: uniform(new THREE.Vector4()),
@@ -259,7 +282,7 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
     sideCount: uniform(0),
     reach: uniform(1),
     /** How much of the light the dusty air throws aside in one grid unit. */
-    haze: uniform(0.16),
+    haze: uniform(0.13),
     /** How far a shaft goes before it is about a third as bright. */
     fade: uniform(9),
     paneSize: uniform(new THREE.Vector2(pane.width, pane.height)),
@@ -302,7 +325,7 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
       if (glass) {
         const glow = glassGlow(pane, sky);
         glass.emissive.setHex(glow.colour);
-        glass.emissiveIntensity = glow.strength;
+        glass.emissiveIntensity = glow.strength * eyesUsedTo(sky);
       }
       clearPools();
       shaft = shaftThrough(pane, sky.direct);
@@ -319,14 +342,15 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
       toShaft.copy(matrix).invert();
       const { left, right, bottom, top } = shaft.open;
       shared.open.value.set(left, right, bottom, top);
-      shared.light.value.setHex(shaft.colour).multiplyScalar(shaft.strength);
+      const strength = shaft.strength * eyesUsedTo(sky) * LET_THROUGH;
+      shared.light.value.setHex(shaft.colour).multiplyScalar(strength);
       shared.travel.value.copy(skyward(shaft.travel));
       shared.reach.value = length;
       shared.sideCount.value = Math.min(pools.length, MOST_SIDES);
       pools.slice(0, MOST_SIDES).forEach(({ side }, i) => shared.sides.value[i].copy(sidePlane(side, matrix)));
 
       if (lamp) {
-        lamp.show({ matrix, travel: skyward(shaft.travel), length, colour: shaft.colour, strength: shaft.strength, pane });
+        lamp.show({ matrix, travel: skyward(shaft.travel), length, colour: shaft.colour, strength, pane });
         return;
       }
       poolMeshes = pools.map((pool) => {
@@ -360,7 +384,7 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
     dispose() {
       clearPools();
       lamp?.dispose();
-      picture.dispose();
+      chords.dispose();
       shaftMesh.material.dispose();
       dust.geometry.dispose();
       dust.material.dispose();
@@ -390,13 +414,7 @@ export function createWindowLights(windows: readonly LightWindow[], options: Win
 /** The light picture of an opening with no glass picture of its own. */
 export function plainPicture(outline: readonly { x: number; y: number }[], colour: Colour): THREE.DataTexture {
   const { width, height, pixels } = openingPicture(outline, colour);
-  const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer as ArrayBuffer), width, height);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+  return colourTexture({ width, height, data: new Uint8Array(pixels) });
 }
 
 /** Reads the pane, its picture and its glass from a window made in `src/props/windows.ts`, once it has been put in its place. */
@@ -414,7 +432,7 @@ export function windowOfProp(prop: THREE.Object3D, reveal: number): Pick<LightWi
     found = {
       // Three's -z is the plan's north.
       pane: { foot: { x: foot.x, y: -foot.z, z: foot.y }, inward: { x: inward.x, y: -inward.z }, width: max.x - min.x, height: max.y - min.y, reveal },
-      picture: glass.emissiveMap,
+      picture: glass.emissiveMap as THREE.DataTexture,
       glass,
     };
   });
