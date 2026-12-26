@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
-import { FINE_WORK, suitOfArmour, wallArms, weaponRack } from '../props/arms';
+import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { banner, lectern, painting } from '../props/furnishings';
 import { railingPost, railings, stoneBay } from '../props/railings';
+import { FINE_WORK } from '../props/sheetWork';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';

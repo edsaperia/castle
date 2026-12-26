@@ -1,0 +1,22 @@
+// The furniture of the castle's chambers (docs/FURNITURE.md): one builder for every kind. Each stands on height 0 with its
+// back at z = 0, its front towards +z and its middle at x = 0, and is one draw.
+import type * as THREE from 'three';
+import { designsOf, fitFurniture, type FurnitureKind, type Space } from '../furnitureFitting';
+import type { MaterialLibrary } from '../materials/library';
+import { canopyBed, dayBed, fourPoster, singleBed, truckleBed } from './beds';
+import { chest, consoleTable, desk, dresser, vanity, wardrobe } from './cabinets';
+import { inMetres, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
+import { cardTable, chessTable, globeOnStand } from './pastimes';
+import { bath, foldingScreen, washstand } from './washing';
+
+const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
+  'Four-poster bed': fourPoster, 'Canopy bed': canopyBed, 'Single bed': singleBed, 'Truckle bed': truckleBed, 'Day bed': dayBed,
+  Chest: chest, Dresser: dresser, Wardrobe: wardrobe, Desk: desk, 'Console table': consoleTable, Vanity: vanity,
+  Washstand: washstand, Bath: bath, 'Folding screen': foldingScreen, 'Chess table': chessTable, 'Card table': cardTable, Globe: globeOnStand,
+};
+
+/** The largest of a kind that fits a space, or nothing if none does. */
+export function furniture(library: MaterialLibrary, kind: FurnitureKind, space: Space, { design = designsOf(kind)[0], timber = 'oak', isLamp = true }: FurnitureOptions = {}): THREE.Group | undefined {
+  const fit = fitFurniture(kind, design, space);
+  return fit && BUILDERS[kind]({ ...inMetres(fit), design, timber }).finish(kind, library, isLamp);
+}
