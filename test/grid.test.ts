@@ -4,7 +4,6 @@ import {
   type Cell, type Cut, type Family, type Point, type Region,
 } from '../src/grid/grid';
 import { patternCuts } from '../src/grid/patterns';
-import { createRng } from '../src/rng';
 
 // Every expected number here is worked out by hand from docs/GENERATOR.md, never by the code under test.
 const HALF_WIDTH = 1.2071067811865475; // (1 + √2) / 2
