@@ -126,14 +126,14 @@ export function undersideOf(maker: MeshMaker, facets: readonly Facet[], centre: 
 
 /**
  * The outer face over an underside, along one side of a cell that runs with the cell on its left: from the underside up
- * to `top`, standing `out` from the side, no lower than `low`. It goes on by `further` past its two ends, to meet the
- * next face round a corner.
+ * to `top`, standing `out` from the side, no lower than `low`. It goes on by `further` past its two ends, or
+ * ends short of them if that is below 0, to meet the next face round a corner.
  */
 export function faceOver(maker: MeshMaker, facets: readonly Facet[], from: Point, to: Point, low: number, top: number, out = HALF_WALL, further: readonly [number, number] = [0, 0]) {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const d: Point = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
   const at = (along: number, z: number, aside: number): Place => {
-    const s = aside === 0 ? along : along < 1e-6 ? -further[0] : along > length - 1e-6 ? length + further[1] : along;
+    const s = aside === 0 ? along : along < 1e-6 ? -further[0] : along > length - 1e-6 ? length + further[1] : Math.min(length + further[1], Math.max(-further[0], along));
     return [from[0] + d[0] * s + d[1] * aside, from[1] + d[1] * s - d[0] * aside, z];
   };
   for (const facet of facets) {

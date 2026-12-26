@@ -5,8 +5,9 @@ import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { createSky } from '../src/sky/sky';
 import { hourOf, WEATHERS } from '../src/sky/settings';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
-const CASTLES = [[DEMO_RECIPE, 12], [{ ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' } as const, 1]].map(([recipe, seed]) => dressCastle(firstPlan(recipe as typeof DEMO_RECIPE, seed as number)));
+const CASTLES = [[DEMO_RECIPE, 12], [{ ...USUAL_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' } as const, 1]].map(([recipe, seed]) => dressCastle(firstPlan(recipe as typeof DEMO_RECIPE, seed as number)));
 
 /** Every corner of the ashlar outside: where it is in plan, which way it faces, and its share of the sky's light. */
 const wallsOf = ({ outside }: (typeof CASTLES)[number]) => outside.flat().filter(({ material }) => material === 'Ashlar wall').flatMap(({ positions, normals, light }) =>

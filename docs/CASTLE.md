@@ -6,7 +6,7 @@ While a castle is made, the page draws its **blueprint**: the curtain wall, the 
 
 The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, and the seed. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -21,6 +21,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
+| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -58,12 +59,12 @@ It reads the floor plan only through what `FloorPlan` promises.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
 
-- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches, great doors standing open and a portcullis drawn up into its arch ([DOORS.md](DOORS.md)).
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
 
 ## Grand architecture
 
-Everything the floor plan's grand dials ask for is drawn. The demo's own recipe asks for none of it yet.
+Everything the floor plan's grand dials ask for is drawn. The demo's own recipe has two great arches, an open stairwell, two great towers and large rooms, no magic, and routes that go down a floor once.
 
 - **Great arches.** The block of rooms stands on vaults from pier to pier, with arches on all four sides that meet in creases. Each bay is at most 3 cells (10 m) long, and its piers stand where the plan says: on the ground, or on the roof of what is below. Half piers stand against the walls at its ends. The vaults spring at least 2.4 m over the ground, so one can walk under them.
 - **A vault is a height for every place in plan,** made of flat facets, and each cell takes its own share of it (`undersideOf`). So it fits any shape of cells, octagons and all, and neighbours always meet.
@@ -83,7 +84,7 @@ With the site `river` or `gorge` the plan has a channel through its middle ([FLO
 
 ## Furnishings
 
-Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md).
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), and its shields, weapons and armour ([ARMS.md](ARMS.md)).
 
 - **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
 - **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.

@@ -13,11 +13,11 @@ describe('the castle recipe', () => {
   it('fills in what is left out', () => {
     expect(readRecipe({})).toEqual({
       ok: true,
-      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', ...NOTHING_GRAND },
+      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
     });
     expect(readRecipe({ floors: 2, symmetry: 'mirror' })).toEqual({
       ok: true,
-      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', ...NOTHING_GRAND },
+      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
     });
   });
 
@@ -25,13 +25,19 @@ describe('the castle recipe', () => {
     const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror"}') as RecipeRequest;
     expect(readRecipe(saved)).toEqual({
       ok: true,
-      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', ...NOTHING_GRAND },
+      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
     });
   });
 
   it.each(['valley', 'crag', 'coast'] as const)('accepts a castle on the site kind %s', (siteKind) => {
     const reading = readRecipe({ siteKind });
     expect(reading.ok && reading.recipe.siteKind).toBe(siteKind);
+  });
+
+  it('has a plain gate unless it asks for more, so that recipes saved before there were entrances mean what they did', () => {
+    const reading = readRecipe({ floors: 5 });
+    expect(reading.ok && reading.recipe.entrance).toBe('plain');
+    for (const entrance of ['plain', 'gatehouse', 'porch', 'any'] as const) expect(refusals({ entrance })).toBe('accepted');
   });
 
   it('accepts the smallest and the largest castle', () => {
@@ -53,6 +59,7 @@ describe('the castle recipe', () => {
     [{ symmetryDegree: 'half' }, 'The degree of symmetry must be "outline", "routes", "core", "nearly" or "full". This recipe asks for "half".'],
     [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
     [{ siteKind: 'island' }, 'The site kind must be "valley", "crag", "coast", "river" or "gorge". This recipe asks for "island".'],
+    [{ entrance: 'tunnel' }, 'The entrance must be "plain", "gatehouse", "porch" or "any". This recipe asks for "tunnel".'],
     [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
   ])('refuses %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);

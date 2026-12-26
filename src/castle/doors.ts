@@ -3,6 +3,7 @@
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
+import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { vaultOver } from './ceilings';
@@ -132,6 +133,8 @@ const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: middle
 
 /** Half the width kept clear for walking, from the middle of a cell to each of its ways: the player's side, and some to spare. */
 const WALK = 0.2;
+/** So far straight in from a way, a body's width is clear too. */
+const STRAIGHT_IN = 0.82;
 /** No part of a vault hangs lower than this. */
 const LOWEST_VAULT = 0.85;
 /** What a shaft or pier takes up, its base and capital with it. */
@@ -297,7 +300,12 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
         const isWalled = stands[i].kind === 'wall' || stands[(i + sides.length - 1) % sides.length].kind === 'wall';
         return outline.some((p) => distance(p, from) < 1e-6) ? [{ at: from, clear: isWalled ? SHAFT : SHAFT - 0.06 }] : [];
       }),
-      walks: (waysAt.get(key) ?? []).map((edge) => strip(centre, middleOf(edge), WALK)),
+      walks: (waysAt.get(key) ?? []).flatMap((edge) => {
+        const [middle, d] = [middleOf(edge), direction(...edge)];
+        // Straight in as well, where the cell's middle is not straight before the way.
+        const side = (centre[0] - middle[0]) * -d[1] + (centre[1] - middle[1]) * d[0] > 0 ? 1 : -1;
+        return [strip(centre, middle, WALK), strip([middle[0] - d[1] * side * STRAIGHT_IN, middle[1] + d[0] * side * STRAIGHT_IN], middle, 0.125)];
+      }),
       quiet: quietSides.get(key) ?? [],
     };
     known.set(key, found);
@@ -341,7 +349,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   }
 
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, across?: { side: Side; way: ArchedWay }): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number] } = {}): boolean {
     const room = storeys.at(floor, id);
     const found = across ?? sideOf(floor, id, edge);
     if (!found) return false;
@@ -373,6 +381,14 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     });
     const first = chance(`hand ${name}`) < 0.5 ? 'left' : 'right';
     const choices = style.leaves === 2 ? [['left', 'right'] as const] : [[first] as const, [first === 'left' ? 'right' : 'left'] as const];
+    if (fixed) {
+      for (const hand of ['left', 'right'] as const) {
+        const { middle, front, leaf } = stand(hand, ...fixed);
+        add(partOf(style, way, hand), idOf(room), middle, floor, Math.atan2(front[1], front[0]), true);
+        taken.set(floor, [...(taken.get(floor) ?? []), leaf]);
+      }
+      return true;
+    }
     const hasQuiet = [id, ...cell.sides.map(({ beyond }) => beyond)].some((one) => quietSides.has(`${floor} ${one}`));
     for (const [isWide, lean, off] of (hasQuiet ? [true, false] : [true]).flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
       for (const hands of choices) {
@@ -398,10 +414,16 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   }
 
   for (const [i, { floor, cell, edge }] of plan.gates.entries()) {
-    raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
+    const { gatehouse, kind, out, ...frame } = entrancesOf(plan)[i];
+    // A palace has none.
+    if (kind !== 'porch') raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
     // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
     const { beyond } = sideOf(floor, cell, edge)!.side;
-    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`);
+    // In a passage they stand straight out along its walls, and another portcullis hangs in its front arch.
+    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? { fixed: [0, BACK_FACE - HALF_WALL - SURROUND.proud] } : {});
+    if (!gatehouse) continue;
+    const { passage, arch } = gatehouse;
+    add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
   }
 
   /** Which of a way's two cells its door opens into: a room rather than a corridor, and the grander of two rooms. */
@@ -449,7 +471,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     // They open to whichever side has room beside its walls' own doors.
     const beyond = storeys.cells.get(one.side.beyond!)!.sides.find((side) => side.beyond === one.cell)!;
     const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
-    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { side, way: COURT_WAY }))) crossed.push(one);
+    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { across: { side, way: COURT_WAY } }))) crossed.push(one);
   }
   return { models, pieces, blind, crossed };
 }
@@ -467,14 +489,16 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
     const leaf = doorFootprint(piece);
     if (leaf) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), { leaf, low: piece.at[2], high: piece.at[2] + piece.block!.height }]);
   }
-  const kept = pieces.filter(({ model, room, at: [x, y, z], facing }) => {
+  const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
     if (kind === 'Large rug' || kind === 'Runner') return true;
     const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
     const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
+    /** How far what is on a wall stands out from it. */
+    const deep = Math.max(DEEP.onWall, block?.to ?? 0);
     const own: Footprint = kind === 'Trestle table' ? { at: [x, y], run: [fx, fy], long: length / 2 + DEEP.beyondTable, wide: DEEP.besideTable / 2 }
       : isStanding ? { at: [x, y], run: [fx, fy], long: Math.max(width, length) / 2 + 0.05, wide: Math.max(width, length) / 2 + 0.05 }
-        : { at: [x + (fx * DEEP.onWall) / 2, y + (fy * DEEP.onWall) / 2], run: [-fy, fx], long: width / 2, wide: DEEP.onWall / 2 };
+        : { at: [x + (fx * deep) / 2, y + (fy * deep) / 2], run: [-fy, fx], long: width / 2, wide: deep / 2 };
     return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding ? 1 : length) > low && overlaps(leaf, own));
   });
   // Only the models still used, in the order they were.

@@ -16,14 +16,21 @@ import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
+import { groundFall, startOut } from './entrances';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import type { MeshData } from './meshData';
 import { forecourtCells } from './railings';
 import { Storeys, type Grille } from './storeys';
 
-/** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
-export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' };
+/**
+ * What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12), with the grand architecture on by
+ * default (Ed, 2026-12-26), without magic.
+ */
+export const DEMO_RECIPE: RecipeRequest = {
+  floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+};
 
 export interface Castle {
   plan: FloorPlan;
@@ -41,8 +48,6 @@ const LOW_BARRIER = 1.5;
 
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
-/** The player starts this far before the gate: 14 m. */
-const START_BEFORE_GATE = 7;
 
 /** The plan for a seed, or for the first one after it that has a plan. The options can differ from seed to seed. */
 export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
@@ -77,9 +82,10 @@ function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.Bu
 }
 
 /** In front of the gate, facing it. */
-export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Player {
-  const [x, y] = [0, 1].map((axis) => (p[axis] + q[axis]) / 2 - inward[axis] * START_BEFORE_GATE);
-  return placePlayer(x, 0.05, -y, Math.atan2(-inward[0], inward[1]));
+export function startBefore(plan: FloorPlan): Player {
+  const { gate: { edge: [p, q], inward } } = plan;
+  const [x, y] = [0, 1].map((axis) => (p[axis] + q[axis]) / 2 - inward[axis] * startOut(plan));
+  return placePlayer(x, 0.05 - groundFall(plan, x, y), -y, Math.atan2(-inward[0], inward[1]));
 }
 
 export interface Planned { plan: FloorPlan; terrain?: Terrain }

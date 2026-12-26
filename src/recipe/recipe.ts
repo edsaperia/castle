@@ -29,6 +29,16 @@ export type RoomSizes = 'usual' | 'large' | 'grand';
 /** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, on a headland over the sea, across a river or across a gorge. */
 export type SiteKind = 'valley' | 'crag' | 'coast' | 'river' | 'gorge';
 
+/**
+ * What stands before the castle's gates.
+ *
+ * - `plain`: a gate in the flat wall.
+ * - `gatehouse`: two round towers forward of the wall, with a deep arched passage between them.
+ * - `porch`: a tall carved porch at the head of a wide flight of steps, as before a palace.
+ * - `any`: whichever suits the castle, by its seed.
+ */
+export type EntranceChoice = 'plain' | 'gatehouse' | 'porch' | 'any';
+
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
   /** How many floors the castle has. Floor 1 is the ground floor. */
@@ -61,6 +71,8 @@ export interface CastleRecipe {
   magic: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
+  /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
+  entrance: EntranceChoice;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -85,6 +97,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   scales: 1,
   magic: 0,
   siteKind: 'valley',
+  entrance: 'plain',
 };
 
 type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic';
@@ -135,6 +148,7 @@ const CHOICES = {
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
+  entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'porch', 'any'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

@@ -1,5 +1,6 @@
 // How much of the sky's soft light gets to each corner of the castle's outside, worked out once when it is made: less at
 // the foot of a wall, in a corner between two, under a ledge or an arch, and in a narrow court.
+import { entrancesOf, fillsStorey } from './entrances';
 import { FLOOR } from './measures';
 import type { MeshData } from './meshData';
 import { isBuilt, type Storeys } from './storeys';
@@ -54,9 +55,14 @@ class Blocks {
     this.storeysHigh = storeys.highest + 1;
     this.highest = this.storeysHigh * FLOOR;
     this.filled = new Uint8Array(this.across * this.across * this.storeysHigh);
+    const gates = entrancesOf(storeys.plan).filter(({ kind }) => kind !== 'plain');
     for (let row = 0; row < this.across; row++) {
       for (let column = 0; column < this.across; column++) {
-        const cell = storeys.cellAt((column + 0.5) * FINE - this.half, (row + 0.5) * FINE - this.half);
+        const [x, y] = [(column + 0.5) * FINE - this.half, (row + 0.5) * FINE - this.half];
+        if (gates.some(({ at }) => Math.abs(x - at[0]) < 5 && Math.abs(y - at[1]) < 5)) {
+          for (let floor = 1; floor <= storeys.highest; floor++) if (fillsStorey(storeys.plan, x, y, floor)) this.filled[((floor - 1) * this.across + row) * this.across + column] = 1;
+        }
+        const cell = storeys.cellAt(x, y);
         if (!cell) continue;
         for (let floor = 1; floor <= storeys.highest; floor++) if (isBuilt(storeys.at(floor, cell))) this.filled[((floor - 1) * this.across + row) * this.across + column] = 1;
       }
