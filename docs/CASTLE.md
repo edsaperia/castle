@@ -108,7 +108,7 @@ These parts are not features, and stay in files of their own:
 - **Half a wall to each cell** (Ed's ruling A3). Each cell draws its own half, 0.12 thick, of every wall round it. Open air has cells too, and they draw the outer halves. So the same code makes the inside and the outside, and every wall is 0.24 (48 cm) thick.
 - **A pier at every corner where walls meet.** It covers the walls' ends, and carries the vault's ribs. Where a wall just runs straight on there is none, unless it carries a rib.
 - **One agreed arch for each shared edge.** Its size comes only from the edge's length and what kind of way it is (`wayThrough` in `measures.ts`), so both halves always match. Vaults that are open to each other meet along the same arch.
-- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower.
+- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower. The octagon's side is then split between two such cells. Over each half that is open to it, the octagon's arch and the cell's own rib cross, with stone between them, and a rib along the arch goes only as far as that. A wall that ends half way along the side goes right up into the octagon's vault.
 - **The top room is two floors high.** Nothing stands over it. Roofs beside it stay low, so it has windows all round.
 - **Towers:** an octagon that stands out from what is beside it rises a bare storey or two over the roofs, to a battlement and a spire. Tower and turret roofs flare at the foot, as in the Holyrood painting.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
@@ -174,7 +174,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The stone stands in its land:** under a covered sky a wall of the palest stone is held to 72% of the brightness of the sky behind it, or white stone would glow. Under a clear sky nothing is held back.
 - **From outside**, the glass is dark by day, and by night the candles show through it.
 
-**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md). A castle has three of its designs, one to a room. All its pictures are on one sheet, so all its windows are one material.
+**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md, *Stained glass*). A castle has three of its designs, one of each tier: its richest in the great hall, the top room and the destination rooms, its middle one in chambers, tower rooms and the gate hall, and its plainest in passages and stairs (`GLASS_TIER` in `glassTiles.ts`). All its pictures are on one sheet, so all its windows are one material.
 
 ## Speed
 
