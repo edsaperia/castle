@@ -27,6 +27,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)).
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
+  - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts`; what stands in the plots, `plotPieces.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.

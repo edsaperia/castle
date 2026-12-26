@@ -71,7 +71,7 @@ export function drawnColour(material: THREE.MeshLambertMaterial | THREE.MeshStan
     if (value instanceof THREE.Texture) {
       const { width } = value.image as { width: number };
       values.set(name, pictureOf(value, Math.max(0, Math.round(Math.log2(pixel * width)))));
-    } else if (value instanceof THREE.Vector3) values.set(name, value.toArray());
+    } else if (value instanceof THREE.Vector3 || value instanceof THREE.Color) values.set(name, value.toArray());
     else if (typeof value === 'number') values.set(name, value);
   }
   // Three.js fills this in only when it draws.

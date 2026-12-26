@@ -69,12 +69,12 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
   return places;
 }
 
-/** From the foot of the road, up it and in through all that stands before the front gate. */
+/** From where the player starts on the road, up it and in through all that stands before the front gate. */
 export function wayUp(plan: FloorPlan, approach: Approach | null): Waypoint[] {
   if (!approach) return [];
   const [entrance] = entrancesOf(plan);
   return [
-    ...approach.path.map(({ at }, i): Waypoint => ({ at, height: NaN, name: `place ${i} of the road` })).reverse(),
+    ...approach.path.slice(0, approach.start + 1).map(({ at }, i): Waypoint => ({ at, height: NaN, name: `place ${i} of the road` })).reverse(),
     ...wayOut(plan).places.slice(1).reverse().map(([u, v]): Waypoint => ({ at: outOfFrame(entrance, u, v), height: NaN, name: `${v.toFixed(1)} before the gate` })),
   ];
 }
