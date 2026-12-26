@@ -1,7 +1,7 @@
 // A level made of triangles, held in a bounding volume hierarchy so that a castle of many rooms costs no more to walk
 // than a small one.
 import * as THREE from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { MeshBVH, type SerializedBVH } from 'three-mesh-bvh';
 import type { Level } from './level';
 
 /** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept. */
@@ -26,9 +26,23 @@ function mergePositions(geometries: readonly THREE.BufferGeometry[]): THREE.Buff
     .setIndex(new THREE.BufferAttribute(index, 1));
 }
 
+/** A level as plain arrays: its triangles and the hierarchy over them, which take a while to work out. */
+export interface PackedLevel { positions: Float32Array; tree: SerializedBVH }
+
+/** Works out a level's hierarchy, for `openMeshLevel` to use, perhaps on another thread. */
+export function packMeshLevel(geometries: readonly THREE.BufferGeometry[]): PackedLevel {
+  const merged = mergePositions(geometries);
+  return { positions: merged.getAttribute('position').array as Float32Array, tree: MeshBVH.serialize(new MeshBVH(merged), { cloneBuffers: false }) };
+}
+
+export function openMeshLevel({ positions, tree }: PackedLevel): Level {
+  return levelOf(MeshBVH.deserialize(tree, new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3))));
+}
+
 /** The geometries are read once and can be thrown away afterwards. */
-export function createMeshLevel(geometries: readonly THREE.BufferGeometry[]): Level {
-  const tree = new MeshBVH(mergePositions(geometries));
+export const createMeshLevel = (geometries: readonly THREE.BufferGeometry[]): Level => levelOf(new MeshBVH(mergePositions(geometries)));
+
+function levelOf(tree: MeshBVH): Level {
   const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
 
   // Working space for `nearest`: the box searched, and the part of a triangle between two heights, as x, z pairs.

@@ -59,7 +59,7 @@ export class Storeys {
   private readonly cuts: CutMap;
 
   /** `raised` gives a room more floors of height than the plan does, and `towers` adds solid storeys, as [floor, cell]. */
-  constructor(readonly plan: FloorPlan, raised: ReadonlyMap<string, number> = new Map(), towers: readonly (readonly [number, string])[] = []) {
+  constructor(readonly plan: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = []) {
     this.cuts = plan.floors[0].cuts;
     const cells = completeCells(this.cuts);
     // Cells are looked up by their corner numbers, for only those near a cell can be beside it.

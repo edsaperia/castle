@@ -4,7 +4,7 @@ import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
-import { createMeshLevel } from '../player/meshLevel';
+import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
 import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
@@ -14,7 +14,9 @@ import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import { layGround, turnFor, type CastleGround } from './ground';
+import { makeLand, type Land } from './land';
 import type { MeshData } from './meshData';
+import { Storeys } from './storeys';
 
 /** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
 export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' };
@@ -23,6 +25,7 @@ export interface Castle {
   plan: FloorPlan;
   dressed: DressedCastle;
   ground: CastleGround;
+  packed: PackedLevel;
   level: Level;
   start: Player;
 }
@@ -78,5 +81,44 @@ export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const dressed = dressCastle(plan);
   const ground = layGround(land ?? landOf(plan.seed), plan, dressed.storeys);
   const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  return { plan, dressed, ground, level: createMeshLevel([...outdoors, ...castleSolids(dressed)]), start: startBefore(plan) };
+  const packed = packMeshLevel([...outdoors, ...castleSolids(dressed)]);
+  return { plan, dressed, ground, packed, level: openMeshLevel(packed), start: startBefore(plan) };
+}
+
+/** A castle as plain data, which one thread can hand to another. `openCastle` opens it. */
+export interface PackedCastle {
+  plan: FloorPlan;
+  dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
+  /** What its storeys were made with, besides the plan. They are quick to make again. */
+  storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[] };
+  land: Land;
+  turn: number;
+  toPlan: number[];
+  level: PackedLevel;
+  start: Player;
+}
+
+/** What the page needs of a castle, to draw it and to walk in it. */
+export interface OpenCastle {
+  plan: FloorPlan;
+  dressed: DressedCastle;
+  land: Land;
+  turn: number;
+  toPlan: THREE.Matrix4;
+  level: Level;
+  start: Player;
+}
+
+export function packCastle({ plan, dressed: { plan: _, storeys, ...dressed }, ground, packed, start }: Castle): PackedCastle {
+  return {
+    plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers }, land: makeLand(ground.terrain),
+    turn: ground.turn, toPlan: ground.toPlan.toArray(), level: packed, start,
+  };
+}
+
+export function openCastle({ plan, dressed, storeys: { raised, towers }, land, turn, toPlan, level, start }: PackedCastle): OpenCastle {
+  return {
+    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, land,
+    turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: openMeshLevel(level), start,
+  };
 }

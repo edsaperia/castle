@@ -30,6 +30,22 @@ export function readAddress(search: string): Address {
   return { recipe, sky, ...(Number.isInteger(seed) && { seed }) };
 }
 
+const PROPERTIES = [
+  ['floors', 'floors'], ['paths', 'pathsToTopRoom'], ['rooms', 'otherDestinationRooms'],
+  ['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['site', 'siteKind'],
+] as const;
+
+/** The address of a castle: what the page's own address said, with this recipe and seed. */
+export function writeAddress(search: string, recipe: RecipeRequest, seed: number): string {
+  const address = new URLSearchParams(search);
+  for (const [name, property] of PROPERTIES) {
+    if (recipe[property] === undefined || recipe[property] === DEMO_RECIPE[property]) address.delete(name);
+    else address.set(name, String(recipe[property]));
+  }
+  address.set('seed', String(seed));
+  return String(address);
+}
+
 /** The sky over a castle: one of the six times of day, a season and a weather, rolled from its seed, unless the address says otherwise. */
 export function skyOver(castleSeed: number, { time, ...asked }: Address['sky']): SkySettings {
   const settings = pickSkySettings(castleSeed, asked);

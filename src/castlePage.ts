@@ -1,6 +1,10 @@
-import { createCastleView } from './castle/castleView';
-import { createCastle, type Castle } from './castle/createCastle';
-import { readAddress, skyOver } from './castle/address';
+import { readAddress, skyOver, writeAddress } from './castle/address';
+import { createCastleMaterials } from './castle/castleMaterials';
+import { createCastleView, type CastleView } from './castle/castleView';
+import { openCastle, type OpenCastle } from './castle/createCastle';
+import { LIBRARY_SEED } from './castle/tasks';
+import { createWorkshop } from './castle/workshop';
+import { createMaterialLibrary } from './materials/library';
 import { createControls } from './player/controls';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
@@ -11,37 +15,53 @@ const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
-const view = createCastleView(canvas);
 const controls = createControls(canvas, element('#move-stick'), element('#look-stick'));
 const asked = readAddress(location.search);
+const workshop = createWorkshop();
 
-let castle: Castle | undefined;
+const anySeed = () => Math.floor(Math.random() * 1_000_000);
+
+let view: CastleView | undefined;
+let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
+let recipe = asked.recipe;
+/** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
+let latest = 0;
 /** For the browser checks: somewhere else to draw from. */
 let eye: View | undefined;
 
-function build(seed: number) {
-  walk = undefined;
+const materials = workshop.make('materials', null)
+  .then((pictures) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures)));
+
+/** Makes a castle on the other threads. Until it is ready, the player walks on in the last one. */
+async function build(seed: number) {
+  const own = ++latest;
+  const began = performance.now();
   making.textContent = 'Building the castle…';
   document.body.classList.add('making');
-  // Two frames, so that the notice is on the screen before the work holds the page up.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const began = performance.now();
-    try {
-      castle = createCastle(asked.recipe, seed);
-    } catch (error) {
-      making.textContent = `This castle cannot be made. ${(error as Error).message}`;
-      return;
-    }
-    view.show(castle, createSky(skyOver(castle.plan.seed, asked.sky)));
+  // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
+  void workshop.make('glass', { seed, tiles: [] });
+  try {
+    const packed = await workshop.make('castle', { recipe, seed });
+    if (own !== latest) return;
+    const glass = await workshop.make('glass', { seed: packed.plan.seed, tiles: packed.dressed.glass });
+    const ready = await materials;
+    if (own !== latest) return;
+    const next = openCastle(packed);
+    view ??= createCastleView(canvas, ready);
+    await view.show(next, glass, createSky(skyOver(next.plan.seed, asked.sky)), () => own === latest);
+    if (own !== latest) return;
+    castle = next;
     walk = createWalk(castle.level, castle.start);
-    canvas.dataset.made = String(Math.round(performance.now() - began));
-    const address = new URLSearchParams(location.search);
-    address.set('seed', String(castle.plan.seed));
-    link.href = `?${address}`;
-    link.textContent = `Seed ${castle.plan.seed}`;
-    document.body.classList.remove('making');
-  }));
+  } catch (error) {
+    if (own !== latest) return;
+    making.textContent = `This castle cannot be made. ${(error as Error).message}`;
+    return;
+  }
+  canvas.dataset.made = String(Math.round(performance.now() - began));
+  link.href = `?${writeAddress(location.search, recipe, castle.plan.seed)}`;
+  link.textContent = `Seed ${castle.plan.seed}`;
+  document.body.classList.remove('making');
 }
 
 /** Buttons give the keyboard back to the walk, or the space bar and Enter would press them again. */
@@ -50,7 +70,7 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   act();
 });
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
-onPress(element('#new-castle'), () => build(Math.floor(Math.random() * 1_000_000)));
+onPress(element('#new-castle'), () => build(anySeed()));
 
 // iPhones have no full screen for a page, so there the button stays hidden.
 fullScreen.hidden = !document.fullscreenEnabled;
@@ -74,7 +94,7 @@ let before = performance.now();
 function frame(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
-  if (walk) {
+  if (walk && view) {
     const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
     walk.look(left, up);
     walk.advance(seconds, controls.wish());
@@ -87,7 +107,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-build(asked.seed ?? Math.floor(Math.random() * 1_000_000));
+build(asked.seed ?? anySeed());
 
 /** For the browser checks: looks from any place in the plan, x and y on the ground and z up. */
 Object.assign(window, {
