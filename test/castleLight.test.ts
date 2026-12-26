@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readAddress, skyOver } from '../src/castle/address';
 import { lampPixels } from '../src/castle/castleLight';
 import { DEMO_RECIPE, castleSolids, firstPlan } from '../src/castle/createCastle';
+import { chapelRooms } from '../src/castle/chapel';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { glassFor, onSheet, SHEET, tilePlace, TILE } from '../src/castle/glassTiles';
 import type { MeshData } from '../src/castle/meshData';
@@ -120,11 +121,13 @@ describe('the light worked out beforehand', () => {
 
 describe('stained glass', () => {
   it('needs no more pictures than its one sheet holds, and every window has one', () => {
-    each(({ glass, windows }) => {
+    each(({ glass, windows, plan, storeys }) => {
       expect(glass.length).toBeLessThanOrEqual(48);
       expect(windows.length).toBeGreaterThan(100);
       expect(windows.filter(({ tile }) => !glass[tile])).toEqual([]);
-      expect(new Set(glass.map(({ design }) => design)).size).toBe(3);
+      // One design of each tier, and the chapel's own where it has windows.
+      const chapel = chapelRooms(plan, storeys).candidates[0]?.id;
+      expect(new Set(glass.map(({ design }) => design)).size).toBe(windows.some(({ room }) => room === chapel) ? 4 : 3);
     });
   });
 

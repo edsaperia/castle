@@ -25,19 +25,27 @@ When this file describes the code differently from how it is, follow the code, s
   - Flags, pennants and banners: cloth that moves in the sky's wind, made in `src/materials/flags.ts` and `src/props/cloths.ts`, placed by `src/castle/cloths.ts` ([docs/FLAGS.md](docs/FLAGS.md)).
   - Garden pieces (statues, fountains, hedges and the rest, for courts): made in `src/props/garden.ts`, placed by `src/castle/garden.ts` ([docs/GARDENS.md](docs/GARDENS.md)).
   - Planted gardens (flower beds, knot gardens, roses, topiary and the hedge maze): made in `src/props/plants.ts` and `src/castle/maze.ts`, planted in the grounds by `src/castle/planting.ts` ([docs/PLANTING.md](docs/PLANTING.md)).
+  - Dentils (rows of small blocks under ledges): sized in `src/dentilFitting.ts`, painted in `src/materials/dentils.ts`, placed by `src/castle/dentils.ts`; string courses and mouldings over windows and doorways in `src/castle/mouldings.ts` ([docs/DENTILS.md](docs/DENTILS.md)).
   - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)).
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
+  - Weathering of the stone, and ivy, wisteria and roses on the walls: `src/castle/weathering.ts`, `rainStreaks.ts` and `wallPlants.ts`, with pictures from `src/materials/climbers.ts` ([docs/WEATHERING.md](docs/WEATHERING.md)).
   - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
+  - Paintings (eight subjects, three frames, three sizes; a set for each castle, with its house's portraits): chosen in `src/paintingFitting.ts`, painted in `src/materials/paintings/`, made in `src/props/furnishings.ts`, hung by `src/castle/furnish.ts` ([docs/PAINTINGS.md](docs/PAINTINGS.md)).
+  - Kitchens, stables and store rooms: chosen by `src/castle/workRooms.ts`; their pieces, and a library's, are more chamber furniture, made in `src/props/kitchen.ts`, `stables.ts`, `stores.ts` and `library.ts` ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
-  - `src/player/`: the first-person player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
+  - `src/player/`: the player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
+  - The fox and the third-person camera: `src/player/foxModel.ts`, `foxMotion.ts` and `followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
+  - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
+  - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
+  - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
   - `tools/hunt/`: the fault hunter, which makes many castles and looks for faults in them (`npm run hunt`, [docs/HUNTER.md](docs/HUNTER.md)).
-  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/` and `src/player/meshLevel.ts`.
+  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
@@ -88,6 +96,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **gallery**: an arcaded upper walkway open to a taller room or a court.
 - **buttress** / **flying buttress**: a pier against an outside wall / a half arch over a lower roof to a pier beyond it.
 - **broach spire**: a spire square at the foot and octagonal above.
+- **compound pillar**: a clustered pier, a core with a shaft under each rib and arch it carries, on a moulded plinth, the shafts with moulded bases and capitals under one abacus. Grand rooms have them; humbler rooms keep plain columns.
 - **pinnacle**: a small spired pier on a tower's corner.
 - **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
 - **high bridge**: a walkway on one arch between two towers.
@@ -100,3 +109,15 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **terrain**: the land the castle stands on, made from a seed; its ground is a **heightfield**.
 - **castle site**: the flat, dry disc near the map's middle where the castle goes; its **relief** is its highest ground less its lowest.
 - **lake level**: the height of a lake's surface, where it would spill over. **snow line** / **tree line**: where snow starts on level ground / above which no tree grows.
+- **feature**: one thing a castle has besides its walls, floors, roofs and land, such as its doors or its garden, in a file of its own under `src/castle/features/` with a line in the list of features.
+- **wide vault** / **half pier**: a vault spanning up to 3 cells from pier to pier, under a great arch or over a high hall / the pier against the wall at each end of a great arch.
+- **balustrade**: a low rail on small stone posts, along a flight or a landing.
+- **bay**: a cell or two of a corridor or room that opens to it with no wall between, and leads nowhere else.
+- **midstream piers**: the row of piers in the middle of a river or gorge that the castle's vaults over it stand on.
+- **railings** / **forecourt**: tall iron bars with spear points, in bays between stone posts / the railed ground before a gate.
+- **entrance**: what stands before a gate: a **gatehouse** (two round towers forward of the wall, with a vaulted passage), a **porch** (a carved arch under a gable at the head of a flight of steps) or a plain gate. **machicolation**: battlements that stand out on corbels, with holes between them.
+- **moat** / **ditch**: water, or on rock a dry cut, round the castle or across its front. **drawbridge**: the timber deck let down on chains from the gatehouse. **barbican**: the walled court beyond the bridge, with its gate in its side. **approach**: the road from where the player starts up to the front gate.
+- **grounds** / **plot**: the lawns and garden plots round a castle / one square of them with a path round it: a lawn, beds, a knot garden or a maze.
+- **garden piece**: something that stands in a court or the grounds, such as a statue, fountain or hedge; **centrepiece**: the large one in the middle of a court; **avenue**: matching pairs beside the way to a gate. **knot garden**: low hedges in a pattern, with flowers between. **topiary**: a bush clipped to a shape. **arbour**: an arch over a path with roses on it.
+- **arms**: shields (**heater**, **round**, **kite**), weapons, a **trophy** (a fan of weapons behind a shield), a **weapon rack** and a **suit of armour**; a **guard room** is a chamber mostly hung with them.
+- **purpose**: what a chamber is for, such as a bedchamber or a study, which decides its furniture. **four-poster**, **canopy**, **truckle** and **day bed**; **console table** (narrow, against a wall); **vanity** (a dressing table with a mirror); **washstand** (basin and ewer, or a stone sink).

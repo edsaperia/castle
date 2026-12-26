@@ -1,6 +1,6 @@
 // A walk through a level in real time: whole ticks as the time comes in, and the view between them.
 import type { Level } from './level';
-import { EYE_HEIGHT, STEP_HEIGHT, TICKS_PER_SECOND } from './measures';
+import { CROUCH_DROP, EYE_HEIGHT, STEP_HEIGHT, TICKS_PER_SECOND } from './measures';
 import { look, tick, type Player, type Wish } from './movement';
 
 /** Where to draw from. */
@@ -11,14 +11,16 @@ export interface View {
   readonly z: number;
   readonly yaw: number;
   readonly pitch: number;
+  /** How far the eye is below where it is standing, as when crouched. */
+  readonly lowered?: number;
 }
 
 export interface Walk {
   readonly player: Player;
   /** Turns the head at once, by radians to the left and up. */
   look(left: number, up: number): void;
-  /** Lets time pass with one wish held. */
-  advance(seconds: number, wish: Wish): void;
+  /** Lets time pass with one wish held. `own`, if given, takes the place of walking in each tick (a prototype's climb, say). */
+  advance(seconds: number, wish: Wish, own?: (player: Player) => Player): void;
   view(): View;
 }
 
@@ -27,6 +29,8 @@ const TICK = 1 / TICKS_PER_SECOND;
 const LONGEST_CATCH_UP = 0.25;
 /** The share of a step's height the eye has still to climb after one tick. It climbs smoothly while the feet jump. */
 const EYE_LAG = Math.exp(-12 * TICK);
+/** The share of a crouch, up or down, still to go after one tick. */
+const CROUCH_LAG = Math.exp(-10 * TICK);
 
 export function createWalk(level: Level, start: Player): Walk {
   let before = start;
@@ -34,18 +38,22 @@ export function createWalk(level: Level, start: Player): Walk {
   let waiting = 0;
   // How far the eye is above or below its place over the feet, before and after the last tick.
   let [lagBefore, lag] = [0, 0];
+  // How far the eye is down for a crouch, before and after the last tick.
+  let [lowBefore, low] = [0, 0];
 
   return {
     get player() { return player; },
     look(left, up) { player = look(player, left, up); },
-    advance(seconds, wish) {
+    advance(seconds, wish, own) {
       waiting += Math.min(seconds, LONGEST_CATCH_UP);
       while (waiting >= TICK - 1e-9) {
         waiting -= TICK;
         [before, lagBefore] = [player, lag];
-        player = tick(level, player, wish);
+        player = own ? own(player) : tick(level, player, wish);
         const step = before.standing && player.standing ? player.y - before.y : 0;
         lag = Math.min(STEP_HEIGHT, Math.max(-STEP_HEIGHT, lag - step)) * EYE_LAG;
+        lowBefore = low;
+        low = (player.crouching ? CROUCH_DROP : 0) + (low - (player.crouching ? CROUCH_DROP : 0)) * CROUCH_LAG;
       }
     },
     view() {
@@ -53,10 +61,11 @@ export function createWalk(level: Level, start: Player): Walk {
       const between = (a: number, b: number) => a + (b - a) * k;
       return {
         x: between(before.x, player.x),
-        y: between(before.y + lagBefore, player.y + lag) + EYE_HEIGHT,
+        y: between(before.y + lagBefore - lowBefore, player.y + lag - low) + EYE_HEIGHT,
         z: between(before.z, player.z),
         yaw: player.yaw,
         pitch: player.pitch,
+        lowered: between(lowBefore, low),
       };
     },
   };

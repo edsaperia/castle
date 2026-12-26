@@ -14,6 +14,8 @@ export interface Controls {
   readonly lookPad: { touch: number | undefined };
   /** What was last heard of touches, for a report of what went wrong: in words, and when, as `performance.now` has it. */
   readonly touches: readonly TouchNote[];
+  /** Whether the player has chosen to crouch: C, or the crouch button, turns it on and off. */
+  readonly isCrouching: boolean;
 }
 
 export interface TouchNote { words: string; at: number }
@@ -108,9 +110,22 @@ function createPad(turn: (right: number, down: number) => void): Side {
 /**
  * `surface` is what is clicked or touched. The ring is an element with a knob inside; its resting place is the page's.
  * `settings` is read at each use, so a change to it holds at once. `onLook` is told whenever a finger turns the view.
+ * `crouchButton`, if there is one, turns crouching on and off, and is marked `held` while it is on.
  */
-export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}): Controls {
+export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement): Controls {
   const held = new Set<string>();
+  let isCrouching = false;
+  const crouch = (on: boolean) => {
+    isCrouching = on;
+    crouchButton?.setAttribute?.('aria-pressed', String(on));
+    if (on) crouchButton?.classList.add('held');
+    else crouchButton?.classList.remove('held');
+  };
+  // At the press, for a thumb that lands on it: it never turns the view, for the surface does not hear of it.
+  crouchButton?.addEventListener('pointerdown', (event) => {
+    event.preventDefault?.();
+    crouch(!isCrouching);
+  });
   /** How far the head has turned since it was last asked. */
   let [left, up] = [0, 0];
   const turnHead = (by: { left: number; up: number }) => {
@@ -128,6 +143,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
     // Leave the browser's own shortcuts alone.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code in KEYS) event.preventDefault();
+    if (event.code === 'KeyC' && !event.repeat) crouch(!isCrouching);
     held.add(event.code);
   });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
@@ -214,15 +230,11 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
 
   return {
     moveStick, lookPad, touches,
+    get isCrouching() { return isCrouching; },
     wish() {
-      if (!moveStick.isFree()) return wishFromStick(moveStick.push);
-      let [right, forward] = [0, 0];
-      for (const code of held) {
-        right += KEYS[code]?.[0] ?? 0;
-        forward += KEYS[code]?.[1] ?? 0;
-      }
-      if (right === 0 && forward === 0) return STAND_STILL;
-      return { right: Math.sign(right), forward: Math.sign(forward), fast: held.has('ShiftLeft') || held.has('ShiftRight') };
+      const wish = ownWish();
+      // Crouched, never at the faster pace.
+      return isCrouching ? { ...wish, fast: false, crouch: true } : wish;
     },
     takeLook() {
       const look = { left, up };
@@ -230,4 +242,16 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
       return look;
     },
   };
+
+  /** What the stick or the keys ask for, before crouching. */
+  function ownWish(): Wish {
+    if (!moveStick.isFree()) return wishFromStick(moveStick.push);
+    let [right, forward] = [0, 0];
+    for (const code of held) {
+      right += KEYS[code]?.[0] ?? 0;
+      forward += KEYS[code]?.[1] ?? 0;
+    }
+    if (right === 0 && forward === 0) return STAND_STILL;
+    return { right: Math.sign(right), forward: Math.sign(forward), fast: held.has('ShiftLeft') || held.has('ShiftRight') };
+  }
 }

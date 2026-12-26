@@ -12,9 +12,13 @@ export interface ControlsOnPage {
   set(change: Partial<ControlSettings>): void;
 }
 
-/** The page has a `#move-stick` with a knob in it, and a `#look-hint`, which goes for good once a finger has looked round. */
+/**
+ * The page has a `#move-stick` with a knob in it, a `#look-hint`, which goes for good once a finger has looked round, and
+ * a `#crouch` button.
+ */
 export function setUpControls(surface: HTMLElement): ControlsOnPage {
   const [ring, hint] = ['#move-stick', '#look-hint'].map((selector) => document.querySelector<HTMLElement>(selector)!);
+  const crouchButton = document.querySelector<HTMLElement>('#crouch') ?? undefined;
   const settings = readSettings(deviceStore);
   // The ring is as wide as a full push.
   const show = () => ring.style.setProperty('--reach', `${(STICK_REACH / settings.move).toFixed(1)}px`);
@@ -32,7 +36,7 @@ export function setUpControls(surface: HTMLElement): ControlsOnPage {
     } catch {
       // As above.
     }
-  });
+  }, crouchButton);
   return {
     controls, settings,
     set(change) {

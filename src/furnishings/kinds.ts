@@ -13,6 +13,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { altar, CHURCH, font, FRONTALS, pew, pulpit, tomb, type FrontalColour } from '../props/church';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
 import { DOOR_KINDS, doorIn, leavesOf, type DoorKind } from '../props/doors';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel, type RoundKind, fitFlowerBed, fitKnot, KNOT_PATTERNS, TOPIARY_SHAPES } from '../gardenFitting';
@@ -23,6 +24,9 @@ import { furniture } from '../props/furniture';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
 import { wallTapestry } from '../props/wallTapestry';
+import { painting } from '../props/furnishings';
+import { altarpiece } from '../props/altarpiece';
+import { fitAltarpiece, CANVAS_SIZES, PAINTING_SUBJECTS, sizeOf, type PaintingChoice, type PaintingFrame, type PaintingSubject } from '../paintingFitting';
 import { METRES_PER_UNIT } from '../scale';
 import { TRACERIES, type Tracery } from '../props/windowPlans';
 
@@ -58,6 +62,18 @@ const rug = (kind: CarpetKind, first: readonly [number, number], most: readonly 
 });
 
 const LAID = ['Laid', 'Bare'];
+
+/** Each subject in the frame it is shown in here; the castle puts any in any. A house's portrait wears the arms of this page's seed. */
+const PAINTING_DESIGNS = [...PAINTING_SUBJECTS, 'House portrait'] as const;
+const FRAME_SHOWN: Record<(typeof PAINTING_DESIGNS)[number], PaintingFrame> = {
+  Portrait: 'Dark wood', Landscape: 'Carved', Seascape: 'Gilt', 'Still life': 'Dark wood', Hunt: 'Gilt', Battle: 'Carved', Devotional: 'Gilt', 'Castle view': 'Gilt', 'House portrait': 'Carved',
+};
+/** The largest size of painting that fits a wall. */
+function paintingFor(design: string, width: number, height: number, seed: number): PaintingChoice | undefined {
+  const subject: PaintingSubject = design === 'House portrait' ? 'Portrait' : (design as PaintingSubject);
+  const size = [...CANVAS_SIZES].reverse().find((one) => sizeOf({ subject, size: one }).width <= width && sizeOf({ subject, size: one }).height <= height);
+  return size && { subject, size, seed, frame: FRAME_SHOWN[design as keyof typeof FRAME_SHOWN], ...((design === 'House portrait' || design === 'Battle' || design === 'Castle view') && { house: { seed, house: 0 } }) };
+}
 const table = (kind: TableKind): Kind => ({
   name: kind, place: 'floor', designs: LAID, first: [2.2, 6.6], most: [6, 16],
   fit(width, length) {
@@ -159,6 +175,21 @@ const armsOf = (kind: Display['kind'], designs: readonly string[], first: readon
   make: (library, width, height, design) => wallArms(library, { width, height }, displayOf(design)),
 });
 
+/** A chapel's furniture, each of one size: it fits a space at least as large. */
+const churchPiece = (name: string, place: Kind['place'], size: { width: number; depth: number }, make: (library: MaterialLibrary, design: string) => THREE.Group, designs: readonly string[] = ['Plain']): Kind => ({
+  name, place, designs, first: [size.width + 0.4, size.depth + 0.4], most: [4, 4],
+  fit: (width, depth) => (width >= size.width && depth >= size.depth ? { counts: 'one', size: [size.width, size.depth] } : undefined),
+  make: (library, _width, _depth, design) => make(library, design),
+});
+const CHURCH_KINDS: Kind[] = [
+  churchPiece('Altar', 'floor by the wall', { width: CHURCH.altar.width, depth: CHURCH.altar.depth }, (library, design) => altar(library, { colour: design as FrontalColour }), Object.keys(FRONTALS)),
+  churchPiece('Pew', 'floor', { width: CHURCH.pew.width, depth: CHURCH.pew.depth }, (library) => pew(library)),
+  churchPiece('Choir stall', 'floor', { width: CHURCH.pew.width, depth: CHURCH.pew.depth }, (library) => pew(library, { isStall: true })),
+  churchPiece('Pulpit', 'floor by the wall', { width: CHURCH.pulpit.width + 0.4, depth: CHURCH.pulpit.depth }, (library) => pulpit(library)),
+  churchPiece('Font', 'floor', { width: CHURCH.font.width, depth: CHURCH.font.depth }, (library) => font(library)),
+  churchPiece('Tomb', 'floor by the wall', { width: CHURCH.tomb.width, depth: CHURCH.tomb.depth }, (library) => tomb(library)),
+];
+
 /** Furniture for a chamber, against a wall two units high. What stands out on the floor is shown there too. */
 const chamberPiece = (kind: FurnitureKind): Kind => {
   const [largest] = sizesOf(kind, designsOf(kind)[0]);
@@ -209,6 +240,25 @@ export const KINDS: readonly Kind[] = [
       return found && { counts: `two ends and ${count(found.middles, 'middle unit')}, on a dais`, size: [found.width, found.length] };
     },
     make: (library, width, length, design) => highTable(library, { width, length }, { isDressed: design === 'Laid' }),
+  },
+  {
+    name: 'Painting', place: 'wall', isAtEyeLevel: true, designs: PAINTING_DESIGNS, first: [1.5, 1.2], most: [4, 3],
+    fit(width, height, design) {
+      const found = paintingFor(design, width, height, 1);
+      return found && { counts: `a ${found.size.toLowerCase()} in a ${found.frame.toLowerCase()} frame`, size: [sizeOf(found).width, sizeOf(found).height] };
+    },
+    make(library, width, height, design) {
+      const choice = paintingFor(design, width, height, library.seed);
+      return choice && painting(library, { ...sizeOf(choice), choice });
+    },
+  },
+  {
+    name: 'Altarpiece', place: 'wall', isAtEyeLevel: true, designs: ['Wings open', 'Wings flat'], first: [2.4, 2], most: [4, 4],
+    fit(width, height) {
+      const found = fitAltarpiece({ width, height });
+      return found && { counts: 'three panels, the middle twice as wide as each wing', size: [found.width, found.height] };
+    },
+    make: (library, width, height, design) => altarpiece(library, { width, height }, { open: design === 'Wings open' ? 0.3 : 0 }),
   },
   {
     name: 'Tapestry', place: 'wall', isHung: true, designs: TAPESTRY_DESIGNS, first: [3, 1.9], most: [12, 6],
@@ -296,4 +346,5 @@ export const KINDS: readonly Kind[] = [
     make: (library, width, height, design) => streamers(library, { width, height }, { wind: windOf(design) }),
   },
   ...GARDEN,
+  ...CHURCH_KINDS,
 ];

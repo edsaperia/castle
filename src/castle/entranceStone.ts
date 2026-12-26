@@ -15,6 +15,17 @@ export const PAVING = 0.02;
 /** The gate's way through the castle's own wall, a hair wider than the castle draws it, for this stone to cover its edge. */
 const GATE_WAY: ArchLine = { half: 0.64, springing: 0.82, top: 1.74 };
 const DARK = 'Wrought iron';
+/** Half of a gatehouse's front between its towers, which hide its ends, and the ledge over its arch. */
+const FRONT_ACROSS = 1.7;
+const OVER_ARCH = 0.32;
+/** How deep the ledges are over a gatehouse's arch and at a porch's eaves. */
+const LEDGE = 0.12;
+
+/** The ledge on the front of a gatehouse or a porch: half its length, how far out its wall is, and the height of its underside. */
+export function frontLedge({ gatehouse, porch }: Entrance): { half: number; out: number; under: number } | undefined {
+  if (gatehouse) return { half: FRONT_ACROSS, out: gatehouse.passage.length, under: gatehouse.arch.top + OVER_ARCH };
+  return porch && { half: porch.halfWidth, out: porch.depth, under: porch.eaves - LEDGE };
+}
 
 type Span = readonly [from: number, to: number];
 type Spot = readonly [along: number, up: number];
@@ -270,7 +281,7 @@ function gatehouse(mason: Mason, whole: Gatehouse, back: number, bridge?: MoatBr
   const vault: ArchLine = { half, springing: passage.springing, top: passage.top };
   const front = mason.looking(0, length, Math.PI / 2);
   /** The front reaches in behind both towers. */
-  const across = 1.7;
+  const across = FRONT_ACROSS;
   const thick = 0.5;
 
   archedWall(front, arch, { half: across, foot: -FOOTING, top: body.top, thick, orders: 3, behind: { half: half + 0.02, top: passage.top + 0.02 } });
@@ -306,9 +317,9 @@ function gatehouse(mason: Mason, whole: Gatehouse, back: number, bridge?: MoatBr
   mason.soffit('Carved stone', way, [0, BACK_FACE]);
 
   // Over the arch: a course of stone, a pair of slits where there is room, and the battlement that stands out over it.
-  const courseAt = arch.top + 0.32;
-  front.block('Carved stone', [-across, across], [0, 0.05], [courseAt, courseAt + 0.12], { under: true, back: false });
-  if (body.top - 0.4 - courseAt > 1.1) for (const u of [-0.42, 0.42]) arrowSlit(front.looking(u, 0, Math.PI / 2), (courseAt + 0.12 + body.top - 0.36) / 2);
+  const courseAt = arch.top + OVER_ARCH;
+  front.block('Carved stone', [-across, across], [0, 0.05], [courseAt, courseAt + LEDGE], { under: true, back: false });
+  if (body.top - 0.4 - courseAt > 1.1) for (const u of [-0.42, 0.42]) arrowSlit(front.looking(u, 0, Math.PI / 2), (courseAt + LEDGE + body.top - 0.36) / 2);
   corbels(front, [-1.2, 1.2], body.top, OVERHANG);
   front.level('Carved stone', [-across, across], [0, OVERHANG], body.top, true);
   front.block('Ashlar wall', [-across, across], [OVERHANG - PARAPET.thick, OVERHANG], [body.top, body.top + PARAPET.sill]);
@@ -388,7 +399,7 @@ function porch(mason: Mason, whole: Porch, back: number) {
   // It goes up behind the coping, which stands before it.
   front.face('Ashlar wall', [[half + 0.08, 0, eaves], [-half - 0.08, 0, eaves], [0, 0, apex + 0.1]]);
   rosette(front, (eaves * 2 + apex) / 3 + 0.02, 0.42);
-  front.block('Carved stone', [-half, half], [0, 0.05], [eaves - 0.12, eaves], { under: true, back: false });
+  front.block('Carved stone', [-half, half], [0, 0.05], [eaves - LEDGE, eaves], { under: true, back: false });
   const [run, rise] = [half + 0.1, apex - eaves + 0.1];
   for (const side of [-1, 1]) {
     // Two slabs along the gable's slopes: each has a front, a top and an underside.

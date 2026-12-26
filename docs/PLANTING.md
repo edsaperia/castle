@@ -27,7 +27,7 @@ Sizes in grid units, 2 m each.
 
 - **Flowers are upright cards** that cross, with a picture. They are lit from above on both sides, as the ground is.
 - **The seasons** move the picture up by a row, and nothing else: spring bulbs, summer bloom, russet and rose hips in autumn, bare stems with a little snow in winter. Hedges and topiary are evergreen.
-- **Climbing roses** grow on some of the castle's outside walls, more often on a palace's.
+- **Climbing roses** grow on some sunny walls of the castle ([WEATHERING.md](WEATHERING.md)).
 
 ## In the grounds
 

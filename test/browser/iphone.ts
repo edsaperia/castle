@@ -1,6 +1,7 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes]
-// With `swipes`, only looking round is tried.
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | views]
+// With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `views`, only the
+// third-person view and its switch.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -215,6 +216,91 @@ async function swipes() {
   await context.close();
 }
 
+/** The prototypes' buttons: off at first, on by the cog's switch and kept on, and out of the way of the thumbs. */
+async function prototypes() {
+  const phone = await openPhone(true);
+  const { page, touch, place, context } = phone;
+  await phone.open();
+  await phone.made();
+  const playing = async () => JSON.parse((await page.getAttribute('#view', 'data-play')) ?? 'null');
+  const drawn = () => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))); }));
+  const yaw = async () => {
+    await drawn();
+    return (await place())[3];
+  };
+  const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  assert.equal(await page.isVisible('#play-buttons'), false);
+  assert.equal(await page.isVisible('#crosshair'), false);
+  assert.equal(await playing(), null);
+  step('the prototypes are off at first: no buttons, no crosshair');
+
+  await page.tap('#cog');
+  await page.locator('#prototypes').scrollIntoViewIfNeeded();
+  await phone.picture('prototypes-switch');
+  await page.tap('#prototypes');
+  await page.tap('#view', { position: { x: 300, y: 40 } });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
+  assert.ok(await page.isVisible('#play-buttons'));
+  assert.ok(await page.isVisible('#crosshair'));
+  await page.reload();
+  await phone.made();
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
+  assert.ok(await page.isVisible('#play-buttons'));
+  step('the cog\'s Prototypes switch turns them on, and they stay on at the next visit');
+
+  const buttons = await page.locator('.play-button').evaluateAll((all: Element[]) => all.map((one) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return { left, top, right, bottom }; }));
+  assert.equal(buttons.length, 4);
+  for (const { left, top, right, bottom } of buttons) {
+    assert.ok(left > 844 / 2 + 250 && right <= 844 && top > 340 / 2 - 30 && bottom <= 340, `a button in the corner: ${left}, ${top}, ${right}, ${bottom}`);
+    assert.ok(right - left >= 44 && bottom - top >= 44, 'a button big enough for a thumb');
+  }
+  await phone.picture('prototypes-buttons');
+  step('four round buttons, each at least 44 px, sit in the bottom right corner');
+
+  const start = await yaw();
+  await touch('touchStart', { x: 560, y: 120 });
+  await touch('touchMove', { x: 610, y: 120 });
+  await touch('touchMove', { x: 660, y: 120 });
+  assert.ok(Math.abs(turned(start, await yaw()) - turnOf(100)) < 0.01, 'a swipe of 100 px above the buttons still looks');
+  await touch('touchEnd');
+  const fire = (await page.locator('.play-fire').boundingBox())!;
+  const before = await yaw();
+  await touch('touchStart', { x: fire.x + fire.width / 2, y: fire.y + fire.height / 2 });
+  await touch('touchMove', { x: fire.x + fire.width / 2 - 60, y: fire.y + fire.height / 2 - 60 });
+  await touch('touchEnd');
+  assert.equal(await yaw(), before);
+  await page.waitForFunction(() => /"quiver":11/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
+  step('a swipe beside the buttons looks round; a press on Fire shoots, and a drag from it does not look');
+
+  const [x, , z] = await place();
+  await touch('touchStart', { x: 100, y: 250 });
+  await touch('touchMove', { x: 100, y: 190 });
+  const grab = (await page.locator('.play-grab').boundingBox())!;
+  await touch('touchStart', { x: 100, y: 190 }, { x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 });
+  await touch('touchEnd', { x: 100, y: 190 });
+  assert.ok(await page.locator('.play-grab').evaluate((one: Element) => one.classList.contains('held')));
+  await page.waitForFunction(([fromX, fromZ]: number[]) => {
+    const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+    return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
+  }, [x, z], { timeout: 20_000 });
+  await touch('touchEnd');
+  await page.tap('.play-grab');
+  assert.equal(await page.locator('.play-grab').evaluate((one: Element) => one.classList.contains('held')), false);
+  step('one thumb walks while the other presses Grab, which holds on until it is pressed again');
+
+  await page.tap('#cog');
+  await page.locator('#prototypes').scrollIntoViewIfNeeded();
+  await page.tap('#prototypes');
+  await page.reload();
+  await phone.made();
+  assert.equal(await page.isVisible('#play-buttons'), false);
+  await page.goto(`${phone.page.url()}&play`);
+  await phone.made();
+  assert.ok(await page.isVisible('#play-buttons'));
+  step('the switch turns them off again, for the next visit too; ?play turns them on');
+  await context.close();
+}
+
 async function copies() {
   const phone = await openPhone(true);
   const { page, context, touch } = phone;
@@ -313,13 +399,71 @@ async function saysWhatFails() {
   await graphics.context.close();
 }
 
+/** Third person to begin with; the fox turns to the way the stick sends it; the cog's switch to first person is kept. */
+async function views() {
+  const phone = await openPhone(true);
+  const { page, touch, context } = phone;
+  await phone.open();
+  await phone.made();
+  const camera = async () => (await page.getAttribute('#view', 'data-camera'))!;
+  assert.match(await camera(), /^third /);
+  await page.waitForFunction(() => document.querySelector('#view')!.getAttribute('data-camera')!.startsWith('third behind'), null, limit);
+  // Straight to the right on the stick: the fox turns to face that way, a quarter turn right of where the camera looks.
+  const [, , , yaw] = (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+  await touch('touchStart', { x: 100, y: 250 });
+  await touch('touchMove', { x: 150, y: 250 });
+  await page.waitForFunction((look: number) => {
+    const fox = (window as unknown as { castleChecks: { fox(): { facing: number } } }).castleChecks.fox();
+    const off = Math.atan2(Math.sin(fox.facing - (look - Math.PI / 2)), Math.cos(fox.facing - (look - Math.PI / 2)));
+    return Math.abs(off) < 0.05;
+  }, yaw, { timeout: 20_000 });
+  await phone.picture('fox-walking-right');
+  await touch('touchEnd');
+  const [, , , after] = (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+  assert.equal(after, yaw);
+  step('third person to begin with, and the fox turns to the way the stick sends it while the camera looks on');
+
+  // The crouch button: the fox goes down, and the camera with it; pressed again, it stands.
+  const crouched = () => page.evaluate(() => (window as unknown as { castleChecks: { fox(): { crouching: boolean } } }).castleChecks.fox().crouching);
+  const cameraHeight = async () => Number((await camera()).split(' ')[3]);
+  const high = await cameraHeight();
+  assert.equal(await page.isVisible('#crouch'), true);
+  await page.tap('#crouch');
+  await page.waitForFunction(() => document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), true);
+  await page.waitForFunction((was: number) => Number(document.querySelector('#view')!.getAttribute('data-camera')!.split(' ')[3]) < was - 0.1, high, limit);
+  await phone.picture('fox-crouching');
+  await page.tap('#crouch');
+  await page.waitForFunction(() => !document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), false);
+  step('the crouch button puts the fox down, the camera with it, and up again');
+
+  await page.tap('#cog');
+  assert.equal(await page.isChecked('#view-kind input[value="third"]'), true);
+  await page.locator('#view-kind').scrollIntoViewIfNeeded();
+  await phone.picture('view-switch');
+  await page.tap('#view-kind input[value="first"]');
+  await page.waitForFunction(() => document.querySelector('#view')!.getAttribute('data-camera')!.startsWith('first at the eye'), null, limit);
+  await page.reload();
+  await phone.made();
+  assert.match(await camera(), /^first at the eye/);
+  await page.tap('#cog');
+  assert.equal(await page.isChecked('#view-kind input[value="first"]'), true);
+  step('the cog switches to first person at once, and it is kept for the next visit');
+  await context.close();
+}
+
 try {
-  if (process.argv[3] !== 'swipes') {
+  if (process.argv[3] === 'prototypes') await prototypes();
+  else if (process.argv[3] === 'views') await views();
+  else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
     await Promise.all([copies(), saysWhatFails()]);
+    await prototypes();
+    await views();
   }
-  await swipes();
+  if (process.argv[3] !== 'prototypes' && process.argv[3] !== 'views') await swipes();
 } finally {
   await browser.close();
   await server.close();

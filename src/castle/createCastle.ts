@@ -6,7 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
-import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type SiteKind } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
@@ -14,14 +14,14 @@ import { chanceOf } from './chance';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
-import type { Furnishing } from './furnish';
+import type { Block, Furnishing } from './furnish';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { ROAD } from './entranceStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
-import { MeshMaker, type MeshData } from './meshData';
+import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
 import { Storeys, type Grille } from './storeys';
 
 /**
@@ -32,6 +32,20 @@ export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
   roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
 };
+
+/** The shares of castles across a river and across a gorge, where nothing says what site to have (Ed, 2026-12-26: one in four). */
+const ACROSS = { river: 1 / 8, gorge: 1 / 8 };
+
+/**
+ * A recipe with the site it is to have for a seed: its own, or, if it names none, one that depends on the seed alone. A
+ * recipe that cannot stand across water stands in a valley.
+ */
+export function withSite(recipe: RecipeRequest, seed: number): RecipeRequest & { siteKind: SiteKind } {
+  if (recipe.siteKind) return { ...recipe, siteKind: recipe.siteKind };
+  const roll = chanceOf(seed)('site');
+  const siteKind = roll < ACROSS.river ? 'river' : roll < ACROSS.river + ACROSS.gorge ? 'gorge' : 'valley';
+  return { ...recipe, siteKind: readRecipe({ ...recipe, siteKind }).ok ? siteKind : 'valley' };
+}
 
 export interface Castle {
   plan: FloorPlan;
@@ -70,11 +84,9 @@ const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Wate
 export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
   [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
 
-/** A prop is met as a plain block. */
-function propSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
-  if (!block) return [];
-  const { width, from, to, height } = block;
-  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+/** A prop is met as a plain block, or as a few. */
+function propSolid({ at: [x, y, z], facing, block, more = [] }: Furnishing): THREE.BufferGeometry[] {
+  return (block ? [block, ...more] : more).map(({ width, from, to, height, aside = 0 }: Block) => new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, -aside).rotateY(facing).translate(x, z, -y));
 }
 
 /** In front of the gate, facing it. */
@@ -106,7 +118,7 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
     one.land?.stone?.(maker, madeBy(made, one));
     if (isAll) one.land?.shapes?.(maker, madeBy(made, one));
   }
-  const stone = maker.finish();
+  const stone = placed(maker.finish()).map((mesh) => ({ ...mesh, ball: ballOf(mesh.positions) }));
   for (const { light } of stone) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return stone;
 }
@@ -159,6 +171,10 @@ export function bothLevels(one: Level, other: Level): Level {
       const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
       return !a || (b && b.distance < a.distance) ? b : a;
     },
+    cast(x, y, z, dx, dy, dz, far) {
+      const [a, b] = [one.cast?.(x, y, z, dx, dy, dz, far), other.cast?.(x, y, z, dx, dy, dz, far)];
+      return !a || (b && b.distance < a.distance) ? b : a;
+    },
   };
 }
 
@@ -183,11 +199,18 @@ export interface PackedLand { land: Land; turn: number; toPlan: number[]; onLand
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 
+/** All of the stone with its corners in one array for each material. */
+function inSharedArrays({ rooms, outside }: Pick<DressedCastle, 'rooms' | 'outside'>): Pick<DressedCastle, 'rooms' | 'outside'> {
+  const shared = shareCorners([...[...rooms.values()].flat(), ...outside.flat()])[Symbol.iterator]();
+  const next = () => shared.next().value!;
+  return { rooms: new Map([...rooms].map(([id, meshes]) => [id, meshes.map(next)])), outside: outside.map((meshes) => meshes.map(next)) };
+}
+
 export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
-  ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
+  ({ plan, dressed: { ...dressed, ...inSharedArrays(dressed) }, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, onLand, stone, start, level }: Outdoors): PackedLand => ({
-  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
+  land: makeLand(terrain, toPlan.elements), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
   grounds: grounds && { ...grounds, map: groundsMap(grounds) },
 });
 
