@@ -87,7 +87,13 @@ export interface Stage {
 }
 
 /** What is in sight: the rooms, whether the outside is, and from where. */
-export interface InSight { rooms: ReadonlySet<string>; outside: boolean; eye: { x: number; y: number; z: number } }
+export interface InSight {
+  rooms: ReadonlySet<string>;
+  outside: boolean;
+  eye: { x: number; y: number; z: number };
+  /** Whether any of a thing may be seen, the way the player faces and a little to each side: by the ball round it as it is drawn, and its room, or null in the open. */
+  sees(room: string | null, ball: THREE.Sphere): boolean;
+}
 
 /** How a feature is drawn in one castle. What it adds to a room goes with that room. */
 export interface FeatureView {
@@ -95,7 +101,7 @@ export interface FeatureView {
   outside?: THREE.Object3D;
   /** To be drawn always. It shows and hides its own parts. */
   object?: THREE.Object3D;
-  /** The player sees something else now, or from somewhere else. */
+  /** The player sees something else now, from somewhere else, or looking another way. */
   showFor?(seen: InSight): void;
   /** Before every picture: the time in seconds. */
   move?(seconds: number): void;
