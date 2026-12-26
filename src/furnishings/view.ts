@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { roomSides } from '../lighting/pools';
 import { eyesUsedTo } from '../lighting/shaft';
 import { createSharpness } from '../lighting/sharpness';
+import { archedWay, heightIn } from '../doorFitting';
 import { createWindowLights, windowOfProp, type WindowLights } from '../lighting/windowLights';
 import type { MaterialLibrary } from '../materials/library';
 import { slab } from '../props/arches';
@@ -79,7 +80,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
       : Math.max((other * (kind.place === 'open ground' ? 0.72 : 0.62)) / halfUp, (width * 0.56) / halfUp / shape);
     if (shown !== kind) {
       const way = {
-        window: [0.42, 0.06, -1], 'open ground': [0.35, 0.05, -1], wall: [0.3, 0.05, -1], floor: [0.75, 0.75, -0.9], 'floor by the wall': [0.5, 0.45, -1],
+        window: [0.42, 0.06, -1], doorway: [0.42, 0.12, -1], 'open ground': [0.35, 0.05, -1], wall: [0.3, 0.05, -1], floor: [0.75, 0.75, -0.9], 'floor by the wall': [0.5, 0.45, -1],
       }[kind.place] as THREE.Vector3Tuple;
       controls.target.copy(middle);
       camera.position.copy(middle).addScaledVector(new THREE.Vector3(...way).normalize(), next);
@@ -139,6 +140,18 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
         // The floor is just the space asked for.
         shell.add('Flagstone floor', box(width, WALL, other, 0, -WALL / 2, -other / 2));
         if (kind.place === 'floor by the wall') shell.add('Ashlar wall', box(width, 2, WALL, 0, 1, WALL / 2));
+      } else if (kind.place === 'doorway') {
+        // A way through the wall, with a moulding round it.
+        const [wide, high, way] = [Math.max(width, 2) + 3, other + 0.6, archedWay({ width, height: other })];
+        const rim = (grow: number) => Array.from({ length: 33 }, (_, k) => {
+          const across = ((1 - Math.cos((k / 32) * Math.PI)) / 2) * width;
+          return new THREE.Vector2((across - width / 2) * (1 + (grow * 2) / width), heightIn(way, across) + grow);
+        });
+        const round = (line: THREE.Vector2[]) => [new THREE.Vector2(line[0].x, 0), ...line, new THREE.Vector2(line[32].x, 0)];
+        const corners = [[wide / 2, 0], [wide / 2, high], [-wide / 2, high], [-wide / 2, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+        shell.add('Flagstone floor', box(wide, WALL, 6 + WALL, 0, -WALL / 2, WALL - (6 + WALL) / 2));
+        shell.add('Ashlar wall', slab([...round(rim(0)), ...corners], WALL));
+        shell.add('Carved stone', slab([...round(rim(0)), ...round(rim(0.065)).reverse()], 0.03).translate(0, 0, -0.03));
       } else {
         shell.add('Flagstone floor', box(Math.max(width, 6) + 4, WALL, 14, 0, -WALL / 2, -7));
         const corners = [[-width / 2, 0], [width / 2, 0], [width / 2, other], [-width / 2, other]].map(([x, y]) => new THREE.Vector2(x, y));

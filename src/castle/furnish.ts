@@ -3,6 +3,7 @@
 import { direction, leftOf } from '../architecture/plan';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import type { Room } from '../floorplan/floorPlan';
+import type { DoorPart } from './doors';
 import { cornerOf, type Corner } from './halfWall';
 import type { Lamp } from './lamps';
 import { FLOOR, HALF_WALL } from './measures';
@@ -10,7 +11,8 @@ import type { Place } from './meshData';
 import type { Storeys } from './storeys';
 
 export type FurnishingKind =
-  | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair';
+  | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
+  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis';
 
 /** One piece that can stand in many places: pieces that are the same are made once and drawn together. */
 export interface Model {
@@ -21,10 +23,12 @@ export interface Model {
   /** Which of the castle's few versions of it. */
   version: number;
   design?: TapestryDesign;
+  door?: DoorPart;
 }
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design }: Model): string => `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}`;
+export const modelKey = ({ kind, width, length, version, design, door }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}`;
 
 export interface Furnishing {
   /** Its model, as a number in the castle's `models`. */

@@ -82,13 +82,13 @@ export interface FurnishingsView {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createFurnishingsView({ furnishings: { models, pieces }, furnishingLight, roomNumbers }: DressedCastle, store: ModelStore): FurnishingsView {
+export function createFurnishingsView({ furnishings: { models, pieces }, furnishingLight, roomNumbers }: Pick<DressedCastle, 'furnishings' | 'furnishingLight' | 'roomNumbers'>, store: ModelStore): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
   const placed = pieces.map(({ at: [x, y, z], facing, room, model }, i) => ({
     room, model, place: new THREE.Vector3(x, z, -y),
     matrix: new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y),
-    light: [(roomNumbers.get(room)! & 255) / 255, (roomNumbers.get(room)! >> 8) / 255, furnishingLight[i * 4 + 2] / 255, furnishingLight[i * 4 + 3] / 255] satisfies CornerLight,
+    light: [((roomNumbers.get(room) ?? 0) & 255) / 255, ((roomNumbers.get(room) ?? 0) >> 8) / 255, furnishingLight[i * 4 + 2] / 255, furnishingLight[i * 4 + 3] / 255] satisfies CornerLight,
   }));
   type Placed = (typeof placed)[number];
   const byRoom = new Map<string, Placed[]>();

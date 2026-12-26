@@ -3,6 +3,7 @@
 import { facesTowards } from '../architecture/plan';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
+import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
@@ -49,6 +50,9 @@ export interface DressedCastle {
   furnishings: Furnishings;
   /** Each piece's own light, as `MeshData.light` has it. */
   furnishingLight: Uint8Array;
+  /** Its doors, gates and portcullises, open and closed, and the arches that lead nowhere. */
+  doors: Doors;
+  doorLight: Uint8Array;
   /** Each room's number in its corners' light, from 1. */
   roomNumbers: ReadonlyMap<string, number>;
   /** The crown's middle, on its floor, in plan coordinates. */
@@ -94,10 +98,10 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
  * A corner in the middle of each piece's front, or over it if it lies on the floor, for each piece to be lit as one. The
  * light is read back, in the order of the pieces, once they have been lit.
  */
-function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; light(): Uint8Array } {
-  const corners = pieces.map(({ at: [x, y, z], facing, model }): MeshData => {
-    const { kind, length } = models[model];
-    const isUpright = kind === 'Tapestry' || kind === 'Bookshelf' || kind === 'Banner' || kind === 'Landscape painting' || kind === 'Portrait painting';
+function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; open: MeshData[]; light(): Uint8Array } {
+  const corners = pieces.map(({ at: [x, y, z], facing, model, room }): MeshData => {
+    const { kind, length, door } = models[model];
+    const isUpright = kind === 'Tapestry' || kind === 'Bookshelf' || kind === 'Banner' || kind === 'Landscape painting' || kind === 'Portrait painting' || room === OUTDOORS || door !== undefined;
     const [nx, ny] = [Math.cos(facing), Math.sin(facing)];
     return {
       material: 'Rough timber', index: new Uint32Array(0), uvs: new Float32Array(2), light: new Uint8Array(4),
@@ -106,22 +110,10 @@ function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData
     };
   });
   const lit = new Map<string, MeshData[]>();
-  pieces.forEach(({ room }, i) => lit.set(room, [...(lit.get(room) ?? []), corners[i]]));
-  return { lit, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
-}
-
-/** An iron grating drawn up into the arch of a gate, over the player's head, with its spikes hanging down. */
-function portcullis(maker: MeshMaker, frame: ReturnType<typeof frameOf>, { width, top }: Hole) {
-  const [middle, thick, foot] = [frame.length / 2, 0.032, 1.08];
-  for (let k = -3; k <= 3; k++) {
-    const at = middle + (k * width) / 7;
-    bar(maker, 'Wrought iron', frame, [at - thick / 2, at + thick / 2], [0.01, 0.05], [foot, top], { back: true, ends: true });
-    // Each upright ends in a point.
-    const [a, b, tip] = [frame.at(at - thick / 2, 0.03, foot), frame.at(at + thick / 2, 0.03, foot), frame.at(at, 0.03, foot - 0.07)];
-    maker.face('Wrought iron', [tip, a, b]);
-    maker.face('Wrought iron', [tip, b, a]);
-  }
-  for (const high of [foot + 0.07, foot + 0.26, foot + 0.45]) bar(maker, 'Wrought iron', frame, [middle - width / 2, middle + width / 2], [0.016, 0.044], [high, high + thick], { back: true, under: true });
+  // What is in the open is shaded with the stone outside.
+  const open = corners.filter((_, i) => pieces[i].room === OUTDOORS);
+  pieces.forEach(({ room }, i) => { if (room !== OUTDOORS) lit.set(room, [...(lit.get(room) ?? []), corners[i]]); });
+  return { lit, open, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
 }
 
 /** The ways walls leave each corner of a floor, in degrees. */
@@ -133,6 +125,7 @@ class Dresser {
   private readonly roofs: Map<string, RoofCell>;
   private readonly rooms = new Map<string, MeshMaker>();
   private readonly patches = new Map<string, MeshMaker>();
+  private blind: ReadonlyMap<string, BlindWay> = new Map();
   private readonly windows: CastleWindow[] = [];
   private readonly onWalls: OnWall[] = [];
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
@@ -149,6 +142,7 @@ class Dresser {
 
   dress(): DressedCastle {
     const { storeys, plan } = this;
+    this.blind = chooseBlindWays({ storeys, chance: this.chance });
     this.chooseWindows();
     for (let floor = 1; floor <= storeys.highest + 1; floor++) {
       const walls = this.wallsAt(floor);
@@ -162,16 +156,17 @@ class Dresser {
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
     const about = {
       storeys, chance: this.chance, hasVault: (room: Room) => this.hasVault(room),
-      hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`),
+      hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)),
     };
     const lamps = placeLamps(about);
-    const furnishings = furnish({ ...about, lamps });
-    const { lit, light: furnishingLight } = litPieces(furnishings);
+    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind });
+    const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
+    const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }] = [litPieces(furnishings), litPieces(doors)];
     const outside = [...this.patches.values()].map((maker) => maker.finish());
-    shadeOutside(outside, storeys);
-    bakeLight(new Map([...rooms, ...lit].map(([id]) => [id, [...(rooms.get(id) ?? []), ...(lit.get(id) ?? [])]])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
+    shadeOutside([...outside, openDoors], storeys);
+    bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
-      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
+      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
@@ -240,7 +235,7 @@ class Dresser {
       for (const id of room.cells) {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
-          if (side.length < 0.99 || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
+          if (side.length < 0.99 || this.isBlind(room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
           const covered = (floor: number) => (storeys.opening(floor, id, side.beyond) || storeys.isGate(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
@@ -323,8 +318,10 @@ class Dresser {
         return;
       }
       const window = indoors ? this.windowHoles.get(`${floor} ${id} ${i}`) : this.windowFromOutside(floor, id, side);
-      const isSlit = !indoors && !window && !stand.opening && this.hasSlit(floor, id, i, side);
-      const hole = stand.opening ? wayThrough(stand.opening, side.length) : window?.hole ?? (isSlit ? SLIT : undefined);
+      const blind = stand.opening ? undefined : this.blind.get(blindKey(floor, id, i));
+      const isSlit = !indoors && !blind && !window && !stand.opening && this.hasSlit(floor, id, i, side);
+      const hole = stand.opening ? wayThrough(stand.opening, side.length) : blind?.hole ?? window?.hole ?? (isSlit ? SLIT : undefined);
+      if (blind) this.blindBack(maker, frame, blind, indoors);
       if (isSlit) this.takeWall(frame, SLIT.width, base + SLIT.sill, base + SLIT.top);
       if (isSlit) panel(maker, 'Wrought iron', frame, (side.length - SLIT.width) / 2 - 0.01, (side.length + SLIT.width) / 2 + 0.01, 0.004, SLIT.sill, SLIT.top);
       const mitre = (k: number, isWalled: boolean) => {
@@ -333,9 +330,10 @@ class Dresser {
         return 1 / Math.tan((to - from) / 2);
       };
       const mitres = [mitre(i, stands[(i + n - 1) % n].kind === 'wall'), mitre(i + 1, stands[(i + 1) % n].kind === 'wall')] as const;
+      // The great doors stand open before a gate: nothing is to hang there.
+      if (!indoors && stand.opening === 'gate' && hole) this.takeWall(frame, hole.width + 0.4, 0, hole.top + 0.1);
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
       halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
-      if (indoors && stand.opening === 'gate' && hole) portcullis(maker, frame, hole);
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -362,6 +360,15 @@ class Dresser {
     if (floor === 1 && !here) this.pave(cell);
   }
 
+  /** What is behind a closed way that leads nowhere: stone, for bars to show against, or the dark between planks. And outside, its threshold. */
+  private blindBack(maker: MeshMaker, frame: ReturnType<typeof frameOf>, { hole: { width, top }, style }: BlindWay, indoors: boolean) {
+    const [near, far] = [(frame.length - width) / 2 - 0.01, (frame.length + width) / 2 + 0.01];
+    panel(maker, style.kind === 'door' ? 'Wrought iron' : 'Ashlar wall', frame, near, far, 0.004, 0, top + 0.01);
+    if (indoors) return;
+    maker.face('Carved stone', [frame.at(near, 0, 0.012), frame.at(far, 0, 0.012), frame.at(far, HALF_WALL, 0.012), frame.at(near, HALF_WALL, 0.012)]);
+    this.takeWall(frame, width + 0.2, 0, top + 0.1);
+  }
+
   /** The picture of a window's glass on either half of its wall. Both show each pane in the same place. */
   private glassIn({ width, foot, top, tile }: CastleWindow, length: number, base: number, indoors: boolean): NonNullable<HalfWall['glass']> {
     return {
@@ -372,6 +379,13 @@ class Dresser {
         return onSheet(tile, indoors ? 1 - across : across, (base + height - foot) / (top - foot));
       },
     };
+  }
+
+  /** Whether a wall has a closed way that leads nowhere in it, on either of its faces. */
+  private isBlind(floor: number, id: string, i: number): boolean {
+    const { from, beyond } = this.storeys.cells.get(id)!.sides[i];
+    const other = beyond === undefined ? -1 : this.storeys.cells.get(beyond)!.sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
+    return this.blind.has(blindKey(floor, id, i)) || other >= 0 && this.blind.has(blindKey(floor, beyond!, other));
   }
 
   private windowFromOutside(floor: number, id: string, { from, beyond }: Side): { hole: Hole; window: CastleWindow } | undefined {

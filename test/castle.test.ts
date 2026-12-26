@@ -68,7 +68,7 @@ describe('walking the dressed castle', () => {
 
 describe('the ways through', () => {
   it('are all wide and high enough for the player, with nothing in them and a floor under them', () => {
-    let ways = 0;
+    let [ways, besideDoors] = [0, 0];
     each(EVERY, ({ plan, level, dressed }) => {
       const edges = [...plan.openings, { floor: 1, edge: plan.gate.edge, kind: 'gate' as const, between: [plan.gate.cell, 'outside'] }];
       for (const { floor, edge: [p, q], kind, between } of edges) {
@@ -81,14 +81,27 @@ describe('the ways through', () => {
         // A table can stand along two open cells that no route goes through. There is room to pass beside it.
         const middle = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const;
         const { models, pieces } = dressed.furnishings;
-        const table = kind === 'open' && pieces.find(({ model, at, block }) => models[model].kind === 'Trestle table'
-          && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < block!.to);
+        const table = kind === 'open' && pieces.find(({ model, at, block, facing }) => models[model].kind === 'Trestle table'
+          && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < block!.to
+          // And it really lies through here, not in the next row.
+          && Math.abs((middle[0] - at[0]) * Math.sin(facing) - (middle[1] - at[1]) * Math.cos(facing)) < 0.1);
         if (table) {
           expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
           const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
           for (const side of [-0.475, 0.475]) {
             expect(level.nearest(middle[0] + ex * side, -(middle[1] + ey * side), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, HALF_WIDTH), `beside the table between ${between.join(' and ')} on floor ${floor}`).toBeUndefined();
           }
+          continue;
+        }
+        // The leaf of an open door can stand at one end of a long open side that no route goes through. A clear 1 m is left to pass it.
+        const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
+        const isWalked = plan.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === floor && between.includes(spot.cell) && between.includes(route[i - 1].cell) && spot.cell !== route[i - 1].cell));
+        if (leaf && !isWalked && length > 1.5) {
+          const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+          const isFree = (side: number, reach = 0.25) => [-0.24, -0.12, 0, 0.12, 0.24].every((across) =>
+            level.nearest(middle[0] + ex * side + nx * across, -(middle[1] + ey * side + ny * across), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, reach) === undefined);
+          if (!isFree(0, HALF_WIDTH)) besideDoors++;
+          expect([-0.4, -0.35, -0.3, -0.2, 0, 0.2, 0.3, 0.35, 0.4].some(isFree), `beside the door between ${between.join(' and ')} on floor ${floor}`).toBe(true);
           continue;
         }
         // The crown's own stand is a little further in than this.
@@ -103,6 +116,7 @@ describe('the ways through', () => {
       }
     });
     expect(ways).toBeGreaterThan(5000);
+    expect(besideDoors).toBeLessThan(ways / 50);
   });
 });
 

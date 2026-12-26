@@ -1,0 +1,68 @@
+# Doors, gates and portcullises
+
+Doors stand open in the ways that people walk, and closed ones decorate walls that lead nowhere (Ed, 2026-12-26: "where it makes sense they should have open doors. Big double doors are cool, as are big doors with small doors set in them. Raised and lowered portcullis. Gates. The closed ones act as decorations on walls"). Nothing opens or closes yet. They are in the walkable castle, and one at a time on `furnishings.html`.
+
+| File | What it does |
+|---|---|
+| `src/doorFitting.ts` | How leaves, a wicket, bars and gratings fill an arched way, and where an open leaf stands. Plain numbers |
+| `src/props/doors.ts` | The shapes: a planked leaf, an iron gate's leaf and a portcullis; `doorIn` puts a whole one in its way, for the page |
+| `src/castle/doors.ts` | Which go where in a castle, as plain data |
+
+## Sizes
+
+In grid units, 2 m each. An `ArchedWay` is a way's width, where its arch springs and its top, so each piece follows the castle's own arches.
+
+| Piece | Size |
+|---|---|
+| Leaf | fills its way, or half of it, but for 0.005 at each side; 0.035 thick, 0.085 with its ironwork and timbers; planks near 0.1 wide. It hangs 0.015 over the floor, to clear carpets |
+| How many leaves | two where the way is over 0.95 wide, unless it is asked for otherwise; none under 0.3 |
+| Wicket | 0.36 × 0.85, over a step of 0.06, with 0.07 of the big leaf round it: near the free side of one of two leaves, or in the middle of one alone |
+| Iron gate | bars near 0.065 apart in a frame, and a row of rings between two rails |
+| Portcullis | bars near 0.17 apart both ways, in squares, with spikes of 0.075 |
+| Raised portcullis | its points hang at 0.6 of the arch's height, and never lower than 0.975 (1.95 m) |
+
+In the castle:
+
+| Way | Width | One leaf | Two leaves, each | Portcullis |
+|---|---|---|---|---|
+| Gate | 1.24 | | 0.6125, 6 planks or 8 bars | 7 uprights, 9 crossbars |
+| Wide doorway | 0.86 | 0.85, 9 planks | 0.4225, 4 planks or 6 bars | |
+| Narrow doorway | 0.56 | 0.55, 6 planks or 7 bars | | |
+| Wide arcade | 1.307 | | | 8 uprights, 9 crossbars |
+
+## Open doors
+
+- **Each gate** has great doors, studded, with a wicket in one, and a portcullis drawn up into its arch. These doors open outwards: straight inside a front gate the routes always turn aside, through where the leaves would stand.
+- **Every other door opens into a room** rather than a corridor, and into the grander of two rooms. Never into a stair.
+- **Grand rooms** (the gate hall, a great hall, the top room and the other destination rooms) have studded doors with scrolls on their straps, double where the way is wide.
+- **Rooms of one or two cells** have a single leaf, however wide the way, and larger ones double doors.
+- **Ways to a court or a wall-walk** have iron gates in three cases of ten. So do a few on the ground floor.
+- **No door at all**: a third of the ways between two plain chambers and at stairs; any place where no leaf fits; and every arcade, but that one wide arcade in seven on the two lowest floors has a raised portcullis. There is never anything between parts of one room.
+
+`hangDoors` tries a leaf swung right back against the wall, then less and less far, down to straight in. It takes the first place clear of:
+
+- walls, piers and their bases, mouldings, windows, and the vault with its ribs (`vaultOver` in `ceilings.ts`)
+- 0.4 all the way from the middle of each cell to each of its ways
+- the sides within a room that a route goes through; any other long one keeps at least 1.1 m clear
+- lamps, the crown, and other leaves
+
+What furnishes a room gives way to doors: a piece that a leaf would touch is left out (`clearOfDoors`), and so is a table that a door leaves no room to pass.
+
+## Closed ones
+
+Each stands in a **blind arch**: a recess 0.12 deep, cut only in the near half of the wall, with the same moulding as a real way. Behind bars is stone, and behind planks the dark. They are chosen before the windows, lamps and furnishings, which leave their walls alone.
+
+- **Great doors** with a wicket at the end of each great hall, on the wall furthest from its ways in.
+- **Ends of corridors** with no room behind: double doors or iron gates at half of them.
+- **A few plain walls** of other rooms with no room behind, at most one to a room.
+- **Lowered portcullises** on the ground: up to three round the outside of the curtain wall and two in courts, at least 10 m from each other and from a gate.
+
+## Drawing
+
+A leaf is one model for each size, style and hand, drawn with the furnishings (`models.ts`, `furnishingsView.ts`), so all leaves of a kind in sight are two draws. A castle has about 20 such models. Closed ones and open leaves are met as blocks.
+
+## Known limits
+
+- Like the furnishings, they throw no shadows, and arrive a moment after the stone.
+- An open leaf set out from the wall, to clear a shaft's base, shows a gap of up to 20 cm by its hinges.
+- Doors to rooms are as wide as their ways, 1.72 m at most: only the gates and the blind arches are larger.
