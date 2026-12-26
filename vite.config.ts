@@ -5,7 +5,8 @@ export default defineConfig({
   // GitHub Pages serves the site at /castle/.
   base: '/castle/',
   build: {
-    rolldownOptions: { input: ['index.html', 'architecture.html', 'topology.html', 'sky.html'] },
+    // Every page the site serves.
+    rolldownOptions: { input: ['index.html', 'architecture.html', 'topology.html', 'terrain.html', 'materials.html', 'sky.html'] },
     // Three.js alone is over Vite's default 500 kB warning.
     chunkSizeWarningLimit: 1000,
   },
