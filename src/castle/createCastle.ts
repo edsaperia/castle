@@ -20,7 +20,7 @@ import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import type { Approach } from './approach';
 import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
-import { layGround, turnFor, type CastleGround } from './ground';
+import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
 import { forecourtCells } from './railings';
@@ -45,6 +45,9 @@ export interface Castle {
 
 /** A fireplace as the player meets it, with its hearth stone. */
 const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
+
+/** Beside a river or a gorge, what keeps the player out of it ends under the castle's upper floors: 3 m. */
+const LOW_BARRIER = 1.5;
 
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
@@ -149,7 +152,7 @@ export function buildStone(recipe: RecipeRequest, seed: number, { plan }: Planne
 export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }: Planned = planFor(recipe, seed)): Outdoors {
   const storeys = new Storeys(plan);
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, forecourtCells(storeys, chanceOf(plan.seed)));
-  const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
+  const outdoors = [groundGeometry(ground.terrain), barriers(boundsOf(ground, storeys), ground.terrain.site.channel && LOW_BARRIER), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
   const approach = approachStone(ground.approach);
   return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...approach.map(geometryOf)]) };
 }

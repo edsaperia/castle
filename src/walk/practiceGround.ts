@@ -70,8 +70,8 @@ export function stairTowers(): Part[] {
   return [...towers, ...highBridge([H, -1 / 2], [5 * H, -1 / 2], 1, BRIDGE_DECK)];
 }
 
-/** Uprights that nobody sees, along the edge of deep water and round the map, to keep the player out of both. */
-export function barriers({ field, lakes, lakeOf, riverDepth }: Pick<Terrain, 'field' | 'lakes' | 'lakeOf' | 'riverDepth'>): THREE.BufferGeometry {
+/** Uprights that nobody sees, this `high`, along the edge of deep water and round the map, to keep the player out of both. */
+export function barriers({ field, lakes, lakeOf, riverDepth }: Pick<Terrain, 'field' | 'lakes' | 'lakeOf' | 'riverDepth'>, high = 4): THREE.BufferGeometry {
   const { size, heights } = field;
   const depth = (i: number) => (lakeOf[i] >= 0 ? lakes[lakeOf[i]].level - heights[i] : riverDepth[i]);
   /** A square of four points is out of bounds if any of them is deep, or if it is on the map's edge. */
@@ -83,8 +83,8 @@ export function barriers({ field, lakes, lakeOf, riverDepth }: Pick<Terrain, 'fi
   const positions: number[] = [];
   const fence = (i: number, j: number) => {
     const [p, q] = [i, j].map((k) => [positionOf(field, k % size), -positionOf(field, Math.floor(k / size))]);
-    const [low, high] = [Math.min(heights[i], heights[j]) - 1, Math.max(heights[i], heights[j]) + 4];
-    positions.push(p[0], low, p[1], q[0], low, q[1], q[0], high, q[1], p[0], low, p[1], q[0], high, q[1], p[0], high, p[1]);
+    const [low, top] = [Math.min(heights[i], heights[j]) - 1, Math.max(heights[i], heights[j]) + high];
+    positions.push(p[0], low, p[1], q[0], low, q[1], q[0], top, q[1], p[0], low, p[1], q[0], top, q[1], p[0], top, p[1]);
   };
   for (let row = 1; row < size - 1; row++) {
     for (let column = 1; column < size - 1; column++) {

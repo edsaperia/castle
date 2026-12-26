@@ -322,3 +322,54 @@ body:has(#diagnostic) #making {
 #update-says:empty {
   display: none;
 }
+
+#sensitivities {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 8px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+#sensitivities label {
+  display: flex;
+  justify-content: space-between;
+}
+
+#sensitivities output {
+  font-variant-numeric: tabular-nums;
+}
+
+#sensitivities input[type='range'] {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  accent-color: #4d463c;
+  /* Up and down still scrolls the panel. */
+  touch-action: pan-y;
+}
+
+#sensitivities .tick {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+#sensitivities .tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #4d463c;
+}
+
+/* There is no stick to move on a computer. */
+@media not (pointer: coarse) {
+  #sensitivities .for-touch {
+    display: none;
+  }
+}

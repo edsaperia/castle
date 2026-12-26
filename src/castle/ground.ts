@@ -1,12 +1,14 @@
 // The castle on its terrain. Everything of the castle's is in the plan's coordinates, and the land is brought to them:
 // turned so that the front gate has the easiest way up to it, and made level under the walls.
 import * as THREE from 'three';
+import { CHANNEL_ANGLE } from '../floorplan/channel';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Sky } from '../sky/sky';
 import type { Direction } from '../sky/sun';
 import { heightAt, positionOf, slopes, valueAt } from '../terrain/heightfield';
 import { smoothstep } from '../terrain/noise';
+import { fromChannel } from '../terrain/site';
 import type { Terrain } from '../terrain/terrain';
 import { layApproach, onRoad, type Approach } from './approach';
 import { entrancesOf, groundFall, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, startOut } from './entrances';
@@ -40,12 +42,10 @@ const turned = ([x, y]: Point, angle: number): Point => {
   return [x * cos - y * sin, x * sin + y * cos];
 };
 
-/** Of the ways out from the castle, the one with the gentlest and driest ground: that is where its gate should face. */
-export function easiestWay({ field, site, lakeOf, lakes, riverDepth }: Terrain): number {
+/** How hard each way out from the castle is, by its angle on the map: how steep its ground is, and how wet. */
+function hardnessOf({ field, site, lakeOf, lakes, riverDepth }: Terrain): (angle: number) => number {
   const depth = Float32Array.from(lakeOf, (lake, i) => (lake >= 0 ? lakes[lake].level - field.heights[i] : riverDepth[i]));
-  let best = { angle: 0, score: Infinity };
-  for (let way = 0; way < WAYS; way++) {
-    const angle = (way / WAYS) * 2 * Math.PI;
+  return (angle) => {
     let [score, last] = [0, heightAt(field, site.x + Math.cos(angle) * 20, site.y + Math.sin(angle) * 20)];
     for (let t = 22; t <= 80; t += 2) {
       const [x, y] = [site.x + Math.cos(angle) * t, site.y + Math.sin(angle) * t];
@@ -54,6 +54,16 @@ export function easiestWay({ field, site, lakeOf, lakes, riverDepth }: Terrain):
       score += (Math.max(0, Math.abs(height - last) / 2 - 0.25) + (valueAt(field, depth, x, y) > 0.3 ? 1.5 : 0)) * (90 - t);
       last = height;
     }
+    return score;
+  };
+}
+
+/** Of the ways out from the castle, the one with the gentlest and driest ground: that is where its gate should face. */
+export function easiestWay(terrain: Terrain, ways = Array.from({ length: WAYS }, (_, way) => (way / WAYS) * 2 * Math.PI)): number {
+  const hardness = hardnessOf(terrain);
+  let best = { angle: 0, score: Infinity };
+  for (const angle of ways) {
+    const score = hardness(angle);
     if (score < best.score) best = { angle, score };
   }
   return best.angle;
@@ -62,11 +72,21 @@ export function easiestWay({ field, site, lakeOf, lakes, riverDepth }: Terrain):
 /** Every plan's front gate faces this way, along its diagonal. */
 const GATE_FACES = -(3 / 4) * Math.PI;
 
-/** How far a plan is turned on a terrain, for its front gate to face the easiest way. */
-export const turnFor = (terrain: Terrain): number => easiestWay(terrain) - GATE_FACES;
+/**
+ * How far a plan is turned on a terrain, for its front gate to face the easiest way. Across a river or a gorge there are
+ * only two ways to lay the plan's channel along the land's own: with the gate on one bank, or on the other.
+ */
+export function turnFor(terrain: Terrain): number {
+  const { channel } = terrain.site;
+  if (!channel) return easiestWay(terrain) - GATE_FACES;
+  const across = channel.angle - CHANNEL_ANGLE + GATE_FACES;
+  return easiestWay(terrain, [across, across + Math.PI]) - GATE_FACES;
+}
 
 /** The land round a moat is level this much further out, for its far bank to stand as high as its near one. */
 const PAST_MOAT = 0.8;
+/** A moat runs out before it comes to a river or a gorge: it is gone this near to the bank, and whole so much further away. */
+const MOAT_ENDS = { short: 1, over: 4 };
 /** From a cell's middle to about where its walls stand. */
 const CELL_REACH = 1.1;
 /** The road's bed is this wide either side of its middle, and runs out to the land's own height by the second distance.
@@ -106,10 +126,20 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const column = i % field.size;
     return turned([positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y], -turn);
   };
+  const moatAt = (i: number, away: number, px: number, py: number) => {
+    if (!moat) return 0;
+    const depth = moatDepth(plan, moat, away, px, py);
+    if (!site.channel || depth === 0) return depth;
+    const column = i % field.size;
+    const toBank = fromChannel(site, positionOf(field, column), positionOf(field, (i - column) / field.size)) - site.channel.halfWidth;
+    return depth * Math.min(1, Math.max(0, (toBank - MOAT_ENDS.short) / MOAT_ENDS.over));
+  };
   heights.forEach((height, i) => {
     const column = i % field.size;
     const [x, y] = [positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y];
     if (Math.abs(x) > reach || Math.abs(y) > reach) return;
+    // A river or a gorge runs on under the castle as it was.
+    if (fromChannel(site, x + site.x, y + site.y) < (site.channel?.halfWidth ?? 0)) return;
     const [px, py] = turned([x, y], -turn);
     let toStone = Infinity;
     for (const [mx, my] of stone) toStone = Math.min(toStone, (px - mx) ** 2 + (py - my) ** 2);
@@ -121,7 +151,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     let away = Math.sqrt(toStone) - CELL_REACH;
     for (const [[mx, my], radius] of outer) away = Math.min(away, Math.hypot(px - mx, py - my) - radius);
     awayFrom.set(i, away);
-    const depth = moatDepth(plan, moat, away, px, py);
+    const depth = moatAt(i, away, px, py);
     if (depth <= 0) return;
     // Off the edge of a rock there is nothing to cut.
     heights[i] = Math.min(heights[i], level - depth);
@@ -151,7 +181,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
       const [px, py] = inPlan(i);
       const road = onRoad(approach, px, py);
       bare[i] = 1 - smoothstep(WORN[0], WORN[1], road.away);
-      const cut = moat ? moatDepth(plan, moat, awayFrom.get(i) ?? Infinity, px, py) : 0;
+      const cut = moatAt(i, awayFrom.get(i) ?? Infinity, px, py);
       const share = (1 - smoothstep(BED.flat, BED.out, road.away)) * Math.max(0, 1 - cut / 0.25);
       heights[i] = height * (1 - share) + (level + road.height - BED.sunk * Math.min(1, road.along / BED.over)) * share;
     });
@@ -174,6 +204,47 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const toMap = new THREE.Matrix4().makeRotationY(turn).setPosition(site.x, level + SUNK, -site.y);
   const shaped = isPlain ? {} : { slope: slopes(levelled), riverDepth, moisture, bare, murk };
   return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach };
+}
+
+/** Beside a gorge, squares of ground steeper than this are out of bounds: whoever fell in could never climb out. */
+const CLIFF = 1.6;
+/** So far from the castle's middle it is the land's own river again. */
+const CLIFFS_WITHIN = 60;
+/** This near to the channel's middle, ground far under the castle's is the gorge's bed. Elsewhere it is a hillside, to be walked on. */
+const BED_WITHIN = 14;
+/** The road is never shut off, nor the squares of ground it goes over: their corners are no further than this from its middle. */
+const ROAD_FREE = 3.6;
+
+/**
+ * The land as the player's bounds have it, across a river or a gorge. A gorge's cliffs are shut off like deep water. Under
+ * the castle nothing is, for there its own walls keep the player in.
+ */
+export function boundsOf({ terrain, turn, approach }: Pick<CastleGround, 'terrain' | 'turn' | 'approach'>, storeys: Storeys): Terrain {
+  const { field, site, riverDepth } = terrain;
+  if (!site.channel) return terrain;
+  const { size, spacing, heights } = field;
+  const shut = riverDepth.slice();
+  const within = new Set(storeys.plan.channel?.cells);
+  for (let i = 0; i < heights.length; i++) {
+    const column = i % size;
+    const row = (i - column) / size;
+    if (column === 0 || row === 0 || column === size - 1 || row === size - 1) continue;
+    const [x, y] = [positionOf(field, column) - site.x, positionOf(field, row) - site.y];
+    if (Math.hypot(x, y) > CLIFFS_WITHIN) continue;
+    const [px, py] = turned([x, y], -turn);
+    const cell = storeys.cellAt(px, py);
+    if (storeys.isInside(cell) || cell !== undefined && within.has(cell)) {
+      shut[i] = 0;
+      continue;
+    }
+    if (terrain.siteKind !== 'gorge') continue;
+    const steepest = Math.max(...[1, -1, size, -size].map((step) => heights[i] - heights[i + step])) / spacing;
+    const below = site.height - heights[i];
+    if (approach && onRoad(approach, px, py).away < ROAD_FREE) continue;
+    const isBed = below > 4 && fromChannel(site, x + site.x, y + site.y) < BED_WITHIN;
+    if (below > 1 && (steepest > CLIFF || isBed)) shut[i] = Math.max(shut[i], 1);
+  }
+  return { ...terrain, riverDepth: shut };
 }
 
 /** A sky as it stands over the turned castle. */
