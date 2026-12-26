@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { chapelRooms } from '../src/castle/chapel';
 import { designsFor } from '../src/castle/glassSheet';
 import { GLASS_TIER } from '../src/castle/glassTiles';
 import { housesOf } from '../src/materials/flags';
@@ -74,7 +75,10 @@ describe("a castle's glass", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const designs = designsFor(seed);
       expect(designsFor(seed)).toEqual(designs);
-      designs.forEach((design, tier) => expect(GLAZING_TIERS[tier]).toContain(design));
+      designs.slice(0, 3).forEach((design, tier) => expect(GLAZING_TIERS[tier]).toContain(design));
+      // And then the chapel's.
+      expect(designs).toHaveLength(4);
+      expect(designs[3]).toBe('Scene roundels');
     }
     // Over a few castles, more than one design of each tier comes up.
     for (const tier of [0, 1, 2]) expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => designsFor(seed)[tier])).size, `tier ${tier}`).toBeGreaterThan(1);
@@ -89,11 +93,13 @@ describe("a castle's glass", () => {
   it('is richest in the halls and plainest in the passages', () => {
     for (const castle of castles) {
       const kinds = new Map(castle.plan.rooms.map(({ id, kind }) => [id, kind]));
+      // The room first in line to be the chapel has the chapel's own design, the fourth.
+      const chapel = chapelRooms(castle.plan, castle.storeys).candidates[0]?.id;
       const seen = new Set<string>();
       for (const { room, tile } of castle.windows) {
         const kind = kinds.get(room)!;
         const { design } = castle.glass[tile];
-        expect(design, `${kind} ${room}`).toBe(GLASS_TIER[kind] ?? 2);
+        expect(design, `${kind} ${room}`).toBe(room === chapel ? 3 : GLASS_TIER[kind] ?? 2);
         seen.add(kind);
       }
       // The demo's great hall and its passages are both glazed, so the test sees both ends.

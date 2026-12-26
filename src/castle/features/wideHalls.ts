@@ -1,9 +1,19 @@
-// The wide vaults of high halls, from pier to pier with no columns between.
+// The wide vaults of high halls, from pier to pier with no columns between: their compound pillars and their ribs.
+import type { Point } from '../../grid/grid';
+import { compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from '../compoundPier';
 import { feature, type Vault } from '../feature';
-import { HALF_BAND, vaultFacets } from '../greatVaults';
-import { pier, shaft } from '../halfWall';
+import { vaultFacets } from '../greatVaults';
 import { FLOOR } from '../measures';
+import { pointKey } from '../storeys';
 import { isWideHall, shapeOfHall } from '../vaultBays';
+import { drawRib, hallPillars, vaultRibs, type VaultRib } from '../vaultRibs';
+
+/** A wide hall's free pillar: where it stands, from its foot to the top of its capitals, and its shafts. */
+export interface HallPillar { room: string; at: Point; foot: number; top: number; shafts: readonly PillarShaft[] }
+
+declare module '../feature' {
+  interface Made { 'wide halls': { pillars: HallPillar[]; responds: { room: string; at: Point }[]; ribs: (VaultRib & { room: string })[] } }
+}
 
 export const wideHalls = feature({
   name: 'wide halls',
@@ -22,11 +32,30 @@ export const wideHalls = feature({
 
   make(castle) {
     const { storeys } = castle;
+    const pillars: HallPillar[] = [];
+    const ribs: (VaultRib & { room: string })[] = [];
+    const responds: { room: string; at: Point }[] = [];
     for (const room of storeys.plan.rooms) {
       if (!isWideHall(storeys.plan, room)) continue;
-      const { piers, springing } = shapeOfHall(storeys.plan, storeys, room);
-      const [foot, top] = [(room.floor - 1) * FLOOR, springing + 0.02];
-      for (const at of piers) pier(castle.inRoom(room.id), 'Carved stone', { at, from: 0, to: 2 * Math.PI }, foot, shaft(HALF_BAND - 0.02, 0, top - foot));
+      const { piers, springing, rows, bays } = shapeOfHall(storeys.plan, storeys, room);
+      const foot = (room.floor - 1) * FLOOR;
+      const maker = castle.inRoom(room.id);
+      const style = shaftStyleOf(room, castle.chance);
+      for (const at of piers) {
+        const shafts = shaftsIn({ from: 0, to: 2 * Math.PI }, WIDE_SHAFTS, springing - foot);
+        compoundPier(maker, { at, from: 0, to: 2 * Math.PI }, GREAT_PILLAR, { base: foot, hasFoot: true, head: springing - foot }, shafts, style);
+        pillars.push({ room: room.id, at, foot, top: springing, shafts });
+      }
+      const facets = castle.undersideAt(room.floor + room.floorsHigh - 1, room.cells[0]) ?? [];
+      const own = new Set(room.cells);
+      const { wall } = hallPillars(storeys.plan, storeys, room);
+      responds.push(...wall.map((at) => ({ room: room.id, at })));
+      const cores = new Map([...piers.map((at) => [pointKey(at), shaftReach(GREAT_PILLAR)] as const), ...wall.map((at) => [pointKey(at), shaftReach(WALL_PILLAR)] as const)]);
+      for (const rib of vaultRibs(rows, bays, facets, springing, (at) => own.has(storeys.cellAt(...at) ?? ''), (at) => cores.get(pointKey(at)))) {
+        drawRib(maker, rib);
+        ribs.push({ ...rib, room: room.id });
+      }
     }
+    return { pillars, responds, ribs };
   },
 });

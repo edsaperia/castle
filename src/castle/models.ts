@@ -7,6 +7,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { altar, font, FRONTALS, pew, pulpit, tomb, type FrontalColour } from '../props/church';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { altarpiece } from '../props/altarpiece';
@@ -81,6 +82,11 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Altarpiece': return altarpiece(library, { width: w, height: l }, { seed: version + 1 });
     case 'Banner': return banner(library, { width, height: length, seed: version + 1 });
     case 'Lectern': return lectern(library);
+    case 'Altar': return altar(library, { colour: (Object.keys(FRONTALS) as FrontalColour[])[version % 4], seed: library.seed + version });
+    case 'Pew': return pew(library, { width: w });
+    case 'Pulpit': return pulpit(library);
+    case 'Font': return font(library);
+    case 'Tomb': return tomb(library);
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
     default: return undefined;
   }
