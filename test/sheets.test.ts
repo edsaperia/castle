@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BOOKSHELF_KINDS, bookshelfSheet } from '../src/materials/bookshelves';
 import { CARPET_DESIGNS, carpetBorder, carpetField } from '../src/materials/carpets';
 import { GLAZING_DESIGNS, glazingSheet } from '../src/materials/glazing';
+import { TAPESTRY_DESIGNS } from '../src/fitting';
+import { tapestryField } from '../src/materials/tapestries';
 import { pickVersions, versionBox, type Sheet } from '../src/materials/sheet';
 import { normalMap, type Surface } from '../src/materials/surface';
 import { seam, stepsAcross, turned } from './helpers/seams';
@@ -88,6 +90,24 @@ describe.each(CARPET_DESIGNS)('a %s carpet', (design) => {
   });
 });
 
+describe.each(TAPESTRY_DESIGNS)('a tapestry of %s', (design) => {
+  const sheet = tapestryField(design, 1);
+  const versions = each(6).map((k) => versionOf(sheet, k));
+
+  it('has the same edges in every version, though no two are alike', () => {
+    for (const version of versions.slice(1)) {
+      expect(sameEdges(version, versions[0], 8)).toBe(true);
+      expect(version.pixels.every((value, i) => value === versions[0].pixels[i])).toBe(false);
+    }
+  });
+
+  it('carries on from every version to the next, across and up', () => {
+    const pairs = versions.map((version, k) => [version, versions[(k + 1) % 6]] as const);
+    expectSeamless(pairs);
+    expectSeamless(pairs.map(([a, b]) => [onItsSide(a), onItsSide(b)] as const));
+  });
+});
+
 describe.each(BOOKSHELF_KINDS)('bookshelves of %s', (kind) => {
   it('have the same wood at the edges of every version, and carry on from bay to bay', () => {
     const versions = each(12).map((k) => versionOf(bookshelves, k));
@@ -121,6 +141,7 @@ describe('every sheet', () => {
     'carpet field': (seed) => carpetField('Floral', seed).surface,
     'carpet border': (seed) => carpetBorder('Floral', seed, 'Runner').strip.surface,
     'carpet corner': (seed) => carpetBorder('Lattice', seed, 'Large rug').corner,
+    tapestry: (seed) => tapestryField('Hunting scenes', seed).surface,
     bookshelf: (seed) => bookshelfSheet('Books and scrolls', seed).surface,
     glazing: (seed) => glazingSheet('Figures', seed).surface,
   };

@@ -19,7 +19,7 @@ const THREAD = 4;
 export const FIELD_VERSIONS = 6;
 export const BORDER_VERSIONS = 4;
 
-interface Dyes { ground: Colour; second: Colour; figure: Colour; accents: readonly Colour[]; dark: Colour }
+export interface Dyes { ground: Colour; second: Colour; figure: Colour; accents: readonly Colour[]; dark: Colour }
 const DYES: readonly Dyes[] = [
   { ground: [136, 34, 40], second: [36, 50, 92], figure: [214, 172, 94], accents: [[206, 190, 156], [62, 98, 82], [186, 84, 58]], dark: [48, 24, 34] },
   { ground: [34, 56, 104], second: [128, 36, 44], figure: [212, 176, 100], accents: [[214, 200, 168], [176, 78, 60], [86, 122, 142]], dark: [22, 28, 50] },
@@ -27,21 +27,25 @@ const DYES: readonly Dyes[] = [
   { ground: [92, 44, 84], second: [38, 70, 92], figure: [214, 178, 104], accents: [[212, 196, 170], [178, 76, 72], [92, 120, 88]], dark: [40, 24, 42] },
 ];
 
-/** The dyes one carpet is made of. Its field and its border are given the same seed, so that they match. */
-const dyesOf = (seed: number): Dyes => pick(DYES, createRng(deriveSeed(seed, 'dyes'))());
+/** The dyes one carpet or tapestry is made of. Its field and its border are given the same seed, so that they match. */
+export const dyesOf = (seed: number): Dyes => pick(DYES, createRng(deriveSeed(seed, 'dyes'))());
 
-/** Weaves and then paints a picture given thread by thread, from -1 to 1 or whatever scale `colourAt` likes. */
-function weave(width: number, height: number, tiles: boolean, seed: number, colourAt: (x: number, y: number) => Colour): Surface {
-  const surface = createSurface(width, height, width / PER_UNIT, { tiles, roughness: 1 });
+/** How fine a cloth is woven: pixels to one grid unit, and to one thread. */
+export interface Weave { perUnit: number; thread: number }
+
+/** Weaves a picture thread by thread, each thread one colour, and then paints it over. `colourAt` is given the thread's middle, in pixels. */
+export function weave(width: number, height: number, tiles: boolean, seed: number, colourAt: (x: number, y: number) => Colour, { perUnit, thread }: Weave = { perUnit: PER_UNIT, thread: THREAD }): Surface {
+  const surface = createSurface(width, height, width / perUnit, { tiles, roughness: 1 });
   const cells = (each: number): [number, number] => [Math.max(1, Math.round(width / each)), Math.max(1, Math.round(height / each))];
   const fade = noiseField(width, height, deriveSeed(seed, 'fade'), { cells: cells(64), octaves: 4 });
   const slub = noiseField(width, height, deriveSeed(seed, 'slub'), { cells: [cells(20)[0], cells(4)[1]], octaves: 1 });
+  const [across, up] = [Math.ceil(width / thread), Math.ceil(height / thread)];
+  const threads = Array.from({ length: across * up }, (_, k) => colourAt(((k % across) + 0.5) * thread, (Math.floor(k / across) + 0.5) * thread));
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      const [column, row] = [Math.floor(x / THREAD), Math.floor(y / THREAD)];
-      const colour = colourAt((column + 0.5) * THREAD, (row + 0.5) * THREAD);
-      const pile = 0.5 + 0.5 * Math.sin(((x + 0.5) / THREAD) * Math.PI) ** 2 * Math.sin(((y + 0.5) / THREAD) * Math.PI) ** 2;
+      const colour = threads[Math.floor(y / thread) * across + Math.floor(x / thread)];
+      const pile = 0.5 + 0.5 * Math.sin(((x + 0.5) / thread) * Math.PI) ** 2 * Math.sin(((y + 0.5) / thread) * Math.PI) ** 2;
       surface.relief[i] = pile * 1.2 + (slub[i] - 0.5) * 1.6;
       setPixel(surface.colour, i, mix(colour, [150, 128, 104], clamp01(fade[i] - 0.35) * 0.45), (0.84 + 0.16 * pile) * (0.84 + 0.34 * slub[i]));
     }
@@ -53,7 +57,7 @@ function weave(width: number, height: number, tiles: boolean, seed: number, colo
 interface Middle { petals: number; inner: Colour; outer: Colour; charges: readonly ((x: number, y: number) => boolean)[]; turn: number }
 
 /** A flower of petals `deep`: 1 or less inside it. */
-const flower = (x: number, y: number, petals: number, turn: number, deep = 0.22): number =>
+export const flower = (x: number, y: number, petals: number, turn: number, deep = 0.22): number =>
   Math.hypot(x, y) / (1 - deep + deep * Math.cos((Math.atan2(y, x) + turn) * petals));
 
 type FieldPattern = (u: number, v: number, dyes: Dyes, middle: Middle) => Colour;

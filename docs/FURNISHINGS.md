@@ -1,6 +1,6 @@
 # Furnishings that fit any space
 
-Windows, carpets, banquet tables and bookshelves, each built from whole repeating units, so that it can be asked for at any size (Ed, 2026-12-26: "Ideally there are repeating units so we can make them long/wide as we need them to be to fill spaces"). The page is `furnishings.html`.
+Windows, carpets, tapestries, banquet tables, fires and bookshelves, each built from whole repeating units, so that it can be asked for at any size (Ed, 2026-12-26: "Ideally there are repeating units so we can make them long/wide as we need them to be to fill spaces"). The page is `furnishings.html`.
 
 Sizes are in grid units, 2 m each.
 
@@ -25,6 +25,11 @@ const window = greatWindow(library, { width: 4.4, height: 6 }, { glazing: 'Grisa
 | Runner | `carpet`, `kind: 'Runner'` | 0.4 long, one wide | a border of 0.1 |
 | Trestle and feasting tables | `banquetTable` | a middle unit of 0.6, for two people each side | two ends of 0.3 |
 | High table | `highTable` | the same | the dais is 0.3 longer at each end, and 1.4 deep |
+| Tapestry | `wallTapestry` | 0.4 square for millefleur and heraldic, 0.8 for hunting and castle scenes | a border of 0.1, 0.05 of rod at each side and 0.08 above |
+| Fireplace | `fireplace` | a carved quatrefoil, 0.2 wide; 2 to 12 | two sides of 0.22; its breast fills the wall's height |
+| Fire-pit | `firePit` | a kerb stone of 0.2; 8 to 20 in the ring | 0.6 clear all round |
+| Long hearth | `longHearth` | a middle unit of 0.4; 1 to 8 | two ends of 0.2; 0.6 wide; 0.6 clear all round |
+| Brazier | `brazier` | a bar about every 0.08 | 0.2 to 0.45 across; 0.4 clear all round |
 | Bookshelf | `bookshelf` | a bay of 0.6 and a shelf of 0.2 | none |
 
 A great window's arch is always as tall as an equal-sided one, so a wide, low wall gets fewer lights. For such a wall, use a lancet row, or several great windows side by side: `fitRow(wall.width, { ends: 0, unit: window.width + gap })` says how many.
@@ -33,9 +38,16 @@ A great window's arch is always as tall as an equal-sided one, so a wide, low wa
 
 Ed, 2026-12-26: "we'll be seeing a lot of these textures as we navigate the castle so do what you can to make them not look repetitive when tiled".
 
-- **Versions.** Each unit is drawn several times over, with other flowers, charges, figures or books, on one sheet (`src/materials/sheet.ts`): 6 of a carpet's field, 4 of its border, 8 of a glazing panel, 12 of a shelf. All versions have the same edges, to the pixel, so any may stand by any other without a seam. Glazing panels are leaded all round instead, as real ones are.
+- **Versions.** Each unit is drawn several times over, with other flowers, charges, figures or books, on one sheet (`src/materials/sheet.ts`): 6 of a carpet's field, 4 of its border, 8 of a glazing panel, 6 of a tapestry's field, 12 of a shelf. All versions have the same edges, to the pixel, so any may stand by any other without a seam. Glazing panels are leaded all round instead, as real ones are.
 - **Which goes where** (`pickVersions`). No two alike touch, and those alike are kept as far apart as the number of versions allows.
-- **Slow tone** (`slowTone`). A carpet or bookshelf is a little darker in some places than others, over several repeats.
+- **Slow tone** (`slowTone`). A carpet, tapestry or bookshelf is a little darker in some places than others, over several repeats.
+
+## Fires
+
+- **A fireplace is in proportion to its wall**, not as large as fits: within 0.6 of its width. On an octagon's wall it is 0.84 wide with an opening of 0.4 by 0.43. On a wall of 3.4 it is 2.04, and its opening, 1.6 by 0.97, is high enough to walk into. It stands against the wall, so it needs no hole; its back is at z = 0.
+- **The flames** (`src/props/fire.ts`) are one shape, drawn in one go: 4 to 24 tongues that each turn to face the camera, their fire worked out by a small shader. They need no picture and throw no shadows.
+- **One lamp for each fire**, however large, which flickers. Make them move with `createFlicker`, as for candles. `isLit: false` gives a cold hearth, with neither.
+- **With the light shafts:** a fire is drawn after the shafts, and its lamp adds to their light. Each lamp costs every material in sight a little, so light only the fires near the player.
 
 ## Tables that suit the grid
 

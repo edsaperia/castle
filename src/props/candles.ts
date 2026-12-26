@@ -66,9 +66,11 @@ export function flameLight(strength: number, reach: number, position: THREE.Vect
  */
 export function createFlicker(root: THREE.Object3D): (seconds: number) => void {
   const flames: THREE.Object3D[] = [];
+  const fires: ((seconds: number) => void)[] = [];
   const lights: THREE.PointLight[] = [];
   root.traverse((object) => {
     if (object.name === 'Flame') flames.push(object);
+    if (object.name === 'Fire') fires.push(object.userData.burn as (seconds: number) => void);
     if (object instanceof THREE.PointLight && object.name === 'Flame light') lights.push(object);
   });
   const waver = (seconds: number, k: number) => {
@@ -80,6 +82,7 @@ export function createFlicker(root: THREE.Object3D): (seconds: number) => void {
       const w = waver(seconds, k);
       object.scale.set(0.88 + 0.12 * (1 - w), 0.8 + 0.2 * w, 0.88 + 0.12 * (1 - w));
     });
+    for (const burn of fires) burn(seconds);
     lights.forEach((light, k) => { light.intensity = (light.userData.strength as number) * (0.82 + 0.3 * waver(seconds, k + 500)); });
   };
 }

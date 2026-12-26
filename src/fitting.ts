@@ -116,3 +116,68 @@ export function fitBookshelf(wall: Wall): BookshelfFit | undefined {
   const up = fitRow(wall.height, { ends: 0, unit: BOOKSHELF.shelf });
   return across && up && { bays: across.repeats, shelves: up.repeats, width: across.size, height: up.size };
 }
+
+/** A fireplace's two sides together, its repeating unit of carved frieze, and the frieze and shelf over its opening. */
+export const FIREPLACE = { sides: 0.44, unit: 0.2, most: 12, mantel: 0.25, /** Of its wall, at most. */ share: 0.6 } as const;
+export interface FireplaceFit extends Wall { units: number; opening: Wall }
+
+/**
+ * A fireplace in proportion to its wall: within 0.6 of its width, though never smaller than two units if the wall has
+ * room for that. Its chimney breast goes on up to the top of the wall. In a wide hall its opening is high enough to walk into.
+ */
+export function fitFireplace(wall: Wall): FireplaceFit | undefined {
+  const row = { ends: FIREPLACE.sides, unit: FIREPLACE.unit, fewest: 2, most: FIREPLACE.most };
+  const found = fitRow(wall.width * FIREPLACE.share, row) ?? fitRow(wall.width, { ...row, most: 2 });
+  for (let units = found?.repeats ?? 0; units >= 2; units--) {
+    const across = units * FIREPLACE.unit;
+    const opening = { width: across, height: Math.min(1.05, 0.25 + 0.45 * across) };
+    if (opening.height + FIREPLACE.mantel <= wall.height * 0.75 + HAIR) return { units, width: across + FIREPLACE.sides, height: wall.height, opening };
+  }
+  return undefined;
+}
+
+/** The kerb of a fire-pit, or of a long hearth: each stone's length along it and how wide it is; and the room to pass round it. */
+export const FIRE_PIT = { stone: 0.2, kerb: 0.12, beside: 0.6, fewest: 8, most: 20 } as const;
+export interface FirePitFit extends Floor { stones: number }
+
+/** A round fire-pit whose kerb is whole stones. */
+export function fitFirePit(floor: Floor): FirePitFit | undefined {
+  const space = Math.min(floor.width, floor.length) - FIRE_PIT.beside * 2;
+  // The stones' lengths are measured along the middle of the kerb.
+  const found = fitRow(space, { ends: FIRE_PIT.kerb, unit: FIRE_PIT.stone / Math.PI, fewest: FIRE_PIT.fewest, most: FIRE_PIT.most });
+  return found && { stones: found.repeats, width: found.size, length: found.size };
+}
+
+export const LONG_HEARTH = { width: 0.6, end: 0.2, middle: 0.4, most: 8 } as const;
+export interface LongHearthFit extends Floor { middles: number }
+
+/** An oblong hearth down the middle of a long hall. */
+export function fitLongHearth(floor: Floor): LongHearthFit | undefined {
+  if (floor.width < LONG_HEARTH.width + FIRE_PIT.beside * 2 - HAIR) return undefined;
+  const found = fitRow(floor.length - FIRE_PIT.beside * 2, { ends: LONG_HEARTH.end * 2, unit: LONG_HEARTH.middle, most: LONG_HEARTH.most });
+  return found && { middles: found.repeats, width: LONG_HEARTH.width, length: found.size };
+}
+
+export interface BrazierFit extends Floor { bars: number }
+
+/** An iron basket of fire on legs, from 0.2 to 0.45 across, with whole bars round it. */
+export function fitBrazier(floor: Floor): BrazierFit | undefined {
+  const across = Math.min(0.45, Math.min(floor.width, floor.length) - 0.8);
+  if (across < 0.2 - HAIR) return undefined;
+  return { bars: Math.round((Math.PI * across) / 0.08), width: across, length: across };
+}
+
+export const TAPESTRY_DESIGNS = ['Millefleur', 'Hunting scenes', 'Castle scenes', 'Heraldic'] as const;
+export type TapestryDesign = (typeof TAPESTRY_DESIGNS)[number];
+/** One square repeat of each design: a whole scene, or a stretch of flowers or shields. */
+export const TAPESTRY_UNIT: Record<TapestryDesign, number> = { Millefleur: 0.4, 'Hunting scenes': 0.8, 'Castle scenes': 0.8, Heraldic: 0.4 };
+/** A tapestry's border, how far its rod reaches past it at each side, and the rod and loops above it. */
+export const TAPESTRY = { border: 0.1, rod: 0.05, above: 0.08 } as const;
+export interface TapestryFit extends Wall { across: number; up: number }
+
+export function fitTapestry(wall: Wall, design: TapestryDesign): TapestryFit | undefined {
+  const unit = TAPESTRY_UNIT[design];
+  const across = fitRow(wall.width, { ends: (TAPESTRY.border + TAPESTRY.rod) * 2, unit });
+  const up = fitRow(wall.height, { ends: TAPESTRY.border * 2 + TAPESTRY.above, unit });
+  return across && up && { across: across.repeats, up: up.repeats, width: across.size, height: up.size };
+}

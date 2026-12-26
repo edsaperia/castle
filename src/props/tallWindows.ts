@@ -21,7 +21,7 @@ export interface FittedWindowOptions {
 }
 
 /** The stone between the openings: flat bars with their corners cut off, front and back. */
-function tracery(outline: readonly THREE.Vector2[], openings: readonly Opening[], back: number, front: number, cut: number): THREE.BufferGeometry {
+export function tracery(outline: readonly THREE.Vector2[], openings: readonly Opening[], back: number, front: number, cut: number): THREE.BufferGeometry {
   const points: number[] = [];
   const add = (p: THREE.Vector2, z: number) => points.push(p.x, p.y, z);
   const [wide, narrow] = [openings.map((opening) => opening.outline(-cut)), openings.map((opening) => opening.outline(0))];

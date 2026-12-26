@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import {
-  fitBanquetTable, fitBookshelf, fitCarpet, fitGreatWindow, fitHighTable, fitLancetRow, fitRoseWindow, type CarpetKind, type TableKind,
+  fitBanquetTable, fitBookshelf, fitBrazier, fitCarpet, fitFireplace, fitFirePit, fitGreatWindow, fitHighTable, fitLancetRow, fitLongHearth, fitRoseWindow, fitTapestry,
+  TAPESTRY_DESIGNS, type CarpetKind, type TableKind, type TapestryDesign,
 } from '../fitting';
 import { BOOKSHELF_KINDS, type BookshelfKind } from '../materials/bookshelves';
 import { CARPET_DESIGNS, type CarpetDesign } from '../materials/carpets';
@@ -8,8 +9,10 @@ import { GLAZING_DESIGNS, type GlazingDesign } from '../materials/glazing';
 import type { MaterialLibrary } from '../materials/library';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { brazier, fireplace, firePit, longHearth } from '../props/fires';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
+import { wallTapestry } from '../props/wallTapestry';
 import { TRACERIES, type Tracery } from '../props/windowPlans';
 
 /** A furnishing the page can show. Sizes are in grid units; `other` is a wall's height or a floor's length. */
@@ -18,11 +21,15 @@ export interface Kind {
   /** What it fills, and so where the page puts it. */
   place: 'window' | 'wall' | 'floor' | 'floor by the wall';
   designs: readonly string[];
+  /** Shown in a dim room, for its fire to light. */
+  isFire?: boolean;
+  /** Hung from the top of the wall, rather than stood on the floor. */
+  isHung?: boolean;
   /** The size of the space at first and at most. */
   first: readonly [number, number];
   most: readonly [number, number];
   /** What fits, in words and as its own size; nothing if it does not fit. */
-  fit(width: number, other: number): { counts: string; size: readonly [number, number] } | undefined;
+  fit(width: number, other: number, design: string): { counts: string; size: readonly [number, number] } | undefined;
   make(library: MaterialLibrary, width: number, other: number, design: string): THREE.Group | undefined;
 }
 
@@ -46,6 +53,9 @@ const table = (kind: TableKind): Kind => ({
   },
   make: (library, width, length, design) => banquetTable(library, { width, length }, { kind, isDressed: design === 'Laid' }),
 });
+
+const BURNING = ['Lit', 'Unlit'];
+const burning = (design: string) => ({ isLit: design === 'Lit' });
 
 const glazed = (design: string) => ({ glazing: design as GlazingDesign });
 
@@ -85,6 +95,46 @@ export const KINDS: readonly Kind[] = [
       return found && { counts: `two ends and ${count(found.middles, 'middle unit')}, on a dais`, size: [found.width, found.length] };
     },
     make: (library, width, length, design) => highTable(library, { width, length }, { isDressed: design === 'Laid' }),
+  },
+  {
+    name: 'Tapestry', place: 'wall', isHung: true, designs: TAPESTRY_DESIGNS, first: [3, 1.9], most: [12, 6],
+    fit(width, height, design) {
+      const found = fitTapestry({ width, height }, design as TapestryDesign);
+      return found && { counts: `${found.across} × ${found.up} repeats`, size: [found.width, found.height] };
+    },
+    make: (library, width, height, design) => wallTapestry(library, { width, height }, { design: design as TapestryDesign }),
+  },
+  {
+    name: 'Fireplace', place: 'wall', designs: BURNING, isFire: true, first: [3.4, 1.9], most: [8, 6],
+    fit(width, height) {
+      const found = fitFireplace({ width, height });
+      return found && { counts: `${count(found.units, 'carved unit')}`, size: [found.width, found.height] };
+    },
+    make: (library, width, height, design) => fireplace(library, { width, height }, burning(design)),
+  },
+  {
+    name: 'Fire-pit', place: 'floor', designs: BURNING, isFire: true, first: [2.2, 2.2], most: [6, 6],
+    fit(width, length) {
+      const found = fitFirePit({ width, length });
+      return found && { counts: count(found.stones, 'kerb stone'), size: [found.width, found.length] };
+    },
+    make: (library, width, length, design) => firePit(library, { width, length }, burning(design)),
+  },
+  {
+    name: 'Long hearth', place: 'floor', designs: BURNING, isFire: true, first: [2.2, 4.6], most: [6, 10],
+    fit(width, length) {
+      const found = fitLongHearth({ width, length });
+      return found && { counts: `two ends and ${count(found.middles, 'middle unit')}`, size: [found.width, found.length] };
+    },
+    make: (library, width, length, design) => longHearth(library, { width, length }, burning(design)),
+  },
+  {
+    name: 'Brazier', place: 'floor', designs: BURNING, isFire: true, first: [1.2, 1.2], most: [3, 3],
+    fit(width, length) {
+      const found = fitBrazier({ width, length });
+      return found && { counts: count(found.bars, 'bar'), size: [found.width, found.length] };
+    },
+    make: (library, width, length, design) => brazier(library, { width, length }, burning(design)),
   },
   {
     name: 'Bookshelf', place: 'wall', designs: BOOKSHELF_KINDS, first: [3, 1.9], most: [12, 6],

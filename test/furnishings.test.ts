@@ -6,9 +6,11 @@ import { createWindowLights, windowOfProp } from '../src/lighting/windowLights';
 import { createMaterialLibrary } from '../src/materials/library';
 import { bookshelf } from '../src/props/bookshelves';
 import { carpet, CARPET_RAISE } from '../src/props/carpets';
+import { fireplace } from '../src/props/fires';
 import { propBounds } from '../src/props/parts';
 import { banquetTable, chair, highTable } from '../src/props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../src/props/tallWindows';
+import { wallTapestry } from '../src/props/wallTapestry';
 import { greatWindowPlan, lancetRowPlan, roseWindowPlan, TRACERIES, type WindowPlan } from '../src/props/windowPlans';
 import { createSky } from '../src/sky/sky';
 
@@ -273,6 +275,8 @@ it('the largest of each is made in under 4 seconds in all, its pictures included
     ['rose window', () => fittedRoseWindow(fresh, { width: 9, height: 9 })],
     ['carpet', () => carpet(fresh, { width: 12, length: 16 })],
     ['table', () => banquetTable(fresh, { width: 6, length: 16 }, { kind: 'Feasting table' })],
+    ['tapestry', () => wallTapestry(fresh, { width: 12, height: 6 }, { design: 'Hunting scenes' })],
+    ['fireplace', () => fireplace(fresh, { width: 12, height: 6 })],
     ['bookshelf', () => bookshelf(fresh, { width: 12, height: 6 })],
   ] as const).map(([name, make]) => {
     const from = performance.now();

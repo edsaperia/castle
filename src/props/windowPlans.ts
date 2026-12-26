@@ -59,7 +59,7 @@ export function lancetRowPlan({ lights, panels, width, height }: LancetRowFit): 
 }
 
 /** A round opening with `foils` round lobes, or a plain circle with none. */
-function foiled(x: number, y: number, radius: number, foils: number, turn: number, points = 32): Opening {
+export function foiled(x: number, y: number, radius: number, foils: number, turn: number, points = 32): Opening {
   // Lobes of radius q, their middles d from the opening's own.
   const d = radius * ({ 0: 0, 3: 0.48, 4: 0.52, 5: 0.58, 6: 0.63 }[foils] ?? 0.63);
   return {

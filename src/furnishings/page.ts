@@ -50,7 +50,7 @@ function show() {
   find('#width-size').textContent = `${inMetres(width)} m`;
   find('#other-size').textContent = `${inMetres(other)} m`;
   const { name, fit } = kindNow();
-  const found = fit(width, other);
+  const found = fit(width, other, designMenu.value);
   find('#fit').textContent = found ? `${name}: ${found.counts}, ${inMetres(found.size[0])} × ${inMetres(found.size[1])} m` : `${name}: too small a space`;
   if (isWaiting) return;
   isWaiting = true;

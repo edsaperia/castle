@@ -128,6 +128,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
       const shell = new Parts(library);
       const piece = kind.make(library, width, other, design);
       const isWindow = kind.place === 'window';
+      const isBurning = kind.isFire && design === 'Lit';
       if (kind.place.startsWith('floor')) {
         // The floor is just the space asked for.
         shell.add('Flagstone floor', box(width, WALL, other, 0, -WALL / 2, -other / 2));
@@ -150,6 +151,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
         if (kind.place !== 'floor') piece.rotation.y = Math.PI;
         if (kind.place === 'floor') piece.position.z = -other / 2;
         if (isWindow) piece.position.z = WALL * 0.95;
+        if (kind.isHung) piece.position.y = other - propBounds(piece).max.y;
         place.add(piece);
       }
       scene.add(place);
@@ -167,8 +169,8 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
       const eyes = eyesUsedTo(SKY);
       // A great window of pale glass is far brighter than its room.
       renderer.toneMappingExposure = isWindow ? 0.6 : 1;
-      ambient.intensity = isWindow ? 1.3 * eyes : 1.15;
-      lamp.intensity = isWindow ? 0.5 : 2.2;
+      ambient.intensity = isWindow ? 1.3 * eyes : isBurning ? 0.35 : 1.15;
+      lamp.intensity = isWindow ? 0.5 : isBurning ? 0.12 : 2.2;
       const span = Math.max(width, other, 2);
       lamp.position.set(span * 0.7, span * 1.1, -span * 1.1 - other * (isWindow ? 0 : 0.5));
       lamp.target.position.set(0, 0, kind.place.startsWith('floor') ? -other / 2 : 0);
