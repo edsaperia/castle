@@ -1,6 +1,13 @@
-import { createCastleView } from './castle/castleView';
-import { createCastle, type Castle } from './castle/createCastle';
-import { readAddress, skyOver } from './castle/address';
+import { readAddress, skyOver, writeAddress } from './castle/address';
+import { createBlueprintView } from './castle/blueprintView';
+import { createChooser } from './castle/chooser';
+import { createCastleMaterials } from './castle/castleMaterials';
+import { createCastleView, type CastleView } from './castle/castleView';
+import { openCastle, type OpenCastle } from './castle/createCastle';
+import { createModelStore, type ModelStore } from './castle/furnishingsView';
+import { LIBRARY_SEED } from './castle/tasks';
+import { createWorkshop } from './castle/workshop';
+import { createMaterialLibrary } from './materials/library';
 import { createControls } from './player/controls';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
@@ -11,46 +18,103 @@ const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
-const view = createCastleView(canvas);
 const controls = createControls(canvas, element('#move-stick'), element('#look-stick'));
 const asked = readAddress(location.search);
+const workshop = createWorkshop();
 
-let castle: Castle | undefined;
+const anySeed = () => Math.floor(Math.random() * 1_000_000);
+
+let view: CastleView | undefined;
+let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
+let store: ModelStore | undefined;
+let recipe = asked.recipe;
+/** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
+let latest = 0;
 /** For the browser checks: somewhere else to draw from. */
 let eye: View | undefined;
 
-function build(seed: number) {
-  walk = undefined;
-  making.textContent = 'Building the castle…';
-  document.body.classList.add('making');
-  // Two frames, so that the notice is on the screen before the work holds the page up.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const began = performance.now();
-    try {
-      castle = createCastle(asked.recipe, seed);
-    } catch (error) {
-      making.textContent = `This castle cannot be made. ${(error as Error).message}`;
-      return;
-    }
-    view.show(castle, createSky(skyOver(castle.plan.seed, asked.sky)));
+const materials = workshop.make('materials', null)
+  .then((pictures) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures)));
+
+const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
+const isDrawing = () => document.body.classList.contains('drawing');
+
+/** Makes a castle on the other threads, and shows its blueprint until it is ready. */
+async function build(seed: number) {
+  const own = ++latest;
+  const began = performance.now();
+  sheet.begin();
+  document.body.classList.add('making', 'drawing');
+  // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
+  void workshop.make('glass', { seed, tiles: [] });
+  try {
+    // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
+    workshop.make('blueprint', { recipe, seed }).then((blueprint) => { if (own === latest) sheet.draw(blueprint); }, () => {});
+    const land = workshop.make('land', { recipe, seed });
+    land.catch(() => {});
+    const stone = await workshop.make('stone', { recipe, seed });
+    const glass = await workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
+    if (own !== latest) return;
+    const [outdoors, ready] = [await land, await materials];
+    if (own !== latest) return;
+    sheet.finish();
+    const next = openCastle(stone, outdoors);
+    view ??= createCastleView(canvas, ready);
+    await view.show(next, glass, createSky(skyOver(next.plan.seed, asked.sky)), () => own === latest);
+    if (own !== latest) return;
+    castle = next;
     walk = createWalk(castle.level, castle.start);
-    canvas.dataset.made = String(Math.round(performance.now() - began));
-    const address = new URLSearchParams(location.search);
-    address.set('seed', String(castle.plan.seed));
-    link.href = `?${address}`;
-    link.textContent = `Seed ${castle.plan.seed}`;
-    document.body.classList.remove('making');
-  }));
+  } catch (error) {
+    if (own !== latest) return;
+    sheet.end();
+    document.body.classList.remove('drawing');
+    making.textContent = `This castle cannot be made. ${(error as Error).message}`;
+    return;
+  }
+  canvas.dataset.made = String(Math.round(performance.now() - began));
+  link.href = `?${writeAddress(location.search, recipe, castle.plan.seed)}`;
+  link.textContent = `Seed ${castle.plan.seed}`;
+  sheet.end();
+  document.body.classList.remove('making', 'drawing');
+  await furnish(castle, () => own === latest);
 }
+
+/** The furnishings come a little after the castle: they are inside, and the player starts outside. */
+async function furnish(into: OpenCastle, isWanted: () => boolean) {
+  store ??= createModelStore(await materials);
+  const missing = store.missing(into.dressed.furnishings.models);
+  if (missing.length) store.add(missing, await workshop.make('furnishings', missing));
+  if (isWanted()) await view!.furnish(into, store);
+  canvas.dataset.furnished = into.plan.seed.toString();
+}
+
+// The cog's panel closes by the cog, by a press anywhere else, by Esc, and when something in it has been chosen.
+const [cog, panel] = [element<HTMLButtonElement>('#cog'), element('#controls')];
+function openPanel(isOpen: boolean) {
+  panel.hidden = !isOpen;
+  cog.setAttribute('aria-expanded', String(isOpen));
+}
+cog.addEventListener('click', () => {
+  openPanel(panel.hidden !== false);
+  cog.blur();
+});
+document.addEventListener('pointerdown', ({ target }) => { if (!element('#options').contains(target as Node)) openPanel(false); }, { capture: true });
+window.addEventListener('keydown', ({ key }) => { if (key === 'Escape') openPanel(false); });
 
 /** Buttons give the keyboard back to the walk, or the space bar and Enter would press them again. */
 const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventListener('click', () => {
   button.blur();
+  openPanel(false);
   act();
 });
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
-onPress(element('#new-castle'), () => build(Math.floor(Math.random() * 1_000_000)));
+onPress(element('#new-castle'), () => build(anySeed()));
+const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
+  recipe = chosen;
+  void build(anySeed());
+});
+onPress(element('#choose'), () => chooser.open(recipe));
 
 // iPhones have no full screen for a page, so there the button stays hidden.
 fullScreen.hidden = !document.fullscreenEnabled;
@@ -74,7 +138,8 @@ let before = performance.now();
 function frame(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
-  if (walk) {
+  // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
+  if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
     walk.look(left, up);
     walk.advance(seconds, controls.wish());
@@ -87,7 +152,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-build(asked.seed ?? Math.floor(Math.random() * 1_000_000));
+build(asked.seed ?? anySeed());
 
 /** For the browser checks: looks from any place in the plan, x and y on the ground and z up. */
 Object.assign(window, {

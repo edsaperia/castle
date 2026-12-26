@@ -46,6 +46,8 @@ export function plankFloor(seed: number): Surface {
   const boards = 6;
   const width = SIZE / boards;
   const surface = createSurface(SIZE, SIZE, metres(1.5), { roughness: 0.75 });
+  const pieces = new Int32Array(SIZE * SIZE);
+  surface.pieces = { of: pieces };
   const lines = growthLines(seed, 2);
   const fibres = noiseField(SIZE, SIZE, deriveSeed(seed, 'fibres'), { cells: [100, 6], octaves: 2 });
   const wear = noiseField(SIZE, SIZE, deriveSeed(seed, 'wear'), { cells: [4, 3], octaves: 4 });
@@ -60,6 +62,7 @@ export function plankFloor(seed: number): Surface {
       const length = (0.42 + 0.16 * hash01(board, seed + 1)) * SIZE;
       const second = up >= length ? 1 : 0;
       const id = board * 2 + second;
+      pieces[i] = id;
       const fromEnd = second ? Math.min(up - length, SIZE - up) : Math.min(up, length - up);
       const fromSide = Math.min(across, width - across);
       const face = smoothstep(0.8, 4, Math.min(fromEnd, fromSide) + (fibres[i] - 0.5) * 2);
