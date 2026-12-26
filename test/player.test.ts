@@ -69,8 +69,8 @@ describe('walls', () => {
     const level = createMeshLevel([floor, strip, box(-4, 0, 2.5, -3.9, 1, 3)]);
     for (let i = 0; i < 400; i++) {
       const at = 0.65 + i * 0.004;
-      // On the line, but for the last bit of a number.
-      expect(level.nearest(-at, at * (1 - 2 ** -53), 0.2, 0.875, 0.125), `at ${at}`).toBeUndefined();
+      // On the line, but for the last bit of a number, or a hair to one side of it.
+      for (const off of [2 ** -53, 1e-12, 1e-9, 1e-8, 1e-7, -1e-9]) expect(level.nearest(-at, at * (1 - off), 0.2, 0.875, 0.125), `at ${at}, ${off} off`).toBeUndefined();
     }
     // In the strip itself, and through it, it is met.
     expect(level.nearest(-0.3, 0.3, 0.2, 0.875, 0.125)?.distance).toBeCloseTo(0, 9);

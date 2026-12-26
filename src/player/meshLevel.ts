@@ -27,8 +27,8 @@ export function mergeSolids(geometries: readonly THREE.BufferGeometry[]): Solids
   return { positions, index };
 }
 
-/** An upright face is a line from above. To someone exactly in line with it, its edges turn by less than this, which is only rounding. */
-const FLAT = 1e-9;
+/** From above, an upright face is a line: twice its area is less than this, which is only rounding. Nobody can be inside it. */
+const FLAT = 1e-5;
 
 const treeOver = ({ positions, index }: Solids): MeshBVH =>
   new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1)));
@@ -97,14 +97,15 @@ function levelOf(tree: MeshBVH): Level {
           addEdge(a, b, bottom, top);
           addEdge(b, c, bottom, top);
           addEdge(c, a, bottom, top);
-          let [left, right] = [false, false];
+          let [left, right, area] = [false, false, 0];
           for (let i = 0; i < corners; i++) {
             const j = (i + 1) % corners;
             const [px, pz] = [slice[i * 2] - x, slice[i * 2 + 1] - z];
             const [ex, ez] = [slice[j * 2] - x - px, slice[j * 2 + 1] - z - pz];
             const turn = px * ez - pz * ex;
-            if (turn > FLAT) left = true;
-            if (turn < -FLAT) right = true;
+            area += turn;
+            if (turn > 0) left = true;
+            if (turn < 0) right = true;
             const size = ex * ex + ez * ez;
             const k = size > 0 ? Math.min(1, Math.max(0, -(px * ex + pz * ez) / size)) : 0;
             const [nx, nz] = [px + ex * k, pz + ez * k];
@@ -112,7 +113,7 @@ function levelOf(tree: MeshBVH): Level {
             if (distance < best) [best, dx, dz, found] = [distance, nx, nz, true];
           }
           // All its edges turn the same way round the line: the line goes through it.
-          if (corners > 2 && left !== right) [best, dx, dz, found] = [0, 0, 0, true];
+          if (corners > 2 && left !== right && Math.abs(area) > FLAT) [best, dx, dz, found] = [0, 0, 0, true];
           return best === 0;
         },
       });
