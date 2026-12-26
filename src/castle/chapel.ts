@@ -78,10 +78,12 @@ export interface ChapelOptions {
   leavesIn(room: string): readonly Footprint[];
   /** The castle's lamps: nothing stands against a wall with a fireplace in it. */
   lamps: readonly Lamp[];
+  /** Rooms already given to something else, such as a kitchen. */
+  taken?: ReadonlySet<string>;
 }
 
 /** Lays out each chapel. */
-export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamps }: ChapelOptions): Chapels {
+export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamps, taken: given = new Set() }: ChapelOptions): Chapels {
   const models: Model[] = [];
   const keys = new Map<string, number>();
   const pieces: Furnishing[] = [];
@@ -103,6 +105,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
   const { candidates, wanted } = chapelRooms(plan, storeys);
   for (const room of candidates) {
     if (chapels.length >= wanted) break;
+    if (given.has(room.id)) continue;
     const own = new Set(room.cells);
     const free = (id: string) => !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`);
     const leaves = leavesIn(room.id);

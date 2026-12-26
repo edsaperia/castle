@@ -4,7 +4,6 @@ import { PARAPET_THICKNESS } from '../architecture/battlements';
 import type { Point } from '../grid/grid';
 import { bar, type Frame } from './halfWall';
 import type { MeshMaker, Place } from './meshData';
-import { flowerBox } from '../materials/flowers';
 import { PLANT_TILES, plantBox, type Plant } from './plantPictures';
 
 /** A course of broken stone, and about how long its stones are. */
@@ -43,15 +42,14 @@ export function fallenStone(maker: MeshMaker, [x, y]: Point, base: number, size:
 }
 
 /** A plant's picture on an upright sheet, from `left` to `right` along its foot. The material shows both sides of it. */
-function sheet(maker: MeshMaker, [lx, ly]: readonly [number, number], [rx, ry]: readonly [number, number], z: number, high: number, tile: number | 'climbing roses') {
-  const isRose = tile === 'climbing roses';
-  const [u, v, w, h] = isRose ? flowerBox(tile) : plantBox(tile);
+function sheet(maker: MeshMaker, [lx, ly]: readonly [number, number], [rx, ry]: readonly [number, number], z: number, high: number, tile: number) {
+  const [u, v, w, h] = plantBox(tile);
   const spots = [[u, v], [u + w, v], [u + w, v + h], [u, v + h]] as const;
-  maker.picture(isRose ? 'Flowers' : 'Ledge plants', [[lx, ly, z], [rx, ry, z], [rx, ry, z + high], [lx, ly, z + high]], (k) => spots[k]);
+  maker.picture('Ledge plants', [[lx, ly, z], [rx, ry, z], [rx, ry, z + high], [lx, ly, z + high]], (k) => spots[k]);
 }
 
 /** A tuft or a shrub standing free, on two sheets that cross. `roll` is from 0 to 1. */
-export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy' | 'climbing ivy'>, [x, y, z]: Place, size: number, roll: number) {
+export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy'>, [x, y, z]: Place, size: number, roll: number) {
   const tiles = PLANT_TILES[plant];
   const tile = tiles[Math.floor(roll * 97) % tiles.length];
   for (const turn of [roll * Math.PI, roll * Math.PI + Math.PI / 2]) {
@@ -60,23 +58,12 @@ export function growTuft(maker: MeshMaker, plant: Exclude<Plant, 'hanging ivy' |
   }
 }
 
-/** Ivy flat against a wall, out from it a little so that its leaves stand clear. It hangs from `z`, or climbs from it. */
-export function growIvy(maker: MeshMaker, plant: 'hanging ivy' | 'climbing ivy', frame: Frame, along: number, out: number, z: number, wide: number, high: number, roll: number) {
-  const tiles = PLANT_TILES[plant];
+/** Ivy that hangs from `z` flat against a wall, out from it a little so that its leaves stand clear. */
+export function hangIvy(maker: MeshMaker, frame: Frame, along: number, out: number, z: number, wide: number, high: number, roll: number) {
+  const tiles = PLANT_TILES['hanging ivy'];
   const tile = tiles[Math.floor(roll * 97) % tiles.length];
-  const foot = plant === 'hanging ivy' ? z - high : z;
+  const foot = z - high;
   // As seen from in front of the wall, its frame runs from right to left.
   const [left, right] = [frame.at(along + wide / 2, out, foot), frame.at(along - wide / 2, out, foot)];
   sheet(maker, [left[0], left[1]], [right[0], right[1]], left[2], high, tile);
-}
-
-/** Roses trained up a wall from its foot: two or three plants side by side, each in front of the last by a leaf. */
-export function growRoses(maker: MeshMaker, frame: Frame, along: number, out: number, wide: number, high: number, roll: number) {
-  const count = Math.max(1, Math.round(wide / 0.7));
-  for (let k = 0; k < count; k++) {
-    const [middle, half] = [along + ((k + 0.5) / count - 0.5) * wide, (wide / count) * 0.68];
-    const [near, tall] = [out + k * 0.012, high * (0.8 + 0.2 * ((roll * 13 + k * 0.41) % 1))];
-    const [left, right] = [frame.at(middle + half, near, -0.03), frame.at(middle - half, near, -0.03)];
-    sheet(maker, [left[0], left[1]], [right[0], right[1]], left[2], tall, 'climbing roses');
-  }
 }

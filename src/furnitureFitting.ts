@@ -1,7 +1,7 @@
 /**
  * The sizes of the furniture of a castle's chambers, and which size of each fits a space. Plain numbers in grid units
  * (2 m), so that a room can be furnished without drawing anything (docs/FURNITURE.md). `src/props/beds.ts`,
- * `cabinets.ts`, `pastimes.ts` and `washing.ts` make them.
+ * `cabinets.ts`, `pastimes.ts`, `washing.ts`, `kitchen.ts`, `stores.ts`, `library.ts` and `stables.ts` make them.
  */
 import { metres } from './scale';
 
@@ -15,7 +15,7 @@ const HANGINGS = ['Red', 'Blue', 'Green'] as const;
  * back; all in metres. `depth` and `height` are of all there is of it, with the seat drawn up to it. `front` is the floor to
  * keep clear before it, and `sides` beside it, to use it; or all round it, if it stands out on the floor.
  */
-interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean }
+interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean }
 const MAKINGS = {
   'Four-poster bed': { designs: HANGINGS, widths: [1.9, 1.5], depth: 2.2, height: 2.3, front: 0.55, sides: 0.5 },
   'Canopy bed': { designs: HANGINGS, widths: [1.6, 1.3], depth: 2.1, height: 2.2, front: 0.55, sides: 0.5 },
@@ -34,16 +34,50 @@ const MAKINGS = {
   'Chess table': { designs: ['Set out', 'A game begun'], widths: [1.87], depth: 0.7, height: 1.06, front: 0.35, isFree: true },
   'Card table': { designs: ['Round', 'Square'], widths: [1.6], depth: 1.6, height: 1.03, front: 0.35, isFree: true },
   Globe: { designs: ['On a stand'], widths: [0.75], depth: 0.75, height: 1.2, front: 0.45 },
+  // A kitchen's.
+  'Kitchen hearth': { designs: ['Spit and cauldron'], widths: [2.6, 2.1], depth: 1.05, height: 2.3, front: 0.75 },
+  'Bread oven': { designs: ['Domed'], widths: [1.5], depth: 1.2, height: 1.9, front: 0.6 },
+  'Work table': { designs: ['Bread and dough', 'Vegetables'], widths: [2.6, 2, 1.5], depth: 0.85, height: 1.14, front: 0.45, isFree: true },
+  'Pan rack': { designs: ['Copper pans', 'Onions and herbs'], widths: [1.7, 1.2], depth: 0.5, height: 1.95, front: 0.5 },
+  'Water butt': { designs: ['With a ladle'], widths: [0.75], depth: 0.75, height: 1, front: 0.45 },
+  // A store room's.
+  Barrels: { designs: ['Standing', 'On a rack'], widths: [1.5, 0.75], depth: 0.75, height: 1.5, lower: { Standing: 0.95 }, front: 0.45 },
+  Sacks: { designs: ['Grain', 'Flour'], widths: [1.4, 0.85], depth: 0.75, height: 0.95, front: 0.45 },
+  Crates: { designs: ['Apples', 'Roots'], widths: [1.4, 0.8], depth: 0.65, height: 1.05, front: 0.45 },
+  'Bottle rack': { designs: ['Wine'], widths: [1.4, 0.95], depth: 0.4, height: 1.7, front: 0.5 },
+  Ropes: { designs: ['On pegs'], widths: [1.1], depth: 0.6, height: 1.6, front: 0.45 },
+  Firewood: { designs: ['Split logs'], widths: [1.6, 1.1], depth: 0.5, height: 1.1, front: 0.45 },
+  // A library's.
+  'Tall bookcase': { designs: ['Books', 'Books and scrolls'], widths: [2.1, 1.5, 1], depth: 0.38, height: 2.38, front: 0.5 },
+  'Bookcase and ladder': { designs: ['Books'], widths: [2.1, 1.5], depth: 0.9, height: 2.38, front: 0.4 },
+  'Reading table': { designs: ['Open books', 'Maps'], widths: [2.2, 1.7], depth: 1.6, height: 1.15, front: 0.35, isFree: true },
+  // A stable's.
+  Stalls: { designs: ['With hay'], widths: [2.6, 1.4], depth: 2.2, height: 1.85, front: 0.6 },
+  'Tack rail': { designs: ['Saddles and bridles'], widths: [1.7, 1.1], depth: 0.6, height: 1.75, front: 0.5 },
+  'Hay heap': { designs: ['With a fork'], widths: [1.7, 1.2], depth: 1, height: 1.5, front: 0.45 },
+  'Water trough': { designs: ['Stone'], widths: [1.7, 1.2], depth: 0.6, height: 0.6, front: 0.5 },
+  Cart: { designs: ['With hay', 'Empty'], widths: [1.45], depth: 2.9, height: 1.5, lower: { Empty: 1.2 }, front: 0.35, isFree: true },
+  Straw: { designs: ['Strewn'], widths: [2.4, 1.7], depth: 2.4, height: 0.03, front: 0, isFlat: true },
 } as const satisfies Record<string, Making>;
 
 export type FurnitureKind = keyof typeof MAKINGS;
 export const FURNITURE_KINDS = Object.keys(MAKINGS) as FurnitureKind[];
 export const designsOf = (kind: FurnitureKind): readonly string[] => MAKINGS[kind].designs;
+/** Whether it only lies on the floor, to be walked over. */
+export const isFlat = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFlat;
 /** Whether it stands out on the floor. The rest stand with their backs to a wall. */
 export const isFreeStanding = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFree;
 
 /** Whether candles burn on it. */
-export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks');
+export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table';
+/** Whether a fire burns in it. */
+export const hasFire = (kind: FurnitureKind): boolean => kind === 'Kitchen hearth';
+
+/** Between two stalls, and at the end of each row of them, in metres. */
+export const PARTITION = 0.08;
+export const MANGER = { depth: 0.55, height: 0.8 };
+/** How many stalls a row of a width has, in metres. */
+export const stallsIn = (width: number): number => Math.round(width / 1.3);
 
 export interface FurnitureFit extends Space { /** Floor to keep clear before it and beside it. */ front: number; sides: number; isOneSided: boolean }
 

@@ -2,7 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
-import { FURNITURE_KINDS, hasCandles, isFreeStanding, type FurnitureKind } from '../furnitureFitting';
+import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import type { Room } from '../floorplan/floorPlan';
 import { HOUSES } from '../materials/flags';
@@ -17,6 +17,8 @@ import type { Lamp } from './lamps';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
+import { metres } from '../scale';
+import type { WorkRooms } from './workRooms';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
@@ -28,7 +30,7 @@ export type FurnishingKind =
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
   'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
-  ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind)),
+  ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
 /** Whose arms are on a shield or a tabard: the seed of the castle, for its houses, and which of them. */
@@ -54,6 +56,9 @@ export interface Model {
 export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture }: Model): string =>
   `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}`;
 
+/** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
+export interface Block { width: number; from: number; to: number; height: number; aside?: number }
+
 export interface Furnishing {
   /** Its model, as a number in the castle's `models`. */
   model: number;
@@ -62,13 +67,15 @@ export interface Furnishing {
   at: Place;
   /** The way its front faces, or its length runs, in radians anticlockwise from the plan's x. */
   facing: number;
-  /** What the player meets of it, if anything: across, out along `facing` from its place, and up. */
-  block: { width: number; from: number; to: number; height: number } | null;
+  /** What the player meets of it, if anything. */
+  block: Block | null;
+  /** What else, of a piece that one can walk into, such as a stall. */
+  more?: readonly Block[];
 }
 
 export interface Furnishings { models: Model[]; pieces: Furnishing[] }
-/** The furnishings of the rooms, and the light of the candles on them. */
-export interface RoomFurnishings extends Furnishings { candles: RoomLamp[] }
+/** The furnishings of the rooms, the light of the candles on them, and that of the fires in them. */
+export interface RoomFurnishings extends Furnishings { candles: RoomLamp[]; fires: RoomLamp[] }
 
 /** What a room is for, which decides what is in it. */
 type Use = Purpose | 'feast' | 'library' | 'solar' | 'gallery' | 'hall' | 'guard' | 'plain' | 'crown';
@@ -79,6 +86,7 @@ export interface FurnishOptions {
   hasVault(room: Room): boolean;
   hasWindow(floor: number, cell: string, side: number): boolean;
   lamps: readonly Lamp[];
+  workRooms: WorkRooms;
   /** What the door leaves of a room take up, standing open. */
   leavesIn(room: string): readonly Footprint[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
@@ -93,6 +101,9 @@ const EYE = 0.8;
 /** A few candles on a table: less than a candelabrum. */
 const MOST_CANDLELIT = 3;
 const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
+/** A kitchen's hearth: as a fireplace, and a little more. */
+const HEARTHLIGHT = { strength: 1.5, reach: 6.5 };
+const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room']);
 /** The foot of the taller sort of painting: what is lower than this may stand under one. */
 const PICTURE_FOOT = 0.56;
 /** A table and its benches are met as one block this wide: a little less than they are, to leave a way between them and a pier. */
@@ -102,12 +113,13 @@ const DEEPEST = 0.15;
 
 const LEVELS = { landscape: { width: 0.65, height: 0.5 }, portrait: { width: 0.42, height: 0.54 }, banner: { width: 0.5, height: 1.05 } };
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
   const { plan } = storeys;
   const models: Model[] = [];
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
+  const fires: RoomLamp[] = [];
   const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. So are those by a grille, to look through it. */
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
@@ -116,13 +128,13 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
   /** A castle keeps to two of the tapestry designs, and to a few versions of anything. */
   const designs = [...TAPESTRY_DESIGNS].sort((a, b) => chance(`tapestries ${a}`) - chance(`tapestries ${b}`)).slice(0, 2);
 
-  function add(model: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null) {
+  function add(model: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null, more?: readonly Block[]) {
     const key = modelKey(model);
     if (!numbers.has(key)) {
       numbers.set(key, models.length);
       models.push(model);
     }
-    pieces.push({ model: numbers.get(key)!, room: room.id, at, facing, block });
+    pieces.push({ model: numbers.get(key)!, room: room.id, at, facing, block, ...(more && { more }) });
   }
 
   const baseOf = (floor: number) => (floor - 1) * FLOOR;
@@ -361,6 +373,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   function useOf(room: Room): Use {
+    const work = workRooms.get(room.id);
+    if (work) return work.use;
     const roll = chance(`use ${room.id}`);
     switch (room.kind) {
       case 'topRoom': return 'crown';
@@ -409,18 +423,38 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
     const tallest = hasVault(room) ? 1.21 : 1.5;
     // A room too awkward for its first purpose has another.
     let [purpose, placed]: [Purpose, PlacedFurniture[]] = ['store room', []];
-    for (purpose of asked && room.kind === 'destinationRoom' ? [asked] : [asked ?? purposeOf(room, floor.area, neighbours, own('purpose')), 'bedchamber', 'study', 'store room'] as const) {
-      placed = furnishRoom({ floor, walls: open, purpose, taste, tallest, room: room.id, isLit: hasLamp, chance: own });
+    for (purpose of asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [asked ?? purposeOf(room, floor.area, neighbours, own('purpose')), 'bedchamber', 'study', 'store room'] as const) {
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, chance: own });
       if (placed.length) break;
     }
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
       const block = { width, from: 0, to: depth, height };
+      if (kind === 'Lectern') {
+        // It is made round its middle.
+        const middle = [at[0] + (Math.cos(facing) * depth) / 2, at[1] + (Math.sin(facing) * depth) / 2] as const;
+        add({ kind, width, length: depth, version: 0 }, room, [...middle, baseOf(room.floor)], facing, { width, from: -depth / 2, to: depth / 2, height });
+        continue;
+      }
+      if (kind === 'Stalls') {
+        // One can go in between the partitions, as far as the manger.
+        const thick = metres(PARTITION);
+        const each = (width - thick) / stallsIn(width / metres(1));
+        const partitions = Array.from({ length: stallsIn(width / metres(1)) + 1 }, (_, k): Block => ({ width: thick, from: 0, to: depth, height: metres(1.35), aside: -(width - thick) / 2 + k * each }));
+        add({ kind, width, length: height, version: 0, furniture: { design, timber: taste.timber, depth } }, room, [...at, baseOf(room.floor)], facing, { ...block, to: metres(MANGER.depth) }, partitions);
+        if (wall) armed.add(wall);
+        continue;
+      }
       if (kind === 'Bookshelf') add({ kind, width, length: height, version: version(`books ${wall}`, 4) }, room, [...at, baseOf(room.floor)], facing, block);
       else add({ kind, width, length: height, version: 0, furniture: { design, timber: taste.timber, depth } }, room, [...at, baseOf(room.floor)], facing, block);
-      if (wall) (height < PICTURE_FOOT ? lowBefore : armed).add(wall);
+      if (wall) (height < PICTURE_FOOT && !WORK.has(purpose) ? lowBefore : armed).add(wall);
     }
     // One light for the candles on each of a few tables.
-    const lit = placed.filter(({ kind, design }) => kind !== 'Bookshelf' && hasCandles(kind, design));
+    const isPiece = (kind: PlacedFurniture['kind']): kind is FurnitureKind => kind !== 'Bookshelf' && kind !== 'Lectern';
+    for (const { kind, at: [x, y], facing, depth } of placed) {
+      if (isPiece(kind) && hasFire(kind)) fires.push({ room: room.id, light: [x + Math.cos(facing) * depth, y + Math.sin(facing) * depth, baseOf(room.floor) + 0.35], ...HEARTHLIGHT });
+    }
+    if (purpose === 'stable' && placed.length) strewStraw(room);
+    const lit = placed.filter(({ kind, design }) => isPiece(kind) && hasCandles(kind, design));
     for (const { at: [x, y], facing, depth, height } of lit.slice(0, MOST_CANDLELIT)) {
       candles.push({ room: room.id, light: [x + Math.cos(facing) * (depth / 2 + 0.05), y + Math.sin(facing) * (depth / 2 + 0.05), baseOf(room.floor) + height + 0.1], ...CANDLELIGHT });
     }
@@ -428,8 +462,25 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
     return placed.length ? purpose : undefined;
   }
 
+  /** Straw over the floor of each cell, under whatever stands there. */
+  function strewStraw(room: Room) {
+    const design = 'Strewn';
+    for (const id of room.cells) {
+      const { centre: [x, y], cell: { shape } } = storeys.cells.get(id)!;
+      const [large, small] = sizesOf('Straw', design);
+      const { width, depth, height } = shape === 'tiltedSquare' || shape === 'octagon' ? large : small;
+      const facing = Math.PI / 4 + Math.floor(chance(`straw ${id}`) * 4) * (Math.PI / 2);
+      add({ kind: 'Straw', width, length: height, version: 0, furniture: { design, timber: taste.timber, depth } }, room, [x - (Math.cos(facing) * depth) / 2, y - (Math.sin(facing) * depth) / 2, baseOf(room.floor)], facing);
+    }
+  }
+
   // Bedchambers come first, for the rooms beside them to go with them.
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
+  for (const room of plan.rooms) {
+    const use = uses.get(room.id)!;
+    if (apart.has(room.id)) continue;
+    if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library') furnishChamber(room, use);
+  }
   for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
@@ -469,10 +520,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
       if (room.kind === 'greatHall') standArmour(room, 2, taken);
       dressWalls(room, [[hangTapestry, 0.55], [hangBanner, 0.15]], [[hangBanner, 0.6]]);
     } else if (use === 'library') {
-      const taken = layTables(room, 1, 1);
-      standInCorner(room, 'Lectern', taken);
-      rug(0.7, taken);
-      dressWalls(room, [[standShelf, 0.75], [hangPainting, 0.1]], [[hangBanner, 0.3]]);
+      rug(0.7);
+      dressWalls(room, [[hangPainting, 0.5], [hangTapestry, 0.15]], [[hangBanner, 0.3]]);
+    } else if (purpose && WORK.has(purpose)) {
+      // All that is on their walls is of use, and stands before them.
+      dressWalls(room, []);
     } else if (use === 'solar') {
       rug(0.95);
       if (!purpose) standInCorner(room, 'High-backed chair', new Set(rows()[0]?.cells.slice(0, 2)));
@@ -488,12 +540,12 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn,
       standArmour(room, 2);
       dressWalls(room, [[hangTapestry, 0.45], [hangBanner, 0.45]], [[hangBanner, 0.7]]);
     } else if (purpose) {
-      rug(purpose === 'store room' || purpose === 'bath room' ? 0 : 0.7);
-      dressWalls(room, [[hangTapestry, purpose === 'store room' ? 0 : 0.2], [hangPainting, purpose === 'store room' ? 0 : 0.25], [hangShield, 0.08]]);
+      rug(purpose === 'bath room' ? 0 : 0.7);
+      dressWalls(room, [[hangTapestry, 0.2], [hangPainting, 0.25], [hangShield, 0.08]]);
     } else {
       if (chance(`table ${room.id}`) < 0.45) layTables(room, 1, 2);
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
-  return { models, pieces, candles };
+  return { models, pieces, candles, fires };
 }

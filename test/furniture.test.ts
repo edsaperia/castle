@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { designsOf, FURNITURE_KINDS, hasCandles, sizesOf, type FurnitureFit, type FurnitureKind } from '../src/furnitureFitting';
+import { designsOf, FURNITURE_KINDS, hasCandles, hasFire, sizesOf, type FurnitureFit, type FurnitureKind } from '../src/furnitureFitting';
 import { FURNITURE_STUFFS, furnitureBox, furnitureSheet } from '../src/materials/furniture';
 import { createMaterialLibrary } from '../src/materials/library';
 import { furniture } from '../src/props/furniture';
@@ -59,7 +59,7 @@ describe('furniture', () => {
   it('burns candles where its fit says, with one lamp for them all unless the room is lit', () => {
     for (const { name, kind, design, fit, piece } of made) {
       const flames = piece.children.filter((child) => child.name === 'Flame');
-      expect(flames.length > 0, name).toBe(hasCandles(kind, design));
+      expect(flames.length > 0, name).toBe(hasCandles(kind, design) || hasFire(kind));
       expect(piece.children.filter((child) => child instanceof THREE.PointLight), name).toHaveLength(flames.length ? 1 : 0);
       if (flames.length) expect(furniture(library, kind, fit, { design, isLamp: false })!.children.some((child) => child instanceof THREE.PointLight)).toBe(false);
     }
