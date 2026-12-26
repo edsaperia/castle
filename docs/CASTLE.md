@@ -6,7 +6,7 @@ While a castle is made, the page draws its **blueprint**: the curtain wall, the 
 
 The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, and the seed. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -15,6 +15,8 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `storeys.ts` | Reads the floor plan: what is at each cell of each floor, and what stands on each of its sides |
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
+| `greatVaults.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower |
+| `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
@@ -54,6 +56,16 @@ It reads the floor plan only through what `FloorPlan` promises.
 
 - **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches, great doors standing open and a portcullis drawn up into its arch ([DOORS.md](DOORS.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
+
+## Grand architecture
+
+Everything the floor plan's grand dials ask for is drawn. The demo's own recipe asks for none of it yet.
+
+- **Great arches.** The block of rooms stands on vaults from pier to pier, with arches on all four sides that meet in creases. Each bay is at most 3 cells (10 m) long, and its piers stand where the plan says: on the ground, or on the roof of what is below. Half piers stand against the walls at its ends. The vaults spring at least 2.4 m over the ground, so one can walk under them.
+- **A vault is a height for every place in plan,** made of flat facets, and each cell takes its own share of it (`undersideOf`). So it fits any shape of cells, octagons and all, and neighbours always meet.
+- **High halls** of castles with large or grand rooms (two floors high or more, and 9 cells or more) have the same wide vaults and no columns, but for piers where they are over 3 cells broad both ways. Their windows are cut to fit under the arches, and their chandeliers hang low on long chains. Halls in other castles keep their columns.
+- **Open stairwells** are one room from floor to vault, however many the plan has (`withOpenWells`). Each storey's flight goes up along two walls with a level corner between. Balustrades run along the open sides, four slim columns stand round the middle, and one chandelier hangs down it.
+- **Magic.** Arches stand on nothing at their middles; a stairwell in a court has the same flights with nothing round them; and the stone under a tower on a tower spreads from its stem like a mushroom.
 
 ## Furnishings
 

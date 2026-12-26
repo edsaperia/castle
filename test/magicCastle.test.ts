@@ -1,0 +1,87 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { RecipeRequest } from '../src/recipe/recipe';
+import { innerCorners, isHeldUp, looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+
+const CASES: [string, RecipeRequest, number][] = [
+  ['every magic', { magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1, roomSizes: 'grand' }, 1],
+  ['its shape at three scales', { scales: 3, curtainWall: 'octagonal' }, 1],
+];
+
+describe.each(CASES)('a castle with %s', (_, request, seed) => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle(request, seed); });
+
+  it('is walked along every route to the top room', () => walkEveryRoute(castle));
+  it('has no holes, and draws all that can be seen', () => lookRound(castle));
+
+  it('has great towers that stand to their full height, roofs and all', () => {
+    expect(castle.plan.towers.length).toBeGreaterThan(0);
+    const see = looker(castle);
+    for (const { cells, to } of castle.plan.towers) {
+      const tops = cells.map((id) => {
+        const [x, y] = castle.dressed.storeys.cells.get(id)!.centre;
+        return see([x + 0.02, y + 0.01, 60], [0, 0, -1])!.z;
+      });
+      // The plan now and then leaves out a corner cell that nothing could reach.
+      expect(tops.filter((top) => top >= to * 2).length).toBeGreaterThanOrEqual(cells.length * 0.85);
+    }
+  });
+});
+
+describe('magic', () => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle({ magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1 }, 1); });
+
+  it('needs no piers under an arch, a tower on a tower, or stairs in the open', () => {
+    const { plan, dressed: { storeys } } = castle;
+    const see = looker(castle);
+    const centre = (id: string) => storeys.cells.get(id)!.centre;
+    const arches = plan.arches.filter(({ over }) => over !== 'hall');
+    expect(arches).toHaveLength(2);
+    for (const { cells, floor } of arches) {
+      for (const [x, y] of innerCorners(castle, cells)) expect(isHeldUp(castle, see, [x, y], (floor - 2) * 2 + 0.05)).toBe(false);
+    }
+    const upper = plan.towers.filter(({ standsOn }) => standsOn);
+    expect(upper).toHaveLength(1);
+    for (const { cells, stem, from } of upper) {
+      const hanging = cells.filter((id) => !stem.includes(id));
+      expect(hanging).toHaveLength(5);
+      for (const [x, y] of hanging.flatMap((id) => storeys.cells.get(id)!.cell.outline)) {
+        // Clear of the stem's own walls and piers.
+        if (stem.some((id) => storeys.cells.get(id)!.cell.outline.some(([u, v]) => Math.hypot(u - x, v - y) < 1))) continue;
+        expect(castle.level.nearest(x, -y, (from - 2) * 2 + 1, (from - 2) * 2 + 1.2, 0.1)).toBeUndefined();
+      }
+    }
+    const [well] = plan.stairwells;
+    expect(well.isMagic).toBe(true);
+    // Stairs and landings with the sky over the last of them, and a way down past them all.
+    const [x, y] = centre(well.cells[4]);
+    expect(see([x + 0.02, y + 0.01, well.to * 2], [0, 0, 1])).toBeNull();
+    // Null is grass, which is the land's.
+    expect(see([x + 0.02, y + 0.01, well.to * 2], [0, 0, -1])?.z ?? 0).toBeLessThan((well.from - 1) * 2 + 0.1);
+  });
+});
+
+describe('the corners of a castle’s buildings', () => {
+  it('are closed, seen from the open air on any side', () => {
+    const castle = standCastle({}, 1);
+    const { storeys } = castle.dressed;
+    const see = looker(castle);
+    let looks = 0;
+    const inside: string[] = [];
+    for (const { id, centre: [x, y], sides } of storeys.cells.values()) {
+      for (let floor = 1; floor <= castle.plan.floors.length; floor++) {
+        const here = storeys.at(floor, id);
+        if (here === 'solid' || (here && !here.openToSky)) continue;
+        for (const { from: [px, py] } of sides) {
+          const hit = see([x, y, floor * 2 - 1.1], [px - x, py - y, 0]);
+          if (!hit) continue;
+          looks++;
+          if (hit.owner !== 'outside') inside.push(`${hit.owner} from ${id} on floor ${floor}`);
+        }
+      }
+    }
+    expect(looks).toBeGreaterThan(5000);
+    expect(inside).toEqual([]);
+  });
+});

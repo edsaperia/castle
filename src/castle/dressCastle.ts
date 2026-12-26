@@ -672,7 +672,8 @@ class Dresser {
       const { rows, as, bs } = this.rowsOf(tower.stem);
       const base = (floor - 1) * FLOOR;
       const facets = corbelFacets(rows, as, bs, Math.SQRT2 * H, base + 0.35, base + FLOOR - 0.12);
-      for (const id of tower.cells) if (!isBuilt(storeys.at(floor, id))) undersides.set(`${floor} ${id}`, facets);
+      // Now and then the plan leaves out a corner that nothing could reach.
+      for (const id of tower.cells) if (!isBuilt(storeys.at(floor, id)) && isBuilt(storeys.at(tower.from, id))) undersides.set(`${floor} ${id}`, facets);
     }
     for (const room of plan.rooms) {
       if (!isWideHall(plan, room)) continue;

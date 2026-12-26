@@ -43,6 +43,8 @@ export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit:
   for (const room of castle.plan.rooms) {
     // On a stair the eye would be inside its steps.
     if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair') continue;
+    // One storey of a stairwell in the open is thin air.
+    if (room.kind === 'stairwell' && castle.plan.stairwells.some(({ isMagic, cells }) => isMagic && cells.includes(room.cells[0]))) continue;
     for (const id of room.cells) {
       if (steps.has(`${room.floor} ${id}`)) continue;
       const [x, y] = castle.dressed.storeys.cells.get(id)!.centre;
