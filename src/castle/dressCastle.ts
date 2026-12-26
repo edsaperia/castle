@@ -5,7 +5,7 @@ import { direction, facesTowards } from '../architecture/plan';
 import type { FloorPlan, GreatArch, Room, Stairwell } from '../floorplan/floorPlan';
 import { LONGEST_BAY } from '../floorplan/grand';
 import { H, type Point } from '../grid/grid';
-import { gardenShapes, type GardenShapes } from '../props/garden';
+import { footingUnder, gardenShapes, type GardenShapes } from '../props/garden';
 import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
@@ -26,7 +26,7 @@ import { buildEntrance } from './entranceStone';
 import { spiralFlight, straightFlight } from './stairs';
 import { guardSide, openFlight, slab } from './flights';
 import { corbelFacets, faceOver, heightOver, undersideOf, HALF_BAND, vaultFacets, type Facet, type Rows } from './greatVaults';
-import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
+import { brokenWall, fallenStone, growIvy, growRoses, growTuft } from './ruins';
 import { withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 
@@ -158,16 +158,6 @@ function between(profile: readonly (readonly [number, number])[], low: number, h
 /** The ways walls leave each corner of a floor, in degrees. */
 type WallsAt = Map<string, Set<number>>;
 
-/** A block as wide as the foot of a garden piece, from there down into the ground. */
-function footingUnder(shapes: GardenShapes, deep: number): THREE.BufferGeometry {
-  const position = shapes.get('Carved stone')!.getAttribute('position');
-  let [wide, long] = [0, 0];
-  for (let i = 0; i < position.count; i++) {
-    if (position.getY(i) < 0.01) [wide, long] = [Math.max(wide, Math.abs(position.getX(i))), Math.max(long, Math.abs(position.getZ(i)))];
-  }
-  return new THREE.BoxGeometry(wide * 2, deep, long * 2).translate(0, -deep / 2, 0).toNonIndexed();
-}
-
 class Dresser {
   private readonly storeys: Storeys;
   private readonly chance: (name: string) => number;
@@ -288,7 +278,7 @@ class Dresser {
       const matrix = new THREE.Matrix4().makeRotationAxis(up, facing + Math.PI / 2).setPosition(at[0], -fall, -at[1]);
       for (const [material, geometry] of known.get(key)!) {
         const isStone = material === 'Carved stone' || material === 'Flagstone floor';
-        (isStone ? this.outsideMaker(at) : others).shape(material, geometry, matrix, material === 'Water');
+        (isStone ? this.outsideMaker(at) : others).shape(material, geometry, matrix, material === 'Water' || material === 'Flowers');
       }
       if (footing > 0) this.outsideMaker(at).shape('Carved stone', footingUnder(known.get(key)!, footing), matrix);
     }
@@ -568,6 +558,10 @@ class Dresser {
     if (!hasHole && length > 1.5 && roll('climbing') < 0.14) {
       const high = 1.5 + 1.1 * roll('climbing high');
       growIvy(maker, 'climbing ivy', frame, length / 2, HALF_WALL + 0.025, -0.05, 1.5, high, roll('climbing'));
+      this.takeWall(frame, 1.5, 0, high);
+    } else if (!hasHole && length > 1.5 && roll('roses') < (entrancesOf(this.plan)[0].kind === 'porch' ? 0.3 : 0.12)) {
+      const high = 1 + 0.7 * roll('roses high');
+      growRoses(maker, frame, length / 2, HALF_WALL + 0.025, 1.4, high, roll('roses'));
       this.takeWall(frame, 1.5, 0, high);
     }
     for (let k = 0; k < 3; k++) {

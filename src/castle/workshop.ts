@@ -8,7 +8,7 @@ import type { Answer, Order } from './worker';
  * goes to the same one. All of a castle waits for its stone, so thread 0 does nothing else.
  */
 const THREAD: Record<TaskName, number> = {
-  plan: 0, stone: 0, materials: 1, lend: 1, furnishings: 1, glass: 2, plants: 2, cloths: 3, terrain: 3, land: 3, level: 3,
+  plan: 0, stone: 0, materials: 1, lend: 1, furnishings: 1, glass: 2, plants: 2, flowers: 2, cloths: 3, terrain: 3, land: 3, level: 3,
 };
 
 export interface Asked {

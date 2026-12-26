@@ -24,6 +24,9 @@ import { groundsMap, type Grounds } from './grounds';
 import { layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
+import { plantGrounds, type Planted, type Planting } from './planting';
+import { ARBOUR } from '../props/plants';
+import { heightAt } from '../terrain/heightfield';
 import { forecourtCells } from './railings';
 import { Storeys, type Grille } from './storeys';
 
@@ -72,19 +75,25 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
   return [new THREE.BoxGeometry(depth, height, width).translate(depth / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
 }
 
+/** One walks through leaves and flowers, and wades. */
+const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Water']);
+
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
 export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings, garden }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid), ...garden.pieces.flatMap(gardenSolid)];
+  [...[...rooms.values(), ...outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid), ...garden.pieces.flatMap(gardenSolid)];
 
 /** A piece in the garden is met as a plain block round it, so that nobody is caught in a fountain's rim. Paths are walked on. */
 function gardenSolid(piece: GardenPiece): THREE.BufferGeometry[] {
   const { model: { kind, width, height }, at: [x, y], facing, fall = 0 } = piece;
-  if (kind === 'Garden path') return [];
+  if (kind === 'Garden path' || kind === 'Flower bed' || kind === 'Knot garden') return [];
+  const put = (geometry: THREE.BufferGeometry) => geometry.rotateY(facing + Math.PI / 2).translate(x, -fall, -y);
+  // One goes in under an arbour, between its sides.
+  if (kind === 'Rose arbour') return [-1, 1].map((side) => put(new THREE.BoxGeometry(ARBOUR.post, height, ARBOUR.deep + ARBOUR.post).translate((side * (width - ARBOUR.post)) / 2, height / 2, 0)));
   const { from, to, radius } = groundOf(piece);
   const isLong = kind === 'Hedge' || kind === 'Stone bench';
   const block = isLong ? new THREE.BoxGeometry(Math.hypot(to[0] - from[0], to[1] - from[1]) + radius * 2, height, radius * 2)
     : kind === 'Statue' || kind === 'Pillar' || kind === 'Urn' || kind === 'Planter' ? new THREE.BoxGeometry(width, height, width) : new THREE.CylinderGeometry(width / 2, width / 2, height, 16);
-  return [block.translate(0, height / 2, 0).rotateY(facing + Math.PI / 2).translate(x, -fall, -y)];
+  return [put(block.translate(0, height / 2, 0))];
 }
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
@@ -125,8 +134,23 @@ function approachStone(approach: Approach | null): MeshData[] {
   return made;
 }
 
+/** Plants the plots of the grounds, on the ground as it lies. */
+function plantOn(plan: FloorPlan, { terrain, toPlan, grounds, approach }: CastleGround): Planted | null {
+  if (!grounds) return null;
+  const toMap = toPlan.clone().invert();
+  const place = new THREE.Vector3();
+  return plantGrounds({
+    plan, grounds, approach, chance: chanceOf(plan.seed),
+    heightAt(x, y) {
+      place.set(x, 0, -y).applyMatrix4(toMap);
+      place.y = heightAt(terrain.field, place.x, -place.z);
+      return place.applyMatrix4(toPlan).y;
+    },
+  });
+}
+
 /** The land made for a castle: its ground, its road, how the player meets them, and where the player starts. */
-export interface Outdoors { ground: CastleGround; approach: MeshData[]; start: Player; level: PackedLevel }
+export interface Outdoors { ground: CastleGround; approach: MeshData[]; planted: Planted | null; start: Player; level: PackedLevel }
 
 export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
@@ -156,7 +180,9 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, forecourtCells(storeys, chanceOf(plan.seed)));
   const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
   const approach = approachStone(ground.approach);
-  return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...approach.map(geometryOf)]) };
+  const planted = plantOn(plan, ground);
+  if (planted) outdoors.push(...planted.hedges, ...planted.pieces.flatMap(gardenSolid));
+  return { ground, approach, planted, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...approach.map(geometryOf)]) };
 }
 
 /** What is met in either of two levels. */
@@ -190,7 +216,7 @@ export interface PackedStone {
 }
 /** The same before its level is worked out, which another thread can do. */
 export type PackedShape = Omit<PackedStone, 'level'>;
-export interface PackedLand { land: Land; turn: number; toPlan: number[]; approach: MeshData[]; start: Player; grounds: PackedGrounds | null; level: PackedLevel }
+export interface PackedLand { land: Land; turn: number; toPlan: number[]; approach: MeshData[]; planting: Planting | null; start: Player; grounds: PackedGrounds | null; level: PackedLevel }
 
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
@@ -198,8 +224,8 @@ export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
   ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
-export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, approach, start, level }: Outdoors): PackedLand => ({
-  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, start, level,
+export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, approach, planted, start, level }: Outdoors): PackedLand => ({
+  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, planting: planted && { meshes: planted.meshes, plots: planted.plots }, start, level,
   grounds: grounds && { ...grounds, map: groundsMap(grounds) },
 });
 
@@ -213,14 +239,16 @@ export interface CastleShape {
   toPlan: THREE.Matrix4;
   /** The stone of the road up to the front gate, and where the player starts. */
   approach: MeshData[];
+  /** What is planted in the grounds. */
+  planting: Planting | null;
   start: Player;
   grounds: PackedGrounds | null;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape { level: Level }
 
-export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, approach, start, grounds }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, start, grounds };
+export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, approach, planting, start, grounds }: PackedLand): CastleShape {
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, planting, start, grounds };
 }
 export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
   ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)) });

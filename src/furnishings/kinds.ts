@@ -14,7 +14,8 @@ import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
 import { DOOR_KINDS, doorIn, leavesOf, type DoorKind } from '../props/doors';
-import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
+import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel, type RoundKind, fitFlowerBed, fitKnot, KNOT_PATTERNS, TOPIARY_SHAPES } from '../gardenFitting';
+import { FLOWER_SEASONS } from '../materials/flowers';
 import { gardenPiece } from '../props/garden';
 import { brazier, fireplace, firePit, longHearth } from '../props/fires';
 import { banquetTable, highTable } from '../props/tables';
@@ -110,7 +111,7 @@ const outdoors = (name: string, place: Kind['place'], designs: readonly string[]
   },
   make(library, width, other, design) {
     const model = fit(width, other, design);
-    const piece = model && gardenPiece(library, model);
+    const piece = model && gardenPiece(library, model, FLOWER_SEASONS.find((season) => design.toLowerCase().endsWith(season)));
     // A path is made along x, and the page's floors run away from the eye.
     if (piece && place === 'floor') piece.rotation.y = Math.PI / 2;
     return piece;
@@ -120,6 +121,8 @@ const VERSIONS = ['First', 'Second', 'Third'] as const;
 const versioned = (kind: RoundKind, first: Kind['first'], most: Kind['most']): Kind => outdoors(kind, 'open ground', VERSIONS, first, most,
   (width, height, design) => { const model = fitRound(kind, { width, height }); return model && { ...model, version: VERSIONS.indexOf(design as 'First') }; });
 
+/** Summer first. */
+const IN_SEASON = ['summer', 'autumn', 'winter', 'spring'] as const;
 const GARDEN: readonly Kind[] = [
   outdoors('Statue', 'open ground', [...STATUE_FIGURES, ...STATUE_FIGURES.map((figure) => `${figure}, worn`)], [0.6, 1.6], [2, 4], (width, height, design) => {
     const model = fitRound('Statue', { width, height });
@@ -136,6 +139,11 @@ const GARDEN: readonly Kind[] = [
   versioned('Planter', [0.5, 0.9], [2, 2]),
   outdoors('Stone bench', 'open ground', ['Plain'], [1.2, 0.5], [4, 1], (width) => fitBench(width)),
   outdoors('Box hedge', 'open ground', ['Clipped'], [2, 0.3], [8, 1], (width, height) => fitHedge(width, height)),
+  outdoors('Topiary', 'open ground', TOPIARY_SHAPES, [0.6, 1.2], [2.4, 3], (width, height, design) => { const model = fitRound('Topiary', { width, height }); return model && { ...model, design }; }),
+  outdoors('Rose bush', 'open ground', ['Pink', 'White'].flatMap((colour) => IN_SEASON.map((season) => `${colour}, ${season}`)), [0.6, 0.6], [2, 2], (width, height, design) => { const model = fitRound('Rose bush', { width, height }); return model && { ...model, design: design.split(', ')[0] }; }),
+  outdoors('Rose arbour', 'open ground', ['Summer', 'Autumn', 'Winter', 'Spring'], [1, 1.4], [3, 3], (width, height) => fitRound('Rose arbour', { width, height })),
+  outdoors('Flower bed', 'open ground', ['Box', 'Stone'].flatMap((edge) => IN_SEASON.map((season) => `${edge}, ${season}`)), [2, 1.2], [4, 4], (width, depth, design) => fitFlowerBed({ width, depth }, design.split(', ')[0] as 'Box' | 'Stone')),
+  outdoors('Knot garden', 'open ground', KNOT_PATTERNS.flatMap((pattern) => IN_SEASON.map((season) => `${pattern}, ${season}`)), [3, 3], [5, 5], (width, depth, design) => fitKnot(Math.min(width, depth), design.split(', ')[0] as 'Rings')),
   outdoors('Garden path', 'floor', ['Gravel', 'Flags'], [0.7, 3], [4, 12], (width, length, design) => fitPath({ width, length }, design as 'Gravel' | 'Flags'), ({ width, height }) => [height, width]),
 ];
 

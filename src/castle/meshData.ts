@@ -6,7 +6,7 @@ import type { MaterialName } from '../materials/library';
 export type Place = readonly [x: number, y: number, z: number];
 
 /** What a face is made of: one of the castle's materials, or stained glass, which looks one way from inside and another from outside, or a plant's picture. */
-export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants' | 'Water';
+export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants' | 'Water' | 'Flowers';
 
 export interface MeshData {
   material: CastleMaterial;
@@ -223,6 +223,11 @@ export class MeshMaker {
         if (r1 > 1e-9) sheet.index.push(...faces[1]);
       }
     }
+  }
+
+  /** How long the index of each material is so far. */
+  *counts(): Generator<[CastleMaterial, number]> {
+    for (const [material, { index }] of this.sheets) yield [material, index.length];
   }
 
   finish(): MeshData[] {
