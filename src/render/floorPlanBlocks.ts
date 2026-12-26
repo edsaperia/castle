@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { FLOOR_HEIGHT } from '../architecture/measures';
 import { along, direction, distance, leftOf, sidesOf, type CellSides } from '../architecture/plan';
 import { spiralSteps } from '../architecture/stairs';
-import type { Bridge, Channel, FloorPlan, Opening, Room, RoomKind } from '../floorplan/floorPlan';
+import type { Bridge, Channel, FloorPlan, Opening, Room, RoomKind, Walkway } from '../floorplan/floorPlan';
+import { placeOn, stairDeck, WALKWAY_REACH, walkwayDoors } from '../floorplan/walkways';
 import type { Focus } from './floorPlanFocus';
 import { completeCells, H, type Cell, type Point } from '../grid/grid';
 
@@ -101,7 +102,7 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
   const byId = new Map(cells.map((cell) => [cell.id, cell]));
   const sides = new Map(cells.map((cell) => [cell.id, sidesOf(cell, cells.filter((other) => near(cell, other)))]));
   const openings = new Map<string, Opening>();
-  for (const opening of plan.openings) {
+  for (const opening of [...plan.openings, ...walkwayDoors(plan)]) {
     const [one, other] = opening.between;
     openings.set(`${opening.floor} ${one} ${other}`, opening).set(`${opening.floor} ${other} ${one}`, opening);
   }
@@ -165,6 +166,7 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
           if (bottom.floor === floor) drawFlight(faces, [bottom.cell, ...over!, top.cell].map((id) => middleOf(byId.get(id)!)), base, isHighest, magicWells.has(room) ? colours.magic : colours.stairTower);
         } else if (bottom.floor === floor) drawStair(faces, plan, byId, kind, room, bottom.cell, base, isHighest, colours.stairTower);
       }
+      for (const walkway of plan.walkways) if (!focus || focus.cells.has(walkway.sides[0].cell)) drawWalkway(faces, walkway, floor, base, isHighest, colours.bridge);
       for (const arch of plan.arches) if (arch.floor === floor + 1 && !isHighest && (!focus || arch.cells.every((id) => focus.cells.has(id)))) drawArch(faces, plan, byId, arch, base + FLOOR_HEIGHT - SLAB, arch.isMagic ? colours.magic : colours.arch);
       for (const pier of plan.arches.flatMap(({ piers }) => piers)) {
         if (floor < pier.from || floor >= pier.to || (focus && distance(pier.at, focus.middle) > focus.radius)) continue;
@@ -229,6 +231,30 @@ function drawStair(faces: Faces, plan: FloorPlan, cells: Map<string, Cell>, kind
     const at = (s: number, w: number): Point => [foot[0] + d[0] * (s - step / 2) + across[0] * w, foot[1] + d[1] * (s - step / 2) + across[1] * w];
     const [from, to] = [(i * 2 * step) / count, ((i + 1) * 2 * step) / count];
     faces.prism([at(from, -0.55), at(to, -0.55), at(to, 0.55), at(from, 0.55)], base, base + high, pale);
+  }
+}
+
+/** A walkway's deck with a low wall at its edge; or the steps of a stair up a court's wall, as far as they are in this storey. */
+function drawWalkway(faces: Faces, walkway: Walkway, floor: number, base: number, isHighest: boolean, colour: THREE.Color) {
+  const { kind, sides } = walkway;
+  const strip = (side: number, from: number, to: number, near: number, far: number) =>
+    [placeOn(walkway, side, from, near), placeOn(walkway, side, to, near), placeOn(walkway, side, to, far), placeOn(walkway, side, from, far)];
+  if (kind !== 'outsideStair') {
+    if (walkway.floor !== floor) return;
+    sides.forEach(({ edge }, side) => {
+      faces.prism(strip(side, 0, distance(...edge), 0, WALKWAY_REACH), base - SLAB, base + 0.01, colour);
+      faces.prism(strip(side, 0, distance(...edge), WALKWAY_REACH - 0.08, WALKWAY_REACH), base, base + PARAPET, colour);
+    });
+    return;
+  }
+  const limit = base + (isHighest ? CUT_HEIGHT : FLOOR_HEIGHT);
+  for (const { side, from, to, low, high } of stairDeck(walkway).pieces) {
+    const steps = Math.max(1, Math.round(Math.abs(high - low) / 0.13));
+    for (let i = 0; i < steps; i++) {
+      const [a, b] = [from + ((to - from) * i) / steps, from + ((to - from) * (i + 1)) / steps];
+      const top = low + ((high - low) * (high > low ? i + 1 : i)) / steps;
+      if (top > base + 0.01 && (!isHighest || top <= limit)) faces.prism(strip(side, a, b, 0, WALKWAY_REACH), base, Math.min(top, limit), colour);
+    }
   }
 }
 

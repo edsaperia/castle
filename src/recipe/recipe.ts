@@ -76,7 +76,7 @@ export interface CastleRecipe {
   magic: number;
   /** They are put on a plan once it is finished, wherever it has places for them, so the rest of it is the same without. */
   walkways: Walkways;
-  /** The most courts that have a cloister round them: a vaulted walk, open by arches to a garden in its middle. Each needs a court of 3 cells by 3 or larger, open above. */
+  /** The most courts that have a cloister round them: a vaulted walk, open by arches to a garden in its middle. Each needs a court of 3 cells by 3 or larger, open above, which not every castle has. */
   cloisters: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;

@@ -168,7 +168,7 @@ describe('walkways and cloisters on a plan', () => {
     });
   });
 
-  it('make cloisters of a walk one cell wide, all the way round a garden, with ways in on its four sides and only sky over it', () => {
+  it('make cloisters of a walk one cell wide, all the way round a garden, with ways in on its four sides and nothing close over it', () => {
     for (const plan of plans) {
       for (const { walk, garth } of plan.cloisters) {
         const [ring, garden] = [walk, garth].map((id) => plan.rooms.find((room) => room.id === id)!);
@@ -180,7 +180,7 @@ describe('walkways and cloisters on a plan', () => {
         for (const cell of garden.cells) { const [a, b] = place(cell); expect(a > a0 && a < a1 && b > b0 && b < b1).toBe(true); }
         const ways = plan.openings.filter(({ floor, between }) => floor === 1 && between.some((cell) => ring.cells.includes(cell)) && between.some((cell) => garden.cells.includes(cell)));
         expect(ways.map(({ kind }) => kind)).toEqual(['arcade', 'arcade', 'arcade', 'arcade']);
-        for (const cell of [...ring.cells, ...garden.cells]) for (let floor = 2; floor <= plan.floors.length; floor++) expect(at(plan, floor, cell)).toBeUndefined();
+        for (const cell of [...ring.cells, ...garden.cells]) for (const floor of [2, 3]) expect(at(plan, floor, cell)).toBeUndefined();
       }
     }
   });

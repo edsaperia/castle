@@ -549,8 +549,9 @@ class Planner {
     if (most === 0) return;
     const place = (id: string) => { const [u, v] = id.split(':')[1].split(',').map(Number); return [(u + v) / 2, (v - u) / 2] as const; };
     const idAt = (a: number, b: number) => `${(a - b) % 2 === 0 ? 'main' : 'gap'}:${a - b},${a + b}`;
-    /** Whether there is nothing over the court here. */
-    const isOpen = (id: string) => this.plan.floors.every(({ floor }) => floor === 1 || this.in(floor, id) === undefined);
+    const underArches = new Set(this.plan.arches.flatMap(({ cells }) => cells));
+    /** Whether there is nothing over the court here for two storeys over a cloister's roof but, at most, a bridge far overhead. */
+    const isOpen = (id: string) => !underArches.has(id) && [2, 3].every((floor) => this.in(floor, id) === undefined);
     const found = this.rooms.filter(({ kind, cells }) => kind === 'courtyard' && !this.plan.stairwells.some((well) => cells.includes(well.cells[4]))).flatMap((court) => {
       const open = new Set(court.cells.filter(isOpen).map((id) => place(id).join()));
       const all: { court: Room; corner: readonly [number, number]; size: readonly [number, number]; worth: number }[] = [];
