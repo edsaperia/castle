@@ -1,0 +1,174 @@
+// Offline mode in a real Chromium, at the size of a phone held sideways, on `vite preview` of the build:
+//   node test/browser/offline.ts [folder for screenshots]
+// It takes about a minute without a graphics card, so CI does not run it. It needs Playwright, which this
+// project does not list: a global one will do, found through NODE_PATH.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview, type Plugin } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2];
+const temporary = mkdtempSync(join(tmpdir(), 'castle-offline-browser-'));
+const limit = { timeout: 60_000 };
+
+/** A site of its own on a port of its own. Each build marks the castle page, so the page says which it is. */
+function createSite(port: number) {
+  const outDir = join(temporary, String(port));
+  let server: Awaited<ReturnType<typeof preview>>;
+  return {
+    address: `http://localhost:${port}/castle/`,
+    async deploy(name: string, withOffline = true) {
+      const mark: Plugin = {
+        name: 'mark-the-build',
+        transform: (code, id) => (id.endsWith('/src/castlePage.ts') ? `${code}\ndocument.body.dataset.build = '${name}';` : undefined),
+      };
+      const plain = { configFile: false as const, base: '/castle/' };
+      await build({ logLevel: 'silent', ...(withOffline ? {} : plain), build: { outDir, emptyOutDir: true }, plugins: [mark] });
+    },
+    // `mpa`, so that a missing file is a 404 as on GitHub Pages, and not the front page.
+    async start() { server = await preview({ logLevel: 'silent', appType: 'mpa', build: { outDir }, preview: { port, strictPort: true } }); },
+    stop: () => server.close(),
+  };
+}
+
+const browser = await chromium.launch();
+async function openPhone() {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error: Error) => errors.push(error.message));
+  page.on('console', (message: { type(): string; text(): string }) => { if (message.type() === 'error') errors.push(message.text()); });
+  const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.png`) }); };
+  return { context, page, errors, picture };
+}
+const step = (text: string) => console.log(`ok  ${text}`);
+
+async function checkCastle() {
+  const site = createSite(4391);
+  await site.deploy('first');
+  await site.start();
+  const { context, page, errors, picture } = await openPhone();
+  const made = () => page.waitForFunction(
+    () => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+  const seed = () => page.textContent('#this-castle');
+
+  await page.goto(`${site.address}?seed=12`);
+  await made();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const kept = await page.evaluate(async () => {
+    const [name] = await caches.keys();
+    const cache = await caches.open(name);
+    const sizes = await Promise.all((await cache.keys()).map(async (key) => (await (await cache.match(key))!.arrayBuffer()).byteLength));
+    return { name, files: sizes.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
+  });
+  const session = await context.newCDPSession(page);
+  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+  step('Chrome finds nothing against putting it on the home screen');
+  step(`one visit online keeps ${kept.files} files, ${(kept.bytes / 1e6).toFixed(2)} MB, as "${kept.name}"`);
+
+  await context.setOffline(true);
+  // The server is stopped as well, so that nothing can come from it.
+  await site.stop();
+  await page.reload();
+  await made();
+  assert.equal(await seed(), 'Seed 12');
+  await picture('offline-castle');
+  step('offline, a refresh of the castle works');
+
+  await page.click('#new-castle');
+  await page.waitForFunction(() => document.querySelector('#this-castle')!.textContent !== 'Seed 12', null, limit);
+  await made();
+  step(`offline, New castle works: ${await seed()}`);
+
+  await page.goto(`${site.address}castle.html?seed=7`);
+  await page.waitForURL(`${site.address}?seed=7`);
+  await made();
+  assert.equal(await seed(), 'Seed 7');
+  step('offline, an old link to castle.html reaches the castle');
+  assert.deepEqual(errors, []);
+  step('offline, no errors on the castle page');
+}
+
+async function checkOtherPages() {
+  const site = createSite(4393);
+  await site.deploy('first');
+  await site.start();
+  const { context, page, errors, picture } = await openPhone();
+  // Only the first of these is ever opened online.
+  const names = ['topology', 'architecture', 'floorplan', 'furnishings', 'grid', 'light', 'materials', 'sky', 'terrain', 'walk'];
+  await page.goto(`${site.address}${names[0]}.html`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await site.stop();
+  for (const name of names) {
+    await page.goto(`${site.address}${name}.html`, limit);
+    assert.match(await page.title(), /^Castle: /, name);
+    assert.ok(await page.evaluate(() => document.querySelector('canvas, svg') !== null), name);
+    if (name === 'light') await picture('offline-light');
+  }
+  step(`offline, the ${names.length} other pages open, after a visit to only one of them`);
+  assert.deepEqual(errors, []);
+  step('offline, no errors on the other pages');
+}
+
+async function checkUpdates() {
+  const site = createSite(4392);
+  await site.deploy('first');
+  await site.start();
+  const { context, page, errors } = await openPhone();
+  const visit = async (expected: string, what: string) => {
+    await page.goto(`${site.address}?seed=12&floors=2&paths=1&rooms=1`, limit);
+    await page.waitForFunction(() => document.body.dataset.build, null, limit);
+    assert.equal(await page.evaluate(() => document.body.dataset.build), expected, what);
+    step(what);
+  };
+  /** Until the browser has nothing more to install, and this many versions are kept. */
+  const settled = async (versions: number) => {
+    const end = Date.now() + limit.timeout;
+    for (;;) {
+      // Asked anew each time: waitForFunction takes the promise of an async question for a yes.
+      const done = await page.evaluate(async (count: number) => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return registration?.active?.state === 'activated' && !registration.installing && !registration.waiting && (await caches.keys()).length === count;
+      }, versions);
+      if (done) return;
+      assert.ok(Date.now() < end, `${versions} versions were never kept`);
+    }
+  };
+
+  await visit('first', 'the first visit opens the first version');
+  await settled(1);
+  await site.stop();
+  await site.deploy('second');
+  await context.setOffline(true);
+  await visit('first', 'a second version is deployed; offline, the first still opens');
+  await site.start();
+  await context.setOffline(false);
+  await visit('first', 'the next visit online opens the first at once, and fetches the second behind it');
+  await settled(2);
+  await visit('second', 'the visit after that opens the second');
+  await context.setOffline(true);
+  await visit('second', 'and so it does offline');
+  await context.setOffline(false);
+
+  await site.stop();
+  await site.deploy('without offline mode', false);
+  await site.start();
+  await visit('second', 'offline mode is taken out of the site; the next visit still opens the second');
+  await visit('without offline mode', 'and the visit after it comes from the site');
+  assert.equal(await page.evaluate(async () => Boolean(navigator.serviceWorker.controller ?? await navigator.serviceWorker.getRegistration())), false);
+  step('with no service worker left');
+  await site.stop();
+  assert.deepEqual(errors, []);
+  step('updates, no page errors');
+}
+
+try {
+  await Promise.all([checkCastle(), checkOtherPages(), checkUpdates()]);
+} finally {
+  await browser.close();
+  rmSync(temporary, { recursive: true, force: true });
+}
