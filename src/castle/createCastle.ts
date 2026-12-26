@@ -16,7 +16,7 @@ import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
 import { groundOf, type GardenPiece } from './garden';
-import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
+import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, type Lamp } from './lamps';
 import type { Approach } from './approach';
 import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
@@ -43,8 +43,6 @@ export interface Castle {
   start: Player;
 }
 
-/** A fireplace as the player meets it, with its hearth stone. */
-const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 /** Beside a river or a gorge, what keeps the player out of it ends under the castle's upper floors: 3 m. */
 const LOW_BARRIER = 1.5;
