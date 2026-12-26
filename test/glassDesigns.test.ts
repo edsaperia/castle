@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { designsFor } from '../src/castle/glassSheet';
 import { GLASS_TIER } from '../src/castle/glassTiles';
 import { housesOf } from '../src/materials/flags';
@@ -80,8 +80,14 @@ describe("a castle's glass", () => {
     for (const tier of [0, 1, 2]) expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => designsFor(seed)[tier])).size, `tier ${tier}`).toBeGreaterThan(1);
   });
 
+  // Built once, before the test, as other castle tests do (#69): two castles take a few seconds.
+  let castles: DressedCastle[] = [];
+  beforeAll(() => {
+    castles = [dressCastle(firstPlan(DEMO_RECIPE, 1)), dressCastle(firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7))];
+  }, 60_000);
+
   it('is richest in the halls and plainest in the passages', () => {
-    for (const castle of [dressCastle(firstPlan(DEMO_RECIPE, 1)), dressCastle(firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7))]) {
+    for (const castle of castles) {
       const kinds = new Map(castle.plan.rooms.map(({ id, kind }) => [id, kind]));
       const seen = new Set<string>();
       for (const { room, tile } of castle.windows) {
