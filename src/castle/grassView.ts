@@ -25,7 +25,7 @@ export interface GrassLook {
   /** How well the turf keeps its detail where it is seen at a low angle: Three.js's anisotropy. It is slow. */
   sharpness: number;
 }
-export const GRASS: GrassLook = { reach: 5, apart: 1 / 8, sharpness: 4 };
+export const GRASS: GrassLook = { reach: 5, apart: 1 / 8, sharpness: 2 };
 /** For a phone's chip. */
 export const GRASS_ON_PHONE: GrassLook = { reach: 4, apart: 1 / 7, sharpness: 1 };
 
