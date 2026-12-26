@@ -76,7 +76,12 @@ body {
   place-items: center;
   border-radius: 50%;
   background: rgb(250 247 240 / 80%);
-  font-size: 14px;
+}
+
+.stick svg {
+  width: 38px;
+  height: 38px;
+  fill: currentColor;
 }
 
 .stick.held {
