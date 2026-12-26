@@ -179,7 +179,8 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
 - **Rock's grain** on the ground, which is slow noise, is worked out only where the ground is bare and near enough to show it.
 - **Trees** more than 22 units off are four-sided cones.
-- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
+- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, between its two sides and between its foot and its top, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
+- What the castle's own walls hide outside is left out too: patches of its stone, the ground, trees, water and hills, and doors with the rooms behind them. `outlook.ts` sends 2,048 level rays from the eye over the plan, all round or out through the ways, and keeps for each how high the solid stone it has passed hides what is behind. What stands outside knows from its thread how low and high it is in each square of the plan (`extents.ts`). It errs one way only: something hidden may be drawn, but nothing in sight is left out. It takes 1 to 4 ms on the build machine, once every 12 cm of the way. Whoever adds stone outside with `outsideAt` or `addOutside` gets this for nothing. `test/outlook.test.ts` checks it against looks that really meet the stone.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.
@@ -205,5 +206,5 @@ A phone has no console, so the page says it itself.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.
 - Light through two windows in a row takes the colours of the first only.
-- `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
+- What stands on arches, such as a bridge or what is over a river or a gorge, hides nothing outside, though much of it could.
 - Doors in the open that are more than 18 units off, or on another side, show a plain dimness inside.

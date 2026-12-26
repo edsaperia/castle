@@ -21,7 +21,7 @@ import { ROAD } from './entranceStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
-import { MeshMaker, type MeshData } from './meshData';
+import { MeshMaker, placed, type MeshData } from './meshData';
 import { Storeys, type Grille } from './storeys';
 
 /**
@@ -101,7 +101,7 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
     one.land?.stone?.(maker, madeBy(made, one));
     if (isAll) one.land?.shapes?.(maker, madeBy(made, one));
   }
-  const stone = maker.finish();
+  const stone = placed(maker.finish());
   for (const { light } of stone) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return stone;
 }
@@ -182,7 +182,7 @@ export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedS
   ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, onLand, stone, start, level }: Outdoors): PackedLand => ({
-  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
+  land: makeLand(terrain, toPlan.elements), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
   grounds: grounds && { ...grounds, map: groundsMap(grounds) },
 });
 

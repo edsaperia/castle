@@ -2,6 +2,7 @@
 // wrap these. Places go in as plan coordinates (x, y on the ground, z up) and are kept in the drawing's (y up).
 import type * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
+import { extentOf, type Extent } from './extents';
 
 export type Place = readonly [x: number, y: number, z: number];
 
@@ -22,7 +23,12 @@ export interface MeshData {
    */
   light: Uint8Array;
   index: Uint32Array;
+  /** Where it is, for what stands outside: so that it can be left out when the castle hides it. */
+  extent?: Extent;
 }
+
+/** The same meshes, which now know where they are. */
+export const placed = (meshes: readonly MeshData[]): MeshData[] => meshes.map((mesh) => ({ ...mesh, extent: extentOf(mesh.positions, mesh.index) }));
 
 const DIAGONAL = Math.SQRT1_2;
 
