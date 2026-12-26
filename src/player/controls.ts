@@ -7,6 +7,8 @@ export interface Controls {
   wish(): Wish;
   /** How far the head has turned since this was last asked, in radians to the left and up. */
   takeLook(seconds: number): { left: number; up: number };
+  /** The browser's number for the thumb on the move stick, if there is one, and how far it pushes. */
+  readonly moveStick: { touch: number | undefined; push: Push };
 }
 
 /** Radians for each pixel the mouse moves: a sweep of 18 cm at 800 pixels to the inch turns right round. */
@@ -32,6 +34,7 @@ function createStick(ring: HTMLElement) {
     ring.style.top = `${y}px`;
   };
   return {
+    get touch() { return pointer; },
     get push() { return push; },
     isFree: () => pointer === undefined,
     holds: (id: number) => id === pointer,
@@ -108,6 +111,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
+    moveStick,
     wish() {
       if (!moveStick.isFree()) return wishFromStick(moveStick.push);
       let [right, forward] = [0, 0];
