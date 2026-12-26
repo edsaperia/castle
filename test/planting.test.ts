@@ -7,10 +7,11 @@ import { inside, PATH_WIDTH } from '../src/castle/grounds';
 import { makeMaze, type Maze } from '../src/castle/maze';
 import { plantGrounds } from '../src/castle/planting';
 import { chanceOf } from '../src/castle/chance';
-import { reachOf } from '../src/gardenFitting';
+import { fitRound, reachOf } from '../src/gardenFitting';
 import type { Point } from '../src/grid/grid';
 import { FLOWER_SEASONS, FLOWER_SHEET, FLOWER_TILES, flowerBox, paintFlowers, seasonShift } from '../src/materials/flowers';
 import { placePlayer, tick } from '../src/player/movement';
+import { gardenShapes } from '../src/props/garden';
 import { createRng } from '../src/rng';
 import { heightAt } from '../src/terrain/heightfield';
 import { walkTo } from './helpers/walkRoutes';
@@ -120,6 +121,12 @@ describe('the maze of a castle', () => {
 });
 
 describe('what is planted in the grounds', () => {
+  it('has arbours whose posts go down into the ground', () => {
+    const timber = gardenShapes(fitRound('Rose arbour', { width: 1, height: 9 })!).get('Rough timber')!;
+    timber.computeBoundingBox();
+    expect(timber.boundingBox!.min.y).toBeCloseTo(-0.15, 5);
+  });
+
   it.each(EACH)('stands in its plots, or over the paths beside them, clear of the road and none on a plot it crosses: %s', (_, i) => {
     const { plan, ground: { grounds, approach }, planted } = castles[i];
     const [front] = entrancesOf(plan);

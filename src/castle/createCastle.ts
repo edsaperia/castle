@@ -127,12 +127,11 @@ function startOn(plan: FloorPlan, approach: Approach | null): Player {
 /** So low down, the open sky counts for this much on level paving (`skyShade.ts`). */
 const OPEN_SKY = 0.87;
 
-/** The stone of the road, and of what stands in the plots beside it, as plain data. */
-function approachStone(approach: Approach | null, pieces: readonly GardenPiece[] = []): MeshData[] {
+/** The road's stone, as plain data. */
+function approachStone(approach: Approach | null): MeshData[] {
   if (!approach) return [];
   const maker = new MeshMaker();
   buildApproach(maker, approach);
-  buildGarden(pieces, () => maker, maker);
   const made = maker.finish();
   for (const { light } of made) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return made;

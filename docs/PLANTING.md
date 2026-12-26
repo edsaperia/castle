@@ -39,7 +39,7 @@ Sizes in grid units, 2 m each.
 - **Arbours** stand over some of the paths beside beds and knots.
 - **A palace**, which has a porch, has more topiary, more planted lawns and more arbours.
 
-Beds, knots and hedges follow the slope of the land corner by corner (`drape`). What stands by itself is set in at the height of its middle.
+Beds, knots and hedges follow the slope of the land corner by corner (`drape`). What stands by itself is set in by 0.04 at its middle; stone has a footing below that, and an arbour's posts go on down.
 
 ## The maze
 

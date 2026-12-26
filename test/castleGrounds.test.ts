@@ -114,6 +114,21 @@ describe('the grounds of a finished castle', () => {
     const { pieces: all, maze } = castle.planted!;
     const isLoose = ({ at, model: { kind } }: (typeof all)[number]) => !['Flower bed', 'Knot garden', 'Rose arbour'].includes(kind) && !(maze && grounds!.plots.some((plot) => plot.kind === 'maze' && inside(plot, ...(inFrame(front, ...(at as [number, number])) as [number, number])) > 0));
     const pieces = all.filter(isLoose);
+    for (const { model, at, fall, facing } of all) {
+      const { kind } = model;
+      if (kind === 'Flower bed' || kind === 'Knot garden') continue;
+      // Set 8 cm into the ground at its middle, on purpose.
+      expect(-fall! - height(...(at as [number, number])), kind).toBeCloseTo(-0.04, 3);
+      const { from, to, radius } = groundOf({ model, at, facing });
+      for (const end of [from, to]) {
+        for (let k = 0; k < 8; k++) {
+          const over = -fall! - height(end[0] + radius * Math.cos((k * Math.PI) / 4), end[1] + radius * Math.sin((k * Math.PI) / 4));
+          // Uphill it is a little deeper. Downhill stone has a footing of 0.3 under it, and an arbour's posts go down by 0.15; a plant has neither.
+          expect(over, kind).toBeGreaterThan(-0.15);
+          expect(over, kind).toBeLessThan(kind === 'Topiary' || kind === 'Rose bush' ? 0.02 : 0.1);
+        }
+      }
+    }
     const before = castle.dressed.garden.pieces.filter(({ at }) => castle.dressed.storeys.at(1, castle.dressed.storeys.cellAt(...(at as [number, number]))) === undefined).map(groundOf);
     for (const piece of pieces) {
       const { from, to, radius } = groundOf(piece);
@@ -122,10 +137,6 @@ describe('the grounds of a finished castle', () => {
         const [u, v] = inFrame(front, ...(end as [number, number]));
         expect(grounds!.plots.some((plot) => inside(plot, u, v) > radius - 0.02 && !plot.isCrossed && plot.kind !== 'maze'), kind).toBe(true);
         expect(onRoad(approach!, ...(end as [number, number])).away - radius, kind).toBeGreaterThan(0.95);
-        // Its foot is over the ground by less than its stone goes down, and it is not buried.
-        const over = -piece.fall! - height(...(end as [number, number]));
-        expect(over, kind).toBeLessThan(0.25);
-        expect(over, kind).toBeGreaterThan(-0.3);
         for (const other of before) expect(fromLine(end as [number, number], other) - other.radius - radius, kind).toBeGreaterThan(0.2);
       }
       const { fall, at: [x, y] } = piece;
