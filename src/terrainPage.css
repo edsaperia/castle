@@ -1,0 +1,17 @@
+#controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+#controls input[type='range'] {
+  width: 110px;
+  min-height: 36px;
+  margin: 0;
+  accent-color: #4d463c;
+}
+
+#controls[aria-busy='true'] {
+  opacity: 0.6;
+}
