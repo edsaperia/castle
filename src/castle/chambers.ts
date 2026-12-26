@@ -430,7 +430,10 @@ export function furnishRoom({ floor, walls, purpose, taste, tallest, room, isLit
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  [...wantsOf(purpose, floor.area, chance), ...(second ? wantsOf(second, floor.area, chance) : [])].forEach((want, i) => {
+  const first = wantsOf(purpose, floor.area, chance);
+  [...first, ...(second ? wantsOf(second, floor.area, chance) : [])].forEach((want, i) => {
+    // Its second purpose brings only what is not there yet.
+    if (i >= first.length && placed.some(({ kind }) => (typeof want === 'string' ? want === kind : want.some((one) => one === kind)))) return;
     if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > FULL)) return;
     for (const kind of typeof want === 'string' ? [want] : want) if (stand(kind, i)) return;
   });

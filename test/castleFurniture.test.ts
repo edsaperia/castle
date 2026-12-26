@@ -181,7 +181,9 @@ describe('the furniture of the chambers', () => {
   it('lights a room by the candles on its tables, and only such a room', () => {
     for (const { castle: { candles }, byRoom } of castles) {
       const lit = [...byRoom].filter(([, own]) => own.some(({ kind, design }) => hasCandles(kind, design))).map(([id]) => id);
-      expect(candles.map(({ room }) => room).sort()).toEqual(lit.sort());
+      expect([...new Set(candles.map(({ room }) => room))].sort()).toEqual(lit.sort());
+      // Three to a room at most, for a room has six lights in all.
+      for (const id of lit) expect(candles.filter(({ room }) => room === id).length).toBeLessThanOrEqual(3);
       expect(lit.length).toBeGreaterThan(20);
       for (const { room, light: [x, y, z] } of candles) {
         const near = byRoom.get(room!)!.some(({ piece, kind, design }) => hasCandles(kind, design) && Math.hypot(piece.at[0] - x, piece.at[1] - y) < piece.block!.to && z > piece.at[2] + piece.block!.height);

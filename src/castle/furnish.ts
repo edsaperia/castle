@@ -88,6 +88,7 @@ const ROUND_CARPET = 0.18;
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
 /** A few candles on a table: less than a candelabrum. */
+const MOST_CANDLELIT = 3;
 const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
 /** The foot of the taller sort of painting: what is lower than this may stand under one. */
 const PICTURE_FOOT = 0.56;
@@ -415,10 +416,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn 
       else add({ kind, width, length: height, version: 0, furniture: { design, timber: taste.timber, depth } }, room, [...at, baseOf(room.floor)], facing, block);
       if (wall) (height < PICTURE_FOOT ? lowBefore : armed).add(wall);
     }
-    // One light for all the candles in a room, over the first that burn there.
-    const lit = placed.find(({ kind, design }) => kind !== 'Bookshelf' && hasCandles(kind, design));
-    if (lit) {
-      const { at: [x, y], facing, depth, height } = lit;
+    // One light for the candles on each of a few tables.
+    const lit = placed.filter(({ kind, design }) => kind !== 'Bookshelf' && hasCandles(kind, design));
+    for (const { at: [x, y], facing, depth, height } of lit.slice(0, MOST_CANDLELIT)) {
       candles.push({ room: room.id, light: [x + Math.cos(facing) * (depth / 2 + 0.05), y + Math.sin(facing) * (depth / 2 + 0.05), baseOf(room.floor) + height + 0.1], ...CANDLELIGHT });
     }
     if (placed.length) purposes.set(room.id, purpose);

@@ -53,7 +53,7 @@ It goes by the room's **floor area as measured**, not by its cells, by where it 
 | Small, on the ground floor | a store room, bath room, study or bedchamber |
 | Any other | any but a store room |
 
-Each purpose has a list of what it would have (`wantsOf`). Without its first piece it is no such room, and another purpose is tried. The rest come in turn until a third of the floor is taken. A floor over 32 m² has a second purpose too: a bedchamber is also a parlour, and a study a games room.
+Each purpose has a list of what it would have (`wantsOf`). Without its first piece it is no such room, and another purpose is tried. The rest come in turn until a third of the floor is taken. A floor over 32 m² has a second purpose too: a bedchamber is also a parlour, and a study a games room. That brings only what is not there yet.
 
 ## Where it stands
 
@@ -70,7 +70,7 @@ So it works for a room of any size and shape, and for one that is walked through
 
 **Hangings.** Nothing hangs behind tall furniture. Over what is lower than 1.12 m there may be a painting.
 
-**Candles.** Desks, card tables and some consoles have candles, and light their room as a lamp does (`candles` in the dressed castle). A room with no lamp gets the console with candlesticks.
+**Candles.** Desks, card tables and some consoles have candles, and each lights its part of the room as a lamp does, up to three in a room (`candles` in the dressed castle). A room with no lamp gets the console with candlesticks.
 
 ## Known limits
 
