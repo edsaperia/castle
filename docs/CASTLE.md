@@ -27,6 +27,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
 | `grounds.ts` | The lawns and garden plots on the flat land round the castle ([GROUNDS.md](GROUNDS.md)) |
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in those plots ([PLANTING.md](PLANTING.md)) |
+| `weathering.ts`, `outerWalls.ts`, `rainStreaks.ts`, `wallPlants.ts`, `onWallsView.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -69,6 +70,7 @@ A feature is one thing that a castle has, such as its doors, its lamps or its ga
    | `make` | the stone's thread, once the walls stand | its plain data, and any stone, through `outsideAt(place)`, `inRoom(room)` or `addOutside(name, maker)` |
    | `props` | the stone's thread | many copies of a few models. They are lit, solid and drawn with no more work |
    | `lights` | the stone's thread and the page | its lamps |
+   | `meshes` | the stone's thread | what its `view` draws outside by itself, to be shaded as the stone is |
    | `solids` | the stone's thread | what else the player meets of it, besides its stone and its props |
    | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, what is only seen there, and what is solid |
    | `paint` | another thread | one picture for the castle's seed |
@@ -144,7 +146,7 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 ## Age
 
-Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
+Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
 
 ## Grass
 
