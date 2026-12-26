@@ -14,6 +14,10 @@ export function gravel(seed: number): Surface {
   const cell = SIZE / across;
   const surface = createSurface(SIZE, SIZE, metres(0.9), { roughness: 1 });
   const dust = noiseField(SIZE, SIZE, deriveSeed(seed, 'dust'), { cells: [4, 4], octaves: 4 });
+  // Each pebble's place in its cell and its size, worked out once: every pixel looks at nine of them.
+  const pebbles = Array.from({ length: across * across }, (_, id) => ({
+    x: 0.15 + 0.7 * hash01(id, seed), y: 0.15 + 0.7 * hash01(id, seed + 1), size: 1.6 * hash01(id, seed + 2),
+  }));
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const i = y * SIZE + x;
@@ -22,10 +26,15 @@ export function gravel(seed: number): Surface {
       for (let r = row - 1; r <= row + 1; r++) {
         for (let c = column - 1; c <= column + 1; c++) {
           const id = wrap(r, across) * across + wrap(c, across);
-          const [dx, dy] = [(c + 0.15 + 0.7 * hash01(id, seed)) * cell - x, (r + 0.15 + 0.7 * hash01(id, seed + 1)) * cell - y];
-          const distance = Math.sqrt(dx * dx + dy * dy) - 1.6 * hash01(id, seed + 2);
-          if (distance < best) [next, best, nearest] = [best, distance, id];
-          else if (distance < next) next = distance;
+          const pebble = pebbles[id];
+          const dx = (c + pebble.x) * cell - x;
+          const dy = (r + pebble.y) * cell - y;
+          const distance = Math.sqrt(dx * dx + dy * dy) - pebble.size;
+          if (distance < best) {
+            next = best;
+            best = distance;
+            nearest = id;
+          } else if (distance < next) next = distance;
         }
       }
       const face = smoothstep(0, 2.4, next - best);
