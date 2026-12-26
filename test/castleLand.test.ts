@@ -71,11 +71,14 @@ describe('the ground as it is drawn', () => {
 });
 
 describe('a castle handed from one thread to another', () => {
+  // Built here, as the castles of the other tests are, so that the test's own 5 s covers only the handing over and the walk.
+  const recipe = { ...DEMO_RECIPE, floors: 3 };
+  const made = buildStone(recipe, 3);
+  const built = buildLand(recipe, 3);
+
   it('is the same castle, and can be walked', () => {
-    const recipe = { ...DEMO_RECIPE, floors: 3 };
-    const made = buildStone(recipe, 3);
     const packed = packStone(made);
-    const land = packLand(buildLand(recipe, 3));
+    const land = packLand(built);
     // As the browser does it: what is given away is gone from here.
     const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
