@@ -6,7 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
-import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type SiteKind } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
@@ -32,6 +32,20 @@ export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
   roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
 };
+
+/** The shares of castles across a river and across a gorge, where nothing says what site to have (Ed, 2026-12-26: one in four). */
+const ACROSS = { river: 1 / 8, gorge: 1 / 8 };
+
+/**
+ * A recipe with the site it is to have for a seed: its own, or, if it names none, one that depends on the seed alone. A
+ * recipe that cannot stand across water stands in a valley.
+ */
+export function withSite(recipe: RecipeRequest, seed: number): RecipeRequest & { siteKind: SiteKind } {
+  if (recipe.siteKind) return { ...recipe, siteKind: recipe.siteKind };
+  const roll = chanceOf(seed)('site');
+  const siteKind = roll < ACROSS.river ? 'river' : roll < ACROSS.river + ACROSS.gorge ? 'gorge' : 'valley';
+  return { ...recipe, siteKind: readRecipe({ ...recipe, siteKind }).ok ? siteKind : 'valley' };
+}
 
 export interface Castle {
   plan: FloorPlan;

@@ -4,7 +4,7 @@ import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, withSite, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
@@ -41,7 +41,8 @@ let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 let store: ModelStore | undefined;
-let recipe = asked.recipe;
+/** What is asked for of this castle, and of the next. */
+let wanted = asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -89,6 +90,8 @@ function untell(words: string) {
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
+  // What is asked for can leave the site to the seed.
+  const recipe = withSite(wanted, seed);
   const own = ++latest;
   const began = performance.now();
   sheet.begin();
@@ -209,10 +212,10 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
-  recipe = chosen;
+  wanted = chosen;
   void build(anySeed());
 });
-onPress(element('#choose'), () => chooser.open(recipe));
+onPress(element('#choose'), () => chooser.open(wanted));
 
 // The sensitivities. A slider moves by hundredths, as it says.
 for (const name of ['look', 'move'] as const) {
