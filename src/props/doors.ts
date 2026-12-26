@@ -90,7 +90,7 @@ function planking(leaf: LeafParts, [from, to]: readonly [number, number], count:
     for (let i = 1; i < stops.length; i++) {
       const [a, b] = [stops[i - 1], stops[i]];
       const low = foot(a, b);
-      const steps = 4;
+      const steps = 3;
       const xs = Array.from({ length: steps + 1 }, (_, j) => a + ((b - a) * j) / steps);
       const outline = [...xs.map((x) => at(x, low(x))), ...reversed(xs).map((x) => at(x, top(x)))];
       const isLevel = xs.every((x) => low(x) === low(a));
@@ -111,11 +111,11 @@ function strap(leaf: LeafParts, from: number, to: number, y: number, { z = FRONT
   const [radius, root] = [metres(0.13), from + (neck - from) * 0.52];
   for (const way of scrolls) {
     const curl = (k: number, thick: number) => {
-      const turn = -Math.PI / 2 + (k / 7) * Math.PI * 1.35;
+      const turn = -Math.PI / 2 + (k / 5) * Math.PI * 1.35;
       return at(root + (radius + thick) * Math.cos(turn), y + way * (radius + narrow * 0.5 + (radius + thick) * Math.sin(turn)));
     };
-    const ks = Array.from({ length: 8 }, (_, k) => k);
-    const outline = [...ks.map((k) => curl(k, metres(0.014) * (1 - k / 9))), ...reversed(ks).map((k) => curl(k, -metres(0.014) * (1 - k / 9)))];
+    const ks = Array.from({ length: 6 }, (_, k) => k);
+    const outline = [...ks.map((k) => curl(k, metres(0.014) * (1 - k / 7))), ...reversed(ks).map((k) => curl(k, -metres(0.014) * (1 - k / 7)))];
     leaf.add('Wrought iron', slab(way > 0 ? outline : reversed(outline), FLAT * 0.8).translate(0, 0, z));
   }
 }
@@ -124,7 +124,7 @@ function strap(leaf: LeafParts, from: number, to: number, y: number, { z = FRONT
 function handle(leaf: LeafParts, x: number, y: number, z: number, side: 1 | -1 = 1, size = 1) {
   const [ring, thin] = [metres(0.055) * size, metres(0.008) * size];
   leaf.add('Wrought iron', new THREE.CylinderGeometry(metres(0.034) * size, metres(0.034) * size, FLAT, 8).rotateX(Math.PI / 2).translate(x, y, z + (side * FLAT) / 2));
-  leaf.add('Wrought iron', new THREE.TorusGeometry(ring, thin, 5, 14).translate(x, y - ring * 0.85, z + side * (FLAT + thin)));
+  leaf.add('Wrought iron', new THREE.TorusGeometry(ring, thin, 4, 11).translate(x, y - ring * 0.85, z + side * (FLAT + thin)));
 }
 
 /** The pin that a strap turns on. */

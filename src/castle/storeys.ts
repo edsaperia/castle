@@ -50,6 +50,28 @@ const samePoint = (p: Point, q: Point) => distance(p, q) < 1e-6;
 const isEdge = ([p, q]: readonly [Point, Point], { from, to }: Side) =>
   (samePoint(p, from) && samePoint(q, to)) || (samePoint(p, to) && samePoint(q, from));
 
+/** The cells of a plan, kept while the plan is: a castle's storeys are read several times as it is made. */
+const madeCells = new WeakMap<CutMap, ReadonlyMap<string, PlanCell>>();
+
+function cellsOf(cuts: CutMap): ReadonlyMap<string, PlanCell> {
+  const before = madeCells.get(cuts);
+  if (before) return before;
+  const cells = completeCells(cuts);
+  // Cells are looked up by their corner numbers, for only those near a cell can be beside it.
+  const byCorner = new Map(cells.map((cell) => [`${cell.u},${cell.v}`, cell]));
+  const made: ReadonlyMap<string, PlanCell> = new Map(cells.map((cell) => {
+    const near = [-2, -1, 0, 1, 2].flatMap((du) => [-2, -1, 0, 1, 2].flatMap((dv) => byCorner.get(`${cell.u + du},${cell.v + dv}`) ?? []));
+    const { outline, neighbours } = sidesOf(cell, near);
+    const sides = outline.map((from, i): Side => {
+      const to = outline[(i + 1) % outline.length];
+      return { from, to, length: distance(from, to), beyond: neighbours[i] };
+    });
+    return [cell.id, { id: cell.id, cell, centre: [cell.u * H, cell.v * H] as const, sides }] as const;
+  }));
+  madeCells.set(cuts, made);
+  return made;
+}
+
 export class Storeys {
   readonly cells: ReadonlyMap<string, PlanCell>;
   /** The highest floor with anything on it. Bare towers and the top room's height can go past the plan's floors. */
@@ -57,22 +79,13 @@ export class Storeys {
   private readonly fillings = new Map<string, Filling>();
   private readonly openings = new Map<string, Opening>();
   private readonly cuts: CutMap;
+  /** What has been found to stand on each side, by floor. */
+  private readonly stands = new Map<Side, Standing[]>();
 
   /** `raised` gives a room more floors of height than the plan does, and `towers` adds solid storeys, as [floor, cell]. */
   constructor(readonly plan: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = []) {
     this.cuts = plan.floors[0].cuts;
-    const cells = completeCells(this.cuts);
-    // Cells are looked up by their corner numbers, for only those near a cell can be beside it.
-    const byCorner = new Map(cells.map((cell) => [`${cell.u},${cell.v}`, cell]));
-    this.cells = new Map(cells.map((cell) => {
-      const near = [-2, -1, 0, 1, 2].flatMap((du) => [-2, -1, 0, 1, 2].flatMap((dv) => byCorner.get(`${cell.u + du},${cell.v + dv}`) ?? []));
-      const { outline, neighbours } = sidesOf(cell, near);
-      const sides = outline.map((from, i): Side => {
-        const to = outline[(i + 1) % outline.length];
-        return { from, to, length: distance(from, to), beyond: neighbours[i] };
-      });
-      return [cell.id, { id: cell.id, cell, centre: [cell.u * H, cell.v * H] as const, sides }] as const;
-    }));
+    this.cells = cellsOf(this.cuts);
     for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
     for (const [floor, cell] of towers) this.fillings.set(`${floor} ${cell}`, 'solid');
     let highest = Math.max(plan.floors.length, ...towers.map(([floor]) => floor));
@@ -107,7 +120,14 @@ export class Storeys {
     return this.plan.gates.some((gate) => floor === gate.floor && isEdge(gate.edge, side));
   }
 
+  /** What stands on one of a cell's own sides. */
   standing(floor: number, cell: string, side: Side): Standing {
+    let known = this.stands.get(side);
+    if (!known) this.stands.set(side, known = []);
+    return known[floor] ??= this.findStanding(floor, cell, side);
+  }
+
+  private findStanding(floor: number, cell: string, side: Side): Standing {
     const [here, there] = [this.at(floor, cell), this.at(floor, side.beyond)];
     if (here === there || here === 'solid') return CLEAR;
     if (this.isGate(floor, side)) return { kind: 'wall', opening: 'gate' };
