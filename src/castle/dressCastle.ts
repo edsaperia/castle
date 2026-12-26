@@ -25,6 +25,7 @@ import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { buildUnderside } from './undersides';
 import { isWideHall } from './vaultBays';
+import { chooseWorkRooms, type WorkRooms } from './workRooms';
 
 /** A window in an outside wall. */
 export interface CastleWindow {
@@ -49,6 +50,8 @@ export interface Shell {
   readonly roofs: ReadonlyMap<string, RoofCell>;
   /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
   readonly wideCeilings: ReadonlyMap<string, number>;
+  /** The kitchen, the stable and the store rooms. */
+  readonly workRooms: WorkRooms;
   /** Where piers stand on the ground in the open. */
   readonly standing: readonly Point[];
   /** Where slits and ivy are on the outside walls, and whatever else keeps a banner off. */
@@ -158,9 +161,9 @@ class Dresser {
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
     bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
-    const { windows, roofs, wideCeilings, standing, onWalls } = this.castle;
+    const { windows, roofs, workRooms, wideCeilings, standing, onWalls } = this.castle;
     return {
-      ...this.made, windows, roofs, wideCeilings, standing, onWalls,
+      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls,
       plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       propLight: Object.fromEntries(props.map(({ name, light }) => [name, light()])),
@@ -176,10 +179,10 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side);
     return {
-      plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver,
+      plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),
-      hasWindow: (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side),
       undersideAt: (floor, cell) => this.undersides.get(`${floor} ${cell}`),
       outsideAt: (at) => this.outsideMaker(at),
       inRoom: (room) => this.roomMaker(room),
@@ -209,6 +212,8 @@ class Dresser {
   }
 
   private floorOf(room: Room): CastleMaterial {
+    // Work is done on stone.
+    if (this.castle.workRooms.has(room.id)) return 'Flagstone floor';
     switch (room.kind) {
       case 'topRoom': case 'greatHall': return 'Chequered tile floor';
       case 'destinationRoom': return this.chance(`floor ${room.id}`) < 0.6 ? 'Chequered tile floor' : 'Plank floor';
