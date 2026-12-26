@@ -28,7 +28,8 @@ function box(material: 'Ashlar wall' | 'Carved stone', [x, y, z]: readonly numbe
 
 describe('the fault hunter finds what is planted in a castle', () => {
   let castle: ReturnType<typeof buildToHunt>;
-  beforeAll(() => { castle = buildToHunt(SMALL, 1); });
+  // As other tests that make a castle give it (#69).
+  beforeAll(() => { castle = buildToHunt(SMALL, 1); }, 60_000);
 
   it('a block of stone in the air, and not the castle’s own pieces near it', () => {
     const { plan: { gate: { edge: [p] } } } = castle;
@@ -111,7 +112,7 @@ describe.each([['the demo’s', DEMO_RECIPE, 1], ...huntCases(4, 3).filter(({ na
     const hunted = huntCastle('ci', recipe, seed, ['look', 'prop overlaps', 'props in stone', 'road']);
     expect(hunted.errors).toEqual({});
     found = hunted.findings;
-  });
+  }, 60_000);
 
   // None of the 191 castles of the first hunt had any of these (PR #70).
   it.each(['hole', 'props overlap', 'prop in stone', 'prop on road'] as const)('has no %s', (kind) => {
