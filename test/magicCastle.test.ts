@@ -93,3 +93,33 @@ describe('the corners of a castle’s buildings', () => {
     expect(inside).toEqual([]);
   });
 });
+
+describe('a room that hangs out over open air', () => {
+  it('is closed underneath, right to the outside of its walls', () => {
+    const castle = standCastle({}, 3);
+    const { storeys } = castle.dressed;
+    const see = looker(castle);
+    const isIndoors = (floor: number, cell: string | undefined) => { const here = storeys.at(floor, cell); return here === 'solid' || (here !== undefined && !here.openToSky); };
+    let looks = 0;
+    for (const { id, sides } of storeys.cells.values()) {
+      for (let floor = 2; floor <= castle.plan.floors.length; floor++) {
+        if (!isIndoors(floor, id) || isIndoors(floor - 1, id)) continue;
+        for (const { from, to, beyond, length } of sides) {
+          if (isIndoors(floor, beyond) || isIndoors(floor - 1, beyond)) continue;
+          const [ex, ey] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+          for (const share of [0.01, 0.2, 0.5, 0.8, 0.99]) {
+            // From below and outside, up at the middle of the outer half of the wall.
+            const at = (out: number, up: number) => [from[0] + (to[0] - from[0]) * share + ey * out, from[1] + (to[1] - from[1]) * share - ex * out, (floor - 1) * 2 + up] as const;
+            const [eye, foot] = [at(0.36, -0.6), at(0.06, 0)];
+            if (storeys.cellAt(eye[0], eye[1]) !== beyond) continue;
+            const hit = see(eye, [foot[0] - eye[0], foot[1] - eye[1], foot[2] - eye[2]]);
+            looks++;
+            expect(hit?.owner, `under ${id} on floor ${floor}`).toBe('outside');
+            expect(hit!.distance).toBeLessThan(0.75);
+          }
+        }
+      }
+    }
+    expect(looks).toBeGreaterThan(8);
+  });
+});

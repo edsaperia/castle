@@ -194,8 +194,11 @@ class Dresser {
   dress(): DressedCastle {
     const { storeys, plan } = this;
     this.chooseWindows();
+    let wallsBefore: WallsAt = new Map();
     for (let floor = 1; floor <= storeys.highest + 1; floor++) {
       const walls = this.wallsAt(floor);
+      this.wallsBelow = wallsBefore;
+      wallsBefore = walls;
       for (const cell of storeys.cells.values()) {
         if (storeys.at(floor, cell.id) !== 'solid') this.dressCell(floor, cell, walls);
       }
@@ -588,7 +591,9 @@ class Dresser {
       }
       if (coversEnds) {
         const isTop = !(this.wallsGoOn(floor + 1, at));
-        pier(maker, 'Carved stone', corner, base, plainPier(PIER, floor === 1 ? -FOOTING : 0, FLOOR, isTop));
+        // Over open air it is closed underneath.
+        const isHanging = floor > 1 && !this.wallsBelow.has(pointKey(at));
+        pier(maker, 'Carved stone', corner, base, [...(isHanging ? [[0, 0] as [number, number]] : []), ...plainPier(PIER, floor === 1 ? -FOOTING : 0, FLOOR, isTop)]);
       } else if (last !== 'wall' && next !== 'wall' && (last !== 'clear' || next !== 'clear') && (last === 'clear' || next === 'clear' || angle > Math.PI + 0.1)) {
         // Where low walls end or turn: a post.
         pier(maker, 'Carved stone', corner, base, plainPier(0.15, 0, 0.7, true));
@@ -596,6 +601,7 @@ class Dresser {
     });
   }
 
+  private wallsBelow: WallsAt = new Map();
   private nextWalls?: { floor: number; walls: WallsAt };
 
   private wallsGoOn(floor: number, at: Point): boolean {
@@ -669,6 +675,11 @@ class Dresser {
       const isShared = isRoom(over) && over.floor === floor + 1 && !this.isLanding(floor + 1, side.beyond!);
       this.spandrel(maker, frameOf(side.from, side.to, base), hole, HALF_WALL);
       if (!isShared) this.spandrel(maker, frameOf(side.to, side.from, base), hole, 0);
+      // The foot of the outer half of the wall over it, which stands out past the arch.
+      if (isBuilt(storeys.at(floor + 1, cell.id)) && !isBuilt(over) && !isShared) {
+        const { at } = frameOf(side.from, side.to, base);
+        maker.face('Carved stone', [at(0, 0, FLOOR), at(side.length, 0, FLOOR), at(side.length, -HALF_WALL, FLOOR), at(0, -HALF_WALL, FLOOR)]);
+      }
     }
   }
 
