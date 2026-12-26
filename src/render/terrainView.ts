@@ -1,18 +1,24 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createSky as createGameSky } from '../sky/sky';
+import type { SiteKind } from '../recipe/recipe';
 import { heightAt, positionOf, type Heightfield } from '../terrain/heightfield';
 import type { Terrain } from '../terrain/terrain';
 import { chooseViewpoint } from '../terrain/viewpoint';
-import { groundColours } from './terrainColours';
+import { distantHillsGeometry, distantSeaGeometry } from './distantHillsView';
+import { groundColours, waterColour } from './terrainColours';
 
 export const HORIZON = new THREE.Color(0xd5dfe6);
 const ZENITH = new THREE.Color(0x6f9fcb);
 const SUN = new THREE.Vector3(-0.62, 0.55, 0.42).normalize();
 export const EARTH = 0x7a6a55;
 const STONE = 0xb3aea4;
-/** The first view: this far from the castle site, and this far above it. */
-const VIEW_DISTANCE = 135;
-const VIEW_ABOVE = 44;
+/** The first view: this far from the castle site, and this far above it. A crag is seen from lower, against the sky. */
+const FIRST_VIEW: Record<SiteKind, { distance: number; above: number }> = {
+  valley: { distance: 135, above: 44 },
+  crag: { distance: 150, above: 16 },
+  coast: { distance: 145, above: 36 },
+};
 /** The camera never comes closer than this to the ground under it. */
 const CLEARANCE = 4;
 
@@ -95,13 +101,18 @@ export function sidesGeometry(field: Heightfield): THREE.BufferGeometry {
   return geometry;
 }
 
-/** One sheet of water over every square that has any: lakes flat, rivers following their beds. Deep water is less clear. */
+/** Open sea is drawn in blocks this many squares across, where all of it is deeper than this. */
+const SEA_BLOCK = 8;
+const OPEN_SEA_DEPTH = 5;
+
+/**
+ * One sheet of water over every square that has any: lakes and sea flat, rivers following their beds. Deep water is
+ * less clear. Open sea is flat and of nearly one colour, so two triangles do for a whole block of it.
+ */
 export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.BufferGeometry {
   const { size, heights } = field;
   const surface = new Float32Array(heights.length);
   const colours = new Float32Array(heights.length * 4);
-  const [shallow, deep] = [new THREE.Color(0x7fa9a0), new THREE.Color(0x2c5668)];
-  const mix = new THREE.Color();
   const isWet = (i: number) => lakeOf[i] >= 0 || riverDepth[i] > 0;
   for (let i = 0; i < heights.length; i++) {
     let depth = 0;
@@ -129,14 +140,27 @@ export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): TH
       if (lake >= 0) surface[i] = lakes[lake].level;
       else if (count > 0) surface[i] = Math.min(sum / count, heights[i] - 0.05);
     }
-    const murk = 1 - Math.exp(-depth * 0.45);
-    mix.lerpColors(shallow, deep, murk);
-    colours.set([mix.r, mix.g, mix.b, 0.55 + 0.4 * murk], i * 4);
+    waterColour(depth, colours, i);
   }
-  const wetSquares = squares(size, heights, (i) => isWet(i) || isWet(i + 1) || isWet(i + size) || isWet(i + size + 1));
+  const isOpenSea = (i: number) => lakeOf[i] >= 0 && lakes[lakeOf[i]].isSea === true && lakes[lakeOf[i]].level - heights[i] > OPEN_SEA_DEPTH;
+  const inBlock = new Uint8Array(heights.length);
+  const blocks: number[] = [];
+  for (let row = 0; row + SEA_BLOCK < size; row += SEA_BLOCK) {
+    for (let column = 0; column + SEA_BLOCK < size; column += SEA_BLOCK) {
+      let open = true;
+      for (let r = row; open && r <= row + SEA_BLOCK; r++) {
+        for (let c = column; open && c <= column + SEA_BLOCK; c++) open = isOpenSea(r * size + c);
+      }
+      if (!open) continue;
+      for (let r = row; r < row + SEA_BLOCK; r++) inBlock.fill(1, r * size + column, r * size + column + SEA_BLOCK);
+      const [a, b] = [row * size + column, (row + SEA_BLOCK) * size + column];
+      blocks.push(a, a + SEA_BLOCK, b + SEA_BLOCK, a, b + SEA_BLOCK, b);
+    }
+  }
+  const wetSquares = squares(size, heights, (i) => !inBlock[i] && (isWet(i) || isWet(i + 1) || isWet(i + size) || isWet(i + size + 1)));
   // The light falls on it as on level water everywhere, or its hidden edges would glint where they rise with the bank.
   const level = new Float32Array(heights.length * 3).map((_, k) => (k % 3 === 1 ? 1 : 0));
-  return sheet(field, surface, wetSquares)
+  return sheet(field, surface, [...wetSquares, ...blocks])
     .setAttribute('normal', new THREE.BufferAttribute(level, 3))
     .setAttribute('color', new THREE.BufferAttribute(colours, 4));
 }
@@ -255,8 +279,9 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
   const scene = new THREE.Scene();
   const sky = createSky();
   scene.add(sky);
-  const fog = new THREE.Fog(HORIZON, 100, 600);
-  scene.fog = fog;
+  // As far as one sees on a clear day in the game's sky, in the colour of this page's own horizon.
+  const { near, far } = createGameSky({ hour: 15, season: 'spring', weather: 'clear' }).fog;
+  scene.fog = new THREE.Fog(HORIZON, near, far);
   scene.add(new THREE.HemisphereLight(0xdbe9f7, 0x8c8063, 1.7));
   const sun = new THREE.DirectionalLight(0xffecd0, 2.6);
   sun.castShadow = true;
@@ -270,7 +295,6 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
   const skyMirror = new THREE.PMREMGenerator(renderer).fromScene(mirrored, 0, 1, 2000).texture;
 
   const groundMaterial = createGroundMaterial();
-  const sidesMaterial = new THREE.MeshLambertMaterial({ color: EARTH, side: THREE.DoubleSide });
   const waterMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true, transparent: true, roughness: 0.3, metalness: 0, envMap: skyMirror, envMapIntensity: 1,
   });
@@ -287,7 +311,7 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
   const controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   controls.minDistance = 25;
-  controls.maxDistance = 520;
+  controls.maxDistance = 260;
 
   let field: Heightfield | undefined;
   let trees: THREE.InstancedMesh | undefined;
@@ -298,13 +322,10 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
     if (!field) return;
     const { position } = camera;
     const edge = -positionOf(field, 0);
-    if (Math.abs(position.x) <= edge && Math.abs(position.z) <= edge) {
-      position.y = Math.max(position.y, heightAt(field, position.x, -position.z) + CLEARANCE);
-    }
-    // The haze keeps its distance as the camera draws back, so the whole map can be seen from afar.
-    const back = camera.position.distanceTo(controls.target);
-    fog.near = back * 0.9;
-    fog.far = back + 480;
+    // The hills beyond the map are only to be looked at: the camera stays over the map.
+    position.x = THREE.MathUtils.clamp(position.x, -edge, edge);
+    position.z = THREE.MathUtils.clamp(position.z, -edge, edge);
+    position.y = Math.max(position.y, heightAt(field, position.x, -position.z) + CLEARANCE);
     sky.position.copy(camera.position);
     renderer.render(scene, camera);
   }
@@ -358,7 +379,9 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
       const water = new THREE.Mesh(waterGeometry(terrain), waterMaterial);
       water.receiveShadow = true;
       trees = createTrees(terrain);
-      drawn = [ground, new THREE.Mesh(sidesGeometry(field), sidesMaterial), water, trees, siteMarker(terrain)];
+      const distantHills = new THREE.Mesh(distantHillsGeometry(terrain), groundMaterial);
+      const distantSea = new THREE.Mesh(distantSeaGeometry(terrain), waterMaterial);
+      drawn = [ground, distantHills, water, distantSea, trees, siteMarker(terrain)];
       scene.add(...drawn);
 
       const reach = -positionOf(field, 0) * Math.SQRT2;
@@ -369,7 +392,8 @@ export function createTerrainView(canvas: HTMLCanvasElement, coveredBelow: () =>
 
       controls.target.copy(place(site.x, site.y, site.height + 6));
       if (moveCamera) {
-        const from = chooseViewpoint(terrain, VIEW_DISTANCE, VIEW_ABOVE, { x: SUN.x, y: -SUN.z });
+        const { distance, above } = FIRST_VIEW[terrain.siteKind];
+        const from = chooseViewpoint(terrain, distance, above, { x: SUN.x, y: -SUN.z });
         camera.position.copy(place(from.x, from.y, from.height));
       }
       controls.update();
