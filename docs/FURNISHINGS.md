@@ -36,6 +36,16 @@ Paintings are on the same page too, and in [PAINTINGS.md](PAINTINGS.md). Flags, 
 
 A great window's arch is always as tall as an equal-sided one, so a wide, low wall gets fewer lights. For such a wall, use a lancet row, or several great windows side by side: `fitRow(wall.width, { ends: 0, unit: window.width + gap })` says how many.
 
+## Stained glass
+
+Ed, 2026-12-26: "More stained glass designs." The glazing of every window, lancet, great or rose, is one of nine designs (`src/materials/glazing.ts`), each a panel one light wide in 8 versions, every piece of glass a pane of its own colour with lead between, painted unevenly over (`glass.ts`). In three tiers of richness (`GLAZING_TIERS`):
+
+- **Richest**, for halls, the top room and chapels: *Figures* (a figure under a canopy, crowned, mitred or hooded, holding a staff, a book or a sword), *Medallions* (a ring round a flower, rosettes between), *Scene roundels* (a roundel with a walker, a stag, a hound after a hare, a tree or a ship, the versions taking turns), *House arms* (the castle's first house's arms under a helm and mantling, `housesOf` in `flags.ts`; in a castle painted for each castle, on the pages for the library's seed).
+- **Middle**: *Shields* (arms of no house), *Grisaille* (grey-green panes, a hoop and a strapwork lozenge), *Vine borders* (a vine scrolling up a coloured border, pale panes within).
+- **Plainest**: *Pale quarries* (pale diamonds, one coloured in twelve, a small roundel now and then), *Plain quarries* (small diamonds of faintly tinted glass only).
+
+A round opening shows the round part of its design (`GLAZING_HEART`). The light shafts still take their colours from the glass itself.
+
 ## Not looking repetitive
 
 Ed, 2026-12-26: "we'll be seeing a lot of these textures as we navigate the castle so do what you can to make them not look repetitive when tiled".

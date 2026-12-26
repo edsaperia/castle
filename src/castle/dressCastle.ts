@@ -8,7 +8,7 @@ import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
 import { FEATURES, lightsOf, madeBy, propsOf } from './features';
-import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
+import { DESIGNS_IN_A_CASTLE, GLASS_TIER, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
@@ -239,9 +239,12 @@ class Dresser {
     return Math.max(0, ...sides.map((side, i) => (side.beyond === from ? Math.max(roof.rim[i], roof.rim[(i + 1) % sides.length]) : 0)));
   }
 
-  /** The glass for a window: one design to a room, in one of its versions. */
+  /**
+   * The glass for a window, in one of its versions: the castle's richest design in its halls and top room, its middle one
+   * in chambers and gate halls, and its plainest in passages and stairs (`designsFor`).
+   */
   private glassOf(room: Room, name: string, width: number, height: number): number {
-    const design = Math.floor(this.chance(`glass ${room.id}`) * DESIGNS_IN_A_CASTLE);
+    const design = Math.min(DESIGNS_IN_A_CASTLE - 1, GLASS_TIER[room.kind] ?? 2);
     const tile = glassFor(width, height, design, Math.floor(this.chance(`glass ${name}`) * VERSIONS));
     const key = tileKey(tile);
     if (!this.glass.has(key)) {
