@@ -140,27 +140,13 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
 
   if (!within && !building.rooms.some(({ kind }) => kind === 'courtyard')) throw new DeadEnd('no ground is left for a courtyard');
 
+  reachFarBank();
+
   // Parts of a floor that no corridor reaches get a stair of their own from the floor below, or are not built.
   for (let floor = 2; floor <= floors; floor++) {
     for (const part of groups((cell) => waits(floor, cell) || canHang(floor, cell))) {
       if (part.some((cell) => canHang(floor, cell))) continue;
-      const choices = part.flatMap((tower) => lattice.neighbours[tower].flatMap((door) => {
-        const usable = [tower, door].every((cell) => cell >= 0 && waits(floor, cell) && waits(floor - 1, cell) && !building.curtain[cell]);
-        // A stair has one door, so one on the mirror line has it on the line too.
-        const oneDoor = () => (!isHalf || lattice.b(tower) !== 0 || lattice.b(door) === 0) && keepsWith(tower, door);
-        return usable && oneDoor() && building.canBeOctagon(tower) && leadsOut(floor - 1, door, tower) ? [{ tower, door, score: (building.octagons.has(tower) ? -1 : 0) + rng() }] : [];
-      }));
-      const best = choices.sort((x, y) => x.score - y.score)[0];
-      if (best) {
-        building.addOctagon(best.tower);
-        const room = building.addRoom('stairTower', floor - 1, [best.tower], { floorsHigh: 2 });
-        building.addStair({ kind: 'spiral', room, floor: floor - 1, cell: best.tower });
-        building.addRoom('corridor', floor - 1, [best.door]);
-        building.addRoom('corridor', floor, [best.door]);
-        for (const cell of building.withImages([best.door])) arrivals.add(building.owner[floor][cell]);
-        building.open(floor - 1, best.door, best.tower);
-        building.open(floor, best.tower, best.door);
-      } else if (!within) {
+      if (!ownStair(part, floor - 1, floor - 1) && !within) {
         for (const cell of part) {
           if (building.curtain[cell]) building.inside[cell] = 0;
           else if (floor <= building.support[cell] || building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
@@ -168,6 +154,47 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
           else building.height[cell] = Math.min(building.height[cell], floor - 1);
         }
       }
+    }
+  }
+
+  /**
+   * Gives a part of a floor a stair of its own to the floor above or below it, one of which can be reached. `foot` is
+   * the stair's lower floor, and `from` the one it is reached from. Whether there was space.
+   */
+  function ownStair(part: readonly number[], foot: number, from: number): boolean {
+    const choices = part.flatMap((tower) => lattice.neighbours[tower].flatMap((door) => {
+      const usable = [tower, door].every((cell) => cell >= 0 && waits(foot + 1, cell) && waits(foot, cell) && !building.curtain[cell]);
+      // A stair has one door, so one on the mirror line has it on the line too.
+      const oneDoor = () => (!isHalf || lattice.b(tower) !== 0 || lattice.b(door) === 0) && keepsWith(tower, door);
+      return usable && oneDoor() && building.canBeOctagon(tower) && leadsOut(from, door, tower) ? [{ tower, door, score: (building.octagons.has(tower) ? -1 : 0) + rng() }] : [];
+    }));
+    const best = choices.sort((x, y) => x.score - y.score)[0];
+    if (!best) return false;
+    building.addOctagon(best.tower);
+    const room = building.addRoom('stairTower', foot, [best.tower], { floorsHigh: 2 });
+    building.addStair({ kind: 'spiral', room, floor: foot, cell: best.tower });
+    building.addRoom('corridor', foot, [best.door]);
+    building.addRoom('corridor', foot + 1, [best.door]);
+    const arrives = from === foot ? foot + 1 : foot;
+    for (const cell of building.withImages([best.door])) arrivals.add(building.owner[arrives][cell]);
+    building.open(foot, best.door, best.tower);
+    building.open(foot + 1, best.tower, best.door);
+    return true;
+  }
+
+  /**
+   * Over a river nobody crosses at ground level, so what stands on the far bank is reached from above: from the lowest
+   * floor that a route comes to, down to the ground a floor at a time.
+   */
+  function reachFarBank() {
+    if (building.lowest < 2) return;
+    const isCourt = (cell: number) => building.owner[1][cell] >= 0 && building.rooms[building.owner[1][cell]].kind === 'courtyard';
+    const isReached = (floor: number, part: readonly number[]) => part.some((cell) => canHang(floor, cell) && !(floor === 1 && isCourt(cell)));
+    const onGround = () => groups((cell) => waits(1, cell) || canHang(1, cell));
+    const cutOff = new Set(onGround().filter((part) => !isReached(1, part)).flat());
+    for (let floor = building.mainFloors - 1; floor >= 1; floor--) {
+      const parts = floor === 1 ? onGround() : groups((cell) => waits(floor, cell) || canHang(floor, cell));
+      for (const part of parts) if (!isReached(floor, part) && part.some((cell) => cutOff.has(cell))) ownStair(part, floor, floor + 1);
     }
   }
 

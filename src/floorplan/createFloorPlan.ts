@@ -1,3 +1,4 @@
+import { carriedCells, CHANNEL_REACH, channelFor, joined, piersInChannel, type ChannelPlan } from './channel';
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
@@ -9,7 +10,7 @@ import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
-import type { Air, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
+import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
@@ -107,7 +108,8 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       hallPastRing: topology.paths.length >= CROWDED_PATHS ? 3 : 2,
       baileyWidth: topology.paths.length >= MANY_PATHS ? 1 : 2,
     }, lattice, rng);
-    const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng, grand: recipe };
+    const channel = channelFor(recipe, seed, isRound);
+    const request: LayoutRequest = { topology, lattice, walls, channel, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng, grand: recipe };
     const layout = isRound ? layOutRound(request, symmetry) : layOut(request);
     let { building } = layout;
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
@@ -142,7 +144,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
     checkGrand(building);
-    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep).write();
+    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write();
   } catch (error) {
     if (error instanceof DeadEnd || error instanceof NoWall || error instanceof NoSpace) return null;
     throw error;
@@ -198,6 +200,7 @@ class Writer {
     private readonly crown: number,
     private readonly core: readonly number[],
     private readonly scaledKeep: number,
+    private readonly channel: ChannelPlan | null,
   ) {}
 
   write(): FloorPlan {
@@ -255,8 +258,36 @@ class Writer {
       mirrored: symmetry === 'mirror' && symmetryDegree === 'full',
       core: this.core.map(id),
       ...this.grandThings(names, id),
+      ...(this.channel ? { channel: this.crossed(this.channel, names, id) } : {}),
     };
     return { ...plan, routes: this.findRoutes(plan) };
+  }
+
+  /** The channel, and all that stands over it. */
+  private crossed({ kind, lowest, keepOnBridge }: ChannelPlan, names: readonly string[], id: (cell: number) => string): Channel {
+    const { building, lattice } = this;
+    const [[x, y], [s, t]] = [centreOf(lattice, lattice.at(0, 0)), centreOf(lattice, lattice.at(0, 1))];
+    return {
+      kind, lowest, keepOnBridge,
+      angle: Math.atan2(t - y, s - x),
+      halfWidth: (CHANNEL_REACH + 0.5) * Math.hypot(s - x, t - y),
+      cells: range(lattice.count).filter((cell) => building.channel[cell] && building.inside[cell]).map(id),
+      bridges: joined(lattice, carriedCells(building, lowest)).map((cells, i) => {
+        const rows = new Set(cells.map(lattice.a));
+        return {
+          id: `bridge-${i + 1}`, floor: lowest, cells: cells.map(id), rooms: this.roomsOn(cells, lowest, building.floors, names),
+          isAcross: rows.has(-CHANNEL_REACH) && rows.has(CHANNEL_REACH), piers: piersInChannel(lattice, cells),
+        };
+      }),
+    };
+  }
+
+  private roomsOn(cells: readonly number[], from: number, to: number, names: readonly string[]): string[] {
+    const { owner } = this.building;
+    return [...new Set(range(to - from + 1).flatMap((i) => cells.flatMap((cell) => {
+      const index = owner[from + i][cell];
+      return index >= 0 ? [names[index]] : [];
+    })))];
   }
 
   private grandThings(names: readonly string[], id: (cell: number) => string): Pick<FloorPlan, 'air' | 'arches' | 'towers' | 'stairwells' | 'scales'> {
@@ -265,7 +296,7 @@ class Writer {
     const ofTower = new Set(building.towers.flatMap(({ cells, stem }) => (stem ? cells : [])));
     const air: Air[] = [];
     owner.forEach((owners, floor) => owners.forEach((index, cell) => {
-      if (index === AIR) air.push({ floor, cell: id(cell), kind: floor > building.mainFloors && ofTower.has(cell) ? 'underTower' : 'underArch' });
+      if (index === AIR) air.push({ floor, cell: id(cell), kind: floor === 1 && building.channel[cell] ? 'overChannel' : floor > building.mainFloors && ofTower.has(cell) ? 'underTower' : 'underArch' });
       if (index < 0) return;
       const room = rooms[index];
       if (floor > room.floor && room.kind !== 'stairTower' && room.kind !== 'straightStair') air.push({ floor, cell: id(cell), kind: 'overRoom' });
@@ -274,10 +305,7 @@ class Writer {
       for (let floor = from + 1; floor <= to; floor++) for (const cell of cells) if (cell !== landings[floor - from]) air.push({ floor, cell: id(cell), kind: 'stairwell' });
     }
 
-    const roomsOn = (cells: readonly number[], from: number, to: number) => [...new Set(range(to - from + 1).flatMap((i) => cells.flatMap((cell) => {
-      const index = owner[from + i][cell];
-      return index >= 0 ? [names[index]] : [];
-    })))];
+    const roomsOn = (cells: readonly number[], from: number, to: number) => this.roomsOn(cells, from, to, names);
     const arches: GreatArch[] = building.arches.map(({ cells, from, to, length, bays, isMagic }, i) => ({
       id: `arch-${i + 1}`, over: cells.some((cell) => owner[1][cell] >= 0 && rooms[owner[1][cell]].kind === 'courtyard') ? 'court' : 'roof',
       floor: from, cells: cells.map(id), rooms: roomsOn(cells, from, to), length, bays, isMagic,
