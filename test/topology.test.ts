@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CastleRecipe, Symmetry } from '../src/recipe/recipe';
+import { DEFAULT_RECIPE, type CastleRecipe, type Symmetry } from '../src/recipe/recipe';
 import { createTopology } from '../src/topology/createTopology';
 import type { Topology } from '../src/topology/topology';
 import { countSeparatePaths, reachable, type Edges } from './helpers/separatePaths';
@@ -10,7 +10,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 const RECIPES: CastleRecipe[] = range(2, 12).flatMap((floors) =>
   range(0, 24).flatMap((otherDestinationRooms) =>
     range(1, 8).flatMap((pathsToTopRoom) =>
-      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ floors, otherDestinationRooms, pathsToTopRoom, symmetry, symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' as const })),
+      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ ...DEFAULT_RECIPE, floors, otherDestinationRooms, pathsToTopRoom, symmetry })),
     ),
   ),
 );
@@ -261,7 +261,7 @@ describe('small topologies written out by hand', () => {
 
 describe('the largest castle', () => {
   it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 20 ms to make, with symmetry %s', (symmetry) => {
-    const recipe: CastleRecipe = { floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry, symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' };
+    const recipe: CastleRecipe = { ...DEFAULT_RECIPE, floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry };
     const times = range(1, 101).map((seed) => {
       const start = performance.now();
       createTopology(recipe, seed);

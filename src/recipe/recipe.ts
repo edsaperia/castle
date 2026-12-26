@@ -23,6 +23,9 @@ export type SymmetryDegree = 'outline' | 'routes' | 'core' | 'nearly' | 'full';
  */
 export type CurtainWall = 'square' | 'octagonal' | 'irregular' | 'concentric';
 
+/** How large the castle's own rooms are: `large` and `grand` castles have fewer, larger and odder ones, and halls several floors high. */
+export type RoomSizes = 'usual' | 'large' | 'grand';
+
 /** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, or on a headland over the sea. */
 export type SiteKind = 'valley' | 'crag' | 'coast';
 
@@ -38,6 +41,22 @@ export interface CastleRecipe {
   /** Without symmetry it makes no difference. */
   symmetryDegree: SymmetryDegree;
   curtainWall: CurtainWall;
+  roomSizes: RoomSizes;
+  /** How many towers of several cells, reserved for rooms of their own, rise over the rest of the castle. */
+  greatTowers: number;
+  /** How many storeys the great towers may stand over the castle's top floor. Without great towers it makes no difference. */
+  towerRise: number;
+  /** How many of the paths climb several floors by one open stairwell. */
+  stairwells: number;
+  /** How many blocks of rooms are carried on arches over open space. */
+  greatArches: number;
+  /** At how many sizes the castle's shape repeats: 1 for its wall alone, 2 for its keep too, 3 for its great towers too. */
+  scales: number;
+  /**
+   * How far what is built may break the rules of building. 1: arches need no piers. 2: stairwells need no walls. 3: great
+   * towers carry others on a stem.
+   */
+  magic: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
 }
@@ -55,10 +74,17 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   symmetry: 'none',
   symmetryDegree: 'full',
   curtainWall: 'square',
+  roomSizes: 'usual',
+  greatTowers: 0,
+  towerRise: 2,
+  stairwells: 0,
+  greatArches: 0,
+  scales: 1,
+  magic: 0,
   siteKind: 'valley',
 };
 
-type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom';
+type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'greatArches' | 'scales' | 'magic';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
@@ -80,6 +106,12 @@ const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: strin
     tooFew: 'A castle needs at least 1 path to the top room, or nobody could reach it.',
     most: 8,
   },
+  greatTowers: { name: 'great towers', least: 0, tooFew: 'A castle cannot have fewer than 0 great towers.', most: 8 },
+  towerRise: { name: 'storeys that great towers rise', least: 1, tooFew: 'A great tower rises at least 1 storey over the rest of the castle.', most: 6 },
+  stairwells: { name: 'open stairwells', least: 0, tooFew: 'A castle cannot have fewer than 0 open stairwells.', most: 4 },
+  greatArches: { name: 'great arches', least: 0, tooFew: 'A castle cannot have fewer than 0 great arches.', most: 8 },
+  scales: { name: 'scales', least: 1, tooFew: 'A castle has its own shape at 1 scale at least.', most: 3 },
+  magic: { name: 'steps of magic', least: 0, tooFew: 'Magic cannot be less than 0.', most: 3 },
 };
 
 function countRefusal(property: CountProperty, value: unknown): string | null {
@@ -97,6 +129,7 @@ const CHOICES = {
   symmetry: { name: 'symmetry', values: SYMMETRIES },
   symmetryDegree: { name: 'degree of symmetry', values: ['outline', 'routes', 'core', 'nearly', 'full'] },
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
+  roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
@@ -149,6 +182,33 @@ function symmetryRefusals(recipe: CastleRecipe): string[] {
   return refusals;
 }
 
+/** How many of the paths are laid out one by one and could climb by a stairwell: with a symmetry, all their images do too. */
+function pathsOffLines(symmetry: Symmetry, paths: number): number {
+  if (symmetry === 'none') return paths;
+  return symmetry === 'mirror' ? Math.floor(paths / 2) : sectorPaths(symmetry, paths)?.free ?? 0;
+}
+
+/** Why the grand things asked for can't be had together. */
+function grandRefusals(recipe: CastleRecipe): string[] {
+  const { floors, stairwells, greatArches, greatTowers, magic, scales, curtainWall, pathsToTopRoom } = recipe;
+  const refusals: string[] = [];
+  if (stairwells > 0 && floors < 3) refusals.push(`An open stairwell climbs at least 3 floors. This recipe has ${floors}.`);
+  if (greatArches > 0 && floors < 4) refusals.push(`Great arches carry rooms over at least 2 floors of open space, so a castle needs at least 4 floors for them. This recipe has ${floors}.`);
+  const symmetry = routeSymmetry(recipe);
+  const able = pathsOffLines(symmetry, pathsToTopRoom) * MOTIONS[symmetry].length;
+  if (stairwells > able) {
+    refusals.push(able === 0 ? 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'
+      : `Each open stairwell is one path's way up, and only ${able === 1 ? '1 path' : `${able} paths`} of this recipe can have one. It asks for ${stairwells}.`);
+  }
+  if (scales > 1 && curtainWall !== 'octagonal' && curtainWall !== 'concentric') {
+    refusals.push(`The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "${curtainWall}".`);
+  }
+  if (magic > 0 && greatArches + stairwells + greatTowers === 0 && scales < 3) {
+    refusals.push('Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.');
+  }
+  return refusals;
+}
+
 /** Fills in a recipe's defaults, or refuses it with every reason it cannot be made. */
 export function readRecipe(request: RecipeRequest): RecipeReading {
   const recipe: CastleRecipe = { ...DEFAULT_RECIPE, ...request };
@@ -162,6 +222,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
     if (refusal) refusals.push(refusal);
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
+  if (refusals.length === 0) refusals.push(...grandRefusals(recipe));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {
     if (!(property in DEFAULT_RECIPE)) refusals.push(`A castle recipe has no property called "${property}".`);

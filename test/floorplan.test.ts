@@ -3,7 +3,7 @@ import { canCross, createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { findCrossings } from '../src/floorplan/crossings';
 import type { FloorPlan, Opening } from '../src/floorplan/floorPlan';
 import { completeCells, type Cell, type Point } from '../src/grid/grid';
-import type { CastleRecipe, Symmetry } from '../src/recipe/recipe';
+import { DEFAULT_RECIPE, type CastleRecipe, type Symmetry } from '../src/recipe/recipe';
 import { createTopology } from '../src/topology/createTopology';
 import { gather, roomAt, spotKey, spotsOf, walkable, walks } from './helpers/floorPlans';
 import { countSeparatePaths } from './helpers/separatePaths';
@@ -11,11 +11,11 @@ import { countSeparatePaths } from './helpers/separatePaths';
 /** Every number of paths with floors from the fewest to the most, both symmetries, and from 0 to 24 other rooms. */
 const CASTLES = [2, 3, 4, 5, 7, 9, 12].flatMap((floors, i) => [1, 2, 3, 4, 5, 6, 7, 8].map((pathsToTopRoom) => {
   const symmetry: Symmetry = (i + pathsToTopRoom) % 2 ? 'none' : 'mirror';
-  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
+  const recipe: CastleRecipe = { ...DEFAULT_RECIPE, floors, pathsToTopRoom, symmetry, otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
   const seed = floors * 100 + pathsToTopRoom * 10;
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 })).concat([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
-  const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' };
+  const recipe: CastleRecipe = { ...DEFAULT_RECIPE, floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none' };
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 }));
 

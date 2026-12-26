@@ -1,6 +1,7 @@
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { createRoundTopology } from './createRoundTopology';
+import { chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
 type Side = 'left' | 'right';
@@ -46,6 +47,7 @@ class TopologyMaker {
   private readonly onPath: Draft[][][];
   /** The gaps between neighbouring paths that already have something across them, as `gapKey` names them. */
   private readonly bridged = new Set<string>();
+  private readonly climbs: StairwellClimb[];
 
   constructor(private readonly recipe: CastleRecipe, seed: number) {
     this.rng = createRng(seed);
@@ -54,6 +56,8 @@ class TopologyMaker {
     this.entrance = draft('entrance', 1);
     this.topRoom = draft('topRoom', recipe.floors);
     this.onPath = Array.from({ length: this.pathCount }, () => Array.from({ length: recipe.floors }, () => []));
+    const free = this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount;
+    this.climbs = chooseStairwells(Math.ceil(recipe.stairwells / (this.mirrored ? 2 : 1)), range(free), recipe.floors, this.rng);
   }
 
   make(): Topology {
@@ -95,8 +99,16 @@ class TopologyMaker {
     return this.mirrored && this.twinGap(gap) === gap;
   }
 
+  /** Whether something more can stand on a path here, or hang from it on a side. A stairwell's landing is one place. */
+  private hasSpace(path: number, floor: number, side: Side | null): boolean {
+    const own = this.mirrored && this.twinPath(path) < path ? this.twinPath(path) : path;
+    if (!isLanding(this.climbs, own, floor)) return true;
+    const on = this.onPath[path][floor - 1];
+    return side !== null && (on.length === 0 || (on[0].kind === 'junction' && on[0][side] === null));
+  }
+
   private openGaps(floor: number): number[] {
-    return range(this.pathCount - 1).filter((gap) => !this.bridged.has(gapKey(gap, floor)));
+    return range(this.pathCount - 1).filter((gap) => !this.bridged.has(gapKey(gap, floor)) && this.hasSpace(gap, floor, 'right') && this.hasSpace(gap + 1, floor, 'left'));
   }
 
   // Rooms.
@@ -130,10 +142,14 @@ class TopologyMaker {
   /** Adds a room off the mirror line, and its mirror image with it: on a path, beside one, or joining two. */
   private addRoomAnywhere() {
     const floor = this.anyFloor();
-    const paths = range(this.pathCount).filter((path) => !this.onMirrorLine(path));
+    const paths = range(this.pathCount).filter((path) => !this.onMirrorLine(path) && this.hasSpace(path, floor, null));
     const gaps = this.openGaps(floor).filter((gap) => !this.isMiddleGap(gap));
     const ways = [
-      () => this.addSideRoom(this.below(this.pathCount), floor, this.pick(['left', 'right'])),
+      () => {
+        const [path, side] = [this.below(this.pathCount), this.pick(['left', 'right'] as const)];
+        // Where a landing is full, the room goes on a floor where its path has space: there is always the ground floor.
+        this.addSideRoom(path, this.hasSpace(path, floor, side) ? floor : 1, side);
+      },
       ...(paths.length > 0 ? [() => this.addToPath('destinationRoom', this.pick(paths), floor)] : []),
       ...(gaps.length > 0 ? [() => this.addJoiningRoom(this.pick(gaps), floor)] : []),
     ];
@@ -157,7 +173,8 @@ class TopologyMaker {
   /** A junction on a path with nothing on the given side yet: sometimes one already there, otherwise a new one. */
   private junctionFreeOn(side: Side, path: number, floor: number): Draft {
     const free = this.onPath[path][floor - 1].filter((place) => place.kind === 'junction' && place[side] === null);
-    return free.length > 0 && this.rng() < 0.5 ? this.pick(free) : this.addToPath('junction', path, floor);
+    const isFull = !this.hasSpace(path, floor, null) && this.onPath[path][floor - 1].length > 0;
+    return free.length > 0 && (isFull || this.rng() < 0.5) ? this.pick(free) : this.addToPath('junction', path, floor);
   }
 
   private addSideRoom(path: number, floor: number, side: Side) {
@@ -185,7 +202,7 @@ class TopologyMaker {
   private addLinks() {
     for (const floor of range(this.recipe.floors).map((i) => i + 1)) {
       for (const gap of range(this.pathCount - 1)) {
-        if (this.twinGap(gap) < gap || this.bridged.has(gapKey(gap, floor)) || this.rng() >= 1 / 3) continue;
+        if (this.twinGap(gap) < gap || !this.openGaps(floor).includes(gap) || this.rng() >= 1 / 3) continue;
         const [left, right] = this.bridge(gap, floor);
         left.right = right;
         right.left = left;
@@ -217,7 +234,7 @@ class TopologyMaker {
         if (stretch.length > 0) continue;
         const between = i > 0 && i < this.recipe.floors - 1;
         this.addToPath('waypoint', path, i + 1);
-        if (between && this.rng() < 0.5) this.addToPath('waypoint', path, i + 1);
+        if (between && this.hasSpace(path, i + 1, null) && this.rng() < 0.5) this.addToPath('waypoint', path, i + 1);
       }
     }
   }
@@ -260,6 +277,7 @@ class TopologyMaker {
       places: [...drafts].map((place): Place => ({ id: id(place), kind: place.kind, floor: place.floor })),
       connections,
       paths: paths.map((path) => path.map(id)),
+      ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
       mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,
     };
   }

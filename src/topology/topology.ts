@@ -31,6 +31,11 @@ export interface Topology {
   paths: string[][];
   /** Each place's id and the id of its mirror image (its own, on the mirror line); null with any other symmetry, or none. */
   mirror: Record<string, string> | null;
+  /**
+   * Only with open stairwells: the paths that climb by one, and the floors it joins. On the floors between, the path has
+   * a single place, which is the stairwell's landing. Images are left out.
+   */
+  stairwells?: { path: number; from: number; to: number }[];
   /** Only with a symmetry about the castle's middle. */
   round?: RoundTopology;
 }
