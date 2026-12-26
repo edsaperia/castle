@@ -48,7 +48,7 @@ export function stalls({ width, depth, height, timber }: Order): Joinery {
     const x = -width / 2 + PARTITION / 2 + k * wide;
     // Boards between posts, high by the wall and lower towards the front.
     work.solid(timber, box(PARTITION, height - 0.15, PARTITION, x, (height - 0.15) / 2, PARTITION / 2)).solid(timber, box(PARTITION, 1.35, PARTITION, x, 0.675, depth - PARTITION / 2));
-    work.add(timber, ball(0.055, x, 1.37, depth - 0.056, 7));
+    work.add(timber, ball(0.04, x, 1.38, depth - 0.041, 8));
     for (let r = 0; r < 4; r++) {
       const [y, drop] = [0.24 + r * 0.29, r * 0.02];
       work.solid(timber, box(0.035, 0.25, depth - PARTITION * 2, x, y, depth / 2).rotateX(0)).solid('iron', box(0.045, 0.03, 0.03, x, y, depth - 0.16 - drop), true);
