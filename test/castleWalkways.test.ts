@@ -178,6 +178,29 @@ describe('a cloister', () => {
     expect(garth.cells.filter((cell) => isPaved(castle.dressed.storeys, cell))).toEqual([]);
   });
 
+  it('has something in the middle of its garden, with space to walk round it from each way in to the next', () => {
+    const [walk, garth] = parts();
+    const { storeys, garden } = castle.dressed;
+    expect(garden.pieces.filter(({ at }) => garth.cells.includes(storeys.cellAt(...at)!)).length).toBeGreaterThan(0);
+    const ways = castle.plan.openings.filter(({ floor, between }) => floor === 1 && between.some((id) => walk.cells.includes(id)) && between.some((id) => garth.cells.includes(id)))
+      .map(({ edge: [p, q] }) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const);
+    // Over a fine grid of the places in the garden where the player can stand.
+    const isFree = (x: number, y: number) => castle.level.nearest(x, -y, 0.2, 0.875, 0.125) === undefined;
+    const step = 0.05;
+    const [start, ...others] = ways.map(([x, y]) => [Math.round(x / step), Math.round(y / step)]);
+    const seen = new Set([start.join()]);
+    for (const here of seen) {
+      const [i, j] = here.split(',').map(Number);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${i + di},${j + dj}`;
+        const cell = storeys.cellAt((i + di) * step, (j + dj) * step)!;
+        const isWay = ways.some(([x, y]) => Math.hypot(x - (i + di) * step, y - (j + dj) * step) < 0.4);
+        if (!seen.has(key) && (garth.cells.includes(cell) || isWay) && isFree((i + di) * step, (j + dj) * step)) seen.add(key);
+      }
+    }
+    for (const way of others) expect(seen.has(way.join())).toBe(true);
+  });
+
   it('is vaulted all the way round, over the heads of those who walk there', () => {
     const [walk] = parts();
     const see = looker(castle);
