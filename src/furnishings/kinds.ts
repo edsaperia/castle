@@ -13,6 +13,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { altar, CHURCH, font, FRONTALS, pew, pulpit, tomb, type FrontalColour } from '../props/church';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
 import { DOOR_KINDS, doorIn, leavesOf, type DoorKind } from '../props/doors';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel, type RoundKind, fitFlowerBed, fitKnot, KNOT_PATTERNS, TOPIARY_SHAPES } from '../gardenFitting';
@@ -174,6 +175,21 @@ const armsOf = (kind: Display['kind'], designs: readonly string[], first: readon
   make: (library, width, height, design) => wallArms(library, { width, height }, displayOf(design)),
 });
 
+/** A chapel's furniture, each of one size: it fits a space at least as large. */
+const churchPiece = (name: string, place: Kind['place'], size: { width: number; depth: number }, make: (library: MaterialLibrary, design: string) => THREE.Group, designs: readonly string[] = ['Plain']): Kind => ({
+  name, place, designs, first: [size.width + 0.4, size.depth + 0.4], most: [4, 4],
+  fit: (width, depth) => (width >= size.width && depth >= size.depth ? { counts: 'one', size: [size.width, size.depth] } : undefined),
+  make: (library, _width, _depth, design) => make(library, design),
+});
+const CHURCH_KINDS: Kind[] = [
+  churchPiece('Altar', 'floor by the wall', { width: CHURCH.altar.width, depth: CHURCH.altar.depth }, (library, design) => altar(library, { colour: design as FrontalColour }), Object.keys(FRONTALS)),
+  churchPiece('Pew', 'floor', { width: CHURCH.pew.width, depth: CHURCH.pew.depth }, (library) => pew(library)),
+  churchPiece('Choir stall', 'floor', { width: CHURCH.pew.width, depth: CHURCH.pew.depth }, (library) => pew(library, { isStall: true })),
+  churchPiece('Pulpit', 'floor by the wall', { width: CHURCH.pulpit.width + 0.4, depth: CHURCH.pulpit.depth }, (library) => pulpit(library)),
+  churchPiece('Font', 'floor', { width: CHURCH.font.width, depth: CHURCH.font.depth }, (library) => font(library)),
+  churchPiece('Tomb', 'floor by the wall', { width: CHURCH.tomb.width, depth: CHURCH.tomb.depth }, (library) => tomb(library)),
+];
+
 /** Furniture for a chamber, against a wall two units high. What stands out on the floor is shown there too. */
 const chamberPiece = (kind: FurnitureKind): Kind => {
   const [largest] = sizesOf(kind, designsOf(kind)[0]);
@@ -330,4 +346,5 @@ export const KINDS: readonly Kind[] = [
     make: (library, width, height, design) => streamers(library, { width, height }, { wind: windOf(design) }),
   },
   ...GARDEN,
+  ...CHURCH_KINDS,
 ];

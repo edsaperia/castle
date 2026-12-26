@@ -7,7 +7,7 @@ import type { Sheet } from '../materials/sheet';
 import { glazeCells, lightPicture, type LightPicture } from '../props/glazedCells';
 import { greatWindowPlan, lancetRowPlan, type WindowPlan } from '../props/windowPlans';
 import { chanceOf } from './chance';
-import { DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
+import { CHAPEL_DESIGN, DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
 
 /** Drawn once and kept, for a sheet of glazing takes about a third of a second to paint. */
 const glazings = new Map<string, Sheet>();
@@ -25,7 +25,8 @@ export const prepareGlazing = (designs: readonly GlazingDesign[], seed: number, 
 /** The designs a castle has, the same for the same seed: one of each tier, the richest first (`GLAZING_TIERS`). */
 export function designsFor(castleSeed: number): GlazingDesign[] {
   const chance = chanceOf(castleSeed);
-  return GLAZING_TIERS.slice(0, DESIGNS_IN_A_CASTLE).map((tier) => tier[Math.floor(chance(`design ${tier[0]}`) * tier.length)]);
+  // One of each tier, then the chapel's.
+  return [...GLAZING_TIERS.slice(0, DESIGNS_IN_A_CASTLE).map((tier) => tier[Math.floor(chance(`design ${tier[0]}`) * tier.length)]), CHAPEL_DESIGN];
 }
 
 /** A tile's glass as light comes through it: black for stone and lead. Row 0 is its bottom row. */

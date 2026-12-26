@@ -6,11 +6,12 @@ import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
 import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
 import { hallPillars } from './vaultRibs';
+import { chapelRooms } from './chapel';
 import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
 import { FEATURES, lightsOf, madeBy, propsOf } from './features';
-import { DESIGNS_IN_A_CASTLE, GLASS_TIER, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
+import { CHAPEL_GLASS, DESIGNS_IN_A_CASTLE, GLASS_TIER, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, type Corner, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
@@ -137,6 +138,7 @@ class Dresser {
     for (const { vaults } of FEATURES) {
       for (const { floor, cells, facets } of vaults?.({ plan: whole, storeys: this.storeys }) ?? []) for (const id of cells) this.undersides.set(`${floor} ${id}`, facets);
     }
+    this.chapel = chapelRooms(this.plan, this.storeys).candidates[0]?.id;
     this.chooseWindows();
     this.castle = this.building();
   }
@@ -243,10 +245,11 @@ class Dresser {
 
   /**
    * The glass for a window, in one of its versions: the castle's richest design in its halls and top room, its middle one
-   * in chambers and gate halls, and its plainest in passages and stairs (`designsFor`).
+   * in chambers and gate halls, and its plainest in passages and stairs (`designsFor`). The room first in line to be the
+   * chapel has the chapel's own.
    */
   private glassOf(room: Room, name: string, width: number, height: number): number {
-    const design = Math.min(DESIGNS_IN_A_CASTLE - 1, GLASS_TIER[room.kind] ?? 2);
+    const design = room.id === this.chapel ? CHAPEL_GLASS : Math.min(DESIGNS_IN_A_CASTLE - 1, GLASS_TIER[room.kind] ?? 2);
     const tile = glassFor(width, height, design, Math.floor(this.chance(`glass ${name}`) * VERSIONS));
     const key = tileKey(tile);
     if (!this.glass.has(key)) {
@@ -604,6 +607,9 @@ class Dresser {
     const storey = { base: (floor - 1) * FLOOR, hasFoot: floor === room.floor, head: isTopStorey ? springing : undefined };
     compoundPier(maker, corner, isFree ? FREE_PILLAR : WALL_PILLAR, storey, shafts, shaftStyleOf(room, this.chance));
   }
+
+  /** The room first in line to be the chapel (`chapel.ts`), for its glass. */
+  private chapel?: string;
 
   private readonly responds = new Map<string, { wall: Set<string>; springing: number }>();
 
