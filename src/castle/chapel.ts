@@ -15,7 +15,7 @@ import type { Side, Storeys } from './storeys';
 /** The sizes of the pieces, in units, as the props make them (src/props/church.ts). */
 export const PIECES = {
   Altar: { width: 1.1, depth: 0.45, height: 0.5 },
-  Pew: { width: 0.5, depth: 0.375, height: 0.5 },
+  Pew: { width: 0.46, depth: 0.375, height: 0.5 },
   // With its steps beside it.
   Pulpit: { width: 1.0, depth: 0.6, height: 1.8 },
   Font: { width: 0.5, depth: 0.5, height: 0.75 },
@@ -25,7 +25,7 @@ export const PIECES = {
 export type ChurchKind = keyof typeof PIECES;
 
 /** Half the clear way down a cell's middle, between the pews either side. */
-export const AISLE = 0.2;
+export const AISLE = 0.18;
 /** How close a piece may come to a corner of the plan, where a pillar may stand. */
 const CLEAR_OF_PILLARS = 0.3;
 
@@ -46,10 +46,14 @@ const TIERS: ((room: Room) => boolean)[] = [
   ({ cells }) => cells.length >= 6,
 ];
 
-/** How long a room is along one of the plan's four ways, and that way. */
+/**
+ * How long a room is along the plan's way it is longest along, and that way. Where most of its cells are tilted squares,
+ * which meet each other along the diagonals, only the diagonals are tried, for its rows to run with its cells.
+ */
 function longWay(storeys: Storeys, room: Room): { way: Point; length: number } {
   const centres = room.cells.map((id) => storeys.cells.get(id)!.centre);
-  return [0, 1, 2, 3].map((k) => {
+  const squares = room.cells.filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare').length;
+  return (squares * 2 >= room.cells.length ? [1, 3] : [0, 1, 2, 3]).map((k) => {
     const way: Point = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
     const along = centres.map(([x, y]) => x * way[0] + y * way[1]);
     return { way, length: Math.max(...along) - Math.min(...along) };
@@ -124,14 +128,14 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
     }));
     const corners = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
     const edges: Side[] = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.filter((side) => storeys.standing(room.floor, id, side).kind !== 'clear'));
-    // The middles of the open sides between its cells are ways through, and kept clear.
-    const ways = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap(({ from, to, beyond }) => {
-      if (!beyond || !own.has(beyond) || id > beyond) return [];
-      const [dx, dy] = direction(from, to);
-      const [mx, my] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-      const half = Math.min(0.45, Math.hypot(to[0] - from[0], to[1] - from[1]) / 2);
-      return [strip([mx - dx * half, my - dy * half], [mx + dx * half, my + dy * half], 0.2)];
-    }));
+    // The plan's open ways between its cells are kept clear: from a little into one cell to a little into the other.
+    const ways = plan.openings.filter(({ floor, kind, between }) => floor === room.floor && kind === 'open' && between.every((id) => own.has(id)))
+      .map(({ edge: [p, q] }) => {
+        const [nx, ny] = leftOf(direction(p, q));
+        const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        const reach = 0.24 + 0.125 + 0.05;
+        return strip([mx - nx * reach, my - ny * reach], [mx + nx * reach, my + ny * reach], 0.125 + 0.05);
+      });
     const taken: { at: Point; radius: number }[] = [];
     /** Whether a piece fits: in the room, clear of its walls, of the pillars at its corners, and of what is already there. */
     const fits = (at: Point, facing: number, { width, depth }: { width: number; depth: number }, isFree: boolean) => {
@@ -145,7 +149,8 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
         && points.every((p) => (isFree ? edges : []).every((side) => distanceToSide(p, side) > HALF_WALL + 0.05))
         && points.every((p) => corners.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > CLEAR_OF_PILLARS || !isFree && Math.hypot(p[0] - q[0], p[1] - q[1]) > HALF_WALL + 0.12))
         && taken.every(({ at: q, radius }) => Math.hypot(centre[0] - q[0], centre[1] - q[1]) > radius + reach)
-        && [...leaves, ...ways].every((leaf) => !overlaps(leaf, { at: centre, run: [-s, c], long: width / 2 + 0.05, wide: (to - from) / 2 + 0.05 }));
+        && leaves.every((leaf) => !overlaps(leaf, { at: centre, run: [-s, c], long: width / 2 + 0.05, wide: (to - from) / 2 + 0.05 }))
+        && ways.every((way) => !overlaps(way, { at: centre, run: [-s, c], long: width / 2, wide: (to - from) / 2 }));
     };
     const place = (kind: ChurchKind, version: number, at: Point, facing: number, isFree: boolean) => {
       add(kind, version, room, at, facing, isFree);
@@ -180,9 +185,9 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
 
     // The pulpit against a side wall in the east half, and a tomb against one in the west half.
     const sideways = (wall: (typeof walls)[number]) => Math.abs(wall.inward[0] * east[1] - wall.inward[1] * east[0]);
-    const pulpitAt = againstWall('Pulpit', (wall) => (sideways(wall) > 0.6 ? sideways(wall) + eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
+    const pulpitAt = againstWall('Pulpit', (wall) => (sideways(wall) > 0.6 && eastOf(wall.middle) < eastOf([ax, ay]) - 0.3 ? sideways(wall) + eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
     if (pulpitAt) place('Pulpit', 0, pulpitAt.at, pulpitAt.facing, false);
-    const tombAt = againstWall('Tomb', (wall) => (sideways(wall) > 0.6 ? sideways(wall) - eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
+    const tombAt = againstWall('Tomb', (wall) => (sideways(wall) > 0.6 && eastOf(wall.middle) < eastOf([ax, ay]) - 0.3 ? sideways(wall) - eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
     if (tombAt) place('Tomb', 0, tombAt.at, tombAt.facing, false);
 
     // The lectern before the altar, to one side, facing west; the font in the westmost free cell.
