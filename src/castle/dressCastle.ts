@@ -7,9 +7,9 @@ import { H, type Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, leavesOf, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
-import { isOnGround, outerWalls } from './outerWalls';
+import { isOnGround, outerWalls, type OuterWall } from './outerWalls';
 import { streakWalls } from './rainStreaks';
-import { growIvy, PartMaker, type OnWalls } from './wallPlants';
+import { growIvy, growRoses, PartMaker, type OnWalls } from './wallPlants';
 import { bakeLight, type LightSource, type LightWay, type RoomLamp } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
@@ -297,16 +297,20 @@ class Dresser {
     });
     const into = new PartMaker();
     streakWalls(walls, chance, into);
-    growIvy({
+    const about = {
       walls, chance,
-      mayStart: (wall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
-      isRuined: ({ cell, side }) => { const { beyond } = storeys.cells.get(cell)!.sides[side]; return [...roofs.values()].some((roof) => roof.kind === 'broken' && roof.cell === beyond); },
+      mayStart: (wall: OuterWall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
       clear: [
         ...lamps.filter(({ room }) => room === null).map(({ at }) => ({ at, radius: 0.55 })),
         // The slits for archers.
         ...this.onWalls.filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.5).map(({ from, to, low, high }) => ({ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (low + high) / 2] as const, radius: (high - low) / 2 + 0.2 })),
       ],
-    }, into);
+    };
+    const ruined = new Set([...roofs.values()].filter(({ kind }) => kind === 'broken').map(({ cell }) => cell));
+    const ivy = growIvy({ ...about, isRuined: ({ cell, side }) => ruined.has(storeys.cells.get(cell)!.sides[side].beyond ?? '') }, into);
+    // In courts and by doors first, and more on a palace, which has a porch.
+    const usual = entrancesOf(plan)[0].kind === 'porch' ? 0.16 : 0.06;
+    growRoses({ ...about, ivy, likes: (wall) => (!isOnGround(wall, { storeys }) ? 0 : isRoom(storeys.at(1, wall.cell)) ? (wall.holes.some(({ low }) => low < 0.1) ? 0.5 : 0.25) : usual) }, into);
     return into.finish();
   }
 
@@ -584,7 +588,10 @@ class Dresser {
     if (floor > 1 || this.storeys.isOverChannel(id) || isRoom(this.storeys.at(1, id)) && this.storeys.isInside(id) && roll('court') > 0.35) return;
     if (!hasHole && length > 1.5 && roll('climbing') < 0.14) {
       const high = 1.5 + 1.1 * roll('climbing high');
-      // `growIvy` grows this wall's ivy, if any. This only keeps banners off, as it always has.
+      // Its ivy, if any, is grown later (`wallPlants.ts`), as roses are. This keeps banners off some walls.
+      this.takeWall(frame, 1.5, 0, high);
+    } else if (!hasHole && length > 1.5 && roll('roses') < (entrancesOf(this.plan)[0].kind === 'porch' ? 0.3 : 0.12)) {
+      const high = 1 + 0.7 * roll('roses high');
       this.takeWall(frame, 1.5, 0, high);
     }
     for (let k = 0; k < 3; k++) {

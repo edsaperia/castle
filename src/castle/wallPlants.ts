@@ -5,6 +5,7 @@
 // grown than are shown, and each says how shady a wall it needs (`showsAt`).
 import { direction } from '../architecture/plan';
 import type { Point } from '../grid/grid';
+import { flowerBox, type FlowerTile } from '../materials/flowers';
 import { ivyBox, type IvyTile } from '../materials/ivy';
 import { FLOOR, HALF_WALL, PIER } from './measures';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
@@ -15,11 +16,11 @@ export interface Stretch { mesh: number; from: number; to: number }
 
 /** Something on the walls that can be drawn or left out by itself. */
 export interface WallPart {
-  kind: 'ivy' | 'streaks';
+  kind: 'ivy' | 'roses' | 'streaks';
   /** The way its wall faces, in plan. */
   out: Point;
-  /** It is shown where the wall is at least this shady: from -1, a wall that faces south, to 1 for north. */
-  shade: number;
+  /** It is shown where the wall is this shady, from the first to the second: -1 is a wall that faces south, and 1 one that faces north. */
+  shade: readonly [least: number, most: number];
   /** A ball round it: its middle and radius, in the drawing's coordinates. */
   ball: readonly [x: number, y: number, z: number, radius: number];
   parts: Stretch[];
@@ -29,7 +30,10 @@ export interface WallPart {
 export interface OnWalls { meshes: MeshData[]; parts: WallPart[] }
 
 /** Whether a part is shown, for the way to the north in the castle's own plan. */
-export const showsAt = ({ out, shade }: Pick<WallPart, 'out' | 'shade'>, north: Point): boolean => out[0] * north[0] + out[1] * north[1] >= shade;
+export function showsAt({ out, shade: [least, most] }: Pick<WallPart, 'out' | 'shade'>, north: Point): boolean {
+  const own = out[0] * north[0] + out[1] * north[1];
+  return own >= least && own <= most;
+}
 
 /** Collects parts into one mesh for each material. */
 export class PartMaker {
@@ -130,7 +134,8 @@ export interface IvyOptions {
   clear: readonly { at: Place; radius: number }[];
 }
 
-export function growIvy({ walls, chance, mayStart, isRuined, clear }: IvyOptions, into: PartMaker): void {
+/** Grows ivy, and gives the places it starts from. */
+export function growIvy({ walls, chance, mayStart, isRuined, clear }: IvyOptions, into: PartMaker): Point[] {
   const [from, to] = [new Map<string, OuterWall[]>(), new Map<string, OuterWall[]>()];
   const onGround = [...walls.values()].filter(({ floor }) => floor === 1);
   for (const wall of onGround) {
@@ -150,8 +155,9 @@ export function growIvy({ walls, chance, mayStart, isRuined, clear }: IvyOptions
     const maker = new MeshMaker();
     growOne(maker, wall, unrolled(wall, 4, from, to), walls, roll, isRuined(wall), clear);
     // On one that faces north nearly every plant is shown, and on one that faces south about one in five.
-    into.add({ kind: 'ivy', out: wall.out, shade: 1.6 * roll('shade') - 1.15 }, maker);
+    into.add({ kind: 'ivy', out: wall.out, shade: [1.6 * roll('shade') - 1.15, Infinity] }, maker);
   }
+  return started;
 }
 
 function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], walls: ReadonlyMap<string, OuterWall>, roll: (what: string) => number, isRuined: boolean, clear: IvyOptions['clear']) {
@@ -232,6 +238,64 @@ function growOne(maker: MeshMaker, first: OuterWall, strip: readonly Piece[], wa
   if (count > 0 && isClear(first.holes, first.length / 2, 0.5, 0.3)) {
     const out = HALF_WALL + 0.02;
     card([first.from[0] + first.along[0] * first.length / 2 + first.out[0] * out, first.from[1] + first.along[1] * first.length / 2 + first.out[1] * out, 0.55], first.along, first.out, size, 0, 'stems', 1.25);
+  }
+}
+
+/** The most rose bushes trained up a castle's walls, how far apart they start, and how far from ivy. */
+const ROSES = { most: 12, apart: 2.6, fromIvy: 2.2, wide: 0.72 };
+
+export interface RoseOptions extends Omit<IvyOptions, 'isRuined'> {
+  /** How likely roses are on a wall, from 0 to 1. */
+  likes(wall: OuterWall): number;
+  /** Where ivy starts. */
+  ivy: readonly Point[];
+}
+
+/** Trains climbing roses up walls that get the sun, and up both sides of a door and over it. */
+export function growRoses({ walls, chance, mayStart, likes, clear, ivy }: RoseOptions, into: PartMaker): void {
+  const started: Point[] = [];
+  const isDoor = ({ low, from, to }: WallBox) => low < 0.1 && to - from < 1.2;
+  const tries = [...walls.values()].filter((wall) => wall.floor === 1 && wall.length > 0.9 && (mayStart(wall) || wall.holes.some(isDoor)))
+    .map((wall) => ({ wall, roll: chance(`roses ${wall.cell} ${wall.side}`) / Math.max(1e-6, likes(wall)) })).filter(({ roll }) => roll < 1).sort((a, b) => a.roll - b.roll);
+  for (const { wall } of tries) {
+    if (started.length >= ROSES.most) break;
+    const { from, to, length, along, out, holes } = wall;
+    const foot: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const isNear = (far: number) => ([x, y]: Point) => Math.hypot(x - foot[0], y - foot[1]) < far;
+    if (started.some(isNear(ROSES.apart)) || ivy.some(isNear(ROSES.fromIvy))) continue;
+    const roll = (what: string) => chance(`roses ${what} ${wall.cell} ${wall.side}`);
+    const maker = new MeshMaker();
+    /** A picture of roses, upright on the wall, from `near` to `far` along it. */
+    const sheet = (tile: FlowerTile, near: number, far: number, low: number, high: number, proud: number) => {
+      const [middle, off] = [(near + far) / 2, HALF_WALL + proud];
+      const at = (l: number, z: number): Place => [from[0] + along[0] * l + out[0] * off, from[1] + along[1] * l + out[1] * off, z];
+      if (clear.some((one) => one.at[2] > low - one.radius && one.at[2] < high + one.radius && Math.hypot(one.at[0] - at(middle, 0)[0], one.at[1] - at(middle, 0)[1]) < one.radius + (far - near) / 2)) return;
+      const [u, v, w, h] = flowerBox(tile);
+      maker.picture('Flowers', [at(far, low), at(near, low), at(near, high), at(far, high)], (k) => [[u, v], [u + w, v], [u + w, v + h], [u, v + h]][k] as [number, number]);
+    };
+    const door = holes.find(isDoor);
+    if (door) {
+      // One to each side, up past its arch, and flowers over that.
+      const top = Math.min(door.high + 0.32, wall.high - 0.2);
+      for (const [near, far] of [[Math.max(0.1, door.from - 0.62), door.from + 0.03], [door.to - 0.03, Math.min(length - 0.1, door.to + 0.62)]]) {
+        if (far - near > 0.28) sheet('climbing roses', near, far, -0.04, top * (0.86 + 0.14 * roll(`tall ${near}`)), 0.03);
+      }
+      const [count, size] = [3, 0.42];
+      if (door.high + size < wall.high) for (let k = 0; k < count; k++) sheet('pink roses', (door.from + door.to) / 2 + (k - 1) * 0.3 - size / 2, (door.from + door.to) / 2 + (k - 1) * 0.3 + size / 2, door.high + (k === 1 ? 0.02 : -0.16), door.high + size + (k === 1 ? 0.02 : -0.16), 0.045 + 0.012 * k);
+    } else {
+      const count = Math.max(1, Math.round((length - 0.2) / ROSES.wide));
+      for (let k = 0; k < count; k++) {
+        const middle = ((k + 0.5) / count) * length;
+        const half = (length / count) * 0.62;
+        // Up to the sill of any window over it, and in no other way of one.
+        const over = Math.min(...holes.filter((hole) => hole.from < middle + half * 0.8 && hole.to > middle - half * 0.8).map(({ low }) => low));
+        const high = Math.min(1 + 1.3 * roll(`tall ${k}`), over + 0.06, wall.high - 0.2);
+        if (high > 0.5) sheet('climbing roses', Math.max(0.02, middle - half), Math.min(length - 0.02, middle + half), -0.04, high, 0.028 + k * 0.012);
+      }
+    }
+    started.push(foot);
+    // On a wall that faces south nearly all are shown, and to the north none.
+    into.add({ kind: 'roses', out, shade: [-Infinity, 0.55 - 1.3 * roll('shade')] }, maker);
   }
 }
 

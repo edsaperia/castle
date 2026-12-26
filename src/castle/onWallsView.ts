@@ -12,7 +12,7 @@ export interface OnWallsView {
   dispose(): void;
 }
 
-/** Nearer than this every cluster is drawn, and further off every other one. */
+/** Nearer than this every cluster of ivy is drawn, and further off every other one. */
 const FAR = 26;
 /** A card is two triangles. */
 const CARD = 6;
@@ -32,17 +32,17 @@ export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleM
     // Each part is looked at by itself.
     mesh.frustumCulled = false;
     object.add(mesh);
-    return { mesh, index, all: data.index, isStreaks };
+    return { mesh, index, all: data.index, isIvy: data.material === 'Ivy' };
   });
   /** `every` is one in so many cards of each part that is shown, or 0 for none of them. */
   function draw(every: readonly number[]) {
-    drawn.forEach(({ mesh, index, all, isStreaks }, k) => {
+    drawn.forEach(({ mesh, index, all, isIvy }, k) => {
       const into = index.array as Uint32Array;
       let count = 0;
       shown.forEach(({ stretches }, i) => {
         const part = every[i] ? stretches.find((one) => one.mesh === k) : undefined;
         if (!part) return;
-        const step = CARD * (isStreaks ? 1 : every[i]);
+        const step = CARD * (isIvy ? every[i] : 1);
         for (let j = part.from; j < part.to; j += step) for (let n = 0; n < CARD; n++) into[count++] = all[j + n];
       });
       mesh.visible = count > 0;

@@ -55,5 +55,5 @@ export function streakWalls(walls: ReadonlyMap<string, OuterWall>, chance: (name
       }
     }
   }
-  for (const { maker, out } of makers.values()) into.add({ kind: 'streaks', out, shade: -Infinity }, maker);
+  for (const { maker, out } of makers.values()) into.add({ kind: 'streaks', out, shade: [-Infinity, Infinity] }, maker);
 }

@@ -109,9 +109,13 @@ describe('the grounds of a finished castle', () => {
     const castle = castles[i];
     const [front] = entrancesOf(castle.plan);
     const { height } = landOf(castle);
-    const { plotPieces, grounds, approach } = castle.ground;
+    const { grounds, approach } = castle.ground;
+    // What lies on the ground, follows it (planting.test.ts); arbours stand over the paths; and the maze has a middle of its own.
+    const { pieces: all, maze } = castle.planted!;
+    const isLoose = ({ at, model: { kind } }: (typeof all)[number]) => !['Flower bed', 'Knot garden', 'Rose arbour'].includes(kind) && !(maze && grounds!.plots.some((plot) => plot.kind === 'maze' && inside(plot, ...(inFrame(front, ...(at as [number, number])) as [number, number])) > 0));
+    const pieces = all.filter(isLoose);
     const before = castle.dressed.garden.pieces.filter(({ at }) => castle.dressed.storeys.at(1, castle.dressed.storeys.cellAt(...(at as [number, number]))) === undefined).map(groundOf);
-    for (const piece of plotPieces) {
+    for (const piece of pieces) {
       const { from, to, radius } = groundOf(piece);
       const { kind } = piece.model;
       for (const end of [from, to]) {
@@ -120,15 +124,15 @@ describe('the grounds of a finished castle', () => {
         expect(onRoad(approach!, ...(end as [number, number])).away - radius, kind).toBeGreaterThan(0.95);
         // Its foot is over the ground by less than its stone goes down, and it is not buried.
         const over = -piece.fall! - height(...(end as [number, number]));
-        expect(over, kind).toBeLessThan(piece.model.kind === 'Hedge' ? 0.03 : 0.45);
-        expect(over, kind).toBeGreaterThan(kind === 'Hedge' ? -0.25 : -0.05);
+        expect(over, kind).toBeLessThan(0.25);
+        expect(over, kind).toBeGreaterThan(-0.3);
         for (const other of before) expect(fromLine(end as [number, number], other) - other.radius - radius, kind).toBeGreaterThan(0.2);
       }
-      const { fall, at: [x, y], model } = piece;
+      const { fall, at: [x, y] } = piece;
       // The player is stopped by it.
-      if (model.kind !== 'Hedge') expect(castle.level.nearest(x, -y, -fall! + 0.05, -fall! + 0.2, 1.3)).toBeDefined();
+      expect(castle.level.nearest(x, -y, -fall! + 0.05, -fall! + 0.2, 1.3)).toBeDefined();
     }
-    if (i < 3) expect(plotPieces.length).toBeGreaterThan(4);
+    if (i < 3) expect(pieces.length).toBeGreaterThan(4);
   });
 
   it('have beds, squares and mazes only where the road does not go', () => {

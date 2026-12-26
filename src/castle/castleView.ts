@@ -26,9 +26,10 @@ import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
 import { createLampShapes, createLampsView, type LampsView } from './lampsView';
 import type { Surface } from '../materials/surface';
-import type { MeshData } from './meshData';
+import type { CastleMaterial, MeshData } from './meshData';
 import type { Glass } from './tasks';
 import { createOnWallsView, type OnWallsView } from './onWallsView';
+import { createPlantingView, type PlantingView } from './plantingView';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
@@ -85,6 +86,7 @@ interface Shown {
   land: LandView;
   tufts: TuftsView;
   onWalls: OnWallsView;
+  plants: PlantingView | null;
   cloths: ClothsView;
   /** The furnishings, and the doors. */
   furnishings: FurnishingsView[];
@@ -216,7 +218,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach, grounds }, painted, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach, planting, grounds }, painted, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -226,7 +228,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const meshesOf = (all: readonly MeshData[]) => all.map((data) => {
         const isGlass = data.material === 'Stained glass' || data.material === 'Stained glass from outside';
-        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as Parameters<CastleMaterials['get']>[0]));
+        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as Exclude<CastleMaterial, keyof typeof own>));
         // Glass lets the light through, and so does water.
         mesh.receiveShadow = !isGlass;
         mesh.castShadow = !isGlass && data.material !== 'Water';
@@ -273,7 +275,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const onWalls = createOnWallsView(dressed.wallParts, materials, north);
       const land = createLandView(made, toPlan, landMaterials);
       const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
-      const outside = groupOf([...stone, onWalls.object, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
+      const plants = planting && createPlantingView(planting, materials);
+      const outside = groupOf([...stone, onWalls.object, ...(plants ? [plants.object] : []), ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);
       object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
@@ -281,13 +284,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, lamps, shafts, land, tufts, onWalls, cloths, furnishings: [],
+        object, rooms, outside, doors, sightlines, lamps, shafts, land, tufts, onWalls, plants, cloths, furnishings: [],
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
             if (one instanceof THREE.Mesh) one.geometry.dispose();
           });
-          for (const one of [lamps, shafts, land, tufts, onWalls, cloths, ...toFree]) one.dispose();
+          for (const one of [lamps, shafts, land, tufts, onWalls, cloths, ...(plants ? [plants] : []), ...toFree]) one.dispose();
           for (const one of next.furnishings) one.dispose();
         },
       };
@@ -310,9 +313,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       turf.setSeason(seen.season);
       turf.setGrounds(grounds && { map: grounds.map, toMap: toGroundsMap(front, toPlan) });
       blades.setSeason(seen.season);
-      materials.setSeason(seen.season);
       materials.weather.set(north, plan.seed);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
+      materials.setSeason(seen.season);
       grassWind.set(seen.wind, placed.windWay);
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
@@ -380,6 +383,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
       shown.onWalls.showFor(camera);
+      shown.plants?.showFor(camera);
       materials.light.flicker(time);
       materials.light.carry(view, camera);
       shown.lamps.burn(time);
