@@ -122,17 +122,14 @@ describe('the edge of a site', () => {
     expect(siteEdge({ field, site }, -Math.PI / 2)[18]).toBe(siteEdge({ field, site })[0]);
   });
 
-  it('gives a castle on a real crag and a real headland a wall inside it', () => {
-    for (const siteKind of ['crag', 'coast'] as const) {
-      const terrain = generateTerrain({ seed: 3, siteKind });
-      const edge = siteEdge(terrain);
-      expect(new Set(edge).size).toBeGreaterThan(5);
-      const plan = createFloorPlan({ siteKind, curtainWall: 'irregular' }, 3, { edge });
-      for (const { a, b } of cellsOf(plan)) {
-        const [x, y] = [(a - b) * H, (a + b) * H];
-        const direction = Math.round((((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1) * 72) % 72;
-        expect(Math.hypot(x, y)).toBeLessThan(edge[direction]);
-      }
-    }
+  it.each(['crag', 'coast'] as const)('gives a castle on a real %s a wall inside it', (siteKind) => {
+    const edge = siteEdge(generateTerrain({ seed: 3, siteKind }));
+    expect(new Set(edge).size).toBeGreaterThan(5);
+    const plan = createFloorPlan({ siteKind, curtainWall: 'irregular' }, 3, { edge });
+    const outside = cellsOf(plan).filter(({ a, b }) => {
+      const [x, y] = [(a - b) * H, (a + b) * H];
+      return Math.hypot(x, y) >= edge[Math.round((((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1) * 72) % 72];
+    });
+    expect(outside).toEqual([]);
   });
 });

@@ -8,7 +8,9 @@ The second stage of the [generator](GENERATOR.md): a recipe's [topology](TOPOLOG
 - **rooms**: groups of cells, each with its kind, its floor, how many floors high it is, whether it is open to the sky, and the topology place or connection it stands for.
 - **openings**: every way through a shared edge. `open` is inside one room, `arcade` joins two stretches of corridor, and `doorway` is any other. An edge with no opening is a wall. Edges of 0.5 never have one.
 - **stairs**: a spiral stair in an octagon, or a straight one over two tilted squares. Each joins one floor to the next.
-- **gate**, **crown** and **routes**: the front gate's edge and the way in, the middle of the top room, and for each of the topology's paths the cells it walks through from the gate to the crown.
+- **gate**, **gates**, **crown** and **routes**: the front gate and every gate (a castle that is symmetric about its middle has one on each image of its front), each with its edge and the way in, the middle of the top room, and for each of the topology's paths the cells it walks through from the gate to the crown.
+
+- **mirrored**: whether the whole plan is its own image in the mirror through the gate. **core**: with the symmetry degree `core`, the cells where everything is symmetric.
 
 The footprint is a disc of radius 24 units unless another is asked for (22 to 32). Everything is centred on (0, 0).
 
@@ -20,7 +22,7 @@ Main and gap cells together are a plain square lattice turned by 45°, and two c
 
 `createFloorPlan.ts` tries with random choices from the seed. If a try reaches a dead end, or no route passes over another where one could, it tries again with the next choices.
 
-1. **The castle's parts** (`layOut.ts`). A curtain wall one cell thick, near square, with octagon towers at its corners, along its sides and either side of the gate. The gate hall is behind the gate, two floors high from 3 floors up. With 7 or 8 paths the gate hall is wider and the top room longer, so that there is a way in for each. The keep stands round the top room, sized for what has to fit on its top floor, with a lower step round it. From 5 paths the keep is larger, and may stand over the ranges at its sides, or its corridors would spill out over long bridges. Lower ranges stand against the curtain wall. Courts are what is left between.
+1. **The castle's parts** (`walls.ts`, `layOut.ts`). A curtain wall one cell thick, near square unless the recipe asks for another shape (below), with octagon towers at its corners, along its sides and either side of the gate. The gate hall is behind the gate, two floors high from 3 floors up. With 7 or 8 paths the gate hall is wider and the top room longer, so that there is a way in for each. The keep stands round the top room, sized for what has to fit on its top floor, with a lower step round it. From 5 paths the keep is larger, and may stand over the ranges at its sides, or its corridors would spill out over long bridges. Lower ranges stand against the curtain wall. Courts are what is left between.
 2. **Stairs**, one for each path and climb, chosen floor by floor just before that floor's corridors. If a floor cannot be finished with them, others are tried, and then the floor below is laid out again. They like the outside corners of what is built, and to stand on another stair's tower. On the ground floor and the top floor they stand round the gate hall and the top room in the paths' own order. Otherwise a link between two paths could shut a third one in.
 3. **Corridors**, floor by floor (`corridors.ts`). All the paths' corridors on a floor are found at once: they may overlap at first, and shared cells get dearer each round until none are shared. Running beside another corridor costs a little more too, which leaves space between them for rooms. This is how circuit boards are routed ("negotiated congestion").
 4. **Junctions, links and side rooms** then hang on those corridors. A junction takes its place on its path's corridor when something needs it, in the topology's order.
@@ -37,20 +39,58 @@ The generator counts its corridor searches and stops after 20,000 for one castle
 - Every room can be reached from the gate.
 - The number of separate routes from the gate hall to the top room is exactly what the recipe asks for. It is counted on the plan by a maximum flow, cell by cell and again room by room.
 - Without symmetry, the plan joins the places the topology joins, and no others.
-- With 2 or more paths and 3 or more floors, one route passes straight above another somewhere. With mirror symmetry this needs 4 or more paths (below).
-- A mirrored recipe's plan is its own mirror image.
+- With 2 or more paths and 3 or more floors, one route passes straight above another somewhere. With mirrors this needs more paths (below).
+- Each kind of symmetry holds, for as much of the castle as its degree says.
+- Recipes from before there were kinds of symmetry and wall shapes still give the same castles (`test/oldCastles.test.ts`).
 
-## The mirror
+## Kinds of symmetry (`symmetry` in the recipe)
 
-The mirror line is the diagonal x = y, through the gate. The grid mirrors across its axes and its diagonals, and long straight walls follow the diagonals, so this puts the gate in the middle of a straight wall. Half the castle is laid out and the other half is its image.
+All of them are symmetries of the sketch grid itself (`src/symmetry/symmetry.ts`). Each is a set of **motions**, ways to move the plan onto itself.
 
-- **A route cannot cross the mirror line**, because it would meet its own mirror image there. So with 2 or 3 mirrored paths there is one route on each side (and one along the line), and none of them can pass over another. That is geometry, not a limit of the generator.
-- The middle path of an odd number runs along the line itself, so its rooms and stairs stand in a row there.
-- A room of the castle's own that lies across the line can have a door on each side. It then joins the two halves, which the topology does not show. The number of separate routes stays the same.
+| `symmetry` | What it is | Paths it can have | Paths needed for a crossing |
+|---|---|---|---|
+| `none` | | 1 to 8 | 2 |
+| `mirror` | across the diagonal in through the front gate | 1 to 8 | 4 |
+| `axisMirror` | across the axis from the castle's front corner to its back corner | 2, 4, 6, 8 | 4 |
+| `halfTurn` | turned by 180° | 2, 4, 6, 8 | 2 |
+| `quarterTurn` | turned by 90° | 4, 8 | 4 |
+| `twoMirrors` | across both diagonals | 2, 4, 6, 8 | 8 |
+| `fourMirrors` | across both diagonals and both axes, so turned by 90° too | 4, 8 | never |
+
+**`mirror`** has its mirror line on the diagonal x = y, so that the gate is in the middle of a straight wall. Half the castle is laid out, and the other half is its image. The middle path of an odd number runs along the line itself, so its rooms and stairs stand in a row there.
+
+**All the others are symmetric about the castle's middle** (`layOutRound.ts`). The top room stands in the very middle. The hall runs in from a gate on each image of the front and meets under the top room: straight through with two gates, a cross with four, and an L with the mirror across an axis. The topology thinks up one **sector** (`src/topology/createRoundTopology.ts`), and `Building` does whatever is done to one part to all its images.
+
+- **A route cannot cross a mirror line**, because it would meet its own image there. So there must be two routes on the same side of every line before one can pass over the other. That is geometry, not a limit of the generator.
+- **A turn has no such line.** A route only has to keep clear of its images on its own floor, and on the next floor it can pass over them. So a half turn has a crossing with 2 paths, where a mirror needs 4.
+- Between four mirrors there is never space for two, so none is promised there. The gate hall, which every route starts in, does not count as passing over a route.
+- With two or four mirrors, a path can run along the line in through the gate. Its first stair then stands in the middle of the hall.
+- **Refused, with the reason:** numbers of paths that can't be shared out (the table), and other destination rooms that can't. With a turn, rooms come in twos or fours, except that a room in the very middle is its own image. There is space for one of those on each floor between the first and the last.
+- A room of the castle's own that lies across a mirror line, or in the middle, has a door on each side. It then joins parts that the topology does not. The number of separate routes stays the same.
+
+## Degrees of symmetry (`symmetryDegree`)
+
+- **`outline`**: the curtain wall and its towers. Everything inside is laid out as if there were no symmetry, and there is one gate.
+- **`routes`**: the outline, and everything the topology asks for: hall, top room, destination rooms, corridors and stairs. How high the ranges stand along the wall, and all the castle's own rooms, are free.
+- **`core`**: the routes, and everything in the keep, the hall and between them and the gates, on every floor. The wings are free, and one or two corners of their wall are cut off. The routes stay symmetric where they run through the wings.
+- **`nearly`**: every cell has the same kind of room on it as its image, but about one in five of the rooms at the ends of the ways has its door in another wall, or a wall across it (`vary.ts`).
+- **`full`**: everything.
+
+The generator checks the finished plan against its degree, and tries again if the wings have spoilt the core.
+
+## Shapes of the curtain wall (`curtainWall`, `walls.ts`)
+
+Each goes with every kind and degree of symmetry.
+
+- **`square`**: the largest near-square rectangle that fits the footprint.
+- **`octagonal`**: with the corners cut off along the grid's axes. The slanting walls go in steps of one cell, with a tower at every other step.
+- **`irregular`**: along the edge of the site. `siteEdge(terrain)` measures how far the ground reaches in 72 directions before it has fallen or risen by 2, and `createFloorPlan` takes that as its `edge` option. The wall has the edge's shape, drawn in to fit the footprint, and never comes in further than 68% of the way. A stretch before the gate is always straight. Without an `edge`, one is made up from the seed.
+- **`concentric`**: two octagonal rings, with an outer bailey between them, two cells wide (one from 7 paths up). The gate hall reaches in through both. From 4 floors the inner ring is a floor higher. Nothing is laid out in the bailey but its court, and low buildings with a stair up to the outer wall-walk. The bailey takes much of the ground, so with many paths or rooms this shape is refused more often than the others.
 
 ## Known limits
 
 - Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs, and towers do not yet rise over what is beside them.
 - Floors of the curtain wall under its wall-walk are solid.
+- The outer ring of a concentric castle with 7 or 8 paths has no way up to its wall-walk, so it has none.
 - Recipes with 7 or 8 paths and no symmetry can take a second or more, and are sometimes refused.

@@ -307,10 +307,16 @@ describe('crossings in a symmetric castle', () => {
   it('are in every castle that can have one', () => {
     const eligible = CASTLES.filter(({ recipe }) => canCross(recipe));
     every(({ plan }) => {
-      const under = plan.routes.map((route) => new Set(route.map(spotKey)));
+      // Over the hall does not count, since every route starts there.
+      const hall = new Set(plan.rooms.filter(({ kind }) => kind === 'gateHall').flatMap(spotsOf));
+      const under = plan.routes.map((route) => new Set(route.map(spotKey).filter((key) => !hall.has(key))));
       const above = plan.routes.flatMap((route, i) => route.filter(({ floor, cell }) => under.some((other, j) => j !== i && other.has(spotKey({ floor: floor - 1, cell })))));
       expect(above.length).toBeGreaterThan(0);
     }, eligible);
+  });
+
+  it('never happen between four mirrors, though a route may pass over the hall that all of them start in', () => {
+    every(({ plan }) => expect(findCrossings(plan)).toEqual([]), CASTLES.filter(({ recipe }) => recipe.symmetry === 'fourMirrors' && recipe.symmetryDegree !== 'outline'));
   });
 
   it('are what the half turn makes possible with 2 paths: a route passes over its own image', () => {

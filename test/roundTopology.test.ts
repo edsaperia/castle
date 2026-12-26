@@ -61,11 +61,12 @@ describe('a topology that is symmetric about its middle', () => {
       const kinds = new Map(topology.places.map(({ id, kind, floor }) => [id, `${kind} ${floor}`]));
       const names = (of: (id: string) => string) => topology.connections.map(({ from, to, kind }) => `${kind} ${[of(from), of(to)].sort().join(' ')}`).sort();
       const paths = (of: (id: string) => string) => topology.paths.map((path) => path.map(of).join(' ')).sort();
+      const own = [names((id) => id).join('\n'), paths((id) => id).join('\n')];
       for (const image of topology.round!.images) {
         expect(new Set(Object.values(image)).size).toBe(topology.places.length);
-        for (const { id } of topology.places) expect(kinds.get(image[id])).toBe(kinds.get(id));
-        expect(names((id) => image[id])).toEqual(names((id) => id));
-        expect(paths((id) => image[id])).toEqual(paths((id) => id));
+        expect(topology.places.filter(({ id }) => kinds.get(image[id]) !== kinds.get(id))).toEqual([]);
+        expect(names((id) => image[id]).join('\n')).toBe(own[0]);
+        expect(paths((id) => image[id]).join('\n')).toBe(own[1]);
       }
     });
   });

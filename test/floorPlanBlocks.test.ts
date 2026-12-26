@@ -4,7 +4,7 @@ import { buildBlocks } from '../src/render/floorPlanBlocks';
 
 describe('the floor plan as blocks', () => {
   it('has solid blocks on every floor, each between its own floor and the next, inside the footprint', () => {
-    for (const recipe of [{}, { floors: 6, symmetry: 'mirror', pathsToTopRoom: 5 }] as const) {
+    for (const recipe of [{}, { floors: 6, symmetry: 'mirror', pathsToTopRoom: 5 }, { symmetry: 'quarterTurn', pathsToTopRoom: 4, curtainWall: 'concentric' }] as const) {
       const plan = createFloorPlan(recipe, 3);
       const blocks = buildBlocks(plan);
       expect(blocks).toHaveLength(plan.recipe.floors);
