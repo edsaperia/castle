@@ -25,6 +25,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Flags, pennants and banners: cloth that moves in the sky's wind, made in `src/materials/flags.ts` and `src/props/cloths.ts`, placed by `src/castle/cloths.ts` ([docs/FLAGS.md](docs/FLAGS.md)).
   - Garden pieces (statues, fountains, hedges and the rest, for courts): made in `src/props/garden.ts`, placed by `src/castle/garden.ts` ([docs/GARDENS.md](docs/GARDENS.md)).
   - Planted gardens (flower beds, knot gardens, roses, topiary and the hedge maze): made in `src/props/plants.ts` and `src/castle/maze.ts`, planted in the grounds by `src/castle/planting.ts` ([docs/PLANTING.md](docs/PLANTING.md)).
+  - Dentils (rows of small blocks under ledges): sized in `src/dentilFitting.ts`, painted in `src/materials/dentils.ts`, placed by `src/castle/dentils.ts`; string courses and mouldings over windows and doorways in `src/castle/mouldings.ts` ([docs/DENTILS.md](docs/DENTILS.md)).
   - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)).
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
@@ -32,14 +33,19 @@ When this file describes the code differently from how it is, follow the code, s
   - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
+  - Paintings (eight subjects, three frames, three sizes; a set for each castle, with its house's portraits): chosen in `src/paintingFitting.ts`, painted in `src/materials/paintings/`, made in `src/props/furnishings.ts`, hung by `src/castle/furnish.ts` ([docs/PAINTINGS.md](docs/PAINTINGS.md)).
   - Kitchens, stables and store rooms: chosen by `src/castle/workRooms.ts`; their pieces, and a library's, are more chamber furniture, made in `src/props/kitchen.ts`, `stables.ts`, `stores.ts` and `library.ts` ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
-  - `src/player/`: the first-person player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
+  - `src/player/`: the player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
+  - The fox and the third-person camera: `src/player/foxModel.ts`, `foxMotion.ts` and `followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
   - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
+  - Guards (prototype mode, `?play`): `src/guards/` walks, senses and draws them, `src/castle/features/guards.ts` puts them in the castle, and `src/prototypes/` holds the mode switch and the targets bolts strike ([docs/GUARDS.md](docs/GUARDS.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
+  - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
+  - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
-  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/player/meshLevel.ts` and `src/play/playView.ts`.
+  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
@@ -90,6 +96,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **gallery**: an arcaded upper walkway open to a taller room or a court.
 - **buttress** / **flying buttress**: a pier against an outside wall / a half arch over a lower roof to a pier beyond it.
 - **broach spire**: a spire square at the foot and octagonal above.
+- **compound pillar**: a clustered pier, a core with a shaft under each rib and arch it carries, on a moulded plinth, the shafts with moulded bases and capitals under one abacus. Grand rooms have them; humbler rooms keep plain columns.
 - **pinnacle**: a small spired pier on a tower's corner.
 - **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
 - **high bridge**: a walkway on one arch between two towers.

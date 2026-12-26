@@ -213,6 +213,33 @@ describe('steps and falls', () => {
   });
 });
 
+describe('crouching', () => {
+  it('goes at 0.9 m a second, 0.45 in grid units, and says it is crouching', () => {
+    const level = createMeshLevel([floor]);
+    const crouched = walkFor(level, placePlayer(0, 0, 0), 4, { right: 0, forward: 1, fast: false, crouch: true });
+    // A pace of 0.45 takes 0.45 / 7 seconds to reach, so 0.45² / 14 of the way is lost.
+    expect(-crouched.z).toBeCloseTo(1.8 - 0.0145, 2);
+    expect(crouched.crouching).toBe(true);
+    expect(walkFor(level, crouched, 0.1, FORWARD).crouching).toBe(false);
+  });
+
+  it('lowers the eye smoothly, by 0.3 m (0.15), and raises it again', () => {
+    const walk = createWalk(createMeshLevel([floor]), { ...placePlayer(0, 0, 0), standing: true });
+    /** A second, a picture each 60th: one advance never covers more than a quarter of a second. */
+    const second = (wish: Wish) => { for (let i = 0; i < 60; i++) walk.advance(1 / 60, wish); };
+    second(STAND_STILL);
+    const standing = walk.view().y;
+    // The view is drawn a tick behind, between the last two: after two ticks it shows the first, 0.15 × (1 - e^-1/6).
+    walk.advance(2 / 60, { ...STAND_STILL, crouch: true });
+    expect(standing - walk.view().y).toBeCloseTo(0.0231, 3);
+    second({ ...STAND_STILL, crouch: true });
+    expect(standing - walk.view().y).toBeCloseTo(0.15, 3);
+    expect(walk.view().lowered).toBeCloseTo(0.15, 3);
+    second(STAND_STILL);
+    expect(walk.view().y).toBeCloseTo(standing, 3);
+  });
+});
+
 describe('a spiral stair', () => {
   const H = 1.2071067811865475;
   const OCTAGON: Point[] = [[H, -0.5], [H, 0.5], [0.5, H], [-0.5, H], [-H, 0.5], [-H, -0.5], [-0.5, -H], [0.5, -H]];

@@ -112,10 +112,12 @@ describe('the arms of a castle', () => {
     }
   });
 
+  let again: ReturnType<typeof dressCastle>['furnishings'];
+  beforeAll(() => { again = dressCastle(firstPlan(DEMO_RECIPE, 1)).furnishings; });
+
   it('are few enough different ones to be drawn quickly, and the same for the same castle', () => {
     for (const { castle } of castles) expect(castle.furnishings.models.filter(({ arms }) => arms).length).toBeLessThanOrEqual(16);
     const [{ castle }] = castles;
-    const again = dressCastle(firstPlan(DEMO_RECIPE, 1)).furnishings;
     expect(again.models.map(modelKey)).toEqual(castle.furnishings.models.map(modelKey));
     expect(again.pieces).toEqual(castle.furnishings.pieces);
   });

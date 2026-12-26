@@ -14,6 +14,9 @@ export interface WayOut { right: Point; left: Point; low: number; high: number }
  * further round: a square of stone counts only if it is wholly within the cells, and the wall stands 0.12 outside those.
  */
 export const LOOK_AGAIN = 0.06;
+/** A part of all round, in plan: its middle, anticlockwise from the x axis in radians, and how far it goes to each side. */
+export interface Facing { middle: number; half: number }
+
 /** How many ways it looks, a power of 2. At the far side of a castle two of them are 0.15 apart. */
 const RAYS = 2048;
 /** The map's squares are made of so many smaller ones each way, for the solid stone. A ray goes so far at a time. */
@@ -24,6 +27,8 @@ const FINE = ACROSS * COARSE;
 const ROUND = STEP * Math.SQRT1_2 * 2;
 /** Directions are gathered in so many parts for what is off the map. */
 const PARTS = 128;
+/** As `extents.ts` has it for what it is given. */
+const BALL_SPARE = 0.25;
 
 /** How near the line between two places comes to (0, 0). */
 export function distanceTo([ax, ay]: Point, [bx, by]: Point): number {
@@ -89,8 +94,7 @@ export class Outlook {
   private readonly active = new Uint16Array(RAYS);
   private eye: readonly [number, number, number] = [0, 0, 0];
   private isInside = true;
-  /** Whether the outside was all in sight, with nothing worked out. */
-  private isAll = true;
+  private facing: Facing | null = null;
 
   constructor(storeys: Storeys) {
     const heights = [...storeys.cells.values()].flatMap(({ id, cell: { outline } }) => {
@@ -103,10 +107,10 @@ export class Outlook {
     this.topmost = (storeys.highest + 4) * FLOOR;
   }
 
-  /** Goes to a place in plan and a height, from where nothing is seen yet. */
-  standAt(x: number, y: number, z: number): void {
+  /** Goes to a place in plan and a height, from where nothing is seen yet, and will look all round or only one way. What is any other way counts as hidden. */
+  standAt(x: number, y: number, z: number, facing: Facing | null = null): void {
+    this.facing = facing;
     this.eye = [x, y, z];
-    this.isAll = false;
     this.isInside = Math.abs(x) < REACH && Math.abs(y) < REACH;
     this.lowest.fill(Infinity);
     this.highest.fill(-Infinity);
@@ -154,15 +158,16 @@ export class Outlook {
     this.march();
   }
 
-  /** Everything is taken to be in sight. */
-  lookEverywhere(): void {
-    this.isAll = true;
-  }
-
   private march() {
     const { low, high, from, start, seen, active, solid, topmost, lowest, highest, eye: [x, y, z], farLowest, farHighest } = this;
     let count = 0;
     let nearest = Infinity;
+    if (this.facing && this.facing.half < Math.PI) {
+      const { middle, half } = this.facing;
+      const first = Math.ceil(((middle + half) / (2 * Math.PI)) * RAYS);
+      const others = Math.floor(((Math.PI - half) / Math.PI) * RAYS);
+      for (let i = 0; i < others; i++) from[(first + i) & (RAYS - 1)] = Infinity;
+    }
     for (let ray = 0; ray < RAYS; ray++) {
       if (from[ray] === Infinity) continue;
       active[count++] = ray;
@@ -223,11 +228,21 @@ export class Outlook {
 
   /** Whether any of some things may be in sight. */
   sees({ squares, heights, far }: Extent): boolean {
-    if (this.isAll) return true;
     for (let i = 0; i < squares.length; i++) {
       if (this.lowest[squares[i]] < heights[i * 2 + 1] && this.highest[squares[i]] > heights[i * 2]) return true;
     }
     for (let i = 0; i < far.length; i += 5) if (this.seesFar(far[i], far[i + 1], far[i + 2], far[i + 3], far[i + 4])) return true;
+    return false;
+  }
+
+  /** Whether any of a ball may be in sight, by its middle in plan, its height and its radius. */
+  seesBall(x: number, y: number, z: number, radius: number): boolean {
+    const reach = radius + BALL_SPARE;
+    if (Math.max(Math.abs(x), Math.abs(y)) + reach >= REACH) return this.seesFar(x, y, reach, z - reach, z + reach);
+    const [i0, i1, j0, j1] = [x - reach, x + reach, y - reach, y + reach].map((v) => Math.floor((v + REACH) / SQUARE));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) if (this.lowest[j * ACROSS + i] < z + reach && this.highest[j * ACROSS + i] > z - reach) return true;
+    }
     return false;
   }
 

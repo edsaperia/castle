@@ -1,36 +1,40 @@
 // Paints a castle's stained glass on to its one sheet, from the glazing and tracery of src/props/ (docs/FURNISHINGS.md).
 import * as THREE from 'three';
-import { GLAZING_DESIGNS, glazingSheet, type GlazingDesign } from '../materials/glazing';
+import { housesOf, type Arms } from '../materials/flags';
+import { GLAZING_TIERS, glazingSheet, type GlazingDesign } from '../materials/glazing';
 import { deriveSeed } from '../materials/noise';
 import type { Sheet } from '../materials/sheet';
 import { glazeCells, lightPicture, type LightPicture } from '../props/glazedCells';
 import { greatWindowPlan, lancetRowPlan, type WindowPlan } from '../props/windowPlans';
 import { chanceOf } from './chance';
-import { DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
+import { CHAPEL_DESIGN, DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
 
 /** Drawn once and kept, for a sheet of glazing takes about a third of a second to paint. */
 const glazings = new Map<string, Sheet>();
-function glazing(design: GlazingDesign, seed: number): Sheet {
-  const key = `${design} ${seed}`;
-  if (!glazings.has(key)) glazings.set(key, glazingSheet(design, seed));
+function glazing(design: GlazingDesign, seed: number, castleSeed?: number): Sheet {
+  // Only the house's arms differ from castle to castle; every other design is shared by all.
+  const arms: Arms | undefined = design === 'House arms' && castleSeed !== undefined ? housesOf(castleSeed)[0] : undefined;
+  const key = `${design} ${seed}${arms ? ` ${castleSeed}` : ''}`;
+  if (!glazings.has(key)) glazings.set(key, glazingSheet(design, seed, arms));
   return glazings.get(key)!;
 }
 
 /** Paints the sheets of panes for some designs ahead of time. */
-export const prepareGlazing = (designs: readonly GlazingDesign[], seed: number): void => { for (const design of designs) glazing(design, seed); };
+export const prepareGlazing = (designs: readonly GlazingDesign[], seed: number, castleSeed?: number): void => { for (const design of designs) glazing(design, seed, castleSeed); };
 
-/** The designs a castle has, the same for the same seed. */
+/** The designs a castle has, the same for the same seed: one of each tier, the richest first (`GLAZING_TIERS`). */
 export function designsFor(castleSeed: number): GlazingDesign[] {
   const chance = chanceOf(castleSeed);
-  return [...GLAZING_DESIGNS].sort((a, b) => chance(`design ${a}`) - chance(`design ${b}`)).slice(0, DESIGNS_IN_A_CASTLE);
+  // One of each tier, then the chapel's.
+  return [...GLAZING_TIERS.slice(0, DESIGNS_IN_A_CASTLE).map((tier) => tier[Math.floor(chance(`design ${tier[0]}`) * tier.length)]), CHAPEL_DESIGN];
 }
 
 /** A tile's glass as light comes through it: black for stone and lead. Row 0 is its bottom row. */
-export function paintTile({ shape, panels, design, version }: GlassTile, designs: readonly GlazingDesign[], librarySeed: number): LightPicture {
+export function paintTile({ shape, panels, design, version }: GlassTile, designs: readonly GlazingDesign[], librarySeed: number, castleSeed?: number): LightPicture {
   const plan: WindowPlan = shape === 'great'
     ? greatWindowPlan({ lights: 2, panels, width: 0, height: 0 }, 'Branching bars')
     : lancetRowPlan({ lights: 1, panels: Math.max(1, panels), width: 0.48, height: 0.16 + panels * 0.48 });
-  const sheet = glazing(designs[design], librarySeed);
+  const sheet = glazing(designs[design], librarySeed, castleSeed);
   const cells = glazeCells(plan, designs[design], deriveSeed(version * 7 + 1, `${shape} ${panels}`), sheet);
   // The hole in the wall is the edge of the glass, so the window's own surround is left out.
   const bounds = new THREE.Box2();

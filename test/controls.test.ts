@@ -151,23 +151,25 @@ describe('the sensitivities kept on the device', () => {
 
   it('come back as they were saved', () => {
     const device = store(null);
-    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false });
-    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true });
-    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true });
+    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
+    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
+    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
   });
 
   it.each([
-    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false }],
-    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false }],
-    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false }],
-    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false }],
+    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
+    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
+    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false, view: 'third' }],
+    ['a view that is not one of the two', '{"view":"sideways"}', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
+    ['first person, as chosen', '{"view":"first"}', { look: 1, move: 1, isUpInverted: false, view: 'first' }],
+    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false, view: 'third' }],
   ])('are made good where the device holds %s', (_, text, good) => {
     expect(readSettings(store(text))).toEqual(good);
   });
 
   it('do without a device that keeps nothing', () => {
     const refuses = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } };
-    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false });
+    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
     expect(() => saveSettings(refuses, DEFAULT_SETTINGS)).not.toThrow();
   });
 });
@@ -237,5 +239,39 @@ describe('after a thumb whose lifting was never heard of', () => {
     for (let i = 0; i < 30; i++) touch('pointerup', i, 0, 0);
     expect(controls.touches).toHaveLength(12);
     expect(controls.touches.at(-1)!.words).toBe('touch 29 up');
+  });
+});
+
+// Crouching: a toggle, by C on a keyboard or a button on a phone; while it is on, the wish says so, and is never the
+// faster pace.
+describe('crouching', () => {
+  const key = (type: string, code: string) => window.dispatchEvent(Object.assign(new Event(type), { code }));
+  let button: Element;
+  beforeEach(() => {
+    button = new Element();
+    controls = createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings, () => {}, button as unknown as HTMLElement);
+  });
+
+  it('is turned on and off by C, and holds with the keys that walk', () => {
+    expect(controls.wish().crouch).toBeUndefined();
+    key('keydown', 'KeyC');
+    key('keyup', 'KeyC');
+    expect(controls.wish()).toEqual({ right: 0, forward: 0, fast: false, crouch: true });
+    key('keydown', 'KeyW');
+    key('keydown', 'ShiftLeft');
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: false, crouch: true });
+    key('keydown', 'KeyC');
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
+  });
+
+  it('is turned on and off by the button, which shows it, and goes with the move stick', () => {
+    button.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 9, pointerType: 'touch' }));
+    expect(button.classes.has('held')).toBe(true);
+    touch('pointerdown', 3, 100, 300);
+    touch('pointermove', 3, 100, 244);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: false, crouch: true });
+    button.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 9, pointerType: 'touch' }));
+    expect(button.classes.has('held')).toBe(false);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
   });
 });

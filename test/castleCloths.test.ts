@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { couldTouch, placeCloths, type CastleCloths, type FlownCloth, type HungCloth } from '../src/castle/cloths';
 import { firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -230,9 +230,12 @@ describe('banners overhead indoors', () => {
 });
 
 describe('a castle’s cloths', () => {
+  let again: ReturnType<typeof dressCastle>;
+  beforeAll(() => { again = dressCastle(firstPlan(...RECIPES[2])); });
+
   it('are the same for the same castle, and others for another', () => {
     const [, , one, other] = CASTLES;
-    expect(placeCloths(dressCastle(firstPlan(...RECIPES[2])))).toEqual(one.cloths);
+    expect(placeCloths(again)).toEqual(one.cloths);
     expect(other.cloths).not.toEqual(one.cloths);
   });
 

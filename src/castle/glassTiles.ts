@@ -1,3 +1,5 @@
+import type { RoomKind } from '../floorplan/floorPlan';
+
 // Which stained glass goes in which window, and where its picture is on the one sheet that holds them all. One sheet
 // means one material, so a room's windows are drawn at once, however many designs a castle has.
 
@@ -13,6 +15,11 @@ export interface GlassTile {
 }
 
 export const DESIGNS_IN_A_CASTLE = 3;
+/** Which of a castle's designs each kind of room has, from 0, the richest; any other kind has the plainest. */
+export const GLASS_TIER: Partial<Record<RoomKind, number>> = { greatHall: 0, topRoom: 0, destinationRoom: 0, chamber: 1, towerRoom: 1, gateHall: 1 };
+/** The chapel's own design, after the three tiers: figures in roundels, as for an altar window. */
+export const CHAPEL_GLASS = DESIGNS_IN_A_CASTLE;
+export const CHAPEL_DESIGN = 'Scene roundels';
 export const VERSIONS = 2;
 
 export const SHEET = { width: 2048, height: 2048, columns: 12, rows: 4, /** Clear round each picture, in pixels. */ gutter: 4 } as const;

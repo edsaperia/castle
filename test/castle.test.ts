@@ -235,7 +235,7 @@ describe('looking out', () => {
 
   it('is always so in the open, and never with no way out in sight', () => {
     expect(looksOut({ ...away, waysOut: null }, north, half)).toBe(true);
-    expect(looksOut({ rooms: new Set(), outside: false, waysOut: [] }, north, half)).toBe(false);
+    expect(looksOut({ outside: false, waysOut: [] }, north, half)).toBe(false);
   });
 
   it('never misses the outside, wherever a level look really meets it', () => {

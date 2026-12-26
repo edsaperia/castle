@@ -1,6 +1,7 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes]
-// With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls.
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | views]
+// With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `views`, only the
+// third-person view and its switch.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -398,15 +399,71 @@ async function saysWhatFails() {
   await graphics.context.close();
 }
 
+/** Third person to begin with; the fox turns to the way the stick sends it; the cog's switch to first person is kept. */
+async function views() {
+  const phone = await openPhone(true);
+  const { page, touch, context } = phone;
+  await phone.open();
+  await phone.made();
+  const camera = async () => (await page.getAttribute('#view', 'data-camera'))!;
+  assert.match(await camera(), /^third /);
+  await page.waitForFunction(() => document.querySelector('#view')!.getAttribute('data-camera')!.startsWith('third behind'), null, limit);
+  // Straight to the right on the stick: the fox turns to face that way, a quarter turn right of where the camera looks.
+  const [, , , yaw] = (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+  await touch('touchStart', { x: 100, y: 250 });
+  await touch('touchMove', { x: 150, y: 250 });
+  await page.waitForFunction((look: number) => {
+    const fox = (window as unknown as { castleChecks: { fox(): { facing: number } } }).castleChecks.fox();
+    const off = Math.atan2(Math.sin(fox.facing - (look - Math.PI / 2)), Math.cos(fox.facing - (look - Math.PI / 2)));
+    return Math.abs(off) < 0.05;
+  }, yaw, { timeout: 20_000 });
+  await phone.picture('fox-walking-right');
+  await touch('touchEnd');
+  const [, , , after] = (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+  assert.equal(after, yaw);
+  step('third person to begin with, and the fox turns to the way the stick sends it while the camera looks on');
+
+  // The crouch button: the fox goes down, and the camera with it; pressed again, it stands.
+  const crouched = () => page.evaluate(() => (window as unknown as { castleChecks: { fox(): { crouching: boolean } } }).castleChecks.fox().crouching);
+  const cameraHeight = async () => Number((await camera()).split(' ')[3]);
+  const high = await cameraHeight();
+  assert.equal(await page.isVisible('#crouch'), true);
+  await page.tap('#crouch');
+  await page.waitForFunction(() => document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), true);
+  await page.waitForFunction((was: number) => Number(document.querySelector('#view')!.getAttribute('data-camera')!.split(' ')[3]) < was - 0.1, high, limit);
+  await phone.picture('fox-crouching');
+  await page.tap('#crouch');
+  await page.waitForFunction(() => !document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), false);
+  step('the crouch button puts the fox down, the camera with it, and up again');
+
+  await page.tap('#cog');
+  assert.equal(await page.isChecked('#view-kind input[value="third"]'), true);
+  await page.locator('#view-kind').scrollIntoViewIfNeeded();
+  await phone.picture('view-switch');
+  await page.tap('#view-kind input[value="first"]');
+  await page.waitForFunction(() => document.querySelector('#view')!.getAttribute('data-camera')!.startsWith('first at the eye'), null, limit);
+  await page.reload();
+  await phone.made();
+  assert.match(await camera(), /^first at the eye/);
+  await page.tap('#cog');
+  assert.equal(await page.isChecked('#view-kind input[value="first"]'), true);
+  step('the cog switches to first person at once, and it is kept for the next visit');
+  await context.close();
+}
+
 try {
   if (process.argv[3] === 'prototypes') await prototypes();
+  else if (process.argv[3] === 'views') await views();
   else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
     await Promise.all([copies(), saysWhatFails()]);
     await prototypes();
+    await views();
   }
-  if (process.argv[3] !== 'prototypes') await swipes();
+  if (process.argv[3] !== 'prototypes' && process.argv[3] !== 'views') await swipes();
 } finally {
   await browser.close();
   await server.close();

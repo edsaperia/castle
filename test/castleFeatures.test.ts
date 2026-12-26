@@ -9,7 +9,7 @@ import { openMeshLevel } from '../src/player/meshLevel';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 declare module '../src/castle/feature' {
-  interface Made { 'test stones': { lamps: number; gate: [number, number]; room: string } }
+  interface Made { 'test stones': { lamps: number; gate: [number, number]; room: string; hall: [number, number] } }
   interface MadeOnLand { 'test stones': { rooms: number } }
 }
 
@@ -20,19 +20,21 @@ const PROP_BLOCK = { width: 2, from: 0, to: 4, height: 6 };
 /** A feature with some of everything that one can have on the threads. */
 const testStones = feature({
   name: 'test stones',
-  make({ plan, made, outsideAt, inRoom }) {
+  make({ plan, storeys, made, outsideAt, inRoom }) {
     const gate = plan.crown.at as [number, number];
     const room = plan.rooms.find(({ kind }) => kind === 'greatHall')!.id;
     const square = [[gate[0] - 1, gate[1] - 1], [gate[0] + 1, gate[1] - 1], [gate[0] + 1, gate[1] + 1], [gate[0] - 1, gate[1] + 1]] as const;
     outsideAt(gate).level('Carved stone', gate, square, OVER);
     inRoom(room).level('Carved stone', gate, square, OVER + 1);
-    return { lamps: made.lamps.length, gate, room };
+    const hall = [...storeys.cells.get(plan.rooms.find(({ id }) => id === room)!.cells[0])!.centre] as [number, number];
+    return { lamps: made.lamps.length, gate, room, hall };
   },
   props: ({ gate, room }) => ({
     models: [{ kind: 'Oak chair', width: 1, length: 1, version: 0 }],
     pieces: [{ model: 0, room, at: [...gate, OVER + 5], facing: 0, block: PROP_BLOCK }, { model: 0, room: '', at: [...gate, OVER + 9], facing: 0, block: null }],
   }),
-  lights: ({ gate, room }) => [{ room, light: [...gate, OVER + 5.5], strength: 1, reach: 3 }],
+  // Where any lamp in the hall might be, for its light to reach the rooms beside it.
+  lights: ({ hall, room }) => [{ room, light: [...hall, 1], strength: 1, reach: 3 }],
   solids: ({ gate: [x, y] }) => [new THREE.BoxGeometry(1, 1, 1).translate(x, OVER + 20.5, -y)],
   land: {
     make: ({ plan }) => ({ rooms: plan.rooms.length }),

@@ -277,8 +277,10 @@ describe('the castle’s courts and forecourts', () => {
     });
   });
 
+  let again: ReturnType<typeof dressCastle>;
+  beforeAll(() => { again = dressCastle(firstPlan(DEMO_RECIPE, 1)); });
+
   it('are the same for the same castle, and different for another', () => {
-    const again = dressCastle(firstPlan(DEMO_RECIPE, 1));
     expect(again.garden).toEqual(castles[0].garden);
     expect(castles[4].garden).not.toEqual(castles[0].garden);
   });
