@@ -364,13 +364,15 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     if (barbican) {
       // Before its own gate, which is in its side, and in its court, facing whoever comes in by that.
       const { side, halfWidth, gateOut } = barbican;
+      // On a crag or by a gorge it stands near the edge of the rock, and the ground falls away before that gate.
+      const isByEdge = plan.recipe.siteKind === 'crag' || plan.recipe.siteKind === 'gorge';
       return { row: [], pairs: [
-        { places: [[side * (halfWidth + 1.9), gateOut - 1.8], [side * (halfWidth + 1.9), gateOut + 1.8]], footing: BY_ROAD },
+        ...(isByEdge ? [] : [{ places: [[side * (halfWidth + 1.85), gateOut - 2.15], [side * (halfWidth + 1.85), gateOut + 2.15]] as [Point, Point], footing: BY_ROAD }]),
         { places: [[-side * 2.2, gateOut - 1.4], [-side * 2.2, gateOut + 1.1]], footing: BY_ROAD },
       ] };
     }
     // On the moat's far bank, beside the end of the bridge.
-    if (bridge) return { pairs: [across(bridge.to + 1.1, 1.75, BY_ROAD)], row: [] };
+    if (bridge) return { pairs: [across(bridge.to + 1.1, 2.1, BY_ROAD)], row: [] };
     // At the foot of a porch's steps, beside its path.
     if (kind === 'porch') return { pairs: [across(7.4, PATH.halfWidth + 0.9), across(9.1, PATH.halfWidth + 0.9)], row: [4.6, 6.1, 7.6, 9.1] };
     // Clear of a gatehouse's towers. Between those and the rails there is no room.
@@ -407,7 +409,9 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     }
   }
 
-  for (const room of plan.rooms) if (room.kind === 'courtyard' && room.floor === 1 && !isIndoors(room)) layCourt(room);
+  // Not where stairs held up by magic stand in the open, which counts as a court.
+  const underStairs = new Set(plan.stairwells.map(({ id }) => id));
+  for (const room of plan.rooms) if (!underStairs.has(room.id) && room.kind === 'courtyard' && room.floor === 1 && !isIndoors(room)) layCourt(room);
   plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(String(i), entrancesOf(plan)[i], railings.forecourts.some((one) => one.gate === i)); });
   return { pieces, covered: pieces.map(groundOf) };
 }

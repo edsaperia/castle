@@ -40,12 +40,12 @@ In grid units, 2 m each. A round piece keeps its proportions, as large as its sp
   - at a *plain* gate, up to three pairs from the wall outwards; where the land is railed in ([RAILINGS.md](RAILINGS.md)), two stand inside the rails and one before them;
   - at a *gatehouse*, two pairs beyond its towers, or one before the rails;
   - at a *moat*, one pair on the far bank by the bridge, and nothing in the moat;
-  - at a *barbican*, one pair before its own gate, and one in its court that faces whoever comes in;
+  - at a *barbican*, one pair before its own gate, but not on a crag or by a gorge, where the ground falls away there, and one in its court that faces whoever comes in;
   - at a *porch*, two pairs at the foot of the steps, on the lower ground there.
 
   A pair beside a road or a moat has a `footing`, a block of stone down into the ground, for that can lean there. In about half of castles on each side, the last pillars of an older building stand in a row before the wall, but not in a moat.
 
-All of them leave room to walk past railings, their posts, gates that stand open and the piers of great arches, none stands under an arch or a bridge, and none stands in the way through tall gates across a court.
+All of them leave room to walk past railings, their posts, gates that stand open and the piers of great arches, none stands under an arch, a bridge or stairs held up by magic, and none stands in the way through tall gates across a court.
 
 A court ringed by a cloister is a court like any other here: the walk is its rim, and its garth is laid out as above.
 

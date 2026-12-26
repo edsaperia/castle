@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { onRoad, type Approach } from '../src/castle/approach';
 import { buildLand, castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
 import { entrancesOf, isUnderEntrance } from '../src/castle/entrances';
@@ -15,15 +16,18 @@ import { each } from './helpers/castleChecks';
 let castles: DressedCastle[];
 /** The land each stands on, with its road. */
 let lands: Level[];
+let roads: (Approach | null)[];
 let library: MaterialLibrary;
 beforeAll(() => {
   // One of each kind of entrance, on different sites.
   const plans = [
     firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, otherDestinationRooms: 4, entrance: 'plain' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5),
-    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal', entrance: 'barbican' }, 6), firstPlan({ ...DEMO_RECIPE, entrance: 'moat' }, 3), firstPlan({ ...DEMO_RECIPE, entrance: 'gatehouse' }, 2),
+    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal', entrance: 'barbican' }, 2), firstPlan({ ...DEMO_RECIPE, entrance: 'moat' }, 3), firstPlan({ ...DEMO_RECIPE, entrance: 'gatehouse' }, 2),
   ];
   castles = plans.map(dressCastle);
-  lands = plans.map((plan) => openMeshLevel(buildLand(plan.recipe, plan.seed, { plan }).level));
+  const outdoors = plans.map((plan) => buildLand(plan.recipe, plan.seed, { plan }));
+  lands = outdoors.map(({ level }) => openMeshLevel(level));
+  roads = outdoors.map(({ ground }) => ground.approach);
   library = createMaterialLibrary(3);
 }, 60_000);
 
@@ -163,6 +167,8 @@ describe('the castle’s courts and forecourts', () => {
           const where = `${model.kind} at ${at} before a ${kind}, castle ${i}`;
           // Nothing of the entrance, nor its path, within a hand's breadth.
           expect(isUnderEntrance(plan, x, y, 0.1), where).toBe(false);
+          // The road is 0.95 wide either side of its middle, and bends as far as the land lets it.
+          if (roads[i]) expect(onRoad(roads[i], x, y).away, where).toBeGreaterThan(0.95 + 0.15);
           const ground = lands[i].surfaceBelow(x, -y, 2, -6)! + fall;
           // The whole land is drawn 0.02 low. Beside a road it can lean, and there the stone goes on down.
           expect(ground, where).toBeGreaterThan(footing ? 0.05 - footing : -0.03);
