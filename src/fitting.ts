@@ -181,3 +181,38 @@ export function fitTapestry(wall: Wall, design: TapestryDesign): TapestryFit | u
   const up = fitRow(wall.height, { ends: TAPESTRY.border * 2 + TAPESTRY.above, unit });
   return across && up && { across: across.repeats, up: up.repeats, width: across.size, height: up.size };
 }
+
+/** A banner's widths, the widest first, and the rod above it. Its head, its tail and each middle are as tall as it is wide. */
+export const BANNER = { widths: [1.2, 1, 0.8, 0.6, 0.5, 0.4], above: 0.06 } as const;
+export interface BannerFit extends Wall { middles: number }
+
+/** A banner hung down a wall: the widest that fits with its head and tail whole, and as many middles as fit between them. */
+export function fitBanner(wall: Wall): BannerFit | undefined {
+  for (const width of BANNER.widths) {
+    if (width > wall.width + HAIR) continue;
+    const down = fitRow(wall.height, { ends: BANNER.above + width * 2, unit: width, fewest: 0 });
+    if (down) return { width, middles: down.repeats, height: down.size };
+  }
+  return undefined;
+}
+
+/** A flag's length over its height, and its height over its pole's at most: with less pole, a limp flag would touch the ground. */
+export const FLAG = { long: 1.5, ofPole: 0.4, shortest: 0.3 } as const;
+/** A pennant's height at its pole over its length, how much of that is left at its end, and its length over its pole's at most. */
+export const PENNANT = { high: 0.16, end: 1 / 8, ofPole: 1 / 1.1, shortest: 0.4 } as const;
+/** Its own size, and its pole's height. */
+export interface FlownFit extends Wall { pole: number }
+
+/** The largest flag for a pole of a height, no longer than a width. */
+export function fitFlag({ width, height: pole }: Wall): FlownFit | undefined {
+  const height = Math.min(width / FLAG.long, pole * FLAG.ofPole);
+  return height * FLAG.long < FLAG.shortest - HAIR ? undefined : { width: height * FLAG.long, height, pole };
+}
+
+export function fitPennant({ width, height: pole }: Wall): FlownFit | undefined {
+  const long = Math.min(width, pole * PENNANT.ofPole);
+  return long < PENNANT.shortest - HAIR ? undefined : { width: long, height: long * PENNANT.high, pole };
+}
+
+/** How high a pennant is at a share of the way along it. */
+export const pennantHeight = (atPole: number, along: number): number => atPole * (1 - (1 - PENNANT.end) * along);
