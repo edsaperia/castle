@@ -45,6 +45,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
   - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
+  - `tools/hunt/`: the fault hunter, which makes many castles and looks for faults in them (`npm run hunt`, [docs/HUNTER.md](docs/HUNTER.md)).
   - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).

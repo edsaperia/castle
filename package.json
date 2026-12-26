@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "test": "vitest run -t '^(?!.*\\[timed\\])' && vitest run --no-file-parallelism -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json",
+    "hunt": "node tools/hunt/run.ts",
+    "hunt:pictures": "node tools/hunt/pictures.ts"
   },
   "dependencies": {
     "three": "^0.187.0",
