@@ -1,0 +1,161 @@
+// A floor plan as the dressing reads it: what is at each cell of each floor, and what stands on each of its sides.
+// It uses only what `FloorPlan` promises, so that the floor plan's own workings can change.
+import { distance, sidesOf } from '../architecture/plan';
+import type { FloorPlan, Opening, Room } from '../floorplan/floorPlan';
+import { completeCells, cutAt, H, type Cell, type CutMap, type Point } from '../grid/grid';
+
+/** One cell, with its sides divided wherever the cell across them changes. */
+export interface PlanCell {
+  readonly id: string;
+  readonly cell: Cell;
+  readonly centre: Point;
+  readonly sides: readonly Side[];
+}
+
+export interface Side {
+  readonly from: Point;
+  readonly to: Point;
+  readonly length: number;
+  /** The cell across it, or undefined at the edge of the grid. */
+  readonly beyond: string | undefined;
+}
+
+/** What fills a cell on a floor: a room, stone through and through, or nothing. */
+export type Filling = Room | 'solid' | undefined;
+
+/** A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. */
+export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate';
+
+/**
+ * What stands on a cell's side, as far as this cell sees it.
+ *
+ * - `clear`: nothing, the space goes on.
+ * - `wall`: this cell's half of a wall, plain or with an `opening` through it.
+ * - `battlements` and `parapet`: a low wall at the edge of a walk in the open.
+ */
+export type Standing =
+  | { kind: 'clear' | 'battlements' | 'parapet' }
+  | { kind: 'wall'; opening: WayKind | null };
+
+const CLEAR: Standing = { kind: 'clear' };
+const WALL: Standing = { kind: 'wall', opening: null };
+
+export const isRoom = (filling: Filling): filling is Room => typeof filling === 'object';
+/** A room with a ceiling. */
+export const isIndoors = (filling: Filling): filling is Room => isRoom(filling) && !filling.openToSky;
+/** Stone, or a room inside stone: what has walls and carries a roof. */
+export const isBuilt = (filling: Filling): boolean => filling === 'solid' || isIndoors(filling);
+
+const samePoint = (p: Point, q: Point) => distance(p, q) < 1e-6;
+const isEdge = ([p, q]: readonly [Point, Point], { from, to }: Side) =>
+  (samePoint(p, from) && samePoint(q, to)) || (samePoint(p, to) && samePoint(q, from));
+
+export class Storeys {
+  readonly cells: ReadonlyMap<string, PlanCell>;
+  /** The highest floor with anything on it. Bare towers and the top room's height can go past the plan's floors. */
+  readonly highest: number;
+  private readonly fillings = new Map<string, Filling>();
+  private readonly openings = new Map<string, Opening>();
+  private readonly cuts: CutMap;
+
+  /** `raised` gives a room more floors of height than the plan does, and `towers` adds solid storeys, as [floor, cell]. */
+  constructor(readonly plan: FloorPlan, raised: ReadonlyMap<string, number> = new Map(), towers: readonly (readonly [number, string])[] = []) {
+    this.cuts = plan.floors[0].cuts;
+    const cells = completeCells(this.cuts);
+    // Cells are looked up by their corner numbers, for only those near a cell can be beside it.
+    const byCorner = new Map(cells.map((cell) => [`${cell.u},${cell.v}`, cell]));
+    this.cells = new Map(cells.map((cell) => {
+      const near = [-2, -1, 0, 1, 2].flatMap((du) => [-2, -1, 0, 1, 2].flatMap((dv) => byCorner.get(`${cell.u + du},${cell.v + dv}`) ?? []));
+      const { outline, neighbours } = sidesOf(cell, near);
+      const sides = outline.map((from, i): Side => {
+        const to = outline[(i + 1) % outline.length];
+        return { from, to, length: distance(from, to), beyond: neighbours[i] };
+      });
+      return [cell.id, { id: cell.id, cell, centre: [cell.u * H, cell.v * H] as const, sides }] as const;
+    }));
+    for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
+    for (const [floor, cell] of towers) this.fillings.set(`${floor} ${cell}`, 'solid');
+    let highest = Math.max(plan.floors.length, ...towers.map(([floor]) => floor));
+    for (const room of plan.rooms) {
+      const floorsHigh = room.floorsHigh + (raised.get(room.id) ?? 0);
+      highest = Math.max(highest, room.floor + floorsHigh - 1);
+      for (let i = 0; i < floorsHigh; i++) for (const cell of room.cells) this.fillings.set(`${room.floor + i} ${cell}`, room);
+    }
+    this.highest = highest;
+    for (const opening of plan.openings) {
+      const [one, other] = opening.between;
+      this.openings.set(`${opening.floor} ${one} ${other}`, opening).set(`${opening.floor} ${other} ${one}`, opening);
+    }
+  }
+
+  at(floor: number, cell: string | undefined): Filling {
+    return cell === undefined ? undefined : this.fillings.get(`${floor} ${cell}`);
+  }
+
+  /** The highest floor a room rises to here. */
+  topFloorOf(room: Room, cell: string): number {
+    let floor = room.floor;
+    while (this.at(floor + 1, cell) === room) floor++;
+    return floor;
+  }
+
+  opening(floor: number, one: string, other: string | undefined): Opening | undefined {
+    return this.openings.get(`${floor} ${one} ${other}`);
+  }
+
+  isGate(floor: number, side: Side): boolean {
+    return floor === this.plan.gate.floor && isEdge(this.plan.gate.edge, side);
+  }
+
+  standing(floor: number, cell: string, side: Side): Standing {
+    const [here, there] = [this.at(floor, cell), this.at(floor, side.beyond)];
+    if (here === there || here === 'solid') return CLEAR;
+    if (this.isGate(floor, side)) return { kind: 'wall', opening: 'gate' };
+    const opening = this.opening(floor, cell, side.beyond);
+    // The plan's openings are all the ways there are; an edge can be shared along only part of its length.
+    const isWay = opening !== undefined && isEdge(opening.edge, side);
+    if (isBuilt(here) || isBuilt(there)) {
+      if (!isWay) return WALL;
+      if (opening.kind !== 'arcade') return { kind: 'wall', opening: 'doorway' };
+      return { kind: 'wall', opening: [cell, side.beyond!].some((id) => this.hasSharpEnd(id, side)) ? 'narrowArcade' : 'arcade' };
+    }
+    if (!isRoom(here) || here.kind === 'courtyard' || isWay) return CLEAR;
+    // Now a wall-walk or a bridge, beside open air or another walk.
+    if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
+    return { kind: 'battlements' };
+  }
+
+  /** Whether a cell has a corner sharper than a right angle at either end of one of its sides, as beside an octagon. */
+  private hasSharpEnd(id: string, side: Side): boolean {
+    const { sides } = this.cells.get(id)!;
+    return sides.some(({ from: at, to }, i) => {
+      const { from } = sides[(i + sides.length - 1) % sides.length];
+      const isEnd = samePoint(at, side.from) || samePoint(at, side.to);
+      const [ax, ay, bx, by] = [from[0] - at[0], from[1] - at[1], to[0] - at[0], to[1] - at[1]];
+      // The angle inside the cell, which lies to the left of its sides.
+      const angle = Math.atan2(bx * ay - by * ax, ax * bx + ay * by);
+      return isEnd && angle > 0 && angle < 1.2;
+    });
+  }
+
+  /** Whether a cell is within the curtain wall: something of the castle is there on some floor. */
+  isInside(cell: string | undefined): boolean {
+    for (let floor = 1; floor <= this.plan.floors.length; floor++) if (this.at(floor, cell) !== undefined) return true;
+    return false;
+  }
+
+  /** The cell over a place in plan, if the grid reaches that far. */
+  cellAt(x: number, y: number): string | undefined {
+    const [u, v] = [Math.floor(x / H), Math.floor(y / H)];
+    const cut = cutAt(this.cuts, u, v);
+    if (!cut) return undefined;
+    // The square's two cells are centred on the corners whose numbers are both even, or both odd.
+    const corners = (u - v) % 2 === 0 ? [[u, v], [u + 1, v + 1]] : [[u + 1, v], [u, v + 1]];
+    const [main, gap] = corners[0][0] % 2 === 0 ? corners : [corners[1], corners[0]];
+    // How far from the main cell's centre the cut is, along the square's sides taken together.
+    const reach = { even: H, octagon: H + 0.5, offset: Math.SQRT1_2 }[cut];
+    const isMain = Math.abs(x - main[0] * H) + Math.abs(y - main[1] * H) <= reach;
+    const id = isMain ? `main:${main[0]},${main[1]}` : `gap:${gap[0]},${gap[1]}`;
+    return this.cells.has(id) ? id : undefined;
+  }
+}

@@ -1,0 +1,59 @@
+// The castle's stairs, in a room's own cells: the sketches' spiral stair, and a straight flight from wall to wall.
+import { NEWEL_RADIUS, spiralSteps, STRAIGHT_STEPS } from '../architecture/stairs';
+import { along, direction, leftOf } from '../architecture/plan';
+import type { Point } from '../grid/grid';
+import { FLOOR, HALF_WALL, PARAPET } from './measures';
+import { pier, plainPier } from './halfWall';
+import type { MeshMaker, Place } from './meshData';
+
+/** Over the floor at `base`, once round to the floor above. `landing` is the side of the octagon its doors are on. */
+export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre: Point, landing: number, base: number) {
+  const { steps, landing: top } = spiralSteps(octagon, centre, landing);
+  const riser = steps[0].top;
+  for (const step of [...steps, top]) {
+    const [low, high] = [base + Math.max(0, step.top - riser - 0.07), base + step.top];
+    // Anticlockwise: along the wall, in to the newel, round it, and out again.
+    const outline = [...step.outline].reverse();
+    const at = (z: number) => outline.map(([x, y]): Place => [x, y, z]);
+    maker.face('Carved stone', at(high));
+    if (step.top > riser) maker.face('Carved stone', at(low).reverse());
+    // Its two ends: the riser, and the back over the steps below.
+    for (const i of [1, 4]) {
+      const [p, q] = [outline[i], outline[(i + 1) % outline.length]];
+      maker.face('Carved stone', [[...p, low], [...q, low], [...q, high], [...p, high]]);
+    }
+  }
+  const newel = { at: centre, from: 0, to: 2 * Math.PI };
+  pier(maker, 'Carved stone', newel, base, plainPier(NEWEL_RADIUS, 0, FLOOR + PARAPET + 0.12, true));
+  // A low wall along the open side of the upper landing, over the stair's own first steps.
+  const [inner, outer] = [top.outline[2], top.outline[3]];
+  guard(maker, inner, outer, base + FLOOR);
+}
+
+/** A thin low wall between two places, down to the underside of the landing it guards. */
+function guard(maker: MeshMaker, p: Point, q: Point, base: number) {
+  const n = leftOf(direction(p, q));
+  const half = 0.035;
+  const at = ([x, y]: Point, side: number, z: number): Place => [x + n[0] * side, y + n[1] * side, base + z];
+  const [low, high] = [-0.16, PARAPET];
+  maker.face('Carved stone', [at(q, half, low), at(p, half, low), at(p, half, high), at(q, half, high)]);
+  maker.face('Carved stone', [at(p, -half, low), at(q, -half, low), at(q, -half, high), at(p, -half, high)]);
+  maker.face('Carved stone', [at(p, -half, high), at(q, -half, high), at(q, half, high), at(p, half, high)]);
+}
+
+/** A straight flight over two cells, from the middle of the edge at its foot to the middle of the edge at its head. */
+export function straightFlight(maker: MeshMaker, foot: Point, head: Point, width: number, base: number) {
+  const d = direction(foot, head);
+  const n = leftOf(d);
+  const half = width / 2 - HALF_WALL;
+  const at = (k: number, side: number, z: number): Place => {
+    const [x, y] = along(foot, head, k);
+    return [x + n[0] * side, y + n[1] * side, base + z];
+  };
+  for (let i = 0; i < STRAIGHT_STEPS; i++) {
+    const [near, far] = [i / STRAIGHT_STEPS, (i + 1) / STRAIGHT_STEPS];
+    const [low, high] = [near * FLOOR, far * FLOOR];
+    maker.face('Carved stone', [at(near, half, low), at(near, -half, low), at(near, -half, high), at(near, half, high)]);
+    maker.face('Carved stone', [at(near, half, high), at(near, -half, high), at(far, -half, high), at(far, half, high)]);
+  }
+}
