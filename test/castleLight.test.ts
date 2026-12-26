@@ -78,7 +78,7 @@ describe('lamps', () => {
   it('are written in their rooms’ rows of the picture the shader reads, 6 to a row', () => {
     const lamp = (room: string | null, x: number) => ({ kind: 'Wall torch' as const, room, at: [0, 0, 0] as const, chain: 0, facing: 0, light: [x, 2, 3] as const, strength: 0.5, reach: 4 });
     const { width, height, data } = lampPixels([lamp('b', 1), lamp(null, 5), ...Array.from({ length: 9 }, () => lamp('a', 7))], new Map([['a', 1], ['b', 2]]));
-    expect([width, height]).toEqual([12, 3]);
+    expect([width, height]).toEqual([16, 3]);
     const pixel = (row: number, column: number) => [...data.slice((row * width + column) * 4, (row * width + column) * 4 + 4)];
     // The drawing's y is up and its z is the plan's south.
     expect(pixel(0, 0)).toEqual([5, 3, -2, 0.5]);
@@ -86,6 +86,7 @@ describe('lamps', () => {
     expect(pixel(2, 1)[0]).toBe(4);
     expect(pixel(2, 2)[3]).toBe(0); // no second lamp in that row
     expect(pixel(1, 10)[3]).toBe(0.5); // the sixth of nine; the rest are left out
+    expect(pixel(1, 12)[3]).toBe(0);
   });
 });
 

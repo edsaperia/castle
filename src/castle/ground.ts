@@ -25,7 +25,7 @@ const WAYS = 48;
 /** Ground this near to the castle's cells is level; it runs out to its own height by the second distance. */
 const LEVEL_WITHIN = 2.6;
 const OWN_BEYOND = 7;
-/** Before the gate it is level for this far. */
+/** Before each gate it is level for this far. */
 const FORECOURT = 9;
 
 const turned = ([x, y]: Point, angle: number): Point => {
@@ -52,13 +52,19 @@ export function easiestWay({ field, site, lakeOf, lakes, riverDepth }: Terrain):
   return best.angle;
 }
 
+/** Every plan's front gate faces this way, along its diagonal. */
+const GATE_FACES = -(3 / 4) * Math.PI;
+
+/** How far a plan is turned on a terrain, for its front gate to face the easiest way. */
+export const turnFor = (terrain: Terrain): number => easiestWay(terrain) - GATE_FACES;
+
 export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys): CastleGround {
   const { field, site } = terrain;
-  const { inward, edge: [p, q] } = plan.gate;
-  const turn = easiestWay(terrain) - Math.atan2(-inward[1], -inward[0]);
-  const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const turn = turnFor(terrain);
   const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id)).map(({ centre }) => centre);
-  for (let out = 1; out <= FORECOURT; out++) middles.push([gate[0] - inward[0] * out, gate[1] - inward[1] * out]);
+  for (const { inward, edge: [p, q] } of plan.gates) {
+    for (let out = 1; out <= FORECOURT; out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
+  }
 
   const heights = field.heights.slice();
   const reach = plan.footprint.radius + OWN_BEYOND + 4;
