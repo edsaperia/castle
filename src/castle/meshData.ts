@@ -60,6 +60,21 @@ class Sheet {
     return at;
   }
 
+  /** A corner of a shape that is already as it is drawn: y up, and with its own texture coordinates. */
+  drawn(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number): void {
+    const at = this.corners++;
+    if (at === this.room) this.grow();
+    this.positions[at * 3] = x;
+    this.positions[at * 3 + 1] = y;
+    this.positions[at * 3 + 2] = z;
+    this.normals[at * 4] = Math.round(nx * 127);
+    this.normals[at * 4 + 1] = Math.round(ny * 127);
+    this.normals[at * 4 + 2] = Math.round(nz * 127);
+    this.uvs[at * 2] = u;
+    this.uvs[at * 2 + 1] = v;
+    this.index.push(at);
+  }
+
   private grow() {
     this.room *= 3;
     const { positions, normals, uvs } = this;
@@ -163,19 +178,15 @@ export class MeshMaker {
     const sheet = this.sheet(material);
     const [position, normal, uv] = ['position', 'normal', 'uv'].map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
     const e = matrix.elements;
-    const first = sheet.positions.length / 3;
     const turned = (x: number, y: number, z: number, row: number) => e[row] * x + e[4 + row] * y + e[8 + row] * z;
     for (let i = 0; i < position.count; i += 3) {
       const [a, b, c] = [i, i + 1, i + 2].map((k): Place => [position.getX(k), position.getY(k), position.getZ(k)]);
       const [fx, fy, fz] = cross(minus(b, a), minus(c, a)).map(Math.abs);
       [a, b, c].forEach(([x, y, z], k) => {
-        for (const row of [0, 1, 2]) sheet.positions.push(turned(x, y, z, row) + e[12 + row]);
         const [nx, ny, nz] = [normal.getX(i + k), normal.getY(i + k), normal.getZ(i + k)];
-        for (const row of [0, 1, 2]) sheet.normals.push(Math.round(turned(nx, ny, nz, row) * 127));
-        sheet.normals.push(0);
         const [u, v] = isLaid ? [uv.getX(i + k), uv.getY(i + k)] : fy > fx && fy > fz ? [x, -z] : fx > fz ? [z, y] : [x, y];
-        sheet.uvs.push(isLaid ? u : u + e[12], isLaid ? v : v + e[14]);
-        sheet.index.push(first + i + k);
+        sheet.drawn(turned(x, y, z, 0) + e[12], turned(x, y, z, 1) + e[13], turned(x, y, z, 2) + e[14],
+          turned(nx, ny, nz, 0), turned(nx, ny, nz, 1), turned(nx, ny, nz, 2), isLaid ? u : u + e[12], isLaid ? v : v + e[14]);
       });
     }
   }

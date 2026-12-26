@@ -53,7 +53,7 @@ describe('fast painting', () => {
 
 describe('work shared out between threads', () => {
   it('paints every material of the castle once', () => {
-    expect(MATERIAL_SHARES.flat().sort()).toEqual(['Ashlar wall', 'Carved stone', 'Chequered tile floor', 'Flagstone floor', 'Gilding', 'Meadow grass', 'Plank floor', 'Roof slates', 'Rough timber', 'Tapestry', 'Wrought iron']);
+    expect(MATERIAL_SHARES.flat().sort()).toEqual(['Ashlar wall', 'Box hedge', 'Carved stone', 'Chequered tile floor', 'Flagstone floor', 'Gilding', 'Gravel', 'Meadow grass', 'Plank floor', 'Roof slates', 'Rough timber', 'Tapestry', 'Wrought iron']);
     // The first crew of furnishers is not lent its pictures.
     for (const name of FOR_FURNISHINGS) expect(MATERIAL_SHARES[0]).toContain(name);
   });
