@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { Sightlines } from '../src/castle/sight';
+import { looksOut, Sightlines } from '../src/castle/sight';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -211,6 +211,55 @@ describe('what is seen', () => {
   });
 });
 
+describe('looking out', () => {
+  const away = { rooms: new Set<string>(), outside: true };
+  const half = Math.PI / 4;
+  // The player's yaw is 0 facing plan north (0, 1), and grows to the left.
+  const north = { yaw: 0, pitch: 0 };
+
+  it('is when a way out is in front, and not when it is behind', () => {
+    const waysOut = [[[0.2, 1], [-0.2, 1]]] as [[number, number], [number, number]][]; // due north
+    const sight = { ...away, waysOut };
+    expect(looksOut(sight, north, half)).toBe(true);
+    expect(looksOut(sight, { yaw: Math.PI, pitch: 0 }, half)).toBe(false);
+    expect(looksOut(sight, { yaw: Math.PI / 2, pitch: 0 }, half)).toBe(false); // west
+    expect(looksOut(sight, { yaw: Math.PI, pitch: 0.9 }, half)).toBe(true); // looking steeply up takes in what is behind
+    // One due south goes past straight behind an eye that faces north.
+    const behind = { ...away, waysOut: [[[-0.2, -1], [0.2, -1]]] as [[number, number], [number, number]][] };
+    expect(looksOut(behind, north, half)).toBe(false);
+    expect(looksOut(behind, { yaw: Math.PI, pitch: 0 }, half)).toBe(true);
+  });
+
+  it('is always so in the open, and never with no way out in sight', () => {
+    expect(looksOut({ ...away, waysOut: null }, north, half)).toBe(true);
+    expect(looksOut({ rooms: new Set(), outside: false, waysOut: [] }, north, half)).toBe(false);
+  });
+
+  it('never misses the outside, wherever a level look really meets it', () => {
+    const [castle] = ON_LAND;
+    const sightlines = new Sightlines(castle.dressed.storeys);
+    const { tree, owners } = facesOf(castle.dressed);
+    const ray = new THREE.Ray();
+    let met = 0;
+    for (const room of castle.plan.rooms) {
+      if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair') continue;
+      const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
+      const feet = (room.floor - 1) * 2;
+      const sight = sightlines.from(x + 0.03, y - 0.02, feet);
+      for (let i = 0; i < 48; i++) {
+        const yaw = (i / 48) * 2 * Math.PI;
+        ray.origin.set(x + 0.03, feet + 0.8, -(y - 0.02));
+        ray.direction.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+        if (hit && owners[hit.faceIndex!] !== 'outside') continue;
+        met++;
+        expect(looksOut(sight, { yaw, pitch: 0 }, 0.01), `${room.id}, facing ${yaw}`).toBe(true);
+      }
+    }
+    expect(met).toBeGreaterThan(100);
+  });
+});
+
 describe('making a castle', () => {
   it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
     const [once, again, other] = [4, 4, 5].map((seed) => dressCastle(createFloorPlan(DEMO_RECIPE, seed)));
@@ -247,12 +296,12 @@ describe('making a castle', () => {
 
 describe('the address', () => {
   it('asks for the demo’s castle and any seed when it says nothing', () => {
-    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' } });
+    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' }, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
     expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag')).toEqual({
-      seed: 12, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag' },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag' },
     });
   });
 });

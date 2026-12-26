@@ -11,6 +11,7 @@ import { generateTerrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
+import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import { layGround, type CastleGround } from './ground';
 import type { MeshData } from './meshData';
 
@@ -24,6 +25,9 @@ export interface Castle {
   level: Level;
   start: Player;
 }
+
+/** A fireplace as the player meets it, with its hearth stone. */
+const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
@@ -44,9 +48,17 @@ export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPla
 export const geometryOf = ({ positions, index }: Pick<MeshData, 'positions' | 'index'>): THREE.BufferGeometry =>
   new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
 
-/** Everything of the castle's that is solid, which is everything there is to see of it. */
-export const castleSolids = ({ rooms, outside, crown }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().map(geometryOf), crownStand(crown)];
+/** What the player meets of a lamp: a post for a candelabrum, and a block for a fireplace. Others are over the player's head. */
+function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[] {
+  if (kind === 'Floor candelabrum') return [new THREE.CylinderGeometry(CANDELABRUM_RADIUS, CANDELABRUM_RADIUS, 0.8, 8).translate(x, z + 0.4, -y)];
+  if (kind !== 'Fireplace') return [];
+  const { width, depth, height } = FIREPLACE_BLOCK;
+  return [new THREE.BoxGeometry(depth, height, width).translate(depth / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+}
+
+/** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
+export const castleSolids = ({ rooms, outside, crown, lamps }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid)];
 
 /** In front of the gate, facing it. */
 export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Player {
