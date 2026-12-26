@@ -7,7 +7,8 @@ below has been ruled on by Ed: they are first guesses (`src/play/measures.ts`).
 ## Turning them on
 
 They are **off** by default, and the walkable castle is then exactly as it was. They are turned on by **Prototypes** in the
-castle's cog, or by `?play` in the address (`?play=off` turns them off). Either way the device remembers it.
+castle's cog, which the device remembers, or by `?play` in the address, for that visit. The page has one prototype mode,
+shared with the guards (`src/prototypes/mode.ts`, agreed with the guards builder): each prototype asks `isOn()` and listens.
 
 ## Controls
 
@@ -38,23 +39,25 @@ at the top.
 - At most **32** bolts are in the world at once, drawn together as one shape many times. Past that the oldest that is not
   flying goes.
 
-### Hits, for other parts of the game (`hits.ts`)
+### Hits, for other parts of the game
 
-The page has one `hits`. Anything that can be shot adds itself as a target, and anything that cares listens:
+What a bolt can hit besides stone is in the page's one list of targets, `TARGETS` in `src/prototypes/hits.ts` (agreed with
+the guards builder). At each step of its flight a bolt finds how far the stone is along its line and calls
+`TARGETS.shoot({ from, way }, stoneDistance)`. That asks each target `hitAlong(ray, far)` and calls `strike(ray, along)`
+on the nearest. A target struck makes the bolt fall from it. `capsuleTarget(feet, radius, height, strike)` in
+`src/play/hits.ts` makes a target of an upright body. Anything else that cares about every hit, stone included, listens:
 
 ```ts
 import { capsuleTarget, hits } from '../play/hits';
+import { TARGETS } from '../prototypes/hits';
 
-const remove = hits.addTarget(capsuleTarget('guard 3', () => guard.feet, metres(0.3), metres(1.8)));
-const stop = hits.onHit((target, point, hit) => {
-  if (target.name === 'guard 3') stun(guard, hit.way, hit.speed);
-});
+const remove = TARGETS.add(capsuleTarget(() => guard.feet, metres(0.3), metres(1.8), () => stun(guard)));
+const stop = hits.onHit((struck, point, hit) => { if (struck === 'stone') chips(point, hit.normal); });
 ```
 
-`onHit(target, point, hit)` is told of every hit: `target` is the target hit, or `STONE` for the castle itself; `point`
-is where; `hit` has the bolt's direction `way`, its `speed`, the surface's `normal` (stone only) and who shot it. A target
-is anything with a name and `hitBy(from, way, far)`, which says how far along a line it is first met. `capsuleTarget`
-is one for an upright body. Both `addTarget` and `onHit` give back a function that undoes them.
+`onHit(struck, point, hit)`: `struck` is `'stone'` or `'target'`; `point` is where; `hit` has the bolt's direction `way`,
+its `speed`, the surface's `normal` (stone only) and who shot it. `TARGETS.add` and `onHit` each give back a function
+that undoes them.
 
 ## The grappling hook (`grapple.ts`)
 
@@ -101,17 +104,17 @@ is one for an upright body. Both `addTarget` and `onHit` give back a function th
 |---|---|
 | `src/play/measures.ts` | Every number above |
 | `vec.ts`, `body.ts` | Points as plain numbers; the body moved up, down and level, stopped as walking is |
-| `bolts.ts`, `hits.ts` | Bolts and their flight; targets and who is told of hits |
+| `bolts.ts`, `hits.ts` | Bolts and their flight; who is told of hits, and a target for an upright body |
+| `src/prototypes/mode.ts`, `src/prototypes/hits.ts` | Shared with the guards: whether the prototypes are on, and the list of targets |
 | `grapple.ts`, `climb.ts`, `carry.ts` | The hook and rope; climbing and clinging; things to carry |
 | `abilities.ts` | All of them together, as presses in and a tick for the walk out. No browser and no drawing |
-| `mode.ts` | Whether they are on |
 | `playControls.ts`, `play.css` | The switch, the buttons, the keys and mouse, the crosshair and the signs |
 | `playView.ts`, `stage.ts`, `src/props/playThings.ts` | Their drawing, and its shapes |
 | `startingThings.ts` | Where the things to carry are at first |
 | `prototypes.ts` | All of that in the castle's page |
 | `src/castle/features/prototypes.ts` | The feature that gives them somewhere to draw in each castle |
 
-The rest of the page knows of them in three lines of `castlePage.ts`. The player's own code gained three things for them:
+The rest of the page knows of them in four lines of `castlePage.ts`: the shared mode, and the abilities set up, given each castle and advanced. The player's own code gained three things for them:
 `Level.cast`, a line tried against the level (`meshLevel.ts`, and `bothLevels` in `createCastle.ts`); `walk.advance(seconds,
 wish, own)`, where `own` moves the player in each tick in place of walking; and `pushOut`, exported from `movement.ts`.
 

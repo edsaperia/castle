@@ -33,7 +33,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
   - `src/player/`: the first-person player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
-  - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)).
+  - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).

@@ -19,6 +19,7 @@ import { setUpControls } from './player/controlsOnPage';
 import { LIMITS } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
 import { setUpPrototypes } from './play/prototypes';
+import { createPrototypeMode } from './prototypes/mode';
 import { createSky } from './sky/sky';
 
 /** Every error from here on, for a report. */
@@ -33,9 +34,11 @@ const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
 const { controls, settings, set } = setUpControls(canvas);
-const prototypes = setUpPrototypes(canvas, element('#controls'), element('#copy-debug'));
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
+/** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
+const prototypes = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })());
+const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), element('#copy-debug'));
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -133,7 +136,7 @@ async function build(seed: number) {
     if (own !== latest) return;
     castle = next;
     walk = createWalk(castle.level, castle.start);
-    prototypes.enter(castle);
+    abilities.enter(castle);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -299,7 +302,7 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
-    prototypes.advance(walk, seconds, wish);
+    abilities.advance(walk, seconds, wish);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     view.draw(eye ?? walk.view(), seconds);
     // Where the player is and what the picture took, for the browser checks.

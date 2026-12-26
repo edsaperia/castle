@@ -8,8 +8,9 @@ import { castIn, createQuarrels, flyBolts, loose } from '../src/play/bolts';
 import { createThings, moveThings, pickUp, placeThing, putDown, thingAimedAt, throwHeld } from '../src/play/carry';
 import { climbTick, grab, type Grip } from '../src/play/climb';
 import { aimHook, ropeTick, throwRope, type Rope } from '../src/play/grapple';
-import { capsuleTarget, createHits, type HitEvent, type Target } from '../src/play/hits';
-import { readPlayMode } from '../src/play/mode';
+import { capsuleTarget, createHits, type HitEvent, type Struck } from '../src/play/hits';
+import { createTargets } from '../src/prototypes/hits';
+import { createPrototypeMode } from '../src/prototypes/mode';
 import { vec, type Vec } from '../src/play/vec';
 
 // Expected numbers are worked out by hand, in grid units (2 m each), as in player.test.ts: gravity is 4.905 a second each
@@ -26,10 +27,11 @@ const floor = () => box(-40, -0.1, -40, 40, 0, 40);
 const wall = () => box(-5, 0, -5.4, 5, 3, -5);
 
 const hitsHeard = () => {
-  const heard: { target: Target; point: Vec; hit: HitEvent }[] = [];
-  const hits = createHits();
-  hits.onHit((target, point, hit) => heard.push({ target, point, hit }));
-  return { hits, heard };
+  const heard: { struck: Struck; point: Vec; hit: HitEvent }[] = [];
+  const targets = createTargets();
+  const hits = createHits(targets);
+  hits.onHit((struck, point, hit) => heard.push({ struck, point, hit }));
+  return { hits, heard, targets };
 };
 
 describe('crossbow bolts', () => {
@@ -44,7 +46,7 @@ describe('crossbow bolts', () => {
     expect(quarrels.bolts[0].at.y).toBeCloseTo(2.4525 - 0.613125, 4);
     flyBolts(quarrels, 0.7, cast, hits);
     expect(heard).toHaveLength(1);
-    expect(heard[0].target.name).toBe('stone');
+    expect(heard[0].struck).toBe('stone');
     expect(heard[0].point.z).toBeCloseTo(-27.5, 2);
     expect(heard[0].point.y).toBeCloseTo(0, 3);
     // Coming down at 4.905 and along at 27.5: 27.934 a second.
@@ -72,14 +74,17 @@ describe('crossbow bolts', () => {
     expect(heard[0].hit.speed).toBeCloseTo(27.5145, 3);
   });
 
-  it('hit a target before the wall behind it, tell its listeners which, and drop from it to lie on the floor', () => {
+  it('hit a target before the wall behind it, strike it, tell the listeners, and drop from it to lie on the floor', () => {
     const cast = castIn(createMeshLevel([floor(), wall()]));
     const quarrels = createQuarrels();
-    const { hits, heard } = hitsHeard();
-    const remove = hits.addTarget(capsuleTarget('guard', () => vec(0, 0, -3), 0.15, 0.9));
+    const { hits, heard, targets } = hitsHeard();
+    const struck: number[] = [];
+    const remove = targets.add(capsuleTarget(() => vec(0, 0, -3), 0.15, 0.9, (_, along) => struck.push(along)));
     loose(quarrels, vec(0, 0.5, 0), vec(0, 0, -1));
     flyBolts(quarrels, 2, cast, hits);
-    expect(heard.map(({ target }) => target.name)).toEqual(['guard']);
+    expect(heard.map(({ struck: what }) => what)).toEqual(['target']);
+    // Struck once, in the step of flight that reached it.
+    expect(struck).toHaveLength(1);
     // Its side, at z = -2.85, is reached in 0.10364 s, by when the bolt has fallen 0.02634.
     expect(heard[0].point.z).toBeCloseTo(-2.85, 4);
     expect(heard[0].point.y).toBeCloseTo(0.47366, 4);
@@ -89,14 +94,16 @@ describe('crossbow bolts', () => {
     remove();
     loose(quarrels, vec(0, 0.5, 0), vec(0, 0, -1));
     flyBolts(quarrels, 2, cast, hits);
-    expect(heard.map(({ target }) => target.name)).toEqual(['guard', 'stone']);
+    expect(heard.map(({ struck: what }) => what)).toEqual(['target', 'stone']);
+    expect(struck).toHaveLength(1);
   });
 
   it('meet an upright capsule on its round top', () => {
-    const target = capsuleTarget('guard', () => vec(1, 0, -3), 0.15, 0.9);
-    expect(target.hitBy(vec(1, 5, -3), vec(0, -1, 0), 10)).toBeCloseTo(4.1, 9);
-    expect(target.hitBy(vec(1, 5, -3), vec(0, -1, 0), 4)).toBeUndefined();
-    expect(target.hitBy(vec(1.2, 5, -3), vec(0, -1, 0), 10)).toBeUndefined();
+    const target = capsuleTarget(() => vec(1, 0, -3), 0.15, 0.9);
+    const down = (x: number) => ({ from: vec(x, 5, -3), way: vec(0, -1, 0) });
+    expect(target.hitAlong(down(1), 10)).toBeCloseTo(4.1, 9);
+    expect(target.hitAlong(down(1), 4)).toBeUndefined();
+    expect(target.hitAlong(down(1.2), 10)).toBeUndefined();
   });
 
   it('are kept to 32 in the world, losing the oldest that is not flying', () => {
@@ -386,18 +393,24 @@ describe('the prototype mode', () => {
     setItem: (key: string, value: string) => { kept[key] = value; },
   });
 
-  it('is off unless turned on, and ?play turns it on for good', () => {
+  it('is off unless turned on; the switch is kept on the device, and ?play turns it on for the visit', () => {
     const store = storeOf();
-    expect(readPlayMode('', store)).toBe(false);
-    expect(readPlayMode('?seed=3&play', store)).toBe(true);
-    expect(readPlayMode('?seed=3', store)).toBe(true);
-    expect(readPlayMode('?play=off', store)).toBe(false);
-    expect(readPlayMode('', store)).toBe(false);
+    expect(createPrototypeMode('', store).isOn()).toBe(false);
+    expect(createPrototypeMode('?seed=3&play', store).isOn()).toBe(true);
+    expect(createPrototypeMode('?seed=3', store).isOn()).toBe(false);
+    const mode = createPrototypeMode('', store);
+    const heard: boolean[] = [];
+    mode.listen((on) => heard.push(on));
+    mode.set(true);
+    expect(createPrototypeMode('', store).isOn()).toBe(true);
+    mode.set(false);
+    expect(heard).toEqual([true, false]);
+    expect(createPrototypeMode('', store).isOn()).toBe(false);
   });
 
   it('is off where nothing can be kept', () => {
     const refusing = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
-    expect(readPlayMode('', refusing)).toBe(false);
-    expect(readPlayMode('?play', refusing)).toBe(true);
+    expect(createPrototypeMode('', refusing).isOn()).toBe(false);
+    expect(createPrototypeMode('?play', refusing).isOn()).toBe(true);
   });
 });

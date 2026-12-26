@@ -1,6 +1,6 @@
 // Crossbow bolts: they fly under gravity, stick in what they hit, and can be picked up again. Plain numbers only.
 import type { Hit, Level } from '../player/level';
-import { STONE, type Hits, type Target } from './hits';
+import type { Hits, Struck } from './hits';
 import { BOLT_BITE, BOLT_SPEED, FLIGHT_STEP, GRAVITY, LONGEST_FLIGHT, LOWEST, MOST_BOLTS } from './measures';
 import { add, dot, length, scale, unit, type Vec } from './vec';
 
@@ -39,22 +39,19 @@ export function loose(quarrels: Quarrels, from: Vec, way: Vec, speed = BOLT_SPEE
   return bolt;
 }
 
-/** What a step of flight met first, if anything. */
-interface Met { distance: number; target: Target; normal: Vec | undefined }
+/** What a step of flight met first, if anything. A target met has been struck already. */
+interface Met { distance: number; struck: Struck; normal: Vec | undefined }
 
-function firstMet(cast: Cast, targets: readonly Target[], from: Vec, way: Vec, far: number): Met | undefined {
+function firstMet(cast: Cast, targets: Hits['targets'] | undefined, from: Vec, way: Vec, far: number): Met | undefined {
   const hit = cast(from, way, far);
-  let met: Met | undefined = hit && { distance: hit.distance, target: STONE, normal: { x: hit.nx, y: hit.ny, z: hit.nz } };
-  for (const target of targets) {
-    const distance = target.hitBy(from, way, met?.distance ?? far);
-    if (distance !== undefined && distance <= (met?.distance ?? far)) met = { distance, target, normal: undefined };
-  }
-  return met;
+  const along = targets?.shoot({ from, way }, hit?.distance ?? far);
+  if (along !== undefined) return { distance: along, struck: 'target', normal: undefined };
+  return hit && { distance: hit.distance, struck: 'stone', normal: { x: hit.nx, y: hit.ny, z: hit.nz } };
 }
 
 /**
  * Lets `seconds` pass for every bolt. One that hits stone sticks in it, a little way in; one that hits anything else falls
- * from it, and lies where it lands. Each hit is told to `hits`.
+ * from it, and lies where it lands. A target hit is struck, and each hit is told to `hits`.
  */
 export function flyBolts(quarrels: Quarrels, seconds: number, cast: Cast, hits: Pick<Hits, 'targets' | 'tell'>): void {
   const steps = Math.max(1, Math.ceil(seconds / FLIGHT_STEP));
@@ -68,7 +65,7 @@ export function flyBolts(quarrels: Quarrels, seconds: number, cast: Cast, hits: 
       const move = { x: bolt.velocity.x * dt, y: bolt.velocity.y * dt - 0.5 * GRAVITY * dt * dt, z: bolt.velocity.z * dt };
       const far = length(move);
       const way = unit(move);
-      const met = far > 0 ? firstMet(cast, bolt.state === 'flying' ? hits.targets : [], bolt.at, way, far) : undefined;
+      const met = far > 0 ? firstMet(cast, bolt.state === 'flying' ? hits.targets : undefined, bolt.at, way, far) : undefined;
       if (!met) {
         bolt.at = add(bolt.at, move);
         bolt.velocity = { ...bolt.velocity, y: bolt.velocity.y - GRAVITY * dt };
@@ -92,8 +89,8 @@ export function flyBolts(quarrels: Quarrels, seconds: number, cast: Cast, hits: 
       }
       const speed = length(velocity);
       const pointing = unit(velocity);
-      hits.tell(met.target, point, { way: pointing, speed, normal: met.normal, by: 'player' });
-      if (met.target === STONE) {
+      hits.tell(met.struck, point, { way: pointing, speed, normal: met.normal, by: 'player' });
+      if (met.struck === 'stone') {
         bolt.at = add(point, pointing, BOLT_BITE);
         bolt.velocity = pointing;
         bolt.state = 'stuck';

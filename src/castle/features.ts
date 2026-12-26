@@ -26,6 +26,7 @@ import { wideHalls } from './features/wideHalls';
 export type AnyFeature = CastleFeature<any>;
 
 export const FEATURES: readonly AnyFeature[] = [
+  prototypes,
   stairs,
   bridgePiers,
   greatArches,
@@ -42,7 +43,6 @@ export const FEATURES: readonly AnyFeature[] = [
   furnishings,
   garden,
   cloths,
-  prototypes,
 ];
 
 /** What one feature has made. */

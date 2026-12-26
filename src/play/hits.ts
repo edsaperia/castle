@@ -1,19 +1,14 @@
-// What a bolt can hit besides the castle, and who is told when it hits something. Another part of the game (the guards,
-// say) adds its targets and listens:
+// Who is told when a bolt hits something, and an upright body that bolts can hit. What can be hit besides stone is in
+// the shared list of targets (src/prototypes/hits.ts, agreed with the guards): a bolt asks it at each step of its flight,
+// and the target it hits is struck there. Anything else that cares listens here:
 //
-//   const stop = hits.onHit((target, point, hit) => { if (target.name === 'guard 3') stun(); });
-//   const remove = hits.addTarget(capsuleTarget('guard 3', () => guard.feet, metres(0.3), metres(1.8)));
+//   const stop = hits.onHit((struck, point, hit) => { if (struck === 'stone') chips(point, hit.normal); });
+//   const remove = TARGETS.add(capsuleTarget(() => guard.feet, metres(0.3), metres(1.8), () => stun(guard)));
+import { createTargets, TARGETS, type Target, type Targets } from '../prototypes/hits';
 import type { Vec } from './vec';
 
-/** Anything a bolt can hit that is not part of the castle's stone. */
-export interface Target {
-  readonly name: string;
-  /** How far along the line from `from` in the direction `way` (of length 1) it is first met, if within `far`. */
-  hitBy(from: Vec, way: Vec, far: number): number | undefined;
-}
-
-/** The castle itself: its stone, its furniture and its land. */
-export const STONE: Target = { name: 'stone', hitBy: () => undefined };
+/** What a bolt hit: the castle itself (its stone, its furniture and its land), or one of the targets. */
+export type Struck = 'stone' | 'target';
 
 /** What is known of a hit. */
 export interface HitEvent {
@@ -26,35 +21,29 @@ export interface HitEvent {
   by: 'player';
 }
 
-export type HitListener = (target: Target, point: Vec, hit: HitEvent) => void;
+export type HitListener = (struck: Struck, point: Vec, hit: HitEvent) => void;
 
 export interface Hits {
+  /** The targets bolts can hit besides stone. */
+  readonly targets: Pick<Targets, 'shoot'>;
   /** Tells `listener` of every hit from now on, until the function it gives back is called. */
   onHit(listener: HitListener): () => void;
-  /** Lets bolts hit `target` from now on, until the function it gives back is called. */
-  addTarget(target: Target): () => void;
-  readonly targets: readonly Target[];
   /** Tells every listener. One that throws does not stop the others. */
-  tell(target: Target, point: Vec, hit: HitEvent): void;
+  tell(struck: Struck, point: Vec, hit: HitEvent): void;
 }
 
-export function createHits(): Hits {
+export function createHits(targets: Pick<Targets, 'shoot'> = createTargets()): Hits {
   const listeners = new Set<HitListener>();
-  let targets: Target[] = [];
   return {
-    get targets() { return targets; },
+    targets,
     onHit(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    addTarget(target) {
-      targets = [...targets, target];
-      return () => { targets = targets.filter((one) => one !== target); };
-    },
-    tell(target, point, hit) {
+    tell(struck, point, hit) {
       for (const listener of listeners) {
         try {
-          listener(target, point, hit);
+          listener(struck, point, hit);
         } catch (error) {
           console.error(error);
         }
@@ -63,20 +52,19 @@ export function createHits(): Hits {
   };
 }
 
-/** The page's own: every bolt in this page is told to these. */
-export const hits = createHits();
+/** The page's own: every bolt in this page hits the page's targets, and is told to these listeners. */
+export const hits = createHits(TARGETS);
 
 /**
  * An upright capsule, as a body is: a cylinder of `radius` from the feet up to `height`, with round ends inside that height.
- * `feet` is asked at each hit, so it can move.
+ * `feet` is asked at each shot, so it can move; `strike` is told when it is hit.
  */
-export function capsuleTarget(name: string, feet: () => Vec, radius: number, height: number): Target {
+export function capsuleTarget(feet: () => Vec, radius: number, height: number, strike: Target['strike'] = () => {}): Target {
   return {
-    name,
-    hitBy(from, way, far) {
+    strike,
+    hitAlong({ from, way }, far) {
       const base = feet();
       const [low, high] = [base.y + radius, base.y + height - radius];
-      // The nearest point on the line to the capsule's spine, found as the nearest between two segments.
       const [ox, oy, oz] = [from.x - base.x, from.y, from.z - base.z];
       let best: number | undefined;
       // The round ends.

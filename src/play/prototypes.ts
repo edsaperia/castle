@@ -1,11 +1,10 @@
 // The prototypes in the castle's page (docs/PROTOTYPES.md). Off, they leave the walk as it is and draw nothing.
 import type { OpenCastle } from '../castle/createCastle';
+import type { PrototypeMode } from '../prototypes/mode';
 import { STAND_STILL, type Wish } from '../player/movement';
-import { deviceStore } from '../player/settings';
 import type { Walk } from '../player/walk';
 import { createAbilities, type Abilities } from './abilities';
 import { hits } from './hits';
-import { readPlayMode, savePlayMode } from './mode';
 import { createPlayControls, type Action } from './playControls';
 import { createPlayView, type PlayView } from './playView';
 import { playStage, type PlayStage } from './stage';
@@ -22,9 +21,9 @@ export interface Prototypes {
   readonly abilities: Abilities | undefined;
 }
 
-/** `surface` is the view. The cog's panel `panel` gets the switch, before `before`. */
-export function setUpPrototypes(surface: HTMLElement, panel: HTMLElement, before: Element | null): Prototypes {
-  let isOn = readPlayMode(location.search, deviceStore);
+/** `surface` is the view. The cog's panel `panel` gets the switch, before `before`. `mode` is the page's one prototype mode. */
+export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel: HTMLElement, before: Element | null): Prototypes {
+  let isOn = mode.isOn();
   let castle: OpenCastle | undefined;
   let abilities: Abilities | undefined;
   let walk: Walk | undefined;
@@ -49,14 +48,14 @@ export function setUpPrototypes(surface: HTMLElement, panel: HTMLElement, before
       if (action === 'use') own.use(eye);
     },
     grab: (isHeld) => ensure()?.grab(isHeld),
-    turn(on) {
-      isOn = on;
-      savePlayMode(deviceStore, on);
-      controls.setOn(on);
-      if (!on) abilities?.letGo();
-    },
+    turn: (on) => mode.set(on),
   });
   controls.setOn(isOn);
+  mode.listen((on) => {
+    isOn = on;
+    controls.setOn(on);
+    if (!on) abilities?.letGo();
+  });
   // For the browser checks: turns the head to a yaw and pitch, and puts the feet somewhere.
   Object.assign(window, {
     playChecks: {

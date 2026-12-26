@@ -287,10 +287,16 @@ async function prototypes() {
   assert.equal(await page.locator('.play-grab').evaluate((one: Element) => one.classList.contains('held')), false);
   step('one thumb walks while the other presses Grab, which holds on until it is pressed again');
 
-  await page.goto(phone.page.url().replace(/&play(=[^&]*)?/, '') + '&play=off');
+  await page.tap('#cog');
+  await page.locator('#prototypes').scrollIntoViewIfNeeded();
+  await page.tap('#prototypes');
+  await page.reload();
   await phone.made();
   assert.equal(await page.isVisible('#play-buttons'), false);
-  step('?play=off turns them off');
+  await page.goto(`${phone.page.url()}&play`);
+  await phone.made();
+  assert.ok(await page.isVisible('#play-buttons'));
+  step('the switch turns them off again, for the next visit too; ?play turns them on');
   await context.close();
 }
 
