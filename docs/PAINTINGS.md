@@ -40,11 +40,11 @@ Ed, 2026-12-26: "more and better paintings, tapestry designs, etc." Every pictur
 
 | Size | Upright | Wide | Pixels on the longer side |
 |---|---|---|---|
-| Small panel | 0.24 × 0.3 | 0.34 × 0.25 | 128 |
-| Canvas | 0.42 × 0.54 | 0.65 × 0.5 | 149 to 202 |
-| Great canvas | 0.66 × 0.88 | 1.2 × 0.84 | 246 to 378 |
+| Small panel | 0.22 × 0.28 | 0.3 × 0.22 | 128 |
+| Canvas | 0.36 × 0.46 | 0.48 × 0.37 | 169 to 198 |
+| Great canvas | 0.6 × 0.8 | 1 × 0.7 | 298 to 384 |
 
-Sizes are overall, frame and all, in grid units (2 m). A portrait, a still life and a devotional panel are upright; the rest are wide. Pixels are 360 to a grid unit of the picture inside the frame, at least 128 and at most 384 (`paintingPixels`); the frame's width differs, so each size has a range.
+Sizes are overall, frame and all, in grid units (2 m). A portrait, a still life and a devotional panel are upright; the rest are wide. The castle's walls are nearly all about 0.5 long (an octagon's side) or 1.2 (a tilted square's) once the piers at their ends are clear, so a canvas of either shape fits the narrower and a great canvas the wider. Pixels are 480 to a grid unit of the picture inside the frame, at least 128 and at most 384 (`paintingPixels`); the frame's width differs, so each size has a range.
 
 ## A castle's own
 
@@ -55,7 +55,7 @@ Sizes are overall, frame and all, in grid units (2 m). A portrait, a still life 
 - A painting has **one size and one frame** wherever it hangs, so it is painted once however many rooms have it.
 - A battle and a view of the castle carry the house's banners, so they are the castle's own. **Every other picture comes from a pool** of six for each subject and size, which every castle draws from, so the next castle often owns some of the same pictures and they are not painted again.
 
-`furnish.ts` hangs them: never the same picture twice in one room, the least hung first, and a great canvas only in a hall, gallery, solar or the top room, on a wall 0.2 wider than it with nothing before it. A wall with something low before it gets a canvas or a panel, whose foot clears it.
+`furnish.ts` hangs them: never the same picture twice in one room, the least hung first, and a great canvas only in a hall, gallery, solar or the top room, on a wall 0.2 wider than it with nothing before it. In the demo castles about 250 paintings hang, each of the twelve in 15 to 45 places. A wall with something low before it gets a canvas or a panel, whose foot clears it.
 
 ## Showing them
 

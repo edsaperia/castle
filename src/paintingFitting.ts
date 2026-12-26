@@ -15,11 +15,15 @@ export type CanvasSize = (typeof CANVAS_SIZES)[number];
 /** Taller than wide, or wider than tall. */
 export const UPRIGHT: ReadonlySet<PaintingSubject> = new Set(['Portrait', 'Still life', 'Devotional']);
 
-/** Overall sizes with the frame, in grid units (2 m), upright and wide. A canvas is the size the castle has always hung. */
+/**
+ * Overall sizes with the frame, in grid units (2 m), upright and wide. They suit the castle's walls, which are nearly all
+ * about 0.5 (an octagon's side) or 1.2 (a tilted square's) once the piers at their ends are left clear: a canvas of either
+ * shape fits the narrower, and a great canvas the wider with room to spare.
+ */
 export const SIZES: Record<CanvasSize, { upright: { width: number; height: number }; wide: { width: number; height: number } }> = {
-  'Small panel': { upright: { width: 0.24, height: 0.3 }, wide: { width: 0.34, height: 0.25 } },
-  Canvas: { upright: { width: 0.42, height: 0.54 }, wide: { width: 0.65, height: 0.5 } },
-  'Great canvas': { upright: { width: 0.66, height: 0.88 }, wide: { width: 1.2, height: 0.84 } },
+  'Small panel': { upright: { width: 0.22, height: 0.28 }, wide: { width: 0.3, height: 0.22 } },
+  Canvas: { upright: { width: 0.36, height: 0.46 }, wide: { width: 0.48, height: 0.37 } },
+  'Great canvas': { upright: { width: 0.6, height: 0.8 }, wide: { width: 1, height: 0.7 } },
 };
 
 /** One painting a castle owns. The same choice always gives the same picture. */
@@ -37,9 +41,9 @@ export const sizeOf = ({ subject, size }: Pick<PaintingChoice, 'subject' | 'size
 
 /**
  * The pixels for the longer side of a painting `long` grid units long: enough for it seen from a step or two away, and
- * no more. A canvas is about 230 pixels, a small panel 128 and a great canvas 384.
+ * no more: 480 to a grid unit of picture, so a canvas is about 180 pixels, a small panel 128 and a great canvas 300 to 384.
  */
-export const paintingPixels = (long: number): number => Math.min(384, Math.max(128, Math.round(long * 360)));
+export const paintingPixels = (long: number): number => Math.min(384, Math.max(128, Math.round(long * 480)));
 
 /** How many paintings a castle owns: few enough to paint quickly on a phone, and each hung in several places. */
 export const COLLECTION = { portraits: 3, others: 9 } as const;

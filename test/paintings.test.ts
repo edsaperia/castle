@@ -66,11 +66,11 @@ describe('a painting', () => {
     expect(materials(wood)).toContain('Dark wood');
     expect(materials(wood)).not.toContain('Gilding');
     expect(triangles(carved)).toBeGreaterThan(triangles(gilt) * 4);
-    // A canvas 0.65 wide has a border of 0.06, so its picture is 0.53 wide: 0.53 × 360 = 191 pixels.
+    // A painting 0.65 wide and 0.5 high has a gilt border of 0.06, so its picture is 0.53 wide: 0.53 × 480 = 254 pixels.
     const canvas = gilt.children.find((mesh) => ((mesh as THREE.Mesh).material as THREE.Material).name !== 'Gilding') as THREE.Mesh;
     const { map } = canvas.material as THREE.MeshStandardMaterial;
-    expect((map!.image as { width: number }).width).toBe(191);
-    expect(paintingPixels(0.53)).toBe(191);
+    expect((map!.image as { width: number }).width).toBe(254);
+    expect(paintingPixels(0.53)).toBe(254);
   });
 });
 
