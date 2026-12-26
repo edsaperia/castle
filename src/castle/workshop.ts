@@ -1,13 +1,25 @@
 // Other threads that make the slow parts of a castle, so that the page never stands still while they do.
+import { buffersIn } from './packed';
 import type { OrderFor, ResultOf, TaskName } from './tasks';
 import type { Answer, Order } from './worker';
 
-/** Which thread does what. Each keeps what it can use again, so the same work always goes to the same one. */
-const THREAD: Record<TaskName, number> = { blueprint: 0, stone: 0, materials: 1, furnishings: 1, glass: 2, land: 3 };
+/**
+ * Which thread does what, unless it is asked for on another. Each keeps what it can use again, so the same work always
+ * goes to the same one. All of a castle waits for its stone, so thread 0 does nothing else.
+ */
+const THREAD: Record<TaskName, number> = {
+  plan: 0, stone: 0, materials: 1, lend: 1, furnishings: 1, glass: 2, plants: 2, cloths: 3, terrain: 3, land: 3, level: 3,
+};
+
+export interface Asked {
+  thread?: number;
+  /** Whether what the order holds is given away and not copied, for the page has no more use for it. */
+  isGiven?: boolean;
+}
 
 export interface Workshop {
   /** Does one of the tasks. It fails with the reason as the task gives it. */
-  make<N extends TaskName>(task: N, order: OrderFor<N>): Promise<ResultOf<N>>;
+  make<N extends TaskName>(task: N, order: OrderFor<N>, asked?: Asked): Promise<ResultOf<N>>;
   /** The tasks done so far and the seconds each took on its thread, in the order they were finished. */
   readonly took: readonly { task: TaskName; seconds: number }[];
 }
@@ -51,11 +63,10 @@ export function createWorkshop(): Workshop {
 
   return {
     took,
-    make: (task, order) => new Promise((resolve, reject) => {
+    make: (task, order, { thread: which = THREAD[task], isGiven = false } = {}) => new Promise((resolve, reject) => {
       // If the browser refuses the thread or the order, that is the reason this fails.
-      const which = THREAD[task];
       const worker = thread(which);
-      worker.postMessage({ id: ++last, task, order } satisfies Order);
+      worker.postMessage({ id: ++last, task, order } satisfies Order, isGiven ? [...buffersIn(order)] : []);
       waiting.set(last, { task, which, resolve, reject });
     }),
   };
