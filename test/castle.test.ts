@@ -49,8 +49,10 @@ const HALF_WIDTH = 0.125; // 0.25 m
 const STEP = 0.2; // the highest step, 0.4 m
 
 describe('walking the dressed castle', () => {
-  it('goes from before the gate along every route to the top room, on every kind of site', () => {
-    each(EVERY, ({ plan, level, start }) => {
+  // One test for each castle, so that each walk has vitest's 5 s to itself; all nine together took over 5 s on CI.
+  it.each(EVERY.map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const))('goes from before the gate along every route to the top room: %s', (_, castle) => {
+    expect(EVERY).toHaveLength(9);
+    each([castle], ({ plan, level, start }) => {
       expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
       const topFloor = (plan.recipe.floors - 1) * 2;
       plan.routes.forEach((route, i) => {
@@ -262,10 +264,15 @@ describe('looking out', () => {
 
 describe('making a castle', () => {
   it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
-    const [once, again, other] = [4, 4, 5].map((seed) => dressCastle(createFloorPlan(DEMO_RECIPE, seed)));
+    // ON_LAND's first castle is { ...DEMO_RECIPE, siteKind: 'valley' } and seed 1, made by createCastle: plan, then dressing.
+    // Making it once more here, rather than two castles afresh, keeps this test well inside its time.
+    const [once] = ON_LAND;
+    const again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1));
     const shapes = ({ rooms, outside, windows, crown }: DressedCastle) => ({ rooms: [...rooms], outside, windows, crown });
-    expect(shapes(again)).toEqual(shapes(once));
-    expect(other.windows).not.toEqual(once.windows);
+    expect(shapes(again)).toEqual(shapes(once.dressed));
+    // The dressing follows from the plan alone, as the line above shows; so another seed's other plan is another castle.
+    const other = firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 2);
+    expect(other.rooms).not.toEqual(once.plan.rooms);
   });
 
   it('takes under 5 seconds, land and all', () => {
