@@ -1,12 +1,13 @@
 # Doors, gates and portcullises
 
-Doors stand open in the ways that people walk, and closed ones decorate walls that lead nowhere (Ed, 2026-12-26: "where it makes sense they should have open doors. Big double doors are cool, as are big doors with small doors set in them. Raised and lowered portcullis. Gates. The closed ones act as decorations on walls"). Nothing opens or closes yet. They are in the walkable castle, and one at a time on `furnishings.html`.
+Doors stand open in the ways that people walk. Closed ones of wood decorate walls that lead nowhere, and closed ones of iron stand between two spaces, to be seen through (Ed, 2026-12-26: "where it makes sense they should have open doors. Big double doors are cool, as are big doors with small doors set in them. Raised and lowered portcullis. Gates. The closed ones act as decorations on walls", and of gates and portcullises, "I intended these to be placed on walls where there are rooms on the other side so both sides can see through"). Nothing opens or closes yet. They are in the walkable castle, and one at a time on `furnishings.html`.
 
 | File | What it does |
 |---|---|
 | `src/doorFitting.ts` | How leaves, a wicket, bars and gratings fill an arched way, and where an open leaf stands. Plain numbers |
 | `src/props/doors.ts` | The shapes: a planked leaf, an iron gate's leaf and a portcullis; `doorIn` puts a whole one in its way, for the page |
 | `src/castle/doors.ts` | Which go where in a castle, as plain data |
+| `src/castle/grilles.ts` | Which walls have a closed gate or portcullis to see through |
 
 ## Sizes
 
@@ -48,21 +49,40 @@ In the castle:
 
 What furnishes a room gives way to doors: a piece that a leaf would touch is left out (`clearOfDoors`), and so is a table that a door leaves no room to pass.
 
-## Closed ones
+## Closed doors of wood
 
-Each stands in a **blind arch**: a recess 0.12 deep, cut only in the near half of the wall, with the same moulding as a real way. Behind bars is stone, and behind planks the dark. They are chosen before the windows, lamps and furnishings, which leave their walls alone.
+Each stands in a **blind arch**: a recess 0.12 deep, cut only in the near half of the wall, with the same moulding as a real way, and the dark between its planks. They are chosen before the windows, lamps and furnishings, which leave their walls alone.
 
 - **Great doors** with a wicket at the end of each great hall, on the wall furthest from its ways in.
-- **Ends of corridors** with no room behind: double doors or iron gates at half of them.
+- **Ends of corridors** with no room behind: double doors at half of them.
 - **A few plain walls** of other rooms with no room behind, at most one to a room.
-- **Lowered portcullises** on the ground: up to three round the outside of the curtain wall and two in courts, at least 10 m from each other and from a gate.
+
+## Closed gates and portcullises
+
+A **grille** is a way right through a wall between two real spaces, shut with bars. Both sides see through it, and nobody passes. The plan knows nothing of grilles, so its routes and ways in stay as they were: they belong to `Storeys`, which gives the wall an opening of the kind `grille` (as wide as a doorway) or `greatGrille` (as wide as a gate). From that the dressing cuts both halves of the wall, `sight.ts` draws what is behind, and windows, lamps and what hangs on walls keep away.
+
+| Where | What | At most |
+|---|---|---|
+| From an upper storey down into a great hall | iron gate | 3 |
+| A corridor or hall, and a court | portcullis | 4 |
+| The gate hall, and a corridor or chamber | portcullis | 2 |
+| A great hall, and a corridor or chamber | wide iron gate | 3 |
+| The top room or another destination room, and a corridor or chamber | iron gate | 3 |
+| Two corridors that do not meet there | iron gate | 3 |
+
+- They are on long sides only, between square corners, at least 8 m apart on a floor and never one over another.
+- Indoors there is one between two rooms at most, and none where a door already joins them.
+- No table stands in the cells beside one, so that one can walk up to it.
+- **Light** passes, as it does through a doorway but for the share that the bars take: 0.65 of the way counts as open (`OPEN_BETWEEN_BARS`). It is worked out once, when the castle is made, and costs nothing to draw. Lamps light their own room, as everywhere, and a little of them spills through.
+- **None is on a stair**: a spiral's steps and a straight flight stand against the walls where one would be.
 
 ## Drawing
 
-A leaf is one model for each size, style and hand, drawn with the furnishings (`models.ts`, `furnishingsView.ts`), so all leaves of a kind in sight are two draws. A castle has about 20 such models. Closed ones and open leaves are met as blocks.
+A leaf is one model for each size, style and hand, drawn with the furnishings (`models.ts`, `furnishingsView.ts`), so all leaves of a kind in sight are two draws. A castle has about 20 such models. Closed ones and open leaves are met as blocks. Rooms behind a grille are drawn when it is in sight, so a view through several of them has more to draw.
 
 ## Known limits
 
 - Like the furnishings, they throw no shadows, and arrive a moment after the stone.
 - An open leaf set out from the wall, to clear a shaft's base, shows a gap of up to 20 cm by its hinges.
-- Doors to rooms are as wide as their ways, 1.72 m at most: only the gates and the blind arches are larger.
+- Doors to rooms are as wide as their ways, 1.72 m at most: only the gates, the great grilles and the blind arches are larger.
+- A grille's bars take one light, from the side they front, and throw no shadow.
