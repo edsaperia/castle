@@ -52,6 +52,8 @@ const HANGING_ATTEMPTS = 8;
 const HALL_DEEP = 3;
 /** From this many paths, the gate hall is wider and the top room longer, to have a way in for each. */
 const MANY_PATHS = 7;
+/** From this many, the keep is larger. */
+const CROWDED_PATHS = 5;
 
 /** This castle can't be finished; another try, with other random choices, may be. */
 export class DeadEnd extends Error {}
@@ -265,13 +267,18 @@ class LayoutMaker {
   private buildUp() {
     const { building, lattice, floors, extent: { deep, wide } } = this;
     const roomsAtTop = this.topology.places.filter(({ kind, floor }) => kind === 'destinationRoom' && floor === floors).length;
-    const area = 26 + 9 * this.topology.paths.length + 9 * roomsAtTop;
+    // Many routes need more space on each floor, or they spill out of the keep over long bridges.
+    const paths = this.topology.paths.length;
+    const isCrowded = paths >= CROWDED_PATHS;
+    const area = 26 + (isCrowded ? 18 : 9) * paths + 9 * roomsAtTop;
     const [a, b] = [lattice.a(this.crown), lattice.b(this.crown)];
     const keep: Rect = { a0: a - 1 - this.topReach, a1: a + 1 + this.topReach, b0: b - 2, b1: b + 2 };
     const left = this.between(2, 3);
     const sideDepths = [left, this.mirrored ? left : this.between(2, 3)];
     // The keep leaves a court at least one cell wide between itself and the ranges, and two before the gate hall.
     const limits: Rect = { a0: -deep + HALL_DEEP + 2, a1: deep - 1, b0: -wide + sideDepths[0] + 2, b1: wide - sideDepths[1] - 2 };
+    // A crowded keep may grow over the ranges on either side, and leaves only the courts before it.
+    if (isCrowded) [limits.b0, limits.b1] = [1 - wide, wide - 1];
     const grow = [
       () => { keep.a0 = Math.max(keep.a0 - 1, limits.a0); },
       () => { keep.a1 = Math.min(keep.a1 + 1, limits.a1); },
