@@ -19,6 +19,8 @@ export interface Lattice {
   b(cell: number): number;
   /** The four cells sharing a grid square with this one: +a, +b, -a, -b; -1 off the lattice. */
   readonly neighbours: readonly (readonly number[])[];
+  /** The same in one row, four to a cell, for searches that go over them a great many times. */
+  readonly besides: Int32Array;
   /** Its image in the line b = 0. */
   mirror(cell: number): number;
 }
@@ -28,11 +30,14 @@ export const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 export function makeLattice(reach: number): Lattice {
   const size = 2 * reach + 1;
   const at = (a: number, b: number) => (Math.abs(a) > reach || Math.abs(b) > reach ? -1 : (a + reach) * size + b + reach);
-  const a = (cell: number) => Math.floor(cell / size) - reach;
-  const b = (cell: number) => (cell % size) - reach;
   const count = size * size;
+  // Asked for so often that it is looked up. The first of each is for -1, off the lattice: one beyond its edge both ways.
+  const as = Int32Array.from({ length: count + 1 }, (_, i) => Math.floor((i - 1) / size) - reach);
+  const bs = Int32Array.from({ length: count + 1 }, (_, i) => ((i - 1) % size) - reach);
+  const a = (cell: number) => as[cell + 1];
+  const b = (cell: number) => bs[cell + 1];
   const neighbours = Array.from({ length: count }, (_, cell) => DIRECTIONS.map(([da, db]) => at(a(cell) + da, b(cell) + db)));
-  return { reach, count, at, a, b, neighbours, mirror: (cell) => at(a(cell), -b(cell)) };
+  return { reach, count, at, a, b, neighbours, besides: Int32Array.from(neighbours.flat()), mirror: (cell) => at(a(cell), -b(cell)) };
 }
 
 /** Where a motion takes each cell. */
