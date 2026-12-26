@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: architectural features</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/architecture.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="An architectural feature on the sketch grid in 3D"></canvas>
+    <section id="caption" aria-live="polite">
+      <h1 id="name"></h1>
+      <p id="fit"></p>
+      <button type="button" id="cover" hidden></button>
+    </section>
+    <nav id="sketches" aria-label="Sketches"></nav>
+    <script type="module" src="/src/architecturePage.ts"></script>
+  </body>
+</html>
