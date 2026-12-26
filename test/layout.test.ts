@@ -6,9 +6,9 @@ import type { Topology } from '../src/topology/topology';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-const DRAWN = [2, 3, 4, 8].flatMap((floors) =>
-  [0, 1, 4, 7, 12].flatMap((otherDestinationRooms) =>
-    range(1, 6).flatMap((pathsToTopRoom) =>
+const DRAWN = [2, 3, 4, 8, 12].flatMap((floors) =>
+  [0, 1, 4, 7, 12, 24].flatMap((otherDestinationRooms) =>
+    range(1, 8).flatMap((pathsToTopRoom) =>
       (['none', 'mirror'] satisfies Symmetry[]).flatMap((symmetry) =>
         range(1, 4).map((seed) => {
           const topology = createTopology({ floors, otherDestinationRooms, pathsToTopRoom, symmetry }, seed);
@@ -19,10 +19,11 @@ const DRAWN = [2, 3, 4, 8].flatMap((floors) =>
   ),
 );
 
-function everyDiagram(problems: (diagram: Diagram, topology: Topology) => string[]) {
-  expect(DRAWN).toHaveLength(960);
-  expect(DRAWN.flatMap(({ name, topology, diagram }) => problems(diagram, topology).map((problem) => `${name}: ${problem}`))).toEqual([]);
-}
+/** Tested in two groups, so that no one test takes long. */
+const GROUPS = [
+  { name: 'up to 8 floors', drawn: DRAWN.filter(({ topology }) => topology.floors <= 8), count: 1536 },
+  { name: '12 floors', drawn: DRAWN.filter(({ topology }) => topology.floors === 12), count: 384 },
+];
 
 const segments = (line: PlacedLine) => line.points.slice(1).map((end, i) => [line.points[i], end] as const);
 
@@ -33,12 +34,20 @@ function distance(p: Spot, [a, b]: readonly [Spot, Spot]): number {
 }
 
 function meet([a, b]: readonly [Spot, Spot], [c, d]: readonly [Spot, Spot]): boolean {
+  // Lines whose surrounding boxes are apart cannot meet: most pairs, answered quickly.
+  const apart = (p: number, q: number, r: number, s: number) => Math.max(p, q) < Math.min(r, s) - 1e-6 || Math.max(r, s) < Math.min(p, q) - 1e-6;
+  if (apart(a.x, b.x, c.x, d.x) || apart(a.y, b.y, c.y, d.y)) return false;
   const turn = (p: Spot, q: Spot, r: Spot) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
   if (Math.min(distance(a, [c, d]), distance(b, [c, d]), distance(c, [a, b]), distance(d, [a, b])) < 1e-6) return true;
   return turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b);
 }
 
-describe('the diagram of a topology', () => {
+describe.each(GROUPS)('the diagram of a topology of $name', ({ drawn, count }) => {
+  function everyDiagram(problems: (diagram: Diagram, topology: Topology) => string[]) {
+    expect(drawn).toHaveLength(count);
+    expect(drawn.flatMap(({ name, topology, diagram }) => problems(diagram, topology).map((problem) => `${name}: ${problem}`))).toEqual([]);
+  }
+
   it('draws every place once and every connection once', () => {
     everyDiagram((diagram, topology) => {
       const missing = topology.places.filter(({ id }) => diagram.circles.filter((circle) => circle.place.id === id).length !== 1);
