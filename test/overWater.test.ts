@@ -128,8 +128,8 @@ describe('stones fallen from a broken tower', () => {
     for (const { id, centre: [x, y] } of storeys.cells.values()) {
       if (!storeys.isOverChannel(id) || storeys.isInside(id) || castle.plan.channel!.cells.includes(id)) continue;
       for (let dx = -0.6; dx <= 0.6; dx += 0.15) for (let dy = -0.6; dy <= 0.6; dy += 0.15) {
-        // Clear of the walls themselves.
-        if ([0, 1, 2, 3, 4, 5, 6, 7].some((i) => storeys.isInside(storeys.cellAt(x + dx + Math.cos((i * Math.PI) / 4) * 0.4, y + dy + Math.sin((i * Math.PI) / 4) * 0.4)))) continue;
+        // Clear of the walls themselves, and of the piers under them.
+        if ([0, 1, 2, 3, 4, 5, 6, 7].some((i) => storeys.isInside(storeys.cellAt(x + dx + Math.cos((i * Math.PI) / 4) * 0.55, y + dy + Math.sin((i * Math.PI) / 4) * 0.55)))) continue;
         looks++;
         expect(see([x + dx, y + dy, 1.5], [0, 0, -1]), `over ${id}`).toBeNull();
       }
