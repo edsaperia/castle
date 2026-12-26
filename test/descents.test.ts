@@ -124,8 +124,8 @@ describe('a castle whose routes go down again', () => {
 
   it('is symmetric where the recipe says so', () => {
     const images = {
-      mirror: (u: number, v: number) => [v, u], axisMirror: (u: number, v: number) => [u, -v], halfTurn: (u: number, v: number) => [-u, -v],
-      quarterTurn: (u: number, v: number) => [-v, u], twoMirrors: (u: number, v: number) => [-u, v],
+      mirror: (u: number, v: number) => [v, u], axisMirror: (u: number, v: number) => [-u, v], halfTurn: (u: number, v: number) => [-u, -v],
+      quarterTurn: (u: number, v: number) => [-v, u], twoMirrors: (u: number, v: number) => [v, u],
     };
     every(({ plan }) => {
       const image = images[plan.recipe.symmetry as keyof typeof images];
