@@ -29,6 +29,7 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
   const history = new Float64Array(count);
   const users = new Uint8Array(count);
   const search = makeSearch(lattice);
+  const allowed = nets.map((net) => Uint8Array.from({ length: count }, (_, cell) => (net.allowed(cell) ? 1 : 0)));
 
   const touching = (net: Net) => !net.ownCells && net.to !== null && net.from.some((cell) => neighbours[cell].some((n) => net.to!.includes(n)));
   const found: number[][] = nets.map(() => []);
@@ -37,7 +38,7 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
     const crowding = 0.5 * 1.35 ** round;
     for (const i of waiting) {
       for (const cell of found[i]) users[cell]--;
-      const path = search(nets[i], (cell) => (own[cell] + history[cell]) * (1 + crowding * users[cell]));
+      const path = search(nets[i], allowed[i], (cell) => (own[cell] + history[cell]) * (1 + crowding * users[cell]));
       if (!path) return null;
       for (const cell of path) users[cell]++;
       found[i] = path;
@@ -57,7 +58,7 @@ function makeSearch(lattice: Lattice) {
   const cameFrom = new Int32Array(states);
   const goal = new Uint8Array(count);
 
-  return (net: Net, cost: (cell: number) => number): number[] | null => {
+  return (net: Net, allowed: Uint8Array, cost: (cell: number) => number): number[] | null => {
     best.fill(Infinity);
     goal.fill(0);
     if (net.to) for (const cell of net.to) for (const n of neighbours[cell]) if (n >= 0) goal[n] = 1;
@@ -71,7 +72,7 @@ function makeSearch(lattice: Lattice) {
       heap.push(sum, state);
     };
     for (const cell of net.from) {
-      neighbours[cell].forEach((n, way) => { if (n >= 0 && net.allowed(n)) reach(n, way, cost(n), -1); });
+      neighbours[cell].forEach((n, way) => { if (n >= 0 && allowed[n]) reach(n, way, cost(n), -1); });
     }
     for (let top = heap.pop(); top; top = heap.pop()) {
       const [sum, state] = top;
@@ -83,7 +84,7 @@ function makeSearch(lattice: Lattice) {
         return path.reverse();
       }
       neighbours[cell].forEach((n, turn) => {
-        if (n >= 0 && net.allowed(n)) reach(n, turn, sum + cost(n) + (turn === way ? 0 : TURN), state);
+        if (n >= 0 && allowed[n]) reach(n, turn, sum + cost(n) + (turn === way ? 0 : TURN), state);
       });
     }
     return null;
