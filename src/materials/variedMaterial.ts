@@ -26,13 +26,18 @@ const TONES_PARS = `${WAVES}
   uniform sampler2D toneMap;
   uniform vec3 toneLightness, toneHue;`;
 
-const TONES_FRAGMENT = `
+/**
+ * The colours of a surface with tones, in the shader's words. A caller that shows it only on some pixels can look it up
+ * itself, in a branch, as long as what is found at the branch's edge does not show: a chip may misjudge its size there.
+ */
+export const LOOK_UP_TONES = `
   vec4 sampledDiffuseColor = texture2D(map, vMapUv);
   vec4 tones = (texture2D(toneMap, vMapUv) * 2.0 - 1.0) * ${MOST_TONE.toFixed(1)};
   vec4 toneMix = normalize(waves(vMapUv));
   float lighter = dot(toneMix, tones) - tones.x;
   float hueShift = dot(vec4(-toneMix.y, toneMix.x, -toneMix.w, toneMix.z), tones) - tones.y;
-  sampledDiffuseColor.rgb *= exp(toneLightness * lighter + toneHue * hueShift);
+  sampledDiffuseColor.rgb *= exp(toneLightness * lighter + toneHue * hueShift);`;
+const TONES_FRAGMENT = `${LOOK_UP_TONES}
   diffuseColor *= sampledDiffuseColor;`;
 
 const PATCHES_PARS = `${WAVES}
@@ -80,8 +85,11 @@ const varieties = new WeakMap<THREE.Material, Variety>();
 /** Which variety a material was given, for the same to be done to another that shows its pictures. */
 export const varietyOf = (material: THREE.Material): Variety => varieties.get(material) ?? {};
 
-/** Keeps a material from looking repeated, on top of whatever else has been done to its shader. */
-export function lessRepeated<T extends THREE.Material>(material: T, { tones, isInPatches }: Variety): T {
+/**
+ * Keeps a material from looking repeated, on top of whatever else has been done to its shader. With `isLookedUp` false, its
+ * colours are left for the caller to look up, with `LOOK_UP_TONES`.
+ */
+export function lessRepeated<T extends THREE.Material>(material: T, { tones, isInPatches }: Variety, isLookedUp = true): T {
   if (!tones && !isInPatches) return material;
   const [before, key] = [material.onBeforeCompile, material.customProgramCacheKey()];
   const uniforms: Record<string, { value: unknown }> = {};
@@ -98,7 +106,7 @@ export function lessRepeated<T extends THREE.Material>(material: T, { tones, isI
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${tones ? TONES_PARS : PATCHES_PARS}`)
-      .replace('#include <map_fragment>', tones ? TONES_FRAGMENT : PATCHES_FRAGMENT);
+      .replace('#include <map_fragment>', !isLookedUp ? '' : tones ? TONES_FRAGMENT : PATCHES_FRAGMENT);
     if (!tones) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
         THREE.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', PATCHES_NORMAL));

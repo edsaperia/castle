@@ -9,7 +9,7 @@ import { seam, stepsAcross, turned } from './helpers/seams';
 /** Everything that repeats, written out by hand so that a missing or stray material is caught. */
 const TILING: readonly MaterialName[] = [
   'Ashlar wall', 'Carved stone', 'Rubble wall', 'Flagstone floor', 'Chequered tile floor', 'Plank floor', 'Roof slates',
-  'Rough timber', 'Wrought iron', 'Gilding', 'Tapestry',
+  'Rough timber', 'Wrought iron', 'Gilding', 'Tapestry', 'Meadow grass',
 ];
 
 const PICTURES: Record<string, (seed: number) => Surface> = {

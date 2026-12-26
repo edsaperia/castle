@@ -21,6 +21,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
 | `daylight.ts` | Works out how much soft light reaches each corner of each room |
+| `skyShade.ts` | How much of the sky's light reaches each corner of the outside |
 | `lamps.ts`, `lampsView.ts` | Where the candles, torches and fires are, and their drawing |
 | `copies.ts` | Many copies of one shape drawn at once, each in its own room's light, and all flames |
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
@@ -30,6 +31,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `sight.ts` | Which rooms can be seen from a place |
 | `ground.ts` | Turns the land so that the front gate faces the easiest way up, and levels it under the walls and before each gate |
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
+| `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
 | `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
 | `blueprint.ts`, `blueprintView.ts` | The plan as lines in the order they are drawn, and the drawing of them |
@@ -66,6 +68,14 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
 
+## Grass
+
+Ed asked for "grass texture for surrounds" with a "cheap 3D effect if you think it looks good".
+
+- **Turf** is the material *Meadow grass* (`src/materials/grass.ts`), rough grass seen from above, kept from looking repeated as the stone is ([TEXTURES.md](TEXTURES.md)). It lies wherever the land has grass: each point of the ground carries its shares of dry, plain and lush grass (`grasses` in `groundCover`), and turf fades out into rock, sand, scrub and snow with them. It is not looked up where a pixel covers a whole tuft, about 20 units off, for there it is all one colour.
+- **The season** changes those three grasses' colours (`src/render/grassColours.ts`): fresh green, the land's own green, straw, and a dull grey green. The hills beyond the map follow, and so, a little, do the plants on the ledges. Snow lies above the land's snow line, in every season, as before.
+- **Blades** stand within 5 units of the player, 4 on a phone, in tufts of four. They are plain triangles with no picture, all drawn at once, in the colour of the ground at their feet. With distance there are fewer, and they sink into the ground, so none is seen to come or go. They bend in the sky's wind, the same way as the flags. None stands on paving, indoors, in water or against a wall. They are worked out one square of ground at a time, and always the same.
+
 ## Light
 
 Ed asked for a dim castle, helped by candles, where "daylight through stained glass is the brightest light". Everything that lights a stone is one of these.
@@ -75,6 +85,9 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **Lamps**: chandeliers in halls, torches in corridors and on stairs, candelabra in corners, and fireplaces. About half the rooms have one. Each stone is lit by the lamps of its own room only, at most 6, worked out for each pixel. They are looked up by the room's number, which each corner carries, so 100 lamps cost no more than 6, and none shines through a wall.
 - **Shafts** come from the nearest 6 windows that the light shines through, 3 on a phone, by `src/lighting/` with its pools left out.
 - **Eyes** get used to the dark: indoors, light from outside counts for more under a dim sky, so that moonlight shows.
+- **Outside, the sky's light is not even.** Each corner gets the share of the sky it can see, worked out when the castle is made: less at the foot of a wall, in a corner, under a ledge or an arch, low down, and in a narrow court. The faces are divided near the foot and the ledge for that to show.
+- **Under cloud the light still has a side:** a wall that faces the sun or moon gets up to 36% more than one side on to it, and one that faces away that much less. Under a clear sky it is 16%.
+- **The stone stands in its land:** under a covered sky a wall of the palest stone is held to 72% of the brightness of the sky behind it, or white stone would glow. Under a clear sky nothing is held back.
 - **From outside**, the glass is dark by day, and by night the candles show through it.
 
 **The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md). A castle has three of its designs, one to a room. All its pictures are on one sheet, so all its windows are one material.
@@ -83,13 +96,14 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 - **Other threads** do the slow work: the plan and its stone on one, the land on another, the stone and timber textures and the furnishings on a third, the glass on a fourth.
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
+- **Rock's grain** on the ground, which is slow noise, is worked out only where the ground is bare and near enough to show it.
 - **Trees** more than 22 units off are four-sided cones.
 - Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. The windows are not seen through.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.
 - Lamps of one kind are drawn all at once: the nearest 3 in full, and the rest in a far simpler shape.
-- While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths and the dust.
+- While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths, the grass and the dust.
 - If pictures come slowly, they are drawn with fewer pixels, as on `walk.html`.
 
 ## Known limits
@@ -98,6 +112,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - Fireplaces have no chimneys.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows.
+- Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.
 - Light through two windows in a row takes the colours of the first only.
 - `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
 - Doors in the open that are more than 18 units off, or on another side, show a plain dimness inside.

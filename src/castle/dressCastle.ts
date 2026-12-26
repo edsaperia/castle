@@ -14,6 +14,7 @@ import { furnish, type Furnishings } from './furnish';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
+import { shadeOutside } from './skyShade';
 import { spiralFlight, straightFlight } from './stairs';
 import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
@@ -78,6 +79,17 @@ const PAVED_BEFORE_GATE = 4;
 
 const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 
+/** Whether a cell in the open has paving on the ground: round the rim of a court, and on the way to each gate. The rest is grass. */
+export function isPaved(storeys: Storeys, id: string): boolean {
+  const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
+  if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
+  return storeys.plan.gates.some(({ edge: [p, q], inward }) => {
+    const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
+    const out = -(dx * inward[0] + dy * inward[1]);
+    return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
+  });
+}
+
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
 }
@@ -86,7 +98,7 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
  * A corner in the middle of each piece's front, or over it if it lies on the floor, for each piece to be lit as one. The
  * light is read back, in the order of the pieces, once they have been lit.
  */
-function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; light(): Uint8Array } {
+function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; open: MeshData[]; light(): Uint8Array } {
   const corners = pieces.map(({ at: [x, y, z], facing, model, room }): MeshData => {
     const { kind, length, door } = models[model];
     const isUpright = kind === 'Tapestry' || kind === 'Bookshelf' || kind === 'Banner' || kind === 'Landscape painting' || kind === 'Portrait painting' || room === OUTDOORS || door !== undefined;
@@ -98,9 +110,10 @@ function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData
     };
   });
   const lit = new Map<string, MeshData[]>();
-  // What is in the open has all the sky's light.
-  pieces.forEach(({ room }, i) => room === OUTDOORS ? corners[i].light[3] = 255 : lit.set(room, [...(lit.get(room) ?? []), corners[i]]));
-  return { lit, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
+  // What is in the open is shaded with the stone outside.
+  const open = corners.filter((_, i) => pieces[i].room === OUTDOORS);
+  pieces.forEach(({ room }, i) => { if (room !== OUTDOORS) lit.set(room, [...(lit.get(room) ?? []), corners[i]]); });
+  return { lit, open, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
 }
 
 /** The ways walls leave each corner of a floor, in degrees. */
@@ -148,12 +161,14 @@ class Dresser {
     const lamps = placeLamps(about);
     const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind });
     const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
-    const [{ lit, light: furnishingLight }, { lit: litDoors, light: doorLight }] = [litPieces(furnishings), litPieces(doors)];
+    const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }] = [litPieces(furnishings), litPieces(doors)];
+    const outside = [...this.patches.values()].map((maker) => maker.finish());
+    shadeOutside([...outside, openDoors], storeys);
     bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
       plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
-      outside: [...this.patches.values()].map((maker) => maker.finish()),
+      outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
     };
   }
@@ -318,7 +333,7 @@ class Dresser {
       // The great doors stand open before a gate: nothing is to hang there.
       if (!indoors && stand.opening === 'gate' && hole) this.takeWall(frame, hole.width + 0.4, 0, hole.top + 0.1);
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -378,6 +393,12 @@ class Dresser {
     const sides = this.storeys.cells.get(beyond)!.sides;
     const i = sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
     return this.windowHoles.get(`${floor} ${beyond} ${i}`);
+  }
+
+  /** Where the light on an outside wall changes fast: at its foot, and under the ledge at its top. */
+  private lightBands(floor: number, id: string, { beyond }: Side): number[] {
+    const hasFoot = floor === 1 || isBuilt(this.storeys.at(floor - 1, id));
+    return [...(hasFoot ? [0, 0.3, 0.8] : []), ...(isBuilt(this.storeys.at(floor + 1, beyond)) ? [] : [FLOOR - LEDGE.deep - 0.45, FLOOR - LEDGE.deep])];
   }
 
   /** A narrow slit for archers, in some of the curtain wall's bare stretches. */
@@ -496,9 +517,7 @@ class Dresser {
     const base = (floor - 1) * FLOOR;
     if (floor === room.floor) {
       if (room.kind === 'courtyard') {
-        // Grass in the middle of a wide court, and paving round it.
-        const isRim = sides.some(({ beyond }) => this.storeys.at(floor, beyond) !== room);
-        if (isRim) maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
+        if (isPaved(this.storeys, cell.id)) maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
         return;
       }
       maker.level(this.floorOf(room), centre, cell.outline, base + (room.openToSky ? 0.01 : 0));
@@ -590,12 +609,7 @@ class Dresser {
 
   /** Paving on the way to each gate. */
   private pave({ cell, centre }: PlanCell) {
-    const isPaved = this.plan.gates.some(({ edge: [p, q], inward }) => {
-      const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
-      const out = -(dx * inward[0] + dy * inward[1]);
-      return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
-    });
-    if (isPaved) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
+    if (isPaved(this.storeys, cell.id)) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
   }
 
   // Stairs.

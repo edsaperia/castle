@@ -64,6 +64,8 @@ export interface HalfWall {
   /** Below 0 for walls that go into the ground. */
   foot?: number;
   thickness?: number;
+  /** Heights at which the face is divided, for its light to change over a short way there. */
+  bands?: readonly number[];
   /** Only the stone over the hole's arch, as over a bridge's. */
   onlyOver?: boolean;
 }
@@ -72,19 +74,23 @@ const GLASS = 0.006;
 /** The moulding round a hole. */
 export const SURROUND = { width: 0.065, proud: 0.03 };
 
-export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glass, surround = true, foot = 0, thickness = HALF_WALL, onlyOver = false }: HalfWall) {
+export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glass, surround = true, foot = 0, thickness = HALF_WALL, bands = [], onlyOver = false }: HalfWall) {
   const { length, at } = frame;
   const [start, end] = [mitres[0] * thickness, length - mitres[1] * thickness];
+  const upright = (s0: number, s1: number, z0: number, z1: number) => {
+    const heights = [z0, ...bands.filter((z) => z > z0 + 0.01 && z < z1 - 0.01), z1];
+    heights.slice(1).forEach((top, i) => panel(maker, material, frame, s0, s1, thickness, heights[i], top));
+  };
   if (!hole) {
-    panel(maker, material, frame, start, end, thickness, foot, FLOOR);
+    upright(start, end, foot, FLOOR);
     return;
   }
   const line = holeLine(length, hole);
   const [left, right] = [line[0][0], line.at(-1)![0]];
   if (!onlyOver) {
-    panel(maker, material, frame, start, left, thickness, foot, FLOOR);
-    panel(maker, material, frame, right, end, thickness, foot, FLOOR);
-    panel(maker, material, frame, left, right, thickness, foot, hole.sill);
+    upright(start, left, foot, FLOOR);
+    upright(right, end, foot, FLOOR);
+    upright(left, right, foot, hole.sill);
   }
   const over = line.slice(1, -1);
   if (!hole.opensAbove) {

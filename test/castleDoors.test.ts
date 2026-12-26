@@ -256,12 +256,16 @@ describe('closed doors, gates and portcullises', () => {
     });
   });
 
-  it('are off every banner, and light as the open is when they are outside', () => {
+  it('are off every banner, and are shaded as the stone is when they are outside', () => {
     each(CASTLES, ({ doors, doorLight, onWalls }) => {
       const outside = doors.pieces.flatMap((piece, i) => (piece.room === OUTDOORS ? [{ piece, i }] : []));
       expect(outside.length).toBeGreaterThan(0);
       for (const { piece: { at: [x, y] }, i } of outside) {
-        expect([...doorLight.slice(i * 4, i * 4 + 4)]).toEqual([0, 0, 0, 255]);
+        // No room's lamps, and of the sky no less than 0.14, the darkest corner's, and no more than about 0.87, all there is so low down.
+        const [low, high, lamp, sky] = doorLight.slice(i * 4, i * 4 + 4);
+        expect([low, high, lamp]).toEqual([0, 0, 0]);
+        expect(sky / 255).toBeGreaterThanOrEqual(0.139);
+        expect(sky / 255).toBeLessThan(0.89);
         expect(onWalls.some(({ from, to, low, high }) => low === 0 && high > 1.7 && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 1)).toBe(true);
       }
     });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Terrain } from '../terrain/terrain';
-import { distantColours, waterColour } from './terrainColours';
+import { distantCover, waterColour } from './terrainColours';
 
 /** The hills beyond the map, for the ground's own material. */
 export function distantHillsGeometry(terrain: Terrain): THREE.BufferGeometry {
@@ -12,7 +12,8 @@ export function distantHillsGeometry(terrain: Terrain): THREE.BufferGeometry {
     .setAttribute('position', new THREE.BufferAttribute(positions, 3))
     .setIndex(new THREE.BufferAttribute(triangles, 1));
   geometry.computeVertexNormals();
-  return geometry.setAttribute('color', new THREE.BufferAttribute(distantColours(terrain, geometry.attributes.normal.array), 3));
+  const { colours, grasses } = distantCover(terrain, geometry.attributes.normal.array);
+  return geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3)).setAttribute('grasses', new THREE.BufferAttribute(grasses, 3, true));
 }
 
 /** The sea beyond the map: a flat sheet over every triangle of the distant land that is under it. Nothing without a sea. */
