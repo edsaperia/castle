@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+import { fitTapestry, TAPESTRY, TAPESTRY_UNIT, type TapestryDesign, type Wall } from '../fitting';
+import { BORDER_VERSIONS, carpetBorder, type CarpetDesign } from '../materials/carpets';
+import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
+import { deriveSeed } from '../materials/noise';
+import { pickVersions, versionBox } from '../materials/sheet';
+import { pick, type Surface } from '../materials/surface';
+import { TAPESTRY_VERSIONS, tapestryField } from '../materials/tapestries';
+import { createRng } from '../rng';
+import { metres } from '../scale';
+import { ball, box, Parts } from './parts';
+import { shared } from './shared';
+import { Rectangles, slowTone } from './versionedFace';
+
+/** Which carpet's border goes round each design. */
+const BORDER_OF: Record<TapestryDesign, CarpetDesign> = { Millefleur: 'Floral', 'Hunting scenes': 'Floral', 'Castle scenes': 'Lattice', Heraldic: 'Heraldic' };
+
+export interface TapestryOptions {
+  design?: TapestryDesign;
+  seed?: number;
+  /** How far its rod stands out from the wall. */
+  depth?: number;
+}
+
+function cloth(surface: Surface, name: string): THREE.MeshStandardMaterial {
+  const material = surfaceMaterial(surface);
+  Object.assign(material, { name, vertexColors: true, side: THREE.DoubleSide });
+  return material;
+}
+
+/**
+ * A tapestry hung from a rod: the largest of whole repeats that fits a wall; nothing if none does. Its back is at z = 0,
+ * for the wall, and its foot at height 0.
+ */
+export function wallTapestry(library: MaterialLibrary, wall: Wall, options: TapestryOptions = {}): THREE.Group | undefined {
+  const { seed = library.seed, depth = metres(0.12) } = options;
+  // Whatever fits, if the design is left open: a narrow wall has no room for a scene.
+  const open = (['Millefleur', 'Hunting scenes', 'Castle scenes', 'Heraldic'] as const).filter((design) => fitTapestry(wall, design));
+  const design = options.design ?? pick(open, createRng(deriveSeed(seed, 'tapestry design'))());
+  const fit = design && fitTapestry(wall, design);
+  if (!fit) return undefined;
+  const { across, up, width, height } = fit;
+  const { border, rod, above } = TAPESTRY;
+  const unit = TAPESTRY_UNIT[design];
+
+  const field = shared(library, `tapestry field ${design}`, () => {
+    const { surface, ...sheet } = tapestryField(design, library.seed);
+    return { sheet, material: cloth(surface, 'Tapestry field') };
+  });
+  const edge = shared(library, `tapestry border ${BORDER_OF[design]}`, () => {
+    const { strip: { surface, ...sheet }, corner } = carpetBorder(BORDER_OF[design], library.seed, 'Runner');
+    const strip = cloth(surface, 'Tapestry border');
+    for (const map of [strip.map!, strip.normalMap!]) map.wrapT = THREE.ClampToEdgeWrapping;
+    return { sheet, strip, corner: cloth(corner, 'Tapestry corner') };
+  });
+
+  const [wide, high] = [width - rod * 2, height - above];
+  const tone = slowTone(seed, 0.78);
+  const [middle, strips, corners] = [new Rectangles(tone), new Rectangles(tone), new Rectangles(tone)];
+  /** Adds a unit in narrow upright slices, so that the cloth can fold between them. */
+  const slices = 0.05;
+  const add = (face: Rectangles, place: (u: number, w: number) => readonly [number, number], [left, bottom, w, h]: readonly [number, number, number, number], long: number, isAcross: boolean) => {
+    const count = Math.max(1, Math.round(long / slices));
+    for (let k = 0; k < count; k++) {
+      const [from, size] = [k / count, 1 / count];
+      if (isAcross) face.add((u, v) => place(from + u * size, v), [left + from * w, bottom, size * w, h]);
+      else face.add((u, v) => place(u, from + v * size), [left, bottom + from * h, w, size * h]);
+    }
+  };
+  pickVersions(deriveSeed(seed, 'field'), across, up, TAPESTRY_VERSIONS).forEach((version, k) => {
+    const [x, y] = [border - wide / 2 + (k % across) * unit, border + Math.floor(k / across) * unit];
+    add(middle, (u, w) => [x + u * unit, y + w * unit], versionBox(field.sheet, version), unit, true);
+  });
+  const step = 0.2;
+  for (let side = 0; side < 4; side++) {
+    const isLevel = side % 2 === 0;
+    const count = Math.round((isLevel ? wide - border * 2 : high - border * 2) / step);
+    const [half, out] = [(count * step) / 2, (isLevel ? high : wide) / 2];
+    const [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][side];
+    const place = (right: number, inward: number) => [right * cos - (inward - out) * sin, high / 2 + right * sin + (inward - out) * cos] as const;
+    pickVersions(deriveSeed(seed, `border ${side}`), count, 1, BORDER_VERSIONS).forEach((version, k) => {
+      add(strips, (u, w) => place(k * step - half + u * step, w * border), versionBox(edge.sheet, version), isLevel ? step : border, isLevel);
+    });
+    add(corners, (u, w) => place(u * border - half - border, w * border), [0, 0, 1, 1], border, isLevel);
+  }
+
+  // The cloth hangs in shallow folds, deepest at its foot. Everything is moved by one rule, so nothing comes apart.
+  const rng = createRng(deriveSeed(seed, 'folds'));
+  const waves = [[5.5, 0.55], [9.5, 0.45]].map(([often, share]) => ({ often: often * (0.85 + rng() * 0.3), share, turn: rng() * 6 }));
+  const deepest = depth * 0.22;
+  const hang = (geometry: THREE.BufferGeometry) => {
+    const [position, normal] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+    for (let i = 0; i < position.count; i++) {
+      const [x, y] = [position.getX(i), position.getY(i)];
+      const deep = deepest * (0.25 + 0.75 * (1 - y / high));
+      let [z, slope] = [0, 0];
+      for (const { often, share, turn } of waves) {
+        z += Math.sin(x * often + turn) * share * deep;
+        slope += Math.cos(x * often + turn) * share * deep * often;
+      }
+      position.setZ(i, depth * 0.55 + z);
+      const facing = new THREE.Vector3(-slope, 0, 1).normalize();
+      normal.setXYZ(i, facing.x, facing.y, facing.z);
+    }
+    return geometry;
+  };
+
+  const parts = new Parts(library);
+  const thick = metres(0.018);
+  const rodY = height - metres(0.045);
+  parts.add('Rough timber', new THREE.CylinderGeometry(thick, thick, width - metres(0.05), 10), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, rodY, depth * 0.55));
+  for (const way of [-1, 1]) {
+    parts.add('Gilding', ball(metres(0.035), way * (width / 2 - metres(0.035)), rodY, depth * 0.55));
+    parts.add('Wrought iron', box(metres(0.02), metres(0.02), depth * 0.55, way * (wide / 2 + metres(0.02)), rodY, depth * 0.275));
+  }
+  // Loops of cloth over the rod, one to each border unit.
+  const loops = Math.round((wide - border * 2) / step);
+  const from = high - metres(0.01);
+  const tall = rodY + thick * 1.3 - from;
+  for (let k = 0; k <= loops; k++) {
+    parts.add('Tapestry', box(metres(0.07), tall, thick * 2.7, (k - loops / 2) * step, from + tall / 2, depth * 0.55));
+  }
+  const group = parts.build('Tapestry');
+  for (const [face, material] of [[middle, field.material], [strips, edge.strip], [corners, edge.corner]] as const) {
+    const mesh = new THREE.Mesh(hang(face.build()), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}

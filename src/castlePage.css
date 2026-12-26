@@ -1,0 +1,9 @@
+#this-castle {
+  padding: 12px 8px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#making {
+  z-index: 1;
+}
