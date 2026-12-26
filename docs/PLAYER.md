@@ -1,0 +1,42 @@
+# The first-person player
+
+A person who walks through a level: the terrain and the sketched buildings now, the generated castle later. The page is `walk.html`; `walk.html?seed=12` opens a given terrain. The code is `src/player/`, and the ground it is tried on is `src/walk/`.
+
+## Sizes and paces (`measures.ts`)
+
+| | |
+|---|---|
+| Eye height | 1.6 m |
+| Head room needed | 1.75 m |
+| Width | 0.5 m |
+| Highest step | 0.4 m, about two stairs |
+| Walk / faster pace | 1.4 m/s / 3.5 m/s |
+
+The step is two stairs high because, near the middle of a spiral stair, the body is over two treads at once.
+
+## How it moves (`movement.ts`)
+
+- **Ticks.** Movement is worked out 60 times a second, in steps of the same length however fast pictures are drawn, so the same inputs always give the same path. `walk.ts` turns real time into ticks, and smooths the view between them and up steps.
+- **The body** is an upright cylinder that starts one step's height above the feet. What is lower passes under it and is stepped on to. What is higher pushes the body away, level, which makes it slide along walls.
+- **The ground** is looked for straight down from one step up. While standing, the feet follow it down by up to a step; further than that is a fall. A place where the body would not fit is never entered.
+- **Slopes** up to about 58° can be climbed, which follows from the step and the body's width.
+
+## The level (`level.ts`, `meshLevel.ts`)
+
+The movement asks a level only two questions: what surface is below a place, and what is the nearest thing to the body. `createMeshLevel(geometries)` answers them for any Three.js geometries, given in the drawing's coordinates (y up). It keeps their triangles in a bounding volume hierarchy, from the library three-mesh-bvh. Anything that must be solid goes in, drawn or not.
+
+To put the player in another level: `createWalk(createMeshLevel(geometries), placePlayer(x, y, z, yaw))`, then `look`, `advance` and `view` for each picture.
+
+## Controls (`controls.ts`, `sticks.ts`)
+
+- **Computer:** W A S D or the arrow keys, Shift for the faster pace, and the mouse once the page has been clicked. Esc lets the mouse go.
+- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half the **look stick**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The look stick turns faster the further it is pushed, up to 150° a second.
+
+## The practice ground (`src/walk/`)
+
+The cathedral sketch stands on the castle site, which is levelled for it. It has no stair, so two towers with spiral stairs, joined by a high bridge, stand to its north. Invisible barriers keep the player out of water deeper than 1 m and on the map. Trees stop the player at the trunk; the branches do not.
+
+## Known limits
+
+- There is no jumping, crouching or swimming.
+- Moving things (doors, lifts) are not catered for: the level is fixed once built.

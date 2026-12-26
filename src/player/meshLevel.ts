@@ -1,0 +1,102 @@
+// A level made of triangles, held in a bounding volume hierarchy so that a castle of many rooms costs no more to walk
+// than a small one.
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import type { Level } from './level';
+
+/** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept. */
+function mergePositions(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const pieces = geometries.map((geometry) => ({ position: geometry.getAttribute('position'), index: geometry.getIndex() }));
+  const positions = new Float32Array(pieces.reduce((sum, { position }) => sum + position.count * 3, 0));
+  const index = new Uint32Array(pieces.reduce((sum, piece) => sum + (piece.index ?? piece.position).count, 0));
+  let [vertices, corners] = [0, 0];
+  for (const { position, index: own } of pieces) {
+    const count = (own ?? position).count;
+    for (let i = 0; i < count; i++) index[corners + i] = vertices + (own ? own.getX(i) : i);
+    for (let i = 0; i < position.count; i++) {
+      positions[(vertices + i) * 3] = position.getX(i);
+      positions[(vertices + i) * 3 + 1] = position.getY(i);
+      positions[(vertices + i) * 3 + 2] = position.getZ(i);
+    }
+    vertices += position.count;
+    corners += count;
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    .setIndex(new THREE.BufferAttribute(index, 1));
+}
+
+/** The geometries are read once and can be thrown away afterwards. */
+export function createMeshLevel(geometries: readonly THREE.BufferGeometry[]): Level {
+  const tree = new MeshBVH(mergePositions(geometries));
+  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+
+  // Working space for `nearest`: the box searched, and the part of a triangle between two heights, as x, z pairs.
+  const search = new THREE.Box3();
+  const slice = new Float64Array(16);
+  let corners = 0;
+
+  /** Adds where the line p → q comes between the heights: its start, and wherever it crosses one of them. */
+  function addEdge(p: THREE.Vector3, q: THREE.Vector3, bottom: number, top: number) {
+    const add = (k: number) => {
+      slice[corners * 2] = p.x + (q.x - p.x) * k;
+      slice[corners * 2 + 1] = p.z + (q.z - p.z) * k;
+      corners++;
+    };
+    if (p.y >= bottom && p.y <= top) add(0);
+    const crossing = (height: number) => ((p.y < height) !== (q.y < height) && p.y !== height && q.y !== height
+      ? (height - p.y) / (q.y - p.y) : -1);
+    const [low, high] = [crossing(bottom), crossing(top)];
+    if (p.y < q.y) {
+      if (low >= 0) add(low);
+      if (high >= 0) add(high);
+    } else {
+      if (high >= 0) add(high);
+      if (low >= 0) add(low);
+    }
+  }
+
+  return {
+    surfaceBelow(x, z, top, bottom) {
+      ray.origin.set(x, top, z);
+      const hit = tree.raycastFirst(ray, THREE.DoubleSide, 0, top - bottom);
+      return hit?.point.y;
+    },
+
+    nearest(x, z, bottom, top, radius) {
+      let [best, dx, dz] = [radius, 0, 0];
+      let found = false;
+      search.min.set(x - radius, bottom, z - radius);
+      search.max.set(x + radius, top, z + radius);
+      tree.shapecast({
+        intersectsBounds: (box) => box.intersectsBox(search),
+        intersectsTriangle: ({ a, b, c }) => {
+          // Only touching the band from above or below, as a floor touches the feet, is not being in it.
+          if (Math.max(a.y, b.y, c.y) <= bottom || Math.min(a.y, b.y, c.y) >= top) return false;
+          corners = 0;
+          addEdge(a, b, bottom, top);
+          addEdge(b, c, bottom, top);
+          addEdge(c, a, bottom, top);
+          let [left, right] = [false, false];
+          for (let i = 0; i < corners; i++) {
+            const j = (i + 1) % corners;
+            const [px, pz] = [slice[i * 2] - x, slice[i * 2 + 1] - z];
+            const [ex, ez] = [slice[j * 2] - x - px, slice[j * 2 + 1] - z - pz];
+            const turn = px * ez - pz * ex;
+            if (turn > 0) left = true;
+            if (turn < 0) right = true;
+            const size = ex * ex + ez * ez;
+            const k = size > 0 ? Math.min(1, Math.max(0, -(px * ex + pz * ez) / size)) : 0;
+            const [nx, nz] = [px + ex * k, pz + ez * k];
+            const distance = Math.hypot(nx, nz);
+            if (distance < best) [best, dx, dz, found] = [distance, nx, nz, true];
+          }
+          // All its edges turn the same way round the line: the line goes through it.
+          if (corners > 2 && left !== right) [best, dx, dz, found] = [0, 0, 0, true];
+          return best === 0;
+        },
+      });
+      return found ? { distance: best, dx, dz } : undefined;
+    },
+  };
+}
