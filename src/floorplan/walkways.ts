@@ -200,18 +200,14 @@ class Planner {
   private isPinched(floor: number, { cell, side: { from, to } }: Step): boolean {
     // An octagon that is built up nearly this far may rise into a turret, which the plan does not know of.
     const mayRise = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && [1, 2].some((down) => this.isBuilt(floor - down, id));
-    const isWall = (id: string) => this.in(floor, id) !== this.in(floor, cell) || this.in(floor, id) === undefined && mayRise(id);
+    // And one that stands on piers has them at its corners, which are close before the walls next to it.
+    const isOnPiers = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && !this.isBuilt(floor, id) && !this.isUnderSky(floor, id);
+    const isWall = (id: string) => this.in(floor, id) !== this.in(floor, cell) || this.in(floor, id) === undefined && mayRise(id) || isOnPiers(id);
     const near = [cell, ...this.cells.get(cell)!.sides.flatMap(({ beyond }) => (beyond !== undefined && !isWall(beyond) ? [beyond] : []))];
     // Its whole breadth is to be over open space, but for its ends, which may be against walls.
     const [[dx, dy], length] = [direction(from, to), distance(from, to)];
     const isOver = ([x, y]: Point) => near.some((id) => isInside(this.cells.get(id)!.cell.outline, x, y));
-    if (![0.3, length / 2, length - 0.3].every((along) => [0.2, WALKWAY_REACH].every((out) => isOver([from[0] + dx * along - dy * out, from[1] + dy * along + dx * out])))) return true;
-    return near.some((id) => this.cells.get(id)!.sides.some((other) => {
-      if (other.beyond !== undefined && !isWall(other.beyond)) return false;
-      const own: WallSide = { cell, edge: [from, to] };
-      const next: WallSide = { cell: id, edge: [other.from, other.to] };
-      return distance(other.from, to) < 1e-6 && turnAt(own, next) > 1.75 || distance(other.to, from) < 1e-6 && turnAt(next, own) > 1.75;
-    }));
+    return ![0.3, length / 2, length - 0.3].every((along) => [0.2, WALKWAY_REACH].every((out) => isOver([from[0] + dx * along - dy * out, from[1] + dy * along + dx * out])));
   }
 
   private shuffled<T>(all: readonly T[]): T[] {
@@ -414,13 +410,18 @@ class Planner {
 
   // Balconies.
 
-  /** Whether a cell is open air on a floor, with nothing close under it or right over it. */
+  /** Whether there is nothing over a floor of a cell. The piers of a bridge high up come down past all that is under it. */
+  private isUnderSky(floor: number, cell: string): boolean {
+    return this.plan.floors.every((layout) => layout.floor <= floor || this.in(layout.floor, cell) === undefined);
+  }
+
+  /** Whether a cell is open air on a floor, with nothing close under it or over it. */
   private isAiry(floor: number, cell: string): boolean {
     const isOpen = (on: number) => {
       const there = this.in(on, cell);
       return there === undefined || typeof there === 'object' && there.kind === 'courtyard';
     };
-    return this.in(floor, cell) === undefined && this.in(floor + 1, cell) === undefined && [floor - 1, floor - 2].every((on) => on < 1 || isOpen(on));
+    return this.in(floor, cell) === undefined && this.isUnderSky(floor, cell) && [floor - 1, floor - 2].every((on) => on < 1 || isOpen(on));
   }
 
   private isNearGate(floor: number, [x, y]: Point): boolean {
@@ -493,7 +494,7 @@ class Planner {
     /** Whether a stair can stand against a wall, up to a floor: stone or rooms behind it with no way through, and air over it. */
     const isBare = (floor: number, { cell, side }: Step) => side.length > 1.5
       && Array.from({ length: floor - 1 }, (_, i) => i + 1).every((on) => this.isBuilt(on, side.beyond) && !this.openingAt(on, cell, side.beyond) && (on === 1 || this.in(on, cell) === undefined))
-      && this.in(floor, cell) === undefined && this.in(floor + 1, cell) === undefined;
+      && this.in(floor, cell) === undefined && this.isUnderSky(floor, cell);
     /** Whether there is space to walk past one there. */
     const canPass = (court: Room, { cell, i, side: { from, to } }: Step) => {
       const [[dx, dy], length] = [direction(from, to), distance(from, to)];
@@ -511,7 +512,7 @@ class Planner {
       if (this.plan.arches.some(({ over, cells }) => over === 'court' && cells.some((cell) => this.in(1, cell) === court))) continue;
       const found = this.ringsOf(court.cells).flatMap((ring) => ring.flatMap((end, at) => [2, 3].flatMap((floor) => [true, false].flatMap((footFirst): Walkway[] => {
         const there = this.in(floor, end.side.beyond);
-        if (typeof there !== 'object' || there.floor !== floor || STAIRS.includes(there.kind) || there.place !== null || there.connection !== null || !isBare(floor, end) || !canPass(court, end)) return [];
+        if (typeof there !== 'object' || there.floor !== floor || STAIRS.includes(there.kind) || there.place !== null || there.connection !== null || !isBare(floor, end) || !canPass(court, end) || this.isPinched(1, end)) return [];
         if (there.openToSky && there.kind !== 'wallWalk' || this.openingAt(floor, end.cell, end.side.beyond)) return [];
         const door = this.doorIn(floor, end, there.openToSky ? 'arcade' : 'doorway');
         const steps = [end];
@@ -524,7 +525,7 @@ class Planner {
           const last = steps.at(-1)!;
           const asSide = ({ cell, side: { from, to } }: Step): WallSide => ({ cell, edge: [from, to] });
           const turn = footFirst ? turnAt(asSide(next), asSide(last)) : turnAt(asSide(last), asSide(next));
-          if (!isBare(floor, next) || !canPass(court, next) || this.openingAt(floor, next.cell, next.side.beyond) || !(Math.abs(turn) < 0.1 || Math.abs(turn - Math.PI / 2) < 0.1)) break;
+          if (!isBare(floor, next) || !canPass(court, next) || this.isPinched(1, next) || this.openingAt(floor, next.cell, next.side.beyond) || !(Math.abs(turn) < 0.1 || Math.abs(turn - Math.PI / 2) < 0.1)) break;
           steps.push(next);
           const sides = (footFirst ? [...steps].reverse() : steps).map(asSide);
           const stair: Walkway = { id: '', kind: 'outsideStair', over: court.id, floor, sides, isRing: false, footFirst, doors: [door] };

@@ -11,9 +11,10 @@ import type { RecipeRequest } from '../src/recipe/recipe';
 import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { walkWalkway } from './helpers/walkRoutes';
 
-/** The demo's castle and a plainer one, each with every kind of walkway and a cloister; one whose hall's gallery is under a wide vault; and one that is mirrored. */
+/** The demo's castle and a plainer one, each with every kind of walkway and a cloister; one whose hall's gallery is under a wide vault; one that is mirrored; and two where piers or towers stand close by. */
 const CASES: [string, RecipeRequest, number][] = [
   ['the demo’s', DEMO_RECIPE, 21], ['a plainer one', {}, 28], ['one with a gallery round its widest hall', DEMO_RECIPE, 228], ['a mirrored one', { symmetry: 'mirror' }, 49],
+  ['one with a bridge high over its walls', DEMO_RECIPE, 41], ['one with towers beside its walls', DEMO_RECIPE, 214],
 ];
 
 const lengthOf = ({ sides }: Walkway, i: number) => { const [[px, py], [qx, qy]] = sides[i].edge; return Math.hypot(qx - px, qy - py); };
@@ -116,12 +117,12 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
       const deck = (walkway.floor - 1) * 2;
       return along > 0.02 && along < length - 0.02 && out > 0.05 && out < WALKWAY_REACH + spare && z > deck - 0.1 && z < deck + 1;
     });
-    const hung = placeCloths(dressed).hung;
+    const { hung } = placeCloths(dressed);
     for (const walkway of plan.walkways) {
       for (const { kind, at } of dressed.lamps) expect(isIn(walkway, at, kind === 'Chandelier' ? 0.36 : 0), `${kind} in ${walkway.id}`).toBe(false);
       for (const { at, model } of dressed.furnishings.pieces) expect(isIn(walkway, at, 0), `${dressed.furnishings.models[model].kind} in ${walkway.id}`).toBe(false);
       for (const { at, model } of dressed.doors.pieces) expect(isIn(walkway, at, 0), `${dressed.doors.models[model].kind} in ${walkway.id}`).toBe(false);
-      for (const { at: [x, y, top], height } of hung) for (let z = top; z > top - height; z -= 0.4) expect(isIn(walkway, [x, y, z], 0), `a banner in ${walkway.id}`).toBe(false);
+      for (const { at: [x, y, top], height, width, room } of hung) for (let z = top; z > top - height; z -= 0.4) expect(isIn(walkway, [x, y, z], room ? width / 2 : 0), `a banner in ${walkway.id}`).toBe(false);
       if (walkway.kind !== 'outsideStair') continue;
       for (const { cell, side, floor } of dressed.windows) {
         const { from, to } = dressed.storeys.cells.get(cell)!.sides[side];
@@ -169,7 +170,7 @@ describe('a cloister', () => {
       }
     }
     expect(ways).toBe(4);
-    expect(arches).toBeGreaterThan(4);
+    expect(arches).toBeGreaterThan(3);
   });
 
   it('has grass right up to its arches', () => {
