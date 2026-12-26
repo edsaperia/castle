@@ -31,7 +31,7 @@ const vec = (three: readonly number[]) => `vec3(${three.map((value) => value.toF
 const PARS = `
   uniform vec3 northWay, weatherAt;
   varying vec3 vFacing;
-  /** Slow patches from 0 to 1, about as long as the numbers say, that never repeat within a castle. */
+  // Slow patches from 0 to 1 that never repeat within a castle.
   float patches(vec3 q) {
     float one = sin(dot(q, vec3(0.93, 0.41, 0.71)) + 1.3 * sin(dot(q, vec3(-0.52, 0.83, 0.64))));
     float two = sin(dot(q, vec3(-0.61, 0.57, 1.13)) + 1.7 * sin(dot(q, vec3(0.74, 0.37, -0.45))));
@@ -49,7 +49,7 @@ const WEATHERED = `
     float quick = patches(at * vec3(3.7, 2.9, 3.7));
     // Damp rises from the ground, and stays where the sun does not come.
     float ground = exp(-max(vPlace.y, 0.0) * (1.7 - 0.7 * slow));
-    float damp = upright * (0.16 + 0.34 * max(north, 0.0) + 0.3 * shade) * (0.35 + 1.1 * slow) + 0.55 * ground * (0.4 + 0.6 * quick);
+    float damp = upright * (0.16 + 0.26 * max(north, 0.0) + 0.3 * shade) * (0.35 + 1.1 * slow) + 0.55 * ground * (0.4 + 0.6 * quick);
     diffuseColor.rgb *= mix(vec3(1.0), ${vec(DAMP)}, min(damp, 1.0));
     float sunny = max(-north, 0.0) * (1.0 - shade) * (0.55 + 0.45 * slow);
     diffuseColor.rgb *= mix(vec3(1.0), ${vec(SUNNY)}, sunny);
@@ -70,7 +70,7 @@ export function weathered<T extends THREE.Material>(material: T, { uniforms }: W
       .replace('#include <common>', '#include <common>\nvarying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacing = normalize(mat3(modelMatrix) * normal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${PARS}`)
       .replace('#include <color_fragment>', `${WEATHERED}\n#include <color_fragment>`);
   };
   material.customProgramCacheKey = () => `${key} weathered`;
