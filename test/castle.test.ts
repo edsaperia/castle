@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
+import { fromLine } from '../src/castle/garden';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { looksOut, Sightlines } from '../src/castle/sight';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
@@ -102,6 +103,14 @@ describe('the ways through', () => {
           for (const side of [-0.475, 0.475]) {
             expect(level.nearest(middle[0] + ex * side, -(middle[1] + ey * side), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, HALF_WIDTH), `beside the table between ${between.join(' and ')} on floor ${floor}`).toBeUndefined();
           }
+          continue;
+        }
+        // A fountain or a hedge can stand between two open cells of a court that no route goes through. That every door of the
+        // court still leads to every other is tested in garden.test.ts.
+        const court = dressed.storeys.at(floor, between[0]);
+        const isInCourt = kind === 'open' && typeof court === 'object' && court.kind === 'courtyard' && dressed.storeys.at(floor, between[1]) === court;
+        if (isInCourt && dressed.garden.covered.some((ground) => fromLine(middle, ground) < ground.radius + 0.3)) {
+          expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
           continue;
         }
         // The leaf of an open door can stand at one end of a long open side that no route goes through. A clear 1 m is left to pass it.

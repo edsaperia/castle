@@ -9,7 +9,7 @@ import { likeness } from './helpers/likeness';
 /** Every material seen over large areas, written out by hand. */
 const COMMON: readonly MaterialName[] = [
   'Ashlar wall', 'Carved stone', 'Rubble wall', 'Flagstone floor', 'Chequered tile floor', 'Plank floor', 'Roof slates', 'Rough timber',
-  'Meadow grass',
+  'Meadow grass', 'Gravel', 'Box hedge',
 ];
 
 const libraries = new Map<number, MaterialLibrary>();
