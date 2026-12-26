@@ -2,7 +2,8 @@
 // sizes are in `entrances.ts`. Everything here is drawn in an entrance's own frame: along the wall, out from it, and up.
 import { archHeight, archStops } from '../architecture/arches';
 import { crenels } from '../architecture/battlements';
-import { BACK_FACE, CHEEK, outOfFrame, PATH, type ArchLine, type Entrance, type Gatehouse, type Porch } from './entrances';
+import type { Approach } from './approach';
+import { BACK_FACE, CHEEK, COURT_PAVING, outOfFrame, PATH, type ArchLine, type Barbican, type Entrance, type Gatehouse, type MoatBridge, type Porch } from './entrances';
 import { frameOf, lowWall } from './halfWall';
 import type { CastleMaterial, MeshMaker, Place } from './meshData';
 import { finial } from './roofs';
@@ -205,16 +206,17 @@ function arrowSlit(mason: Mason, z: number) {
   mason.front(DARK, [-0.14, 0.14], 0.0175, [z, z + 0.065]);
 }
 
-function drum(mason: Mason, { drums: { aside, out, radius, foot, top, hasRoofs }, body }: Gatehouse, side: 1 | -1) {
-  const [u, v] = [aside * side, out];
-  const COUNT = 28;
-  const string = body.top - 1.35;
+interface Tower { radius: number; foot: number; top: number; hasRoof: boolean; /** The height of a course of stone round it. */ string: number; /** Where its slits face, in degrees from `along`, and how high they are. */ slits: readonly (readonly [number, number])[] }
+
+/** A round tower with a battlement on small stones. It stands in the ground `below`, where that is lower than usual. */
+function tower(mason: Mason, u: number, v: number, { radius, foot, top, hasRoof, string, slits }: Tower, below = FOOTING) {
+  const COUNT = radius > 0.9 ? 28 : 20;
   const wall = (profile: readonly (readonly [number, number])[]) => mason.turned('Ashlar wall', u, v, profile, COUNT, undefined, radius);
   const ring = (z: number) => mason.turned('Carved stone', u, v, [[radius, z - 0.02], [radius + 0.055, z + 0.03], [radius + 0.055, z + 0.1], [radius, z + 0.15]], COUNT);
-  wall([[foot + 0.05, -FOOTING], [foot + 0.05, 0.12], [foot, 0.17], [(foot * 2 + radius) / 3, 0.45], [radius, 1.05]]);
+  wall([[foot + 0.05, -below], [foot + 0.05, 0.12], [foot, 0.17], [(foot * 2 + radius) / 3, 0.45], [radius, 1.05]]);
   wall([[radius, 1.05], [radius, string], [radius, top - 0.5], [radius, top]]);
   ring(1.05);
-  if (string > 1.7) ring(string);
+  if (string > 1.5) ring(string);
   // It widens at the top, on small stones with holes between them.
   const wide = radius + OVERHANG;
   const stones = Math.round((2 * Math.PI * radius) / 0.36);
@@ -235,17 +237,22 @@ function drum(mason: Mason, { drums: { aside, out, radius, foot, top, hasRoofs }
       mason.face('Ashlar wall', isStart ? corners : corners.reverse());
     }
   }
-  if (hasRoofs) {
-    const [eaves, height] = [inside - 0.04, 3.1];
+  if (hasRoof) {
+    const [eaves, height] = [inside - 0.04, radius * 2.7];
     mason.turned('Roof slates', u, v, [[eaves, top + 0.12], [eaves * 0.8, top + 0.45], [eaves * 0.42, top + height * 0.55], [0.03, top + height]], 20);
     finial(mason.maker, mason.at(u, v, top + height - 0.04), 0.09);
   } else mason.turned('Flagstone floor', u, v, [[inside, top + 0.02], [0, top + 0.02]], COUNT);
   // Slits that look over the ground before the gate, and at whoever stands at it.
-  for (const [degrees, z] of [[62, 2.05], [8, 2.05], [100, top - 1.15], [35, top - 1.15]] as const) {
-    const angle = (degrees * Math.PI) / 180;
-    const facing = side > 0 ? angle : Math.PI - angle;
-    if (z < top - 0.9) arrowSlit(mason.looking(u + radius * Math.cos(facing), v + radius * Math.sin(facing), facing), z);
+  for (const [degrees, z] of slits) {
+    const facing = (degrees * Math.PI) / 180;
+    arrowSlit(mason.looking(u + radius * Math.cos(facing), v + radius * Math.sin(facing), facing), z);
   }
+}
+
+function drum(mason: Mason, { drums: { aside, out, radius, foot, top, hasRoofs }, body }: Gatehouse, side: 1 | -1, below: number) {
+  const slits = ([[62, 2.05], [8, 2.05], [100, top - 1.15], [35, top - 1.15]] as const).filter(([, z]) => z < top - 0.9)
+    .map(([angle, z]) => [side > 0 ? angle : 180 - angle, z] as const);
+  tower(mason, aside * side, out, { radius, foot, top, hasRoof: hasRoofs, string: body.top - 1.35, slits }, below);
 }
 
 /** One of the stones round the top of a tower, and the hole beside it. */
@@ -257,7 +264,7 @@ function corbelAt(mason: Mason, radius: number, z: number, half: number) {
   mason.level(DARK, [0.085, 2 * half - 0.085], [radius + 0.03, radius + OVERHANG - 0.08], z - 0.004, true);
 }
 
-function gatehouse(mason: Mason, whole: Gatehouse, back: number) {
+function gatehouse(mason: Mason, whole: Gatehouse, back: number, bridge?: MoatBridge) {
   const { passage, arch, body } = whole;
   const { length, halfWidth: half } = passage;
   const vault: ArchLine = { half, springing: passage.springing, top: passage.top };
@@ -314,7 +321,7 @@ function gatehouse(mason: Mason, whole: Gatehouse, back: number) {
     const [near, far] = [mason.at(side * body.halfWidth, back + 0.2, 0), mason.at(side * body.halfWidth, whole.drums.out - 0.6, 0)];
     const [from, to] = side > 0 ? [near, far] : [far, near];
     lowWall(mason.maker, frameOf([from[0], from[1]], [to[0], to[1]], body.top), 'battlements');
-    drum(mason, whole, side as 1 | -1);
+    drum(mason, whole, side as 1 | -1, bridge ? 1.4 : FOOTING);
   }
 }
 
@@ -468,9 +475,195 @@ function rosette(mason: Mason, z: number, radius: number) {
   }
 }
 
+// The moat's bridge, and the barbican beyond it.
+
+/** A chain of flat iron links between two places, each turned a quarter from the last. */
+function chain(mason: Mason, from: readonly [number, number, number], to: readonly [number, number, number]) {
+  const LINK = { long: 0.17, half: 0.032, thick: 0.009 };
+  const along = to.map((value, i) => value - from[i]);
+  const size = Math.hypot(...along);
+  const d = along.map((value) => value / size);
+  // Two ways square to the chain, the first of them level.
+  const flat = Math.hypot(d[0], d[1]);
+  const a = [-d[1] / flat, d[0] / flat, 0];
+  const b = [-d[2] * a[1], d[2] * a[0], d[0] * a[1] - d[1] * a[0]];
+  const count = Math.round(size / (LINK.long * 0.82));
+  for (let i = 0; i < count; i++) {
+    const [wide, thin] = i % 2 === 0 ? [a, b] : [b, a];
+    const middle = from.map((value, k) => value + along[k] * ((i + 0.5) / count));
+    const at = (l: number, w: number, t: number) => [0, 1, 2].map((k) => middle[k] + d[k] * l * LINK.long * 0.5 + wide[k] * w * LINK.half + thin[k] * t * LINK.thick) as unknown as readonly [number, number, number];
+    const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
+    const faces = [...ring.map(([w, t], k) => { const [x, y] = ring[(k + 1) % 4]; return [at(-1, w, t), at(-1, x, y), at(1, x, y), at(1, w, t)]; }),
+      ring.map(([w, t]) => at(1, w, t)), ring.map(([w, t]) => at(-1, w, t)).reverse()];
+    // Which way round they run depends on which way the link is turned.
+    for (const face of faces) mason.face(DARK, i % 2 === 0 ? face : [...face].reverse());
+  }
+}
+
+/** The deck of the bridge is this high over the castle's ground, and its planks this thick. */
+const DECK = 0.1;
+/** How deep the stone stands that is in the moat. */
+const IN_MOAT = 2.8;
+
+function moatBridge(mason: Mason, { halfWidth: half, from, lands, to }: MoatBridge, arch: ArchLine) {
+  // The drawbridge: planks across on three beams, with iron at its end, let down on to the stone.
+  const planks = Math.round((lands - from) / 0.19);
+  for (let i = 0; i < planks; i++) {
+    const [v0, v1] = [from + ((lands - from) * i) / planks, from + ((lands - from) * (i + 1)) / planks - 0.012];
+    mason.block('Rough timber', [-half, half], [v0, v1], [DECK - 0.05, DECK], { under: true });
+  }
+  for (const u of [-half + 0.12, 0, half - 0.12]) mason.block('Rough timber', [u - 0.06, u + 0.06], [from, lands - 0.03], [DECK - 0.17, DECK - 0.05], { under: true, top: false });
+  for (const v of [from + 0.35, lands - 0.12]) mason.block(DARK, [-half - 0.01, half + 0.01], [v - 0.035, v + 0.035], [DECK - 0.055, DECK + 0.008]);
+  for (const side of [-1, 1]) {
+    const [u, z] = [side * (arch.half + 0.12), arch.top + 0.13];
+    const face = mason.looking(u, from, Math.PI / 2);
+    face.block('Carved stone', [-0.11, 0.11], [-0.04, 0.045], [z - 0.11, z + 0.13], { under: true, back: false });
+    face.front(DARK, [-0.06, 0.06], 0.05, [z - 0.06, z + 0.08]);
+    chain(mason, [u, from + 0.05, z], [side * (half - 0.05), lands - 0.12, DECK + 0.02]);
+  }
+
+  // The stone it lands on: a pier in the moat, and an arch from there to the far bank.
+  const edge = half + 0.24;
+  const [pier, bank] = [lands + 0.5, to - 0.75];
+  const middle = (pier + bank) / 2;
+  const span: ArchLine = { half: (bank - pier) / 2, springing: -0.75, top: -0.2 };
+  mason.level('Flagstone floor', [-half, half], [lands - 0.02, to], DECK);
+  mason.front('Carved stone', [-edge, edge], lands - 0.02, [-IN_MOAT, DECK], true);
+  mason.front('Carved stone', [-edge, edge], to, [-FOOTING, DECK]);
+  const line = lineOf(span, -IN_MOAT, 5);
+  for (const side of [-1, 1]) {
+    const wall = mason.looking(side * edge, middle, side > 0 ? 0 : Math.PI);
+    // Seen from outside, from the bank to the pier or the other way, with the arch between.
+    wall.round('Ashlar wall', line, span.half, 0, [-IN_MOAT, DECK + 0.02]);
+    const [near, far]: [Span, Span] = [[lands - 0.02, pier], [bank, to]];
+    for (const v of [near, far]) mason.side('Ashlar wall', side * edge, v, [-IN_MOAT, DECK + 0.02], side < 0);
+    // Parapets, with a post at each end.
+    const u: Span = side > 0 ? [half, edge] : [-edge, -half];
+    mason.block('Ashlar wall', u, [lands + 0.15, to - 0.15], [DECK, DECK + 0.42], { back: false, top: false });
+    mason.block('Carved stone', [u[0] - 0.03, u[1] + 0.03], [lands + 0.15, to - 0.15], [DECK + 0.42, DECK + 0.5], { under: true });
+    for (const v of [lands + 0.16, to - 0.16]) post(mason, (u[0] + u[1]) / 2, v, 0.16, [-IN_MOAT, DECK + 0.66]);
+  }
+  const under = mason.looking(0, middle, 0);
+  under.soffit('Carved stone', line, [-edge, edge]);
+}
+
+/** A straight wall with a battlement on its outer side, between two places in the frame. Outside is on the right of the way from one to the other. */
+function curtain(mason: Mason, [u0, v0]: Spot, [u1, v1]: Spot, thick: number, top: number, slits: readonly number[]) {
+  const length = Math.hypot(u1 - u0, v1 - v0);
+  const wall = mason.looking((u0 + u1) / 2, (v0 + v1) / 2, Math.atan2(-(u1 - u0), v1 - v0));
+  const half = length / 2;
+  wall.block('Ashlar wall', [-half, half], [-thick, 0], [-1.2, top], { bands: [0.35, 0.9] });
+  wall.block('Carved stone', [-half, half], [0, 0.05], [top - 0.12, top], { under: true, back: false });
+  const deep: Span = [-0.14, 0.05];
+  wall.block('Ashlar wall', [-half, half], deep, [top, top + PARAPET.sill], { top: true });
+  const stops = [0, ...crenels(length).flat(), length];
+  for (let i = 0; i < stops.length; i += 2) wall.block('Ashlar wall', [stops[i] - half, stops[i + 1] - half], deep, [top + PARAPET.sill, top + PARAPET.top]);
+  for (const share of slits) arrowSlit(wall.looking((share - 0.5) * length, 0, Math.PI / 2), 0.95);
+}
+
+/** The gate in a barbican's side: the same arch as the gatehouse's, through a block of its own. */
+export const BARBICAN_GATE = { half: 1.15, before: 0.55, behind: 0.65, top: 3.25 };
+
+function barbican(mason: Mason, { side, halfWidth: half, from, to, wallTop, gateOut, turrets }: Barbican, arch: ArchLine) {
+  const thick = 0.36;
+  const slits = (degrees: readonly number[]) => degrees.map((angle) => [angle, turrets.top - 1.1] as const);
+  const turret = (u: number, v: number, facing: readonly number[]) => tower(mason, u, v, { ...turrets, hasRoof: false, string: 0, slits: slits(facing) }, 2);
+  // Its four walls' pieces: the front, the plain side, and the side with the gate on either side of that. The moat closes the fourth.
+  curtain(mason, [half, to], [-half, to], thick, wallTop, [0.3, 0.7]);
+  const gate = BARBICAN_GATE;
+  const sideWall = (u: number, v0: number, v1: number, marks: readonly number[]) =>
+    (u > 0 ? curtain(mason, [u, v0], [u, v1], thick, wallTop, marks) : curtain(mason, [u, v1], [u, v0], thick, wallTop, marks));
+  sideWall(-side * half, from, to, [0.35, 0.65]);
+  sideWall(side * half, from, gateOut - gate.half + 0.05, []);
+  sideWall(side * half, gateOut + gate.half - 0.05, to, []);
+  turret(half, to, [20, 65]);
+  turret(-half, to, [160, 115]);
+  turret(half, from, [0]);
+  turret(-half, from, [180]);
+
+  const deep = gate.before + gate.behind;
+  const face = mason.looking(side * (half + gate.before), gateOut, side > 0 ? 0 : Math.PI);
+  archedWall(face, arch, { half: gate.half, foot: -FOOTING, top: gate.top, thick: deep, orders: 3, behind: { half: gate.half, top: gate.top } });
+  for (const end of [-1, 1]) {
+    for (const z of [[-FOOTING, 0.35], [0.35, 1], [1, gate.top]] as const) face.side('Ashlar wall', end * gate.half, [-deep, 0], z, end < 0);
+  }
+  face.level('Flagstone floor', [-gate.half, gate.half], [-deep, 0], gate.top);
+  corbels(face, [-gate.half + 0.06, gate.half - 0.06], gate.top, OVERHANG);
+  face.level('Carved stone', [-gate.half, gate.half], [0, OVERHANG], gate.top, true);
+  const parapet = (v: Span) => {
+    face.block('Ashlar wall', [-gate.half, gate.half], v, [gate.top, gate.top + PARAPET.sill], { under: true });
+    const stops = [0, ...crenels(2 * gate.half).flat(), 2 * gate.half];
+    for (let i = 0; i < stops.length; i += 2) face.block('Ashlar wall', [stops[i] - gate.half, stops[i + 1] - gate.half], v, [gate.top + PARAPET.sill, gate.top + PARAPET.top]);
+  };
+  parapet([OVERHANG - PARAPET.thick, OVERHANG]);
+  parapet([-deep, -deep + PARAPET.thick]);
+
+  // Paving from the bridge, and across to the gate.
+  const paved = COURT_PAVING;
+  mason.level('Flagstone floor', [-paved, paved], [from + 0.2, gateOut + paved], PAVING);
+  const across: Span = side > 0 ? [paved, half + gate.before + 0.4] : [-half - gate.before - 0.4, -paved];
+  mason.level('Flagstone floor', across, [gateOut - paved, gateOut + paved], PAVING);
+}
+
+/** The road up to the front gate: paving that slopes, and flights of steps. Its places are in plan, not in a gate's frame. */
+export function buildApproach(maker: MeshMaker, approach: Approach) {
+  const { path, isStep, halfWidth: half } = approach;
+  // Square across the road at each place, by the way it goes on either side of it.
+  const across = path.map((_, i): [number, number] => {
+    const [p, q] = [path[Math.max(0, i - 1)].at, path[Math.min(path.length - 1, i + 1)].at];
+    const size = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [(q[1] - p[1]) / size, -(q[0] - p[0]) / size];
+  });
+  const at = (i: number, side: number, z: number, back = 0): Place => {
+    const [{ at: [x, y] }, [ax, ay]] = [path[i], across[i]];
+    // `back` is towards the gate, along the road.
+    return [x + ax * side + ay * back, y + ay * side - ax * back, z + ROAD];
+  };
+  for (let i = 1; i < path.length; i++) {
+    const [near, far] = [path[i - 1].height, path[i].height];
+    // A tread is level at the height of its higher end, with the step at the other.
+    const [a, b] = isStep[i - 1] ? [Math.max(near, far), Math.max(near, far)] : [near, far];
+    const nose = isStep[i - 1] ? 0.07 : 0;
+    const isDown = far <= near;
+    const quad = (material: CastleMaterial, low: Place, lowRight: Place, highRight: Place, high: Place) => maker.face(material, [low, lowRight, highRight, high]);
+    // Seen from over it: out along the road, then the two edges.
+    if (nose === 0) quad('Flagstone floor', at(i - 1, half, a), at(i, half, b), at(i, -half, b), at(i - 1, -half, a));
+    else if (isDown) {
+      quad('Flagstone floor', at(i - 1, half, a), at(i, half, b, nose), at(i, -half, b, nose), at(i - 1, -half, a));
+      quad('Carved stone', at(i, half, b, nose), at(i, half, b), at(i, -half, b), at(i, -half, b, nose));
+    } else {
+      quad('Carved stone', at(i - 1, half, a), at(i - 1, half, a, -nose), at(i - 1, -half, a, -nose), at(i - 1, -half, a));
+      quad('Flagstone floor', at(i - 1, half, a, -nose), at(i, half, b), at(i, -half, b), at(i - 1, -half, a, -nose));
+    }
+    if (isStep[i - 1]) {
+      const [k, high, low] = isDown ? [i, near, far] : [i - 1, far, near];
+      // With a darker line at its foot, as on a porch's steps.
+      for (const [material, z0, z1] of [['Flagstone floor', low, low + 0.028], ['Carved stone', low + 0.028, high]] as const) {
+        const riser = [at(k, half, z0), at(k, -half, z0), at(k, -half, z1), at(k, half, z1)];
+        maker.face(material, isDown ? riser : riser.reverse());
+      }
+    }
+    // Its two edges, down into the ground.
+    const deep = 0.5;
+    maker.face('Carved stone', [at(i, half, b - deep), at(i - 1, half, a - deep), at(i - 1, half, a), at(i, half, b)].reverse() as Place[]);
+    maker.face('Carved stone', [at(i - 1, -half, a - deep), at(i, -half, b - deep), at(i, -half, b), at(i - 1, -half, a)].reverse() as Place[]);
+  }
+  // A post on either side of its foot.
+  const last = path.length - 1;
+  const [ax, ay] = across[last];
+  const foot = new Mason(maker, { at: [path[last].at[0], path[last].at[1]], along: [ax, ay], out: [-ay, ax] });
+  for (const side of [-1, 1]) post(foot, side * (half + 0.3), 0, 0.2, [path[last].height - 0.8, path[last].height + 0.8]);
+}
+
+/** The road's paving lies this far over the height it is laid at, and the land under it this far below. */
+export const ROAD = 0.03;
+
 /** Draws what stands before a gate. A plain gate has nothing. */
 export function buildEntrance(maker: MeshMaker, entrance: Entrance) {
   const mason = new Mason(maker, entrance);
-  if (entrance.gatehouse) gatehouse(mason, entrance.gatehouse, entrance.back);
+  const { gatehouse: house, bridge } = entrance;
+  if (house) gatehouse(mason, house, entrance.back, bridge);
+  if (house && bridge) moatBridge(mason, bridge, house.arch);
+  if (house && entrance.barbican) barbican(mason, entrance.barbican, house.arch);
   if (entrance.porch) porch(mason, entrance.porch, entrance.back);
 }

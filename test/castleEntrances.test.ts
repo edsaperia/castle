@@ -3,15 +3,22 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { entrancesOf, outOfFrame } from '../src/castle/entrances';
 import type { RecipeRequest } from '../src/recipe/recipe';
-import { heightAt } from '../src/terrain/heightfield';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { groundGeometry } from '../src/render/terrainView';
+import { heightAt, valueAt } from '../src/terrain/heightfield';
 import { each, facesOf } from './helpers/castleChecks';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 const castles: Castle[] = [];
 const RECIPES: [string, RecipeRequest, number][] = [
   ['a gatehouse', { entrance: 'gatehouse' }, 1],
   ['a gatehouse on a crag', { entrance: 'gatehouse', siteKind: 'crag' }, 2],
   ['four gatehouses in octagons’ faces', { entrance: 'gatehouse', curtainWall: 'concentric', symmetry: 'eightfold' }, 1],
+  ['a moat', { entrance: 'moat' }, 1],
+  ['a barbican', { entrance: 'barbican' }, 3],
+  ['a barbican over a ditch on a crag', { entrance: 'barbican', siteKind: 'crag' }, 2],
+  ['a ditch on a headland', { entrance: 'moat', siteKind: 'coast' }, 3],
+  ['a moat with two bridges', { entrance: 'barbican', curtainWall: 'octagonal', symmetry: 'halfTurn' }, 1],
   ['a porch', { entrance: 'porch' }, 2],
   ['two porches in octagons’ faces', { entrance: 'porch', curtainWall: 'octagonal', symmetry: 'halfTurn' }, 1],
 ];
@@ -24,9 +31,9 @@ const CLIMB = [1.6, 1.28];
 
 describe('the entrances of a finished castle', () => {
   it.each(RECIPES.map(([name], i) => [name, i] as const))('are walked in by along every route, from where the player starts: %s', (_, i) => {
-    const { plan, level, start } = castles[i];
+    const { plan, level, start, ground } = castles[i];
     expect(plan.routes).toHaveLength(4);
-    for (const route of plan.routes) expect(walkTo(level, start, waypointsOf(plan, route)).player.y).toBeCloseTo(10, 2);
+    for (const route of plan.routes) expect(walkTo(level, start, [...wayUp(plan, ground.approach), ...waypointsOf(plan, route)]).player.y).toBeCloseTo(10, 2);
   });
 
   it('are walked in by at every gate, up its steps where it has them', () => {
@@ -34,7 +41,7 @@ describe('the entrances of a finished castle', () => {
       const { plan, level, start } = castle;
       const isPorch = plan.recipe.entrance === 'porch';
       plan.gates.forEach((_, i) => {
-        const far = isPorch ? 9 : 6;
+        const far = isPorch ? 9 : entrancesOf(plan)[i].bridge ? 11 : 6;
         const [x, y] = at(castle, i, 0.4, far);
         const low = isPorch ? -CLIMB[Math.min(i, 1)] : 0;
         const outside = { ...start, x, y: low + 0.05, z: -y };
@@ -102,10 +109,70 @@ describe('the entrances of a finished castle', () => {
       const isPorch = castle.plan.recipe.entrance === 'porch';
       castle.plan.gates.forEach((_, i) => {
         // The first is 3.3 out and 10 steps of 0.3 on; the others have 8.
-        const foot = isPorch ? 3.3 + (i === 0 ? 3 : 2.4) : 3.8;
+        const hasBridge = entrancesOf(castle.plan)[i].bridge !== undefined;
+        // The bridge ends 7 past the front arch.
+        const foot = isPorch ? 3.3 + (i === 0 ? 3 : 2.4) : hasBridge ? (i === 0 ? 10 : 9.4) : 3.8;
         const low = isPorch ? -CLIMB[Math.min(i, 1)] : 0;
-        for (const u of [-1, 0, 1]) for (const v of [0.8, 2, 4]) expect(heightOf(at(castle, i, u, foot + v)), `gate ${i} at ${u}, ${v}`).toBeCloseTo(low, 1);
+        for (const u of [-1, 0, 1]) for (const v of hasBridge ? [1.8, 2.4] : [0.8, 2, 4]) {
+          // A road's bed is 0.06 lower, for its paving to lie on.
+          expect(Math.abs(heightOf(at(castle, i, u, foot + v)) - low), `gate ${i} at ${u}, ${v}`).toBeLessThan(0.1);
+        }
         expect(heightOf(at(castle, i, 0, 0.3))).toBeCloseTo(0, 1);
+      });
+    });
+  });
+
+  it('have a moat 2 m deep with water in it on open land, and a dry ditch 4.2 m deep on rock, all along the front wall', () => {
+    let [wet, dry] = [0, 0];
+    each(castles.filter(({ plan }) => entrancesOf(plan)[0].bridge), (castle) => {
+      const { ground: { terrain, turn }, plan } = castle;
+      const isOnRock = plan.recipe.siteKind !== 'valley';
+      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      const onMap = ([x, y]: readonly [number, number]) => [terrain.site.x + x * cos - y * sin, terrain.site.y + x * sin + y * cos] as const;
+      // Midway: the moat starts 0.3 from the stone and is 6.1 wide. Off to the side the stone is the wall itself, at v = 0.
+      for (const [u, v] of [[0, 6.35], [8, 3.5], [-8, 3.5]] as const) {
+        const [x, y] = onMap(at(castle, 0, u, v));
+        const height = heightAt(terrain.field, x, y) - terrain.site.height;
+        const water = valueAt(terrain.field, terrain.riverDepth, x, y);
+        expect(height, `${u}, ${v}`).toBeGreaterThan(isOnRock ? -2.6 : -1.1);
+        expect(height, `${u}, ${v}`).toBeLessThan(isOnRock ? -1.5 : -0.8);
+        if (isOnRock) expect(water).toBe(0);
+        // Its water stands 1.1 m under the castle's ground, and is no deeper than 0.9 m, which can be waded.
+        else expect(height + water).toBeCloseTo(-0.55, 1);
+        if (isOnRock) dry++;
+        else wet++;
+      }
+    });
+    expect([wet, dry]).toEqual([9, 6]);
+  });
+
+  it('let whoever falls in the moat walk out again, on either side', () => {
+    each(castles.filter(({ plan }) => entrancesOf(plan)[0].bridge), (castle) => {
+      const spot = (u: number, v: number, name: string) => ({ at: at(castle, 0, u, v), height: NaN, name });
+      const [x, y] = at(castle, 0, 6.5, 3.8);
+      const bed = { ...castle.start, x, y: -0.7, z: -y };
+      // In to the foot of the wall between a tower of the gatehouse and the wall, and out beyond it.
+      expect(walkTo(castle.level, bed, [spot(6.5, 0.5, 'the near bank')]).player.y).toBeGreaterThan(-0.35);
+      expect(walkTo(castle.level, bed, [spot(6.5, 9.4, 'the far bank')]).player.y).toBeGreaterThan(-0.35);
+    });
+  });
+
+  it('have a road that lies on the land: never under it, and never far over it', () => {
+    each(castles, (castle) => {
+      const land = createMeshLevel([groundGeometry(castle.ground.terrain).applyMatrix4(castle.ground.toPlan)]);
+      const { path } = castle.ground.approach!;
+      expect(path.length).toBeGreaterThan(25);
+      path.slice(1).forEach(({ at: [x, y] }, i) => {
+        const [px, py] = path[i].at;
+        const size = Math.hypot(x - px, y - py);
+        const [mx, my] = [(x + px) / 2, (y + py) / 2];
+        // In its middle, and near both its edges, 0.95 off.
+        for (const side of [-0.9, 0, 0.9]) {
+          const [sx, sy] = [mx + ((y - py) / size) * side, my - ((x - px) / size) * side];
+          const [paving, ground] = [castle.level, land].map((level) => level.surfaceBelow(sx, -sy, path[i].height + 0.6, path[i].height - 1.5)!);
+          expect(paving - ground, `place ${i}, ${side} aside`).toBeGreaterThan(0.005);
+          expect(paving - ground, `place ${i}, ${side} aside`).toBeLessThan(0.5);
+        }
       });
     });
   });
@@ -114,7 +181,7 @@ describe('the entrances of a finished castle', () => {
     each(castles, ({ plan, dressed }) => {
       const outdoors = dressed.lamps.filter(({ room }) => room === null);
       expect(outdoors).toHaveLength(plan.gates.length * 2);
-      const inside = plan.recipe.entrance === 'gatehouse' ? [0.9, 1.5] : [1.08, 0.17];
+      const inside = plan.recipe.entrance === 'porch' ? [1.08, 0.17] : [0.9, 1.5];
       const [x, y] = at({ plan } as Castle, 0, inside[0], inside[1]);
       expect(Math.min(...outdoors.map(({ at: [lx, ly] }) => Math.hypot(lx - x, ly - y)))).toBeCloseTo(0, 6);
     });

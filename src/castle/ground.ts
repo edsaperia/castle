@@ -5,10 +5,11 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Sky } from '../sky/sky';
 import type { Direction } from '../sky/sun';
-import { heightAt, positionOf, valueAt } from '../terrain/heightfield';
+import { heightAt, positionOf, slopes, valueAt } from '../terrain/heightfield';
 import { smoothstep } from '../terrain/noise';
 import type { Terrain } from '../terrain/terrain';
-import { groundFall, startOut } from './entrances';
+import { layApproach, onRoad, type Approach } from './approach';
+import { entrancesOf, groundFall, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, startOut } from './entrances';
 import type { Storeys } from './storeys';
 
 export interface CastleGround {
@@ -18,7 +19,12 @@ export interface CastleGround {
   turn: number;
   /** From the map's drawing coordinates to the plan's. */
   toPlan: THREE.Matrix4;
+  /** The road up to the front gate, where there is one. */
+  approach: Approach | null;
 }
+
+/** A moat looks so many times deeper than it is, for still water full of weed. */
+const STILL_WATER = 5;
 
 /** The ground lies this far under the castle's floors, so that the two never show through each other. */
 export const SUNK = 0.02;
@@ -59,19 +65,45 @@ const GATE_FACES = -(3 / 4) * Math.PI;
 /** How far a plan is turned on a terrain, for its front gate to face the easiest way. */
 export const turnFor = (terrain: Terrain): number => easiestWay(terrain) - GATE_FACES;
 
+/** The land round a moat is level this much further out, for its far bank to stand as high as its near one. */
+const PAST_MOAT = 0.8;
+/** From a cell's middle to about where its walls stand. */
+const CELL_REACH = 1.1;
+/** The road's bed is this wide either side of its middle, and runs out to the land's own height by the second distance. */
+const BED = { flat: 2.4, out: 5.5, sunk: 0.06 };
+/** The grass beside a road is worn away, from here to here. */
+const WORN = [1.3, 2.5] as const;
+/** No tree stands nearer than this to the road, the castle's stone or its moat. */
+const CLEAR_OF_TREES = 3;
+/** Nor this near to the line from the road's foot to the gate. */
+const IN_VIEW = 5;
+
 /** `alsoLevel` is more cells, on the land, to be level like those of the castle. */
 export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, alsoLevel: readonly string[] = []): CastleGround {
   const { field, site } = terrain;
   const turn = turnFor(terrain);
   const isLevel = new Set(alsoLevel);
+  const stone: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id)).map(({ centre }) => centre);
   const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id) || isLevel.has(id)).map(({ centre }) => centre);
   for (const { inward, edge: [p, q] } of plan.gates) {
     for (let out = 1; out <= Math.max(FORECOURT, startOut(plan) + 1); out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
   }
+  middles.push(...levelPlaces(plan));
+  const moat = moatOf(plan);
+  const outer = outerStone(plan);
+  const further = moat?.isRound ? MOAT_REACHES + PAST_MOAT - (LEVEL_WITHIN - CELL_REACH) : 0;
 
   const heights = field.heights.slice();
-  const reach = plan.footprint.radius + OWN_BEYOND + 4;
+  const [riverDepth, moisture] = [terrain.riverDepth.slice(), terrain.moisture.slice()];
+  const [bare, murk] = [new Float32Array(heights.length), new Float32Array(heights.length)];
+  /** How far each place is from the castle's stone, where that matters. */
+  const awayFrom = new Map<number, number>();
+  const reach = plan.footprint.radius + OWN_BEYOND + further + 4 + (outer.length > 0 ? 8 : 0);
   const level = site.height;
+  const inPlan = (i: number): Point => {
+    const column = i % field.size;
+    return turned([positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y], -turn);
+  };
   heights.forEach((height, i) => {
     const column = i % field.size;
     const [x, y] = [positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y];
@@ -79,15 +111,67 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const [px, py] = turned([x, y], -turn);
     let nearest = Infinity;
     for (const [mx, my] of middles) nearest = Math.min(nearest, (px - mx) ** 2 + (py - my) ** 2);
-    const own = smoothstep(LEVEL_WITHIN, OWN_BEYOND, Math.sqrt(nearest));
+    const own = smoothstep(LEVEL_WITHIN + further, OWN_BEYOND + further, Math.sqrt(nearest));
     heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
+    if (!moat) return;
+    let away = Infinity;
+    for (const [mx, my] of stone) away = Math.min(away, (px - mx) ** 2 + (py - my) ** 2);
+    away = Math.sqrt(away) - CELL_REACH;
+    for (const [[mx, my], radius] of outer) away = Math.min(away, Math.hypot(px - mx, py - my) - radius);
+    awayFrom.set(i, away);
+    const depth = moatDepth(plan, moat, away, px, py);
+    if (depth <= 0) return;
+    // Off the edge of a rock there is nothing to cut.
+    heights[i] = Math.min(heights[i], level - depth);
+    if (!moat.isWet) return;
+    const water = level + MOAT_WATER - heights[i];
+    if (terrain.lakeOf[i] < 0 && riverDepth[i] === 0 && water > 0) [riverDepth[i], murk[i]] = [water, water * STILL_WATER];
+    moisture[i] = Math.max(moisture[i], 0.6);
   });
+
   const levelled = { ...field, heights };
-  const trees = terrain.trees.map((tree) => (Math.hypot(tree.x - site.x, tree.y - site.y) < reach * 1.5
-    ? { ...tree, ground: heightAt(levelled, tree.x, tree.y) } : tree));
+  const toField = ([x, y]: Point): Point => { const [mx, my] = turned([x, y], turn); return [mx + site.x, my + site.y]; };
+  const nearestTo = (x: number, y: number) => {
+    const [column, row] = [x, y].map((v) => Math.min(field.size - 1, Math.max(0, Math.round(v / field.spacing + (field.size - 1) / 2))));
+    return row * field.size + column;
+  };
+  const approach = layApproach(plan, {
+    heightAt: (x, y) => heightAt(levelled, ...(toField([x, y]) as [number, number])) - level,
+    isWet: (x, y) => { const i = nearestTo(...(toField([x, y]) as [number, number])); return terrain.lakeOf[i] >= 0 || riverDepth[i] > 0; },
+  });
+  if (approach) {
+    const places = approach.path.map(({ at }) => toField(at as Point));
+    const [low, high] = [0, 1].map((k) => places.map((at) => at[k])).reduce<[number[], number[]]>(([least, most], all) => [[...least, Math.min(...all)], [...most, Math.max(...all)]], [[], []]);
+    heights.forEach((height, i) => {
+      const column = i % field.size;
+      const [x, y] = [positionOf(field, column), positionOf(field, (i - column) / field.size)];
+      if (x < low[0] - BED.out || x > high[0] + BED.out || y < low[1] - BED.out || y > high[1] + BED.out) return;
+      const [px, py] = inPlan(i);
+      const road = onRoad(approach, px, py);
+      bare[i] = 1 - smoothstep(WORN[0], WORN[1], road.away);
+      const cut = moat ? moatDepth(plan, moat, awayFrom.get(i) ?? Infinity, px, py) : 0;
+      const share = (1 - smoothstep(BED.flat, BED.out, road.away)) * Math.max(0, 1 - cut / 0.25);
+      heights[i] = height * (1 - share) + (level + road.height - BED.sunk) * share;
+    });
+  }
+  const isPlain = !approach;
+  /** From the foot of the road one sees the gate's towers. */
+  const [foot, gate] = [approach?.path.at(-1)!.at, entrancesOf(plan)[0].at];
+  const isInView = (x: number, y: number) => {
+    const [ex, ey] = [gate[0] - foot![0], gate[1] - foot![1]];
+    const share = Math.min(1, Math.max(-0.2, ((x - foot![0]) * ex + (y - foot![1]) * ey) / (ex * ex + ey * ey)));
+    return Math.hypot(x - foot![0] - ex * share, y - foot![1] - ey * share) < IN_VIEW;
+  };
+  const trees = terrain.trees.flatMap((tree) => {
+    if (Math.hypot(tree.x - site.x, tree.y - site.y) >= reach * 1.5) return [tree];
+    const [x, y] = turned([tree.x - site.x, tree.y - site.y], -turn);
+    if (!isPlain && (isInView(x, y) || onRoad(approach, x, y).away < CLEAR_OF_TREES || (awayFrom.get(nearestTo(tree.x, tree.y)) ?? Infinity) < MOAT_REACHES + CLEAR_OF_TREES || isUnderEntrance(plan, x, y, CLEAR_OF_TREES))) return [];
+    return [{ ...tree, ground: heightAt(levelled, tree.x, tree.y) }];
+  });
   // The map's drawing has z = -y, so a turn by `turn` in plan is the same turn about the drawing's upright.
   const toMap = new THREE.Matrix4().makeRotationY(turn).setPosition(site.x, level + SUNK, -site.y);
-  return { terrain: { ...terrain, field: levelled, trees }, turn, toPlan: toMap.invert() };
+  const shaped = isPlain ? {} : { slope: slopes(levelled), riverDepth, moisture, bare, murk };
+  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach };
 }
 
 /** A sky as it stands over the turned castle. */

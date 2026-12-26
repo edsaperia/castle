@@ -11,7 +11,7 @@ import { createMaterialLibrary } from '../src/materials/library';
 import { varietyOf } from '../src/materials/variedMaterial';
 import { heightAt } from '../src/terrain/heightfield';
 import { generateTerrain } from '../src/terrain/terrain';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 const TERRAINS = (['valley', 'crag', 'coast'] as const).map((siteKind, i) => generateTerrain({ seed: i + 1, siteKind }));
 const LANDS = TERRAINS.map(makeLand);
@@ -77,10 +77,11 @@ describe('a castle handed from one thread to another', () => {
   let made: ReturnType<typeof buildStone>;
   let packed: ReturnType<typeof packStone>;
   let land: ReturnType<typeof packLand>;
+  let outdoors: ReturnType<typeof buildLand>;
   beforeAll(() => {
     made = buildStone(recipe, 3);
     packed = packStone(made);
-    land = packLand(buildLand(recipe, 3));
+    land = packLand(outdoors = buildLand(recipe, 3));
   });
 
   it('is the same castle, and can be walked', () => {
@@ -88,7 +89,7 @@ describe('a castle handed from one thread to another', () => {
     const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
     expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(4, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(4, cell) === 'solid'));
-    expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(4, 2);
+    expect(walkTo(level, start, [...wayUp(plan, outdoors.ground.approach), ...waypointsOf(plan, plan.routes[0])]).player.y).toBeCloseTo(4, 2);
     expect(packed.dressed.rooms.get(plan.rooms[0].id)![0].positions).toHaveLength(0);
   });
 });

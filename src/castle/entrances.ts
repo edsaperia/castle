@@ -3,6 +3,7 @@
 // middle of the gate's edge. The stone and the land are made on different threads, and both read it from here.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
+import type { EntranceChoice } from '../recipe/recipe';
 import { chanceOf } from './chance';
 import { FLOOR, HALF_WALL } from './measures';
 
@@ -34,6 +35,23 @@ export interface Porch {
   steps: { count: number; riser: number; tread: number; halfWidth: number };
 }
 
+/** The way over the moat: a drawbridge let down from the front arch, and a stone bridge from where it lands to the far bank. */
+export interface MoatBridge { halfWidth: number; from: number; lands: number; to: number }
+
+/** A walled court beyond the bridge. Its gate is in one of its sides, so that nobody comes straight at the drawbridge. */
+export interface Barbican {
+  /** The side its gate is in: 1 is the way `along` grows. */
+  side: 1 | -1;
+  halfWidth: number;
+  /** From the moat's far bank out to its front wall. */
+  from: number;
+  to: number;
+  wallTop: number;
+  /** The middle of its gate is this far out. */
+  gateOut: number;
+  turrets: { radius: number; foot: number; top: number };
+}
+
 export interface Entrance {
   kind: 'plain' | 'gatehouse' | 'porch';
   /** Whether it is the front gate's, the grandest. */
@@ -46,6 +64,8 @@ export interface Entrance {
   back: number;
   gatehouse?: Gatehouse;
   porch?: Porch;
+  bridge?: MoatBridge;
+  barbican?: Barbican;
 }
 
 /** The castle's face at the gate stands this far out from the gate's edge. An entrance's own back wall covers it. */
@@ -71,12 +91,17 @@ function storeysAt({ floors, rooms }: FloorPlan, cell: string): number {
 
 /** The share of castles that read as palaces, by how they are laid out. */
 const PALACES = { usual: 0.28, symmetric: 0.55 };
+/** Of the others, the shares with a barbican and a moat, and with a moat alone. The rest have only a gatehouse. */
+const OUTWORKS = { barbican: 0.4, moat: 0.4 };
 
-function kindOf({ recipe: { entrance, siteKind, curtainWall, symmetry }, seed }: FloorPlan): Entrance['kind'] {
+/** Which of the recipe's kinds a castle has. */
+function choiceFor({ recipe: { entrance, siteKind, curtainWall, symmetry }, seed }: FloorPlan): Exclude<EntranceChoice, 'any'> {
   if (entrance !== 'any') return entrance;
   // On a rock, by a gorge or behind two rings, a castle is a fortress.
-  if (siteKind === 'crag' || siteKind === 'gorge' || curtainWall === 'concentric') return 'gatehouse';
-  return chanceOf(seed)('entrance') < (symmetry === 'none' ? PALACES.usual : PALACES.symmetric) ? 'porch' : 'gatehouse';
+  const isFortress = siteKind === 'crag' || siteKind === 'gorge' || curtainWall === 'concentric';
+  if (!isFortress && chanceOf(seed)('entrance') < (symmetry === 'none' ? PALACES.usual : PALACES.symmetric)) return 'porch';
+  const roll = chanceOf(seed)('outworks');
+  return roll < OUTWORKS.barbican ? 'barbican' : roll < OUTWORKS.barbican + OUTWORKS.moat ? 'moat' : 'gatehouse';
 }
 
 function gatehouseFor(storeys: number, isFront: boolean, hasRoofs: boolean): Gatehouse {
@@ -99,22 +124,32 @@ function porchFor(isFront: boolean): Porch {
   };
 }
 
+function barbicanFor({ to }: MoatBridge, seed: number): Barbican {
+  const from = to - 0.2;
+  return { side: chanceOf(seed)('barbican side') < 0.5 ? -1 : 1, halfWidth: 4, from, to: from + 5.2, wallTop: 1.75, gateOut: from + 2.6, turrets: { radius: 0.8, foot: 0.95, top: 2.9 } };
+}
+
 const known = new WeakMap<FloorPlan, readonly Entrance[]>();
 
 /** What stands before each gate, in the order of `plan.gates`. */
 export function entrancesOf(plan: FloorPlan): readonly Entrance[] {
   const before = known.get(plan);
   if (before) return before;
-  const kind = kindOf(plan);
+  const choice = choiceFor(plan);
+  const kind = choice === 'plain' || choice === 'porch' ? choice : 'gatehouse';
   const hasRoofs = chanceOf(plan.seed)('gatehouse roofs') < 0.55;
   const made = plan.gates.map(({ cell, edge: [p, q], inward }, i): Entrance => {
     const isFront = i === 0;
     const out: Point = [-inward[0], -inward[1]];
+    const { length } = gatehouseFor(1, isFront, false).passage;
+    const bridge: MoatBridge | undefined = choice === 'moat' || choice === 'barbican' ? { halfWidth: 0.78, from: length, lands: length + 2.9, to: length + MOAT_REACHES + 0.6 } : undefined;
     return {
       kind, isFront, out, along: [out[1], -out[0]], at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2],
       back: Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.5 ? -BEFORE_WALL : 0,
       ...(kind === 'gatehouse' && { gatehouse: gatehouseFor(storeysAt(plan, cell), isFront, hasRoofs && isFront) }),
       ...(kind === 'porch' && { porch: porchFor(isFront) }),
+      ...(bridge && { bridge }),
+      ...(bridge && choice === 'barbican' && isFront && { barbican: barbicanFor(bridge, plan.seed) }),
     };
   });
   known.set(plan, made);
@@ -126,6 +161,17 @@ export const CHEEK = 0.36;
 /** The paving that leads to the foot of a porch's steps. */
 export const PATH = { halfWidth: 1.1, long: 5 };
 
+/** The paving of a barbican's court: from the bridge, and across to the gate. */
+export const COURT_PAVING = 0.95;
+
+/** Whether a place in a barbican's court has nothing on it but grass. */
+function isBareCourt({ halfWidth, from, to, gateOut, side }: Barbican, u: number, v: number, spare: number): boolean {
+  const wall = 0.3 + spare;
+  if (Math.abs(u) > halfWidth - wall - 0.3 || v > to - wall - 0.3 || v < from + spare) return false;
+  const paved = COURT_PAVING + spare;
+  return !(Math.abs(u) < paved && v < gateOut + paved || u * side > -paved && Math.abs(v - gateOut) < paved);
+}
+
 /** Whether a place on the ground, or any within `spare` of it, is under some entrance's stone. */
 export function isUnderEntrance(plan: FloorPlan, x: number, y: number, spare: number): boolean {
   return entrancesOf(plan).some((entrance) => {
@@ -134,7 +180,10 @@ export function isUnderEntrance(plan: FloorPlan, x: number, y: number, spare: nu
     const u = Math.abs(along);
     if (entrance.gatehouse) {
       const { passage, body, drums } = entrance.gatehouse;
-      return u < body.halfWidth + spare && v > entrance.back && v < passage.length + spare || Math.hypot(u - drums.aside, v - drums.out) < drums.foot + spare;
+      if (u < body.halfWidth + spare && v > entrance.back && v < passage.length + spare || Math.hypot(u - drums.aside, v - drums.out) < drums.foot + spare) return true;
+      const { bridge, barbican } = entrance;
+      if (bridge && u < bridge.halfWidth + 0.3 + spare && v > bridge.from && v < bridge.to + spare) return true;
+      return barbican !== undefined && u < barbican.halfWidth + 1 + spare && v > barbican.from - spare && v < barbican.to + 1 + spare && !isBareCourt(barbican, along, v, spare);
     }
     const { landing, steps } = entrance.porch!;
     const foot = landing + steps.count * steps.tread;
@@ -164,7 +213,81 @@ export function groundFall(plan: FloorPlan, x: number, y: number): number {
   return most;
 }
 
-/** Where the player starts: this far out from the front gate. */
+// The moat.
+
+/** A moat or a ditch, by how far a place is from the castle's stone: dry on high ground, where no water would stand. */
+export interface Moat {
+  isWet: boolean;
+  /** Whether it goes all the way round. On a rock, whose sides are cliffs, a ditch before its one gate is enough. */
+  isRound: boolean;
+}
+/**
+ * It starts this far from the castle. Each bank is so wide. They are straight slopes, and those of a wet one are wider
+ * than the land's squares are across, or the water's edge would be a saw. A dry one is cut steep, for its rock to show, but
+ * not too steep to climb out of.
+ */
+const BANKS = { near: 0.3, wet: 2.05, dry: 1.6 };
+/** How far from the castle's stone it reaches. */
+export const MOAT_REACHES = 6.4;
+/** How deep its bed is under the castle's ground, and how high its water stands. No deeper than one can wade: 0.9 m. */
+const MOAT_BED = { wet: 1, dry: 2.1 };
+export const MOAT_WATER = -0.55;
+
+export function moatOf(plan: FloorPlan): Moat | null {
+  if (!entrancesOf(plan).some(({ bridge }) => bridge)) return null;
+  const { siteKind } = plan.recipe;
+  const isOnRock = siteKind === 'crag' || siteKind === 'coast' || siteKind === 'gorge';
+  return { isWet: !isOnRock, isRound: !isOnRock || plan.gates.length > 1 };
+}
+
+/** How far below the castle's ground the moat is cut, this far from the castle's stone, at a place in plan. */
+export function moatDepth(plan: FloorPlan, { isWet, isRound }: Moat, away: number, x: number, y: number): number {
+  const { near } = BANKS;
+  const bank = isWet ? BANKS.wet : BANKS.dry;
+  const cut = Math.min(clampShare((away - near) / bank), clampShare((MOAT_REACHES - away) / bank));
+  // Before the front wall it is whole, and it runs out beside the castle.
+  const kept = isRound ? 1 : clampShare((inFrame(entrancesOf(plan)[0], x, y)[1] + 5) / 4);
+  return cut * kept * (isWet ? MOAT_BED.wet : MOAT_BED.dry);
+}
+
+/** Round stone that the moat keeps its distance from, besides the castle's cells: each gatehouse's towers and front, as [place, radius]. */
+export function outerStone(plan: FloorPlan): [Point, number][] {
+  return entrancesOf(plan).flatMap((entrance): [Point, number][] => {
+    if (!entrance.gatehouse) return [];
+    const { drums: { aside, out, foot }, passage: { length } } = entrance.gatehouse;
+    return [[outOfFrame(entrance, -aside, out), foot], [outOfFrame(entrance, aside, out), foot], [outOfFrame(entrance, 0, length - 1), 1]];
+  });
+}
+
+/** Places in plan where the ground is to be level with the castle: the far bank by each bridge, and a barbican's court. */
+export function levelPlaces(plan: FloorPlan): Point[] {
+  return entrancesOf(plan).flatMap((entrance) => {
+    const { bridge, barbican } = entrance;
+    const places: Point[] = bridge ? [outOfFrame(entrance, 0, bridge.to), outOfFrame(entrance, 0, bridge.to + 1.5)] : [];
+    if (!barbican) return places;
+    for (let u = -barbican.halfWidth; u <= barbican.halfWidth; u += 1) for (let v = barbican.from + 1.5; v <= barbican.to; v += 1) places.push(outOfFrame(entrance, u, v));
+    return places;
+  });
+}
+
+/** The way out from the front gate, as far as the plan alone says: places along it in the gate's frame, and which way it then goes. */
+export interface WayOut { places: Point[]; heading: Point; height: number }
+
+export function wayOut(plan: FloorPlan): WayOut {
+  const { gatehouse, porch, bridge, barbican } = entrancesOf(plan)[0];
+  if (barbican) {
+    const { side, halfWidth, gateOut } = barbican;
+    return { places: [[0, 0], [0, gatehouse!.passage.length], [0, gateOut], [side * (halfWidth + 0.9), gateOut]], heading: [side, 0], height: 0 };
+  }
+  if (porch) {
+    const { landing, steps: { count, riser, tread } } = porch;
+    return { places: [[0, 0], [0, landing + count * tread + PATH.long]], heading: [0, 1], height: -count * riser };
+  }
+  // From a little in under the end of the bridge, or past the paving and the gates of a railed forecourt.
+  return { places: [[0, 0], [0, bridge ? bridge.to - 0.05 : 6.6]], heading: [0, 1], height: 0 };
+}
+
+/** Where the player starts, if no road leads up to the gate: this far out from the front gate. */
 const START = { plain: 7, gatehouse: 10, porch: 11.5 };
 export const startOut = (plan: FloorPlan): number => START[entrancesOf(plan)[0].kind];
 

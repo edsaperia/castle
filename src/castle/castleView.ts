@@ -206,7 +206,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan }, { sheet: pixels, pictures }, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach }, { sheet: pixels, pictures }, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(pixels);
@@ -237,7 +237,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const sightlines = new Sightlines(dressed.storeys);
       const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
       const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
-      const stone = dressed.outside.flatMap(meshesOf);
+      const stone = [...dressed.outside, approach].flatMap(meshesOf);
       await pause();
 
       const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
