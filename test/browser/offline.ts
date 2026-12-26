@@ -78,6 +78,8 @@ async function checkCastle() {
   await picture('offline-castle');
   step('offline, a refresh of the castle works');
 
+  // The castle page may keep its buttons in a panel, behind the first button of #options.
+  if (!await page.isVisible('#new-castle')) await page.locator('#options button').first().click();
   await page.click('#new-castle');
   await page.waitForFunction(() => document.querySelector('#this-castle')!.textContent !== 'Seed 12', null, limit);
   await made();
