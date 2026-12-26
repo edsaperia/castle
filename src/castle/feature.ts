@@ -18,7 +18,7 @@ import type { OnWall, Shell } from './dressCastle';
 import type { Furnishings } from './furnish';
 import type { Facet } from './greatVaults';
 import type { CastleGround } from './ground';
-import type { MeshMaker } from './meshData';
+import type { MeshData, MeshMaker } from './meshData';
 import type { Storeys } from './storeys';
 
 /** What the features have made, by name. Each feature that makes something adds it here, in its own file. */
@@ -87,7 +87,13 @@ export interface Stage {
 }
 
 /** What is in sight: the rooms, whether the outside is, and from where. */
-export interface InSight { rooms: ReadonlySet<string>; outside: boolean; eye: { x: number; y: number; z: number } }
+export interface InSight {
+  rooms: ReadonlySet<string>;
+  outside: boolean;
+  eye: { x: number; y: number; z: number };
+  /** Whether any of a thing may be seen, the way the player faces and a little to each side: by the ball round it as it is drawn, and its room, or null in the open. */
+  sees(room: string | null, ball: THREE.Sphere): boolean;
+}
 
 /** How a feature is drawn in one castle. What it adds to a room goes with that room. */
 export interface FeatureView {
@@ -95,7 +101,7 @@ export interface FeatureView {
   outside?: THREE.Object3D;
   /** To be drawn always. It shows and hides its own parts. */
   object?: THREE.Object3D;
-  /** The player sees something else now, or from somewhere else. */
+  /** The player sees something else now, from somewhere else, or looking another way. */
   showFor?(seen: InSight): void;
   /** Before every picture: the time in seconds. */
   move?(seconds: number): void;
@@ -116,6 +122,8 @@ export interface CastleFeature<Name extends string = string> {
   lights?(made: MadeAs<Name>): readonly RoomLamp[];
   /** What else of it the player meets, besides its stone and its props. */
   solids?(made: MadeAs<Name>): THREE.BufferGeometry[];
+  /** Meshes outside that its `view` draws by itself, to be given the sky's light as the stone round them is. Nobody bumps into them. */
+  meshes?(made: MadeAs<Name>): readonly MeshData[];
 
   readonly land?: {
     /** Cells beyond the castle's own whose ground is to be as level as its own. */
