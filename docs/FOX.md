@@ -25,7 +25,7 @@ The fox fills the player's body as it was: an upright cylinder 0.5 m across and 
 - **Standing.** It breathes (3.6 s a breath), sways its tail, and flicks one ear back every 2 to 5.5 seconds.
 - **Crouching.** C on a keyboard, or the round **Crouch** button on a phone (bottom right; left of the prototypes' buttons when they are on), turns it on and off. Crouched, the pace is 0.9 m/s and never the faster one, the eye comes down 0.3 m (eased, `walk.view().lowered`), and the fox bends at the hips and knees, its hips about 0.22 m lower, leaning forward with its head up, its tail held low and its ears back, taking short strides of 0.9 m. `player.crouching` says so, for the guards: a crouched fox should be harder to see and to hear. The body it collides with is the same, so it cannot get under anything lower.
 - **Falling and landing.** Off the ground for more than 0.15 s (not the top of a step) it throws its arms out and its tail up; it lands in a crouch as deep as the fall was hard, and stands again within 0.45 s.
-- **Poses from elsewhere.** `motion.pose(overrides)` takes any joints in place of its own, such as both arms forward to aim while the legs go on walking. `fox.attach('handL' | 'handR' | 'back')` gives a `THREE.Object3D` that moves with the fox, to hang a crossbow, a hook or a carried thing on.
+- **Poses from elsewhere.** `motion.pose(overrides)` takes any joints in place of its own, such as both arms forward to aim while the legs go on walking. `fox.attach('handL' | 'handR' | 'back' | 'head')` gives a `THREE.Object3D` that moves with the fox, to hang a crossbow, a hook or a carried thing on; `head` is on top of the hood between the ears, where the crown is worn (PROTOTYPES.md).
 
 ## The camera
 

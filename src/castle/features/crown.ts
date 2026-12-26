@@ -1,4 +1,5 @@
 // The crown on its stand, in the middle of the top room.
+import { playStage } from '../../play/stage';
 import { lightInRoom } from '../castleLight';
 import { crownStand, standingCrown } from '../crown';
 import { feature } from '../feature';
@@ -23,6 +24,8 @@ export const crown = feature({
     const object = standingCrown(library, dressed.crown);
     lightInRoom(object, light, dressed.roomNumbers.get(topRoom)!, 0.2);
     rooms.get(topRoom)!.add(object);
+    // The prototypes can take the crown off its stand (docs/PROTOTYPES.md).
+    playStage.standCrown(object.getObjectByName('Crown'));
     return {};
   },
 });
