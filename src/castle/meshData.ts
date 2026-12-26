@@ -25,25 +25,64 @@ export interface MeshData {
 
 const DIAGONAL = Math.SQRT1_2;
 
+/** The same numbers in an array twice as long. */
+function longer<T extends Float32Array | Int8Array | Uint32Array>(array: T): T {
+  const next = new (array.constructor as new (length: number) => T)(array.length * 2);
+  next.set(array);
+  return next;
+}
+
+/** One material's faces so far. A castle has a million corners and more, so they go straight into the arrays they end up in. */
 class Sheet {
-  readonly positions: number[] = [];
-  readonly normals: number[] = [];
-  readonly uvs: number[] = [];
-  readonly index: number[] = [];
+  /** How many corners there are, and how many of `index`. */
+  corners = 0;
+  indices = 0;
+  uvs = new Float32Array(128);
+  private positions = new Float32Array(192);
+  private normals = new Int8Array(256);
+  private index = new Uint32Array(192);
+
+  triangle(a: number, b: number, c: number): void {
+    if (this.indices + 3 > this.index.length) this.index = longer(this.index);
+    this.index[this.indices++] = a;
+    this.index[this.indices++] = b;
+    this.index[this.indices++] = c;
+  }
 
   corner([x, y, z]: Place, [nx, ny, nz]: Place, isFlat = Math.abs(nz) > 0.7): number {
-    this.positions.push(x, z, -y);
-    this.normals.push(Math.round(nx * 127), Math.round(nz * 127), Math.round(-ny * 127), 0);
+    const at = this.corners++;
+    if (at * 3 + 3 > this.positions.length) {
+      this.positions = longer(this.positions);
+      this.normals = longer(this.normals);
+      this.uvs = longer(this.uvs);
+    }
+    this.positions[at * 3] = x;
+    this.positions[at * 3 + 1] = z;
+    this.positions[at * 3 + 2] = -y;
+    this.normals[at * 4] = Math.round(nx * 127);
+    this.normals[at * 4 + 1] = Math.round(nz * 127);
+    this.normals[at * 4 + 2] = Math.round(-ny * 127);
     if (isFlat) {
       // Along the diagonals, as the castle's long walls run.
-      this.uvs.push((x + y) * DIAGONAL, (y - x) * DIAGONAL);
+      this.uvs[at * 2] = (x + y) * DIAGONAL;
+      this.uvs[at * 2 + 1] = (y - x) * DIAGONAL;
     } else {
       const level = Math.hypot(nx, ny);
       const [ax, ay] = [-ny / level, nx / level];
       // Up the face: the normal turned a quarter up. On an upright wall this is just the height.
-      this.uvs.push(x * ax + y * ay, z / Math.max(level, 0.2));
+      this.uvs[at * 2] = x * ax + y * ay;
+      this.uvs[at * 2 + 1] = z / Math.max(level, 0.2);
     }
-    return this.positions.length / 3 - 1;
+    return at;
+  }
+
+  finish(material: CastleMaterial): MeshData {
+    const light = new Uint8Array(this.corners * 4);
+    for (let i = 3; i < light.length; i += 4) light[i] = 255;
+    return {
+      material, light, positions: this.positions.slice(0, this.corners * 3), normals: this.normals.slice(0, this.corners * 4),
+      uvs: this.uvs.slice(0, this.corners * 2), index: this.index.slice(0, this.indices),
+    };
   }
 }
 
@@ -76,15 +115,15 @@ export class MeshMaker {
     const sheet = this.sheet(material);
     const n = unit(normal);
     const at = corners.map((corner) => sheet.corner(corner, n));
-    for (let i = 2; i < at.length; i++) sheet.index.push(at[0], at[i - 1], at[i]);
+    for (let i = 2; i < at.length; i++) sheet.triangle(at[0], at[i - 1], at[i]);
   }
 
   /** A flat face with a picture on it: `pictureAt` gives the texture coordinates of each corner. */
   picture(material: CastleMaterial, corners: readonly Place[], pictureAt: (corner: number) => readonly [number, number]): void {
     const sheet = this.sheet(material);
-    const first = sheet.positions.length / 3;
+    const first = sheet.corners;
     this.face(material, corners);
-    if (sheet.positions.length / 3 === first) return;
+    if (sheet.corners === first) return;
     corners.forEach((_, i) => { [sheet.uvs[(first + i) * 2], sheet.uvs[(first + i) * 2 + 1]] = pictureAt(i); });
   }
 
@@ -96,8 +135,8 @@ export class MeshMaker {
     const rim = outline.map((p) => sheet.corner([...p, z], n));
     rim.forEach((a, i) => {
       const b = rim[(i + 1) % rim.length];
-      if (isUnderside) sheet.index.push(middle, b, a);
-      else sheet.index.push(middle, a, b);
+      if (isUnderside) sheet.triangle(middle, b, a);
+      else sheet.triangle(middle, a, b);
     });
   }
 
@@ -123,20 +162,13 @@ export class MeshMaker {
       for (let i = 1; i < at[j].length; i++) {
         const [a, b, c, d] = [at[j - 1][i - 1], at[j - 1][i], at[j][i], at[j][i - 1]];
         const same = (p: Place, q: Place) => Math.hypot(...minus(p, q)) < 1e-9;
-        if (!same(rows[j - 1][i - 1], rows[j - 1][i])) sheet.index.push(a, b, c);
-        if (!same(rows[j][i], rows[j][i - 1])) sheet.index.push(a, c, d);
+        if (!same(rows[j - 1][i - 1], rows[j - 1][i])) sheet.triangle(a, b, c);
+        if (!same(rows[j][i], rows[j][i - 1])) sheet.triangle(a, c, d);
       }
     }
   }
 
   finish(): MeshData[] {
-    return [...this.sheets].filter(([, { index }]) => index.length > 0).map(([material, { positions, normals, uvs, index }]) => ({
-      material,
-      positions: Float32Array.from(positions),
-      normals: Int8Array.from(normals),
-      uvs: Float32Array.from(uvs),
-      light: new Uint8Array((positions.length / 3) * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)),
-      index: Uint32Array.from(index),
-    }));
+    return [...this.sheets].filter(([, { indices }]) => indices > 0).map(([material, sheet]) => sheet.finish(material));
   }
 }
