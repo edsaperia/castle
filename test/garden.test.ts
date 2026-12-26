@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { GardenPiece } from '../src/castle/garden';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel } from '../src/gardenFitting';
@@ -15,7 +16,7 @@ let library: MaterialLibrary;
 beforeAll(() => {
   castles = [
     firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 3, otherDestinationRooms: 4 }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 5),
-    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal' }, 6), firstPlan(DEMO_RECIPE, 3),
+    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal' }, 6), firstPlan(DEMO_RECIPE, 3), firstPlan(DEMO_RECIPE, 2),
   ].map(dressCastle);
   library = createMaterialLibrary(3);
 }, 60_000);
@@ -94,7 +95,7 @@ describe('the pieces', () => {
 
 describe('the castle’s courts and forecourts', () => {
   it('have benches in the usual castle too, where the courts are small', () => {
-    // The first and last are made from the front page's own recipe.
+    // These two are made from the front page's own recipe.
     expect([castles[0], castles[4]].flatMap(({ garden }) => garden.pieces.map(({ model }) => model.kind))).toContain('Stone bench');
   });
 
@@ -140,6 +141,29 @@ describe('the castle’s courts and forecourts', () => {
         }
       }));
     });
+  });
+
+  it('leave room to walk past railings, posts and open gates, and stand inside the railed land and out', () => {
+    const [stood, met] = [{ inside: 0, outside: 0 }, { 'Railing post': 0, 'Iron gate leaf': 0 }];
+    each(castles, ({ garden, railings, doors, storeys }) => {
+      const railed = new Set(railings.forecourts.flatMap(({ cells }) => cells));
+      const irons = [railings, doors].flatMap(({ models, pieces }) => pieces.filter(({ room, at }) => room === OUTDOORS && at[2] < 0.5).map((one) => ({ ...one, kind: models[one.model].kind })));
+      for (const { kind } of irons) if (kind === 'Railing post' || kind === 'Iron gate leaf') met[kind]++;
+      for (const piece of garden.pieces.filter(stands)) {
+        if (railed.size && storeys.at(1, storeys.cellAt(...piece.at)) === undefined) stood[railed.has(storeys.cellAt(...piece.at)!) ? 'inside' : 'outside']++;
+        for (const { kind, at: [x, y], facing, block } of irons) {
+          if (!block) continue;
+          for (const [px, py] of edgeOf(piece, 0)) {
+            const [dx, dy] = [px - x, py - y];
+            const [front, side] = [dx * Math.cos(facing) + dy * Math.sin(facing), dy * Math.cos(facing) - dx * Math.sin(facing)];
+            const gap = Math.hypot(Math.max(0, block.from - front, front - block.to), Math.max(0, Math.abs(side) - block.width / 2));
+            // The player's body is 0.25 across.
+            if (gap < 0.25) throw new Error(`${piece.model.kind} at ${piece.at} is ${gap.toFixed(2)} from ${kind} at ${[x, y]}`);
+          }
+        }
+      }
+    });
+    for (const count of [...Object.values(stood), ...Object.values(met)]) expect(count).toBeGreaterThan(5);
   });
 
   it('let the player get from every door of a court to every other, past the real stone and leaves', () => {

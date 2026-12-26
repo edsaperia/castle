@@ -8,6 +8,7 @@ import { createSkyDome, skyward } from '../render/skyDome';
 import { PLANT_TINTS } from '../render/grassColours';
 import { createGroundMaterial } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
+import { lightByCarried } from './carriedLight';
 import { glassMaterials, lightInRoom } from './castleLight';
 import { OUTDOORS } from './doors';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
@@ -121,6 +122,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const waterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
   const treeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const landMaterials = { ground: groundMaterial, water: waterMaterial, trees: treeMaterial };
+  for (const material of [groundMaterial, blades.material, waterMaterial, treeMaterial]) lightByCarried(material, materials.light.uniforms);
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
@@ -314,7 +316,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     async furnish({ dressed }, store) {
       const into = shown;
       if (!into) return;
-      const furnishings = [dressed, { ...dressed, furnishings: dressed.doors, furnishingLight: dressed.doorLight }].map((pieces) => createFurnishingsView(pieces, store));
+      const furnishings = [dressed, { ...dressed, furnishings: dressed.doors, furnishingLight: dressed.doorLight }, { ...dressed, furnishings: dressed.railings, furnishingLight: dressed.railingLight }].map((pieces) => createFurnishingsView(pieces, store));
       const all = groupOf(furnishings.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       await renderer.compileAsync(all, camera, scene);
@@ -360,6 +362,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
       materials.light.flicker(time);
+      materials.light.carry(view, camera);
       shown.lamps.burn(time);
       shown.cloths.blow(time);
       grassWind.blow(time);

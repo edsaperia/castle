@@ -6,7 +6,8 @@ import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import { OUTDOORS, type Doors } from './doors';
 import { HALF_WALL } from './measures';
-import { isIndoors, type PlanCell, type Side, type Storeys } from './storeys';
+import type { Railings } from './railings';
+import { isIndoors, type PlanCell, type Side, type Storeys, type WayKind } from './storeys';
 
 export interface GardenPiece {
   model: GardenModel;
@@ -26,6 +27,7 @@ export interface GardenOptions {
   chance(name: string): number;
   isPaved(cell: string): boolean;
   doors: Doors;
+  railings: Railings;
 }
 
 /** Between a wall's face, with the piers along it, and the nearest side of a piece: room to walk past. */
@@ -45,6 +47,9 @@ const HEDGE_GAP = 0.86;
 const GARDEN_CELLS = 4;
 /** Off a channel's bank by this much there may be no level ground. */
 const BANK = 2;
+
+/** Ways that are seen through and not walked through. */
+const BARRED: readonly WayKind[] = ['grille', 'greatGrille', 'railing', 'railingOnBase'];
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point, by = 1): Point => [a[0] + b[0] * by, a[1] + b[1] * by];
@@ -69,7 +74,7 @@ export function groundOf({ model, at, facing }: GardenPiece): Covered {
 
 const isSolid = ({ model }: GardenPiece) => model.kind !== 'Garden path';
 
-export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): Garden {
+export function layGardens({ storeys, chance, isPaved, doors, railings }: GardenOptions): Garden {
   const { plan } = storeys;
   const pieces: GardenPiece[] = [];
   /** The routes' straight lines from cell to cell on the ground. */
@@ -77,6 +82,13 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
     (spot.floor === 1 && route[i].floor === 1 ? [{ from: storeys.cells.get(route[i].cell)!.centre, to: storeys.cells.get(spot.cell)!.centre }] : [])));
   /** Door leaves that stand open outside. */
   const leaves = doors.pieces.filter(({ room, at: [, , z] }) => room === OUTDOORS && z < 0.5).map(({ at: [x, y], block }): Covered => ({ from: [x, y], to: [x, y], radius: (block?.width ?? 0.9) / 2 }));
+  /** Railings, their posts and stone, and the gates of forecourts, which stand open. */
+  const rails = railings.pieces.map(({ at: [x, y], facing, block }): Covered => {
+    const half = (block?.width ?? 0) / 2;
+    const along: Point = [-Math.sin(facing), Math.cos(facing)];
+    return { from: plus([x, y], along, -half), to: plus([x, y], along, half), radius: (block?.to ?? 0) };
+  });
+  const isOffRails = (at: Point, reach: number) => rails.every((rail) => fromLine(at, rail) > rail.radius + reach + ROUND_WALLS);
   const pick = <T>(name: string, items: readonly T[]): T => items[Math.floor(chance(name) * items.length)];
 
   const isOnBank = ([x, y]: Point) => {
@@ -98,7 +110,9 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
     const own = new Set(room.cells);
     const cells = room.cells.map((id) => storeys.cells.get(id)!);
     const sides = cells.flatMap(({ id, sides: all }) => all.filter(({ beyond }) => beyond === undefined || !own.has(beyond)).map((side) => ({ ...side, cell: id })));
-    const ways = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'clear' || (stand.kind === 'wall' && stand.opening !== null); }).map(middleOf);
+    const ways = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'clear' || (stand.kind === 'wall' && stand.opening !== null && !BARRED.includes(stand.opening)); }).map(middleOf);
+    /** Where tall gates stand open across it. */
+    const gatesAcross = doors.crossed.filter(({ cell }) => own.has(cell)).map(({ side }) => middleOf(side));
     // Under a bridge there are piers, and no sky.
     const bridged = cells.filter(({ id }) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined));
     const fromWalls = (at: Point) => Math.min(...sides.map((side) => fromLine(at, side))) - HALF_WALL;
@@ -111,7 +125,7 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
       const [left, low] = [0, 1].map((axis) => Math.min(...cells.map(({ centre }) => centre[axis])) - 1.5);
       const [across, up] = [0, 1].map((axis) => Math.ceil((Math.max(...cells.map(({ centre }) => centre[axis])) + 1.5 - [left, low][axis]) / STEP));
       const at = (i: number): Point => [left + (i % across) * STEP, low + Math.floor(i / across) * STEP];
-      const free = Array.from({ length: across * up }, (_, i) => inCourt(at(i)) && fromWalls(at(i)) > BODY_RADIUS + PIER_OUT - HALF_WALL);
+      const free = Array.from({ length: across * up }, (_, i) => inCourt(at(i)) && fromWalls(at(i)) > BODY_RADIUS + PIER_OUT - HALF_WALL && rails.every((rail) => fromLine(at(i), rail) > rail.radius + BODY_RADIUS));
       const open = Uint8Array.from(free, Number);
       /** Which stretch of free ground each way leads to; a number below 0 for a way that leads nowhere. */
       const parts = () => {
@@ -162,8 +176,8 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
       if (!model) return false;
       const reach = reachOf(model);
       const piece = { model, at, facing };
-      if (fromWalls(at) < reach + ROUND_WALLS || !inCourt(at) || !isUnderSky(at, reach) || isOnBank(at) || !isOffRoutes(at, reach)
-        || ways.some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + ROUND_WAYS)
+      if (fromWalls(at) < reach + ROUND_WALLS || !isOffRails(at, reach) || !inCourt(at) || !isUnderSky(at, reach) || isOnBank(at) || !isOffRoutes(at, reach)
+        || [...ways, ...gatesAcross].some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + ROUND_WAYS)
         || leaves.some((leaf) => fromLine(at, leaf) < leaf.radius + reach + 0.4) || overlaps(at, reach, court, apart) || !takeGround(piece)) return false;
       court.push(piece);
       return true;
@@ -312,16 +326,17 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
       const id = storeys.cellAt(...spot);
       if (id !== undefined && storeys.isInside(id)) return false;
     }
-    return !isOnBank(at) && isOffRoutes(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
+    return !isOnBank(at) && isOffRoutes(at, reach) && isOffRails(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
   };
 
-  function layForecourt({ edge: [p, q], inward }: Gate, name: string) {
+  function layForecourt({ edge: [p, q], inward }: Gate, name: string, isRailed: boolean) {
     const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const across: Point = [-inward[1], inward[0]];
     const place = (out: number, aside: number): Point => plus(plus(gate, inward, -out), across, aside);
     // Pairs that match, to either side of the paving. They face each other across it.
     const kind = pick(`avenue ${name}`, ['Statue', 'Pillar', 'Planter', 'Urn', 'Statue'] as const);
-    [2.1, 3.9, 5.7].forEach((out, k) => {
+    // Where it is railed in, two pairs stand inside and one before its gates.
+    (isRailed ? [1.9, 3.5, 6.2] : [2.1, 3.9, 5.7]).forEach((out, k) => {
       const model = kind === 'Statue' ? statueOf(`avenue ${name}`, k, 0.6) : smallPiece(k === 2 && kind === 'Pillar' ? 'Urn' : kind, `avenue ${name}`);
       if (!model) return;
       const pair = [-1, 1].map((side): GardenPiece => ({
@@ -338,14 +353,14 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
         const roll = chance(`old pillar ${name} ${side} ${k}`);
         const model = fitRound('Pillar', { width: 0.46, height: 2.1 })!;
         const own = { ...model, design: roll < 0.2 ? 'Whole' : roll < 0.65 ? 'Broken' : 'Stump', version: Math.floor(roll * 30) % 3 };
-        const at = place(1.55, side * (3.4 + k * 1.5));
+        const at = place(1.55, side * (isRailed ? [2.9, 5.3, 6.8, 8.3][k] : 3.4 + k * 1.5));
         if (roll < 0.92 && isForecourt(at, reachOf(own) + 0.25)) pieces.push({ model: own, at, facing: Math.atan2(-inward[1], -inward[0]) });
       }
     }
   }
 
   for (const room of plan.rooms) if (room.kind === 'courtyard' && room.floor === 1 && !isIndoors(room)) layCourt(room);
-  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(gate, String(i)); });
+  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(gate, String(i), railings.forecourts.some((one) => one.gate === i)); });
   return { pieces, covered: pieces.map(groundOf) };
 }
 
