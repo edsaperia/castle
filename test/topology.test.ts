@@ -48,13 +48,14 @@ describe('a topology', () => {
   it('is one simple graph: unique ids, no doubled connection, none from a place to itself', () => {
     everyCastle((topology) => {
       const ids = topology.places.map((place) => place.id);
-      const known = new Set(ids);
-      expect(known.size).toBe(ids.length);
+      expect(new Set(ids).size).toBe(ids.length);
       const names = edgeNames(edgesOf(topology));
       expect(new Set(names).size).toBe(names.length);
-      // Asserted once for each castle: an `expect` for each of its connections took most of this test's time limit.
-      const wrong = topology.connections.filter(({ from, to }) => from === to || !known.has(from) || !known.has(to));
-      expect(wrong).toEqual([]);
+      for (const { from, to } of topology.connections) {
+        expect(from).not.toBe(to);
+        expect(ids).toContain(from);
+        expect(ids).toContain(to);
+      }
     });
   });
 
