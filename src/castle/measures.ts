@@ -1,4 +1,5 @@
 // Sizes the dressing shares, in grid units (2 m). Heights are over the floor they stand on.
+import { RAILINGS } from '../doorFitting';
 import { FLOOR_HEIGHT, WALL_THICKNESS } from '../architecture/measures';
 import type { WayKind } from './storeys';
 
@@ -35,6 +36,10 @@ const pointed = (width: number) => (width * Math.sqrt(3)) / 2;
 export function wayThrough(kind: WayKind, length: number): Hole {
   if (kind === 'gate' || kind === 'greatGrille') return { width: 1.24, springing: 0.82, top: 1.72, sill: 0 };
   if (kind === 'arcade') return { width: length - 2 * PIER - 0.02, springing: 0.95, top: length < 1.5 ? 1.5 : 1.66, sill: 0 };
+  if (kind === 'railing' || kind === 'railingOnBase') {
+    // A little narrower than an arcade: from a court one would see behind the wide foot of the corridor's shafts.
+    return { ...wayThrough('arcade', length), width: length - 2 * PIER - 0.12, sill: kind === 'railing' ? 0 : RAILINGS.base };
+  }
   if (kind === 'narrowArcade') return { width: length - 0.68, springing: 0.95, top: 1.6, sill: 0 };
   const width = length < 1.5 ? 0.56 : 0.86;
   return { width, springing: 0.82, top: 0.82 + pointed(width), sill: 0 };

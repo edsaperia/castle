@@ -11,6 +11,7 @@ import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { placeCloths, type CastleCloths } from './cloths';
+import { chanceOf } from './chance';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
@@ -19,6 +20,7 @@ import { groundFall, startOut } from './entrances';
 import { layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import type { MeshData } from './meshData';
+import { forecourtCells } from './railings';
 import { Storeys, type Grille } from './storeys';
 
 /** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
@@ -61,8 +63,8 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 }
 
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces].flatMap(furnishingSolid)];
+export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid)];
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
   if (!block) return [];
@@ -101,7 +103,8 @@ export function buildStone(recipe: RecipeRequest, seed: number, { plan }: Planne
 
 /** The land it stands on. It needs only the plan, which is quick to make again, so it can be made while the stone is. */
 export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }: Planned = planFor(recipe, seed)): { ground: CastleGround; level: PackedLevel } {
-  const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, new Storeys(plan));
+  const storeys = new Storeys(plan);
+  const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, forecourtCells(storeys, chanceOf(plan.seed)));
   const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
   return { ground, level: packMeshLevel(outdoors) };
 }

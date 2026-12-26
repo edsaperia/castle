@@ -59,10 +59,12 @@ const GATE_FACES = -(3 / 4) * Math.PI;
 /** How far a plan is turned on a terrain, for its front gate to face the easiest way. */
 export const turnFor = (terrain: Terrain): number => easiestWay(terrain) - GATE_FACES;
 
-export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys): CastleGround {
+/** `alsoLevel` is more cells, on the land, to be level like those of the castle. */
+export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, alsoLevel: readonly string[] = []): CastleGround {
   const { field, site } = terrain;
   const turn = turnFor(terrain);
-  const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id)).map(({ centre }) => centre);
+  const isLevel = new Set(alsoLevel);
+  const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id) || isLevel.has(id)).map(({ centre }) => centre);
   for (const { inward, edge: [p, q] } of plan.gates) {
     for (let out = 1; out <= Math.max(FORECOURT, startOut(plan) + 1); out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
   }

@@ -111,9 +111,13 @@ describe('open doors', () => {
         if (isShut(castle, piece)) continue;
         const { way, leaves, hand } = doorOf(castle, piece);
         const { width } = castle.doors.models[piece.model];
-        // The gates' own stand outside.
+        // The gates' own stand outside, and those across a court in the court.
         const own = castle.plan.rooms.find(({ id }) => id === piece.room);
-        for (const [x, y] of spotsOn(castle, piece)) expect(castle.storeys.at(piece.at[2] / 2 + 1, castle.storeys.cellAt(x, y))).toBe(own);
+        for (const [x, y] of spotsOn(castle, piece)) {
+          const there = castle.storeys.at(piece.at[2] / 2 + 1, castle.storeys.cellAt(x, y));
+          if (own || there === undefined) expect(there).toBe(own);
+          else expect(there).toMatchObject({ kind: 'courtyard' });
+        }
         // Along the whole leaf at several heights, as far as it reaches there, at its back, middle and front.
         for (const share of [0.03, 0.2, 0.4, 0.47, 0.6, 0.8, 0.95]) {
           const up = share * way.top;
