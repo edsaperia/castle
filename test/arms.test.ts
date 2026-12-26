@@ -6,7 +6,8 @@ import { HOUSES, housesOf, type PictureBox } from '../src/materials/flags';
 import { cross } from '../src/materials/heraldry';
 import { createMaterialLibrary } from '../src/materials/library';
 import type { Colour, Surface } from '../src/materials/surface';
-import { FINE_WORK, suitOfArmour, wallArms, weaponRack } from '../src/props/arms';
+import { suitOfArmour, wallArms, weaponRack } from '../src/props/arms';
+import { FINE_WORK } from '../src/props/sheetWork';
 import { propBounds } from '../src/props/parts';
 
 const library = createMaterialLibrary(5);

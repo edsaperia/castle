@@ -1,0 +1,209 @@
+import type { Swatch } from './arms';
+import { brushwork } from './brushwork';
+import type { PictureBox } from './flags';
+import { fleurDeLis, quatrefoil } from './heraldry';
+import { deriveSeed, hash01, noiseField, smoothstep } from './noise';
+import { metres } from '../scale';
+import { createSurface, mix, setPixel, type Colour, type Surface } from './surface';
+
+/** What furniture is made of and what is on it: each a patch of one sheet, so many units wide and high. */
+const PATCHES = {
+  globe: [4, 2], oak: [2, 2], walnut: [2, 2], stone: [2, 2], carved: [2, 2],
+  'red velvet': [2, 2], 'blue velvet': [2, 2], 'green velvet': [2, 2],
+  'red quilt': [2, 2], 'blue quilt': [2, 2], 'green quilt': [2, 2],
+  chessboard: [2, 2], mirror: [2, 2], water: [2, 2], copper: [2, 2], screen: [2, 2],
+  books: [2, 1], linen: [1, 1], iron: [1, 1], gilding: [1, 1], pewter: [1, 1], leather: [1, 1], page: [1, 1], felt: [1, 1], china: [1, 1],
+  ivory: [1, 1], ebony: [1, 1], wax: [1, 1], hearts: [1, 1], spades: [1, 1], 'card back': [1, 1], glass: [1, 1],
+} as const satisfies Record<string, readonly [number, number]>;
+export type FurnitureStuff = keyof typeof PATCHES;
+export const FURNITURE_STUFFS = Object.keys(PATCHES) as FurnitureStuff[];
+
+const UNIT = 64;
+const ACROSS = 16;
+/** A picture is used up to this many pixels from its edge, so that nothing beside it on the sheet shows. */
+const MARGIN = 3;
+
+/** Where each patch is, in units: laid in rows, the tall ones first, in the order above. */
+const PLACES = (() => {
+  const places = new Map<FurnitureStuff, readonly [number, number]>();
+  let [x, y, high] = [0, 0, 0];
+  for (const name of FURNITURE_STUFFS) {
+    const [width, height] = PATCHES[name];
+    if (x + width > ACROSS || (high && height < high)) [x, y, high] = [0, y + high, 0];
+    places.set(name, [x, y]);
+    [x, high] = [x + width, Math.max(high, height)];
+  }
+  return { places, up: y + high };
+})();
+const [WIDTH, HEIGHT] = [ACROSS * UNIT, PLACES.up * UNIT];
+
+export function furnitureBox(stuff: FurnitureStuff): PictureBox {
+  const [[x, y], [width, height]] = [PLACES.places.get(stuff)!, PATCHES[stuff]];
+  return [(x * UNIT + MARGIN) / WIDTH, (y * UNIT + MARGIN) / HEIGHT, (width * UNIT - 2 * MARGIN) / WIDTH, (height * UNIT - 2 * MARGIN) / HEIGHT];
+}
+
+/** One colour of a picture, and how light it is there. No brush stroke carries one colour object into another. */
+type Painted = readonly [Colour, number];
+/** `x` and `y` go from 0 to 1 across and up a patch, and `wear` is slow noise from 0 to 1. */
+type Painter = (x: number, y: number, wear: number) => Painted;
+
+const GOLD: Colour = [196, 154, 72];
+const INK: Colour = [66, 52, 44];
+const PAPER: Colour = [226, 212, 176];
+const RED: Colour = [150, 30, 34];
+const plain = (colour: Colour, rough = 0.3): Painter => (_x, _y, wear) => [colour, 1 - rough / 2 + rough * wear];
+const cell = (x: number, count: number) => ((x * count) % 1) * 2 - 1;
+
+/** Velvet hangings: soft upright folds, with gold flowers in rows. */
+const velvet = (colour: Colour): Painter => {
+  const figure = mix(colour, GOLD, 0.62);
+  return (x, y, wear) => {
+    const row = Math.floor(y * 6);
+    const isFigure = fleurDeLis(cell(x + (row % 2) / 12, 6) / 0.62, cell(y, 6) / 0.62);
+    return [isFigure ? figure : colour, 0.86 + 0.26 * wear];
+  };
+};
+
+/** A quilted cover: lozenges, light in the middle and dark at the stitching, with a border. */
+const quilt = (colour: Colour): Painter => {
+  const [border, figure] = [mix(colour, [230, 214, 180], 0.55), mix(colour, GOLD, 0.7)];
+  return (x, y, wear) => {
+    if (Math.min(x, 1 - x, y, 1 - y) < 0.07) return [border, 0.86 + 0.2 * wear];
+    const [a, b] = [cell(x + y + 1, 4), cell(x - y + 1, 4)];
+    const light = 0.72 + 0.36 * (1 - Math.max(Math.abs(a), Math.abs(b)) ** 3);
+    return [Math.hypot(a, b) < 0.3 ? figure : colour, light * (0.92 + 0.16 * wear)];
+  };
+};
+
+const SEA: Colour = [92, 128, 132];
+const LAND: Colour = [186, 156, 98];
+const LINE: Colour = [120, 104, 80];
+/** Shores nobody knows: lands where slow waves add up, the same at both ends so that they meet round the globe. */
+const globe: Painter = (x, y, wear) => {
+  const turn = x * Math.PI * 2;
+  const height = Math.sin(turn * 2 + 3.2 * Math.sin(y * 5.1)) * 0.5 + Math.sin(turn * 3 - y * 9) * 0.32 + Math.sin(turn + y * 15) * 0.3 + (wear - 0.5) * 0.9 * Math.sin(x * Math.PI);
+  if (Math.abs(cell(x, 12)) > 0.965 || Math.abs(cell(y, 6)) > 0.965) return [LINE, 1];
+  return height > 0.22 ? [LAND, 0.86 + 0.24 * wear] : [SEA, 0.84 + 0.24 * wear];
+};
+
+const LIGHT_SQUARE: Colour = [214, 192, 146];
+const DARK_SQUARE: Colour = [74, 48, 36];
+const chessboard: Painter = (x, y, wear) => {
+  if (Math.min(x, 1 - x, y, 1 - y) < 0.06) return [DARK_SQUARE, 1.15];
+  const [column, row] = [x, y].map((at) => Math.floor(((at - 0.06) / 0.88) * 8));
+  return [(column + row) % 2 ? LIGHT_SQUARE : DARK_SQUARE, 0.88 + 0.2 * wear];
+};
+
+const SPINES: readonly Colour[] = [[112, 40, 36], [52, 66, 92], [70, 84, 56], [120, 84, 50], [62, 44, 40]];
+const books: Painter = (x, y, wear) => {
+  const place = x * 13;
+  const k = Math.floor(place);
+  const tall = 0.8 + 0.2 * hash01(k, 11);
+  if (y > tall || Math.abs((place % 1) - 0.5) > 0.46) return [INK, 0.4];
+  if (Math.abs(y / tall - 0.78) < 0.035 || Math.abs(y / tall - 0.2) < 0.035) return [GOLD, 1];
+  return [SPINES[Math.floor(hash01(k, 5) * SPINES.length)], (1.15 - Math.abs((place % 1) - 0.5) * 0.9) * (0.9 + 0.2 * wear)];
+};
+
+const MARGINS: Painter = (x, y) => {
+  const row = y * 11;
+  const isLine = x > 0.14 && x < 0.86 - 0.3 * hash01(Math.floor(row), 3) * (Math.floor(row) % 4 === 0 ? 1 : 0.2) && y > 0.1 && y < 0.9 && row % 1 > 0.36 && row % 1 < 0.6;
+  return isLine && hash01(Math.floor(x * 40), Math.floor(row)) > 0.16 ? [INK, 1.2] : [PAPER, 1];
+};
+
+/** A mirror shows a pale room it cannot really see: light from one side, and a band of sheen across it. */
+const mirror: Painter = (x, y, wear) => [[150, 164, 170], 0.66 + 0.34 * y + 0.34 * Math.exp(-(((x - y * 0.5 - 0.22) / 0.12) ** 2)) + 0.12 * wear];
+
+const CARVED: Colour = [112, 74, 46];
+/** A carved panel: two pointed arches under a rose, cut into a frame. */
+const carved: Painter = (x, y, wear) => {
+  const [a, b] = [Math.abs(cell(x, 2)), y];
+  const isFrame = Math.min(x, 1 - x, y, 1 - y) < 0.07;
+  const inArch = b > 0.1 && a < 0.78 && (b < 0.45 || (a + 0.78) ** 2 + ((b - 0.45) * 2) ** 2 < 1.56 ** 2 * 0.98);
+  const edge = inArch && (a > 0.66 || (b > 0.45 && (a + 0.78) ** 2 + ((b - 0.45) * 2) ** 2 > 1.44 ** 2));
+  const rose = quatrefoil((x - 0.5) / 0.15, (y - 0.82) / 0.15);
+  return [CARVED, (isFrame || rose ? 1.25 : edge ? 1.45 : inArch ? 0.62 : 0.95) * (0.9 + 0.2 * wear)];
+};
+
+const COPPER: Colour = [186, 104, 62];
+const copper: Painter = (x, _y, wear) => [COPPER, 0.66 + 0.5 * Math.exp(-(((x - 0.3) / 0.16) ** 2)) + 0.18 * Math.exp(-(((x - 0.82) / 0.1) ** 2)) + 0.18 * wear];
+const pewter: Painter = (x, _y, wear) => [[158, 162, 162], 0.7 + 0.45 * Math.exp(-(((x - 0.3) / 0.16) ** 2)) + 0.16 * wear];
+
+/** Water in a tub: green and clear, with a few rings of light. */
+const water: Painter = (x, y, wear) => {
+  const out = Math.hypot(x - 0.42, y - 0.56);
+  return [[104, 146, 142], 0.84 + 0.2 * smoothstep(0.55, 0.95, Math.sin(out * 42)) * (1 - out) + 0.24 * wear];
+};
+
+const CREAM: Colour = [222, 208, 174];
+const LEAF: Colour = [74, 98, 66];
+const BLOOM: Colour = [168, 64, 54];
+/** A folding screen's cloth: a branch climbing a pale ground, in flower. */
+const screen: Painter = (x, y, wear) => {
+  const stem = 0.5 + 0.2 * Math.sin(y * 7.5) + 0.05 * Math.sin(y * 19);
+  if (Math.min(x, 1 - x, y, 1 - y) < 0.05) return [GOLD, 0.9 + 0.2 * wear];
+  const row = Math.floor(y * 7);
+  const side = row % 2 ? 1 : -1;
+  const [fx, fy] = [0.5 + 0.2 * Math.sin(((row + 0.5) / 7) * 7.5) + side * 0.17, (row + 0.5) / 7];
+  if (quatrefoil((x - fx) / 0.085, (y - fy) / 0.085)) return [BLOOM, 0.95 + 0.2 * wear];
+  if (Math.abs(x - stem) < 0.014 || (Math.abs(y - fy - (x - fx) * side * 0.3) < 0.01 && (x - stem) * side > 0 && (fx - x) * side > 0)) return [LEAF, 0.8];
+  if (Math.hypot((x - fx + side * 0.24) / 0.09, (y - fy + 0.03) / 0.035) < 1) return [LEAF, 1.1];
+  return [CREAM, 0.9 + 0.16 * wear];
+};
+
+const CHINA: Colour = [226, 226, 218];
+const COBALT: Colour = [56, 84, 140];
+const china: Painter = (x, y) => (Math.abs(y - 0.9) < 0.03 || Math.abs(y - 0.12) < 0.03 || (y > 0.35 && y < 0.7 && quatrefoil(cell(x, 3) / 0.7, (y - 0.525) / 0.17)) ? [COBALT, 1] : [CHINA, 1.02 - 0.24 * Math.abs(x - 0.4)]);
+
+const heart = (x: number, y: number) => Math.hypot(Math.abs(x) - 0.4, y - 0.3) < 0.46 || (y < 0.36 && y > -0.95 && Math.abs(x) < 0.82 * ((y + 0.95) / 1.31));
+const spade = (x: number, y: number) => heart(x, -y + 0.1) || (y < -0.2 && y > -0.95 && Math.abs(x) < 0.12 - y * 0.1);
+/** A playing card's face with five of its suit on it. */
+const card = (suit: (x: number, y: number) => boolean, colour: Colour): Painter => (x, y) => {
+  const isOn = [[0.28, 0.76], [0.72, 0.76], [0.5, 0.5], [0.28, 0.24], [0.72, 0.24]].some(([sx, sy]) => suit((x - sx) / 0.15, (y - sy) / 0.11));
+  return [isOn ? colour : PAPER, isOn ? 1 : 1.08];
+};
+const cardBack: Painter = (x, y) => (Math.min(x, 1 - x, y, 1 - y) < 0.1 ? [PAPER, 1] : Math.abs(cell(x + y, 5)) > 0.7 || Math.abs(cell(x - y + 1, 5)) > 0.7 ? [PAPER, 0.95] : [RED, 1]);
+
+const PAINTERS: Partial<Record<FurnitureStuff, Painter>> = {
+  globe, chessboard, books, mirror, carved, copper, pewter, water, screen, china,
+  'red velvet': velvet([128, 26, 34]), 'blue velvet': velvet([36, 56, 108]), 'green velvet': velvet([36, 78, 56]),
+  'red quilt': quilt([140, 40, 42]), 'blue quilt': quilt([54, 78, 126]), 'green quilt': quilt([62, 100, 72]),
+  linen: plain([222, 214, 194], 0.22), leather: plain([98, 60, 38], 0.5), felt: plain([44, 92, 64], 0.24), page: MARGINS,
+  ivory: plain([228, 214, 180], 0.2), ebony: plain([48, 36, 34], 0.4), wax: plain([238, 226, 194], 0.1), glass: plain([70, 96, 74], 0.5),
+  hearts: card(heart, RED), spades: card(spade, INK), 'card back': cardBack,
+};
+
+/** The one sheet that every piece of furniture shows, the same in every castle. */
+export function furnitureSheet(seed: number, from: Record<'oak' | 'stone' | 'iron' | 'gilding', Swatch>): Surface {
+  const surface = createSurface(WIDTH, HEIGHT, metres(1), { tiles: false, roughness: 0.7 });
+  const wear = noiseField(WIDTH, HEIGHT, deriveSeed(seed, 'furniture wear'), { cells: [40, Math.round((40 * HEIGHT) / WIDTH)], octaves: 3 });
+  const regions = new Int32Array(WIDTH * HEIGHT).fill(-1);
+  const colours: Colour[] = [];
+  const eachPixel = (stuff: FurnitureStuff, paint: (i: number, column: number, row: number, width: number, height: number) => void) => {
+    const [[left, bottom], [width, height]] = [PLACES.places.get(stuff)!, PATCHES[stuff]].map(([a, b]) => [a * UNIT, b * UNIT]);
+    for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) paint((bottom + row) * WIDTH + left + column, column, row, width, height);
+  };
+  FURNITURE_STUFFS.forEach((stuff, patch) => {
+    const painter = PAINTERS[stuff];
+    if (!painter) return;
+    // The colours start afresh for each patch, so that no stroke crosses from one patch to the next.
+    colours.length = 0;
+    eachPixel(stuff, (i, column, row, width, height) => {
+      const [colour, light] = painter((column + 0.5) / width, (row + 0.5) / height, wear[i]);
+      let region = colours.indexOf(colour);
+      if (region < 0) region = colours.push(colour) - 1;
+      regions[i] = patch * 1000 + region;
+      setPixel(surface.colour, i, colour, light);
+    });
+  });
+  brushwork(surface, deriveSeed(seed, 'furniture brushwork'), { stroke: 5, strength: 0.42, broken: 0.6 }, regions);
+  // What the castle has already: its timber, light and stained dark, its stone, and its metals.
+  for (const stuff of ['oak', 'walnut', 'stone', 'iron', 'gilding'] as const) {
+    const { width: wide, pixels } = from[stuff === 'walnut' ? 'oak' : stuff];
+    eachPixel(stuff, (i, column, row) => {
+      const p = (row * 2 * wide + column * 2 + (stuff === 'walnut' ? wide / 2 : 0)) * 4;
+      const colour: Colour = [pixels[p], pixels[p + 1], pixels[p + 2]];
+      setPixel(surface.colour, i, stuff === 'walnut' ? [colour[0] * 0.66, colour[1] * 0.55, colour[2] * 0.52] : colour);
+    });
+  }
+  return surface;
+}
