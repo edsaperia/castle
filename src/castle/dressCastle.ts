@@ -75,6 +75,17 @@ const PAVED_BEFORE_GATE = 4;
 
 const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 
+/** Whether a cell in the open has paving on the ground: round the rim of a court, and on the way to each gate. The rest is grass. */
+export function isPaved(storeys: Storeys, id: string): boolean {
+  const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
+  if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
+  return storeys.plan.gates.some(({ edge: [p, q], inward }) => {
+    const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
+    const out = -(dx * inward[0] + dy * inward[1]);
+    return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
+  });
+}
+
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
 }
@@ -492,9 +503,7 @@ class Dresser {
     const base = (floor - 1) * FLOOR;
     if (floor === room.floor) {
       if (room.kind === 'courtyard') {
-        // Grass in the middle of a wide court, and paving round it.
-        const isRim = sides.some(({ beyond }) => this.storeys.at(floor, beyond) !== room);
-        if (isRim) maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
+        if (isPaved(this.storeys, cell.id)) maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
         return;
       }
       maker.level(this.floorOf(room), centre, cell.outline, base + (room.openToSky ? 0.01 : 0));
@@ -586,12 +595,7 @@ class Dresser {
 
   /** Paving on the way to each gate. */
   private pave({ cell, centre }: PlanCell) {
-    const isPaved = this.plan.gates.some(({ edge: [p, q], inward }) => {
-      const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
-      const out = -(dx * inward[0] + dy * inward[1]);
-      return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
-    });
-    if (isPaved) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
+    if (isPaved(this.storeys, cell.id)) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
   }
 
   // Stairs.

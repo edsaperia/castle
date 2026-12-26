@@ -45,9 +45,9 @@ function pictureOf(texture: THREE.Texture, halvings: number): Picture {
 
 /**
  * The colour a material's own shader gives a surface, before any light falls on it, at a place in the shape's texture
- * coordinates. `pixel` is how much of one repeat a pixel covers.
+ * coordinates. `pixel` is how much of one repeat a pixel covers. `more` are other values the shader has there.
  */
-export function drawnColour(material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial, pixel: number): (u: number, v: number) => number[] {
+export function drawnColour(material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial, pixel: number, more: Record<string, Value> = {}): (u: number, v: number) => number[] {
   const library = material instanceof THREE.MeshLambertMaterial ? THREE.ShaderLib.lambert : THREE.ShaderLib.standard;
   const shader = { uniforms: { ...library.uniforms }, vertexShader: library.vertexShader, fragmentShader: library.fragmentShader };
   material.onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
@@ -56,7 +56,7 @@ export function drawnColour(material: THREE.MeshLambertMaterial | THREE.MeshStan
     if (start < 0 || end < start) throw new Error(`No ${from} before ${to} in the shader`);
     return shader.fragmentShader.slice(start + `#include <${from}>`.length, end);
   };
-  const added = between('map_pars_fragment', 'alphamap_pars_fragment').replace(/uniform [^;]*;/g, '');
+  const added = between('map_pars_fragment', 'alphamap_pars_fragment').replace(/(uniform|varying) [^;]*;/g, '');
   // Names the shader keeps for itself, outside any function.
   const names = /^\s*(float|vec2) ([\w, ]+);/gm;
   const kept = [...added.matchAll(names)].flatMap(([, type, list]) => list.split(',').map((name) => [name.trim(), type === 'float' ? 0 : [0, 0]] as const));
@@ -76,6 +76,6 @@ export function drawnColour(material: THREE.MeshLambertMaterial | THREE.MeshStan
   }
   // Three.js fills this in only when it draws.
   values.set('map', pictureOf(map, halvings));
-  const run = runGlsl(functions, statements, 'diffuseColor');
-  return (u, v) => run([...values, ['diffuseColor', [1, 1, 1, 1]], ['vMapUv', [u * map.repeat.x, v * map.repeat.y]]]) as number[];
+  const run = runGlsl(functions, statements, 'diffuseColor', pixel);
+  return (u, v) => run([...values, ...Object.entries(more), ['diffuseColor', [1, 1, 1, 1]], ['vMapUv', [u * map.repeat.x, v * map.repeat.y]]]) as number[];
 }

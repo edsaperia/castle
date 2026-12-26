@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { brushwork, type BrushworkLook } from './brushwork';
+import { meadowGrass } from './grass';
 import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
@@ -20,6 +21,7 @@ export const TILING_MATERIALS = {
   'Wrought iron': wroughtIron,
   Gilding: gilding,
   Tapestry: tapestry,
+  'Meadow grass': meadowGrass,
 } satisfies Record<string, (seed: number) => Surface>;
 
 export type MaterialName = keyof typeof TILING_MATERIALS;
@@ -38,12 +40,13 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   'Wrought iron': { stroke: 11, strength: 0.6, broken: 0.8 },
   Gilding: { stroke: 11, strength: 0.6, broken: 0.8 },
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
+  'Meadow grass': { stroke: 9, strength: 0.35, broken: 0.6 },
 };
 
 /** How the surfaces that are seen over large areas are kept from looking repeated (`variedMaterial.ts`). The rest are small, or figured cloth. */
 const VARIED: Partial<Record<MaterialName, 'tones' | 'patches'>> = {
   'Ashlar wall': 'tones', 'Carved stone': 'tones', 'Rubble wall': 'tones', 'Flagstone floor': 'tones',
-  'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Rough timber': 'patches',
+  'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Meadow grass': 'tones', 'Rough timber': 'patches',
 };
 
 export function tilingSurface(name: MaterialName, seed: number): Surface {

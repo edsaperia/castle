@@ -1,5 +1,5 @@
 // Reads a little GLSL and works it out, so that a test can check what a shader does and not a copy of its sums. It knows
-// functions, numbers, vectors and pictures. Anything else, such as a branch, is refused with an error.
+// functions, numbers, vectors, pictures and a plain `if (a > b)`. Anything else, such as a loop, is refused with an error.
 
 export type Value = number | number[];
 /** A picture is a function from a place on it to a colour. */
@@ -24,8 +24,7 @@ const BUILT_IN = new Map<string, (...args: Value[]) => Value>(Object.entries({
   smoothstep: each((from, to, x) => { const t = Math.min(Math.max((x - from) / (to - from), 0), 1); return t * t * (3 - 2 * t); }),
   dot: (a, b) => dot(a as number[], b as number[]),
   normalize: (a) => (a as number[]).map((x) => x / Math.hypot(...(a as number[]))),
-  // The pictures are read at one size of pixel, given from outside, so slopes make no difference.
-  dFdx: (a) => a, dFdy: (a) => a,
+  length: (a) => Math.hypot(...(a as number[])),
   ...Object.fromEntries([2, 3, 4].map((size) => [`vec${size}`, (...args: Value[]) => {
     const parts = args.flat();
     return parts.length === 1 ? Array(size).fill(parts[0]) as number[] : parts.slice(0, size);
@@ -36,7 +35,8 @@ class Reader {
   private readonly tokens: string[];
   private at = 0;
 
-  constructor(source: string, private readonly own: Map<string, Own>) {
+  /** `pixel` is how far one pixel goes across a picture, or up it: the only slopes there are. */
+  constructor(source: string, private readonly own: Map<string, Own>, private readonly pixel = 0) {
     this.tokens = source.replace(/\/\/.*$/gm, '').match(/[A-Za-z_]\w*|\d+\.?\d*|\.\d+|[-+*/]=|\S/g) ?? [];
   }
   private get next() { return this.tokens[this.at]; }
@@ -67,6 +67,8 @@ class Reader {
       return (scope) => (scope.get(picture) as Picture)(place(scope) as number[]);
     }
     const args = this.rest();
+    if (name === 'dFdx') return () => [this.pixel, 0];
+    if (name === 'dFdy') return () => [0, this.pixel];
     const [own, builtIn] = [this.own.get(name), BUILT_IN.get(name)];
     if (own) return (scope) => own.body(new Map([...scope, ...own.parameters.map((parameter, i) => [parameter, args[i](scope)] as const)]));
     if (!builtIn) throw new Error(`Shader: unknown function ${name}`);
@@ -113,6 +115,20 @@ class Reader {
     const steps: ((scope: Scope) => Value | undefined)[] = [];
     while (!this.isDone && this.next !== '}') {
       if (this.next === 'return') { this.take(); steps.push(this.sum()); this.take(';'); continue; }
+      if (this.next === 'if') {
+        this.take();
+        this.take('(');
+        const left = this.sum();
+        this.take('>');
+        const right = this.sum();
+        this.take(')');
+        this.take('{');
+        const inside = this.statements();
+        this.take('}');
+        // Names made inside stay known after it. No shader here uses one name for two things.
+        steps.push((scope) => { if ((left(scope) as number) > (right(scope) as number)) inside(scope); return undefined; });
+        continue;
+      }
       const isNew = this.isType;
       if (isNew) this.type();
       const name = this.take();
@@ -155,10 +171,10 @@ class Reader {
 }
 
 /** Works out `statements`, which may call what `functions` defines, and gives what `result` is then. */
-export function runGlsl(functions: string, statements: string, result: string): (values: Iterable<readonly [string, Value | Picture]>) => Value {
+export function runGlsl(functions: string, statements: string, result: string, pixel = 0): (values: Iterable<readonly [string, Value | Picture]>) => Value {
   const own = new Map<string, Own>();
-  new Reader(functions, own).functions();
-  const work = new Reader(statements, own).statements();
+  new Reader(functions, own, pixel).functions();
+  const work = new Reader(statements, own, pixel).statements();
   return (values) => {
     const scope: Scope = new Map(values);
     work(scope);

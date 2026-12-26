@@ -6,11 +6,11 @@ Every material is a picture that covers 1 to 4 m and then repeats. Over a long w
 
 What one sees of a surface from a few metres off is which stones are dark and which are pale ("different tones on the blocks themselves"). So the picture still repeats, joints and all, but **the tones do not**.
 
-- **Tones** (ashlar wall, carved stone, rubble wall, flagstones, chequered tiles, planks, slates). A second, smaller picture holds four patterns of light and dark over the very same stones: the lightness and the hue that the surface was painted with, and two spare ones of the same strength (`src/materials/tones.ts`). The shader takes the first two off and puts back a mix of all four. The mix turns slowly as one goes along the wall, by four waves that never agree at a whole number of repeats (`src/materials/variedMaterial.ts`). The spare stones go under the same brush strokes as the colours, so they have the same ragged edges.
+- **Tones** (ashlar wall, carved stone, rubble wall, flagstones, chequered tiles, planks, slates, meadow grass). A second, smaller picture holds four patterns of light and dark over the very same stones: the lightness and the hue that the surface was painted with, and two spare ones of the same strength (`src/materials/tones.ts`). The shader takes the first two off and puts back a mix of all four. The mix turns slowly as one goes along the wall, by four waves that never agree at a whole number of repeats (`src/materials/variedMaterial.ts`). The spare stones go under the same brush strokes as the colours, so they have the same ragged edges.
 - **Patches** (rough timber). It has no joints to keep, so it is laid on from another part of its picture every so often, one part fading into the next.
 - Two kinds of tile keep their own colours and wear; only the lightness of whole tiles changes.
 - Iron, gilding and the tapestry cloth are left as they were: they cover small things, or have a figure that is meant to repeat.
-- The land needs nothing: its grain is worked out for each pixel from noise that does not repeat.
+- The land's rock needs nothing: its grain is worked out for each pixel from noise that does not repeat. Its grass has tones as the stone has ([CASTLE.md](CASTLE.md), *Grass*).
 
 Turning or mirroring each repeat was not used: stones are cut by the edge of the picture, so their halves would no longer meet. Several versions of each picture, as the carpets have, would have cost 2.7 MB more for each version of each stone; this costs 0.35 MB for each material.
 
