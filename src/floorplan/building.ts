@@ -21,17 +21,66 @@ export interface DraftOpening {
 }
 
 export interface DraftStair {
-  kind: 'spiral' | 'straight';
+  kind: 'spiral' | 'straight' | 'flight';
   room: number;
   floor: number;
   /** The cell where the climb leaves the lower floor and arrives on the upper one. */
   cell: number;
+  /** For a flight of an open stairwell: the landing it arrives on, and the cells it goes over on the way. */
+  arrives?: number;
+  over?: number[];
+}
+
+/** A block of rooms carried on arches: a rectangle of cells with nothing built right under it. */
+export interface DraftArch {
+  cells: number[];
+  /** The floors its rooms are on. */
+  from: number;
+  to: number;
+  /** The lattice's axis it runs along from one support to the other, and how many cells long and wide it is. */
+  along: 'a' | 'b';
+  length: number;
+  width: number;
+  /** How many arches carry it, end to end. By magic there is one, however long it is. */
+  bays: number;
+  isMagic: boolean;
+}
+
+/** A tower of several cells over the rest of the castle. */
+export interface DraftTower {
+  cells: number[];
+  /** Its lowest and its highest floor with rooms. */
+  from: number;
+  to: number;
+  /** The corner cells that rise a storey higher, as solid turrets. */
+  turrets: number[];
+  /** For a tower that stands on another by magic: the cells of the stem that carries it, on the floor below. */
+  stem: number[] | null;
+  /** Its own way up: a landing on every floor, and the two cells beside it that its spiral stairs stand in by turns. */
+  climb: { landing: number; stairs: readonly [number, number] };
+}
+
+/** An open stairwell of three by three cells, with flights round a middle that is air all the way up. */
+export interface DraftStairwell {
+  cells: number[];
+  from: number;
+  to: number;
+  /** Its landing on each floor, from the lowest. */
+  landings: number[];
+  /** Its room on each floor: everything but the landing. */
+  rooms: number[];
+  /** Whether it stands in the open by magic, with no walls to hold it. */
+  isMagic: boolean;
 }
 
 export const FREE = -1;
 export const SOLID = -2;
 /** Taken by a corridor that has been found but not yet divided at its junctions. */
 export const TAKEN = -3;
+/** Open space inside the castle that must stay open, such as under an arch. */
+export const AIR = -4;
+/** Kept for rooms of the castle's own, so that no route goes through: a great tower. */
+export const RESERVED = -5;
 
 /**
  * A castle while it is being laid out: who has each cell of each floor.
@@ -44,10 +93,20 @@ export class Building {
   readonly rooms: DraftRoom[] = [];
   readonly openings: DraftOpening[] = [];
   readonly stairs: DraftStair[] = [];
+  readonly arches: DraftArch[] = [];
+  readonly towers: DraftTower[] = [];
+  readonly stairwells: DraftStairwell[] = [];
+  /** Halls that were put down before the routes, and still need a way in. */
+  readonly unhung = new Set<number>();
   /** `owner[floor][cell]`: the room there, FREE or SOLID. */
   readonly owner: Int32Array[];
   /** How many floors are built up on each cell. A floor built above that is a bridge, or stands on a roof. */
   readonly height: Uint8Array;
+  /** The floors that are built with air beneath them, over what `height` says: from the first to the last, or 0. */
+  readonly spanFrom: Uint8Array;
+  readonly spanTo: Uint8Array;
+  /** How many floors an arch needs to stand here under each of its ends. */
+  readonly support: Uint8Array;
   /** The cells inside the outer edge of the curtain wall, and those of the wall itself. */
   readonly inside: Uint8Array;
   /** How many floors of a curtain wall's cell are solid, or 0. Its wall-walk is on the floor above those. */
@@ -62,10 +121,14 @@ export class Building {
   /** Each motion's names for the places: `placeNames[motion][id]`. */
   private placeNames: readonly Record<string, string>[] = [];
 
-  constructor(readonly lattice: Lattice, readonly floors: number, motions: readonly Motion[] = MOTIONS.none) {
+  /** `floors` are the storeys there may be anything on, and `mainFloors` those that the routes use: up to the top room's. */
+  constructor(readonly lattice: Lattice, readonly floors: number, readonly mainFloors: number, motions: readonly Motion[] = MOTIONS.none) {
     this.images = motions.map((motion) => imagesOf(lattice, motion));
     this.owner = Array.from({ length: floors + 1 }, () => new Int32Array(lattice.count).fill(FREE));
     this.height = new Uint8Array(lattice.count);
+    this.spanFrom = new Uint8Array(lattice.count);
+    this.spanTo = new Uint8Array(lattice.count);
+    this.support = new Uint8Array(lattice.count);
     this.inside = new Uint8Array(lattice.count);
     this.curtain = new Uint8Array(lattice.count);
     this.blocked = new Uint8Array(lattice.count);
@@ -125,9 +188,10 @@ export class Building {
 
   /** Returns a function that puts everything back as it is now. */
   remember(): () => void {
-    const { owner, height, octagons, squares, rooms, openings, stairs } = this;
+    const { owner, height, spanTo, octagons, squares, rooms, openings, stairs, stairwells } = this;
     const [owners, heights, octagon, square] = [owner.map((cells) => cells.slice()), height.slice(), new Set(octagons), new Set(squares)];
-    const [roomCount, openingCount, stairCount] = [rooms.length, openings.length, stairs.length];
+    const [spans, isInside, isUnhung] = [spanTo.slice(), this.inside.slice(), new Set(this.unhung)];
+    const [roomCount, openingCount, stairCount, stairwellCount] = [rooms.length, openings.length, stairs.length, stairwells.length];
     return () => {
       owners.forEach((cells, floor) => owner[floor].set(cells));
       height.set(heights);
@@ -136,6 +200,11 @@ export class Building {
       rooms.length = roomCount;
       openings.length = openingCount;
       stairs.length = stairCount;
+      stairwells.length = stairwellCount;
+      spanTo.set(spans);
+      this.inside.set(isInside);
+      this.unhung.clear();
+      for (const room of isUnhung) this.unhung.add(room);
     };
   }
 
@@ -155,7 +224,12 @@ export class Building {
 
   /** Whether something that can be built on stands on this floor of a cell. Below floor 1 is the ground. */
   isBuilt(floor: number, cell: number): boolean {
-    return this.height[cell] >= floor || this.owner[floor][cell] === SOLID;
+    return this.isRoomy(floor, cell) || this.owner[floor][cell] === SOLID;
+  }
+
+  /** Whether there is to be a room here: the cell is built up this far, or this floor of it is carried over air. */
+  isRoomy(floor: number, cell: number): boolean {
+    return this.height[cell] >= floor || (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell] && floor <= this.spanTo[cell]);
   }
 
   /** An octagon takes corners off its neighbours, so none of them can be an octagon or have to stay whole. */
@@ -221,14 +295,87 @@ export class Building {
     const done = new Set<number>();
     for (const image of this.images) {
       const room = this.owner[floor][image[cells[0]]];
-      if (!done.has(room)) this.stairs.push({ ...stair, room, cell: image[stair.cell] });
+      if (!done.has(room)) {
+        this.stairs.push({
+          ...stair, room, cell: image[stair.cell],
+          ...(stair.over && stair.arrives !== undefined ? { arrives: image[stair.arrives], over: stair.over.map((cell) => image[cell]) } : {}),
+        });
+      }
       done.add(room);
     }
   }
 
+  /** Notes an open stairwell whose rooms have been added. */
+  addStairwell(stairwell: DraftStairwell): void {
+    this.forImages(stairwell.cells, (image) => {
+      const landings = stairwell.landings.map(image);
+      const rooms = stairwell.rooms.map((room) => this.owner[this.rooms[room].floor][image(this.rooms[room].cells[0])]);
+      this.stairwells.push({ ...stairwell, cells: stairwell.cells.map(image), landings, rooms });
+    });
+  }
+
   /** Builds up to this floor under a room, so that it stands on something. */
   buildUnder(cells: readonly number[], floor: number): void {
-    for (const cell of this.withImages(cells)) this.height[cell] = Math.max(this.height[cell], floor);
+    for (const cell of this.withImages(cells)) {
+      // What stands on a span stands on its arch, and the air under it stays.
+      if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
+      else this.height[cell] = Math.max(this.height[cell], floor);
+    }
+  }
+
+  /** Each different image of a group of cells, themselves first: `make` is given where every one of them goes. */
+  forImages(cells: readonly number[], make: (image: (cell: number) => number) => void): void {
+    const seen = new Set<string>();
+    for (const table of this.images) {
+      const key = cells.map((cell) => table[cell]).sort((x, y) => x - y).join();
+      if (!seen.has(key)) make((cell) => table[cell]);
+      seen.add(key);
+    }
+  }
+
+  /** Carries a block of rooms over air, and keeps the air under it open. */
+  addArch(arch: DraftArch): void {
+    this.forImages(arch.cells, (image) => {
+      const cells = arch.cells.map(image);
+      const [first, second] = [cells[0], cells[1]];
+      const along = Math.abs(this.lattice.a(first) - this.lattice.a(second)) === 1 ? 'a' : 'b';
+      this.arches.push({ ...arch, cells, along });
+      for (const cell of cells) {
+        [this.spanFrom[cell], this.spanTo[cell]] = [arch.from, arch.to];
+        for (let floor = Math.max(2, this.height[cell] + 1); floor < arch.from; floor++) this.owner[floor][cell] = AIR;
+      }
+    });
+  }
+
+  /** Builds up what an arch ends on, and keeps it from being cut down again. */
+  buildSupport(cells: readonly number[], floor: number): void {
+    this.buildUnder(cells, floor);
+    for (const cell of this.withImages(cells)) this.support[cell] = Math.max(this.support[cell], floor);
+  }
+
+  /** Keeps a great tower's cells for rooms of its own, on all its floors. */
+  addTower(tower: DraftTower): void {
+    this.forImages(tower.cells, (image) => {
+      const [cells, turrets, stem] = [tower.cells.map(image), tower.turrets.map(image), tower.stem && tower.stem.map(image)];
+      const { landing, stairs: [one, other] } = tower.climb;
+      this.towers.push({ ...tower, cells, turrets, stem, climb: { landing: image(landing), stairs: [image(one), image(other)] } });
+      for (const cell of cells) {
+        const isCarried = stem !== null && !stem.includes(cell);
+        if (isCarried) {
+          [this.spanFrom[cell], this.spanTo[cell]] = [tower.from, tower.to];
+          this.owner[tower.from - 1][cell] = AIR;
+        } else {
+          this.height[cell] = Math.max(this.height[cell], tower.to);
+        }
+        for (let floor = stem && !isCarried ? tower.from - 1 : tower.from; floor <= tower.to; floor++) this.owner[floor][cell] = RESERVED;
+      }
+      for (const cell of turrets) this.owner[tower.to + 1][cell] = SOLID;
+    });
+  }
+
+  /** Lets the castle's own rooms have what was kept for them. */
+  endReserve(): void {
+    for (const owners of this.owner) owners.forEach((owner, cell) => { if (owner === RESERVED) owners[cell] = FREE; });
   }
 
   open(floor: number, one: number, other: number): void {
@@ -263,7 +410,7 @@ export class Building {
  */
 export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain'>, mirror: Record<string, string>): Building {
   const { lattice, floors } = half;
-  const whole = new Building(lattice, floors, MOTIONS.mirror);
+  const whole = new Building(lattice, floors, half.mainFloors, MOTIONS.mirror);
   whole.namePlaces([Object.fromEntries(Object.keys(mirror).map((id) => [id, id])), mirror]);
   whole.inside.set(walls.inside);
   whole.curtain.set(walls.curtain);
@@ -287,8 +434,28 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
   }
   for (const stair of half.stairs) {
     whole.stairs.push({ ...stair, room: rooms[stair.room][0] });
-    if (rooms[stair.room][1] !== rooms[stair.room][0]) whole.stairs.push({ ...stair, room: rooms[stair.room][1], cell: lattice.mirror(stair.cell) });
+    if (rooms[stair.room][1] !== rooms[stair.room][0]) {
+      whole.stairs.push({
+        ...stair, room: rooms[stair.room][1], cell: lattice.mirror(stair.cell),
+        ...(stair.over && stair.arrives !== undefined ? { arrives: lattice.mirror(stair.arrives), over: stair.over.map(lattice.mirror) } : {}),
+      });
+    }
   }
+  const both = (cells: readonly number[]) => [cells.slice(), cells.map(lattice.mirror)];
+  for (const arch of half.arches) for (const cells of both(arch.cells)) whole.arches.push({ ...arch, cells });
+  for (const tower of half.towers) {
+    const [turrets, stems] = [both(tower.turrets), both(tower.stem ?? [])];
+    both(tower.cells).forEach((cells, i) => {
+      const own = (cell: number) => (i === 0 ? cell : lattice.mirror(cell));
+      const { landing, stairs: [one, other] } = tower.climb;
+      whole.towers.push({ ...tower, cells, turrets: turrets[i], stem: tower.stem && stems[i], climb: { landing: own(landing), stairs: [own(one), own(other)] } });
+    });
+  }
+  for (const stairwell of half.stairwells) {
+    const landings = both(stairwell.landings);
+    both(stairwell.cells).forEach((cells, i) => whole.stairwells.push({ ...stairwell, cells, landings: landings[i], rooms: stairwell.rooms.map((room) => rooms[room][i]) }));
+  }
+  for (const room of half.unhung) for (const index of rooms[room]) whole.unhung.add(index);
   for (const [from, to] of [[half.octagons, whole.octagons], [half.squares, whole.squares]]) {
     for (const cell of from) to.add(cell).add(lattice.mirror(cell));
   }
@@ -299,6 +466,9 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
     whole.blocked[cell] = half.blocked[from];
     if (isShared) {
       whole.height[cell] = half.height[from];
+      whole.spanFrom[cell] = half.spanFrom[from];
+      whole.spanTo[cell] = half.spanTo[from];
+      whole.support[cell] = half.support[from];
       whole.inside[cell] = half.inside[from];
     }
     for (let floor = 1; floor <= floors; floor++) {
