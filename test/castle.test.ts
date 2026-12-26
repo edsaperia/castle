@@ -49,8 +49,10 @@ const HALF_WIDTH = 0.125; // 0.25 m
 const STEP = 0.2; // the highest step, 0.4 m
 
 describe('walking the dressed castle', () => {
-  it('goes from before the gate along every route to the top room, on every kind of site', () => {
-    each(EVERY, ({ plan, level, start }) => {
+  // One test for each castle, so that each walk has vitest's 5 s to itself; all nine together took over 5 s on CI.
+  it.each(EVERY.map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const))('goes from before the gate along every route to the top room: %s', (_, castle) => {
+    expect(EVERY).toHaveLength(9);
+    each([castle], ({ plan, level, start }) => {
       expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
       const topFloor = (plan.recipe.floors - 1) * 2;
       plan.routes.forEach((route, i) => {

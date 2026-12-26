@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { fitGreatWindow, fitLancetRow, fitRoseWindow } from '../src/fitting';
 import { roomSides } from '../src/lighting/pools';
 import { createWindowLights, windowOfProp } from '../src/lighting/windowLights';
@@ -264,26 +264,33 @@ describe('a banquet table', () => {
   });
 });
 
-it('the largest of each is made in under 4 seconds in all, its pictures included', () => {
-  const fresh = createMaterialLibrary(9);
-  // The stone and timber are timed in materials.test.ts.
-  for (const name of ['Carved stone', 'Flagstone floor', 'Rough timber', 'Tapestry', 'Gilding', 'Wrought iron'] as const) fresh.get(name);
-  const start = performance.now();
-  const times = ([
-    ['great window', () => greatWindow(fresh, { width: 40, height: 40 }, { tracery: 'Quatrefoils' })],
-    ['lancet row', () => lancetRow(fresh, { width: 12, height: 6 })],
-    ['rose window', () => fittedRoseWindow(fresh, { width: 9, height: 9 })],
-    ['carpet', () => carpet(fresh, { width: 12, length: 16 })],
-    ['table', () => banquetTable(fresh, { width: 6, length: 16 }, { kind: 'Feasting table' })],
-    ['tapestry', () => wallTapestry(fresh, { width: 12, height: 6 }, { design: 'Hunting scenes' })],
-    ['fireplace', () => fireplace(fresh, { width: 12, height: 6 })],
-    ['bookshelf', () => bookshelf(fresh, { width: 12, height: 6 })],
-  ] as const).map(([name, make]) => {
-    const from = performance.now();
-    make();
-    return `${name} ${Math.round(performance.now() - from)} ms`;
+describe('the largest of each', () => {
+  let fresh: ReturnType<typeof createMaterialLibrary>;
+  // The stone and timber are timed in materials.test.ts. Made in a hook, which vitest times apart from the test,
+  // so that the test's own 5 s covers only the work its 4 s limit is about.
+  beforeAll(() => {
+    fresh = createMaterialLibrary(9);
+    for (const name of ['Carved stone', 'Flagstone floor', 'Rough timber', 'Tapestry', 'Gilding', 'Wrought iron'] as const) fresh.get(name);
   });
-  const taken = performance.now() - start;
-  console.info(`The largest: ${times.join(', ')}`);
-  expect(taken).toBeLessThan(4000);
+
+  it('is made in under 4 seconds in all, its pictures included', () => {
+    const start = performance.now();
+    const times = ([
+      ['great window', () => greatWindow(fresh, { width: 40, height: 40 }, { tracery: 'Quatrefoils' })],
+      ['lancet row', () => lancetRow(fresh, { width: 12, height: 6 })],
+      ['rose window', () => fittedRoseWindow(fresh, { width: 9, height: 9 })],
+      ['carpet', () => carpet(fresh, { width: 12, length: 16 })],
+      ['table', () => banquetTable(fresh, { width: 6, length: 16 }, { kind: 'Feasting table' })],
+      ['tapestry', () => wallTapestry(fresh, { width: 12, height: 6 }, { design: 'Hunting scenes' })],
+      ['fireplace', () => fireplace(fresh, { width: 12, height: 6 })],
+      ['bookshelf', () => bookshelf(fresh, { width: 12, height: 6 })],
+    ] as const).map(([name, make]) => {
+      const from = performance.now();
+      make();
+      return `${name} ${Math.round(performance.now() - from)} ms`;
+    });
+    const taken = performance.now() - start;
+    console.info(`The largest: ${times.join(', ')}`);
+    expect(taken).toBeLessThan(4000);
+  });
 });
