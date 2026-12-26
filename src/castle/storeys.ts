@@ -1,25 +1,12 @@
 // A floor plan as the dressing reads it: what is at each cell of each floor, and what stands on each of its sides.
 // It uses only what `FloorPlan` promises, so that the floor plan's own workings can change.
-import { distance, sidesOf } from '../architecture/plan';
+import { distance } from '../architecture/plan';
+import { planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
 import type { FloorPlan, Opening, Room } from '../floorplan/floorPlan';
-import { completeCells, cutAt, H, type Cell, type CutMap, type Point } from '../grid/grid';
+import { cutAt, H, type CutMap, type Point } from '../grid/grid';
 import { withOpenWells } from './wells';
 
-/** One cell, with its sides divided wherever the cell across them changes. */
-export interface PlanCell {
-  readonly id: string;
-  readonly cell: Cell;
-  readonly centre: Point;
-  readonly sides: readonly Side[];
-}
-
-export interface Side {
-  readonly from: Point;
-  readonly to: Point;
-  readonly length: number;
-  /** The cell across it, or undefined at the edge of the grid. */
-  readonly beyond: string | undefined;
-}
+export type { PlanCell, Side };
 
 /** What fills a cell on a floor: a room, stone through and through, or nothing. */
 export type Filling = Room | 'solid' | undefined;
@@ -27,9 +14,9 @@ export type Filling = Room | 'solid' | undefined;
 /**
  * A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. A `grille`, as wide as a doorway, and
  * a `greatGrille`, as wide as a gate, are shut with bars: they are seen through, and not walked through. So is a `railing`,
- * nearly as wide as an arcade, and a `railingOnBase`, which has a low wall under it.
+ * nearly as wide as an arcade, and a `railingOnBase`, which has a low wall under it. A `cloisterArch` has the low wall alone.
  */
-export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate' | 'grille' | 'greatGrille' | 'railing' | 'railingOnBase';
+export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate' | 'grille' | 'greatGrille' | 'railing' | 'railingOnBase' | 'cloisterArch';
 
 /** A closed gate, a portcullis or railings in a wall between two real spaces, which is none of the plan's openings. */
 export interface Grille {
@@ -37,8 +24,9 @@ export interface Grille {
   /** Its front faces the first. */
   between: [string, string];
   edge: [Point, Point];
-  way: 'grille' | 'greatGrille' | 'railing' | 'railingOnBase';
-  kind: 'iron gate' | 'portcullis' | 'railings';
+  way: 'grille' | 'greatGrille' | 'railing' | 'railingOnBase' | 'cloisterArch';
+  /** An `open arch` has nothing in it, and only a low wall to keep people on either side. */
+  kind: 'iron gate' | 'portcullis' | 'railings' | 'open arch';
 }
 
 /**
@@ -65,28 +53,6 @@ const samePoint = (p: Point, q: Point) => distance(p, q) < 1e-6;
 const isEdge = ([p, q]: readonly [Point, Point], { from, to }: Side) =>
   (samePoint(p, from) && samePoint(q, to)) || (samePoint(p, to) && samePoint(q, from));
 
-/** The cells of a plan, kept while the plan is: a castle's storeys are read several times as it is made. */
-const madeCells = new WeakMap<CutMap, ReadonlyMap<string, PlanCell>>();
-
-function cellsOf(cuts: CutMap): ReadonlyMap<string, PlanCell> {
-  const before = madeCells.get(cuts);
-  if (before) return before;
-  const cells = completeCells(cuts);
-  // Cells are looked up by their corner numbers, for only those near a cell can be beside it.
-  const byCorner = new Map(cells.map((cell) => [`${cell.u},${cell.v}`, cell]));
-  const made: ReadonlyMap<string, PlanCell> = new Map(cells.map((cell) => {
-    const near = [-2, -1, 0, 1, 2].flatMap((du) => [-2, -1, 0, 1, 2].flatMap((dv) => byCorner.get(`${cell.u + du},${cell.v + dv}`) ?? []));
-    const { outline, neighbours } = sidesOf(cell, near);
-    const sides = outline.map((from, i): Side => {
-      const to = outline[(i + 1) % outline.length];
-      return { from, to, length: distance(from, to), beyond: neighbours[i] };
-    });
-    return [cell.id, { id: cell.id, cell, centre: [cell.u * H, cell.v * H] as const, sides }] as const;
-  }));
-  madeCells.set(cuts, made);
-  return made;
-}
-
 export class Storeys {
   /** The plan, with each open stairwell made one room. */
   readonly plan: FloorPlan;
@@ -107,7 +73,7 @@ export class Storeys {
   constructor(whole: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = [], readonly grilles: readonly Grille[] = []) {
     const plan = this.plan = withOpenWells(whole);
     this.cuts = plan.floors[0].cuts;
-    this.cells = cellsOf(this.cuts);
+    this.cells = planCellsOf(this.cuts);
     const { angle, halfWidth } = plan.channel ?? { angle: 0, halfWidth: 0 };
     this.channel = new Set([...this.cells.values()].filter(({ centre: [x, y] }) => Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) < halfWidth).map(({ id }) => id));
     for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');

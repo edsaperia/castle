@@ -53,6 +53,7 @@ const KIND_NAMES: Partial<Record<RoomKind | 'solid', string>> = {
   stairTower: 'Stair',
   stairwell: 'Open stairwell',
   courtyard: 'Courtyard',
+  cloister: 'Cloister',
   solid: 'Solid wall',
 };
 

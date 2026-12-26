@@ -21,6 +21,7 @@ export const ROOM_COLOURS: Record<RoomKind | 'solid', number> = {
   straightStair: 0x7a6d5b,
   stairwell: 0x5f7f86,
   courtyard: 0x8fae73,
+  cloister: 0xd9c7a0,
   solid: 0x9b958b,
 };
 

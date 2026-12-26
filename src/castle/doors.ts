@@ -219,7 +219,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
 
   for (const { floor, cell, side, hole, style } of blind.values()) shut(style, floor, storeys.cells.get(cell)!.sides[side], hole, LEAF.back + 0.01, idOf(storeys.at(floor, cell)));
   for (const { floor, between, edge, way, kind } of storeys.grilles) {
-    if (kind === 'railings') continue;
+    if (kind === 'railings' || kind === 'open arch') continue;
     const side = sideOf(floor, between[0], edge)!.side;
     // One with a court beyond it is seen from the open, even where the room is too far off to be drawn.
     const isByCourt = between.some((cell) => !isIndoors(storeys.at(floor, cell)));
@@ -434,7 +434,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     };
     const [one, other] = between;
     const sorted = rank(one) - rank(other) || chance(`into ${name}`) - 0.5;
-    return (sorted > 0 ? [one, other] : [other, one]).filter((id) => rank(id) > 0);
+    // Never on a gallery up in a hall, where a leaf would be in the way.
+    return (sorted > 0 ? [one, other] : [other, one]).filter((id) => rank(id) > 0 && (storeys.at(floor, id) as Room).floor === floor);
   };
 
   for (const opening of plan.openings) {

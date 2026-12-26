@@ -8,6 +8,7 @@ import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
+import { balusterPost, balustrade } from '../props/balustrades';
 import { banner, lectern, painting } from '../props/furnishings';
 import { railingPost, railings, stoneBay } from '../props/railings';
 import { banquetTable, chair } from '../props/tables';
@@ -53,7 +54,9 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, arms) : suitOfArmour(library, arms);
   }
   if (railing) {
-    const { kind: part, hasBase, way } = railing;
+    const { kind: part, hasBase, way, rise } = railing;
+    if (part === 'balustrade') return balustrade(library, width, rise);
+    if (part === 'baluster post') return balusterPost(library);
     return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, { hasBase, ...(way && { way }) });
   }
   if (door) {

@@ -41,6 +41,9 @@ export type SiteKind = 'valley' | 'crag' | 'coast' | 'river' | 'gorge';
  */
 export type EntranceChoice = 'plain' | 'gatehouse' | 'moat' | 'barbican' | 'porch' | 'any';
 
+/** How many walkways at height a castle has: galleries round its halls, balconies, and stairs up the walls of its courts. */
+export type Walkways = 'none' | 'some' | 'many';
+
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
   /** How many floors the castle has. Floor 1 is the ground floor. */
@@ -71,6 +74,10 @@ export interface CastleRecipe {
    * towers carry others on a stem.
    */
   magic: number;
+  /** They are put on a plan once it is finished, wherever it has places for them, so the rest of it is the same without. */
+  walkways: Walkways;
+  /** The most courts that have a cloister round them: a vaulted walk, open by arches to a garden in its middle. Each needs a court of 3 cells by 3 or larger, open above. */
+  cloisters: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
@@ -98,11 +105,13 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   greatArches: 0,
   scales: 1,
   magic: 0,
+  walkways: 'none',
+  cloisters: 0,
   siteKind: 'valley',
   entrance: 'plain',
 };
 
-type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic';
+type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
@@ -131,6 +140,7 @@ const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: strin
   greatArches: { name: 'great arches', least: 0, tooFew: 'A castle cannot have fewer than 0 great arches.', most: 8 },
   scales: { name: 'scales', least: 1, tooFew: 'A castle has its own shape at 1 scale at least.', most: 3 },
   magic: { name: 'steps of magic', least: 0, tooFew: 'Magic cannot be less than 0.', most: 3 },
+  cloisters: { name: 'cloisters', least: 0, tooFew: 'A castle cannot have fewer than 0 cloisters.', most: 3 },
 };
 
 function countRefusal(property: CountProperty, value: unknown): string | null {
@@ -149,6 +159,7 @@ const CHOICES = {
   symmetryDegree: { name: 'degree of symmetry', values: ['outline', 'routes', 'core', 'nearly', 'full'] },
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
+  walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;

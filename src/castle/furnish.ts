@@ -16,7 +16,7 @@ import type { Storeys } from './storeys';
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
-  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay';
+  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Balustrade' | 'Baluster post';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set([
@@ -53,7 +53,7 @@ export interface Furnishing {
   /** The way its front faces, or its length runs, in radians anticlockwise from the plan's x. */
   facing: number;
   /** What the player meets of it, if anything: across, out along `facing` from its place, and up. */
-  block: { width: number; from: number; to: number; height: number } | null;
+  block: { width: number; from: number; to: number; height: number; /** How much higher its left end is than its right, seen from behind its front. */ rise?: number } | null;
 }
 
 export interface Furnishings { models: Model[]; pieces: Furnishing[] }
@@ -353,7 +353,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
   }
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell') continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister') continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

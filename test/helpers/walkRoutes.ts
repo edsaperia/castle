@@ -1,9 +1,10 @@
-import type { FloorPlan, Route, Spot } from '../../src/floorplan/floorPlan';
+import type { FloorPlan, Opening, Route, Spot, Walkway } from '../../src/floorplan/floorPlan';
+import { placeOn, stairDeck } from '../../src/floorplan/walkways';
 import { completeCells, H, type Point } from '../../src/grid/grid';
 import type { Approach } from '../../src/castle/approach';
 import { entrancesOf, outOfFrame, wayOut } from '../../src/castle/entrances';
 import type { Level } from '../../src/player/level';
-import { tick, type Player } from '../../src/player/movement';
+import { placePlayer, tick, type Player } from '../../src/player/movement';
 
 /** Somewhere to walk to, and its floor's height. */
 export interface Waypoint { at: Point; height: number; name: string }
@@ -94,4 +95,55 @@ export function walkTo(level: Level, player: Player, places: readonly Waypoint[]
     if (!Number.isNaN(height) && Math.abs(player.y - height) > 0.05) throw new Error(`at ${name} the feet are ${player.y.toFixed(2)} up, not ${height}`);
   }
   return { player, ticks };
+}
+
+/** Half way between a walkway's wall and its balustrade, from the wall's middle. */
+const ON_WALKWAY = 0.44;
+
+/**
+ * All of a walkway, on foot: from inside the room behind its first door, out and to both of its ends, or all the way
+ * round, and in by its last door. An outside stair is climbed from the ground of its court.
+ */
+export function waypointsOnWalkway(walkway: Walkway): Waypoint[] {
+  const { id, kind, sides, doors, floor, isRing, footFirst } = walkway;
+  const lengths = sides.map(({ edge: [p, q] }) => Math.hypot(q[0] - p[0], q[1] - p[1]));
+  const deck = heightOf(floor);
+  const on = (side: number, along: number, out: number): Point => placeOn(walkway, side, along, out);
+  const sideOf = ({ edge: [p, q] }: Opening) => sides.findIndex(({ edge: [r, s] }) => Math.hypot((p[0] + q[0] - r[0] - s[0]) / 2, (p[1] + q[1] - r[1] - s[1]) / 2) < 1e-6);
+  const through = (door: Opening, out: number): Waypoint => ({ at: on(sideOf(door), lengths[sideOf(door)] / 2, out), height: deck, name: `the door of ${id} (${kind}), ${out} out` });
+  const [first, last] = [doors[0], doors.at(-1)!];
+  /** Along one side, clear of the corners at its ends, the way its number says. */
+  const alongSide = (side: number, isForwards: boolean, height: number): Waypoint[] => {
+    const [a, b] = [0.44, lengths[side] - 0.44];
+    return (isForwards ? [a, b] : [b, a]).map((along) => ({ at: on(side, along, ON_WALKWAY), height, name: `side ${side} of ${id} (${kind})` }));
+  };
+  if (kind === 'outsideStair') {
+    const { pieces } = stairDeck(walkway);
+    const [foot] = pieces;
+    const start = footFirst ? foot.from - 0.35 : foot.to + 0.35;
+    // Up it by the ends of each piece of it, but in a corner only where the two sides' middles cross.
+    const climbed = pieces.flatMap(({ side, from, to, low, high }): Waypoint[] => {
+      const ends = footFirst ? [[from, low], [to, high]] : [[to, high], [from, low]];
+      return ends.filter(([along]) => along > 0.3 && along < lengths[side] - 0.3).map(([along, z]) => ({ at: on(side, along, ON_WALKWAY), height: Number.isInteger(z) && z === deck ? z : NaN, name: `${along.toFixed(2)} along side ${side} of ${id} (${kind})` }));
+    });
+    return [{ at: on(foot.side, start, ON_WALKWAY), height: 0, name: `the foot of ${id}` }, ...climbed, through(first, ON_WALKWAY), through(first, 0), through(first, -0.5)];
+  }
+  const count = sides.length;
+  const begin = sideOf(first);
+  const way = [through(first, -0.5), through(first, 0), through(first, ON_WALKWAY)];
+  if (isRing) for (let k = 0; k <= count; k++) way.push(...alongSide((begin + k) % count, true, deck));
+  else {
+    for (let side = begin; side < count; side++) way.push(...alongSide(side, true, deck));
+    for (let side = count - 1; side >= 0; side--) way.push(...alongSide(side, false, deck));
+  }
+  if (last === first) return way;
+  if (!isRing) for (let side = 0; side < sideOf(last); side++) way.push(...alongSide(side, true, deck));
+  else for (let side = (begin + 1) % count; side !== sideOf(last); side = (side + 1) % count) way.push(...alongSide(side, true, deck));
+  return [...way, through(last, ON_WALKWAY), through(last, 0), through(last, -0.5)];
+}
+
+/** Walks all of a walkway from where it starts. */
+export function walkWalkway(level: Level, walkway: Walkway): Player {
+  const [start, ...rest] = waypointsOnWalkway(walkway);
+  return walkTo(level, placePlayer(start.at[0], start.height + 0.05, -start.at[1], 0), rest).player;
 }

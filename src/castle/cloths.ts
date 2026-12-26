@@ -501,6 +501,7 @@ function hangOverhead({ plan, storeys, lamps, wideCeilings }: DressedCastle, cha
       const top = storeys.topFloorOf(room, id);
       if (top === room.floor || cell.shape === 'joining' || cell.shape === 'diamond' || id === plan.crown.cell || hung.length >= MOST_OVERHEAD) continue;
       if (own.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 1.2)) continue;
+      if (plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === id))) continue;
       if (hung.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < BANNERS_APART)) continue;
       // From under the boss of a vault, or a timber ceiling's beams.
       const [cords, ceiling] = [metres(0.3), wideCeilings.get(`${room.id} ${id}`) ?? (top - 1) * FLOOR + 1.7];

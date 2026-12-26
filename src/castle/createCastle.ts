@@ -31,7 +31,7 @@ import { Storeys, type Grille } from './storeys';
  */
 export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
-  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1,
 };
 
 export interface Castle {
@@ -79,8 +79,11 @@ export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors,
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
   if (!block) return [];
-  const { width, from, to, height } = block;
-  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+  const { width, from, to, height, rise = 0 } = block;
+  const box = new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0);
+  // Up a stair it leans along with it.
+  if (rise !== 0) box.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, -rise / width));
+  return [box.rotateY(facing).translate(x, z, -y)];
 }
 
 /** In front of the gate, facing it. */

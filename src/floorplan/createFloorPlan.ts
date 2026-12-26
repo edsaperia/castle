@@ -15,6 +15,7 @@ import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Latt
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { vary } from './vary';
+import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
 
@@ -144,7 +145,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
     checkGrand(building);
-    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write();
+    return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write());
   } catch (error) {
     if (error instanceof DeadEnd || error instanceof NoWall || error instanceof NoSpace) return null;
     throw error;
@@ -258,6 +259,7 @@ class Writer {
       mirrored: symmetry === 'mirror' && symmetryDegree === 'full',
       core: this.core.map(id),
       ...this.grandThings(names, id),
+      walkways: [], cloisters: [],
       ...(this.channel ? { channel: this.crossed(this.channel, names, id) } : {}),
     };
     return { ...plan, routes: this.findRoutes(plan) };
