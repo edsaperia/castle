@@ -4,7 +4,7 @@ import { CHANNEL_REACH, LONGEST_SPAN } from '../floorplan/channel';
 import { H, type Point } from '../grid/grid';
 import { BANK, LARGE_RIVER } from '../terrain/channel';
 import { HALF_BAND, vaultFacets, type Facet, type Rows } from './greatVaults';
-import { FLOOR } from './measures';
+import { FLOOR, FOOTING } from './measures';
 import type { Storeys } from './storeys';
 
 /** Cells carried together, the vaults under them, and the piers those stand on in the channel. */
@@ -17,6 +17,15 @@ export const ROW = Math.SQRT2 * H;
 
 /** How far below the castle's floors the water and the bed are. */
 export const depthsOf = (kind: Channel['kind']) => ({ water: BANK[kind], bed: BANK[kind] + LARGE_RIVER.water });
+
+/** How far what stands in a river or a gorge goes into its bed. */
+export const BED_FOOTING = 1;
+
+/** How far down what stands on the ground goes at a place: to the bed, in a channel. */
+export function footAt(storeys: Storeys, at: Point): number {
+  const { channel } = storeys.plan;
+  return channel && storeys.isOverChannel(storeys.cellAt(at[0], at[1])) ? depthsOf(channel.kind).bed + BED_FOOTING : FOOTING;
+}
 
 /** The cells of a plan's channel, or none. */
 export const channelCells = ({ channel }: FloorPlan): ReadonlySet<string> => new Set(channel?.cells);

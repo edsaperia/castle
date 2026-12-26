@@ -183,5 +183,5 @@ describe('railings round a court', () => {
 it('a castle’s railings are the same each time', () => {
   const again = dressCastle(firstPlan(WITH_GATEHOUSE, 2));
   expect(again.railings).toEqual(castles[0].dressed.railings);
-  expect(again.railingLight).toEqual(castles[0].dressed.railingLight);
+  expect(again.propLight.railings).toEqual(castles[0].dressed.propLight.railings);
 });

@@ -1,34 +1,30 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
-import { direction, facesTowards } from '../architecture/plan';
-import type { FloorPlan, GreatArch, Room, Stairwell } from '../floorplan/floorPlan';
-import { LONGEST_BAY } from '../floorplan/grand';
-import { H, type Point } from '../grid/grid';
-import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, leavesOf, OUTDOORS, type BlindWay, type Doors } from './doors';
+import type { FloorPlan, Room } from '../floorplan/floorPlan';
+import type { Point } from '../grid/grid';
+import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
-import { bakeLight, type LightSource, type LightWay, type RoomLamp } from './daylight';
+import { bakeLight, type LightSource, type LightWay } from './daylight';
+import type { Building, Made } from './feature';
+import { FEATURES, lightsOf, propsOf } from './features';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
-import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
-import { AGAINST_WALLS, furnish, type Furnishings } from './furnish';
-import { layGardens, type Garden } from './garden';
-import { buildGarden } from './gardenStone';
+import { litProps } from './litProps';
+import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
-import { placeLamps, type Lamp } from './lamps';
-import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
-import { forecourtsOf, narrowsOf, railedWalls, standRailings, type Railings } from './railings';
+import { MeshMaker, type CastleMaterial, type MeshData } from './meshData';
+import { isPaved } from './paving';
+import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
 import { shadeOutside } from './skyShade';
 import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
-import { buildEntrance } from './entranceStone';
-import { spiralFlight, straightFlight } from './stairs';
-import { guardSide, openFlight, slab } from './flights';
-import { corbelFacets, faceOver, heightOver, undersideOf, HALF_BAND, vaultFacets, type Facet, type Rows } from './greatVaults';
+import { heightOver, undersideOf, type Facet } from './greatVaults';
 import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
-import { depthsOf, spansOver, type Span } from './overChannel';
-import { withOpenWells } from './wells';
-import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
+import { isLanding, withOpenWells } from './wells';
+import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
+import { buildUnderside } from './undersides';
+import { isWideHall } from './vaultBays';
 
 /** A window in an outside wall. */
 export interface CastleWindow {
@@ -47,51 +43,37 @@ export interface CastleWindow {
   tile: number;
 }
 
-export interface DressedCastle {
+/** What the castle's own walls and roofs tell of themselves, once they stand. */
+export interface Shell {
+  readonly windows: readonly CastleWindow[];
+  readonly roofs: ReadonlyMap<string, RoofCell>;
+  /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
+  readonly wideCeilings: ReadonlyMap<string, number>;
+  /** Where piers stand on the ground in the open. */
+  readonly standing: readonly Point[];
+  /** Where slits and ivy are on the outside walls, and whatever else keeps a banner off. */
+  readonly onWalls: readonly OnWall[];
+}
+
+/** A castle with its walls, its roofs and all that its features have made, each under the feature's name. */
+export interface DressedCastle extends Shell, Made {
   plan: FloorPlan;
   storeys: Storeys;
   /** The inside of each room with a ceiling, by its id. */
   rooms: ReadonlyMap<string, readonly MeshData[]>;
   /** Everything seen from outside, and all that is open to the sky, in square patches of the plan. */
   outside: readonly (readonly MeshData[])[];
-  windows: readonly CastleWindow[];
   /** The pictures its windows need. */
   glass: readonly GlassTile[];
-  lamps: readonly Lamp[];
-  /** The light of the candles on its tables, which are drawn with those. */
-  candles: readonly RoomLamp[];
-  furnishings: Furnishings;
-  /** Each piece's own light, as `MeshData.light` has it. */
-  furnishingLight: Uint8Array;
-  /** Its doors, gates and portcullises, open and closed, and the arches that lead nowhere. */
-  doors: Doors;
-  doorLight: Uint8Array;
-  /** Its iron railings, their posts and their gates. */
-  railings: Railings;
-  railingLight: Uint8Array;
   /** Each room's number in its corners' light, from 1. */
   roomNumbers: ReadonlyMap<string, number>;
-  /** What stands in its courts and before its gates. Their shapes are in `outside`. */
-  garden: Garden;
-  /** The crown's middle, on its floor, in plan coordinates. */
-  crown: Place;
-  roofs: ReadonlyMap<string, RoofCell>;
-  /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
-  wideCeilings: ReadonlyMap<string, number>;
-  /** Where piers stand on the ground in the open. */
-  standing: readonly Point[];
-  /** Where slits and ivy are on the outside walls, so that no banner hangs over them. */
-  onWalls: readonly OnWall[];
+  /** The light of each prop, by the name of its feature, as `MeshData.light` has it. */
+  propLight: Readonly<Record<string, Uint8Array>>;
 }
 
 /** A stretch of an outside wall, between two places in plan as seen from the open cell on its left, and two heights. */
 export interface OnWall { from: Point; to: Point; low: number; high: number }
 
-/** How far outside walls go into the ground, which is not quite level. */
-const FOOTING = 0.6;
-/** The same for what stands in a river or a gorge, and how far down the walls along its banks go. */
-const BED_FOOTING = 1;
-const BANK_WALL = 3.4;
 const PATCH = 14;
 const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
 /** The ledge at the top of an outside wall, and how far it stands out. */
@@ -99,65 +81,8 @@ const LEDGE = { proud: 0.05, deep: 0.15 };
 /** The shares of towers that have lost their spires, and of wall-tops that are broken. */
 const BROKEN_TOWERS = 0.13;
 const BROKEN_WALLS = 0.07;
-/** The cells of paving before the gate. */
-const PAVED_BEFORE_GATE = 4;
-
-const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-
-/** Whether a cell in the open has paving on the ground: round the rim of a court, and on the way to each gate. The rest is grass. */
-export function isPaved(storeys: Storeys, id: string): boolean {
-  const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
-  if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
-  return storeys.plan.gates.some(({ edge: [p, q], inward }, i) => {
-    // A porch and a bridge have paving of their own, and the ground before them is lower.
-    const { porch, bridge } = entrancesOf(storeys.plan)[i];
-    if (porch || bridge) return false;
-    const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
-    const out = -(dx * inward[0] + dy * inward[1]);
-    return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
-  });
-}
-
-/** Whether a hall is vaulted wide, from pier to pier, with no columns between: the high halls of a castle with large rooms. */
-const isWideHall = ({ recipe }: FloorPlan, { kind, floorsHigh, cells }: Room): boolean =>
-  recipe.roomSizes !== 'usual' && kind === 'greatHall' && floorsHigh > 1 && cells.length >= 9;
-
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
-}
-
-/**
- * A corner in the middle of each piece's front, or over it if it lies on the floor, for each piece to be lit as one. The
- * light is read back, in the order of the pieces, once they have been lit.
- */
-function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; open: MeshData[]; light(): Uint8Array } {
-  const corners = pieces.map(({ at: [x, y, z], facing, model, room }): MeshData => {
-    const { kind, length, door } = models[model];
-    const isUpright = AGAINST_WALLS.has(kind) || room === OUTDOORS || door !== undefined;
-    const [nx, ny] = [Math.cos(facing), Math.sin(facing)];
-    return {
-      material: 'Rough timber', index: new Uint32Array(0), uvs: new Float32Array(2), light: new Uint8Array(4),
-      positions: Float32Array.of(x + (isUpright ? nx * 0.1 : 0), z + (isUpright ? length / 2 : 0.1), -(y + (isUpright ? ny * 0.1 : 0))),
-      normals: isUpright ? Int8Array.of(Math.round(nx * 127), 0, Math.round(-ny * 127), 0) : Int8Array.of(0, 127, 0, 0),
-    };
-  });
-  const lit = new Map<string, MeshData[]>();
-  // What is in the open is shaded with the stone outside.
-  const open = corners.filter((_, i) => pieces[i].room === OUTDOORS);
-  pieces.forEach(({ room }, i) => { if (room !== OUTDOORS) lit.set(room, [...(lit.get(room) ?? []), corners[i]]); });
-  return { lit, open, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
-}
-
-/** The part of a pier's profile between two heights. */
-function between(profile: readonly (readonly [number, number])[], low: number, high: number): [number, number][] {
-  const radiusAt = (z: number) => {
-    const i = Math.max(1, profile.findIndex(([, height]) => height >= z));
-    const [[r, from], [s, to]] = [profile[i - 1], profile[i]];
-    return to - from < 1e-9 ? s : r + ((s - r) * (z - from)) / (to - from);
-  };
-  const [first, last] = [profile[0][1], profile.at(-1)![1]];
-  const inside = profile.filter(([, z]) => z >= low && z <= high).map(([r, z]): [number, number] => [r, z]);
-  return [...(low > first ? [[radiusAt(low), low] as [number, number]] : []), ...inside, ...(high < last ? [[radiusAt(high), high] as [number, number]] : [])];
 }
 
 /** Whether a pier stands where walls leave a corner in these ways: not where one just runs straight on. */
@@ -181,10 +106,9 @@ class Dresser {
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly plan: FloorPlan;
   /** The vaults and corbels under what is carried over open space, by `floor cell` of the storey they are in. */
-  private readonly undersides: ReadonlyMap<string, readonly Facet[]>;
-
-  /** What stands over the river or the gorge. */
-  private readonly spans: readonly Span[];
+  private readonly undersides = new Map<string, readonly Facet[]>();
+  /** What the features add to, and read. */
+  private readonly castle: Building;
 
   constructor(private readonly whole: FloorPlan) {
     const plan = this.plan = withOpenWells(whole);
@@ -205,13 +129,15 @@ class Dresser {
     const isTaken = (floor: number, cell: string, side: number) => this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
     this.storeys = new Storeys(plan, raised, towers, [...railed, ...chooseGrilles(bare, this.chance, isTaken)]);
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
-    this.spans = spansOver(this.storeys);
-    this.undersides = this.layUndersides();
+    for (const { vaults } of FEATURES) {
+      for (const { floor, cells, facets } of vaults?.({ plan: whole, storeys: this.storeys }) ?? []) for (const id of cells) this.undersides.set(`${floor} ${id}`, facets);
+    }
+    this.chooseWindows();
+    this.castle = this.building();
   }
 
   dress(): DressedCastle {
-    const { storeys, plan } = this;
-    this.chooseWindows();
+    const { storeys } = this;
     let wallsBefore: WallsAt = new Map();
     for (let floor = 1; floor <= storeys.highest + 1; floor++) {
       const walls = this.wallsAt(floor);
@@ -221,51 +147,47 @@ class Dresser {
         if (storeys.at(floor, cell.id) !== 'solid') this.dressCell(floor, cell, walls);
       }
     }
-    for (const stair of plan.stairs) this.buildStair(stair);
-    this.buildLandings();
-    this.buildPiersUnderBridges();
-    this.buildPiersOfArches();
-    this.buildInChannel();
-    for (const entrance of entrancesOf(plan)) buildEntrance(this.outsideMaker(entrance.at), entrance);
+    for (const { name, make } of FEATURES) {
+      const made = make?.(this.castle);
+      if (made !== undefined) Object.assign(this.made, { [name]: made });
+    }
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
-    const about = {
-      storeys, chance: this.chance, hasVault: (room: Room) => this.hasVault(room),
-      ceilingOver: (room: Room, floor: number, cell: string) => {
-        const over = this.vaultOver(room, floor, cell);
-        return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
-      },
-      hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side),
-    };
-    const lamps = placeLamps(about);
-    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance) });
-    const railings = standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed);
-    // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
-    for (const { cell, side } of doors.crossed) {
-      for (const id of [cell, side.beyond!]) {
-        const { sides } = storeys.cells.get(id)!;
-        const i = sides.findIndex(({ beyond }) => beyond === (id === cell ? side.beyond : cell));
-        for (const { from, to } of [sides[(i + 1) % sides.length], sides[(i + sides.length - 1) % sides.length]]) this.onWalls.push({ from, to, low: 0, high: 1.9 });
-      }
-    }
-    const { candles, ...furnished } = furnish({ ...about, lamps, leavesIn: leavesOf(doors) });
-    const furnishings = clearOfDoors(furnished, doors);
-    const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }, { open: openRailings, light: railingLight }] = [litPieces(furnishings), litPieces(doors), litPieces(railings)];
-    const garden = layGardens({ storeys, chance: this.chance, isPaved: (cell) => isPaved(storeys, cell), doors, railings, piers: this.standing });
-    if (garden.pieces.length) {
-      const others = new MeshMaker();
-      buildGarden(garden.pieces, (at) => this.outsideMaker(at), others);
-      this.patches.set('garden', others);
-    }
     const outside = [...this.patches.values()].map((maker) => maker.finish());
-    shadeOutside([...outside, openDoors, openRailings], storeys);
-    bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), [...lamps, ...candles]);
+    const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
+    shadeOutside([...outside, ...props.map(({ open }) => open)], storeys);
+    const within = [rooms, ...props.map(({ lit }) => lit)];
+    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
+    const { windows, roofs, wideCeilings, standing, onWalls } = this.castle;
     return {
-      plan: this.whole, storeys, rooms, roomNumbers, garden, lamps, candles, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls, standing: this.standing,
-      wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, about.ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
+      ...this.made, windows, roofs, wideCeilings, standing, onWalls,
+      plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
-      outside,
-      crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
+      propLight: Object.fromEntries(props.map(({ name, light }) => [name, light()])),
+    };
+  }
+
+  /** What the features have made so far, by name. */
+  private readonly made = {} as Made;
+
+  private building(): Building {
+    const { storeys, plan } = this;
+    const ceilingOver: Building['ceilingOver'] = (room, floor, cell) => {
+      const over = this.vaultOver(room, floor, cell);
+      return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
+    };
+    return {
+      plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver,
+      hasVault: (room) => this.hasVault(room),
+      hasWindow: (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side),
+      undersideAt: (floor, cell) => this.undersides.get(`${floor} ${cell}`),
+      outsideAt: (at) => this.outsideMaker(at),
+      inRoom: (room) => this.roomMaker(room),
+      addOutside: (name, maker) => { this.patches.set(name, maker); },
+      takeWall: (stretch) => { this.onWalls.push(stretch); },
+      standOnGround: (at) => { this.standing.push(at); },
+      windows: this.windows, roofs: this.roofs, blind: this.blind, standing: this.standing, onWalls: this.onWalls,
+      wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
     };
   }
 
@@ -476,8 +398,8 @@ class Dresser {
     if (roof) this.buildRoof(maker, cell, roof);
     const above = storeys.at(floor + 1, id);
     const underside = this.undersides.get(`${floor} ${id}`);
-    if (underside && !here) this.buildUnderside(cell, floor, underside);
-    else if (isRoom(above) && above.floor === floor + 1 && !isBuilt(here) && !this.isLanding(floor + 1, id)) this.underBridge(maker, cell, floor);
+    if (underside && !here) buildUnderside(this.castle, cell, floor, underside);
+    else if (isRoom(above) && above.floor === floor + 1 && !isBuilt(here) && !isLanding(plan, floor + 1, id)) this.underBridge(maker, cell, floor);
     if (floor === 1 && !here) this.pave(cell);
   }
 
@@ -702,7 +624,7 @@ class Dresser {
       const hole: Hole | undefined = side.length < 0.9 ? undefined : { width, springing: FLOOR - 0.22 - width / 2, top: FLOOR - 0.22, sill: 0 };
       const over = storeys.at(floor + 1, side.beyond);
       // A landing in the open is a plain slab, and leaves this side to be seen.
-      const isShared = isRoom(over) && over.floor === floor + 1 && !this.isLanding(floor + 1, side.beyond!);
+      const isShared = isRoom(over) && over.floor === floor + 1 && !isLanding(this.plan, floor + 1, side.beyond!);
       this.spandrel(maker, frameOf(side.from, side.to, base), hole, HALF_WALL);
       if (!isShared) this.spandrel(maker, frameOf(side.to, side.from, base), hole, 0);
       // The foot of the outer half of the wall over it, which stands out past the arch.
@@ -723,49 +645,6 @@ class Dresser {
     panel(maker, 'Ashlar wall', frame, 0, side, into, hole.springing - 0.25, FLOOR);
     panel(maker, 'Ashlar wall', frame, frame.length - side, frame.length, into, hole.springing - 0.25, FLOOR);
     halfWall(maker, frame, { material: 'Ashlar wall', mitres: [0, 0], hole: { ...hole, sill: hole.springing }, surround: false, thickness: into, onlyOver: true });
-  }
-
-  // Great arches, and what else is carried over open space.
-
-  /** The two ways that rows of cells run, and how many cells along each some cells reach, with places counted in cells from the plan's middle. */
-  private rowsOf(cells: readonly string[]): { rows: Rows; as: [number, number]; bs: [number, number] } {
-    const step = Math.SQRT2 * H;
-    const [as, bs] = [[], []] as [number[], number[]];
-    for (const id of cells) {
-      const [x, y] = this.storeys.cells.get(id)!.centre;
-      as.push((x + y) / (2 * H));
-      bs.push((y - x) / (2 * H));
-    }
-    const span = (all: number[]): [number, number] => [(Math.round(Math.min(...all)) - 0.5) * step, (Math.round(Math.max(...all)) + 0.5) * step];
-    return { rows: { origin: [0, 0], a: [Math.SQRT1_2, Math.SQRT1_2], b: [-Math.SQRT1_2, Math.SQRT1_2] }, as: span(as), bs: span(bs) };
-  }
-
-  private layUndersides(): Map<string, readonly Facet[]> {
-    const { plan, storeys } = this;
-    const undersides = new Map<string, readonly Facet[]>();
-    for (const arch of plan.arches) {
-      if (arch.over === 'hall') continue;
-      const { rows, bays, springing, top } = this.shapeOf(arch);
-      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top));
-      for (const id of arch.cells) undersides.set(`${arch.floor - 1} ${id}`, facets);
-    }
-    for (const tower of plan.towers) {
-      if (!tower.standsOn) continue;
-      const floor = tower.from - 1;
-      const { rows, as, bs } = this.rowsOf(tower.stem);
-      const base = (floor - 1) * FLOOR;
-      const facets = corbelFacets(rows, as, bs, Math.SQRT2 * H, base + 0.35, base + FLOOR - 0.12);
-      // Now and then the plan leaves out a corner that nothing could reach.
-      for (const id of tower.cells) if (!isBuilt(storeys.at(floor, id)) && isBuilt(storeys.at(tower.from, id))) undersides.set(`${floor} ${id}`, facets);
-    }
-    for (const { cells, facets } of this.spans) for (const id of cells) undersides.set(`${plan.channel!.lowest - 1} ${id}`, facets);
-    for (const room of plan.rooms) {
-      if (!isWideHall(plan, room)) continue;
-      const { rows, bays, springing, top } = this.shapeOfHall(room);
-      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top));
-      for (const id of room.cells) undersides.set(`${room.floor + room.floorsHigh - 1} ${id}`, facets);
-    }
-    return undersides;
   }
 
   /** The wide vault over a hall's top storey, if it has one. */
@@ -791,210 +670,6 @@ class Dresser {
     return isRoom(room) && isWideHall(this.plan, room);
   }
 
-  /** A block's bays: the lines they lie between, both ways. These are the lines that the plan's piers are on. */
-  private divide([a0, a1]: readonly [number, number], [b0, b1]: readonly [number, number], countA: number, countB: number) {
-    const step = Math.SQRT2 * H;
-    const lines = (from: number, to: number, bays: number) => Array.from({ length: bays + 1 }, (_, i) => from + Math.round((i * (to - from)) / step / bays) * step);
-    const [linesA, linesB] = [lines(a0, a1, countA), lines(b0, b1, countB)];
-    const bays = linesA.slice(1).flatMap((a, i) => linesB.slice(1).map((b, j) => ({
-      a: [linesA[i], a] as const, b: [linesB[j], b] as const, isEnd: [i === 0, i === linesA.length - 2, j === 0, j === linesB.length - 2] as const,
-    })));
-    const widest = Math.max(...bays.map(({ a, b }) => Math.max(a[1] - a[0], b[1] - b[0]))) / 2 - HALF_BAND;
-    return { linesA, linesB, bays, widest };
-  }
-
-  /** How many bays some length is divided into: by magic, one. */
-  private baysIn = ([from, to]: readonly [number, number], isMagic: boolean) => (isMagic ? 1 : Math.ceil((to - from) / (Math.SQRT2 * H) / LONGEST_BAY - 1e-6));
-
-  /** The same for the vault of a wide hall, which its walls carry, and piers where it is wide both ways. */
-  private shapeOfHall({ cells, floor, floorsHigh }: Room) {
-    const { rows, as, bs } = this.rowsOf(cells);
-    const isMagic = this.plan.recipe.magic > 0;
-    const { linesA, linesB, bays, widest } = this.divide(as, bs, this.baysIn(as, isMagic), this.baysIn(bs, isMagic));
-    const top = (floor + floorsHigh - 1) * FLOOR - 0.1;
-    const own = new Set(cells);
-    const step = Math.SQRT2 * H;
-    const at = (a: number, b: number): Point => [rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b];
-    const piers = linesA.slice(1, -1).flatMap((a) => linesB.slice(1, -1).flatMap((b): Point[] => (
-      [[-1, -1], [-1, 1], [1, -1], [1, 1]].every(([s, t]) => own.has(this.storeys.cellAt(...at(a + (s * step) / 2, b + (t * step) / 2)) ?? '')) ? [at(a, b)] : [])));
-    return { rows, bays, top, springing: top - Math.min(1.25, widest * 1.1), piers };
-  }
-
-  /** How a great arch's vaults are divided into bays, where they stand and how high they spring. */
-  private shapeOf({ cells, floor, length, bays: count, isMagic }: GreatArch) {
-    const { storeys } = this;
-    const { rows, as, bs } = this.rowsOf(cells);
-    const step = Math.SQRT2 * H;
-    // It runs from one built end to the other.
-    const isAlongA = Math.round((as[1] - as[0]) / step) === length && [as[0] - step / 2, as[1] + step / 2].every((s) => {
-      const t = bs[0] + step / 2;
-      return isBuilt(storeys.at(floor - 1, storeys.cellAt(rows.a[0] * s + rows.b[0] * t, rows.a[1] * s + rows.b[1] * t)));
-    });
-    const { linesA, linesB, bays, widest } = this.divide(as, bs, isAlongA ? count : this.baysIn(as, isMagic), isAlongA ? this.baysIn(bs, isMagic) : count);
-    // The lowest storey that is open under all of it.
-    let low = floor - 1;
-    while (low > 1 && cells.every((id) => !isBuilt(storeys.at(low - 1, id)))) low--;
-    const [ground, top] = [(low - 1) * FLOOR, (floor - 1) * FLOOR - 0.24];
-    return { rows, bays, linesA, linesB, isAlongA, top, springing: Math.max(ground + 1.2, top - widest * 1.1) };
-  }
-
-  private readonly knownCorners = new Map<readonly Facet[], ReturnType<Dresser['cornersOf']>>();
-
-  /**
-   * How much further a face over the edge of a vault goes at a corner, for each unit it stands out from the edge, so that
-   * it meets the next one. In a corner that goes in it is below 0. The edge runs with the vault on its left; `end` is 1 for the end of a side.
-   */
-  private cornersOf(facets: readonly Facet[], floor: number): (corner: string, from: Point, to: Point, end: 1 | -1) => number {
-    const known = this.knownCorners.get(facets);
-    if (known) return known;
-    const [starts, ends] = [new Map<string, number>(), new Map<string, number>()];
-    for (const { id, sides } of this.storeys.cells.values()) {
-      if (this.undersides.get(`${floor} ${id}`) !== facets) continue;
-      for (const { from, to, beyond } of sides) {
-        // Where a wall stands beside the vault there is no face, and the last one ends at it.
-        if (this.undersides.get(`${floor} ${beyond}`) === facets || isBuilt(this.storeys.at(floor, beyond))) continue;
-        const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-        starts.set(pointKey(from), angle);
-        ends.set(pointKey(to), angle);
-      }
-    }
-    const found = (corner: string, from: Point, to: Point, end: 1 | -1) => {
-      const other = (end > 0 ? starts : ends).get(corner);
-      if (other === undefined) return 0;
-      const own = Math.atan2(to[1] - from[1], to[0] - from[0]);
-      const turn = Math.atan2(Math.sin((other - own) * end), Math.cos((other - own) * end));
-      return Math.abs(turn) < 2.5 ? Math.tan(turn / 2) : 0;
-    };
-    this.knownCorners.set(facets, found);
-    return found;
-  }
-
-  /** A cell's share of a vault or a corbel over it, and the face over its open sides. */
-  private buildUnderside({ id, centre, cell, sides }: PlanCell, floor: number, facets: readonly Facet[]) {
-    const { storeys } = this;
-    const maker = this.outsideMaker(centre);
-    undersideOf(maker, facets, centre, cell.outline);
-    const corners = this.cornersOf(facets, floor);
-    for (const { from, to, beyond } of sides) {
-      // Nothing hangs on the walls beside it, from where its arches spring.
-      this.onWalls.push({ from, to, low: Math.min(heightOver(facets, from), heightOver(facets, to)), high: floor * FLOOR });
-      if (this.undersides.get(`${floor} ${beyond}`) === facets) continue;
-      // Under the outer half of the wall over it. A walk or a room that goes on beside it has an underside of its own.
-      const over = storeys.at(floor + 1, beyond);
-      const out = isBuilt(storeys.at(floor + 1, id)) && over !== 'solid' && !(isRoom(over) && over.floor === floor + 1) ? HALF_WALL : 0;
-      // Over a gorge this is under the ground floor.
-      for (let on = floor; on >= Math.min(1, floor) && !isBuilt(storeys.at(on, id)); on--) {
-        // Under the ground floor, the banks are earth.
-        if (isBuilt(storeys.at(on, beyond)) || on < 1 && !storeys.isOverChannel(beyond) && storeys.isInside(beyond)) continue;
-        faceOver(maker, facets, from, to, on <= 1 ? -Infinity : (on - 1) * FLOOR, on * FLOOR, out, [corners(pointKey(from), from, to, -1), corners(pointKey(to), from, to, 1)].map((share) => share * out) as [number, number]);
-      }
-    }
-  }
-
-  /** The piers a great arch stands on, and the half piers at its ends. */
-  private buildPiersOfArches() {
-    for (const arch of this.plan.arches) {
-      if (arch.over === 'hall') continue;
-      const { rows, linesA, linesB, isAlongA, springing } = this.shapeOf(arch);
-      for (const { at, from } of arch.piers) {
-        const isAgainstWall = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)
-          .some((turn) => isBuilt(this.storeys.at(from, this.storeys.cellAt(at[0] + Math.cos(turn) * 0.1, at[1] + Math.sin(turn) * 0.1))));
-        if (isAgainstWall) this.halfPier(at, arch, springing);
-        else this.greatPier(at, (from - 1) * FLOOR, springing, HALF_BAND);
-      }
-      const [ends, across] = isAlongA ? [linesA, linesB] : [linesB, linesA];
-      for (const s of [ends[0], ends.at(-1)!]) {
-        for (const t of across) {
-          const [a, b] = isAlongA ? [s, t] : [t, s];
-          this.halfPier([rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b], arch, springing);
-        }
-      }
-    }
-    for (const room of this.plan.rooms) {
-      if (!isWideHall(this.plan, room)) continue;
-      const { piers, springing } = this.shapeOfHall(room);
-      const [foot, top] = [(room.floor - 1) * FLOOR, springing + 0.02];
-      for (const at of piers) pier(this.roomMaker(room.id), 'Carved stone', { at, from: 0, to: 2 * Math.PI }, foot, shaft(HALF_BAND - 0.02, 0, top - foot));
-    }
-  }
-
-  /** A pier against a wall, at an arch's end or beside it, down to whatever is the first to carry it. */
-  private halfPier(at: Point, { cells, floor }: GreatArch, springing: number) {
-    const { storeys } = this;
-    const open = (on: number) => Array.from({ length: 12 }, (_, i) => ((i + 0.5) / 6) * Math.PI)
-      .some((turn) => { const beside = storeys.cellAt(at[0] + Math.cos(turn) * PIER, at[1] + Math.sin(turn) * PIER); return beside !== undefined && cells.includes(beside) && !isBuilt(storeys.at(on, beside)); });
-    let low = floor - 1;
-    while (low > 1 && open(low - 1)) low--;
-    // No thicker than the walls' own piers, foot and all, to leave the ways beside it clear.
-    this.greatPier(at, (low - 1) * FLOOR, springing, PIER, false);
-    // No banner hangs over it.
-    for (const id of cells) {
-      for (const { from, to } of storeys.cells.get(id)!.sides) {
-        const isStart = pointKey(from) === pointKey(at);
-        if (!isStart && pointKey(to) !== pointKey(at)) continue;
-        const { at: along, length } = frameOf(from, to, 0);
-        const [[fx, fy], [tx, ty]] = isStart ? [along(0, 0, 0), along(0.35, 0, 0)] : [along(length - 0.35, 0, 0), along(length, 0, 0)];
-        this.onWalls.push({ from: [fx, fy], to: [tx, ty], low: (low - 1) * FLOOR, high: springing });
-      }
-    }
-  }
-
-  /** A great pier, but for the parts of it that would stand inside a room beside it. */
-  private greatPier(at: Point, foot: number, top: number, radius: number, hasBase = true) {
-    const { storeys } = this;
-    if (foot === 0) this.standing.push(at);
-    // In a river it goes down to the bed.
-    const depth = foot === 0 ? this.footAt(at) : 0;
-    const own = shaft(radius, 0, top - foot + 0.02);
-    const [below, above] = hasBase ? [radius + 0.05, own] : [radius, [[radius, 0] as [number, number], ...own.slice(3)]];
-    const profile = [...(foot === 0 ? [[below, -depth] as const] : []), ...above].map(([r, z]) => [r, z + foot] as const);
-    const WEDGES = 12;
-    if (depth > FOOTING) pier(this.outsideMaker(at), 'Carved stone', { at, from: 0, to: 2 * Math.PI }, 0, between(profile, -depth, 0));
-    for (let floor = Math.floor(foot / FLOOR + 0.01) + 1; (floor - 1) * FLOOR < top; floor++) {
-      const part = between(profile, floor > 1 ? (floor - 1) * FLOOR : depth > FOOTING ? 0 : -FOOTING, floor * FLOOR);
-      for (let i = 0; i < WEDGES; i++) {
-        const [from, to] = [(i / WEDGES) * 2 * Math.PI, ((i + 1) / WEDGES) * 2 * Math.PI];
-        const beside = storeys.cellAt(at[0] + Math.cos((from + to) / 2) * radius, at[1] + Math.sin((from + to) / 2) * radius);
-        if (!isBuilt(storeys.at(floor, beside))) pier(this.outsideMaker(at), 'Carved stone', { at, from, to }, 0, part);
-      }
-    }
-  }
-
-  // A river or a gorge.
-
-  /** Piers standing in the channel, the vaults of a gorge, and the walls of the banks. */
-  private buildInChannel() {
-    const { plan, storeys, spans } = this;
-    const { channel } = plan;
-    if (!channel) return;
-    const { water, bed } = depthsOf(channel.kind);
-    const done = new Set<string>();
-    for (const { cells, facets, piers, springing } of spans) {
-      if (channel.lowest === 1) for (const id of cells) this.buildUnderside(storeys.cells.get(id)!, 0, facets);
-      for (const at of piers) {
-        if (done.has(pointKey(at))) continue;
-        done.add(pointKey(at));
-        // On a broad foot that stands out of the water.
-        const foot = channel.kind === 'river' ? 0.3 - water : 1.4 - bed;
-        const profile = [[HALF_BAND + 0.18, -bed - BED_FOOTING], [HALF_BAND + 0.18, foot - 0.12], [HALF_BAND, foot], ...shaft(HALF_BAND, foot, springing + 0.02).slice(3)] as [number, number][];
-        pier(this.outsideMaker(at), 'Carved stone', { at, from: 0, to: 2 * Math.PI }, 0, profile);
-      }
-    }
-    for (const id of channel.cells) {
-      for (const { from, to, beyond, length } of storeys.cells.get(id)!.sides) {
-        if (storeys.isOverChannel(beyond) || !storeys.isInside(beyond)) continue;
-        const isWalled = !isBuilt(storeys.at(1, id)) && isBuilt(storeys.at(1, beyond));
-        panel(this.outsideMaker(from), 'Ashlar wall', frameOf(from, to, 0), 0, length, isWalled ? HALF_WALL : 0, -BANK_WALL, isWalled ? -FOOTING : 0);
-      }
-    }
-  }
-
-  /** How far down what stands on the ground goes at a place: to the bed, in a channel. */
-  private footAt(at: Point): number {
-    const { channel } = this.plan;
-    return channel && this.storeys.isOverChannel(this.storeys.cellAt(at[0], at[1])) ? depthsOf(channel.kind).bed + BED_FOOTING : FOOTING;
-  }
-
   /** The same for a wall's piers, which over a gorge end where the vault under them begins. */
   private wallFootAt([x, y]: Point): number {
     const { channel } = this.plan;
@@ -1003,94 +678,9 @@ class Dresser {
     return over ? 0 : FOOTING;
   }
 
-  /** Piers from under each bridge down to the first thing that can carry them, at the corners of its cells. */
-  private buildPiersUnderBridges() {
-    const { storeys, plan } = this;
-    const cellsAt = new Map<string, string[]>();
-    for (const { id, sides } of storeys.cells.values()) {
-      // Its sides are divided at its neighbours' corners, which can be on the middle of its own.
-      for (const { from: p } of sides) cellsAt.set(pointKey(p), [...(cellsAt.get(pointKey(p)) ?? []), id]);
-    }
-    const done = new Set<string>();
-    for (const room of plan.rooms.filter(({ floor }) => floor > 1)) {
-      for (const id of room.cells) {
-        if (isBuilt(storeys.at(room.floor - 1, id)) || this.undersides.has(`${room.floor - 1} ${id}`) || this.isLanding(room.floor, id)) continue;
-        for (const at of storeys.cells.get(id)!.cell.outline) {
-          for (let floor = room.floor - 1; floor >= 1; floor--) {
-            const key = `${floor} ${pointKey(at)}`;
-            if (done.has(key) || cellsAt.get(pointKey(at))!.some((beside) => isBuilt(storeys.at(floor, beside)))) break;
-            done.add(key);
-            if (floor === 1) this.standing.push(at);
-            pier(this.outsideMaker(at), 'Carved stone', { at, from: 0, to: 2 * Math.PI }, (floor - 1) * FLOOR, plainPier(PIER, floor === 1 ? -this.footAt(at) : 0, FLOOR, true));
-          }
-        }
-      }
-    }
-  }
-
   /** Paving on the way to each gate. */
   private pave({ cell, centre }: PlanCell) {
     if (isPaved(this.storeys, cell.id)) this.outsideMaker(centre).level('Flagstone floor', centre, cell.outline, 0.01);
-  }
-
-  // Stairs.
-
-  private wellMaker({ isMagic, cells, from }: Stairwell): MeshMaker {
-    const middle = this.storeys.cells.get(cells[4])!.centre;
-    return isMagic ? this.outsideMaker(middle) : this.roomMaker((this.storeys.at(from, cells[4]) as Room).id);
-  }
-
-  /** Whether a cell is a landing of a stairwell in the open, which stands on nothing. */
-  private isLanding(floor: number, cell: string): boolean {
-    return this.plan.stairwells.some(({ isMagic, landings, from }) => isMagic && landings[floor - from] === cell);
-  }
-
-  /** The landings of the open stairwells, but for the lowest, which is on the floor. Where no flight goes on there is a balustrade. */
-  private buildLandings() {
-    const { storeys, plan } = this;
-    for (const well of plan.stairwells) {
-      const maker = this.wellMaker(well);
-      well.landings.forEach((id, i) => {
-        const floor = well.from + i;
-        const { centre, sides } = storeys.cells.get(id)!;
-        const height = (floor - 1) * FLOOR;
-        const flights = plan.stairs.flatMap(({ kind, bottom, top, over }) => (kind !== 'flight' ? []
-          : [...(bottom.floor === floor && bottom.cell === id ? [over![0]] : []), ...(top.floor === floor && top.cell === id ? [over!.at(-1)!] : [])]));
-        const inner = sides.filter(({ beyond }) => beyond !== undefined && well.cells.includes(beyond));
-        const wayTo = (beyond: string) => direction(centre, storeys.cells.get(beyond)!.centre);
-        if (i > 0) slab(maker, centre, wayTo(inner[0].beyond!), height);
-        // In the open it has a walk's own battlements instead.
-        if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!)) guardSide(maker, centre, wayTo(beyond!), height);
-      });
-    }
-  }
-
-  private buildStair({ kind, room: roomId, bottom, top, over }: FloorPlan['stairs'][number]) {
-    const { storeys, plan } = this;
-    const base = (bottom.floor - 1) * FLOOR;
-    if (kind === 'flight') {
-      const [first, corner, last] = over!.map((id) => storeys.cells.get(id)!.centre);
-      const well = plan.stairwells.find(({ cells }) => cells.includes(bottom.cell))!;
-      openFlight(this.wellMaker(well), [first, corner, last], storeys.cells.get(well.cells[4])!.centre, base, well.isMagic);
-      return;
-    }
-    const maker = this.roomMaker(roomId);
-    const cell = storeys.cells.get(bottom.cell)!;
-    if (kind === 'spiral') {
-      const { edge: [p, q] } = plan.openings.find((opening) => opening.floor === bottom.floor && opening.between.includes(bottom.cell))!;
-      const out: Point = [(p[0] + q[0]) / 2 - cell.centre[0], (p[1] + q[1]) / 2 - cell.centre[1]];
-      const size = Math.hypot(...out);
-      const landing = cell.cell.outline.findIndex((_, i) => facesTowards(cell.cell.outline, i, [out[0] / size, out[1] / size]));
-      spiralFlight(maker, cell.cell.outline, cell.centre, landing, base);
-      return;
-    }
-    const middleOf = (floor: number, id: string): { middle: Point; width: number } => {
-      const { edge: [p, q] } = plan.openings.find((opening) => opening.floor === floor && opening.between.includes(id) && opening.kind !== 'open')!;
-      return { middle: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], width: Math.hypot(q[0] - p[0], q[1] - p[1]) };
-    };
-    const lower = plan.rooms.find(({ id }) => id === roomId)!.cells.find((id) => id !== top.cell)!;
-    const [foot, head] = [middleOf(bottom.floor, lower), middleOf(top.floor, top.cell)];
-    straightFlight(maker, foot.middle, head.middle, head.width, base);
   }
 
   // Light.
