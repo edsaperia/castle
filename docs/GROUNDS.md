@@ -12,7 +12,9 @@ Ed, 2026-12-26: "Put gardens or lawns in currently clear/flat areas around the c
 
 So a valley has the most, and a crag or a steep headland little: some castles have only lawn, and no plots.
 
-## For whoever plants them
+## The list of plots
+
+They are planted by `planting.ts` ([PLANTING.md](PLANTING.md)).
 
 `grounds.plots` is on `CastleShape` (what the page has), on `CastleGround` (where the land is made) and so on `Castle`. Each `Plot` has:
 
@@ -28,19 +30,8 @@ The ground in a plot is not level: it follows the land. Something planted stands
 
 A plot's size and kinds are set by the constants at the top of the file, and the shares of each kind in `layGrounds`.
 
-## What stands in them now
-
-`layPlotPieces` (`src/castle/plotPieces.ts`) puts some of the pieces of [GARDENS.md](GARDENS.md) in the plots, chosen by the seed and alike on both sides of the way in. They are on `CastleGround.plotPieces`, and are made where the land is, for only there is the ground's height known.
-
-- **Beds**: a statue, an urn, a sundial or a bird bath where the grass crosses.
-- **Knot garden**: a planter, and a low box hedge round the bed with a gap in each side. The hedge goes up and down with the ground in lengths of about 0.62.
-- **Lawn**: a basin fountain between two benches where the ground is level enough, a statue, or an urn in each corner.
-- **Maze**, and any plot the road crosses: nothing.
-
-Each stands as high as the highest ground under it, with a footing into the lower side. The player meets it as a plain block. Whoever plants a knot garden may want to change or take out its hedge there.
-
 ## How it is drawn
 
-The lawns, paths and beds add nothing to draw. The pieces go in with the road's stone, and add two draws at most, for hedges and for water. `groundsMap` makes one small picture, 384 pixels across the grounds, that says how far inside a plot, its paths and its beds each place is, and how much is mown round it. The ground's own material (`layTurf` in `grassView.ts`) looks that up once for each pixel, and paints lawn with mowing stripes, gravel with a pale edge, and earth. So it all follows the land exactly, with sharp edges close by. Lawn takes the season's own green, a little richer than the meadow's.
+The grounds add nothing to draw. `groundsMap` makes one small picture, 384 pixels across the grounds, that says how far inside a plot, its paths and its beds each place is, and how much is mown round it. The ground's own material (`layTurf` in `grassView.ts`) looks that up once for each pixel, and paints lawn with mowing stripes, gravel with a pale edge, and earth. So it all follows the land exactly, with sharp edges close by. Lawn takes the season's own green, a little richer than the meadow's.
 
 No blades of wild grass grow on any of it (`isKept`).

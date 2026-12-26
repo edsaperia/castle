@@ -13,8 +13,6 @@ import { fromChannel } from '../terrain/site';
 import type { Terrain } from '../terrain/terrain';
 import { carryOn, layApproach, onRoad, type Approach, type Lie } from './approach';
 import { chanceOf } from './chance';
-import type { GardenPiece } from './garden';
-import { layPlotPieces } from './plotPieces';
 import { isKept, layGrounds, type Grounds } from './grounds';
 import { entrancesOf, groundFall, inFrame, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, outOfFrame, startOut } from './entrances';
 import type { Storeys } from './storeys';
@@ -30,8 +28,6 @@ export interface CastleGround {
   approach: Approach | null;
   /** The lawns and garden plots round the castle. None with a plain gate. */
   grounds: Grounds | null;
-  /** What stands in those plots. */
-  plotPieces: GardenPiece[];
 }
 
 /** A moat looks so many times deeper than it is, for still water full of weed. */
@@ -254,7 +250,6 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     return [{ ...tree, ground: heightAt(levelled, tree.x, tree.y) }];
   });
   let grounds: Grounds | null = null;
-  let plotPieces: GardenPiece[] = [];
   if (approach) {
     const [front] = entrancesOf(plan);
     const placed = trees.map((tree) => inFrame(front, ...(turned([tree.x - site.x, tree.y - site.y], -turn) as [number, number])));
@@ -276,13 +271,12 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
       fromRoad: (u, v) => onRoad(approach, ...(outOfFrame(front, u, v) as [number, number])).away,
       trees: placed,
     }, inFrame(front, 0, 0), chance);
-    plotPieces = layPlotPieces(front, grounds, groundAt, chance);
     trees = trees.filter((_, i) => !isKept(grounds!, ...(placed[i] as [number, number])));
   }
   // The map's drawing has z = -y, so a turn by `turn` in plan is the same turn about the drawing's upright.
   const toMap = new THREE.Matrix4().makeRotationY(turn).setPosition(site.x, level + SUNK, -site.y);
   const shaped = isPlain ? {} : { slope: slopes(levelled), riverDepth, moisture, bare, murk };
-  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach, grounds, plotPieces };
+  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach, grounds };
 }
 
 /** Beside a gorge, squares of ground steeper than this are out of bounds: whoever fell in could never climb out. */

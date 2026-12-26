@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildLand, createCastle, DEMO_RECIPE, planFor, terrainFor, type Castle } from '../src/castle/createCastle';
+import { bothLevels, buildLand, buildStone, DEMO_RECIPE, planFor, terrainFor, type Castle, type Planned, type Stone } from '../src/castle/createCastle';
 import type { Point } from '../src/grid/grid';
 import { tick } from '../src/player/movement';
 import { groundGeometry } from '../src/render/terrainView';
@@ -23,8 +23,17 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
   let castle: Castle;
   /** How high the land is at a place in the plan. */
   let landAt: (at: Point) => number;
+  // Its stone and its land are each made in a hook of their own: together they took over 10 s on CI.
+  const recipe = { ...DEMO_RECIPE, siteKind };
+  let [planned, stone]: [Planned?, Stone?] = [];
   beforeAll(() => {
-    castle = createCastle({ ...DEMO_RECIPE, siteKind }, seed);
+    planned = planFor(recipe, seed);
+    stone = buildStone(recipe, seed, planned);
+  });
+  beforeAll(() => {
+    const { plan, dressed, level } = stone!;
+    const { ground, onLand, start, level: land } = buildLand(recipe, seed, planned);
+    castle = { plan, dressed, ground, onLand, start, level: bothLevels(openMeshLevel(level), openMeshLevel(land)) };
     const { terrain, toPlan } = castle.ground;
     const toMap = toPlan.clone().invert();
     landAt = ([x, y]) => {

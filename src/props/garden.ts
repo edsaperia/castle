@@ -6,18 +6,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, HEDGE, type GardenModel, type PillarState, type StatueFigure } from '../gardenFitting';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { hash01 } from '../materials/noise';
+import type { Season } from '../sky/settings';
+import { flowerMaterial, sameOnBothSides } from './flowerMaterial';
 import { slab } from './arches';
 import { ball, bar, box, Parts, turned } from './parts';
+import { flowerBed, knotGarden, roseArbour, roseBush, topiary } from './plants';
 import { falls, flowing, pool } from './water';
 
-export type GardenMaterial = Extract<MaterialName, 'Carved stone' | 'Flagstone floor' | 'Gravel' | 'Box hedge' | 'Rough timber' | 'Wrought iron'> | 'Water';
+export type GardenMaterial = Extract<MaterialName, 'Carved stone' | 'Flagstone floor' | 'Gravel' | 'Box hedge' | 'Rough timber' | 'Wrought iron'> | 'Water' | 'Flowers';
 /** Shapes by material: one for each. */
 export type GardenShapes = Map<GardenMaterial, THREE.BufferGeometry>;
 
 type Spot = readonly [number, number, number];
 type Radii = readonly [y: number, across: number, deep: number, forward?: number];
 
-class Shapes {
+export class Shapes {
   private readonly all = new Map<GardenMaterial, THREE.BufferGeometry[]>();
   add(material: GardenMaterial, ...geometries: THREE.BufferGeometry[]): this {
     this.all.set(material, [...(this.all.get(material) ?? []), ...geometries]);
@@ -28,7 +31,7 @@ class Shapes {
     return new Map([...this.all].map(([material, geometries]) => {
       const loose = geometries.map((geometry) => {
         const own = geometry.index ? geometry.toNonIndexed() : geometry;
-        if (material !== 'Water') own.deleteAttribute('uv');
+        if (material !== 'Water' && material !== 'Flowers') own.deleteAttribute('uv');
         return own;
       });
       const merged = mergeGeometries(loose);
@@ -437,16 +440,29 @@ const path = ({ width, height, design }: GardenModel): GardenShapes =>
 const MAKERS: Record<GardenModel['kind'], (model: GardenModel) => GardenShapes> = {
   Statue: statue, Pillar: pillar, 'Tiered fountain': tieredFountain, 'Basin fountain': basinFountain, 'Bird bath': birdBath, Well: well, Sundial: sundial,
   'Stone bench': bench, Urn: urn, Planter: planter, Hedge: hedge, 'Garden path': path,
+  'Flower bed': (model) => flowerBed(new Shapes(), model), 'Knot garden': (model) => knotGarden(new Shapes(), model), 'Rose bush': (model) => roseBush(new Shapes(), model),
+  'Rose arbour': (model) => roseArbour(new Shapes(), model), Topiary: (model) => topiary(new Shapes(), model),
 };
 
 export const gardenShapes = (model: GardenModel): GardenShapes => MAKERS[model.kind](model);
 
-/** One piece by itself. If it has water, `userData.blow` makes that flow. */
-export function gardenPiece(library: MaterialLibrary, model: GardenModel): THREE.Group {
+/** A block as wide as the foot of a garden piece, from there down into the ground. */
+export function footingUnder(shapes: GardenShapes, deep: number): THREE.BufferGeometry {
+  const position = shapes.get('Carved stone')!.getAttribute('position');
+  let [wide, long] = [0, 0];
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) < 0.01) [wide, long] = [Math.max(wide, Math.abs(position.getX(i))), Math.max(long, Math.abs(position.getZ(i)))];
+  }
+  return new THREE.BoxGeometry(wide * 2, deep, long * 2).translate(0, -deep / 2, 0).toNonIndexed();
+}
+
+/** One piece by itself, in a season. If it has water, `userData.blow` makes that flow. */
+export function gardenPiece(library: MaterialLibrary, model: GardenModel, season: Season = 'summer'): THREE.Group {
   const parts = new Parts(library);
   let flow: ((seconds: number) => void) | undefined;
   for (const [material, geometry] of gardenShapes(model)) {
-    if (material !== 'Water') parts.add(material, geometry);
+    if (material === 'Flowers') parts.addWith(sameOnBothSides(flowerMaterial(season)), geometry);
+    else if (material !== 'Water') parts.add(material, geometry);
     else {
       const water = flowing(new THREE.MeshStandardMaterial({ roughness: 0.25 }));
       flow = water.flow;

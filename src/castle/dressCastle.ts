@@ -20,7 +20,7 @@ import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spire
 import { shadeOutside } from './skyShade';
 import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
-import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
+import { brokenWall, fallenStone, growIvy, growRoses, growTuft } from './ruins';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { buildUnderside } from './undersides';
@@ -479,6 +479,10 @@ class Dresser {
     if (!hasHole && length > 1.5 && roll('climbing') < 0.14) {
       const high = 1.5 + 1.1 * roll('climbing high');
       growIvy(maker, 'climbing ivy', frame, length / 2, HALF_WALL + 0.025, -0.05, 1.5, high, roll('climbing'));
+      this.takeWall(frame, 1.5, 0, high);
+    } else if (!hasHole && length > 1.5 && roll('roses') < (entrancesOf(this.plan)[0].kind === 'porch' ? 0.3 : 0.12)) {
+      const high = 1 + 0.7 * roll('roses high');
+      growRoses(maker, frame, length / 2, HALF_WALL + 0.025, 1.4, high, roll('roses'));
       this.takeWall(frame, 1.5, 0, high);
     }
     for (let k = 0; k < 3; k++) {

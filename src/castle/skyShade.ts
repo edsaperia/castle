@@ -142,7 +142,7 @@ export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys:
   const known = new Map<number, number>();
   for (const { material, positions, normals, light } of outside.flat()) {
     // A plant's leaves face every way, whatever its flat sheets do: it is lit as from above.
-    const isPlant = material === 'Ledge plants';
+    const isPlant = material === 'Ledge plants' || material === 'Flowers';
     for (let i = 0; i < positions.length / 3; i++) {
       const x = positions[i * 3];
       const y = -positions[i * 3 + 2];
