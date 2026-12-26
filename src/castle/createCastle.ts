@@ -26,7 +26,6 @@ export interface Castle {
   plan: FloorPlan;
   dressed: DressedCastle;
   ground: CastleGround;
-  packed: PackedLevel;
   level: Level;
   start: Player;
 }
@@ -77,33 +76,69 @@ export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Play
   return placePlayer(x, 0.05, -y, Math.atan2(-inward[0], inward[1]));
 }
 
-export function createCastle(recipe: RecipeRequest, seed: number): Castle {
-  // A wall that follows the edge of its site has to know the land first; any other is planned before it, on any land.
-  const landOf = (own: number) => generateTerrain({ seed: own, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
-  let land: Terrain | undefined;
+interface Planned { plan: FloorPlan; terrain?: Terrain }
+
+const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
+
+/** The plan of a castle. A wall that follows the edge of its site has to know the land first; any other does not. */
+function planFor(recipe: RecipeRequest, seed: number): Planned {
+  let terrain: Terrain | undefined;
   const plan = firstPlan(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
-    land = landOf(own);
-    return { edge: siteEdge(land, turnFor(land)) };
+    terrain = terrainFor(recipe, own);
+    return { edge: siteEdge(terrain, turnFor(terrain)) };
   });
-  const dressed = dressCastle(plan);
-  const ground = layGround(land ?? landOf(plan.seed), plan, dressed.storeys);
-  const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  const packed = packMeshLevel([...outdoors, ...castleSolids(dressed)]);
-  return { plan, dressed, ground, packed, level: openMeshLevel(packed), start: startBefore(plan) };
+  return { plan, terrain };
 }
 
-/** A castle as plain data, which one thread can hand to another. `openCastle` opens it. */
-export interface PackedCastle {
+/** The castle's stone and all that is in it, and how the player meets it. */
+export interface Stone { plan: FloorPlan; dressed: DressedCastle; level: PackedLevel }
+
+export function buildStone(recipe: RecipeRequest, seed: number, { plan }: Planned = planFor(recipe, seed)): Stone {
+  const dressed = dressCastle(plan);
+  return { plan, dressed, level: packMeshLevel(castleSolids(dressed)) };
+}
+
+/** The land it stands on. It needs only the plan, which is quick to make again, so it can be made while the stone is. */
+export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }: Planned = planFor(recipe, seed)): { ground: CastleGround; level: PackedLevel } {
+  const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, new Storeys(plan));
+  const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
+  return { ground, level: packMeshLevel(outdoors) };
+}
+
+/** What is met in either of two levels. */
+export function bothLevels(one: Level, other: Level): Level {
+  return {
+    surfaceBelow(x, z, top, bottom) {
+      const [a, b] = [one.surfaceBelow(x, z, top, bottom), other.surfaceBelow(x, z, top, bottom)];
+      return a === undefined || (b !== undefined && b > a) ? b : a;
+    },
+    nearest(x, z, bottom, top, radius) {
+      const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
+      return !a || (b && b.distance < a.distance) ? b : a;
+    },
+  };
+}
+
+export function createCastle(recipe: RecipeRequest, seed: number): Castle {
+  const planned = planFor(recipe, seed);
+  const [{ plan, dressed, level: stone }, { ground, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
+  return { plan, dressed, ground, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start: startBefore(plan) };
+}
+
+/** A castle's stone as plain data, which one thread can hand to another. */
+export interface PackedStone {
   plan: FloorPlan;
   dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
   /** What its storeys were made with, besides the plan. They are quick to make again. */
   storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[] };
-  land: Land;
-  turn: number;
-  toPlan: number[];
   level: PackedLevel;
-  start: Player;
 }
+export interface PackedLand { land: Land; turn: number; toPlan: number[]; level: PackedLevel }
+
+export const packStone = ({ plan, dressed: { plan: _, storeys, ...dressed }, level }: Stone): PackedStone =>
+  ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers }, level });
+export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnType<typeof buildLand>): PackedLand =>
+  ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), level });
 
 /** What the page needs of a castle, to draw it and to walk in it. */
 export interface OpenCastle {
@@ -116,16 +151,9 @@ export interface OpenCastle {
   start: Player;
 }
 
-export function packCastle({ plan, dressed: { plan: _, storeys, ...dressed }, ground, packed, start }: Castle): PackedCastle {
-  return {
-    plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers }, land: makeLand(ground.terrain),
-    turn: ground.turn, toPlan: ground.toPlan.toArray(), level: packed, start,
-  };
-}
-
-export function openCastle({ plan, dressed, storeys: { raised, towers }, land, turn, toPlan, level, start }: PackedCastle): OpenCastle {
+export function openCastle({ plan, dressed, storeys: { raised, towers }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
   return {
     plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, land,
-    turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: openMeshLevel(level), start,
+    turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: bothLevels(openMeshLevel(level), openMeshLevel(outdoors)), start: startBefore(plan),
   };
 }

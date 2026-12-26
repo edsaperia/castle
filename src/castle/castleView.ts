@@ -55,6 +55,8 @@ export interface CastleView {
   readonly effort: Effort;
 }
 
+const CANDLELIT = new THREE.Color(0xffae6a).multiplyScalar(0.012);
+
 /** One castle, as it is drawn. */
 interface Shown {
   object: THREE.Group;
@@ -107,7 +109,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const waterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
   const treeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const landMaterials = { ground: groundMaterial, water: waterMaterial, trees: treeMaterial };
-  const darkMaterial = new THREE.MeshBasicMaterial({ color: 0x07080b, side: THREE.DoubleSide });
+  const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
   let lampShapes: LampShapes | undefined;
@@ -266,6 +268,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       dome.show(seen);
       light.show(seen);
       materials.light.setSky(seen);
+      // A room seen from too far off to look into: a little of the sky, and a little candlelight.
+      darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
       materials.light.setLamps(dressed.lamps, dressed.roomNumbers);
       scene.add(object);
       light.direct.updateMatrixWorld();

@@ -1,4 +1,4 @@
-import type { CurtainWall, RecipeRequest, SiteKind, Symmetry, SymmetryDegree } from '../recipe/recipe';
+import { DEFAULT_RECIPE, type CurtainWall, type RecipeRequest, type SiteKind, type Symmetry, type SymmetryDegree } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { DEMO_RECIPE } from './createCastle';
 
@@ -39,7 +39,7 @@ const PROPERTIES = [
 export function writeAddress(search: string, recipe: RecipeRequest, seed: number): string {
   const address = new URLSearchParams(search);
   for (const [name, property] of PROPERTIES) {
-    if (recipe[property] === undefined || recipe[property] === DEMO_RECIPE[property]) address.delete(name);
+    if (recipe[property] === undefined || recipe[property] === (DEMO_RECIPE[property] ?? DEFAULT_RECIPE[property])) address.delete(name);
     else address.set(name, String(recipe[property]));
   }
   address.set('seed', String(seed));

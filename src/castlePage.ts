@@ -1,4 +1,5 @@
 import { readAddress, skyOver, writeAddress } from './castle/address';
+import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
 import { openCastle, type OpenCastle } from './castle/createCastle';
@@ -40,17 +41,19 @@ async function build(seed: number) {
   const own = ++latest;
   const began = performance.now();
   making.textContent = 'Building the castle…';
+  document.body.classList.toggle('walking', walk !== undefined);
   document.body.classList.add('making');
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   void workshop.make('glass', { seed, tiles: [] });
   try {
-    const packed = await workshop.make('castle', { recipe, seed });
+    const land = workshop.make('land', { recipe, seed });
+    // A recipe that is refused is refused by both, and it is enough to hear it once.
+    land.catch(() => {});
+    const stone = await workshop.make('stone', { recipe, seed });
+    const glass = await workshop.make('glass', { seed: stone.plan.seed, tiles: stone.dressed.glass });
     if (own !== latest) return;
-    const glass = await workshop.make('glass', { seed: packed.plan.seed, tiles: packed.dressed.glass });
-    const ready = await materials;
-    if (own !== latest) return;
-    const next = openCastle(packed);
-    view ??= createCastleView(canvas, ready);
+    const next = openCastle(stone, await land);
+    view ??= createCastleView(canvas, await materials);
     await view.show(next, glass, createSky(skyOver(next.plan.seed, asked.sky)), () => own === latest);
     if (own !== latest) return;
     castle = next;
@@ -83,6 +86,11 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
 });
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
 onPress(element('#new-castle'), () => build(anySeed()));
+const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
+  recipe = chosen;
+  void build(anySeed());
+});
+onPress(element('#choose'), () => chooser.open(recipe));
 
 // iPhones have no full screen for a page, so there the button stays hidden.
 fullScreen.hidden = !document.fullscreenEnabled;

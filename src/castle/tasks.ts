@@ -3,7 +3,7 @@
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
 import type { LightPicture } from '../props/glazedCells';
 import type { RecipeRequest } from '../recipe/recipe';
-import { createCastle, packCastle, type PackedCastle } from './createCastle';
+import { buildLand, buildStone, packLand, packStone, type PackedLand, type PackedStone } from './createCastle';
 import { designsFor, glassSheet, paintTile, prepareGlazing } from './glassSheet';
 import type { Model } from './furnish';
 import type { GlassTile } from './glassTiles';
@@ -19,8 +19,11 @@ let makeModels: ReturnType<typeof createModelMaker> | undefined;
 const paintMaterials = () => new Map(MATERIAL_NAMES.filter((name) => name !== 'Rubble wall').map((name) => [name, surfacePicture(tilingSurface(name, LIBRARY_SEED))]));
 
 export const TASKS = {
-  /** The whole castle, on its land. */
-  castle: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedCastle => packCastle(createCastle(recipe, seed)),
+  /** The castle's plan, its stone and what is in it. */
+  stone: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedStone => packStone(buildStone(recipe, seed)),
+
+  /** The land that the same castle stands on. */
+  land: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedLand => packLand(buildLand(recipe, seed)),
 
   /** The pictures of all the materials that repeat. */
   materials: (_: null): Map<MaterialName, SurfacePicture> => {

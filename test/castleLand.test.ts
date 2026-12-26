@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
-import { createCastle, DEMO_RECIPE, openCastle, packCastle } from '../src/castle/createCastle';
+import { buildLand, buildStone, DEMO_RECIPE, openCastle, packLand, packStone } from '../src/castle/createCastle';
 import { layTile, makeLand, MOST_IN_TILE, type Land } from '../src/castle/land';
 import { buffersIn } from '../src/castle/packed';
 import { heightAt } from '../src/terrain/heightfield';
@@ -68,10 +68,11 @@ describe('the ground as it is drawn', () => {
 
 describe('a castle handed from one thread to another', () => {
   it('is the same castle, and can be walked', () => {
-    const made = createCastle(DEMO_RECIPE, 3);
-    const packed = packCastle(made);
+    const made = buildStone(DEMO_RECIPE, 3);
+    const packed = packStone(made);
+    const land = packLand(buildLand(DEMO_RECIPE, 3));
     // As the browser does it: what is given away is gone from here.
-    const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }));
+    const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
     expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(7, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(7, cell) === 'solid'));
     expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(10, 2);

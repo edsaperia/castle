@@ -3,7 +3,7 @@ import type { OrderFor, ResultOf, TaskName } from './tasks';
 import type { Answer, Order } from './worker';
 
 /** Which thread does what. Each keeps what it can use again, so the same work always goes to the same one. */
-const THREAD: Record<TaskName, number> = { castle: 0, materials: 1, furnishings: 1, glass: 2 };
+const THREAD: Record<TaskName, number> = { stone: 0, materials: 1, furnishings: 1, glass: 2, land: 3 };
 
 export interface Workshop {
   /** Does one of the tasks. It fails with the reason as the task gives it. */
