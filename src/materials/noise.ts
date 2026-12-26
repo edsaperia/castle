@@ -36,7 +36,7 @@ export interface NoiseOptions {
 
 /**
  * Smooth random values, one per pixel, that continue across opposite edges.
- * They lie in [0, 1] and average about 0.5.
+ * They lie in [0, 1] and average about 0.5. (Gradient noise: each lattice corner has a random slope.)
  */
 export function noiseField(width: number, height: number, seed: number, { cells, octaves = 4 }: NoiseOptions): Float32Array {
   const field = new Float32Array(width * height);
@@ -49,25 +49,41 @@ export function noiseField(width: number, height: number, seed: number, { cells,
     // Finer than the pixels would only be speckle.
     if (octave > 0 && (across > width / 2 || up > height / 2)) break;
     total += strength;
-    const lattice = Float32Array.from({ length: across * up }, () => rng() * strength);
-    const row = new Float32Array(across + 1);
+    const slopeX = new Float32Array(across * up);
+    const slopeY = new Float32Array(across * up);
+    for (let i = 0; i < slopeX.length; i++) {
+      const angle = rng() * 2 * Math.PI;
+      slopeX[i] = Math.cos(angle) * strength;
+      slopeY[i] = Math.sin(angle) * strength;
+    }
+    // Along one row of pixels, each lattice column's value and its slope to the right.
+    const value = new Float32Array(across + 1);
+    const slope = new Float32Array(across + 1);
     for (let y = 0; y < height; y++) {
-      const fy = (y / height) * up;
+      const fy = ((y + 0.5) / height) * up;
       const y0 = Math.floor(fy);
-      const y1 = (y0 + 1) % up;
-      const ty = smoothstep(0, 1, fy - y0);
+      const ty = fy - y0;
+      const blend = fade(ty);
+      const below = y0 * across;
+      const above = ((y0 + 1) % up) * across;
       for (let i = 0; i <= across; i++) {
         const c = i % across;
-        row[i] = lerp(lattice[y0 * across + c], lattice[y1 * across + c], ty);
+        value[i] = lerp(slopeY[below + c] * ty, slopeY[above + c] * (ty - 1), blend);
+        slope[i] = lerp(slopeX[below + c], slopeX[above + c], blend);
       }
       for (let x = 0; x < width; x++) {
-        const fx = (x / width) * across;
+        const fx = ((x + 0.5) / width) * across;
         const x0 = Math.floor(fx);
-        const t = fx - x0;
-        field[y * width + x] += row[x0] + (row[x0 + 1] - row[x0]) * t * t * (3 - 2 * t);
+        const tx = fx - x0;
+        const left = value[x0] + slope[x0] * tx;
+        const right = value[x0 + 1] + slope[x0 + 1] * (tx - 1);
+        field[y * width + x] += left + (right - left) * fade(tx);
       }
     }
   }
-  for (let i = 0; i < field.length; i++) field[i] /= total;
+  for (let i = 0; i < field.length; i++) field[i] = clamp01(0.5 + field[i] / total);
   return field;
 }
+
+/** A blend from 0 to 1 that starts and ends level and without a bend. */
+const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: materials and props</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/workshop/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Materials</h1>
+      <div id="swatches"></div>
+      <h1>Props</h1>
+      <canvas id="room" aria-label="A room of props in 3D"></canvas>
+      <div id="views"></div>
+    </main>
+    <form id="controls">
+      <label for="seed">Seed</label>
+      <input id="seed" type="number" inputmode="numeric" min="0" max="999999" step="1" required />
+      <button type="button" id="new-seed">New seed</button>
+    </form>
+    <script type="module" src="/src/workshop/main.ts"></script>
+  </body>
+</html>
