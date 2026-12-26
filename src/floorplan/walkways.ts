@@ -198,8 +198,8 @@ class Planner {
 
   /** Whether another wall leans in over an end of this one, as beside an octagon, so that a walkway would run out to nothing there. */
   private isPinched(floor: number, { cell, side: { from, to } }: Step): boolean {
-    // An octagon that is built up nearly this far may rise into a turret, which the plan does not know of.
-    const mayRise = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && [1, 2].some((down) => this.isBuilt(floor - down, id));
+    // An octagon that is built up nearly this far may rise into a turret, which the plan does not know of: two storeys at most, and battlements on them.
+    const mayRise = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && [1, 2, 3].some((down) => this.isBuilt(floor - down, id));
     // And one that stands on piers has them at its corners, which are close before the walls next to it.
     const isOnPiers = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && !this.isBuilt(floor, id) && !this.isUnderSky(floor, id);
     const isWall = (id: string) => this.in(floor, id) !== this.in(floor, cell) || this.in(floor, id) === undefined && mayRise(id) || isOnPiers(id);

@@ -11,10 +11,11 @@ import type { RecipeRequest } from '../src/recipe/recipe';
 import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { walkWalkway } from './helpers/walkRoutes';
 
-/** The demo's castle and a plainer one, each with every kind of walkway and a cloister; one whose hall's gallery is under a wide vault; one that is mirrored; and two where piers or towers stand close by. */
+/** The demo's castle and a plainer one, each with every kind of walkway and a cloister; one whose hall's gallery is under a wide vault; one that is mirrored; and three where piers or towers stand close by. */
 const CASES: [string, RecipeRequest, number][] = [
   ['the demo’s', DEMO_RECIPE, 21], ['a plainer one', {}, 28], ['one with a gallery round its widest hall', DEMO_RECIPE, 228], ['a mirrored one', { symmetry: 'mirror' }, 49],
   ['one with a bridge high over its walls', DEMO_RECIPE, 41], ['one with towers beside its walls', DEMO_RECIPE, 214],
+  ['one with a tower that rises two storeys past a balcony', { ...DEMO_RECIPE, siteKind: 'gorge' }, 910],
 ];
 
 const lengthOf = ({ sides }: Walkway, i: number) => { const [[px, py], [qx, qy]] = sides[i].edge; return Math.hypot(qx - px, qy - py); };
@@ -24,7 +25,11 @@ const isOn = ({ sides }: Walkway, [x, y]: readonly [number, number]) => sides.so
   const length = Math.hypot(qx - px, qy - py);
   const [dx, dy] = [(qx - px) / length, (qy - py) / length];
   const [along, out] = [(x - px) * dx + (y - py) * dy, (y - py) * dx - (x - px) * dy];
-  return along > -0.01 && along < length + 0.01 && out > 0 && out < WALKWAY_REACH;
+  if (along > -0.01 && along < length + 0.01 && out > 0 && out < WALKWAY_REACH) return true;
+  // Round an outer corner its deck goes on to a point, before the ends of both sides that meet there.
+  const isCorner = sides.some(({ edge: [[rx, ry], [tx, ty]] }) => Math.hypot(rx - qx, ry - qy) < 1e-6 && dx * (ty - ry) - dy * (tx - rx) < -0.1);
+  const past = along - length;
+  return isCorner && past >= 0 && past < WALKWAY_REACH && out > 0 && out < WALKWAY_REACH;
 });
 
 describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
