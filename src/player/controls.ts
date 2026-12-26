@@ -23,7 +23,9 @@ const NO_PUSH: Push = { right: 0, up: 0 };
 /** One stick: a ring that comes to where the thumb lands, and a knob under the thumb. */
 function createStick(ring: HTMLElement) {
   const knob = ring.firstElementChild as HTMLElement;
-  let [pointer, x, y] = [-1, 0, 0];
+  /** The touch that holds it. Its number says nothing by itself: an iPhone's are often below 0. */
+  let pointer: number | undefined;
+  let [x, y] = [0, 0];
   let push = NO_PUSH;
   const place = () => {
     ring.style.left = `${x}px`;
@@ -31,7 +33,7 @@ function createStick(ring: HTMLElement) {
   };
   return {
     get push() { return push; },
-    isFree: () => pointer < 0,
+    isFree: () => pointer === undefined,
     holds: (id: number) => id === pointer,
     press(event: PointerEvent) {
       [pointer, x, y] = [event.pointerId, event.clientX, event.clientY];
@@ -51,7 +53,7 @@ function createStick(ring: HTMLElement) {
       push = stickPush(right, down);
     },
     release() {
-      pointer = -1;
+      pointer = undefined;
       push = NO_PUSH;
       ring.classList.remove('held');
       ring.style.left = ring.style.top = knob.style.transform = '';
