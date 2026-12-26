@@ -8,12 +8,20 @@ import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import type { Model } from './castle/furnish';
 import { crewFor, FOR_FURNISHINGS, LIBRARY_SEED, MATERIAL_SHARES } from './castle/tasks';
-import { showDiagnostic } from './castle/diagnostic';
+import { createCopyBox } from './castle/copyText';
+import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
+import { keptVersions, rememberPageVersion } from './offline/keptVersions';
+import { checkForUpdate, type Found } from './offline/updates';
 import { createControls } from './player/controls';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
+
+/** Every error from here on, for a report. */
+const errors = hearErrors();
+const walkRecord = createWalkRecord();
+const pageVersion = rememberPageVersion(import.meta.url);
 
 const element = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = element<HTMLCanvasElement>('#view');
@@ -268,7 +276,9 @@ function walkAndDraw(now: number) {
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
     walk.look(left, up);
-    walk.advance(seconds, controls.wish());
+    const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
+    walk.advance(seconds, wish);
+    walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     view.draw(eye ?? walk.view(), seconds);
     // Where the player is and what the picture took, for the browser checks.
     const { x, y, z, yaw } = walk.player;
@@ -279,23 +289,107 @@ function walkAndDraw(now: number) {
 }
 requestAnimationFrame(frame);
 
-if (new URLSearchParams(location.search).has('debug')) {
-  let chip = '';
-  /** The page's own drawing, asked for only once it is there, or this would make another in its place. */
-  const graphics = () => {
-    const gl = view && canvas.getContext('webgl2');
-    if (!gl) return 'not started';
-    if (gl.isContextLost()) return `${chip} (stopped by the browser)`;
-    return chip ||= String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
-  };
-  showDiagnostic((errors) => ({
-    stage: stage.name, seconds: (performance.now() - stage.since) / 1000, errors,
-    stages, tasks: workshop.took.slice(firstTask).map(({ task, seconds }) => ({ name: task, seconds })),
-    hasWalk: walk !== undefined, isDrawing: isDrawing(), isMaking: document.body.classList.contains('making'), pictures,
-    player: walk?.player, stick: controls.moveStick, wish: controls.wish(),
-    graphics: graphics(), code: new URL(import.meta.url).pathname.split('/').at(-1)!, userAgent: navigator.userAgent,
-  }));
+let chip = '';
+/** The page's own drawing, asked for only once it is there, or this would make another in its place. */
+const graphics = () => {
+  const gl = view && canvas.getContext('webgl2');
+  if (!gl) return 'not started';
+  if (gl.isContextLost()) return `${chip} (stopped by the browser)`;
+  return chip ||= String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+};
+const condition = () => ({
+  stage: stage.name, seconds: (performance.now() - stage.since) / 1000, errors: errors.errors,
+  stages, tasks: workshop.took.slice(firstTask).map(({ task, seconds }) => ({ name: task, seconds })),
+  hasWalk: walk !== undefined, isDrawing: isDrawing(), isMaking: document.body.classList.contains('making'), pictures,
+  player: walk?.player, stick: controls.moveStick, wish: controls.wish(),
+  graphics: graphics(), code: new URL(import.meta.url).pathname.split('/').at(-1)!, userAgent: navigator.userAgent,
+});
+if (new URLSearchParams(location.search).has('debug')) showDiagnostic(condition);
+
+// The text is ready before the button is pressed, for an iPhone copies only at once. This part of it takes a moment.
+let offline = 'not known yet';
+/** The commit it was built from. A build by hand may have none. */
+const commit = String(import.meta.env.VITE_COMMIT ?? 'not deployed');
+const buildName = commit.slice(0, commit === 'not deployed' ? undefined : 7);
+async function askOffline() {
+  try {
+    const version = await pageVersion();
+    element('#version').textContent = `Version ${version ?? 'not kept yet'}, build ${buildName}`;
+    offline = await keptVersions(version);
+  } catch (error) {
+    element('#version').textContent = `Build ${buildName}`;
+    offline = `could not be read: ${(error as Error).message}`;
+  }
 }
+void askOffline();
+cog.addEventListener('click', () => void askOffline());
+function report(): string {
+  const now = performance.now();
+  const sky = castle && skyOver(castle.plan.seed, asked.sky);
+  const isOnHomeScreen = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  return reportText({
+    ...condition(), told: errors.told, offline,
+    when: new Date().toISOString(), commit,
+    address: location.href,
+    castle: castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`,
+    sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
+    pitch: walk?.player.pitch ?? 0, lookStick: controls.lookStick, lastWalk: walkRecord.read(now / 1000),
+    touches: controls.touches.map(({ words, at }) => ({ words, ago: (now - at) / 1000 })),
+    screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
+  });
+}
+const copyBox = createCopyBox(element('#copy-by-hand'));
+const copyButton = element<HTMLButtonElement>('#copy-debug');
+copyButton.addEventListener('click', async () => {
+  copyButton.blur();
+  if (!await copyBox.copy(report())) {
+    openPanel(false);
+    return;
+  }
+  const words = copyButton.textContent;
+  copyButton.textContent = 'Copied';
+  copyButton.disabled = true;
+  setTimeout(() => {
+    copyButton.textContent = words;
+    copyButton.disabled = false;
+  }, 2000);
+});
+
+const FOUND: Record<Found, string> = {
+  ready: 'A new version is ready.',
+  'up to date': 'Up to date.',
+  offline: 'Offline: can’t check.',
+  'not fetched': 'There is a new version, but it could not all be fetched. Try again.',
+  'not kept': 'Can’t check here. Refresh the page for the newest version.',
+};
+const [updateButton, updateSays] = [element<HTMLButtonElement>('#update'), element('#update-says')];
+function sayOfUpdate(words: string) {
+  updateSays.textContent = words;
+  // On a phone the panel is taller than the screen, and the words would be below its edge.
+  updateSays.scrollIntoView({ block: 'nearest' });
+}
+let isReady = false;
+updateButton.addEventListener('click', async () => {
+  updateButton.blur();
+  // Only ever on to a version that is all on the device.
+  if (isReady) {
+    location.reload();
+    return;
+  }
+  updateButton.disabled = true;
+  sayOfUpdate('Checking…');
+  try {
+    const found = await checkForUpdate(`${import.meta.env.BASE_URL}service-worker.js`, pageVersion, () => sayOfUpdate('Fetching the new version…'));
+    sayOfUpdate(FOUND[found]);
+    isReady = found === 'ready';
+    if (isReady) updateButton.textContent = 'Update now';
+  } catch (error) {
+    console.error(error);
+    sayOfUpdate(`Can’t check. ${(error as Error).message}`);
+  }
+  updateButton.disabled = false;
+  void askOffline();
+});
 
 build(seedAsked);
 

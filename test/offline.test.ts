@@ -119,6 +119,12 @@ describe('the service worker', () => {
     expect(await (await worker.visit('grid'))!.text()).toBe(text(first, 'grid.html'));
   });
 
+  it('says its version to a page that asks', async () => {
+    const { worker } = await visited();
+    expect(await worker.ask('version')).toBe(siteOf(first).version);
+    expect(await worker.ask('something else')).toBeUndefined();
+  });
+
   it('takes a new version, fetching only the files that changed, and gives it at the next visit', async () => {
     const { browser } = await visited();
     browser.network.folder = second;

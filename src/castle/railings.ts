@@ -45,8 +45,9 @@ export function forecourtsOf(storeys: Storeys, chance: Chance): Forecourt[] {
   if (chance('forecourt') >= HAS_FORECOURT) return [];
   const style = STYLES[Math.floor(chance('forecourt style') * STYLES.length)];
   return plan.gates.flatMap(({ edge, inward }, gate): Forecourt[] => {
-    // A porch's steps go down where it would be.
-    if (entrancesOf(plan)[gate].kind === 'porch') return [];
+    // A porch's steps go down where it would be, or a moat runs there.
+    const { porch, bridge } = entrancesOf(plan)[gate];
+    if (porch || bridge) return [];
     const [mx, my] = middleOf(edge);
     const across: Point = [-inward[1], inward[0]];
     const step = distance(...edge);

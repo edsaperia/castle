@@ -1,11 +1,11 @@
 // What stands in the castle's courts and before its gates, as plain data: which piece, how large and where. Nothing stands
 // on a route, near a door, or against a wall, and a player can still get from every door of a court to every other.
 import { BENCH, fitBench, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
-import type { Gate, Room } from '../floorplan/floorPlan';
+import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import { OUTDOORS, type Doors } from './doors';
-import { entrancesOf, groundFall, isUnderEntrance, PATH, type Entrance } from './entrances';
+import { entrancesOf, groundFall, isUnderEntrance, moatDepth, moatOf, outerStone, outOfFrame, PATH, type Entrance } from './entrances';
 import { HALF_WALL } from './measures';
 import type { Railings } from './railings';
 import { isIndoors, type PlanCell, type Side, type Storeys, type WayKind } from './storeys';
@@ -18,6 +18,8 @@ export interface GardenPiece {
   facing: number;
   /** How far its ground lies below the castle's own, as before a porch's steps. */
   fall?: number;
+  /** How far the stone under it goes into the ground, where that may lean away. */
+  footing?: number;
 }
 
 /** A stretch of ground that something stands or lies on: all within `radius` of the line between two places. */
@@ -31,12 +33,16 @@ export interface GardenOptions {
   isPaved(cell: string): boolean;
   doors: Doors;
   railings: Railings;
+  /** The middles of the piers that stand on the ground. */
+  piers: readonly Point[];
 }
 
 /** Between a wall's face, with the piers along it, and the nearest side of a piece: room to walk past. */
 const ROUND_WALLS = 0.34;
 /** How far a pier stands out past the middle of its wall. */
 const PIER_OUT = 0.19;
+/** A pier under a great arch or a bridge reaches this far from its middle, at most. */
+const PIER_FOOT = 0.35;
 /** Clear all round the middle of every way into a court. */
 const ROUND_WAYS = 0.95;
 const BETWEEN_PIECES = 0.5;
@@ -53,6 +59,11 @@ const BANK = 2;
 
 /** Ways that are seen through and not walked through. */
 const BARRED: readonly WayKind[] = ['grille', 'greatGrille', 'railing', 'railingOnBase'];
+
+/** Beside the start of a road, or a moat's bank, the ground can be a little sunk, and lean. What stands there has a footing this deep. */
+const BY_ROAD = 0.3;
+/** From the middle of one of the castle's cells to about where its walls stand, as the land counts it (`ground.ts`). */
+const STONE_REACH = 1.1;
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point, by = 1): Point => [a[0] + b[0] * by, a[1] + b[1] * by];
@@ -77,7 +88,7 @@ export function groundOf({ model, at, facing }: GardenPiece): Covered {
 
 const isSolid = ({ model }: GardenPiece) => model.kind !== 'Garden path';
 
-export function layGardens({ storeys, chance, isPaved, doors, railings }: GardenOptions): Garden {
+export function layGardens({ storeys, chance, isPaved, doors, railings, piers }: GardenOptions): Garden {
   const { plan } = storeys;
   const pieces: GardenPiece[] = [];
   /** The routes' straight lines from cell to cell on the ground. */
@@ -85,12 +96,12 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
     (spot.floor === 1 && route[i].floor === 1 ? [{ from: storeys.cells.get(route[i].cell)!.centre, to: storeys.cells.get(spot.cell)!.centre }] : [])));
   /** Door leaves that stand open outside. */
   const leaves = doors.pieces.filter(({ room, at: [, , z] }) => room === OUTDOORS && z < 0.5).map(({ at: [x, y], block }): Covered => ({ from: [x, y], to: [x, y], radius: (block?.width ?? 0.9) / 2 }));
-  /** Railings, their posts and stone, and the gates of forecourts, which stand open. */
-  const rails = railings.pieces.map(({ at: [x, y], facing, block }): Covered => {
+  /** Railings, their posts and stone, the gates of forecourts, which stand open, and the piers that carry what is overhead. */
+  const rails = [...piers.map((at): Covered => ({ from: at, to: at, radius: PIER_FOOT })), ...railings.pieces.map(({ at: [x, y], facing, block }): Covered => {
     const half = (block?.width ?? 0) / 2;
     const along: Point = [-Math.sin(facing), Math.cos(facing)];
     return { from: plus([x, y], along, -half), to: plus([x, y], along, half), radius: (block?.to ?? 0) };
-  });
+  })];
   const isOffRails = (at: Point, reach: number) => rails.every((rail) => fromLine(at, rail) > rail.radius + reach + ROUND_WALLS);
   const pick = <T>(name: string, items: readonly T[]): T => items[Math.floor(chance(name) * items.length)];
 
@@ -217,8 +228,9 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
       return [0.85, BENCH.least].some((long) => stand(fitBench(long), at, facing, apart));
     };
 
-    if (inner.length >= GARDEN_CELLS) layGarden();
-    else {
+    // A court whose grass is mostly under a great arch is no garden, but there can be room beside that.
+    if (inner.filter(({ centre }) => isUnderSky(centre, 0)).length >= GARDEN_CELLS) layGarden();
+    if (court.length === 0) {
       const byRoom = [...places].filter((at) => fromWalls(at) > 0.8).sort((a, b) => fromWalls(b) - fromWalls(a) || Math.hypot(...minus(a, centroid)) - Math.hypot(...minus(b, centroid)));
       const heart = standCentre(byRoom.slice(0, 6));
       // A few smaller things about the rest of it.
@@ -322,41 +334,63 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
 
   // Before the gates.
 
+  const isBridgedOver = (id: string) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined);
+  const moat = moatOf(plan);
+  const stone = moat ? [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id)).map(({ centre }): [Point, number] => [centre, STONE_REACH]).concat(outerStone(plan)) : [];
+  /** Whether it is in the moat, or so near that the ground there may lean towards it. */
+  const isByMoat = (at: Point, reach: number) => {
+    if (!moat) return false;
+    const away = Math.min(...stone.map(([[x, y], radius]) => Math.hypot(at[0] - x, at[1] - y) - radius));
+    return moatDepth(plan, moat, away - reach, ...at) > 0;
+  };
   /** Whether a place outside is open level ground, clear of the castle. */
   const isForecourt = (at: Point, reach: number) => {
     for (let k = 0; k < 8; k++) {
       const spot = plus(at, [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)], reach + 0.55);
       const id = storeys.cellAt(...spot);
-      if (id !== undefined && storeys.isInside(id)) return false;
+      if (id !== undefined && (storeys.isInside(id) || isBridgedOver(id))) return false;
       if (Math.abs(groundFall(plan, ...spot) - groundFall(plan, ...at)) > 0.01) return false;
     }
-    return !isUnderEntrance(plan, ...at, reach + 0.3) && !isOnBank(at) && isOffRoutes(at, reach) && isOffRails(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
+    return !isUnderEntrance(plan, ...at, reach + 0.3) && !isByMoat(at, reach) && !isOnBank(at) && isOffRoutes(at, reach) && isOffRails(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
   };
 
-  /** How far out each pair of an avenue stands, and how far along the wall what is left of the older building does. */
-  function placesBefore({ kind }: Entrance, isRailed: boolean): { pairs: number[]; aside: number; row: number[] } {
+  /**
+   * The pairs that stand before a gate, each as two places in its entrance's frame, and how far along the wall what is left
+   * of an older building stands. They keep near the start of the road, where it is still level and hardly bends: only the
+   * land knows which way it goes on.
+   */
+  function placesBefore({ kind, bridge, barbican }: Entrance, isRailed: boolean): { pairs: { places: [Point, Point]; footing?: number }[]; row: number[] } {
+    const across = (out: number, aside: number, footing = 0): { places: [Point, Point]; footing: number } => ({ places: [[-aside, out], [aside, out]], footing });
+    if (barbican) {
+      // Before its own gate, which is in its side, and in its court, facing whoever comes in by that.
+      const { side, halfWidth, gateOut } = barbican;
+      return { row: [], pairs: [
+        { places: [[side * (halfWidth + 1.9), gateOut - 1.8], [side * (halfWidth + 1.9), gateOut + 1.8]], footing: BY_ROAD },
+        { places: [[-side * 2.2, gateOut - 1.4], [-side * 2.2, gateOut + 1.1]], footing: BY_ROAD },
+      ] };
+    }
+    // On the moat's far bank, beside the end of the bridge.
+    if (bridge) return { pairs: [across(bridge.to + 1.1, 1.75, BY_ROAD)], row: [] };
     // At the foot of a porch's steps, beside its path.
-    if (kind === 'porch') return { pairs: [7.4, 9.1], aside: PATH.halfWidth + 0.9, row: [4.6, 6.1, 7.6, 9.1] };
+    if (kind === 'porch') return { pairs: [across(7.4, PATH.halfWidth + 0.9), across(9.1, PATH.halfWidth + 0.9)], row: [4.6, 6.1, 7.6, 9.1] };
     // Clear of a gatehouse's towers. Between those and the rails there is no room.
-    if (kind === 'gatehouse') return { pairs: isRailed ? [6.2, 7.9] : [5.2, 6.8, 8.4], aside: 1.28, row: isRailed ? [5.4, 6.9, 8.4] : [4.9, 6.4, 7.9, 9.4] };
+    if (kind === 'gatehouse') return { pairs: isRailed ? [across(6.2, 1.6)] : [across(4.7, 1.6), across(6.4, 1.6)], row: isRailed ? [5.4, 6.9, 8.4] : [4.9, 6.4, 7.9, 9.4] };
     // Where a plain gate's land is railed in, two pairs stand inside and one before its gates.
-    return { pairs: isRailed ? [1.9, 3.5, 6.2] : [2.1, 3.9, 5.7], aside: 1.28, row: isRailed ? [2.9, 5.3, 6.8, 8.3] : [3.4, 4.9, 6.4, 7.9] };
+    return { pairs: (isRailed ? [1.9, 3.5, 6.2] : [2.1, 3.9, 5.7]).map((out) => across(out, 1.28)), row: isRailed ? [2.9, 5.3, 6.8, 8.3] : [3.4, 4.9, 6.4, 7.9] };
   }
 
-  function layForecourt({ edge: [p, q], inward }: Gate, name: string, entrance: Entrance, isRailed: boolean) {
-    const { pairs, aside, row } = placesBefore(entrance, isRailed);
-    const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    const across: Point = [-inward[1], inward[0]];
-    const place = (out: number, aside: number): Point => plus(plus(gate, inward, -out), across, aside);
-    // Pairs that match, to either side of the paving. They face each other across it.
+  function layForecourt(name: string, entrance: Entrance, isRailed: boolean) {
+    const { pairs, row } = placesBefore(entrance, isRailed);
+    // Pairs that match, to either side of the way in. They face each other across it.
     const kind = pick(`avenue ${name}`, ['Statue', 'Pillar', 'Planter', 'Urn', 'Statue'] as const);
-    pairs.forEach((out, k) => {
+    pairs.forEach(({ places, footing = 0 }, k) => {
       const model = kind === 'Statue' ? statueOf(`avenue ${name}`, k, 0.6) : smallPiece(k === 2 && kind === 'Pillar' ? 'Urn' : kind, `avenue ${name}`);
       if (!model) return;
-      const pair = [-1, 1].map((side): GardenPiece => ({
-        at: place(out, side * aside), facing: Math.atan2(-across[1] * side, -across[0] * side), fall: groundFall(plan, ...place(out, side * aside)),
+      const [one, other] = places.map((place) => outOfFrame(entrance, ...place));
+      const pair = ([[one, other], [other, one]] as const).map(([at, facing], i): GardenPiece => ({
+        at, facing: Math.atan2(facing[1] - at[1], facing[0] - at[0]), fall: groundFall(plan, ...at), footing,
         // Time has not been even-handed: one of a pair of pillars may have come down.
-        model: kind === 'Pillar' && model.kind === 'Pillar' ? { ...model, design: chance(`fallen ${name} ${k} ${side}`) < 0.35 ? 'Broken' : 'Whole', version: (model.version! + k) % 3, height: model.height, width: model.width } : model,
+        model: kind === 'Pillar' && model.kind === 'Pillar' ? { ...model, design: chance(`fallen ${name} ${k} ${i}`) < 0.35 ? 'Broken' : 'Whole', version: (model.version! + k) % 3 } : model,
       }));
       if (pair.every(({ at, model: own }) => isForecourt(at, reachOf(own)))) pieces.push(...pair);
     });
@@ -367,14 +401,14 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
         const roll = chance(`old pillar ${name} ${side} ${k}`);
         const model = fitRound('Pillar', { width: 0.46, height: 2.1 })!;
         const own = { ...model, design: roll < 0.2 ? 'Whole' : roll < 0.65 ? 'Broken' : 'Stump', version: Math.floor(roll * 30) % 3 };
-        const at = place(1.55, side * along);
-        if (roll < 0.92 && isForecourt(at, reachOf(own) + 0.25)) pieces.push({ model: own, at, facing: Math.atan2(-inward[1], -inward[0]) });
+        const at = outOfFrame(entrance, side * along, 1.55);
+        if (roll < 0.92 && isForecourt(at, reachOf(own) + 0.25)) pieces.push({ model: own, at, facing: Math.atan2(entrance.out[1], entrance.out[0]) });
       }
     }
   }
 
   for (const room of plan.rooms) if (room.kind === 'courtyard' && room.floor === 1 && !isIndoors(room)) layCourt(room);
-  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(gate, String(i), entrancesOf(plan)[i], railings.forecourts.some((one) => one.gate === i)); });
+  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(String(i), entrancesOf(plan)[i], railings.forecourts.some((one) => one.gate === i)); });
   return { pieces, covered: pieces.map(groundOf) };
 }
 

@@ -213,7 +213,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan }, painted, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach }, painted, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -236,7 +236,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const sightlines = new Sightlines(dressed.storeys);
       const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
       const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
-      const stone = dressed.outside.flatMap(meshesOf);
+      const stone = [...dressed.outside, approach].flatMap(meshesOf);
       await pause();
 
       const { sheet: pixels, pictures } = await painted.glass;
@@ -265,7 +265,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       await pause();
 
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed.storeys, dressed.garden.covered, toPlan, seen.season, blades.material, grassLook);
+      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook);
       const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);

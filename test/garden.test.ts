@@ -1,24 +1,29 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { buildLand, castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
-import { entrancesOf, groundFall, isUnderEntrance } from '../src/castle/entrances';
+import { entrancesOf, isUnderEntrance } from '../src/castle/entrances';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { GardenPiece } from '../src/castle/garden';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel } from '../src/gardenFitting';
 import { createMaterialLibrary, type MaterialLibrary } from '../src/materials/library';
 import type { Level } from '../src/player/level';
-import { createMeshLevel } from '../src/player/meshLevel';
+import { createMeshLevel, openMeshLevel } from '../src/player/meshLevel';
 import { gardenPiece, gardenShapes } from '../src/props/garden';
 import { propBounds } from '../src/props/parts';
 import { each } from './helpers/castleChecks';
 
 let castles: DressedCastle[];
+/** The land each stands on, with its road. */
+let lands: Level[];
 let library: MaterialLibrary;
 beforeAll(() => {
-  castles = [
-    firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 3, otherDestinationRooms: 4, entrance: 'plain' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5),
-    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal' }, 6), firstPlan(DEMO_RECIPE, 3), firstPlan(DEMO_RECIPE, 2),
-  ].map(dressCastle);
+  // One of each kind of entrance, on different sites.
+  const plans = [
+    firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, otherDestinationRooms: 4, entrance: 'plain' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5),
+    firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal', entrance: 'barbican' }, 6), firstPlan({ ...DEMO_RECIPE, entrance: 'moat' }, 3), firstPlan({ ...DEMO_RECIPE, entrance: 'gatehouse' }, 2),
+  ];
+  castles = plans.map(dressCastle);
+  lands = plans.map((plan) => openMeshLevel(buildLand(plan.recipe, plan.seed, { plan }).level));
   library = createMaterialLibrary(3);
 }, 60_000);
 
@@ -106,7 +111,8 @@ describe('the castle’s courts and forecourts', () => {
     let [courts, dressed] = [0, 0];
     each(castles, (castle) => {
       const outside = castle.garden.pieces.filter(({ at }) => courtOf(castle, at) === undefined);
-      expect(outside.length).toBeGreaterThanOrEqual(4);
+      // There is room for only one pair before a moat.
+      expect(outside.length).toBeGreaterThanOrEqual(2);
       for (const room of castle.plan.rooms.filter(({ kind, cells }) => kind === 'courtyard' && cells.length >= 9)) {
         courts++;
         if (castle.garden.pieces.some((piece) => stands(piece) && courtOf(castle, piece.at) === room)) dressed++;
@@ -144,23 +150,42 @@ describe('the castle’s courts and forecourts', () => {
     });
   });
 
-  it('stand before the gatehouses and at the foot of the porches’ steps, on the ground there and in nothing’s way', () => {
-    const before = { plain: 0, gatehouse: 0, porch: 0 };
-    each(castles, ({ garden, plan, storeys }) => {
-      const [{ kind }] = entrancesOf(plan);
-      for (const { at, model, fall = 0 } of garden.pieces) {
+  it('stand before every kind of entrance, clear of its stone, and with their feet on the real ground: neither over it nor deep in it', () => {
+    const before = { plain: 0, gatehouse: 0, moat: 0, barbican: 0, porch: 0 };
+    castles.forEach(({ garden, plan, storeys }, i) => {
+      const [{ kind, bridge, barbican }] = entrancesOf(plan);
+      for (const { at, model, fall = 0, footing = 0 } of garden.pieces) {
         if (storeys.at(1, storeys.cellAt(...at)) !== undefined) continue;
-        before[kind]++;
+        before[barbican ? 'barbican' : bridge ? 'moat' : kind]++;
         const reach = model.width / 2;
         for (let k = 0; k < 8; k++) {
           const [x, y] = [at[0] + reach * Math.cos((k * Math.PI) / 4), at[1] + reach * Math.sin((k * Math.PI) / 4)];
-          // Nothing of the entrance, nor its path, within a hand's breadth; and level ground, at the height it stands on.
-          if (isUnderEntrance(plan, x, y, 0.1)) throw new Error(`${model.kind} at ${at} is in a ${kind}`);
-          expect(groundFall(plan, x, y)).toBeCloseTo(fall, 2);
+          const where = `${model.kind} at ${at} before a ${kind}, castle ${i}`;
+          // Nothing of the entrance, nor its path, within a hand's breadth.
+          expect(isUnderEntrance(plan, x, y, 0.1), where).toBe(false);
+          const ground = lands[i].surfaceBelow(x, -y, 2, -6)! + fall;
+          // The whole land is drawn 0.02 low. Beside a road it can lean, and there the stone goes on down.
+          expect(ground, where).toBeGreaterThan(footing ? 0.05 - footing : -0.03);
+          expect(ground, where).toBeLessThan(0.05);
         }
       }
     });
-    for (const count of Object.values(before)) expect(count).toBeGreaterThanOrEqual(4);
+    for (const [kind, count] of Object.entries(before)) expect(count, kind).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keep clear of the piers that carry great arches and bridges, and stand under none of what those carry', () => {
+    let piers = 0;
+    each(castles, ({ garden, standing, storeys }) => {
+      piers += standing.length;
+      for (const piece of garden.pieces.filter(stands)) {
+        for (const [x, y] of edgeOf(piece, 0)) {
+          // A pier is 0.35 thick at its foot at most, and the player 0.25 across.
+          for (const pier of standing) if (Math.hypot(pier[0] - x, pier[1] - y) < 0.35 + 0.25) throw new Error(`${piece.model.kind} at ${piece.at} is at the pier at ${pier}`);
+          for (let floor = 2; floor <= storeys.highest; floor++) if (storeys.at(floor, storeys.cellAt(x, y)) !== undefined) throw new Error(`${piece.model.kind} at ${piece.at} is under floor ${floor}`);
+        }
+      }
+    });
+    expect(piers).toBeGreaterThan(10);
   });
 
   it('leave room to walk past railings, posts and open gates, and stand inside the railed land and out', () => {

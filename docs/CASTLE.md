@@ -1,12 +1,12 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start at the foot of the road up to the front gate, and the crown is in the top room.
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 
-The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, and the seed. It closes by the cog, a press anywhere else, or Esc.
+The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, copy debug info, check for updates ([OFFLINE.md](OFFLINE.md)), the seed and the version. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -15,10 +15,13 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `storeys.ts` | Reads the floor plan: what is at each cell of each floor, and what stands on each of its sides |
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
+| `greatVaults.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower |
+| `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
-| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
+| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
+| `approach.ts` | The road up to the front gate, over the land as it lies |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -33,7 +36,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `shafts.ts` | Light shafts from the windows near the player |
 | `cloths.ts`, `clothsView.ts` | Its flags, pennants and banners, and their drawing ([FLAGS.md](FLAGS.md)) |
 | `sight.ts` | Which rooms can be seen from a place |
-| `ground.ts` | Turns the land so that the front gate faces the easiest way up, and levels it under the walls and before each gate |
+| `ground.ts` | Turns the land so that the front gate faces the easiest way up, levels it under the walls and before each gate, cuts the moat, and shapes it to the road |
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
 | `garden.ts` | What stands in the courts and before the gates ([GARDENS.md](GARDENS.md)) |
 | `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
@@ -59,6 +62,16 @@ It reads the floor plan only through what `FloorPlan` promises.
 
 - **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
+
+## Grand architecture
+
+Everything the floor plan's grand dials ask for is drawn. The demo's own recipe has two great arches, an open stairwell, two great towers and large rooms, no magic, and routes that go down a floor once.
+
+- **Great arches.** The block of rooms stands on vaults from pier to pier, with arches on all four sides that meet in creases. Each bay is at most 3 cells (10 m) long, and its piers stand where the plan says: on the ground, or on the roof of what is below. Half piers stand against the walls at its ends. The vaults spring at least 2.4 m over the ground, so one can walk under them.
+- **A vault is a height for every place in plan,** made of flat facets, and each cell takes its own share of it (`undersideOf`). So it fits any shape of cells, octagons and all, and neighbours always meet.
+- **High halls** of castles with large or grand rooms (two floors high or more, and 9 cells or more) have the same wide vaults and no columns, but for piers where they are over 3 cells broad both ways. Their windows are cut to fit under the arches, and their chandeliers hang low on long chains. Halls in other castles keep their columns.
+- **Open stairwells** are one room from floor to vault, however many the plan has (`withOpenWells`). Each storey's flight goes up along two walls with a level corner between. Balustrades run along the open sides, four slim columns stand round the middle, and one chandelier hangs down it.
+- **Magic.** Arches stand on nothing at their middles; a stairwell in a court has the same flights with nothing round them; and the stone under a tower on a tower spreads from its stem like a mushroom.
 
 ## Furnishings
 
@@ -123,7 +136,8 @@ A phone has no console, so the page says it itself.
 - **A castle that cannot be made** is told with the reason, also when a thread cannot start, dies, or hands over something that cannot be read. The next castle gets a new thread in place of the failed one. After 30 seconds the page says what it still waits for.
 - **After that**, a notice over the view tells of a picture that cannot be drawn, of graphics that the browser has taken away, and, for 10 seconds, of furnishings that cannot be made. One failed picture does not stop the walk.
 - **`?debug` in the address** (`&debug` after other things) shows a panel in the top-left corner: how far the making has got, the first errors, where the player is, what the move stick does and what the walk is told, the graphics chip, and the browser. It is made to be screenshot.
-- **`node test/browser/iphone.ts [folder for screenshots]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes about a minute, so CI does not run it. Run it after a change to the controls or to these messages.
+- **Copy debug info**, in the cog, copies all of that as text to paste, with the version, the address and the castle, the sky, the last walk (and whether it got anywhere), the last touches, and which kept version the page is ([OFFLINE.md](OFFLINE.md)). Where the browser will not copy, the text is shown to be copied by hand. Nothing is sent anywhere.
+- **`node test/browser/iphone.ts [folder for screenshots]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes one to three minutes, so CI does not run it. Run it after a change to the controls or to these messages.
 
 ## Known limits
 

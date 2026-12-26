@@ -489,9 +489,9 @@ function hangOutside(dressed: DressedCastle, chance: Chance): HungCloth[] {
 // What hangs overhead, indoors.
 
 /** Banners down the middle of rooms two storeys high or more, their feet well over anyone's head. */
-function hangOverhead({ plan, storeys, lamps }: DressedCastle, chance: Chance): HungCloth[] {
+function hangOverhead({ plan, storeys, lamps, wideCeilings }: DressedCastle, chance: Chance): HungCloth[] {
   return plan.rooms.flatMap((room) => {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.cells.length < 2) return [];
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.cells.length < 2) return [];
     const own = lamps.filter((lamp) => lamp.room === room.id && lamp.kind === 'Chandelier');
     // All the banners of a room face one way: along one of the lines its cells run in.
     const facing = chance(`overhead way ${room.id}`) < 0.5 ? Math.PI / 4 : -Math.PI / 4;
@@ -503,7 +503,7 @@ function hangOverhead({ plan, storeys, lamps }: DressedCastle, chance: Chance): 
       if (own.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 1.2)) continue;
       if (hung.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < BANNERS_APART)) continue;
       // From under the boss of a vault, or a timber ceiling's beams.
-      const [cords, ceiling] = [metres(0.3), (top - 1) * FLOOR + 1.7];
+      const [cords, ceiling] = [metres(0.3), wideCeilings.get(`${room.id} ${id}`) ?? (top - 1) * FLOOR + 1.7];
       const fit = fitBanner({ width: 0.6, height: Math.min(LONGEST, ceiling - cords - (room.floor - 1) * FLOOR - OVER_FLOOR) });
       if (!fit) continue;
       hung.push({ room: room.id, at: [...centre, ceiling], facing, ...fit, cords, house: houseFor(chance, `overhead ${id}`, 0.35) });

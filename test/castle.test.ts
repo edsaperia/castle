@@ -1,16 +1,15 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { fromLine } from '../src/castle/garden';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { entrancesOf } from '../src/castle/entrances';
 import { looksOut, Sightlines } from '../src/castle/sight';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { each, facesOf, look } from './helpers/castleChecks';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 /** Whole castles on their land, one on each kind of site. */
 const ON_LAND = ([['valley', 1], ['crag', 2], ['coast', 3]] as const).map(([siteKind, seed]) => createCastle({ ...DEMO_RECIPE, siteKind }, seed));
@@ -28,7 +27,7 @@ const ON_THE_FLAT = RECIPES.map(([recipe, seed]) => {
   const plan = firstPlan(recipe, seed);
   const dressed = dressCastle(plan);
   const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan), ground: null };
 });
 const EVERY = [...ON_LAND, ...ON_THE_FLAT];
 
@@ -40,13 +39,13 @@ describe('walking the dressed castle', () => {
   // One test for each castle, so that each walk has vitest's 5 s to itself; all nine together took over 5 s on CI.
   it.each(EVERY.map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const))('goes from before the gate along every route to the top room: %s', (_, castle) => {
     expect(EVERY).toHaveLength(9);
-    each([castle], ({ plan, level, start }) => {
+    each([castle], ({ plan, level, start, ground }) => {
       expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
       const topFloor = (plan.recipe.floors - 1) * 2;
       plan.routes.forEach((route, i) => {
         let player;
         try {
-          ({ player } = walkTo(level, start, waypointsOf(plan, route)));
+          ({ player } = walkTo(level, start, [...wayUp(plan, ground?.approach ?? null), ...waypointsOf(plan, route)]));
         } catch (error) {
           (error as Error).message = `route ${i + 1}: ${(error as Error).message}`;
           throw error;
@@ -58,13 +57,22 @@ describe('walking the dressed castle', () => {
     });
   });
 
-  it('starts before the gate, facing it: 14 m off, or 20 m from a gatehouse and 23 m from a porch, which stand out from it', () => {
-    each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start }) => {
+  it('starts at the foot of the road, facing the gate; or 14 m before a gate that has no road', () => {
+    each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start, ground }) => {
       const { gate: { edge: [p, q], inward } } = plan;
-      const far = { plain: 7, gatehouse: 10, porch: 11.5 }[entrancesOf(plan)[0].kind];
-      const [dx, dy] = [(p[0] + q[0]) / 2 - start.x, (p[1] + q[1]) / 2 + start.z];
-      expect(Math.hypot(dx, dy)).toBeCloseTo(far, 6);
-      expect(dx * inward[0] + dy * inward[1]).toBeCloseTo(far, 6);
+      const [gx, gy] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (ground) {
+        const foot = ground.approach!.path.at(-1)!;
+        expect([start.x, -start.z]).toEqual([expect.closeTo(foot.at[0], 9), expect.closeTo(foot.at[1], 9)]);
+        // Towards a place 3 before the gate.
+        const [dx, dy] = [gx - inward[0] * 3 - start.x, gy - inward[1] * 3 + start.z];
+        const far = Math.hypot(dx, dy);
+        expect(far).toBeGreaterThan(14);
+        expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(dx / far, 6), expect.closeTo(dy / far, 6)]);
+        return;
+      }
+      const [dx, dy] = [gx - start.x, gy + start.z];
+      expect([dx, dy]).toEqual([expect.closeTo(inward[0] * 7, 6), expect.closeTo(inward[1] * 7, 6)]);
       expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(inward[0], 6), expect.closeTo(inward[1], 6)]);
     });
   });
@@ -156,12 +164,11 @@ describe('windows', () => {
 });
 
 describe('what is seen', () => {
-  // One test for each castle here too: a castle's 40,000 rays and more take a second or two, and all three together went over 5 s on CI.
+  // One test for each castle, for each to have a test's own 5 s.
   const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]].map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const);
 
-  it.each(SOME)('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind: %s', (_, only) => {
-    expect(SOME).toHaveLength(3);
-    each([only], (castle) => {
+  it.each(SOME)('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind: %s', (_, one) => {
+    each([one], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let [rays, backs] = [0, 0];
       const holes: string[] = [];
@@ -178,8 +185,8 @@ describe('what is seen', () => {
     });
   });
 
-  it.each(SOME)('is always among the rooms that are drawn: %s', (_, only) => {
-    each([only], (castle) => {
+  it.each(SOME)('is always among the rooms that are drawn: %s', (_, one) => {
+    each([one], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let drawn = 0;
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
@@ -251,11 +258,13 @@ describe('looking out', () => {
 });
 
 describe('making a castle', () => {
+  let again: DressedCastle;
+  beforeAll(() => { again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1)); });
+
   it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
     // ON_LAND's first castle is { ...DEMO_RECIPE, siteKind: 'valley' } and seed 1, made by createCastle: plan, then dressing.
     // Making it once more here, rather than two castles afresh, keeps this test well inside its time.
     const [once] = ON_LAND;
-    const again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1));
     const shapes = ({ rooms, outside, windows, crown }: DressedCastle) => ({ rooms: [...rooms], outside, windows, crown });
     expect(shapes(again)).toEqual(shapes(once.dressed));
     // The dressing follows from the plan alone, as the line above shows; so another seed's other plan is another castle.
@@ -291,12 +300,15 @@ describe('making a castle', () => {
 
 describe('the address', () => {
   it('asks for the demo’s castle and any seed when it says nothing', () => {
-    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any' }, sky: {} });
+    expect(readAddress('')).toEqual({ recipe: {
+      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+    }, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
-    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch')).toEqual({
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch' },
+    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch&arches=1')).toEqual({
+      // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0 },
     });
   });
 });

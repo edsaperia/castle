@@ -1,7 +1,7 @@
 // The fast ways to paint and to share out the work give the very same castle as the plain ones.
 import type * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEMO_RECIPE, planFor } from '../src/castle/createCastle';
+import { planFor } from '../src/castle/createCastle';
 import type { Model } from '../src/castle/furnish';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createModelStore } from '../src/castle/furnishingsView';
@@ -14,6 +14,7 @@ import { createMaterialLibrary } from '../src/materials/library';
 import { noiseField } from '../src/materials/noise';
 import { createSurface, normalMap, type Surface } from '../src/materials/surface';
 import * as plain from './helpers/plainPainting';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** Some surface with colours and relief all over. */
 function someSurface(width: number, height: number, tiles: boolean): Surface {
@@ -77,7 +78,7 @@ describe('work shared out between threads', () => {
   });
 
   describe('for one castle', () => {
-    const recipe = { ...DEMO_RECIPE, floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 1 };
+    const recipe = { ...USUAL_RECIPE, floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 1 };
     type Laid = ReturnType<typeof TASKS.land>;
     let [plainly, ahead, afterAnother]: Laid[] = [];
     beforeAll(() => {

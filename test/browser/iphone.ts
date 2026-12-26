@@ -28,6 +28,10 @@ function actAsIPhone() {
   Element.prototype.setPointerCapture = function (id) { capture.call(this, id + 1_438_265_983); };
   Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
   Object.defineProperty(navigator, 'standalone', { value: false });
+  // Safari may not tell of a lift. This comes before the page's own scripts hear of anything.
+  for (const type of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) {
+    window.addEventListener(type, (event) => { if ('losesLifts' in window) event.stopImmediatePropagation(); }, { capture: true });
+  }
 }
 
 async function openPhone(isIPhone: boolean, more = '') {
@@ -105,6 +109,72 @@ async function hintsOnce() {
   await other.context.close();
 }
 
+/** Drags the move stick up, and waits for the player to have gone somewhere. */
+async function dragUp({ page, touch, place }: Awaited<ReturnType<typeof openPhone>>) {
+  const [x, , z] = await place();
+  await touch('touchStart', { x: 100, y: 250 });
+  await touch('touchMove', { x: 100, y: 190 });
+  await page.waitForFunction(([fromX, fromZ]: number[]) => {
+    const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+    return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
+  }, [x, z], { timeout: 20_000 });
+}
+
+async function copies() {
+  const phone = await openPhone(true);
+  const { page, context, touch } = phone;
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await phone.open();
+  await phone.made();
+
+  await dragUp(phone);
+  await page.evaluate(() => { Object.assign(window, { losesLifts: true }); });
+  await touch('touchEnd');
+  await page.evaluate(() => { delete (window as { losesLifts?: boolean }).losesLifts; });
+  await page.waitForFunction(() => document.querySelector('#move-stick')!.classList.contains('held'));
+  // Down again elsewhere, and pulled back this time.
+  await touch('touchStart', { x: 150, y: 150 });
+  await touch('touchMove', { x: 150, y: 210 });
+  await page.waitForFunction(() => /translate\(0px, 5\d/.test((document.querySelector('#move-stick')!.firstElementChild as HTMLElement).style.transform));
+  await touch('touchEnd');
+  assert.equal(await page.evaluate(() => document.querySelector('#move-stick')!.classList.contains('held')), false);
+  await dragUp(phone);
+  await touch('touchEnd');
+  step('after a lift that is never told of, the next touch walks');
+
+  await page.tap('#cog');
+  const box = (await page.locator('#controls').boundingBox())!;
+  assert.ok(box.y + box.height <= 340, `the panel fits the screen: ${box.y + box.height}`);
+  await page.locator('#copy-debug').scrollIntoViewIfNeeded();
+  await phone.picture('copy-debug-button');
+  await page.tap('#copy-debug');
+  await page.waitForFunction(() => document.querySelector('#copy-debug')!.textContent === 'Copied');
+  await phone.picture('copied');
+  const text = await page.evaluate(() => navigator.clipboard.readText()) as string;
+  assert.match(text, /^Castle debug info, 20/);
+  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1$/m);
+  assert.match(text, /^Errors: none$/m);
+  assert.match(text, /^Last walk: told for \d+\.\d s, until \d+\.\d s ago, went (?!0\.00)\d+\.\d\d$/m);
+  assert.match(text, /move let go of touch -\d+, never lifted/);
+  assert.match(text, /in the browser$/);
+  step(`the debug info is copied: ${text.split('\n').length} lines, ${text.length} letters`);
+  console.log(text.replace(/^/gm, '    '));
+  await page.waitForFunction(() => document.querySelector('#copy-debug')!.textContent === 'Copy debug info');
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.tap('#copy-debug');
+  await page.waitForSelector('#copy-by-hand textarea');
+  assert.match(await page.evaluate(() => String(getSelection()) || document.querySelector('textarea')!.value), /^Castle debug info/);
+  await phone.picture('copy-by-hand');
+  await page.tap('#copy-by-hand button');
+  assert.equal(await page.isVisible('#copy-by-hand'), false);
+  step('where the browser will not copy, the text is shown to be copied by hand');
+  await context.close();
+}
+
 async function saysWhatFails() {
   const thread = await openPhone(true, '&debug');
   await thread.context.route(/\/worker-[^/]*\.js/, (route: { abort(): void }) => route.abort());
@@ -147,7 +217,9 @@ async function saysWhatFails() {
 }
 
 try {
-  await Promise.all([walks(false), walks(true), hintsOnce(), saysWhatFails()]);
+  // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
+  await Promise.all([walks(false), walks(true), hintsOnce()]);
+  await Promise.all([copies(), saysWhatFails()]);
 } finally {
   await browser.close();
   await server.close();

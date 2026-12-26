@@ -113,7 +113,7 @@ const OPEN_SEA_DEPTH = 5;
  * One sheet of water over every square that has any: lakes and sea flat, rivers following their beds. Deep water is
  * less clear. Open sea is flat and of nearly one colour, so a few large triangles do for a whole block of it.
  */
-export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.BufferGeometry {
+export function waterGeometry({ field, lakes, lakeOf, riverDepth, murk }: Terrain): THREE.BufferGeometry {
   const { size, heights } = field;
   const surface = new Float32Array(heights.length);
   const colours = new Float32Array(heights.length * 4);
@@ -144,7 +144,7 @@ export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): TH
       if (lake >= 0) surface[i] = lakes[lake].level;
       else if (count > 0) surface[i] = Math.min(sum / count, heights[i] - 0.05);
     }
-    waterColour(depth, colours, i);
+    waterColour(depth + (murk?.[i] ?? 0), colours, i);
   }
   const isOpenSea = (i: number) => lakeOf[i] >= 0 && lakes[lakeOf[i]].isSea === true && lakes[lakeOf[i]].level - heights[i] > OPEN_SEA_DEPTH;
   const inBlock = new Uint8Array(heights.length);

@@ -25,7 +25,7 @@ const CASTLES = ([['valley', 1], ['coast', 3]] as const).map(([siteKind, seed]) 
     const { x: mx, z: mz } = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
     return [mx, -mz] as const;
   };
-  const meadow = createMeadow(land, dressed.storeys, dressed.garden.covered, onMap, toMap.elements[13], seasonChange('summer'));
+  const meadow = createMeadow(land, dressed.storeys, dressed.garden.covered, onMap, toMap.elements[13], seasonChange('summer'), dressed.standing);
   return { plan, dressed, ground, land, toMap, meadow };
 });
 /** Every tuft within 40 of a castle's middle. */
@@ -105,20 +105,20 @@ describe('blades of grass', () => {
   it('are the same whenever the player comes back, and different from square to square', () => {
     const [{ dressed, ground, land, meadow }] = CASTLES;
     const { material } = createBladeMaterial(createWind(), GRASS);
-    const view = createTuftsView(land, dressed.storeys, dressed.garden.covered, ground.toPlan, 'summer', material, GRASS);
+    const view = createTuftsView(land, dressed, ground.toPlan, 'summer', material, GRASS);
     const seen = () => {
       const { geometry } = view.object;
       return Array.from((geometry.getAttribute('tuft') as THREE.InterleavedBufferAttribute).data.array.slice(0, (geometry as THREE.InstancedBufferGeometry).instanceCount * TUFT_NUMBERS));
     };
-    view.showFor({ x: -17, y: 0.85, z: 13 });
+    view.showFor({ x: -31, y: 0.85, z: -5 });
     const first = seen();
     expect(first.length).toBeGreaterThan(1000 * TUFT_NUMBERS);
-    view.showFor({ x: -21, y: 0.85, z: 18 });
+    view.showFor({ x: -35, y: 0.85, z: 0 });
     expect(seen()).not.toEqual(first);
-    view.showFor({ x: -17, y: 0.85, z: 13 });
+    view.showFor({ x: -31, y: 0.85, z: -5 });
     expect(seen()).toEqual(first);
     // Where each tuft stands in its own square, in two squares side by side.
-    const [one, other] = [-18, -19].map((column) => [...tuftsOf(meadow, column, -13, 1 / 8)].filter((_, i) => i % TUFT_NUMBERS === 0).map((x) => (x - column).toFixed(3)));
+    const [one, other] = [-32, -33].map((column) => [...tuftsOf(meadow, column, 5, 1 / 8)].filter((_, i) => i % TUFT_NUMBERS === 0).map((x) => (x - column).toFixed(3)));
     expect(one.length).toBe(64);
     expect(one.filter((x) => other.includes(x)).length).toBeLessThan(10);
   });
@@ -126,7 +126,7 @@ describe('blades of grass', () => {
   it('are drawn only close to the ground, and in few triangles: 12 for each tuft, so 36,000 at most on a phone', () => {
     const [{ dressed, ground, land }] = CASTLES;
     for (const [look, most] of [[GRASS, 5600], [GRASS_ON_PHONE, 3000]] as const) {
-      const view = createTuftsView(land, dressed.storeys, dressed.garden.covered, ground.toPlan, 'summer', createBladeMaterial(createWind(), look).material, look);
+      const view = createTuftsView(land, dressed, ground.toPlan, 'summer', createBladeMaterial(createWind(), look).material, look);
       const geometry = view.object.geometry as THREE.InstancedBufferGeometry;
       expect(geometry.index!.count / 3).toBe(12);
       for (let step = 0; step < 40; step++) {

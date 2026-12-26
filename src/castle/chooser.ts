@@ -1,8 +1,6 @@
 // The form that says what kind of castle to build next.
 import { DEFAULT_RECIPE, readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
-
-const COUNTS = [['floors', 'floors'], ['paths', 'pathsToTopRoom'], ['rooms', 'otherDestinationRooms']] as const;
-const CHOICES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
+import { CHOICE_NAMES, COUNT_NAMES } from './address';
 
 export interface Chooser {
   /** Opens it, filled in with the recipe of the castle there is. */
@@ -12,14 +10,16 @@ export interface Chooser {
 /** `build` is given a recipe that can be read; one that cannot is refused in the form, with the reasons. */
 export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleRecipe) => void): Chooser {
   const find = <T extends HTMLElement>(id: string) => dialog.querySelector<T>(`#${id}`)!;
-  const count = (id: string) => find<HTMLInputElement>(id);
+  /** A number is typed, or chosen from a list. */
+  const count = (id: string) => find<HTMLInputElement | HTMLSelectElement>(id);
+  const numberIn = ({ value }: HTMLInputElement | HTMLSelectElement) => (value === '' ? NaN : Number(value));
   const choice = (id: string) => find<HTMLSelectElement>(id);
   const [refusal, submit, degree] = [find('refusal'), find<HTMLButtonElement>('build'), choice('degree')];
 
   function read() {
     const request: Record<string, unknown> = {};
-    for (const [id, property] of COUNTS) request[property] = count(id).valueAsNumber;
-    for (const [id, property] of CHOICES) request[property] = choice(id).value;
+    for (const [id, property] of COUNT_NAMES) request[property] = numberIn(count(id));
+    for (const [id, property] of CHOICE_NAMES) request[property] = choice(id).value;
     return readRecipe(request as RecipeRequest);
   }
 
@@ -28,6 +28,8 @@ export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleR
     refusal.textContent = reading.ok ? '' : reading.refusals.join(' ');
     submit.disabled = !reading.ok;
     degree.disabled = choice('symmetry').value === 'none';
+    // Great towers come with the third scale too.
+    count('rise').disabled = !(numberIn(count('towers')) > 0) && numberIn(count('scales')) < 3;
   }
 
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-step]')) {
@@ -50,8 +52,8 @@ export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleR
   return {
     open(recipe) {
       const full = { ...DEFAULT_RECIPE, ...recipe };
-      for (const [id, property] of COUNTS) count(id).value = String(full[property]);
-      for (const [id, property] of CHOICES) choice(id).value = full[property];
+      for (const [id, property] of COUNT_NAMES) count(id).value = String(full[property]);
+      for (const [id, property] of CHOICE_NAMES) choice(id).value = full[property];
       check();
       dialog.showModal();
     },

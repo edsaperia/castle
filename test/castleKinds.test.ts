@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { placeCloths } from '../src/castle/cloths';
-import { createCastle, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { createCastle, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
 import { siteEdge } from '../src/floorplan/siteEdge';
 import { each, look } from './helpers/castleChecks';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** One castle of each kind of curtain wall, and of the symmetries that give it more gates than one. */
 const KINDS = [
-  createCastle({ ...DEMO_RECIPE, curtainWall: 'irregular', siteKind: 'crag' }, 1),
-  createCastle({ ...DEMO_RECIPE, curtainWall: 'octagonal', symmetry: 'halfTurn' }, 1),
-  createCastle({ ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' }, 1),
-  createCastle({ ...DEMO_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core' }, 1),
+  createCastle({ ...USUAL_RECIPE, curtainWall: 'irregular', siteKind: 'crag' }, 1),
+  createCastle({ ...USUAL_RECIPE, curtainWall: 'octagonal', symmetry: 'halfTurn' }, 1),
+  createCastle({ ...USUAL_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' }, 1),
+  createCastle({ ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core' }, 1),
 ];
 
 /** Here a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall. */
 const BRIDGE_AT_A_TOWER = (() => {
-  const plan = firstPlan({ ...DEMO_RECIPE, curtainWall: 'irregular' }, 1);
+  const plan = firstPlan({ ...USUAL_RECIPE, curtainWall: 'irregular' }, 1);
   return { plan, dressed: dressCastle(plan) };
 })();
 
@@ -30,9 +31,9 @@ describe('castles of every kind', () => {
   });
 
   it('can be walked from the front gate along every route', () => {
-    each(KINDS, ({ plan, level, start }) => {
+    each(KINDS, ({ plan, level, start, ground }) => {
       expect(plan.routes).toHaveLength(4);
-      for (const route of plan.routes) expect(walkTo(level, start, waypointsOf(plan, route)).player.y).toBeCloseTo(10, 2);
+      for (const route of plan.routes) expect(walkTo(level, start, [...wayUp(plan, ground.approach), ...waypointsOf(plan, route)]).player.y).toBeCloseTo(10, 2);
     });
   });
 
@@ -41,7 +42,8 @@ describe('castles of every kind', () => {
       for (const { edge: [p, q], inward, cell } of plan.gates) {
         const [x, y] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         const along = (t: number) => [x + inward[0] * t, y + inward[1] * t] as const;
-        const outside = { ...start, x: along(-5)[0], y: 0.05, z: -along(-5)[1] };
+        // From the head of a porch's steps, or on the bridge or the paving before a gatehouse. castleEntrances.test.ts starts further out.
+        const outside = { ...start, x: along(-3.2)[0], y: 0.15, z: -along(-3.2)[1] };
         const { player } = walkTo(level, outside, [
           { at: along(-2), height: 0, name: `before the gate of ${cell}` }, { at: along(0.6), height: 0, name: `inside the gate of ${cell}` },
         ]);
@@ -144,7 +146,9 @@ describe('banners on the outside walls', () => {
 describe('the address', () => {
   it('sets how much the symmetry holds for, and the curtain wall', () => {
     expect(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe).toEqual({
-      ...DEMO_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal',
+      ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal',
+      // The demo's grand things, but no route goes down: with a quarter turn all of them climb by a stairwell.
+      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 0,
     });
   });
 });

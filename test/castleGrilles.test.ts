@@ -10,12 +10,13 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick } from '../src/player/movement';
 import { each, facesOf } from './helpers/castleChecks';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** In grid units of 2 m. */
 interface Looked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; tree: ReturnType<typeof facesOf>['tree']; owners: string[]; sightlines: Sightlines }
 let castles: Looked[] = [];
 beforeAll(() => {
-  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan(DEMO_RECIPE, 12), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
+  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan(DEMO_RECIPE, 12), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
     // The courts' ground is the land's, which is level there.
     const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);

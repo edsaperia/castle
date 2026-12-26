@@ -11,7 +11,8 @@ import { createMaterialLibrary } from '../src/materials/library';
 import { varietyOf } from '../src/materials/variedMaterial';
 import { heightAt } from '../src/terrain/heightfield';
 import { generateTerrain } from '../src/terrain/terrain';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 const TERRAINS = (['valley', 'crag', 'coast'] as const).map((siteKind, i) => generateTerrain({ seed: i + 1, siteKind }));
 const LANDS = TERRAINS.map(makeLand);
@@ -73,14 +74,15 @@ describe('the ground as it is drawn', () => {
 describe('a castle handed from one thread to another', () => {
   // Made in a hook, which vitest times apart from the test: building the stone and the land took most of the test's
   // 5 s on CI, and the test is about what happens when they are handed over.
-  const recipe = { ...DEMO_RECIPE, floors: 3 };
+  const recipe = { ...USUAL_RECIPE, floors: 3 };
   let made: ReturnType<typeof buildStone>;
   let packed: ReturnType<typeof packStone>;
   let land: ReturnType<typeof packLand>;
+  let outdoors: ReturnType<typeof buildLand>;
   beforeAll(() => {
     made = buildStone(recipe, 3);
     packed = packStone(made);
-    land = packLand(buildLand(recipe, 3));
+    land = packLand(outdoors = buildLand(recipe, 3));
   });
 
   it('is the same castle, and can be walked', () => {
@@ -88,7 +90,7 @@ describe('a castle handed from one thread to another', () => {
     const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
     expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(4, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(4, cell) === 'solid'));
-    expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(4, 2);
+    expect(walkTo(level, start, [...wayUp(plan, outdoors.ground.approach), ...waypointsOf(plan, plan.routes[0])]).player.y).toBeCloseTo(4, 2);
     expect(packed.dressed.rooms.get(plan.rooms[0].id)![0].positions).toHaveLength(0);
   });
 });
@@ -118,5 +120,26 @@ describe('the address of a castle', () => {
     expect(address).toBe('floors=5&time=dusk&symmetry=halfTurn&degree=core&wall=octagonal&seed=77');
     expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 77, sky: { time: 'dusk' } });
     expect(writeAddress('', DEMO_RECIPE, 5)).toBe('seed=5');
+  });
+
+  it('can ask for nothing grand', () => {
+    const recipe = { ...DEMO_RECIPE, greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, roomSizes: 'usual' } as const;
+    expect(writeAddress('', recipe, 9)).toBe('arches=0&towers=0&wells=0&descents=0&sizes=usual&seed=9');
+    expect(readAddress('?arches=0&towers=0&wells=0&descents=0&sizes=usual&seed=9').recipe).toEqual(recipe);
+  });
+
+  it('leaves out what the demo has and a castle like that cannot, unless it is asked for', () => {
+    // Three floors are too few for an arch, or to go down; a quarter turn gives every path a stairwell, and none is left to go down.
+    expect(readAddress('?floors=3').recipe).toMatchObject({ floors: 3, descents: 0, stairwells: 1, greatArches: 0, greatTowers: 2 });
+    expect(readAddress('?symmetry=quarterTurn').recipe).toMatchObject({ symmetry: 'quarterTurn', descents: 0, stairwells: 1, greatArches: 2 });
+    expect(readAddress('?floors=3&arches=2').recipe).toMatchObject({ floors: 3, greatArches: 2, descents: 1 });
+    expect(readAddress('?floors=1').recipe).toMatchObject({ floors: 1, descents: 1 });
+  });
+
+  it('can ask for everything grand', () => {
+    const recipe = { ...DEMO_RECIPE, greatArches: 3, greatTowers: 3, towerRise: 4, stairwells: 2, descents: 2, scales: 2, magic: 3, roomSizes: 'grand', curtainWall: 'octagonal' } as const;
+    const address = writeAddress('', recipe, 9);
+    expect(address).toBe('arches=3&towers=3&rise=4&wells=2&descents=2&scales=2&magic=3&wall=octagonal&sizes=grand&seed=9');
+    expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 9, sky: {} });
   });
 });

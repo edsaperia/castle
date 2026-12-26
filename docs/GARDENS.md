@@ -34,11 +34,18 @@ In grid units, 2 m each. A round piece keeps its proportions, as large as its sp
 `layGardens` works from the dressed castle's cells, and everything is chosen by its seed.
 
 - **In the middle of a court**, at the place with the most room round it: a tiered fountain where there are 2.1 clear (rarer after a castle's first), or a basin fountain, a well or a statue.
-- **A garden** in any court with four or more cells of grass: paths from the middle out to the paving on up to four sides, a low hedge just inside the edge of the grass with a gap for each path, tubs at some of its corners, and in the beds benches that face the middle, bird baths, statues, sundials, urns, pillars and planters: at each place the next kind in turn that there is room for, and no more than two of a kind.
-- **In smaller courts**, one small piece for each five cells, sometimes a bench that faces the middle.
-- **Before each gate**, up to three pairs to either side of the way in: statues, pillars (some fallen), urns or planters. They stand where its entrance ([ENTRANCES.md](ENTRANCES.md)) leaves room: beyond a gatehouse's towers; at the foot of a porch's steps, on the lower ground there (`fall`); or from the wall outwards at a plain gate. Where the land is railed in ([RAILINGS.md](RAILINGS.md)), those of a gatehouse stand before the tall gates, and at a plain gate two pairs stand inside the rails and one before them. In about half of castles on each side, the last pillars of an older building stand in a row before the wall.
+- **A garden** in any court with four or more cells of grass open to the sky: paths from the middle out to the paving on up to four sides, a low hedge just inside the edge of the grass with a gap for each path, tubs at some of its corners, and in the beds benches that face the middle, bird baths, statues, sundials, urns, pillars and planters: at each place the next kind in turn that there is room for, and no more than two of a kind.
+- **In other courts**, one small piece for each five cells, sometimes a bench that faces the middle.
+- **Before each gate**, matching pairs to either side of the way in: statues, pillars (some fallen), urns or planters. They stand where its entrance ([ENTRANCES.md](ENTRANCES.md)) leaves room, near the start of the road, where that is still level and hardly bends:
+  - at a *plain* gate, up to three pairs from the wall outwards; where the land is railed in ([RAILINGS.md](RAILINGS.md)), two stand inside the rails and one before them;
+  - at a *gatehouse*, two pairs beyond its towers, or one before the rails;
+  - at a *moat*, one pair on the far bank by the bridge, and nothing in the moat;
+  - at a *barbican*, one pair before its own gate, and one in its court that faces whoever comes in;
+  - at a *porch*, two pairs at the foot of the steps, on the lower ground there.
 
-All of them leave room to walk past railings, their posts and gates that stand open, and none stands in the way through tall gates across a court.
+  A pair beside a road or a moat has a `footing`, a block of stone down into the ground, for that can lean there. In about half of castles on each side, the last pillars of an older building stand in a row before the wall, but not in a moat.
+
+All of them leave room to walk past railings, their posts, gates that stand open and the piers of great arches, none stands under an arch or a bridge, and none stands in the way through tall gates across a court.
 
 A court ringed by a cloister is a court like any other here: the walk is its rim, and its garth is laid out as above.
 
