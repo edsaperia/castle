@@ -54,8 +54,18 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
       }
     }
   };
-  const search = makeSearch(lattice);
-  const allowed = nets.map((net) => Uint8Array.from({ length: count }, (_, cell) => (net.allowed(cell) ? 1 : 0)));
+  const cost = new Float64Array(count);
+  const search = makeSearch(lattice, cost);
+  // Many corridors of a floor share one rule.
+  const tables = new Map<Net['allowed'], Uint8Array>();
+  const allowed = nets.map(({ allowed: rule }) => {
+    const known = tables.get(rule);
+    if (known) return known;
+    const table = new Uint8Array(count);
+    for (let cell = 0; cell < count; cell++) table[cell] = rule(cell) ? 1 : 0;
+    tables.set(rule, table);
+    return table;
+  });
 
   const touching = (net: Net) => !net.ownCells && net.to !== null && net.from.some((cell) => neighbours[cell].some((n) => net.to!.includes(n)));
   const found: number[][] = nets.map(() => []);
@@ -65,7 +75,8 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
     for (const i of waiting) {
       if (effort.left-- <= 0) throw new OutOfEffort();
       mark(found[i], -1);
-      const path = search(nets[i], allowed[i], (cell) => (own[cell] + history[cell] + BESIDE * beside[cell]) * (1 + crowding * users[cell]));
+      for (let cell = 0; cell < count; cell++) cost[cell] = (own[cell] + history[cell] + BESIDE * beside[cell]) * (1 + crowding * users[cell]);
+      const path = search(nets[i], allowed[i]);
       if (!path) return null;
       mark(path, 1);
       found[i] = path;
@@ -79,74 +90,101 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
   return null;
 }
 
-/** The cheapest way for one corridor (Dijkstra). The direction it came from is part of the state, so that turns can cost. */
-function makeSearch(lattice: Lattice) {
-  const { neighbours, count } = lattice;
+/**
+ * The cheapest way for one corridor (Dijkstra), where each cell costs what `cost` says at the time. The direction it came
+ * from is part of the state, so that turns can cost.
+ */
+function makeSearch(lattice: Lattice, cost: Float64Array) {
+  const { neighbours, besides, count } = lattice;
   const states = count * 4;
   const best = new Float64Array(states);
   const cameFrom = new Int32Array(states);
   const goal = new Uint8Array(count);
+  const heap = new Heap();
+  const reach = (state: number, sum: number, from: number) => {
+    if (sum >= best[state]) return;
+    best[state] = sum;
+    cameFrom[state] = from;
+    heap.push(sum, state);
+  };
 
-  return (net: Net, allowed: Uint8Array, cost: (cell: number) => number): number[] | null => {
+  return (net: Net, allowed: Uint8Array): number[] | null => {
     best.fill(Infinity);
     goal.fill(0);
-    if (net.to) for (const cell of net.to) for (const n of neighbours[cell]) if (n >= 0) goal[n] = 1;
-    const isGoal = (cell: number) => (net.to ? goal[cell] === 1 : net.isEnd ? net.isEnd(cell) : lattice.b(cell) === 0);
-    const heap = makeHeap();
-    const reach = (cell: number, way: number, sum: number, from: number) => {
-      const state = cell * 4 + way;
-      if (sum >= best[state]) return;
-      best[state] = sum;
-      cameFrom[state] = from;
-      heap.push(sum, state);
-    };
-    for (const cell of net.from) {
-      neighbours[cell].forEach((n, way) => { if (n >= 0 && allowed[n]) reach(n, way, cost(n), -1); });
+    heap.clear();
+    if (net.to) {
+      for (const cell of net.to) for (const n of neighbours[cell]) if (n >= 0) goal[n] = 1;
+    } else {
+      for (let cell = 0; cell < count; cell++) if (net.isEnd ? net.isEnd(cell) : lattice.b(cell) === 0) goal[cell] = 1;
     }
-    for (let top = heap.pop(); top; top = heap.pop()) {
-      const [sum, state] = top;
+    for (const cell of net.from) {
+      neighbours[cell].forEach((n, way) => { if (n >= 0 && allowed[n]) reach(n * 4 + way, cost[n], -1); });
+    }
+    while (heap.size > 0) {
+      const sum = heap.leastKey;
+      const state = heap.pop();
       if (sum > best[state]) continue;
       const [cell, way] = [state >> 2, state & 3];
-      if (isGoal(cell)) {
+      if (goal[cell]) {
         const path = [];
         for (let s = state; s >= 0; s = cameFrom[s]) path.push(s >> 2);
         return path.reverse();
       }
-      neighbours[cell].forEach((n, turn) => {
-        if (n >= 0 && allowed[n]) reach(n, turn, sum + cost(n) + (turn === way ? 0 : TURN), state);
-      });
+      for (let turn = 0; turn < 4; turn++) {
+        const n = besides[cell * 4 + turn];
+        if (n >= 0 && allowed[n]) reach(n * 4 + turn, sum + cost[n] + (turn === way ? 0 : TURN), state);
+      }
     }
     return null;
   };
 }
 
-/** A binary heap: the smallest key first. */
-function makeHeap() {
-  const items: [key: number, value: number][] = [];
-  return {
-    push(key: number, value: number) {
-      let i = items.push([key, value]) - 1;
-      while (i > 0) {
-        const up = (i - 1) >> 1;
-        if (items[up][0] <= items[i][0]) break;
-        [items[up], items[i]] = [items[i], items[up]];
-        i = up;
+/** A binary heap: the smallest key first. Which of two equal keys comes first decides between corridors, so it must not change. */
+class Heap {
+  private readonly keys: number[] = [];
+  private readonly values: number[] = [];
+  size = 0;
+
+  clear() {
+    this.size = 0;
+  }
+
+  get leastKey(): number {
+    return this.keys[0];
+  }
+
+  push(key: number, value: number) {
+    const { keys, values } = this;
+    let i = this.size++;
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (keys[up] <= key) break;
+      keys[i] = keys[up];
+      values[i] = values[up];
+      i = up;
+    }
+    keys[i] = key;
+    values[i] = value;
+  }
+
+  /** Takes the value with the least key. */
+  pop(): number {
+    const { keys, values } = this;
+    const top = values[0];
+    const size = --this.size;
+    const key = keys[size];
+    const value = values[size];
+    for (let i = 0; ;) {
+      let least = 2 * i + 1;
+      if (least + 1 < size && keys[least + 1] < keys[least]) least++;
+      if (least >= size || keys[least] >= key) {
+        keys[i] = key;
+        values[i] = value;
+        return top;
       }
-    },
-    pop(): [number, number] | undefined {
-      const top = items[0];
-      const last = items.pop();
-      if (items.length > 0 && last) {
-        items[0] = last;
-        for (let i = 0; ;) {
-          let least = i;
-          for (const child of [2 * i + 1, 2 * i + 2]) if (child < items.length && items[child][0] < items[least][0]) least = child;
-          if (least === i) break;
-          [items[least], items[i]] = [items[i], items[least]];
-          i = least;
-        }
-      }
-      return top;
-    },
-  };
+      keys[i] = keys[least];
+      values[i] = values[least];
+      i = least;
+    }
+  }
 }
