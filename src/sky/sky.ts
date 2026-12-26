@@ -1,10 +1,12 @@
 import { mixColours, smoothStep, type Colour } from './colour';
 import { NIGHT, SEASON_PALETTES, TWILIGHT, WEATHER_PALETTES, type Gradient } from './palette';
-import type { SkySettings, TimeOfDay } from './settings';
+import type { Season, SkySettings, TimeOfDay } from './settings';
 import { altitudeOf, sunDirection, wrapHour, type Direction } from './sun';
 
 /** A sky and the light it gives, as plain data. Distances are in grid units (2 m). */
 export interface Sky {
+  /** The time of year, for what grows. */
+  season: Season;
   gradient: Gradient;
   sun: Disc & {
     /** The brighter sky round the sun: its colour, and how strong it is (0 to 1). */
@@ -93,6 +95,7 @@ export function createSky({ hour, season, weather }: SkySettings): Sky {
   const isDay = altitude > 0;
 
   return {
+    season,
     gradient,
     sun: {
       direction: sunward,

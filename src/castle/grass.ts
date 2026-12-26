@@ -1,0 +1,93 @@
+// Where blades of grass stand round the player, as plain data. The land is far too large to grow them all, so they are
+// worked out one square of ground at a time, always the same for the same square.
+import { hash01 } from '../materials/noise';
+import type { Terrain } from '../terrain/terrain';
+import { isPaved } from './dressCastle';
+import type { Land } from './land';
+import type { Storeys } from './storeys';
+
+/** The ground as the grass reads it: its height and its cover, at places in the plan. */
+export interface Meadow {
+  /** The height of the ground and the colour that grass has there, or nothing if none grows. `season` is as `seasonChange` gives it. */
+  at(x: number, y: number): { height: number; colour: readonly [number, number, number] } | undefined;
+}
+
+/** What to add to the land's summer colours for each kind of grass, as red, green and blue in turn. */
+export type SeasonChange = readonly number[];
+
+/** No blade grows this near to paving or a wall: they lean out over their feet. */
+const CLEAR_OF_STONE = 0.17;
+/** Less grass than this share of the ground, and it is too thin for blades. */
+const THIN = 0.55;
+
+/** The parts of the land's data that a meadow needs. */
+export type Ground = Pick<Land, 'ground' | 'size' | 'spacing'>;
+export type { Terrain };
+
+const valuesOf = ({ ground }: Ground, name: string) => ground.attributes.find((one) => one.name === name)!.numbers;
+
+/** `toMap` takes a place in the plan to one on the map, both as x and y on the ground, and gives how high the plan's zero is there. */
+export function createMeadow(land: Ground, storeys: Storeys, toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange): Meadow {
+  const { size, spacing } = land;
+  const [positions, colours, grasses] = ['position', 'color', 'grasses'].map((name) => valuesOf(land, name));
+  /** Whether a cell is bare earth, by its number. */
+  const bare = new Map<string, boolean>();
+  const isBare = (x: number, y: number) => {
+    const id = storeys.cellAt(x, y);
+    if (id === undefined) return true;
+    let known = bare.get(id);
+    if (known === undefined) {
+      const filling = storeys.at(1, id);
+      bare.set(id, known = (filling === undefined || (typeof filling === 'object' && filling.kind === 'courtyard')) && !isPaved(storeys, id));
+    }
+    return known;
+  };
+  return {
+    at(x, y) {
+      if (!isBare(x, y)) return undefined;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isBare(x + dx * CLEAR_OF_STONE, y + dy * CLEAR_OF_STONE)) return undefined;
+      const [mx, my] = toMap(x, y);
+      const [u, v] = [mx / spacing + (size - 1) / 2, my / spacing + (size - 1) / 2];
+      const [column, row] = [Math.floor(u), Math.floor(v)];
+      if (column < 0 || row < 0 || column >= size - 1 || row >= size - 1) return undefined;
+      const [s, t, i] = [u - column, v - row, row * size + column];
+      const corners = [[i, (1 - s) * (1 - t)], [i + 1, s * (1 - t)], [i + size, (1 - s) * t], [i + size + 1, s * t]] as const;
+      let height = -level;
+      const [colour, kinds] = [[0, 0, 0], [0, 0, 0]] as [[number, number, number], number[]];
+      for (const [corner, share] of corners) {
+        const grown = grasses[corner * 3] + grasses[corner * 3 + 1] + grasses[corner * 3 + 2];
+        // Water reaches part of the way to the next dry point.
+        if (grown === 0) return undefined;
+        height += positions[corner * 3 + 1] * share;
+        for (let k = 0; k < 3; k++) {
+          colour[k] += colours[corner * 3 + k] * share;
+          kinds[k] += (grasses[corner * 3 + k] / 255) * share;
+        }
+      }
+      if (kinds[0] + kinds[1] + kinds[2] < THIN) return undefined;
+      for (let kind = 0; kind < 3; kind++) for (let k = 0; k < 3; k++) colour[k] += season[kind * 3 + k] * kinds[kind];
+      return { height, colour };
+    },
+  };
+}
+
+/**
+ * Numbers for each tuft: where its foot is (x, y up, z, in the plan's drawing), a number of its own from 0 to 1, and its
+ * colour. The tuft's own number says how it stands and how tall it is, and also how soon it goes with distance.
+ */
+export const TUFT_NUMBERS = 7;
+
+/** The tufts of one square of ground, 1 each way, about `apart` from each other. Those with the lowest numbers come first. */
+export function tuftsOf(meadow: Meadow, column: number, row: number, apart: number): Float32Array {
+  const across = Math.round(1 / apart);
+  const tufts: number[][] = [];
+  for (let k = 0; k < across * across; k++) {
+    // Large whole numbers, so that no square is another's twin.
+    const [one, other] = [column * 7919 + (k % across), row * 6151 + Math.floor(k / across)];
+    const x = column + ((k % across) + hash01(one, other)) / across;
+    const y = row + (Math.floor(k / across) + hash01(other, one + 1)) / across;
+    const found = meadow.at(x, y);
+    if (found) tufts.push([x, found.height, -y, hash01(one + 2, other + 3), ...found.colour]);
+  }
+  return Float32Array.from(tufts.sort((a, b) => a[3] - b[3]).flat());
+}

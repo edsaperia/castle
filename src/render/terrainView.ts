@@ -6,7 +6,7 @@ import { heightAt, positionOf, type Heightfield } from '../terrain/heightfield';
 import type { Terrain } from '../terrain/terrain';
 import { chooseViewpoint } from '../terrain/viewpoint';
 import { distantHillsGeometry, distantSeaGeometry } from './distantHillsView';
-import { groundColours, waterColour } from './terrainColours';
+import { groundCover, waterColour } from './terrainColours';
 
 export const HORIZON = new THREE.Color(0xd5dfe6);
 const ZENITH = new THREE.Color(0x6f9fcb);
@@ -76,8 +76,10 @@ function sheet(field: Heightfield, heights: ArrayLike<number>, index: ArrayLike<
 
 export function groundGeometry(terrain: Terrain): THREE.BufferGeometry {
   const { field } = terrain;
+  const { colours, grasses } = groundCover(terrain);
   return sheet(field, field.heights, squares(field.size, field.heights, () => true))
-    .setAttribute('color', new THREE.BufferAttribute(groundColours(terrain), 3));
+    .setAttribute('color', new THREE.BufferAttribute(colours, 3))
+    .setAttribute('grasses', new THREE.BufferAttribute(grasses, 3, true));
 }
 
 /** The cut sides of the map, down to a flat bottom, so that it reads as a block of land from outside. */
@@ -226,7 +228,7 @@ function siteMarker({ field, site }: Terrain): THREE.Group {
 }
 
 /** Colours by point, with finer noise worked out for each pixel: grain in the colour, and roughness on steep ground. */
-export function createGroundMaterial(): THREE.Material {
+export function createGroundMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
