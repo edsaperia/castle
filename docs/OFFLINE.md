@@ -34,6 +34,10 @@ If what is kept cannot be read, the worker asks the site instead.
 - `test/offline.test.ts` builds the real site, compares the list with the built folder, and runs the built service worker against a stand-in for the browser's caches and network. It is part of `npm test`.
 - `node test/browser/offline.ts [folder for screenshots]` does it in a real Chromium at the size of a phone held sideways: offline, updating, and taking offline mode out. It takes about a minute, so CI does not run it. Run it after any change to `src/offline/`.
 
+## Full screen on an iPhone
+
+Safari on an iPhone gives a page no full screen; the home-screen app is the way to it. So there the castle's cog holds a hint in place of the *Full screen* button, until *Got it* is pressed. iPhones show the manifest's `fullscreen` as their own `standalone`, which has no browser bars.
+
 ## Known limits
 
 - An iPhone may keep a home-screen app's files apart from Safari's. So after putting the castle on the home screen, open it from there once while online.
