@@ -85,7 +85,7 @@ function parts(): Part[] {
   add('chest', 'white', new THREE.ConeGeometry(0.075, 0.13, 5).rotateZ(Math.PI).scale(1, 1, 0.45).translate(0, 0.16, -0.15));
   // The hood, down, lying on the shoulders; the cloak hangs from it behind.
   add('chest', 'cloak', new THREE.TorusGeometry(0.11, 0.045, 4, 8).rotateX(Math.PI / 2).scale(1.3, 1, 1.05).translate(0, 0.205, 0.02));
-  add('cloak', 'cloak', new THREE.CylinderGeometry(0.2, 0.26, 0.4, 9, 1, true, -Math.PI / 2 - 0.15, Math.PI + 0.3).translate(0, -0.2, -0.08));
+  add('cloak', 'cloak', new THREE.CylinderGeometry(0.2, 0.25, 0.3, 9, 1, true, -Math.PI / 2 - 0.2, Math.PI + 0.4).translate(0, -0.15, -0.08));
   // The neck and head: a round skull, a long muzzle, white cheeks and jaw, dark nose and eyes.
   add('neck', 'fur', standing(0.07, 0.06, 0.13, 6, -0.02));
   add('head', 'fur', blob(0.105, 0.095, 0.11, 0, 0.06, 0, 8, 6));
@@ -111,7 +111,7 @@ function parts(): Part[] {
   for (const [leg, knee, foot] of [['legL', 'kneeL', 'footL'], ['legR', 'kneeR', 'footR']] as const) {
     add(leg, 'furDark', hanging(0.09, 0.065, 0.42, 6, 0.02));
     add(knee, 'dark', hanging(0.062, 0.042, 0.4, 6, 0.01));
-    add(foot, 'dark', blob(0.06, 0.045, 0.12, 0, -0.03, -0.05, 6, 4));
+    add(foot, 'dark', blob(0.06, 0.045, 0.12, 0, -0.015, -0.05, 6, 4));
   }
   // The brush: three widening, then narrowing, lengths, the last ending white.
   add('tail1', 'fur', blob(0.08, 0.08, 0.17, 0, 0, 0.11, 6, 5));
