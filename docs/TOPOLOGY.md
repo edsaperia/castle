@@ -1,0 +1,41 @@
+# Recipe to topology
+
+The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go in, a topology comes out. `topology.html` draws it. Nothing here knows about the sketch grid.
+
+## The castle recipe (`src/recipe/recipe.ts`)
+
+| Property | Accepted | Default |
+|---|---|---|
+| `floors` | 2 to 8 | 4 |
+| `otherDestinationRooms` (besides the top room, which every castle has) | 0 to 12 | 4 |
+| `pathsToTopRoom` | 1 to 6 | 3 |
+| `symmetry` | `none`, `mirror` | `none` |
+
+`readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are only what the generator is tested with. A property it does not know is refused, so that a misspelling is not ignored.
+
+**Adding a property:** give it a default that means what castles did before it existed, and every old recipe still reads the same.
+
+**Paths and the mirror.** Mirrored paths come in pairs, except one that lies on the mirror line. So an odd number of paths always has exactly one there, and an even number has none; two separate paths cannot both follow one line. The generator arranges this itself, so three mirrored paths are accepted: one in the middle and two mirrored.
+
+## The topology (`src/topology/topology.ts`)
+
+Plain data:
+
+- **places**, each on a floor (floor 1 is the ground): the **entrance** (floor 1), the **top room** (top floor), the other **destination rooms**, **junctions** (where paths meet or split: three or four connections) and **waypoints** (where a path goes straight on, such as the foot or head of a stair: two connections);
+- **connections** between two places: **level** (on one floor) or **climb** (a stair, up exactly one floor);
+- **paths**: the separate paths the recipe asked for, side by side in order, each a list of places from the entrance to the top room;
+- **mirror**: each place's mirror image, itself on the mirror line; `null` without symmetry.
+
+## How it is made (`src/topology/createTopology.ts`)
+
+1. The paths run side by side from the entrance to the top room.
+2. Each destination room goes on a random floor in one of three ways: **on a path**, which then goes through it; as a **side room**, with one way in; or as a **joining room** between two neighbouring paths, with a way in from each.
+3. Two neighbouring paths not already joined on a floor get a plain **link** there one time in three.
+4. A path with nothing on a floor gets a waypoint there. Between the ground and top floors it sometimes gets two, so that the path crosses the floor from one stair to another.
+
+With mirror symmetry, whatever is done to one path is done to its mirror image in the same step.
+
+Two promises for the floor plan stage:
+
+- **The number of separate paths is exact.** The top room is joined only to the last place on each path. Closing those places cuts it off, so there can never be more paths than were asked for, whatever links there are lower down.
+- **Connections on one floor never need to cross.** Neighbouring paths are joined at most once on each floor, and nothing joins paths that are not neighbours.
