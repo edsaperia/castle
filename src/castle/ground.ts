@@ -112,6 +112,8 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const [bare, murk] = [new Float32Array(heights.length), new Float32Array(heights.length)];
   /** How far each place is from the castle's stone, where that matters. */
   const awayFrom = new Map<number, number>();
+  /** And from the land that is kept quite level for it. */
+  const apart = new Map<number, number>();
   const reach = plan.footprint.radius + OWN_BEYOND + further + 4 + (outer.length > 0 ? 8 : 0);
   const level = site.height;
   const inPlan = (i: number): Point => {
@@ -127,6 +129,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     for (const [mx, my] of stone) toStone = Math.min(toStone, (px - mx) ** 2 + (py - my) ** 2);
     let nearest = toStone;
     for (const [mx, my] of middles) nearest = Math.min(nearest, (px - mx) ** 2 + (py - my) ** 2);
+    apart.set(i, Math.sqrt(nearest) - LEVEL_WITHIN - further);
     const own = smoothstep(LEVEL_WITHIN + further, OWN_BEYOND + further, Math.sqrt(nearest));
     heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
     if (outer.length === 0 && !hasGrounds) return;
@@ -150,7 +153,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const wet = blur(Float32Array.from(heights, (_, i) => (terrain.lakeOf[i] >= 0 || terrain.riverDepth[i] > 0 ? 1 : 0)), field.size, 2);
     for (const [i, away] of awayFrom) {
       const past = away - (moat ? MOAT_REACHES : 0);
-      const share = smoothstep(EASED.from, EASED.whole, past) * (1 - smoothstep(EASED.last, EASED.to, past)) * (1 - smoothstep(reach - 8, reach - 1, Math.hypot(...inPlan(i)))) * (1 - smoothstep(0.5, 0.9, terrain.slope[i])) * (wet[i] > 0 || isUnderEntrance(plan, ...(inPlan(i) as [number, number]), 1.5) ? 0 : 1);
+      const share = smoothstep(EASED.from, EASED.whole, past) * (1 - smoothstep(EASED.last, EASED.to, past)) * (1 - smoothstep(reach - 8, reach - 1, Math.hypot(...inPlan(i)))) * (1 - smoothstep(0.5, 0.9, terrain.slope[i])) * smoothstep(0, 3, apart.get(i)!) * (wet[i] > 0 ? 0 : 1);
       heights[i] += (smooth[i] - heights[i]) * share;
     }
   }

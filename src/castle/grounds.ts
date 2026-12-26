@@ -48,7 +48,7 @@ export const PATH_WIDTH = 0.8;
 /** The grounds reach this far from the castle's middle. */
 export const GROUNDS_REACH = 46;
 /** Steeper than this, in rise over run, is no lawn. */
-const STEEPEST = 0.21;
+const STEEPEST = 0.24;
 /** One tree is cut down for a plot. Where there are more, the wood begins. */
 const TREES_CUT = 1;
 /** Fewer plots together than this are no grounds, just a patch of grass by itself. */
@@ -80,16 +80,19 @@ function bedsIn(kind: PlotKind, { at: [u, v], half: [a, b] }: Rect): Rect[] {
 }
 
 /** Lays plots wherever a whole one fits, on the lattice that has space for the most. `middle` is the castle's, in the gate's frame. */
-export function layGrounds(land: Lawnable, middle: Point, chance: (name: string) => number): Grounds {
+export function layGrounds(all: Lawnable, middle: Point, chance: (name: string) => number): Grounds {
+  // Of a whole forest, only the trees that are near.
+  const land = { ...all, trees: all.trees.filter(([u, v]) => Math.hypot(u - middle[0], v - middle[1]) < GROUNDS_REACH + PITCH) };
+  const grounds: Grounds = { plots: [], lawn: mown(land, middle), middle };
   let best = new Map<string, { at: Point; isCrossed: boolean }>();
   // Even about the way in: with a row of plots on it, or a path.
   for (const across of [0, PITCH / 2]) {
     for (let shift = 0; shift < PITCH; shift += 1) {
-      const found = fitted(land, middle, across, shift);
+      const found = fitted(land, grounds, across, shift);
       if (found.size > best.size) best = found;
     }
   }
-  const plots: Plot[] = [];
+  const { plots } = grounds;
   const isFree = (i: number, j: number) => best.has(key(i, j)) && !best.get(key(i, j))!.isCrossed;
   const add = (kind: PlotKind, rect: Rect, isCrossed = false) => plots.push({ ...rect, kind, isCrossed, beds: bedsIn(kind, rect), paths: pathsRound(rect) });
 
@@ -109,7 +112,7 @@ export function layGrounds(land: Lawnable, middle: Point, chance: (name: string)
     const kind = isCrossed || roll < 0.45 ? 'lawn' : roll < 0.8 ? 'beds' : 'knot garden';
     add(kind, { at, half: [HALF, HALF] }, isCrossed);
   }
-  return { plots, lawn: mown(land, middle), middle };
+  return grounds;
 }
 
 /** The net that the lawn is kept on, one place a unit. */
@@ -120,12 +123,21 @@ const LAWN = { steepest: 0.36, trees: 3, within: 3.2, fewest: 60 };
 function mown({ heightAt, isClear, trees }: Lawnable, [mu, mv]: Point): Uint8Array<ArrayBuffer> {
   const place = (k: number) => k - (NET - 1) / 2;
   const isMown = new Uint8Array(NET * NET);
+  /** How many trees stand near each place. */
+  const wooded = new Uint8Array(NET * NET);
+  for (const [x, y] of trees) {
+    const [column, row] = [x - mu - place(0), y - mv - place(0)];
+    for (let r = Math.max(0, Math.ceil(row - LAWN.within)); r <= Math.min(NET - 1, row + LAWN.within); r++) {
+      for (let c = Math.max(0, Math.ceil(column - LAWN.within)); c <= Math.min(NET - 1, column + LAWN.within); c++) {
+        if (Math.hypot(c - column, r - row) < LAWN.within) wooded[r * NET + c]++;
+      }
+    }
+  }
   for (let row = 1; row < NET - 1; row++) {
     for (let column = 1; column < NET - 1; column++) {
       const [u, v] = [mu + place(column), mv + place(row)];
-      if (Math.hypot(place(column), place(row)) > GROUNDS_REACH || !isClear(u, v)) continue;
+      if (Math.hypot(place(column), place(row)) > GROUNDS_REACH || wooded[row * NET + column] >= LAWN.trees || !isClear(u, v)) continue;
       if (Math.hypot(heightAt(u + 1, v) - heightAt(u - 1, v), heightAt(u, v + 1) - heightAt(u, v - 1)) > 2 * LAWN.steepest) continue;
-      if (trees.filter(([x, y]) => Math.hypot(x - u, y - v) < LAWN.within).length >= LAWN.trees) continue;
       isMown[row * NET + column] = 1;
     }
   }
@@ -159,20 +171,24 @@ export function mownAt({ lawn, middle }: Grounds, u: number, v: number): number 
   return ((lawn[i] * (1 - s) + lawn[i + 1] * s) * (1 - t) + (lawn[i + NET] * (1 - s) + lawn[i + NET + 1] * s) * t) / 255;
 }
 
-function fitted({ heightAt, isClear, fromRoad, trees }: Lawnable, [mu, mv]: Point, across: number, shift: number) {
+function fitted({ heightAt, isClear, fromRoad, trees }: Lawnable, grounds: Grounds, across: number, shift: number) {
   const found = new Map<string, { at: Point; isCrossed: boolean }>();
+  const [mu, mv] = grounds.middle;
   const most = Math.ceil(GROUNDS_REACH / PITCH) + 1;
   const whole = PITCH / 2 + PATH_WIDTH / 2;
   for (let i = -most; i <= most; i++) {
     for (let j = -most; j <= most; j++) {
       const at: Point = [mu + i * PITCH + across, mv + j * PITCH + shift];
       if (Math.hypot(at[0] - mu, at[1] - mv) + whole * Math.SQRT2 > GROUNDS_REACH) continue;
+      // Most places are ruled out by the lawn, which is quick to look at.
+      if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => mownAt(grounds, at[0] + a * HALF, at[1] + b * HALF) < 0.4))) continue;
       if (trees.filter(([x, y]) => Math.abs(x - at[0]) < whole && Math.abs(y - at[1]) < whole).length > TREES_CUT) continue;
+      const isByRoad = fromRoad(...(at as [number, number])) < whole * Math.SQRT2 + 2 * ROAD;
       let [isGood, near] = [true, Infinity];
       for (let a = 0; isGood && a <= LOOKS; a++) {
         for (let b = 0; isGood && b <= LOOKS; b++) {
           const [u, v] = [at[0] + (a / LOOKS - 0.5) * 2 * whole, at[1] + (b / LOOKS - 0.5) * 2 * whole];
-          near = Math.min(near, fromRoad(u, v));
+          if (isByRoad) near = Math.min(near, fromRoad(u, v));
           isGood = isClear(u, v) && Math.hypot(heightAt(u + 0.6, v) - heightAt(u - 0.6, v), heightAt(u, v + 0.6) - heightAt(u, v - 0.6)) < STEEPEST * 1.2;
         }
       }

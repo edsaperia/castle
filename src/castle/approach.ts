@@ -192,12 +192,13 @@ export function carryOn(first: Approach, { heightAt, isWet, isOpen, trees }: Cou
       }
     }
   }
+  const nearby = trees.filter(([x, y]) => Math.hypot(x - from[0], y - from[1]) < budget + WOOD.within);
   let [best, least] = [start, Infinity];
   for (let i = 0; i < cost.length; i++) {
     if (!done[i] || way[i] < SHORTEST) continue;
     const [x, y] = placeOf(i);
     let near = 0;
-    for (const [tx, ty] of trees) if (Math.abs(tx - x) < WOOD.within && Math.abs(ty - y) < WOOD.within && Math.hypot(tx - x, ty - y) < WOOD.within) near++;
+    for (const [tx, ty] of nearby) if (Math.abs(tx - x) < WOOD.within && Math.abs(ty - y) < WOOD.within && Math.hypot(tx - x, ty - y) < WOOD.within) near++;
     // In a wood the nearest is best, or a little deeper where it is thicker, and otherwise the furthest, with what trees there are.
     const worth = near >= WOOD.trees ? cost[i] - DEEPER * near : 1000 + cost[i] - 2 * way[i] - 4 * near;
     if (worth < least) [best, least] = [i, worth];

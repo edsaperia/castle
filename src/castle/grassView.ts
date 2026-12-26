@@ -102,14 +102,22 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
         // The lawn round them all ends where half the land about is mown.
         float mown = smoothstep(0.46, 0.54, laid.a);
         if (kept.x + mown > 0.0) {
-          float close = 1.0 - smoothstep(0.03, 0.12, pixel);
-          vec3 gravel = ${glsl(GRAVEL)} * (1.0 + close * (0.34 * grain(vPlace * 17.0) + 0.22 * grain(vPlace * 41.0) - 0.28));
-          // A row of stones along its edge.
-          gravel = mix(gravel, ${glsl(EDGING)}, 0.75 * (1.0 - smoothstep(0.045, 0.045 + pixel, abs(within.y + 0.045))));
           float stripe = smoothstep(-0.35, 0.35, sin(vGrounds.x * ${((GROUNDS_MAP.across * Math.PI) / STRIPE).toFixed(3)}));
           vec3 lawn = lawnColour * mix(1.0, 0.9 + 0.2 * stripe, 1.0 - smoothstep(0.15, 0.5, pixel)) * mix(vec3(1.0), blades, 0.4);
-          vec3 earth = ${glsl(BED)} * (1.0 + close * (0.5 * grain(vPlace * 9.0) - 0.25));
-          shown = mix(mix(shown, lawn, mown), mix(mix(gravel, lawn, kept.y), earth, kept.z), kept.x);
+          shown = mix(shown, lawn, mown);
+          if (kept.x > 0.0) {
+            // Grains are too small to see from further off.
+            float close = 1.0 - smoothstep(0.03, 0.12, pixel);
+            vec3 gravel = ${glsl(GRAVEL)};
+            vec3 earth = ${glsl(BED)};
+            if (close > 0.0) {
+              gravel *= 1.0 + close * (0.34 * grain(vPlace * 17.0) + 0.22 * grain(vPlace * 41.0) - 0.28);
+              earth *= 1.0 + close * (0.5 * grain(vPlace * 9.0) - 0.25);
+            }
+            // A row of stones along its edge.
+            gravel = mix(gravel, ${glsl(EDGING)}, 0.75 * (1.0 - smoothstep(0.045, 0.045 + pixel, abs(within.y + 0.045))));
+            shown = mix(shown, mix(mix(gravel, lawn, kept.y), earth, kept.z), kept.x);
+          }
         }
         diffuseColor.rgb = shown / max(vColor.rgb, vec3(0.001));
         #include <color_fragment>`);

@@ -62,7 +62,9 @@ In grid units, 2 m each. The second number is for gates other than the front one
 
 ## The road
 
-Every entrance but a plain gate has a paved road up to it, 15 long and 1.9 wide, and the player starts at its foot, between two posts, looking up at the gate.
+Every entrance but a plain gate has a paved road up to it, 1.9 wide. Its first 15 bend down to two posts. From there it goes on through the castle's [grounds](GROUNDS.md) into the nearest wood, and the player starts near its end, among the trees, looking along it.
+
+The way on past the posts (`carryOn`) is the cheapest over a net of places 1.5 apart: climbing costs most, and it keeps 2 clear of water, the moat and stone, on every side. It goes on for 18 at least, to a place with nine trees within 4.5, and the whole road is never longer than 52, which with the way in is under 40 seconds at the fast pace. With no wood in reach it goes as far towards trees as it may. Bends past the posts are no tighter than 3 to their middle. Trees are cut back only 2.1 from the middle of the road, so that they stand close beside it.
 
 - **It bends as far to one side as the land lets it,** up to 58°, for the castle to be seen at an angle. `layApproach` tries 13 ways, and weighs the bend against the ground that would have to be cut or filled, and against water. On the narrow ridge of a crag it goes nearly straight.
 - **It climbs with the land, evened out over a few steps.** Where it is steeper than 1 in 5 it has steps, in flights of three or more, none higher than 0.165.
