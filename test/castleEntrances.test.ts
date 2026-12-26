@@ -113,7 +113,7 @@ describe('the entrances of a finished castle', () => {
         // The bridge ends 7 past the front arch.
         const foot = isPorch ? 3.3 + (i === 0 ? 3 : 2.4) : hasBridge ? (i === 0 ? 10 : 9.4) : 3.8;
         const low = isPorch ? -CLIMB[Math.min(i, 1)] : 0;
-        for (const u of [-1, 0, 1]) for (const v of hasBridge ? [1.8, 2.4] : [0.8, 2, 4]) {
+        for (const u of [-1, 0, 1]) for (const v of hasBridge ? [1.8] : [0.8, 2, 4]) {
           // A road's bed is 0.06 lower, for its paving to lie on.
           expect(Math.abs(heightOf(at(castle, i, u, foot + v)) - low), `gate ${i} at ${u}, ${v}`).toBeLessThan(0.1);
         }

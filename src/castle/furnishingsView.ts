@@ -21,7 +21,8 @@ interface OpenModel { always: Piece[]; small: Piece[]; contact?: Contact; flames
 export interface ModelStore {
   /** Those of a castle's that have not been made yet. */
   missing(models: readonly Model[]): Model[];
-  add(models: readonly Model[], made: PackedModels): void;
+  /** `maker` tells apart the pictures of different threads, which each name their own. */
+  add(models: readonly Model[], made: PackedModels, maker?: string): void;
   get(model: Model): OpenModel;
   readonly flames: THREE.ShaderMaterial;
 }
@@ -46,8 +47,10 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
   return {
     flames: flameMaterial(),
     missing: (wanted) => wanted.filter((model) => !models.has(modelKey(model))),
-    add(wanted, made) {
-      for (const [key, picture] of made.pictures) {
+    add(wanted, made, maker = '') {
+      const own = (name: string) => (made.pictures.has(name) ? `${maker} ${name}` : name);
+      for (const [name, picture] of made.pictures) {
+        const key = own(name);
         if (materials.has(key)) continue;
         const material = new THREE.MeshLambertMaterial({ map: textureOf(picture.pixels, picture, true), side: picture.isTwoSided ? THREE.DoubleSide : THREE.FrontSide });
         if (picture.facing) material.normalMap = textureOf(picture.facing, picture, false);
@@ -55,7 +58,8 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
       }
       made.models.forEach(({ pieces, flames, contact }, i) => {
         const open: OpenModel = { contact, always: [], small: [], flames: flames.map(({ at, height }) => ({ at: new THREE.Vector3(...at), height })) };
-        for (const { material: name, geometry: packed, isSmall } of pieces) {
+        for (const { material: called, geometry: packed, isSmall } of pieces) {
+          const name = called && own(called);
           const geometry = openGeometry(packed);
           const isTinted = geometry.hasAttribute('color');
           if (name !== null && !materials.has(name)) {

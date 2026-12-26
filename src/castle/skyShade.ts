@@ -144,7 +144,9 @@ export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys:
       const pz = Math.max(0.05, z + nz * 0.1);
       // Up, down, or the nearest of eight ways round.
       const facing = nz > 0.6 ? 8 : nz < -0.6 ? 9 : (Math.round(Math.atan2(ny, nx) / (Math.PI / 4)) + 8) % 8;
-      const [column, row, storey] = [Math.round(px * 2) + 128, Math.round(py * 2) + 128, Math.round(pz * 1.5)];
+      const column = Math.round(px * 2) + 128;
+      const row = Math.round(py * 2) + 128;
+      const storey = Math.round(pz * 1.5);
       const key = ((column * 256 + row) * 128 + storey) * 10 + facing;
       let seen = known.get(key);
       if (seen === undefined) known.set(key, (seen = skySeen(blocks, px, py, pz, ...FACINGS[facing])));

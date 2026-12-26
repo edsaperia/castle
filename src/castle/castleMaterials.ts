@@ -13,7 +13,8 @@ export interface CastleMaterials {
   get(name: MaterialName | 'Ledge plants'): THREE.Material;
 }
 
-export function createCastleMaterials(library: MaterialLibrary): CastleMaterials {
+/** `plants` is what `paintPlants` paints, perhaps on another thread. */
+export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Array<ArrayBuffer> = paintPlants(1)): CastleMaterials {
   const light = createCastleLight();
   const made = new Map<MaterialName | 'Ledge plants', THREE.Material>();
   return {
@@ -21,7 +22,7 @@ export function createCastleMaterials(library: MaterialLibrary): CastleMaterials
     light,
     get(name) {
       let material = made.get(name);
-      if (!material && name === 'Ledge plants') made.set(name, material = lightByCorner(plantMaterial(), light));
+      if (!material && name === 'Ledge plants') made.set(name, material = lightByCorner(plantMaterial(plants), light));
       if (!material) {
         const stone = name as MaterialName;
         const { map, normalMap } = library.get(stone);
@@ -41,8 +42,8 @@ export function createCastleMaterials(library: MaterialLibrary): CastleMaterials
   };
 }
 
-function plantMaterial(): THREE.MeshLambertMaterial {
-  const map = new THREE.DataTexture(paintPlants(1), PLANT_SHEET.width, PLANT_SHEET.height);
+function plantMaterial(pixels: Uint8Array<ArrayBuffer>): THREE.MeshLambertMaterial {
+  const map = new THREE.DataTexture(pixels, PLANT_SHEET.width, PLANT_SHEET.height);
   map.colorSpace = THREE.SRGBColorSpace;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
