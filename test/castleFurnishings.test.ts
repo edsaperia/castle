@@ -4,7 +4,7 @@ import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
-import { modelKey } from '../src/castle/furnish';
+import { AGAINST_WALLS as ON_WALLS, modelKey } from '../src/castle/furnish';
 import { createModelMaker } from '../src/castle/models';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -22,7 +22,6 @@ function each(check: (castle: DressedCastle) => void) {
     }
   }
 }
-const ON_WALLS = new Set(['Tapestry', 'Bookshelf', 'Banner', 'Landscape painting', 'Portrait painting']);
 
 describe('the furnishings', () => {
   it('are of every sort, and few enough different ones to be drawn quickly', () => {
@@ -30,7 +29,8 @@ describe('the furnishings', () => {
       const kinds = new Set(pieces.map(({ model }) => models[model].kind));
       for (const kind of ['Large rug', 'Runner', 'Trestle table', 'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Banner'] as const) expect(kinds).toContain(kind);
       expect(pieces.length).toBeGreaterThan(200);
-      expect(models.length).toBeLessThan(60);
+      // Arms are of each castle's own few sorts, counted in castleArms.test.ts.
+      expect(models.filter(({ arms }) => !arms).length).toBeLessThan(60);
       expect(new Set(models.map(modelKey)).size).toBe(models.length);
     });
   });
@@ -92,12 +92,12 @@ describe('the furnishings', () => {
       let count = 0;
       for (const { model, at: [x, y, z], facing, room } of pieces) {
         const { kind } = models[model];
-        if (!['Trestle table', 'Lectern', 'High-backed chair', 'Bookshelf'].includes(kind)) continue;
+        if (!['Trestle table', 'Lectern', 'High-backed chair', 'Bookshelf', 'Weapon rack', 'Suit of armour'].includes(kind)) continue;
         count++;
-        const out = kind === 'Bookshelf' ? 0.1 : 0;
+        const out = ON_WALLS.has(kind) ? 0.1 : 0;
         expect(level.nearest(x + Math.cos(facing) * out, -(y + Math.sin(facing) * out), z + 0.22, z + 0.8, 0.2), `${kind} in ${room}`).toBeDefined();
         const floor = plan.rooms.find(({ id }) => id === room)!.floor;
-        if (kind !== 'Bookshelf') expect(onRoutes.has(`${floor} ${storeys.cellAt(x, y)}`), `${kind} in ${room}`).toBe(false);
+        if (kind !== 'Bookshelf' && kind !== 'Weapon rack') expect(onRoutes.has(`${floor} ${storeys.cellAt(x + Math.cos(facing) * out, y + Math.sin(facing) * out)}`), `${kind} in ${room}`).toBe(false);
       }
       expect(count).toBeGreaterThan(20);
     });

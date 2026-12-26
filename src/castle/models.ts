@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
+import { FINE_WORK, suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
@@ -43,9 +44,14 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
+  if (arms) {
+    const { display } = arms;
+    if (display) return wallArms(library, { width: w, height: l }, display, arms);
+    return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, arms) : suitOfArmour(library, arms);
+  }
   if (railing) {
     const { kind: part, hasBase, way } = railing;
     return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, { hasBase, ...(way && { way }) });
@@ -120,7 +126,7 @@ export function createModelMaker(library: MaterialLibrary): (models: readonly Mo
               wraps: [material.map.wrapS === THREE.RepeatWrapping, material.map.wrapT === THREE.RepeatWrapping], isTwoSided: material.side === THREE.DoubleSide,
             } as PropPicture);
           }
-          packed.pieces.push({ material: key, geometry: packGeometry(geometry), isSmall: false });
+          packed.pieces.push({ material: key, geometry: packGeometry(geometry), isSmall: child.name === FINE_WORK });
           continue;
         }
         if (!colours.has(material)) colours.set(material, meanColour(material));

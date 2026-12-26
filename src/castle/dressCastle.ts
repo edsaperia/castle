@@ -12,7 +12,7 @@ import { bakeLight, type LightSource, type LightWay } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
-import { furnish, type Furnishings } from './furnish';
+import { AGAINST_WALLS, furnish, type Furnishings } from './furnish';
 import { layGardens, type Garden, type GardenPiece } from './garden';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
 import { placeLamps, type Lamp } from './lamps';
@@ -115,7 +115,7 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
 function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; open: MeshData[]; light(): Uint8Array } {
   const corners = pieces.map(({ at: [x, y, z], facing, model, room }): MeshData => {
     const { kind, length, door } = models[model];
-    const isUpright = kind === 'Tapestry' || kind === 'Bookshelf' || kind === 'Banner' || kind === 'Landscape painting' || kind === 'Portrait painting' || room === OUTDOORS || door !== undefined;
+    const isUpright = AGAINST_WALLS.has(kind) || room === OUTDOORS || door !== undefined;
     const [nx, ny] = [Math.cos(facing), Math.sin(facing)];
     return {
       material: 'Rough timber', index: new Uint32Array(0), uvs: new Float32Array(2), light: new Uint8Array(4),

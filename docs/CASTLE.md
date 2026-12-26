@@ -62,7 +62,7 @@ It reads the floor plan only through what `FloorPlan` promises.
 
 ## Furnishings
 
-Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md).
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), and its shields, weapons and armour ([ARMS.md](ARMS.md)).
 
 - **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
 - **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.

@@ -3,11 +3,13 @@ import {
   fitBanner, fitBanquetTable, fitBookshelf, fitBrazier, fitCarpet, fitFireplace, fitFirePit, fitFlag, fitGreatWindow, fitHighTable, fitLancetRow, fitLongHearth, fitPennant, fitRoseWindow, fitStreamers, fitTapestry,
   TAPESTRY_DESIGNS, type CarpetKind, type TableKind, type TapestryDesign,
 } from '../fitting';
+import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPONS, type Display, type ShieldForm, type Weapon } from '../armsFitting';
 import { archedWay, fitIronGate, fitLeaves, fitPortcullis, fitWicket } from '../doorFitting';
 import { BOOKSHELF_KINDS, type BookshelfKind } from '../materials/bookshelves';
 import { CARPET_DESIGNS, type CarpetDesign } from '../materials/carpets';
 import { GLAZING_DESIGNS, type GlazingDesign } from '../materials/glazing';
 import type { MaterialLibrary } from '../materials/library';
+import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
@@ -31,6 +33,8 @@ export interface Kind {
   isFire?: boolean;
   /** Hung from the top of the wall, rather than stood on the floor. */
   isHung?: boolean;
+  /** Hung in the middle of the wall. */
+  isAtEyeLevel?: boolean;
   /** The size of the space at first and at most. */
   first: readonly [number, number];
   most: readonly [number, number];
@@ -135,6 +139,16 @@ const GARDEN: readonly Kind[] = [
   outdoors('Garden path', 'floor', ['Gravel', 'Flags'], [0.7, 3], [4, 12], (width, length, design) => fitPath({ width, length }, design as 'Gravel' | 'Flags'), ({ width, height }) => [height, width]),
 ];
 
+/** Shields and weapons on a wall, whose arms are the castle's own. */
+const armsOf = (kind: Display['kind'], designs: readonly string[], first: readonly [number, number], displayOf: (design: string) => Display, counts: string): Kind => ({
+  name: kind, place: 'wall', isAtEyeLevel: true, designs, first, most: [3, 2],
+  fit(width, height, design) {
+    const found = fitDisplay({ width, height }, displayOf(design));
+    return found && { counts, size: [found.width, found.height] };
+  },
+  make: (library, width, height, design) => wallArms(library, { width, height }, displayOf(design)),
+});
+
 export const KINDS: readonly Kind[] = [
   {
     name: 'Lancet row', place: 'window', designs: GLAZING_DESIGNS, first: [3.4, 2], most: [12, 6],
@@ -227,6 +241,23 @@ export const KINDS: readonly Kind[] = [
       return found && { counts: `a head, ${count(found.middles, 'middle')} and a tail`, size: [found.width, found.height] };
     },
     make: (library, width, height, design) => bannerOnWall(library, { width, height }, { wind: windOf(design) }),
+  },
+  armsOf('Shield', SHIELD_FORMS, [1, 1], (design) => ({ kind: 'Shield', shield: design as ShieldForm }), 'the arms of the castle’s house'),
+  armsOf('Weapon', WEAPONS, [1, 1.4], (design) => ({ kind: 'Weapon', weapon: design as Weapon }), 'on two hooks'),
+  armsOf('Crossed weapons', WEAPONS, [1.2, 1.4], (design) => ({ kind: 'Crossed weapons', weapon: design as Weapon, shield: SHIELD_BEFORE[design as Weapon] }), 'two behind a shield'),
+  armsOf('Trophy', ['Spears and halberds', 'Swords and axes'], [1.6, 1.4], (design) => (design === 'Swords and axes' ? { kind: 'Trophy', weapon: 'Sword', shield: 'Round shield' } : { kind: 'Trophy', weapon: 'Spear', shield: 'Heater shield' }), 'six weapons behind a shield'),
+  {
+    name: 'Weapon rack', place: 'wall', designs: ['Spears and halberds'], first: [1.7, 1.5], most: [3, 2],
+    fit(width, height) {
+      const found = fitWeaponRack({ width, height });
+      return found && { counts: count(found.weapons, 'weapon'), size: [found.width, found.height] };
+    },
+    make: (library, width, height) => weaponRack(library, { width, height }),
+  },
+  {
+    name: 'Suit of armour', place: 'wall', designs: ['With a sword'], first: [1.2, 1.4], most: [3, 2],
+    fit: (width, height) => (width >= ARMOUR.width && height >= ARMOUR.height ? { counts: 'on a stand', size: [ARMOUR.width, ARMOUR.height] } : undefined),
+    make: (library, width, height) => (width >= ARMOUR.width && height >= ARMOUR.height ? suitOfArmour(library) : undefined),
   },
   ...DOOR_KINDS.map(doorOf),
   flown('Flag', fitFlag, [2, 3]),

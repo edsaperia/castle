@@ -171,6 +171,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
         if (kind.place === 'floor') piece.position.z = -other / 2;
         if (isWindow) piece.position.z = WALL * 0.95;
         if (kind.isHung) piece.position.y = other - propBounds(piece).max.y;
+        if (kind.isAtEyeLevel) piece.position.y = (other - propBounds(piece).max.y) / 2;
         place.add(piece);
       }
       const shadows = contactShadowsIn(place);
