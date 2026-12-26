@@ -6,11 +6,16 @@ import { placePlayer, type Player } from '../src/player/movement';
 const still = (yaw = 0): Player => ({ ...placePlayer(0, 0, 0, yaw), standing: true });
 const moving = (vx: number, vz: number, yaw = 0): Player => ({ ...still(yaw), vx, vz });
 
-/** Lets a motion run with one state of the player, a picture each 60th of a second, and gives every pose. */
-function run(motion: ReturnType<typeof createFoxMotion>, player: Player, seconds: number): FoxPose[] {
+/**
+ * Lets a motion run with one state of the player, a picture each 60th of a second, and gives every pose. The player goes
+ * at its pace, unless it is `held`, as by a wall.
+ */
+function run(motion: ReturnType<typeof createFoxMotion>, player: Player, seconds: number, held = false): FoxPose[] {
   const poses: FoxPose[] = [];
+  let at = player;
   for (let i = 0; i < Math.round(seconds * 60); i++) {
-    motion.advance(player, 1 / 60);
+    if (!held) at = { ...at, x: at.x + at.vx / 60, z: at.z + at.vz / 60 };
+    motion.advance(at, 1 / 60);
     poses.push(motion.pose());
   }
   return poses;
@@ -78,6 +83,13 @@ describe('the paces', () => {
     expect(strides(0.7)).toBeLessThanOrEqual(5);
     expect(strides(1.75)).toBeGreaterThanOrEqual(6);
     expect(strides(1.75)).toBeLessThanOrEqual(7);
+  });
+
+  it('does not walk on the spot against a wall, though it still turns to face it', () => {
+    const motion = createFoxMotion(0);
+    const pushing = run(motion, moving(0.7, 0), 2, true).slice(30);
+    expect(spread(pushing.map(({ legs }) => legs[0].swing))).toBeLessThan(0.01);
+    expect(wrap(motion.facing - -Math.PI / 2)).toBeCloseTo(0, 2);
   });
 
   it('jogs with bent arms, a longer swing and a forward lean', () => {

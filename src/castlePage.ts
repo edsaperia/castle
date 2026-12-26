@@ -333,7 +333,7 @@ function walkAndDraw(now: number) {
     const own = walk.view();
     const isThird = settings.view === 'third';
     // In first person the fox faces where the player looks; in third it turns to the way it goes.
-    motion!.advance(walk.player, seconds, isThird ? undefined : walk.player.yaw);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw);
     const seen = isThird ? follow!.follow(own, seconds) : { ...own, distance: 0, isFirstPerson: true };
     const feet = own.y - EYE_HEIGHT;
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
@@ -469,5 +469,7 @@ Object.assign(window, {
       startWalk(placePlayer(x, y, z, yaw));
     },
     fox: () => motion && { facing: motion.facing, pose: motion.pose() },
+    /** Turns the player to look along a yaw, so that a check can steer it. */
+    face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
   },
 });

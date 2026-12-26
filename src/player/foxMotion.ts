@@ -83,6 +83,9 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
   let time = 0;
   /** How far through a stride, from 0 to 1, and how fast it is going over the ground. */
   let [phase, speed] = [0, 0];
+  /** Where it was at the last picture, and how fast it has really gone since, smoothed: a wall can hold it back. */
+  let last: { x: number; z: number } | undefined;
+  let gone = 0;
   /** How fast it is turning, smoothed, in radians a second to the left. */
   let turning = 0;
   /** Seconds off the ground, how fast it was last falling, and how much of a fall it is, 0 to 1, eased. */
@@ -99,11 +102,16 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
 
     advance(player, seconds, fixed) {
       time += seconds;
-      speed = Math.hypot(player.vx, player.vz);
+      const pace = Math.hypot(player.vx, player.vz);
+      if (last && seconds > 0) gone += (Math.hypot(player.x - last.x, player.z - last.z) / seconds - gone) * (1 - Math.exp(-15 * seconds));
+      else if (!last) gone = pace;
+      last = { x: player.x, z: player.z };
+      // The stride goes with the ground, never faster than the pace: a place given anew is not a stride.
+      speed = Math.min(pace, gone);
       lookYaw = player.yaw;
       const before = facing;
       if (fixed !== undefined) facing = wrap(fixed);
-      else if (speed > STILL) facing = wrap(facing + wrap(Math.atan2(-player.vx, -player.vz) - facing) * (1 - TURNING ** seconds));
+      else if (pace > STILL) facing = wrap(facing + wrap(Math.atan2(-player.vx, -player.vz) - facing) * (1 - TURNING ** seconds));
       if (seconds > 0) turning += (wrap(facing - before) / seconds - turning) * (1 - Math.exp(-12 * seconds));
 
       const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
