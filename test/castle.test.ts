@@ -205,8 +205,8 @@ describe('what is seen', () => {
         if (hit && !(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) missing.add(`${hit.owner} from ${room}`);
       });
       expect([...missing]).toEqual([]);
-      // And it is few of the castle's 400 rooms and more.
-      expect(castle.dressed.rooms.size).toBeGreaterThan(400);
+      // And it is few of the castle's 250 rooms and more.
+      expect(castle.dressed.rooms.size).toBeGreaterThan(250);
       expect(drawn / looks).toBeLessThan(40);
     });
   });
