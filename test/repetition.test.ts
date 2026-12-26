@@ -61,7 +61,9 @@ describe('the measure', () => {
     // a = (2, 4, 3), so b = (-3, 3, 4, 2) and a half more.
     expect(run([])).toEqual([-2.5, 3.5, 4.5, 2.5]);
     expect(runGlsl('', 'vec4 c = texture2D(picture, vec2(0.25, 1.0)) * 2.0;', 'c')([['picture', ([u, v]) => [u, v, 0, 1]]])).toEqual([0.5, 2, 0, 2]);
-    expect(() => runGlsl('', 'if (a) b = 1.0;', 'b')([])).toThrow('Shader:');
+    // A pixel of 0.5: 0.25 + 0.5 * 2.
+    expect(runGlsl('', 'float d = 0.25; if (length(dFdx(d)) > 0.4) { d += length(dFdy(d)) * 2.0; } if (d > 2.0) { d = 0.0; }', 'd', 0.5)([])).toBe(1.25);
+    expect(() => runGlsl('', 'for (int i = 0; i < 3; i++) b = 1.0;', 'b')([])).toThrow('Shader:');
   });
 });
 

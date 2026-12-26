@@ -2,7 +2,7 @@
 // from it close to the player, all of them one shape drawn once.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
-import { lessRepeated, varietyOf } from '../materials/variedMaterial';
+import { lessRepeated, LOOK_UP_TONES, varietyOf } from '../materials/variedMaterial';
 import type { Wind } from '../props/cloths';
 import { GRASSES, GRASS_HEIGHTS } from '../render/grassColours';
 import type { Season } from '../sky/settings';
@@ -16,6 +16,18 @@ export function seasonChange(season: Season): SeasonChange {
     return [now.r - summer.r, now.g - summer.g, now.b - summer.b];
   });
 }
+
+export interface GrassLook {
+  /** How far from the eye the last blades are. */
+  reach: number;
+  /** How far apart tufts are, on average. A whole number of them fit in 1. */
+  apart: number;
+  /** How well the turf keeps its detail where it is seen at a low angle: Three.js's anisotropy. It is slow. */
+  sharpness: number;
+}
+export const GRASS: GrassLook = { reach: 5, apart: 1 / 8, sharpness: 4 };
+/** For a phone's chip. */
+export const GRASS_ON_PHONE: GrassLook = { reach: 4, apart: 1 / 7, sharpness: 1 };
 
 export interface Turf { setSeason(season: Season): void }
 
@@ -33,11 +45,13 @@ function meanOf({ image }: THREE.Texture): THREE.Vector3 {
 }
 
 /** Lays turf on the land's material wherever its `grasses` say there is grass. */
-export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibrary): Turf {
+export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibrary, { sharpness }: GrassLook): Turf {
   const turf = library.get('Meadow grass');
   const uniforms = { turfMean: { value: meanOf(turf.map!) }, dryChange: { value: new THREE.Vector3() }, plainChange: { value: new THREE.Vector3() }, lushChange: { value: new THREE.Vector3() } };
-  ground.map = turf.map;
-  lessRepeated(ground, varietyOf(turf));
+  ground.map = turf.map!.clone();
+  ground.map.anisotropy = sharpness;
+  ground.defines = { GROUND_BARE: '(1.0 - vGrasses.x - vGrasses.y - vGrasses.z)' };
+  lessRepeated(ground, varietyOf(turf), false);
   const [before, key] = [ground.onBeforeCompile, ground.customProgramCacheKey()];
   ground.onBeforeCompile = (shader, renderer) => {
     before.call(ground, shader, renderer);
@@ -51,7 +65,13 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
       // The colour of the ground itself is multiplied in after this.
       .replace('#include <color_fragment>', `
         vec3 inSeason = vColor.rgb + dryChange * vGrasses.x + plainChange * vGrasses.y + lushChange * vGrasses.z;
-        vec3 blades = mix(vec3(1.0), sampledDiffuseColor.rgb / turfMean, vGrasses.x + vGrasses.y + vGrasses.z);
+        vec3 blades = vec3(1.0);
+        // Far off, turf is all one colour, and looking it up is slow: it fades out where a pixel covers a whole tuft.
+        float turfShare = (vGrasses.x + vGrasses.y + vGrasses.z) * (1.0 - smoothstep(0.02, 0.045, min(length(dFdx(vMapUv)), length(dFdy(vMapUv)))));
+        if (turfShare > 0.01) {
+          ${LOOK_UP_TONES}
+          blades = mix(blades, sampledDiffuseColor.rgb / turfMean, turfShare);
+        }
         diffuseColor.rgb = blades * inSeason / max(vColor.rgb, vec3(0.001));
         #include <color_fragment>`);
   };
@@ -64,15 +84,6 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
   };
 }
 
-export interface TuftsLook {
-  /** How far from the eye the last blades are. */
-  reach: number;
-  /** How far apart tufts are, on average. A whole number of them fit in 1. */
-  apart: number;
-}
-export const TUFTS: TuftsLook = { reach: 5, apart: 1 / 8 };
-/** For a phone's chip. */
-export const FEWER_TUFTS: TuftsLook = { reach: 4, apart: 1 / 7 };
 const BLADE = { height: 0.13, width: 0.013 };
 const BLADES_IN_TUFT = 4;
 /** Within this share of the reach every tuft stands. */
@@ -102,7 +113,7 @@ function tuftShape(): THREE.InstancedBufferGeometry {
 }
 
 /** The blades' own material: lit as the ground they stand on, darker at the foot and lighter at the tip. */
-export function createBladeMaterial(wind: Wind, { reach }: TuftsLook): { material: THREE.Material; setSeason(season: Season): void } {
+export function createBladeMaterial(wind: Wind, { reach }: GrassLook): { material: THREE.Material; setSeason(season: Season): void } {
   const uniforms = { ...wind.uniforms, bladeHeight: { value: BLADE.height } };
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
@@ -144,7 +155,7 @@ export interface TuftsView {
   dispose(): void;
 }
 
-export function createTuftsView(land: Ground, storeys: Storeys, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: TuftsLook): TuftsView {
+export function createTuftsView(land: Ground, storeys: Storeys, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook): TuftsView {
   const map = toPlan.clone().invert();
   const place = new THREE.Vector3();
   const meadow = createMeadow(land, storeys, (x, y) => {

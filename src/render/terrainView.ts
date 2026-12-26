@@ -227,7 +227,11 @@ function siteMarker({ field, site }: Terrain): THREE.Group {
   return group;
 }
 
-/** Colours by point, with finer noise worked out for each pixel: grain in the colour, and roughness on steep ground. */
+/**
+ * Colours by point, with finer noise worked out for each pixel: grain in the colour, and roughness on steep ground. That
+ * noise is slow, so it is left out where it would not show. `GROUND_BARE` can be defined as the share of the ground that
+ * nothing covers.
+ */
 export function createGroundMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
@@ -236,6 +240,9 @@ export function createGroundMaterial(): THREE.MeshLambertMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;\nvUpright = normal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+        #ifndef GROUND_BARE
+          #define GROUND_BARE 1.0
+        #endif
         varying vec3 vPlace;
         varying vec3 vUpright;
         float scatter(vec3 p) {
@@ -258,14 +265,21 @@ export function createGroundMaterial(): THREE.MeshLambertMaterial {
         const vec3 rockGrain = vec3(0.6, 0.25, 0.6);
         // From far off, a pixel covers many grains: leave them out there, or they glitter.
         vec3 across = fwidth(vPlace);
-        float grainClear = 1.0 - smoothstep(0.4, 1.4, max(across.x, max(across.y, across.z)));
-        float grainHere = grain(vPlace * rockGrain);
-        diffuseColor.rgb *= 1.0 + ((grainHere - 0.5) * 0.3 + (grain(vPlace * 2.3) - 0.5) * 0.2) * grainClear
+        float grainClear = GROUND_BARE * (1.0 - smoothstep(0.4, 1.4, max(across.x, max(across.y, across.z))));
+        bool isGrainy = grainClear > 0.02;
+        float grainHere = 0.5, fineGrain = 0.5;
+        if (isGrainy) {
+          grainHere = grain(vPlace * rockGrain);
+          fineGrain = grain(vPlace * 2.3);
+        }
+        diffuseColor.rgb *= 1.0 + ((grainHere - 0.5) * 0.3 + (fineGrain - 0.5) * 0.2) * grainClear
           + (grain(vPlace * 0.13) - 0.5) * 0.22;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        float steepness = smoothstep(0.12, 0.45, 1.0 - normalize(vUpright).y);
-        vec3 bump = vec3(grain(vPlace * rockGrain + vec3(0.3, 0, 0)), grain(vPlace * rockGrain + vec3(0, 0.3, 0)), grain(vPlace * rockGrain + vec3(0, 0, 0.3))) - grainHere;
-        normal = normalize(normal - (viewMatrix * vec4(bump, 0)).xyz * (0.2 + 0.9 * steepness) * grainClear);`);
+        if (isGrainy) {
+          float steepness = smoothstep(0.12, 0.45, 1.0 - normalize(vUpright).y);
+          vec3 bump = vec3(grain(vPlace * rockGrain + vec3(0.3, 0, 0)), grain(vPlace * rockGrain + vec3(0, 0.3, 0)), grain(vPlace * rockGrain + vec3(0, 0, 0.3))) - grainHere;
+          normal = normalize(normal - (viewMatrix * vec4(bump, 0)).xyz * (0.2 + 0.9 * steepness) * grainClear);
+        }`);
   };
   return material;
 }

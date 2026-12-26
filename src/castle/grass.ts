@@ -1,7 +1,6 @@
 // Where blades of grass stand round the player, as plain data. The land is far too large to grow them all, so they are
 // worked out one square of ground at a time, always the same for the same square.
 import { hash01 } from '../materials/noise';
-import type { Terrain } from '../terrain/terrain';
 import { isPaved } from './dressCastle';
 import type { Land } from './land';
 import type { Storeys } from './storeys';
@@ -15,14 +14,14 @@ export interface Meadow {
 /** What to add to the land's summer colours for each kind of grass, as red, green and blue in turn. */
 export type SeasonChange = readonly number[];
 
-/** No blade grows this near to paving or a wall: they lean out over their feet. */
-const CLEAR_OF_STONE = 0.17;
+/** No blade grows this near to the next cell's edge, where there is paving, or a wall and its piers. Blades lean out over their feet. */
+const CLEAR_OF_STONE = 0.26;
+const ALL_ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * CLEAR_OF_STONE, Math.sin((i * Math.PI) / 4) * CLEAR_OF_STONE] as const);
 /** Less grass than this share of the ground, and it is too thin for blades. */
 const THIN = 0.55;
 
 /** The parts of the land's data that a meadow needs. */
 export type Ground = Pick<Land, 'ground' | 'size' | 'spacing'>;
-export type { Terrain };
 
 const valuesOf = ({ ground }: Ground, name: string) => ground.attributes.find((one) => one.name === name)!.numbers;
 
@@ -45,7 +44,7 @@ export function createMeadow(land: Ground, storeys: Storeys, toMap: (x: number, 
   return {
     at(x, y) {
       if (!isBare(x, y)) return undefined;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isBare(x + dx * CLEAR_OF_STONE, y + dy * CLEAR_OF_STONE)) return undefined;
+      for (const [dx, dy] of ALL_ROUND) if (!isBare(x + dx, y + dy)) return undefined;
       const [mx, my] = toMap(x, y);
       const [u, v] = [mx / spacing + (size - 1) / 2, my / spacing + (size - 1) / 2];
       const [column, row] = [Math.floor(u), Math.floor(v)];
