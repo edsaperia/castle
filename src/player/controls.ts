@@ -7,6 +7,8 @@ export interface Controls {
   wish(): Wish;
   /** How far the head has turned since this was last asked, in radians to the left and up. */
   takeLook(seconds: number): { left: number; up: number };
+  /** The browser's number for the thumb on the move stick, if there is one, and how far it pushes. */
+  readonly moveStick: { touch: number | undefined; push: Push };
 }
 
 /** Radians for each pixel the mouse moves: a sweep of 18 cm at 800 pixels to the inch turns right round. */
@@ -23,15 +25,18 @@ const NO_PUSH: Push = { right: 0, up: 0 };
 /** One stick: a ring that comes to where the thumb lands, and a knob under the thumb. */
 function createStick(ring: HTMLElement) {
   const knob = ring.firstElementChild as HTMLElement;
-  let [pointer, x, y] = [-1, 0, 0];
+  /** The touch that holds it. Its number says nothing by itself: an iPhone's are often below 0. */
+  let pointer: number | undefined;
+  let [x, y] = [0, 0];
   let push = NO_PUSH;
   const place = () => {
     ring.style.left = `${x}px`;
     ring.style.top = `${y}px`;
   };
   return {
+    get touch() { return pointer; },
     get push() { return push; },
-    isFree: () => pointer < 0,
+    isFree: () => pointer === undefined,
     holds: (id: number) => id === pointer,
     press(event: PointerEvent) {
       [pointer, x, y] = [event.pointerId, event.clientX, event.clientY];
@@ -51,7 +56,7 @@ function createStick(ring: HTMLElement) {
       push = stickPush(right, down);
     },
     release() {
-      pointer = -1;
+      pointer = undefined;
       push = NO_PUSH;
       ring.classList.remove('held');
       ring.style.left = ring.style.top = knob.style.transform = '';
@@ -106,6 +111,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
+    moveStick,
     wish() {
       if (!moveStick.isFree()) return wishFromStick(moveStick.push);
       let [right, forward] = [0, 0];

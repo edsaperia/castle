@@ -12,8 +12,20 @@ export interface Workshop {
 
 export function createWorkshop(): Workshop {
   const threads: Worker[] = [];
-  const waiting = new Map<number, { resolve(result: never): void; reject(error: Error): void }>();
+  const waiting = new Map<number, { which: number; resolve(result: never): void; reject(error: Error): void }>();
   let last = 0;
+
+  /** Tells everyone who waits for a thread that it has failed, and lets it go: the next order starts another. */
+  function giveUp(which: number, worker: Worker, why: string) {
+    if (threads[which] !== worker) return;
+    worker.terminate();
+    delete threads[which];
+    for (const [id, order] of waiting) {
+      if (order.which !== which) continue;
+      waiting.delete(id);
+      order.reject(new Error(why));
+    }
+  }
 
   function thread(which: number): Worker {
     if (!threads[which]) {
@@ -24,18 +36,20 @@ export function createWorkshop(): Workshop {
         if ('refusal' in data) reject(new Error(data.refusal));
         else resolve(data.result as never);
       });
-      worker.addEventListener('error', ({ message }) => {
-        for (const { reject } of waiting.values()) reject(new Error(message || 'The browser stopped the work.'));
-        waiting.clear();
-      });
+      // An error with no message is a script that could not be loaded or read.
+      worker.addEventListener('error', ({ message }) => giveUp(which, worker, message || 'The browser stopped the work.'));
+      worker.addEventListener('messageerror', () => giveUp(which, worker, 'The browser lost the finished work between two threads.'));
     }
     return threads[which];
   }
 
   return {
     make: (task, order) => new Promise((resolve, reject) => {
-      waiting.set(++last, { resolve, reject });
-      thread(THREAD[task]).postMessage({ id: last, task, order } satisfies Order);
+      // If the browser refuses the thread or the order, that is the reason this fails.
+      const which = THREAD[task];
+      const worker = thread(which);
+      worker.postMessage({ id: ++last, task, order } satisfies Order);
+      waiting.set(last, { which, resolve, reject });
     }),
   };
 }
