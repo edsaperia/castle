@@ -73,9 +73,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
   const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
-  /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. */
+  /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. So are those by a grille, to look through it. */
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);
+  for (const { floor, between } of storeys.grilles) for (const cell of between) waysAt.add(`${floor} ${cell}`);
   /** A castle keeps to two of the tapestry designs, and to a few versions of anything. */
   const designs = [...TAPESTRY_DESIGNS].sort((a, b) => chance(`tapestries ${a}`) - chance(`tapestries ${b}`)).slice(0, 2);
 

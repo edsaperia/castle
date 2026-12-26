@@ -60,6 +60,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **top room**: the special destination room on the top floor.
 - **material**: a surface made by code from a seed, such as *ashlar wall*; most repeat without a seam. **brushwork**: the short strokes every texture is painted over with.
 - **ashlar wall** / **carved stone** / **rubble wall**: smooth white squared blocks, the main stone / smooth white jointless stone for surrounds and tracery / rough mixed stones in mortar.
+- **carried light**: the little candlelight the player casts ahead, strongest where it is dark.
 - **prop**: a small object built from geometry and materials, such as a chandelier, candelabrum, wall torch, painting, banner, door or lectern.
 - **terrain**: the land the castle stands on, made from a seed; its ground is a **heightfield**.
 - **castle site**: the flat, dry disc near the map's middle where the castle goes; its **relief** is its highest ground less its lowest.

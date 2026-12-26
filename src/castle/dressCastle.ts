@@ -12,6 +12,7 @@ import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, 
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { furnish, type Furnishings } from './furnish';
+import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
@@ -147,7 +148,7 @@ class Dresser {
   private readonly roofs: Map<string, RoofCell>;
   private readonly rooms = new Map<string, MeshMaker>();
   private readonly patches = new Map<string, MeshMaker>();
-  private blind: ReadonlyMap<string, BlindWay> = new Map();
+  private readonly blind: ReadonlyMap<string, BlindWay>;
   private readonly windows: CastleWindow[] = [];
   private readonly onWalls: OnWall[] = [];
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
@@ -162,14 +163,16 @@ class Dresser {
     this.chance = chanceOf(plan.seed);
     // The top room is as high as two floors: nothing stands over it, and it is where the crown is.
     const raised = new Map(plan.rooms.filter(({ kind }) => kind === 'topRoom').map(({ id }) => [id, 1]));
-    this.storeys = new Storeys(plan, raised, raiseTowers(new Storeys(plan, raised), plan, this.chance));
+    const towers = raiseTowers(new Storeys(plan, raised), plan, this.chance);
+    const bare = new Storeys(plan, raised, towers);
+    this.blind = chooseBlindWays({ storeys: bare, chance: this.chance });
+    this.storeys = new Storeys(plan, raised, towers, chooseGrilles(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side)));
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
     this.undersides = this.layUndersides();
   }
 
   dress(): DressedCastle {
     const { storeys, plan } = this;
-    this.blind = chooseBlindWays({ storeys, chance: this.chance });
     this.chooseWindows();
     for (let floor = 1; floor <= storeys.highest + 1; floor++) {
       const walls = this.wallsAt(floor);
@@ -272,8 +275,8 @@ class Dresser {
       for (const id of room.cells) {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
-          if (side.length < 0.99 || this.isBlind(room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
-          const covered = (floor: number) => (steps.has(`${floor} ${id}`) || storeys.opening(floor, id, side.beyond) || storeys.isGate(floor, side) ? Infinity : this.coveredTo(floor, side, id));
+          if (side.length < 0.99 || this.isBlind(storeys, room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
+          const covered = (floor: number) => (steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, highest: number) => {
@@ -370,7 +373,7 @@ class Dresser {
       const blind = stand.opening ? undefined : this.blind.get(blindKey(floor, id, i));
       const isSlit = !indoors && !blind && !window && !stand.opening && this.hasSlit(floor, id, i, side);
       const hole = stand.opening ? wayThrough(stand.opening, side.length) : blind?.hole ?? window?.hole ?? (isSlit ? SLIT : undefined);
-      if (blind) this.blindBack(maker, frame, blind, indoors);
+      if (blind) this.blindBack(maker, frame, blind);
       if (isSlit) this.takeWall(frame, SLIT.width, base + SLIT.sill, base + SLIT.top);
       if (isSlit) panel(maker, 'Wrought iron', frame, (side.length - SLIT.width) / 2 - 0.01, (side.length + SLIT.width) / 2 + 0.01, 0.004, SLIT.sill, SLIT.top);
       const mitre = (k: number, isWalled: boolean) => {
@@ -384,9 +387,9 @@ class Dresser {
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
       halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
       if (indoors && stand.opening && hole && floor > here.floor) {
-        // The way's own floor, over the wall below it, running a little under the floors on both sides.
+        // The way's own floor, over the wall below it, running a little under the floors on both sides. Up in a hall there is no floor below a grille on this side, and it stops at the wall.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
-        const [out, into, sunk] = [-0.02, HALF_WALL + 0.02, -0.002];
+        const [out, into, sunk] = [-0.02, HALF_WALL + (stand.opening === 'grille' ? 0 : 0.02), -0.002];
         maker.face('Carved stone', [frame.at(near, out, sunk), frame.at(far, out, sunk), frame.at(far, into, sunk), frame.at(near, into, sunk)]);
       }
       if (!indoors && foot === 0 && floor === 1) panel(maker, 'Ashlar wall', frame, 0, side.length, HALF_WALL, -FOOTING, 0);
@@ -412,13 +415,10 @@ class Dresser {
     if (floor === 1 && !here) this.pave(cell);
   }
 
-  /** What is behind a closed way that leads nowhere: stone, for bars to show against, or the dark between planks. And outside, its threshold. */
-  private blindBack(maker: MeshMaker, frame: ReturnType<typeof frameOf>, { hole: { width, top }, style }: BlindWay, indoors: boolean) {
+  /** The dark between the planks of doors that lead nowhere. */
+  private blindBack(maker: MeshMaker, frame: ReturnType<typeof frameOf>, { hole: { width, top } }: BlindWay) {
     const [near, far] = [(frame.length - width) / 2 - 0.01, (frame.length + width) / 2 + 0.01];
-    panel(maker, style.kind === 'door' ? 'Wrought iron' : 'Ashlar wall', frame, near, far, 0.004, 0, top + 0.01);
-    if (indoors) return;
-    maker.face('Carved stone', [frame.at(near, 0, 0.012), frame.at(far, 0, 0.012), frame.at(far, HALF_WALL, 0.012), frame.at(near, HALF_WALL, 0.012)]);
-    this.takeWall(frame, width + 0.2, 0, top + 0.1);
+    panel(maker, 'Wrought iron', frame, near, far, 0.004, 0, top + 0.01);
   }
 
   /** The picture of a window's glass on either half of its wall. Both show each pane in the same place. */
@@ -434,10 +434,15 @@ class Dresser {
   }
 
   /** Whether a wall has a closed way that leads nowhere in it, on either of its faces. */
-  private isBlind(floor: number, id: string, i: number): boolean {
-    const { from, beyond } = this.storeys.cells.get(id)!.sides[i];
-    const other = beyond === undefined ? -1 : this.storeys.cells.get(beyond)!.sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
+  private isBlind(storeys: Storeys, floor: number, id: string, i: number): boolean {
+    const { from, beyond } = storeys.cells.get(id)!.sides[i];
+    const other = beyond === undefined ? -1 : storeys.cells.get(beyond)!.sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
     return this.blind.has(blindKey(floor, id, i)) || other >= 0 && this.blind.has(blindKey(floor, beyond!, other));
+  }
+
+  private hasWay(floor: number, id: string, side: Side): boolean {
+    const stand = this.storeys.standing(floor, id, side);
+    return stand.kind === 'wall' && stand.opening !== null || this.storeys.opening(floor, id, side.beyond) !== undefined;
   }
 
   private windowFromOutside(floor: number, id: string, { from, beyond }: Side): { hole: Hole; window: CastleWindow } | undefined {
@@ -911,11 +916,11 @@ class Dresser {
   /** Where the sky's light comes into each room: its windows, and its ways out into the open. */
   private daylight(): Map<string, LightSource[]> {
     const sources = new Map<string, LightSource[]>();
-    const add = (room: string, side: Side, foot: number, top: number, width: number) => {
+    const add = (room: string, side: Side, foot: number, top: number, width: number, open = 0.85) => {
       const { at } = frameOf(side.from, side.to, 0);
       const [middle, inside] = [at(side.length / 2, 0, (foot + top) / 2), at(side.length / 2, 1, (foot + top) / 2)];
       if (!sources.has(room)) sources.set(room, []);
-      sources.get(room)!.push({ at: middle, inward: [inside[0] - middle[0], inside[1] - middle[1]], area: width * (top - foot) * 0.85 });
+      sources.get(room)!.push({ at: middle, inward: [inside[0] - middle[0], inside[1] - middle[1]], area: width * (top - foot) * open });
     };
     for (const { room, cell, side, foot, top, width } of this.windows) add(room, this.storeys.cells.get(cell)!.sides[side], foot, top, width);
     for (const { floor, between: [one, other] } of this.plan.openings) {
@@ -927,6 +932,13 @@ class Dresser {
         add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width);
       }
     }
+    for (const { floor, between: [one, other], edge, way } of this.storeys.grilles) {
+      const room = this.storeys.at(floor, one);
+      if (!isIndoors(room) || isBuilt(this.storeys.at(floor, other))) continue;
+      const side = this.storeys.cells.get(one)!.sides.find(({ from }) => from === edge[0])!;
+      const { width, top } = wayThrough(way, side.length);
+      add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width, OPEN_BETWEEN_BARS);
+    }
     for (const { cell } of this.plan.gates) {
       const gateSide = this.storeys.cells.get(cell)!.sides.find((side) => this.storeys.isGate(1, side))!;
       add((this.storeys.at(1, cell) as Room).id, gateSide, 0, 1.7, 1.24);
@@ -936,7 +948,8 @@ class Dresser {
 
   /** The ways from room to room indoors, for light to spill through. */
   private waysBetweenRooms(): LightWay[] {
-    return this.plan.openings.flatMap(({ floor, kind, between: [one, other], edge: [p, q] }): LightWay[] => {
+    const barred = this.storeys.grilles.map(({ way: kind, ...grille }) => ({ ...grille, kind, open: OPEN_BETWEEN_BARS }));
+    return [...this.plan.openings.map((opening) => ({ ...opening, open: 0.85 })), ...barred].flatMap(({ floor, kind, open, between: [one, other], edge: [p, q] }): LightWay[] => {
       const [a, b] = [this.storeys.at(floor, one), this.storeys.at(floor, other)];
       if (kind === 'open' || !isIndoors(a) || !isIndoors(b)) return [];
       const [size, base] = [Math.hypot(q[0] - p[0], q[1] - p[1]), (floor - 1) * FLOOR];
@@ -945,7 +958,7 @@ class Dresser {
       const [cx, cy] = this.storeys.cells.get(one)!.centre;
       const n: Point = [-(q[1] - p[1]) / size, (q[0] - p[0]) / size];
       const isInto = (cx - middle[0]) * n[0] + (cy - middle[1]) * n[1] > 0;
-      return [{ at: [...middle, base + top / 2], inward: isInto ? n : [-n[0], -n[1]], area: width * top * 0.85, rooms: [a.id, b.id] }];
+      return [{ at: [...middle, base + top / 2], inward: isInto ? n : [-n[0], -n[1]], area: width * top * open, rooms: [a.id, b.id] }];
     });
   }
 }

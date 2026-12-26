@@ -33,7 +33,7 @@ export interface Hole {
 const pointed = (width: number) => (width * Math.sqrt(3)) / 2;
 
 export function wayThrough(kind: WayKind, length: number): Hole {
-  if (kind === 'gate') return { width: 1.24, springing: 0.82, top: 1.72, sill: 0 };
+  if (kind === 'gate' || kind === 'greatGrille') return { width: 1.24, springing: 0.82, top: 1.72, sill: 0 };
   if (kind === 'arcade') return { width: length - 2 * PIER - 0.02, springing: 0.95, top: length < 1.5 ? 1.5 : 1.66, sill: 0 };
   if (kind === 'narrowArcade') return { width: length - 0.68, springing: 0.95, top: 1.6, sill: 0 };
   const width = length < 1.5 ? 0.56 : 0.86;
