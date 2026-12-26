@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 import { buildLand, buildStone, DEMO_RECIPE, planFor } from '../src/castle/createCastle';
+import { groundsMap, GROUNDS_MAP, type Plot, type Rect } from '../src/castle/grounds';
 import { createMeadow, tuftsOf, TUFT_NUMBERS } from '../src/castle/grass';
 import { createBladeMaterial, createTuftsView, GRASS, GRASS_ON_PHONE, layTurf, seasonChange } from '../src/castle/grassView';
 import { makeLand } from '../src/castle/land';
@@ -26,7 +27,7 @@ const CASTLES = ([['valley', 1], ['coast', 3]] as const).map(([siteKind, seed]) 
     return [mx, -mz] as const;
   };
   const meadow = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'));
-  return { plan, dressed, ground, land, toMap, meadow };
+  return { plan, dressed, ground, land, toMap, meadow, onMap };
 });
 /** Every tuft within 40 of a castle's middle. */
 const TUFTS = CASTLES.map(({ meadow }) => {
@@ -56,6 +57,18 @@ describe('blades of grass', () => {
       }
       expect(inCourts).toBeGreaterThan(50);
     });
+  });
+
+  it('grow nowhere on ground that is kept, and just as before beyond it', () => {
+    const [{ land, dressed, toMap, meadow, onMap }] = CASTLES;
+    const kept = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'), (x) => x < 0);
+    let grown = 0;
+    for (const { x, y } of TUFTS[0]) {
+      if (Math.abs(x) < 0.3) continue;
+      expect(kept.at(x, y)).toEqual(x < 0 ? undefined : meadow.at(x, y));
+      if (x < 0) grown++;
+    }
+    expect(grown).toBeGreaterThan(5_000);
   });
 
   it('never come up through a floor or paving, or stand against a wall', () => {
@@ -146,9 +159,9 @@ describe('the ground', () => {
   /** Plain grass as the land has it in summer, 0x6f8a45, as light. */
   const SUMMER = [0.159, 0.254, 0.06];
   const PLACES = Array.from({ length: 400 }, (_, i) => [((i * 0.7548776662) % 1) * 9, ((i * 0.569840291) % 1) * 9] as const);
-  const averageIn = (season: Season, grasses: number[], pixel = 1 / 256) => {
+  const averageIn = (season: Season, grasses: number[], pixel = 1 / 256, onMap = [0.9, 0.9]) => {
     turf.setSeason(season);
-    const colour = drawnColour(material, pixel, { vColor: SUMMER, vGrasses: grasses });
+    const colour = drawnColour(material, pixel, { vColor: SUMMER, vGrasses: grasses, vPlace: [0, 0, 0], vGrounds: onMap });
     const all = PLACES.map(([u, v]) => colour(u, v));
     // The ground's own colour is multiplied in after this part of the shader.
     return [0, 1, 2].map((c) => (all.reduce((sum, one) => sum + one[c], 0) / all.length) * SUMMER[c]);
@@ -172,10 +185,26 @@ describe('the ground', () => {
     half.forEach((light, c) => expect(Math.abs(light - (none[c] + whole[c]) / 2)).toBeLessThan(0.01));
   });
 
+  it('shows a castle’s lawns green, its beds brown and its paths pale, and nothing of them beyond', () => {
+    const beds: Rect = { at: [0, 20], half: [1, 1] };
+    const lawn: Rect = { at: [0, 20], half: [4, 4] };
+    const map = groundsMap({ plots: [{ ...lawn, kind: 'beds', isCrossed: false, beds: [beds], paths: [-1, 1].flatMap((side): Rect[] => [{ at: [4.4 * side, 20], half: [0.4, 4.8] }, { at: [0, 20 + 4.4 * side], half: [4.8, 0.4] }]) as Plot['paths'] }], lawn: new Uint8Array(95 * 95), middle: [0, 0] });
+    turf.setGrounds({ map, toMap: new THREE.Matrix3() });
+    const place = (u: number, v: number) => [u / GROUNDS_MAP.across + 0.5, v / GROUNDS_MAP.across + 0.5];
+    // On rock, for the meadow's own green not to be taken for a lawn's.
+    const [bed, mown, path, beyond] = [[0, 20], [2.75, 20], [4.4, 20], [8, 20]].map(([u, v]) => averageIn('summer', [0, 0, 0], 1 / 4096, place(u, v)));
+    expect(mown[1]).toBeGreaterThan(mown[0] * 1.3);
+    expect(bed[0]).toBeGreaterThan(bed[1] * 1.2);
+    expect(Math.min(...path)).toBeGreaterThan(0.2);
+    beyond.forEach((light, c) => expect(light).toBeCloseTo(SUMMER[c], 2));
+    turf.setGrounds(null);
+    averageIn('summer', [0, 0, 0], 1 / 4096, place(0, 20)).forEach((light, c) => expect(light).toBeCloseTo(SUMMER[c], 6));
+  });
+
   it('shows turf that does not repeat, and none far off', () => {
     turf.setSeason('summer');
     const tones = (pixel: number, dx: number, dy: number) => {
-      const colour = drawnColour(material, pixel, { vColor: SUMMER, vGrasses: [0, 1, 0] });
+      const colour = drawnColour(material, pixel, { vColor: SUMMER, vGrasses: [0, 1, 0], vPlace: [0, 0, 0], vGrounds: [0.9, 0.9] });
       return PLACES.map(([u, v]) => colour(u + dx, v + dy)[1]);
     };
     // One repeat of 64 pixels fills the view a few metres away. The same picture over and over would measure 1.
