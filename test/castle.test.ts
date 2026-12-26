@@ -116,6 +116,10 @@ describe('the ways through', () => {
         // The leaf of an open door can stand at one end of a long open side that no route goes through. A clear 1 m is left to pass it.
         const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
         const isWalked = plan.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === floor && between.includes(spot.cell) && between.includes(route[i - 1].cell) && spot.cell !== route[i - 1].cell));
+        // Furniture may stand in the open middle of a chamber, off every route. That every way into such a room can still
+        // be walked to from every other, and to each piece, is tried in castleFurniture.test.ts.
+        const chamber = dressed.storeys.at(floor, between[0]);
+        if (kind === 'open' && !isWalked && typeof chamber === 'object' && pieces.some(({ room, model }) => room === chamber.id && models[model].furniture)) continue;
         if (leaf && !isWalked && length > 1.5) {
           const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
           const isFree = (side: number, reach = 0.25) => [-0.24, -0.12, 0, 0.12, 0.24].every((across) =>
