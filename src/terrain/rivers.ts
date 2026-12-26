@@ -14,9 +14,10 @@ export interface Rivers {
 
 /**
  * Finds where the water gathers and cuts a bed there. Rivers deepen as they grow, so a bed never goes uphill on
- * its way to a lake or to the map's edge.
+ * its way to a lake, to the sea or, without one, to the map's edge. Rain within `dryReach` of the site's middle feeds
+ * no river: a site on a rock would have one pouring off its top.
  */
-export function cutRivers(field: Heightfield, site: CastleSite): Rivers {
+export function cutRivers(field: Heightfield, site: CastleSite, dryReach = 0): Rivers {
   const { size, spacing, heights } = field;
   const { levels, order, outlet } = drain(field);
   // On a slope, water takes the steepest way down; across a hollow, the way out.
@@ -33,7 +34,8 @@ export function cutRivers(field: Heightfield, site: CastleSite): Rivers {
       }
     }
   }
-  const flow = gatherFlow(order, ways);
+  const fromSite = (i: number) => Math.hypot(positionOf(field, i % size) - site.x, positionOf(field, Math.floor(i / size)) - site.y);
+  const flow = gatherFlow(order, ways, heights.map((_, i) => (fromSite(i) < dryReach ? 0 : 1)));
   const depth = new Float32Array(size * size);
   const bed = heights.slice();
   // Cuts a bed `below` the ground at a point, or, where a hollow is to be filled, below its water: under a lake
@@ -42,8 +44,7 @@ export function cutRivers(field: Heightfield, site: CastleSite): Rivers {
     bed[i] = Math.min(bed[i], ground - below);
     depth[i] = Math.max(depth[i], water);
   };
-  const isOnSite = (i: number) =>
-    Math.hypot(positionOf(field, i % size) - site.x, positionOf(field, Math.floor(i / size)) - site.y) <= site.radius + 3;
+  const isOnSite = (i: number) => fromSite(i) <= site.radius + 3;
 
   for (let i = 0; i < flow.length; i++) {
     const next = ways[i];

@@ -17,6 +17,9 @@ export const STEEPEST_FOR_TREES = 0.8;
 /** One place is tried in each square of this side. */
 const TREE_GAP = 1.9;
 
+/** No tree grows within this height of the sea: that is the beach. */
+const SALT = 1.5;
+
 export interface TreeGround {
   field: Heightfield;
   slope: Float32Array;
@@ -28,9 +31,9 @@ export interface TreeGround {
 }
 
 export function plantTrees({ field, slope, moisture, snow, isWater, treeLine, site }: TreeGround, noise: Noise, rng: Rng): Tree[] {
-  const { size, spacing, heights } = field;
+  const { size, spacing, heights, seaLevel = -Infinity } = field;
   const canGrow = (i: number) =>
-    !isWater(i) && snow[i] === 0 && slope[i] <= STEEPEST_FOR_TREES && heights[i] <= treeLine;
+    !isWater(i) && snow[i] === 0 && slope[i] <= STEEPEST_FOR_TREES && heights[i] <= treeLine && heights[i] > seaLevel + SALT;
   const trees: Tree[] = [];
   const start = positionOf(field, 0);
   const across = Math.floor(((size - 1) * spacing) / TREE_GAP);

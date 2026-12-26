@@ -1,5 +1,5 @@
 import type { Rng } from '../rng';
-import { drain, gatherFlow, NEIGHBOURS } from './drainage';
+import { drain, gatherFlow, neighbourSteps } from './drainage';
 import type { Heightfield } from './heightfield';
 
 /**
@@ -9,12 +9,13 @@ import type { Heightfield } from './heightfield';
  */
 function chooseWaysDown(size: number, levels: Float32Array, outlet: Int32Array, rng: Rng): Int32Array {
   const ways = outlet.slice();
+  const steps = neighbourSteps(size);
   for (let row = 1; row < size - 1; row++) {
     for (let column = 1; column < size - 1; column++) {
       const i = row * size + column;
       let best = 0;
       for (let n = 0; n < 8; n++) {
-        const next = i + NEIGHBOURS[n][1] * size + NEIGHBOURS[n][0];
+        const next = i + steps[n];
         const drop = (levels[i] - levels[next]) * (n < 4 ? 1 : Math.SQRT1_2);
         if (drop <= 0) continue;
         const score = drop * (0.6 + 0.8 * rng());
@@ -38,7 +39,7 @@ const SETTLING = 0.45;
  * in the hollows on its way, which is what gives the valleys their floors.
  */
 export function erodeByWater(field: Heightfield, rounds: number, strength: number, rng: Rng): void {
-  const { size, spacing, heights } = field;
+  const { size, spacing, heights, seaLevel = -Infinity } = field;
   for (let round = 0; round < rounds; round++) {
     const { levels, order, outlet } = drain(field);
     const ways = chooseWaysDown(size, levels, outlet, rng);
@@ -46,10 +47,14 @@ export function erodeByWater(field: Heightfield, rounds: number, strength: numbe
     const flow = gatherFlow(order, ways);
     for (const i of order) {
       const next = ways[i];
+      // Rivers neither fill the sea nor cut its floor.
+      if (levels[i] <= seaLevel) continue;
       if (heights[i] < levels[i]) heights[i] += (levels[i] - heights[i]) * SETTLING;
-      if (next < 0 || heights[next] >= heights[i]) continue;
+      if (next < 0) continue;
+      const base = Math.max(heights[next], seaLevel);
+      if (base >= heights[i]) continue;
       const cut = (strength * Math.sqrt(flow[i])) / spacing;
-      heights[i] = (heights[i] + cut * heights[next]) / (1 + cut);
+      heights[i] = (heights[i] + cut * base) / (1 + cut);
     }
   }
 }
@@ -57,6 +62,7 @@ export function erodeByWater(field: Heightfield, rounds: number, strength: numbe
 /** Crumbling (thermal erosion): ground steeper than `steepest`, in rise over run, slides down to its lowest neighbour. */
 export function crumble(field: Heightfield, rounds: number, steepest: number): void {
   const { size, spacing, heights } = field;
+  const steps = neighbourSteps(size);
   for (let round = 0; round < rounds; round++) {
     for (let row = 1; row < size - 1; row++) {
       for (let column = 1; column < size - 1; column++) {
@@ -64,7 +70,7 @@ export function crumble(field: Heightfield, rounds: number, steepest: number): v
         let most = 0;
         let to = -1;
         for (let n = 0; n < 8; n++) {
-          const next = i + NEIGHBOURS[n][1] * size + NEIGHBOURS[n][0];
+          const next = i + steps[n];
           const excess = heights[i] - heights[next] - steepest * spacing * (n < 4 ? 1 : Math.SQRT2);
           if (excess > most) {
             most = excess;
