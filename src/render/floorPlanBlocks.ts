@@ -100,7 +100,7 @@ export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
   }
   const colours = Object.fromEntries(Object.entries(ROOM_COLOURS).map(([kind, colour]) => [kind, new THREE.Color(colour)])) as Record<RoomKind | 'solid', THREE.Color>;
 
-  const isGate = (from: Point) => plan.gate.edge.some((end) => distance(end, from) < 1e-6);
+  const isGate = (cell: string, from: Point) => plan.gates.some((gate) => gate.cell === cell && gate.edge.some((end) => distance(end, from) < 1e-6));
 
   return plan.floors.map(({ floor }) => {
     const base = (floor - 1) * FLOOR_HEIGHT;
@@ -121,7 +121,7 @@ export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
         const above = owner.get(`${floor + 1} ${id}`);
         const height = room.openToSky ? PARAPET : !isHighest && above ? FLOOR_HEIGHT - SLAB : CUT_HEIGHT;
         drawWalls(faces, sides.get(id)!, base, height, colour, (neighbour, length, from) => {
-          if (neighbour === undefined && floor === 1 && id === plan.gate.cell && isGate(from)) return 'arcade';
+          if (neighbour === undefined && floor === 1 && isGate(id, from)) return 'arcade';
           const other = neighbour === undefined ? undefined : owner.get(`${floor} ${neighbour}`);
           if (length < 0.99) return 'wall';
           const opening = openings.get(`${floor} ${id} ${neighbour}`);

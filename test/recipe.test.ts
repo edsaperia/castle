@@ -10,11 +10,11 @@ describe('the castle recipe', () => {
   it('fills in what is left out', () => {
     expect(readRecipe({})).toEqual({
       ok: true,
-      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', siteKind: 'valley' },
+      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' },
     });
     expect(readRecipe({ floors: 2, symmetry: 'mirror' })).toEqual({
       ok: true,
-      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', siteKind: 'valley' },
+      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' },
     });
   });
 
@@ -22,7 +22,7 @@ describe('the castle recipe', () => {
     const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror"}') as RecipeRequest;
     expect(readRecipe(saved)).toEqual({
       ok: true,
-      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', siteKind: 'valley' },
+      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' },
     });
   });
 
@@ -46,10 +46,55 @@ describe('the castle recipe', () => {
     [{ pathsToTopRoom: 9 }, 'The generator makes at most 8 paths to the top room for now. This recipe asks for 9.'],
     [{ otherDestinationRooms: -1 }, 'A castle cannot have fewer than 0 other destination rooms. This recipe asks for -1.'],
     [{ otherDestinationRooms: 25 }, 'The generator makes at most 24 other destination rooms for now. This recipe asks for 25.'],
-    [{ symmetry: 'threefold' }, 'The symmetry must be "none" or "mirror". This recipe asks for "threefold".'],
+    [{ symmetry: 'threefold' }, 'The symmetry must be "none", "mirror", "axisMirror", "halfTurn", "quarterTurn", "twoMirrors", "fourMirrors" or "eightfold". This recipe asks for "threefold".'],
+    [{ symmetryDegree: 'half' }, 'The degree of symmetry must be "outline", "routes", "core", "nearly" or "full". This recipe asks for "half".'],
+    [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
     [{ siteKind: 'island' }, 'The site kind must be "valley", "crag" or "coast". This recipe asks for "island".'],
     [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
   ])('refuses %j and says why', (request, reason) => {
+    expect(refusals(request)).toEqual([reason]);
+  });
+
+  it('reads a recipe saved before there were degrees and wall shapes as a wholly symmetric castle with a square wall', () => {
+    const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror","siteKind":"crag"}') as RecipeRequest;
+    const reading = readRecipe(saved);
+    expect(reading.ok && [reading.recipe.symmetryDegree, reading.recipe.curtainWall]).toEqual(['full', 'square']);
+  });
+
+  /** The numbers of paths, from 1 to 8, that a kind of symmetry can have. */
+  it.each([
+    ['none', [1, 2, 3, 4, 5, 6, 7, 8]],
+    ['mirror', [1, 2, 3, 4, 5, 6, 7, 8]],
+    ['axisMirror', [2, 4, 6, 8]],
+    ['halfTurn', [2, 4, 6, 8]],
+    ['quarterTurn', [4, 8]],
+    ['twoMirrors', [2, 4, 6, 8]],
+    ['fourMirrors', [4, 8]],
+    ['eightfold', [4, 8]],
+  ] as const)('accepts the symmetry %s with %j paths', (symmetry, possible) => {
+    const accepted = (symmetryDegree: 'full' | 'outline') =>
+      [1, 2, 3, 4, 5, 6, 7, 8].filter((pathsToTopRoom) => refusals({ symmetry, symmetryDegree, pathsToTopRoom, curtainWall: 'octagonal' }) === 'accepted');
+    expect(accepted('full')).toEqual(possible);
+    // With only the outline symmetric, the paths are free.
+    expect(accepted('outline')).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it.each([
+    [{ symmetry: 'axisMirror', pathsToTopRoom: 3 }, 'A mirror across an axis needs an even number of paths, because the grid has no corridor along its axes for a middle one. This recipe asks for 3.'],
+    [{ symmetry: 'halfTurn', pathsToTopRoom: 3 }, 'A half turn swaps the paths in pairs, so it needs an even number of them. This recipe asks for 3.'],
+    [{ symmetry: 'quarterTurn', pathsToTopRoom: 6 }, 'A quarter turn moves each path on to the next in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
+    [{ symmetry: 'twoMirrors', pathsToTopRoom: 5 }, 'Two mirrors give each path an image across the castle, so they need an even number of paths. This recipe asks for 5.'],
+    [{ symmetry: 'eightfold', curtainWall: 'octagonal', pathsToTopRoom: 6 }, 'An eightfold castle repeats each path in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
+    [{ symmetry: 'eightfold', pathsToTopRoom: 4 }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "square".'],
+    [{ symmetry: 'eightfold', symmetryDegree: 'outline', curtainWall: 'irregular' }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "irregular".'],
+    [{ symmetry: 'fourMirrors', pathsToTopRoom: 2 }, 'Four mirrors repeat each path in fours or eights, so the number of paths must be 4 or 8. This recipe asks for 2.'],
+    [{ symmetry: 'halfTurn', pathsToTopRoom: 2, floors: 2, otherDestinationRooms: 3 },
+      'With this symmetry other destination rooms come in pairs, except one in the middle of each floor between the first and the last. This recipe asks for 3, which would need 1 there, and has no such floor.'],
+    [{ symmetry: 'quarterTurn', pathsToTopRoom: 4, floors: 3, otherDestinationRooms: 6 },
+      'With this symmetry other destination rooms come in fours, except one in the middle of each floor between the first and the last. This recipe asks for 6, which would need 2 there, and has 1 such floor.'],
+    [{ symmetry: 'fourMirrors', pathsToTopRoom: 4, floors: 4, otherDestinationRooms: 7 },
+      'With this symmetry other destination rooms come in fours, except one in the middle of each floor between the first and the last. This recipe asks for 7, which would need 3 there, and has 2 such floors.'],
+  ])('refuses the impossible symmetry in %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);
   });
 

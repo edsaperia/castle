@@ -1,15 +1,20 @@
-import { readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
+import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
+import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { SITE_RADIUS } from '../terrain/site';
 import { createTopology } from '../topology/createTopology';
 import type { Topology } from '../topology/topology';
-import { SOLID, type Building } from './building';
+import { SOLID, unfold, type Building } from './building';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
-import type { FloorPlan, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
-import { cellId, centreOf, cutsFor, makeLattice, sharedEdge, type Lattice } from './lattice';
-import { DeadEnd, layOut, type Extent, type Layout } from './layOut';
+import type { FloorPlan, Gate, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
+import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
+import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
+import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
+import { vary } from './vary';
+import { makeWalls, NoWall, type Walls } from './walls';
+import { raiseWings } from './wings';
 
 /** The radii the generator is tested with. */
 export const SMALLEST_FOOTPRINT = 22;
@@ -19,8 +24,6 @@ const ATTEMPTS = 150;
 /** After this many dead ends, the topology's rooms are kept small. */
 const ROOMY_ATTEMPTS = 2;
 const LONG_EDGE = 1 + Math.SQRT1_2;
-/** From an octagon's middle to its corners. */
-const OCTAGON_REACH = Math.hypot(0.5, (1 + Math.SQRT2) / 2);
 
 /** Searches for a corridor that one castle may have before it is refused: about 4 seconds' worth on the build machine. */
 const SEARCHES = 20_000;
@@ -32,6 +35,11 @@ export class NoFloorPlan extends Error {}
 export interface FloorPlanOptions {
   radius?: number;
   searches?: number;
+  /**
+   * For an irregular curtain wall, how far the site reaches from its middle, in directions evenly spaced anticlockwise
+   * from the plan's x axis: `siteEdge` measures it on a terrain. Without it, the wall follows an edge made up here.
+   */
+  edge?: readonly number[];
 }
 
 /**
@@ -40,7 +48,7 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
@@ -50,7 +58,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   const effort = { left: searches };
   try {
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const plan = tryFloorPlan(reading.recipe, topology, seed, radius, attempt, effort);
+      const plan = tryFloorPlan(reading.recipe, topology, seed, { radius, edge }, attempt, effort);
       if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
     }
   } catch (error) {
@@ -60,118 +68,134 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
 }
 
 /**
- * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A mirrored
- * route that crosses the mirror line meets its own image there, so each keeps to its side: with 2 or 3 mirrored
- * paths there is only one on each side (and one along the line), and nothing for it to pass over.
+ * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
+ * that crosses a mirror line meets its own image there, so each keeps to its own side of every line. There must then be
+ * two in the same part of the castle, not counting one along the line. With turns alone there are no such lines, and a
+ * route can pass over its own image.
  */
-export function canCross({ pathsToTopRoom, floors, symmetry }: CastleRecipe): boolean {
-  return floors >= 3 && pathsToTopRoom >= (symmetry === 'mirror' ? 4 : 2);
+export function canCross(recipe: CastleRecipe): boolean {
+  const { pathsToTopRoom: paths, floors } = recipe;
+  const symmetry = routeSymmetry(recipe);
+  if (floors < 3) return false;
+  if (symmetry === 'mirror') return paths >= 4;
+  return MOTIONS[symmetry].some(isMirror) ? sectorPaths(symmetry, paths)!.free >= 2 : paths >= 2;
 }
 
 /** One attempt, or null at a dead end. */
-export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, radius: number, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
+export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, { radius = SITE_RADIUS, edge }: Pick<FloorPlanOptions, 'radius' | 'edge'>, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
   const rng = createRng(seed * 7919 + attempt * 104729 + 1);
-  const reach = Math.ceil(radius / LONG_EDGE) + 1;
-  const lattice = makeLattice(reach);
-  const extents = extentsWithin(radius);
-  const extent = extents[Math.floor(rng() * extents.length)];
+  const lattice = makeLattice(Math.ceil(radius / LONG_EDGE) + 1);
+  const { symmetry, symmetryDegree: degree, curtainWall: shape, floors } = recipe;
+  const isRound = topology.round !== undefined;
+  const motions = MOTIONS[symmetry];
+  const isEightfold = symmetry === 'eightfold';
+  const hasFreeWings = symmetry !== 'none' && (degree === 'routes' || degree === 'core');
   try {
-    const layout = layOut(topology, lattice, extent, attempt >= ROOMY_ATTEMPTS, effort, rng);
-    fillIn(layout.building, layout.building.rooms[layout.topRoom].cells, topology.mirror !== null, rng);
-    return new Writer(recipe, topology, seed, radius, lattice, extent, layout).write();
+    const walls = makeWalls({
+      // An eightfold wall has mirrors as well, which the turned castle inside it does not.
+      shape, motions: isEightfold ? MOTIONS.fourMirrors : motions, isEightfold, isRound, radius, floors, edge,
+      hasFreeWings: symmetry !== 'none' && degree === 'core',
+      hallHalfWidth: isRound ? ARM_HALF_WIDTH : hallHalfWidth(topology.paths.length),
+      // Many routes need more ways out of the hall.
+      hallPastRing: topology.paths.length >= CROWDED_PATHS ? 3 : 2,
+      baileyWidth: topology.paths.length >= MANY_PATHS ? 1 : 2,
+    }, lattice, rng);
+    const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng };
+    const layout = isRound ? layOutRound(request, symmetry) : layOut(request);
+    let { building } = layout;
+    const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
+    const isHalf = topology.mirror !== null;
+    const fillWhole = () => {
+      fillIn(building, { topRoom: topRoom(), isHalf: building === layout.building && isHalf }, rng);
+      if (isHalf && building === layout.building) building = unfold(building, walls, topology.mirror!);
+    };
+    /** What is to be the same on every side: not where the wall itself differs. */
+    let core = new Set<number>();
+    if (hasFreeWings) {
+      if (isHalf) building = unfold(building, walls, topology.mirror!);
+      if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0));
+      if (degree === 'core') fillIn(building, { topRoom: topRoom(), within: core }, rng);
+      building.endSymmetry();
+      building.blocked.fill(0);
+      raiseWings(building, walls, core, rng);
+    }
+    fillWhole();
+    const isSymmetric = symmetry !== 'none' && degree !== 'outline';
+    if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
+    if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
+    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core]).write();
   } catch (error) {
-    if (error instanceof DeadEnd) return null;
+    if (error instanceof DeadEnd || error instanceof NoWall) return null;
     throw error;
   }
 }
 
-/** The largest curtain walls whose corner towers stand inside the footprint, not far from square. */
-function extentsWithin(radius: number): Extent[] {
-  const fits = ({ deep, wide }: Extent) => Math.hypot(deep, wide) * LONG_EDGE + OCTAGON_REACH <= radius;
-  const all = Array.from({ length: 400 }, (_, i) => ({ deep: Math.floor(i / 20), wide: i % 20 })).filter(fits);
-  const near = all.filter(({ deep, wide }) => Math.abs(deep - wide) <= 2 && !fits({ deep: deep + 1, wide }) && !fits({ deep, wide: wide + 1 }));
-  const area = Math.max(...near.map(({ deep, wide }) => deep * wide));
-  return near.filter(({ deep, wide }) => deep * wide >= area * 0.93);
+const range = (count: number) => Array.from({ length: count }, (_, i) => i);
+
+/** Makes sure that each of these cells has the same kind of thing on it as its images do, on every floor. */
+function checkSymmetry(building: Building, motions: (typeof MOTIONS)[keyof typeof MOTIONS], cells: readonly number[]) {
+  const images = motions.slice(1).map((motion) => imagesOf(building.lattice, motion));
+  for (const owners of building.owner.slice(1)) {
+    const kindOn = (cell: number) => (owners[cell] < 0 ? owners[cell] : building.rooms[owners[cell]].kind);
+    if (cells.some((cell) => images.some((image) => kindOn(cell) !== kindOn(image[cell])))) throw new DeadEnd('a wing has spoilt the symmetry of the core');
+  }
 }
 
 const OPEN_KINDS: ReadonlySet<RoomKind> = new Set(['courtyard', 'wallWalk', 'bridge']);
 const PASSAGES: ReadonlySet<RoomKind> = new Set(['corridor', 'bridge', 'wallWalk']);
 
-/** Writes a finished building out as a floor plan, with its mirror image if it has one. */
+/** Writes a finished building out as a floor plan. */
 class Writer {
-  private readonly building: Building;
-  private readonly octagons: Set<number>;
-
   constructor(
     private readonly recipe: CastleRecipe,
     private readonly topology: Topology,
     private readonly seed: number,
     private readonly radius: number,
     private readonly lattice: Lattice,
-    private readonly extent: Extent,
-    private readonly layout: Layout,
-  ) {
-    this.building = layout.building;
-    this.octagons = new Set([...this.building.octagons].flatMap((cell) => this.withImage(cell)));
-  }
-
-  /** A cell, and its mirror image if that is another cell of this castle. */
-  private withImage(cell: number): number[] {
-    const image = this.lattice.mirror(cell);
-    return this.topology.mirror && image !== cell ? [cell, image] : [cell];
-  }
+    private readonly walls: Walls,
+    private readonly building: Building,
+    private readonly crown: number,
+    private readonly core: readonly number[],
+  ) {}
 
   write(): FloorPlan {
-    const { building, lattice, topology: { mirror }, extent: { deep } } = this;
+    const { building, lattice, recipe: { symmetry, symmetryDegree }, crown } = this;
+    const { octagons } = building;
     const id = (cell: number) => cellId(lattice, cell);
     const counts = new Map<RoomKind, number>();
     const rooms: Room[] = [];
-    /** Each draft room's id, and the id of its image: the same one for a room across the mirror line. */
-    const names = building.rooms.map((draft): [string, string] => {
-      const { kind, floor, floorsHigh, place, connection } = draft;
-      const add = (cells: number[], imaged: boolean) => {
-        counts.set(kind, (counts.get(kind) ?? 0) + 1);
-        const name = `${kind}-${counts.get(kind)}`;
-        const image = (at: string) => (imaged ? mirror![at] : at);
-        rooms.push({
-          id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id),
-          place: place && image(place), connection: connection && { from: image(connection.from), to: image(connection.to) },
-        });
-        return name;
-      };
-      if (draft.cells.length === 0) return ['', ''];
-      const whole = !mirror || draft.cells.some((cell) => lattice.b(cell) === 0);
-      if (whole) {
-        const name = add([...new Set(draft.cells.flatMap((cell) => this.withImage(cell)))], false);
-        return [name, name];
-      }
-      return [add(draft.cells, false), add(draft.cells.map(lattice.mirror), true)];
+    /** Each draft room's id. */
+    const names = building.rooms.map(({ kind, floor, floorsHigh, cells, place, connection }): string => {
+      if (cells.length === 0) return '';
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+      const name = `${kind}-${counts.get(kind)}`;
+      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection });
+      return name;
     });
 
-    const openings: Opening[] = building.openings.flatMap(({ floor, one, other }) => {
+    const openings: Opening[] = building.openings.map(({ floor, one, other }) => {
       const [a, b] = [building.owner[floor][one], building.owner[floor][other]];
       const kind = a === b ? 'open' as const
         : PASSAGES.has(building.rooms[a].kind) && PASSAGES.has(building.rooms[b].kind) ? 'arcade' as const : 'doorway' as const;
-      const write = (from: number, to: number): Opening =>
-        ({ floor, kind, between: [id(from), id(to)], edge: sharedEdge(lattice, this.octagons, from, to)! });
-      const [oneImage, otherImage] = [lattice.mirror(one), lattice.mirror(other)];
-      return !mirror || (oneImage === one && otherImage === other) ? [write(one, other)] : [write(one, other), write(oneImage, otherImage)];
+      return { floor, kind, between: [id(one), id(other)], edge: sharedEdge(lattice, octagons, one, other)! };
     });
 
-    const stairs: Stair[] = building.stairs.flatMap(({ kind, room, floor, cell }) => this.withImage(cell).map((at, i) =>
-      ({ kind, room: names[room][i], bottom: { floor, cell: id(at) }, top: { floor: floor + 1, cell: id(at) } })));
+    const stairs: Stair[] = building.stairs.map(({ kind, room, floor, cell }) =>
+      ({ kind, room: names[room], bottom: { floor, cell: id(cell) }, top: { floor: floor + 1, cell: id(cell) } }));
 
-    const cuts = cutsFor(lattice, this.octagons, this.radius);
-    const floors = Array.from({ length: building.floors }, (_, i) => ({
+    const cuts = cutsFor(lattice, octagons, this.radius);
+    const floors = range(building.floors).map((i) => ({
       floor: i + 1,
       cuts,
-      solid: Array.from({ length: lattice.count }, (_, cell) => cell)
-        .filter((cell) => building.owner[i + 1][cell] === SOLID).flatMap((cell) => this.withImage(cell)).map(id),
+      solid: range(lattice.count).filter((cell) => building.owner[i + 1][cell] === SOLID).map(id),
     }));
 
-    const gate = lattice.at(-deep, 0);
-    const [[x, y], outside] = [centreOf(lattice, gate), lattice.at(-deep - 1, 0)];
-    const crown = this.layout.crown;
+    const gates = this.walls.gates.map((cell): Gate => {
+      // The gate is in the side that faces away from the castle's middle.
+      const [a, b] = [lattice.a(cell), lattice.b(cell)];
+      const [[x, y], outside] = [centreOf(lattice, cell), lattice.at(a + Math.sign(a), b + Math.sign(b))];
+      return { floor: 1, cell: id(cell), edge: sharedEdge(lattice, octagons, cell, outside)!, inward: [-x / Math.hypot(x, y), -y / Math.hypot(x, y)] };
+    });
     const plan = {
       recipe: this.recipe,
       seed: this.seed,
@@ -180,9 +204,11 @@ class Writer {
       rooms,
       openings,
       stairs,
-      gate: { floor: 1, cell: id(gate), edge: sharedEdge(lattice, this.octagons, gate, outside)!, inward: [-x / Math.hypot(x, y), -y / Math.hypot(x, y)] as const },
+      gate: gates[0],
+      gates,
       crown: { floor: building.floors, cell: id(crown), at: centreOf(lattice, crown) },
-      mirrored: mirror !== null,
+      mirrored: symmetry === 'mirror' && symmetryDegree === 'full',
+      core: this.core.map(id),
     };
     return { ...plan, routes: this.findRoutes(plan) };
   }

@@ -11,11 +11,11 @@ import { countSeparatePaths } from './helpers/separatePaths';
 /** Every number of paths with floors from the fewest to the most, both symmetries, and from 0 to 24 other rooms. */
 const CASTLES = [2, 3, 4, 5, 7, 9, 12].flatMap((floors, i) => [1, 2, 3, 4, 5, 6, 7, 8].map((pathsToTopRoom) => {
   const symmetry: Symmetry = (i + pathsToTopRoom) % 2 ? 'none' : 'mirror';
-  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, siteKind: 'valley', otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
+  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
   const seed = floors * 100 + pathsToTopRoom * 10;
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 })).concat([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
-  const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', siteKind: 'valley' };
+  const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley' };
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 }));
 
@@ -288,11 +288,12 @@ describe('crossings', () => {
     }, eligible);
   });
 
-  it('are found on a plan written by hand, and not where the lower route is on a stair', () => {
+  it('are found on a plan written by hand, and not where the lower route is on a stair or in the hall', () => {
     const [high, low] = [[{ floor: 2, cell: 'a' }, { floor: 2, cell: 'b' }], [{ floor: 1, cell: 'b' }, { floor: 1, cell: 'c' }]];
     const stair = { id: 's', kind: 'stairTower' as const, floor: 1, floorsHigh: 2, openToSky: false, cells: ['b'], place: null, connection: null };
     expect(findCrossings({ rooms: [], routes: [high, low] })).toEqual([{ cell: 'b', floor: 2, over: 0, under: 1 }]);
     expect(findCrossings({ rooms: [stair], routes: [high, low] })).toEqual([]);
+    expect(findCrossings({ rooms: [{ ...stair, kind: 'gateHall', floorsHigh: 1 }], routes: [high, low] })).toEqual([]);
   });
 });
 

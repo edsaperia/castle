@@ -72,6 +72,12 @@ export interface FloorLayout {
   solid: string[];
 }
 
+/** A way in from outside: the cell behind it, its edge in the outside wall, and the unit direction in. */
+export interface Gate extends Spot {
+  edge: [Point, Point];
+  inward: Point;
+}
+
 /** One walk from the front gate to the crown, cell by cell. */
 export type Route = Spot[];
 
@@ -85,12 +91,16 @@ export interface FloorPlan {
   rooms: Room[];
   openings: Opening[];
   stairs: Stair[];
-  /** The front gate: the cell behind it, its edge in the outside wall, and the unit direction in. */
-  gate: Spot & { edge: [Point, Point]; inward: Point };
+  /** The front gate. */
+  gate: Gate;
+  /** Every gate, the front gate first. A castle that is symmetric about its middle has one on each image of its front. */
+  gates: Gate[];
   /** Where the crown will stand, in the top room. */
   crown: Spot & { at: Point };
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
-  /** With mirror symmetry, the mirror line is the diagonal x = y through the gate. */
+  /** Whether the whole plan is its own image across the diagonal x = y through the gate. */
   mirrored: boolean;
+  /** With the symmetry degree `core`, the cells where everything is symmetric, on every floor. Otherwise empty. */
+  core: string[];
 }
