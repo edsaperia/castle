@@ -40,6 +40,7 @@ When this file describes the code differently from how it is, follow the code, s
   - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
+  - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
   - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
@@ -92,6 +93,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **gallery**: an arcaded upper walkway open to a taller room or a court.
 - **buttress** / **flying buttress**: a pier against an outside wall / a half arch over a lower roof to a pier beyond it.
 - **broach spire**: a spire square at the foot and octagonal above.
+- **compound pillar**: a clustered pier, a core with a shaft under each rib and arch it carries, on a moulded plinth, the shafts with moulded bases and capitals under one abacus. Grand rooms have them; humbler rooms keep plain columns.
 - **pinnacle**: a small spired pier on a tower's corner.
 - **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
 - **high bridge**: a walkway on one arch between two towers.

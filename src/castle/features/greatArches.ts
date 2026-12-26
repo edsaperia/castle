@@ -8,6 +8,8 @@ import { FLOOR, FOOTING, PIER } from '../measures';
 import { footAt } from '../overChannel';
 import { isBuilt, pointKey } from '../storeys';
 import { shapeOfArch } from '../vaultBays';
+import { drawRib, vaultRibs } from '../vaultRibs';
+import { compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, WIDE_SHAFTS } from '../compoundPier';
 
 export const greatArches = feature({
   name: 'great arches',
@@ -28,12 +30,22 @@ export const greatArches = feature({
     const { storeys } = castle;
     for (const arch of storeys.plan.arches) {
       if (arch.over === 'hall') continue;
-      const { rows, linesA, linesB, isAlongA, springing } = shapeOfArch(storeys, arch);
+      const { rows, bays, linesA, linesB, isAlongA, springing } = shapeOfArch(storeys, arch);
+      // The great piers that are compound pillars, by place.
+      const free = new Set<string>();
       for (const { at, from } of arch.piers) {
         const isAgainstWall = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)
           .some((turn) => isBuilt(storeys.at(from, storeys.cellAt(at[0] + Math.cos(turn) * 0.1, at[1] + Math.sin(turn) * 0.1))));
         if (isAgainstWall) halfPier(castle, at, arch, springing);
+        else if (compoundGreatPier(castle, at, (from - 1) * FLOOR, springing)) free.add(pointKey(at));
         else greatPier(castle, at, (from - 1) * FLOOR, springing, HALF_BAND);
+      }
+      // Ribs under its creases and its arches, from the shafts of its free pillars.
+      const own = new Set(arch.cells);
+      const facets = castle.undersideAt(arch.floor - 1, arch.cells[0]) ?? [];
+      for (const rib of vaultRibs(rows, bays, facets, springing, (p) => own.has(storeys.cellAt(...p) ?? ''), (p) => (free.has(pointKey(p)) ? shaftReach(GREAT_PILLAR) : undefined))) {
+        const [x, y] = rib.line[Math.floor(rib.line.length / 2)];
+        drawRib(castle.outsideAt([x, y]), rib);
       }
       const [ends, across] = isAlongA ? [linesA, linesB] : [linesB, linesA];
       for (const s of [ends[0], ends.at(-1)!]) {
@@ -77,6 +89,25 @@ function between(profile: readonly (readonly [number, number])[], low: number, h
   const [first, last] = [profile[0][1], profile.at(-1)![1]];
   const inside = profile.filter(([, z]) => z >= low && z <= high).map(([r, z]): [number, number] => [r, z]);
   return [...(low > first ? [[radiusAt(low), low] as [number, number]] : []), ...inside, ...(high < last ? [[radiusAt(high), high] as [number, number]] : [])];
+}
+
+/**
+ * A compound pillar for a great pier that stands free in the open all the way up, on ground that needs no deep footing,
+ * with a shaft under each arch and each crease of the vaults over it. Whether it was one.
+ */
+function compoundGreatPier(castle: Building, at: Point, foot: number, top: number): boolean {
+  const { storeys } = castle;
+  const depth = foot === 0 ? footAt(storeys, at) : 0;
+  if (depth > FOOTING) return false;
+  const reach = GREAT_PILLAR.plinth + 0.02;
+  for (let floor = Math.floor(foot / FLOOR + 0.01) + 1; (floor - 1) * FLOOR < top; floor++) {
+    const beside = Array.from({ length: 12 }, (_, i) => (i / 12) * 2 * Math.PI).some((turn) => isBuilt(storeys.at(floor, storeys.cellAt(at[0] + Math.cos(turn) * reach, at[1] + Math.sin(turn) * reach))));
+    if (beside) return false;
+  }
+  if (foot === 0) castle.standOnGround(at);
+  const whole = { at, from: 0, to: 2 * Math.PI };
+  compoundPier(castle.outsideAt(at), whole, GREAT_PILLAR, { base: foot, hasFoot: true, head: top - foot, sink: foot === 0 ? FOOTING : 0 }, shaftsIn(whole, WIDE_SHAFTS, top - foot));
+  return true;
 }
 
 /** A great pier, but for the parts of it that would stand inside a room beside it. */

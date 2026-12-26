@@ -3,13 +3,15 @@
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
-import { openEdges, timberCeiling, vault } from './ceilings';
+import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
+import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
+import { hallPillars } from './vaultRibs';
 import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
 import { FEATURES, lightsOf, madeBy, propsOf } from './features';
 import { DESIGNS_IN_A_CASTLE, GLASS_TIER, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
-import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
+import { bar, cornerOf, type Corner, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
@@ -24,7 +26,7 @@ import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { buildUnderside } from './undersides';
-import { isWideHall } from './vaultBays';
+import { isWideHall, shapeOfHall } from './vaultBays';
 import { chooseWorkRooms, type WorkRooms } from './workRooms';
 
 /** A window in an outside wall. */
@@ -400,7 +402,7 @@ class Dresser {
       }
     });
 
-    this.piers(maker, cell, floor, stands, walls, { indoors, isVaulted, isTopStorey: floor === top, floorsHigh: isRoom(here) ? floor - here.floor + 1 : 1, isStair: isRoom(here) && (here.kind === 'stairTower' || here.kind === 'straightStair') });
+    this.piers(maker, cell, floor, stands, walls, { indoors, isVaulted, isTopStorey: floor === top, floorsHigh: isRoom(here) ? floor - here.floor + 1 : 1, isStair: isRoom(here) && (here.kind === 'stairTower' || here.kind === 'straightStair'), grand: isRoom(here) && hasCompoundPillars(here) ? here : undefined });
 
     if (isRoom(here)) this.floorAndCeiling(maker, cell, floor, here, isVaulted, floor === top);
     if (roof) this.buildRoof(maker, cell, roof);
@@ -530,7 +532,7 @@ class Dresser {
   }
 
   /** The shafts and piers at a cell's corners. They cover the ends of walls that meet there, and carry the vault. */
-  private piers(maker: MeshMaker, { cell, sides }: PlanCell, floor: number, stands: readonly Standing[], walls: WallsAt, { indoors, isVaulted, isTopStorey, floorsHigh, isStair }: { indoors: boolean; isVaulted: boolean; isTopStorey: boolean; floorsHigh: number; isStair: boolean }) {
+  private piers(maker: MeshMaker, { cell, sides, centre }: PlanCell, floor: number, stands: readonly Standing[], walls: WallsAt, { indoors, isVaulted, isTopStorey, floorsHigh, isStair, grand }: { indoors: boolean; isVaulted: boolean; isTopStorey: boolean; floorsHigh: number; isStair: boolean; grand?: Room }) {
     const n = sides.length;
     const base = (floor - 1) * FLOOR;
     const isTrueCorner = (p: Point) => cell.outline.some((q) => pointKey(q) === pointKey(p));
@@ -546,14 +548,20 @@ class Dresser {
         if (isVaulted && !isStair && (isTrueCorner(at) || !bothWalled)) {
           const isWide = this.isWideHall(cell.id, floor);
           if (!isWide) {
-            pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
+            if (grand) this.compoundPillar(maker, corner, { cell, sides, centre }, floor, grand, { isFree: ways.length === 0, isTopStorey, floorsHigh, i, before, last, next });
+            else pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
             // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
             const { springing, crown } = vaultHeights(floorsHigh);
             // On a free column there, a stub fills the space between the ribs.
             if (isTopStorey && !isTrueCorner(at)) pier(maker, 'Carved stone', corner, base, ways.length > 0 ? [[HALF_WALL, springing], [HALF_WALL, crown]] : [[0.11, springing], [0.06, springing + 0.3]]);
           }
           // Under a wide vault only the walls have shafts, right up into it.
-          else if (ways.length > 0) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
+          else if (ways.length > 0 && grand && this.wideResponds(grand).wall.has(pointKey(at))) {
+            // Where its arches and creases come down to the wall, a compound pillar against it.
+            const { springing } = this.wideResponds(grand);
+            const head = isTopStorey ? springing - base : undefined;
+            compoundPier(maker, corner, WALL_PILLAR, { base, hasFoot: floor === grand.floor, head }, shaftsIn(corner, WIDE_SHAFTS, springing - base), shaftStyleOf(grand, this.chance));
+          } else if (ways.length > 0) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
         } else if (coversEnds) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
         return;
       }
@@ -576,6 +584,37 @@ class Dresser {
   private wallsGoOn(floor: number, at: Point): boolean {
     if (this.nextWalls?.floor !== floor) this.nextWalls = { floor, walls: this.wallsAt(floor) };
     return this.nextWalls.walls.has(pointKey(at));
+  }
+
+  /**
+   * One storey of a compound pillar at a corner of a grand room's cell: a shaft under the rib from the corner to the
+   * cell's middle, and half a shaft under each arch over an open edge, whose other half the cell beyond draws.
+   */
+  private compoundPillar(maker: MeshMaker, corner: Corner, { cell, sides, centre }: Pick<PlanCell, 'cell' | 'sides' | 'centre'>, floor: number, room: Room, { isFree, isTopStorey, floorsHigh, i, before, last, next }: { isFree: boolean; isTopStorey: boolean; floorsHigh: number; i: number; before: number; last: Standing['kind']; next: Standing['kind'] }) {
+    const { at, from, to } = corner;
+    const { springing } = vaultHeights(floorsHigh);
+    const shafts: PillarShaft[] = [];
+    const { foot } = vaultCorners(cell.outline, centre, floorsHigh).find((one) => pointKey(one.at) === pointKey(at)) ?? { foot: Infinity };
+    let rib = Math.atan2(centre[1] - at[1], centre[0] - at[0]);
+    while (rib < from) rib += 2 * Math.PI;
+    // Under the rib from a true corner, which springs there.
+    if (Math.abs(foot - springing) < 1e-6 && rib > from + 0.05 && rib < to - 0.05) shafts.push({ angle: rib, top: springing, part: 'whole' });
+    if (next === 'clear' && this.storeys.at(floor, sides[i].beyond) === room) shafts.push({ angle: from, top: springing, part: 'after' });
+    if (last === 'clear' && this.storeys.at(floor, sides[before].beyond) === room) shafts.push({ angle: to, top: springing, part: 'before' });
+    const storey = { base: (floor - 1) * FLOOR, hasFoot: floor === room.floor, head: isTopStorey ? springing : undefined };
+    compoundPier(maker, corner, isFree ? FREE_PILLAR : WALL_PILLAR, storey, shafts, shaftStyleOf(room, this.chance));
+  }
+
+  private readonly responds = new Map<string, { wall: Set<string>; springing: number }>();
+
+  /** Where a wide hall's compound pillars stand against its walls, and how high their capitals are. */
+  private wideResponds(room: Room): { wall: Set<string>; springing: number } {
+    let known = this.responds.get(room.id);
+    if (!known) {
+      known = { wall: new Set(hallPillars(this.plan, this.storeys, room).wall.map(pointKey)), springing: shapeOfHall(this.plan, this.storeys, room).springing };
+      this.responds.set(room.id, known);
+    }
+    return known;
   }
 
   /** One storey of a shaft that runs from the room's floor to where the ribs spring in its top storey. */
