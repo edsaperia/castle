@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { createCastleMaterials } from '../src/castle/castleMaterials';
+import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
 import { modelKey } from '../src/castle/furnish';
 import { createModelMaker } from '../src/castle/models';
 import { createMaterialLibrary } from '../src/materials/library';
@@ -65,8 +67,10 @@ describe('the furnishings', () => {
       const { plan, storeys, furnishings: { models, pieces } } = castle;
       const level = createMeshLevel([...[...castle.rooms.values()].flat().map(({ positions, index }) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1)))]);
       for (const { model, at: [x, y, z], facing, room } of pieces) {
-        const { kind, width, length } = models[model];
+        const { kind, width, length: fitted } = models[model];
         if (ON_WALLS.has(kind)) continue;
+        // With a carpet's fringe, 0.04 at each end. Square ones have none.
+        const length = fitted + ((kind === 'Large rug' || kind === 'Runner') && fitted > width + 0.01 ? 0.08 : 0);
         const own = plan.rooms.find(({ id }) => id === room)!;
         for (const along of [-0.5, 0, 0.5]) {
           for (const across of [-0.5, 0, 0.5]) {
@@ -114,11 +118,51 @@ describe('the models of the furnishings', () => {
       const isUpright = ON_WALLS.has(kind);
       // A table's benches stand outside its own width, and a chair's and a desk's sizes are those of their feet.
       if (kind !== 'Trestle table' && kind !== 'Lectern' && kind !== 'High-backed chair') expect(size.x, kind).toBeCloseTo(width, 2);
-      if (kind !== 'Lectern' && kind !== 'High-backed chair') expect(isUpright ? size.y : size.z, kind).toBeCloseTo(length, 1);
+      if (kind !== 'Lectern' && kind !== 'High-backed chair') {
+        // A carpet's fringe lies 0.04 past each of its ends, unless it is square.
+        const isCarpet = kind === 'Large rug' || kind === 'Runner';
+        const isFringed = isCarpet && length > width + 0.01;
+        expect(isUpright ? size.y : size.z, kind).toBeCloseTo(length + (isFringed ? 0.08 : 0), isCarpet ? 2 : 1);
+      }
       if (isUpright) expect(box.min.z, kind).toBeGreaterThan(-0.001);
       expect(flames.length > 0, kind).toBe(kind === 'Trestle table');
       for (const { material } of pieces) if (material !== null && !['Rough timber', 'Carved stone', 'Tapestry'].includes(material)) expect(pictures.has(material)).toBe(true);
     });
   });
-});
 
+  it('press their shadows on the floor or the wall behind them, seen only with their rooms', () => {
+    const [castle] = CASTLES;
+    const { furnishings: { models, pieces } } = castle;
+    // One rug and one painting, in different rooms, and a bookshelf, which is no flat thing.
+    const rug = pieces.find(({ model }) => models[model].kind === 'Large rug')!;
+    const picture = pieces.find(({ model, room }) => models[model].kind === 'Landscape painting' && room !== rug.room)!;
+    const shelf = pieces.find(({ model, room }) => models[model].kind === 'Bookshelf' && room !== rug.room && room !== picture.room)!;
+    const some = [rug, picture, shelf];
+    const furnishings = { models: some.map(({ model }) => models[model]), pieces: some.map((piece, i) => ({ ...piece, model: i })) };
+    const library = createMaterialLibrary(1);
+    const store = createModelStore(createCastleMaterials(library));
+    store.add(furnishings.models, createModelMaker(library)(furnishings.models));
+    const view = createFurnishingsView({ ...castle, furnishings }, store);
+    const shadows = view.object.children.filter(({ name }) => name === 'Contact shadows') as THREE.Mesh[];
+    expect(shadows).toHaveLength(2);
+    const seenWith = (rooms: string[]) => {
+      view.showFor(new Set(rooms), { x: 0, y: 0, z: 0 });
+      return shadows.filter(({ visible }) => visible).map(({ geometry }) => new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute));
+    };
+    expect(seenWith([])).toEqual([]);
+    expect(seenWith([shelf.room])).toEqual([]);
+    // Flat on the rug's floor, about its middle, and 0.05 past its edges.
+    const [under] = seenWith([rug.room, shelf.room]);
+    expect(under.max.y - under.min.y).toBeLessThan(1e-5);
+    expect(under.min.y - rug.at[2]).toBeCloseTo(0.0015, 4);
+    const middle = under.getCenter(new THREE.Vector3());
+    expect([middle.x, -middle.z]).toEqual([expect.closeTo(rug.at[0], 3), expect.closeTo(rug.at[1], 3)]);
+    // As flat on the wall behind the painting: no part is further out along the way it faces.
+    const behind = shadows.find(({ visible }) => !visible)!.geometry.getAttribute('position');
+    for (let i = 0; i < behind.count; i++) {
+      const out = (behind.getX(i) - picture.at[0]) * Math.cos(picture.facing) + (-behind.getZ(i) - picture.at[1]) * Math.sin(picture.facing);
+      expect(out).toBeCloseTo(0.0015, 4);
+    }
+    view.dispose();
+  });
+});

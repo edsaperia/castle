@@ -7,6 +7,7 @@ import { createWindowLights, windowOfProp, type WindowLights } from '../lighting
 import type { MaterialLibrary } from '../materials/library';
 import { slab } from '../props/arches';
 import { createFlicker } from '../props/candles';
+import { contactShadowsIn } from '../props/contactShadow';
 import { box, Parts, propBounds } from '../props/parts';
 import { metres } from '../scale';
 import { createSky } from '../sky/sky';
@@ -159,6 +160,8 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
         if (kind.isHung) piece.position.y = other - propBounds(piece).max.y;
         place.add(piece);
       }
+      const shadows = contactShadowsIn(place);
+      if (shadows) place.add(shadows);
       scene.add(place);
       flicker = createFlicker(place);
       blow = piece?.userData.blow as typeof blow;

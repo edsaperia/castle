@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
 import { buildLand, buildStone, DEMO_RECIPE, openCastle, packLand, packStone } from '../src/castle/createCastle';
 import { layTile, makeLand, MOST_IN_TILE, type Land } from '../src/castle/land';
@@ -71,11 +71,19 @@ describe('the ground as it is drawn', () => {
 });
 
 describe('a castle handed from one thread to another', () => {
+  // Made in a hook, which vitest times apart from the test: building the stone and the land took most of the test's
+  // 5 s on CI, and the test is about what happens when they are handed over.
+  const recipe = { ...DEMO_RECIPE, floors: 3 };
+  let made: ReturnType<typeof buildStone>;
+  let packed: ReturnType<typeof packStone>;
+  let land: ReturnType<typeof packLand>;
+  beforeAll(() => {
+    made = buildStone(recipe, 3);
+    packed = packStone(made);
+    land = packLand(buildLand(recipe, 3));
+  });
+
   it('is the same castle, and can be walked', () => {
-    const recipe = { ...DEMO_RECIPE, floors: 3 };
-    const made = buildStone(recipe, 3);
-    const packed = packStone(made);
-    const land = packLand(buildLand(recipe, 3));
     // As the browser does it: what is given away is gone from here.
     const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
@@ -86,8 +94,13 @@ describe('a castle handed from one thread to another', () => {
 });
 
 describe('the materials handed from one thread to another', () => {
+  // Painted in a hook, for the same reason as above.
+  let made: ReturnType<typeof TASKS.materials>;
+  beforeAll(() => {
+    made = TASKS.materials(null);
+  });
+
   it('still vary from repeat to repeat, and the furnishings can still be made where they came from', () => {
-    const made = TASKS.materials(null);
     const handed = structuredClone(made, { transfer: [...buffersIn(made)] });
     const library = createMaterialLibrary(LIBRARY_SEED, handed);
     expect(varietyOf(library.get('Ashlar wall')).tones!.patterns.length).toBeGreaterThan(0);

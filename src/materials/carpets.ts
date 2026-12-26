@@ -33,6 +33,9 @@ export const dyesOf = (seed: number): Dyes => pick(DYES, createRng(deriveSeed(se
 /** How fine a cloth is woven: pixels to one grid unit, and to one thread. */
 export interface Weave { perUnit: number; thread: number }
 
+/** How much lower the pile is along the edges of the pattern, in pixels, and how much darker. */
+const GROOVE = { deep: 1.6, dark: 0.8 } as const;
+
 /** Weaves a picture thread by thread, each thread one colour, and then paints it over. `colourAt` is given the thread's middle, in pixels. */
 export function weave(width: number, height: number, tiles: boolean, seed: number, colourAt: (x: number, y: number) => Colour, { perUnit, thread }: Weave = { perUnit: PER_UNIT, thread: THREAD }): Surface {
   const surface = createSurface(width, height, width / perUnit, { tiles, roughness: 1 });
@@ -41,13 +44,19 @@ export function weave(width: number, height: number, tiles: boolean, seed: numbe
   const slub = noiseField(width, height, deriveSeed(seed, 'slub'), { cells: [cells(20)[0], cells(4)[1]], octaves: 1 });
   const [across, up] = [Math.ceil(width / thread), Math.ceil(height / thread)];
   const threads = Array.from({ length: across * up }, (_, k) => colourAt(((k % across) + 0.5) * thread, (Math.floor(k / across) + 0.5) * thread));
+  // The pile is cut lower where one colour meets another, so that light picks out the pattern.
+  const isGroove = threads.map((colour, k) => {
+    const isOther = (next: Colour | undefined) => next !== undefined && Math.abs(next[0] - colour[0]) + Math.abs(next[1] - colour[1]) + Math.abs(next[2] - colour[2]) > 60;
+    return isOther(k % across < across - 1 ? threads[k + 1] : undefined) || isOther(threads[k + across]);
+  });
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
+      const isLow = isGroove[Math.floor(y / thread) * across + Math.floor(x / thread)];
       const colour = threads[Math.floor(y / thread) * across + Math.floor(x / thread)];
       const pile = 0.5 + 0.5 * Math.sin(((x + 0.5) / thread) * Math.PI) ** 2 * Math.sin(((y + 0.5) / thread) * Math.PI) ** 2;
-      surface.relief[i] = pile * 1.2 + (slub[i] - 0.5) * 1.6;
-      setPixel(surface.colour, i, mix(colour, [150, 128, 104], clamp01(fade[i] - 0.35) * 0.45), (0.84 + 0.16 * pile) * (0.84 + 0.34 * slub[i]));
+      surface.relief[i] = pile * 1.2 + (slub[i] - 0.5) * 1.6 - (isLow ? GROOVE.deep : 0);
+      setPixel(surface.colour, i, mix(colour, [150, 128, 104], clamp01(fade[i] - 0.35) * 0.45), (0.84 + 0.16 * pile) * (0.84 + 0.34 * slub[i]) * (isLow ? GROOVE.dark : 1));
     }
   }
   return brushwork(surface, deriveSeed(seed, 'brushwork'), { stroke: 7, strength: 0.5, broken: 0.7 });
