@@ -199,6 +199,9 @@ async function checkUpdateButton() {
     await page.click('#update');
     await page.waitForFunction((words: string) => document.querySelector('#update-says')!.textContent === words, says, limit)
       .catch(async (error: Error) => { throw new Error(`the page says "${await page.textContent('#update-says')}", not "${says}"`, { cause: error }); });
+    // And it can be seen, in a panel that scrolls.
+    const [words, panel] = [(await page.locator('#update-says').boundingBox())!, (await page.locator('#controls').boundingBox())!];
+    assert.ok(words.y >= panel.y && words.y + words.height <= panel.y + panel.height + 1, `"${says}" is in sight`);
   };
   const deploy = async (name: string) => {
     await site.stop();

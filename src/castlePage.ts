@@ -363,6 +363,11 @@ const FOUND: Record<Found, string> = {
   'not kept': 'Can’t check here. Refresh the page for the newest version.',
 };
 const [updateButton, updateSays] = [element<HTMLButtonElement>('#update'), element('#update-says')];
+function sayOfUpdate(words: string) {
+  updateSays.textContent = words;
+  // On a phone the panel is taller than the screen, and the words would be below its edge.
+  updateSays.scrollIntoView({ block: 'nearest' });
+}
 let isReady = false;
 updateButton.addEventListener('click', async () => {
   updateButton.blur();
@@ -372,15 +377,15 @@ updateButton.addEventListener('click', async () => {
     return;
   }
   updateButton.disabled = true;
-  updateSays.textContent = 'Checking…';
+  sayOfUpdate('Checking…');
   try {
-    const found = await checkForUpdate(`${import.meta.env.BASE_URL}service-worker.js`, pageVersion, () => { updateSays.textContent = 'Fetching the new version…'; });
-    updateSays.textContent = FOUND[found];
+    const found = await checkForUpdate(`${import.meta.env.BASE_URL}service-worker.js`, pageVersion, () => sayOfUpdate('Fetching the new version…'));
+    sayOfUpdate(FOUND[found]);
     isReady = found === 'ready';
     if (isReady) updateButton.textContent = 'Update now';
   } catch (error) {
     console.error(error);
-    updateSays.textContent = `Can’t check. ${(error as Error).message}`;
+    sayOfUpdate(`Can’t check. ${(error as Error).message}`);
   }
   updateButton.disabled = false;
   void askOffline();
