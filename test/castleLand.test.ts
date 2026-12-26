@@ -15,7 +15,7 @@ import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 const TERRAINS = (['valley', 'crag', 'coast'] as const).map((siteKind, i) => generateTerrain({ seed: i + 1, siteKind }));
-const LANDS = TERRAINS.map(makeLand);
+const LANDS = TERRAINS.map((terrain) => makeLand(terrain, new THREE.Matrix4().elements));
 
 /** All the ground's triangles as laid for an eye over a place on the map, three corners' numbers for each. */
 function laid(land: Land, x: number, y: number): number[] {
