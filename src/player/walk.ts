@@ -17,8 +17,8 @@ export interface Walk {
   readonly player: Player;
   /** Turns the head at once, by radians to the left and up. */
   look(left: number, up: number): void;
-  /** Lets time pass with one wish held. */
-  advance(seconds: number, wish: Wish): void;
+  /** Lets time pass with one wish held. `own`, if given, takes the place of walking in each tick (a prototype's climb, say). */
+  advance(seconds: number, wish: Wish, own?: (player: Player) => Player): void;
   view(): View;
 }
 
@@ -38,12 +38,12 @@ export function createWalk(level: Level, start: Player): Walk {
   return {
     get player() { return player; },
     look(left, up) { player = look(player, left, up); },
-    advance(seconds, wish) {
+    advance(seconds, wish, own) {
       waiting += Math.min(seconds, LONGEST_CATCH_UP);
       while (waiting >= TICK - 1e-9) {
         waiting -= TICK;
         [before, lagBefore] = [player, lag];
-        player = tick(level, player, wish);
+        player = own ? own(player) : tick(level, player, wish);
         const step = before.standing && player.standing ? player.y - before.y : 0;
         lag = Math.min(STEP_HEIGHT, Math.max(-STEP_HEIGHT, lag - step)) * EYE_LAG;
       }
