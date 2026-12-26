@@ -19,7 +19,7 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 export const lamps = feature({
   name: 'lamps',
 
-  make: ({ made: { workRooms }, ...castle }) => placeLamps({ ...castle, workRooms }),
+  make: placeLamps,
   lights: (own) => own,
   solids: (own) => own.flatMap(lampSolid),
 

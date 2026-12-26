@@ -1,5 +1,5 @@
 // Which rooms the castle's work is done in: its kitchen, its stable, and the store rooms near the kitchen, as plain data
-// (docs/FURNITURE.md). They are chosen before the lamps, the doors and the furniture, which each do something else in them.
+// (docs/FURNITURE.md). They are chosen once the walls and windows are, before the floors, lamps, doors and furniture, which are each something else in them.
 import { distance } from '../architecture/plan';
 import type { Room } from '../floorplan/floorPlan';
 import { sizesOf, type FurnitureKind } from '../furnitureFitting';

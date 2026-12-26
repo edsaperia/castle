@@ -189,12 +189,12 @@ export class Joinery extends Work<FurnitureStuff> {
     const own = new Joinery();
     const end = radius * 0.82;
     const swell = (share: number) => end + (radius - 0.008 - end) * Math.sin(share * Math.PI);
-    own.cloth(timber, lathe([0, 0.25, 0.5, 0.75, 1].map((share) => [swell(share), share * height] as const), 0, 0, 0, 14), false, [1, 0.8]);
-    for (const share of [0.06, 0.28, 0.72, 0.94]) own.cloth('iron', lathe([[swell(share) + 0.008, share * height - 0.018], [swell(share) + 0.008, share * height + 0.018]], 0, 0, 0, 14));
-    const lid = new THREE.CircleGeometry(end - 0.01, 14).rotateX(-Math.PI / 2);
+    own.cloth(timber, lathe([0, 0.25, 0.5, 0.75, 1].map((share) => [swell(share), share * height] as const), 0, 0, 0, 16), false, [1, 0.8]);
+    for (const share of [0.06, 0.28, 0.72, 0.94]) own.cloth('iron', lathe([[swell(share) + 0.008, share * height - 0.018], [swell(share) + 0.008, share * height + 0.018]], 0, 0, 0, 16));
+    const lid = new THREE.CircleGeometry(end - 0.01, 16).rotateX(-Math.PI / 2);
     own.level(inside ?? timber, lid.clone().translate(0, height - (inside ? 0.1 : 0.03), 0));
     // Its rim, and its other end where that shows.
-    own.cloth(timber, lathe([[end, height], [end - 0.025, height], [end - 0.03, height - 0.11]], 0, 0, 0, 14), false, [1, 0.1]);
+    own.cloth(timber, lathe([[end, height], [end - 0.025, height], [end - 0.03, height - 0.11]], 0, 0, 0, 16), false, [1, 0.1]);
     if (lie) own.level(timber, lid.rotateX(Math.PI).translate(0, 0.02, 0));
     this.take(own, (lie ?? new THREE.Matrix4()).clone().setPosition(x, y, z));
     return this;

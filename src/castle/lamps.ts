@@ -154,8 +154,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     switch (workRooms.get(room.id)?.use) {
       // A kitchen has the light of its own hearth besides (`furnish.ts`), and its walls are all wanted.
       case 'kitchen': return chandeliers(room, 2);
-      // Its walls are for its stalls, but for one torch in a large one.
-      case 'stable': return room.cells.length > 3 ? torches(room, room.cells.length, room.floor) : [];
+      // Its walls are for its stalls.
+      case 'stable': return chandeliers(room, 2);
       // Dim.
       case 'store room': return [];
     }

@@ -299,12 +299,6 @@ export class RoomFloor {
   /** The share of the floor that furniture stands on. */
   get fullness(): number { return this.taken / this.area; }
 
-  /** Whether something could stand here, on no floor that is kept or used: for what else furnishes the room. */
-  isFree(at: Point, facing: number, width: number, depth: number): boolean {
-    const body = standing(at, facing, width, depth);
-    return ![...this.bodies, ...this.used].some((one) => overlaps(one, body));
-  }
-
   /** Stands a piece against a wall, in its middle or as near one end as it goes. */
   against({ side: { from, to, length } }: OpenWall, size: { width: number; depth: number; height: number; front: number; sides: number; isOneSided?: boolean }, isMiddle: boolean): { at: Point; facing: number } | undefined {
     const [d, n] = [direction(from, to), leftOf(direction(from, to))];
@@ -407,7 +401,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       ...(isLarge ? ['Work table', 'Crates', 'Firewood', 'Bottle rack', 'Sacks', 'Dresser', 'Work table', 'Barrels'] as const : [])];
     case 'library': return ['Tall bookcase', 'Reading table', 'Bookcase and ladder', 'Tall bookcase', 'Globe', 'Tall bookcase', 'Lectern', ...(isLarge ? ['Reading table', 'Desk'] as const : []),
       ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
-    case 'stable': return ['Stalls', 'Stalls', 'Tack rail', 'Hay heap', 'Cart', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
+    case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
 }
 
@@ -420,6 +414,7 @@ const FULL = 0.34;
 const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
 /** Of a lectern, which `furnishings.ts` makes in one size. */
 const LECTERN = { width: 0.31, depth: 0.25, height: 0.65, front: 0.2 };
+const ROUND = 0.03;
 
 export interface RoomOrder {
   floor: RoomFloor;
@@ -446,8 +441,11 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
 
   function stand(kind: PlacedFurniture['kind'], index: number): boolean {
     if (kind === 'Lectern') {
-      const found = floor.amid(LECTERN, facings);
-      return !!found && !!placed.push({ kind, design: '', ...LECTERN, ...found, wall: null });
+      // With a hand's breadth round it, clear of any column's foot.
+      const found = floor.amid({ ...LECTERN, width: LECTERN.width + ROUND * 2, depth: LECTERN.depth + ROUND * 2 }, facings);
+      if (!found) return false;
+      const { at: [x, y], facing } = found;
+      return !!placed.push({ kind, design: '', ...LECTERN, at: [x + Math.cos(facing) * ROUND, y + Math.sin(facing) * ROUND], facing, wall: null });
     }
     if (kind === 'Bookshelf') {
       for (const wall of ordered) {

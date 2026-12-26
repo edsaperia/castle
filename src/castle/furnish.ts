@@ -450,7 +450,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     for (const { kind, at: [x, y], facing, depth } of placed) {
       if (isPiece(kind) && hasFire(kind)) fires.push({ room: room.id, light: [x + Math.cos(facing) * depth, y + Math.sin(facing) * depth, baseOf(room.floor) + 0.35], ...HEARTHLIGHT });
     }
-    if (purpose === 'stable' && placed.length) strewStraw(room, floor);
+    if (purpose === 'stable' && placed.length) strewStraw(room);
     const lit = placed.filter(({ kind, design }) => isPiece(kind) && hasCandles(kind, design));
     for (const { at: [x, y], facing, depth, height } of lit.slice(0, MOST_CANDLELIT)) {
       candles.push({ room: room.id, light: [x + Math.cos(facing) * (depth / 2 + 0.05), y + Math.sin(facing) * (depth / 2 + 0.05), baseOf(room.floor) + height + 0.1], ...CANDLELIGHT });
@@ -459,15 +459,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return placed.length ? purpose : undefined;
   }
 
-  /** Straw over the floor of each cell, wherever nothing stands in the middle of it. */
-  function strewStraw(room: Room, floor: RoomFloor) {
-    const [design] = ['Strewn'];
+  /** Straw over the floor of each cell, under whatever stands there. */
+  function strewStraw(room: Room) {
+    const design = 'Strewn';
     for (const id of room.cells) {
       const { centre: [x, y], cell: { shape } } = storeys.cells.get(id)!;
       const [large, small] = sizesOf('Straw', design);
       const { width, depth, height } = shape === 'tiltedSquare' || shape === 'octagon' ? large : small;
       const facing = Math.PI / 4 + Math.floor(chance(`straw ${id}`) * 4) * (Math.PI / 2);
-      if (!floor.isFree([x, y], facing, 0.3, 0.3)) continue;
       add({ kind: 'Straw', width, length: height, version: 0, furniture: { design, timber: taste.timber, depth } }, room, [x - (Math.cos(facing) * depth) / 2, y - (Math.sin(facing) * depth) / 2, baseOf(room.floor)], facing);
     }
   }
