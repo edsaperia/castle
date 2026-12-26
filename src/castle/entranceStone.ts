@@ -378,7 +378,8 @@ function porch(mason: Mason, whole: Porch, back: number) {
   rosette(mason.looking(0, BACK_FACE, Math.PI / 2), 2.4, 0.42);
 
   // The gable, its coping and its roof.
-  front.face('Ashlar wall', [[half, 0, eaves], [-half, 0, eaves], [0, 0, apex]]);
+  // It goes up behind the coping, which stands before it.
+  front.face('Ashlar wall', [[half + 0.08, 0, eaves], [-half - 0.08, 0, eaves], [0, 0, apex + 0.1]]);
   rosette(front, (eaves * 2 + apex) / 3 + 0.02, 0.42);
   front.block('Carved stone', [-half, half], [0, 0.05], [eaves - 0.12, eaves], { under: true, back: false });
   const [run, rise] = [half + 0.1, apex - eaves + 0.1];
@@ -420,8 +421,13 @@ function porch(mason: Mason, whole: Porch, back: number) {
   }
   for (let i = 0; i < steps.count; i++) {
     const [v, high] = [landing + i * steps.tread, PAVING - i * steps.riser];
-    mason.front('Carved stone', [-wide, wide], v, [high - steps.riser, high]);
-    mason.level(i === steps.count - 1 ? 'Flagstone floor' : 'Carved stone', [-wide, wide], [v, v + steps.tread], high - steps.riser);
+    // A darker line at the foot of each riser shows the steps over eye level, whose treads are out of sight.
+    mason.front('Flagstone floor', [-wide, wide], v, [high - steps.riser, high - steps.riser + 0.028]);
+    mason.front('Carved stone', [-wide, wide], v, [high - steps.riser + 0.028, high]);
+    // Worn flags with a pale edge, or in full sun, when all is one tone, the steps look like a ramp.
+    const nose = i === steps.count - 1 ? 0 : 0.07;
+    mason.level('Flagstone floor', [-wide, wide], [v, v + steps.tread - nose], high - steps.riser);
+    if (nose > 0) mason.level('Carved stone', [-wide, wide], [v + steps.tread - nose, v + steps.tread], high - steps.riser);
   }
   const foot = landing + steps.count * steps.tread;
   const over = 0.36;

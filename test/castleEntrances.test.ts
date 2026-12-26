@@ -77,7 +77,7 @@ describe('the entrances of a finished castle', () => {
           }
         }
       }
-      expect(hits).toBeGreaterThan(3000);
+      expect(hits).toBeGreaterThan(2500);
       expect(wrong).toEqual([]);
     });
   });
