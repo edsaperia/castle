@@ -6,7 +6,7 @@ import { dressCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
 import { siteEdge } from '../src/floorplan/siteEdge';
 import { each, look } from './helpers/castleChecks';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 /** One castle of each kind of curtain wall, and of the symmetries that give it more gates than one. */
 const KINDS = [
@@ -30,9 +30,9 @@ describe('castles of every kind', () => {
   });
 
   it('can be walked from the front gate along every route', () => {
-    each(KINDS, ({ plan, level, start }) => {
+    each(KINDS, ({ plan, level, start, ground }) => {
       expect(plan.routes).toHaveLength(4);
-      for (const route of plan.routes) expect(walkTo(level, start, waypointsOf(plan, route)).player.y).toBeCloseTo(10, 2);
+      for (const route of plan.routes) expect(walkTo(level, start, [...wayUp(plan, ground.approach), ...waypointsOf(plan, route)]).player.y).toBeCloseTo(10, 2);
     });
   });
 
@@ -41,7 +41,8 @@ describe('castles of every kind', () => {
       for (const { edge: [p, q], inward, cell } of plan.gates) {
         const [x, y] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         const along = (t: number) => [x + inward[0] * t, y + inward[1] * t] as const;
-        const outside = { ...start, x: along(-5)[0], y: 0.05, z: -along(-5)[1] };
+        // From the head of a porch's steps, or on the bridge or the paving before a gatehouse. castleEntrances.test.ts starts further out.
+        const outside = { ...start, x: along(-3.2)[0], y: 0.15, z: -along(-3.2)[1] };
         const { player } = walkTo(level, outside, [
           { at: along(-2), height: 0, name: `before the gate of ${cell}` }, { at: along(0.6), height: 0, name: `inside the gate of ${cell}` },
         ]);

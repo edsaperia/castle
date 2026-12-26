@@ -18,6 +18,8 @@ export type SeasonChange = readonly number[];
 /** No blade grows this near to the next cell's edge, where there is paving, or a wall and its piers. Blades lean out over their feet. */
 const CLEAR_OF_STONE = 0.26;
 const ALL_ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * CLEAR_OF_STONE, Math.sin((i * Math.PI) / 4) * CLEAR_OF_STONE] as const);
+/** Nor this near to a gatehouse, a bridge or a barbican. */
+const CLEAR_OF_ENTRANCE = 0.12;
 /** Less grass than this share of the ground, and it is too thin for blades. */
 const THIN = 0.55;
 
@@ -33,7 +35,7 @@ export function createMeadow(land: Ground, storeys: Storeys, toMap: (x: number, 
   /** Whether a cell is bare earth, by its number. */
   const bare = new Map<string, boolean>();
   const isBare = (x: number, y: number) => {
-    if (isUnderEntrance(storeys.plan, x, y, 0)) return false;
+    if (isUnderEntrance(storeys.plan, x, y, CLEAR_OF_ENTRANCE)) return false;
     const id = storeys.cellAt(x, y);
     if (id === undefined) return true;
     let known = bare.get(id);

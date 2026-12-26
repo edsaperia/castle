@@ -34,10 +34,12 @@ export type SiteKind = 'valley' | 'crag' | 'coast' | 'river' | 'gorge';
  *
  * - `plain`: a gate in the flat wall.
  * - `gatehouse`: two round towers forward of the wall, with a deep arched passage between them.
+ * - `moat`: a gatehouse behind a moat, or a dry ditch on high ground, with a lowered drawbridge.
+ * - `barbican`: those, and a walled forecourt beyond the bridge with a gate of its own.
  * - `porch`: a tall carved porch at the head of a wide flight of steps, as before a palace.
  * - `any`: whichever suits the castle, by its seed.
  */
-export type EntranceChoice = 'plain' | 'gatehouse' | 'porch' | 'any';
+export type EntranceChoice = 'plain' | 'gatehouse' | 'moat' | 'barbican' | 'porch' | 'any';
 
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
@@ -148,7 +150,7 @@ const CHOICES = {
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
-  entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'porch', 'any'] },
+  entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

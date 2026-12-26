@@ -91,8 +91,9 @@ export function isPaved(storeys: Storeys, id: string): boolean {
   const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
   if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
   return storeys.plan.gates.some(({ edge: [p, q], inward }, i) => {
-    // Before a porch the ground is lower, and it has paving of its own.
-    if (entrancesOf(storeys.plan)[i].kind === 'porch') return false;
+    // A porch and a bridge have paving of their own, and the ground before them is lower.
+    const { porch, bridge } = entrancesOf(storeys.plan)[i];
+    if (porch || bridge) return false;
     const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
     const out = -(dx * inward[0] + dy * inward[1]);
     return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;

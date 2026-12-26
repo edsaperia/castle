@@ -45,6 +45,10 @@ export interface Terrain {
   site: CastleSite;
   /** The hills beyond the map. */
   distantHills: DistantHills;
+  /** How much of the ground's cover is worn away to bare earth at each point, from 0 to 1, as beside a road. */
+  bare?: Float32Array;
+  /** How much deeper the water over each point looks than it is, where it is still and full of weed. */
+  murk?: Float32Array;
 }
 
 export const MAP_POINTS = 321;

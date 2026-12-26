@@ -109,15 +109,15 @@ describe('blades of grass', () => {
       const { geometry } = view.object;
       return Array.from((geometry.getAttribute('tuft') as THREE.InterleavedBufferAttribute).data.array.slice(0, (geometry as THREE.InstancedBufferGeometry).instanceCount * TUFT_NUMBERS));
     };
-    view.showFor({ x: -17, y: 0.85, z: 13 });
+    view.showFor({ x: -31, y: 0.85, z: -5 });
     const first = seen();
     expect(first.length).toBeGreaterThan(1000 * TUFT_NUMBERS);
-    view.showFor({ x: -21, y: 0.85, z: 18 });
+    view.showFor({ x: -35, y: 0.85, z: 0 });
     expect(seen()).not.toEqual(first);
-    view.showFor({ x: -17, y: 0.85, z: 13 });
+    view.showFor({ x: -31, y: 0.85, z: -5 });
     expect(seen()).toEqual(first);
     // Where each tuft stands in its own square, in two squares side by side.
-    const [one, other] = [-18, -19].map((column) => [...tuftsOf(meadow, column, -13, 1 / 8)].filter((_, i) => i % TUFT_NUMBERS === 0).map((x) => (x - column).toFixed(3)));
+    const [one, other] = [-32, -33].map((column) => [...tuftsOf(meadow, column, 5, 1 / 8)].filter((_, i) => i % TUFT_NUMBERS === 0).map((x) => (x - column).toFixed(3)));
     expect(one.length).toBe(64);
     expect(one.filter((x) => other.includes(x)).length).toBeLessThan(10);
   });
