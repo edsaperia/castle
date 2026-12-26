@@ -6,7 +6,7 @@ A first sketch of the land the castle stands on (Ed, 2026-12-26: "simple noise-b
 
 ## The map
 
-A **heightfield** of 321 × 321 points, 1.25 apart: 400 across, with a castle site 48 across in it. That is 204,800 triangles of ground and about 5,000 to 7,000 trees of 20 triangles each, chosen to stay light on a phone. There is one level of detail.
+A **heightfield** of 321 × 321 points, 1.25 apart: 400 across, with a castle site 48 across in it. That is 204,800 triangles of ground and usually 3,000 to 7,000 trees of 14 triangles each, chosen to stay light on a phone. There is one level of detail.
 
 ## The stages, in order (`terrain.ts`)
 
