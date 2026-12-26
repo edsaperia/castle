@@ -15,7 +15,7 @@ A castle takes about 25 s to make and hunt through, so 200 take about 20 minutes
 
 ## The castles
 
-`tools/hunt/castles.ts`: every other castle has the demo's own grand recipe; the rest go in turn through a spread: the usual recipe, grand rooms on a crag with a gatehouse, mirror symmetry with a moat, a river with a barbican, a quarter turn with an octagonal wall and a porch, a gorge, a coast with an irregular wall, magic, four mirrors with a concentric wall, a half turn with scales, and a small castle. Seeds go up by 7,919 from the first.
+`tools/hunt/castles.ts`: every other castle has the demo's own grand recipe; the rest go in turn through a spread: the usual recipe, grand rooms on a crag with a gatehouse, mirror symmetry with a moat, a river with a barbican, a quarter turn with an octagonal wall and a porch, a gorge, a coast with an irregular wall, magic, four mirrors with a concentric wall, a half turn with scales and an octagonal wall, and a small castle. Seeds go up by 7,919 from the first.
 
 ## The checks
 

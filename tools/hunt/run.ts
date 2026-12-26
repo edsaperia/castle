@@ -4,7 +4,7 @@
 // every check, and writes hunt-report/report.md, the faults ranked by how often and how badly they show;
 // hunt-report/findings.json, everything found; and hunt-report/shots.json, the worst finds of each kind, for
 // `node tools/hunt/pictures.ts hunt-report/shots.json hunt-report/pictures`.
-// HUNT_CHECKS=look,vaults runs only those checks (their names are in `tools/hunt/hunt.ts`).
+// HUNT_CHECKS=look,vaults runs only those checks (their names are in `tools/hunt/hunt.ts`), and HUNT_FOLDER=… writes elsewhere.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { KINDS, type Finding, type Hunted, type Kind } from './finding.ts';
 
 const [count, first, processes] = [Number(process.argv[2] ?? 200), Number(process.argv[3] ?? 1), Number(process.argv[4] ?? availableParallelism())];
-const folder = 'hunt-report';
+const folder = process.env.HUNT_FOLDER ?? 'hunt-report';
 mkdirSync(folder, { recursive: true });
 const started = Date.now();
 

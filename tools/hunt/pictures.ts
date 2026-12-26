@@ -44,6 +44,12 @@ try {
     await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
     // The hint and the cog are not part of the castle.
     await page.addStyleTag({ content: '#help, #cog, #options { display: none !important; }' });
+    // A ring round the middle of the picture, where the find is.
+    await page.evaluate(() => {
+      const ring = document.createElement('div');
+      ring.style.cssText = 'position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-15px 0 0 -15px;border:2px solid #f03;border-radius:50%;pointer-events:none;z-index:99';
+      document.body.append(ring);
+    });
     for (const { name, eye, at } of own) {
       const [dx, dy, dz] = [0, 1, 2].map((k) => at[k] - eye[k]);
       // As the player's: turned from looking along the plan's y, anticlockwise; and up.

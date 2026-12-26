@@ -17,7 +17,7 @@ export const SPREAD: readonly { name: string; recipe: RecipeRequest }[] = [
   { name: 'coast, irregular wall', recipe: { ...DEMO_RECIPE, siteKind: 'coast', curtainWall: 'irregular' } },
   { name: 'magic', recipe: { ...DEMO_RECIPE, magic: 3, stairwells: 2 } },
   { name: 'four mirrors, concentric wall', recipe: { ...USUAL_RECIPE, symmetry: 'fourMirrors', curtainWall: 'concentric', entrance: 'gatehouse' } },
-  { name: 'half turn, scales', recipe: { ...DEMO_RECIPE, symmetry: 'halfTurn', scales: 2 } },
+  { name: 'half turn, scales, octagonal wall', recipe: { ...DEMO_RECIPE, symmetry: 'halfTurn', scales: 2, curtainWall: 'octagonal' } },
   { name: 'small', recipe: { floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3, entrance: 'plain' } },
 ];
 

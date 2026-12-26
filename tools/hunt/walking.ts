@@ -40,6 +40,65 @@ export function routeFindings({ plan, level, start, approach, props }: Walkable)
   return found;
 }
 
+/** The player's body (`src/player/measures.ts`): 25 cm round, 1.75 m tall, and up a 40 cm step. */
+const BODY = { radius: 0.125, height: 0.875, step: 0.2 };
+/** A way round is looked for on squares this big, this far round the two places. */
+const DETOUR = { square: 0.08, round: 2 };
+
+/**
+ * A way on the level from where the player stands to a place on the same floor, round whatever stands between, as
+ * places close together; or null. It is looked for on small squares, each free if the body fits there with a floor under it.
+ */
+function wayRound(level: Level, player: Player, [tx, ty]: readonly [number, number]): Waypoint[] | null {
+  const [px, py, feet] = [player.x, -player.z, player.y];
+  const [left, bottom] = [Math.min(px, tx) - DETOUR.round, Math.min(py, ty) - DETOUR.round];
+  const [columns, rows] = [Math.ceil((Math.abs(tx - px) + 2 * DETOUR.round) / DETOUR.square), Math.ceil((Math.abs(ty - py) + 2 * DETOUR.round) / DETOUR.square)];
+  const placeOf = (i: number): [number, number] => [left + (i % columns) * DETOUR.square, bottom + Math.floor(i / columns) * DETOUR.square];
+  const indexOf = (x: number, y: number) => Math.round((y - bottom) / DETOUR.square) * columns + Math.round((x - left) / DETOUR.square);
+  const free = new Map<number, boolean>();
+  const isFree = (i: number) => {
+    if (!free.has(i)) {
+      const [x, y] = placeOf(i);
+      free.set(i, level.nearest(x, -y, feet + BODY.step + 0.01, feet + BODY.height, BODY.radius + 0.02) === undefined && level.surfaceBelow(x, -y, feet + BODY.step, feet - BODY.step) !== undefined);
+    }
+    return free.get(i)!;
+  };
+  const [from, to] = [indexOf(px, py), indexOf(tx, ty)];
+  const back = new Map<number, number>([[from, -1]]);
+  const queue = [from];
+  for (let head = 0; head < queue.length && !back.has(to); head++) {
+    const here = queue[head];
+    const [column, row] = [here % columns, Math.floor(here / columns)];
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const [c, r] = [column + dc, row + dr];
+      const there = r * columns + c;
+      if (c < 0 || r < 0 || c >= columns || r >= rows || back.has(there) || (there !== to && !isFree(there))) continue;
+      back.set(there, here);
+      queue.push(there);
+    }
+  }
+  if (!back.has(to)) return null;
+  const path: number[] = [];
+  for (let at = to; at !== -1; at = back.get(at)!) path.unshift(at);
+  return path.filter((_, i) => i % 3 === 0 && i > 0).map((i) => ({ at: placeOf(i), height: NaN, name: 'a way round' }));
+}
+
+/** Walks to a place as `walkTo` does, and where that sticks on the same floor, round whatever is in the way. */
+function walkRound(level: Level, player: Player, place: Waypoint): Player {
+  try {
+    return walkTo(level, player, [place]).player;
+  } catch (error) {
+    const isLevel = Number.isNaN(place.height) ? false : Math.abs(place.height - player.y) < 0.3;
+    const way = isLevel ? wayRound(level, player, place.at) : null;
+    if (!way) throw error;
+    try {
+      return walkTo(level, player, [...way, place]).player;
+    } catch {
+      throw error;
+    }
+  }
+}
+
 const keyOf = ({ floor, cell }: Spot) => `${floor} ${cell}`;
 /** Going on from a cell of a chamber counts as going through this many others. */
 const CHAMBER_COST = 30;
@@ -127,8 +186,10 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
       found.push({ kind: 'room unreachable', at: [x, y, (room.floor - 1) * 2], room: room.id, detail: `no way leads to ${room.id} in the plan`, size: 1 });
       continue;
     }
-    // Only as far as one step in through its door: furniture may stand in the middle of its cells.
-    const all = waypointsOf(plan, route).slice(1);
+    // From way through to way through, round what stands between, and only as far as one step in through its door:
+    // furniture may stand in the middle of cells. The middle of a cell is kept before a stair, to set off up it from.
+    const every = waypointsOf(plan, route).slice(1);
+    const all = every.filter(({ name }, i) => i === every.length - 1 || name.startsWith('the ') || /^the (stair|flight)/.test(every[i + 1].name));
     const last = all.length - 1;
     const [[dx, dy], [cx, cy]] = [all[Math.max(0, last - 1)].at, all[last].at];
     const step = Math.min(0.35, Math.hypot(cx - dx, cy - dy)) / (Math.hypot(cx - dx, cy - dy) || 1);
@@ -140,7 +201,7 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
     let player = done ? after.get(keys[done - 1])! : atGate;
     try {
       for (let i = done; i < places.length; i++) {
-        player = walkTo(level, player, [places[i]]).player;
+        player = walkRound(level, player, places[i]);
         after.set(keys[i], player);
       }
     } catch (error) {
