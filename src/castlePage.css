@@ -410,7 +410,7 @@ body:has(#diagnostic) #making {
     right: calc(12px + 2 * 56px + 2 * 10px + env(safe-area-inset-right));
   }
 
-  #crouch.held {
+  body:not(.making) #crouch.held {
     background: rgb(232 201 122 / 70%);
     color: #2f2b26;
   }

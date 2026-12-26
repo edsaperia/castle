@@ -12,7 +12,7 @@ The player is a fox, seen from behind in third person or through its eyes in fir
 | Head room needed | 1.75 m |
 | Width | 0.5 m |
 | Highest step | 0.4 m, about two stairs |
-| Walk / faster pace | 1.4 m/s / 3.5 m/s |
+| Walk / faster pace / crouched | 1.4 m/s / 3.5 m/s / 0.9 m/s |
 
 The step is two stairs high because, near the middle of a spiral stair, the body is over two treads at once.
 
@@ -33,8 +33,8 @@ To put the player in another level: `createWalk(createMeshLevel(geometries), pla
 
 ## Controls (`controls.ts`, `sticks.ts`, `settings.ts`, `controlsOnPage.ts`)
 
-- **Computer:** W A S D or the arrow keys, Shift for the faster pace, and the mouse once the page has been clicked. Esc lets the mouse go.
-- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half it **looks round**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace.
+- **Computer:** W A S D or the arrow keys, Shift for the faster pace, C to crouch or stand, and the mouse once the page has been clicked. Esc lets the mouse go.
+- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half it **looks round**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The round **Crouch** button in the bottom right corner crouches and stands ([FOX.md](FOX.md)).
 - **Looking round is a trackpad's** (Ed: "Distance from center as absolute movement rather than turning speed, with multiple swipes to turn around"). The view turns as far as the finger goes, wherever it began, and rests when it rests. A swipe to the right looks right, and one up looks up. 422 px is half a turn: half the width of a common phone held sideways. It is the same for each pixel on every phone, and so for each centimetre. A hint, "Swipe to look", shows until the first swipe.
 - **In third person** swipes turn the camera round the fox, and the stick moves it relative to the camera; the fox turns to face the way it goes ([FOX.md](FOX.md)).
 - **Sensitivities** are in the castle's cog, and kept on the device (`settings.ts`). *Look*, 25% to 300%, is how far a swipe turns, and the mouse too. *Move*, 70% to 200%, is how soon the move stick is at a full push: 80 px to 28 px. The paces never change. *Invert up and down* holds for swipes and the mouse. `walk.html` heeds them too, but has no sliders.
@@ -51,5 +51,5 @@ The cathedral sketch stands on the castle site, which is levelled for it. It has
 
 ## Known limits
 
-- There is no jumping, crouching or swimming.
+- There is no jumping or swimming. Crouching does not make the body any shorter: it collides as a standing one.
 - Moving things (doors, lifts) are not catered for: the level is fixed once built.
