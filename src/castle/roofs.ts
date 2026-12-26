@@ -119,11 +119,25 @@ export function pitchedRoof(maker: MeshMaker, storeys: Storeys, { floor, cell, r
   });
 }
 
+/** A tower's roof: how high its spire is, how far in from the tower's edge it stands, and whether a pinnacle stands on each corner. */
+export interface SpireShape { height: number; inset: number; hasPinnacles: boolean }
+
+/** `isMiddle` is for the one over the top room, which is the tallest. */
+export const spireShape = (cell: string, isMiddle: boolean, chance: (name: string) => number): SpireShape => (isMiddle
+  ? { height: 4.6, inset: 0.12, hasPinnacles: false }
+  : { height: 2.6 + 1.4 * chance(`spire ${cell}`), inset: 0.34, hasPinnacles: chance(`pinnacles ${cell}`) < 0.5 });
+
+/** How far out a spire goes at some heights, as shares of its foot and of its height. */
+export const SPIRE_PROFILE = [[1, 0], [0.78, 0.12], [0.4, 0.5], [0.03, 1]] as const;
+/** From a spire's height to the point of the gilding on it. */
+export const FINIAL_TOP = 0.32;
+export const PINNACLE = { size: 0.13, high: 9 } as const;
+
 /** A steep spire that flares at its foot, as the painting's pinnacles do, with a ball and a point at the top. */
 export function spire(maker: MeshMaker, outline: readonly Point[], centre: Point, base: number, height: number, inset: number) {
   const foot = insetOutline(outline, inset);
   const ring = (share: number, z: number) => foot.map(([x, y]): Place => [centre[0] + (x - centre[0]) * share, centre[1] + (y - centre[1]) * share, base + z]);
-  const rings = [ring(1, 0), ring(0.78, height * 0.12), ring(0.4, height * 0.5), ring(0.03, height)];
+  const rings = SPIRE_PROFILE.map(([share, up]) => ring(share, height * up));
   rings.slice(1).forEach((upper, j) => {
     const lower = rings[j];
     lower.forEach((p, i) => {
@@ -147,7 +161,7 @@ function finial(maker: MeshMaker, [x, y, z]: Place, size: number) {
 /** A squat turret on a tower's corner. */
 export function pinnacle(maker: MeshMaker, [x, y]: Point, base: number, size: number) {
   const ring = (r: number, z: number) => [0, 1, 2, 3].map((i): Place => [x + r * Math.cos((i + 0.5) * (Math.PI / 2)), y + r * Math.sin((i + 0.5) * (Math.PI / 2)), base + z]);
-  const rings = [ring(size, 0), ring(size, size * 4), ring(size * 1.35, size * 4.3), ring(size * 0.75, size * 5.3), ring(0.01, size * 9)];
+  const rings = [ring(size, 0), ring(size, size * 4), ring(size * 1.35, size * 4.3), ring(size * 0.75, size * 5.3), ring(0.01, size * PINNACLE.high)];
   rings.slice(1).forEach((upper, j) => rings[j].forEach((p, i) => {
     maker.face(j < 2 ? 'Carved stone' : 'Roof slates', [p, rings[j][(i + 1) % 4], upper[(i + 1) % 4], upper[i]]);
   }));
