@@ -1,4 +1,4 @@
-import { carriedCells, CHANNEL_REACH, channelFor, joined, piersInChannel, type ChannelPlan } from './channel';
+import { carriedCells, CHANNEL_ANGLE, CHANNEL_REACH, channelFor, joined, piersInChannel, type ChannelPlan } from './channel';
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
@@ -269,7 +269,7 @@ class Writer {
     const [[x, y], [s, t]] = [centreOf(lattice, lattice.at(0, 0)), centreOf(lattice, lattice.at(0, 1))];
     return {
       kind, lowest, keepOnBridge,
-      angle: Math.atan2(t - y, s - x),
+      angle: CHANNEL_ANGLE,
       halfWidth: (CHANNEL_REACH + 0.5) * Math.hypot(s - x, t - y),
       cells: range(lattice.count).filter((cell) => building.channel[cell] && building.inside[cell]).map(id),
       bridges: joined(lattice, carriedCells(building, lowest)).map((cells, i) => {

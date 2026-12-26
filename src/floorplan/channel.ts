@@ -31,6 +31,9 @@ export function channelFor({ siteKind, scales }: Pick<CastleRecipe, 'siteKind' |
   return { kind: siteKind, lowest: siteKind === 'river' ? 2 : 1, keepOnBridge: isMiddle || createRng(seed ^ 0x6b1d6e)() < KEEP_ON_BRIDGE };
 }
 
+/** The way the channel runs in every plan: across the way in through the gate, which is the diagonal x = y. */
+export const CHANNEL_ANGLE = (3 * Math.PI) / 4;
+
 export const isInChannel = (lattice: Lattice, cell: number) => Math.abs(lattice.a(cell)) <= CHANNEL_REACH;
 
 /** The cells over the channel that carry the castle: not where there is only a corridor's own narrow bridge, or nothing. */
@@ -38,8 +41,9 @@ export function carriedCells(building: Building, lowest: number): number[] {
   const { owner, lattice, rooms } = building;
   return Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => {
     if (!building.channel[cell]) return false;
-    const on = owner[lowest][cell];
-    return on === SOLID || (on >= 0 && rooms[on].kind !== 'bridge');
+    const isBuilt = (floor: number) => owner[floor][cell] === SOLID || (owner[floor][cell] >= 0 && rooms[owner[floor][cell]].kind !== 'bridge');
+    // What was a narrow bridge may have been built over since.
+    return isBuilt(lowest) || (owner[lowest][cell] >= 0 && isBuilt(lowest + 1));
   });
 }
 

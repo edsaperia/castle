@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_HEIGHT } from '../architecture/measures';
-import type { FloorPlan, Route } from '../floorplan/floorPlan';
+import type { Channel, FloorPlan, Route } from '../floorplan/floorPlan';
 import { completeCells, type Cell, type Point } from '../grid/grid';
 import type { Focus } from './floorPlanFocus';
-import { buildBlocks, landingSide, middleOf } from './floorPlanBlocks';
+import { buildBlocks, CHANNEL_DEPTH, landingSide, middleOf } from './floorPlanBlocks';
 
 /** The colours of the paths on `topology.html` (`.path-1` and on, in topology.css), so that each route keeps its own. */
 export const ROUTE_COLOURS = [0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17, 0x6a4ce2, 0x9c4a1a];
@@ -45,7 +45,8 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   const site = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshLambertMaterial({ color: 0xbcc4ac }));
   site.position.z = -0.03;
   site.receiveShadow = true;
-  model.add(ground, site);
+  const channelLand = new THREE.Group();
+  model.add(ground, site, channelLand);
 
   const blocks = new THREE.MeshLambertMaterial({ vertexColors: true });
   /** Each route's line, and the same line faintly where something stands in front of it. */
@@ -66,6 +67,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   let shown = Infinity;
   let radius = 24;
   let userMoved = false;
+  let isCrossed = false;
   let focused: Focus | null = null;
   const render = () => renderer.render(scene, camera);
 
@@ -90,7 +92,8 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
       const across = (radius * 0.97) / (Math.tan(halfUp) * camera.aspect);
       const up = (radius * (0.86 + 0.02 * Math.max(0, floors.length - 8))) / Math.tan(halfUp);
       // From before the gate, a little to one side, and high enough to look into the courts.
-      const from = new THREE.Vector3(-0.42, 0.78, 0.8).normalize();
+      // A castle on bridges is seen along the water, from the side the gate is on.
+      const from = (isCrossed ? new THREE.Vector3(0.36, 0.5, 1) : new THREE.Vector3(-0.42, 0.78, 0.8)).normalize();
       controls.target.set(0, floors.length * 0.7, 0);
       camera.position.copy(controls.target).addScaledVector(from, Math.max(across, up));
       controls.update();
@@ -117,7 +120,8 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
 
   return {
     show(plan, focus = null) {
-      if (focus?.name !== focused?.name) userMoved = false;
+      if (focus?.name !== focused?.name || isCrossed !== (plan.channel !== undefined)) userMoved = false;
+      isCrossed = plan.channel !== undefined;
       focused = focus;
       for (const { under, highest, routes } of floors) {
         for (const mesh of [under, highest, ...(routes.children as THREE.Mesh[])]) mesh.geometry.dispose();
@@ -126,6 +130,10 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
       if (crown) model.remove(crown);
       radius = plan.footprint.radius;
       site.scale.set(radius, radius, 1);
+      ground.visible = site.visible = !plan.channel;
+      for (const part of channelLand.children as THREE.Mesh[]) part.geometry.dispose();
+      channelLand.clear();
+      if (plan.channel) channelLand.add(...landBeside(plan.channel, radius));
 
       const mesh = (geometry: THREE.BufferGeometry) => {
         const block = new THREE.Mesh(geometry, blocks);
@@ -163,6 +171,45 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
       applyFloors();
     },
   };
+}
+
+const WATER = 0x7ba7bd;
+const ROCK = 0x8f8676;
+/** How far the ground is drawn. */
+const GROUND_REACH = 600;
+
+/** The ground on both banks of a river or a gorge, its sides, and the water in it. */
+function landBeside({ kind, angle, halfWidth }: Channel, siteRadius: number): THREE.Mesh[] {
+  const depth = CHANNEL_DEPTH[kind];
+  /** Its sides slope a little, as on the land's own sites. */
+  const foot = halfWidth - (kind === 'river' ? 1.2 : 2.2);
+  const flat = (geometry: THREE.BufferGeometry, color: number, z: number) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+    mesh.position.z = z;
+    mesh.rotation.z = angle;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  /** What is left of a disc beside the channel, on one side. */
+  const half = (radius: number, side: 1 | -1) => {
+    const from = Math.asin(halfWidth / radius);
+    const arc = Array.from({ length: 49 }, (_, i) => from + ((Math.PI - 2 * from) * i) / 48);
+    return new THREE.ShapeGeometry(new THREE.Shape(arc.map((turn) => new THREE.Vector2(radius * Math.cos(turn), side * radius * Math.sin(turn)))));
+  };
+  const bank = (side: 1 | -1) => {
+    const [x, top, low] = [GROUND_REACH, side * halfWidth, side * foot];
+    const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([
+      -x, top, 0, x, top, 0, x, low, -depth, -x, top, 0, x, low, -depth, -x, low, -depth,
+    ], 3));
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+  const sides = [1, -1] as const;
+  return [
+    ...sides.map((side) => flat(half(GROUND_REACH, side), 0xaeb8a0, -0.06)), ...sides.map((side) => flat(half(siteRadius, side), 0xbcc4ac, -0.03)),
+    ...sides.map((side) => flat(bank(side), kind === 'river' ? 0xa39a80 : ROCK, -0.03)),
+    flat(new THREE.PlaneGeometry(2 * GROUND_REACH, 2 * halfWidth), WATER, 1 - depth),
+  ];
 }
 
 /** A gold ring with eight points, standing over the floor of the top room. */

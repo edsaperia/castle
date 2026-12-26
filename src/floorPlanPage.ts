@@ -74,12 +74,13 @@ function describe(plan: FloorPlan): string {
   const crossings = places === 0 ? '' : places === 1 ? ' They pass over each other in 1 place.' : ` They pass over each other in ${places} places.`;
   const down = plan.routes.flatMap((route) => route.filter(({ floor }, i) => i > 0 && floor < route[i - 1].floor)).length;
   const descending = down === 0 ? '' : ` ${count === 1 ? 'It goes' : 'They go'} down a floor in ${down === 1 ? '1 place' : `${down} places`} on the way.`;
+  const crossed = plan.channel ? ` It stands across a ${plan.channel.kind}, with ${plan.channel.keepOnBridge ? 'its keep on a great bridge' : 'its gate on one bank and its keep on the other'}.` : '';
   const several = (number: number, one: string, more: string) => (number === 0 ? [] : [number === 1 ? `1 ${one}` : `${number} ${more}`]);
   const grand = [
     ...several(plan.arches.length, 'great arch', 'great arches'), ...several(plan.towers.length, 'great tower', 'great towers'),
     ...several(plan.stairwells.length, 'open stairwell', 'open stairwells'),
   ];
-  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
+  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${crossed}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
 }
 
 function showFloors() {
