@@ -54,8 +54,9 @@ describe('the entrances of a finished castle', () => {
     });
   });
 
-  it('have no hole, through which a face would show from behind, to anyone before them', () => {
-    each(castles, (castle) => {
+  it.each(RECIPES.map(([name], i) => [name, i] as const))('have no hole, through which a face would show from behind, to anyone before them: %s', (_, i) => {
+    {
+      const castle = castles[i];
       const { tree } = facesOf(castle.dressed);
       const ray = new THREE.Ray();
       const wrong: string[] = [];
@@ -86,7 +87,7 @@ describe('the entrances of a finished castle', () => {
       }
       expect(hits).toBeGreaterThan(2500);
       expect(wrong).toEqual([]);
-    });
+    }
   });
 
   it('leave the way in clear: 1.4 m either side of its middle in a gatehouse’s passage, but for its doors', () => {
