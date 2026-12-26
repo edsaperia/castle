@@ -70,6 +70,8 @@ export function fillIn(building: Building, topRoom: readonly number[], mirrored:
     else building.addRoom('courtyard', 1, court);
   }
 
+  if (!building.rooms.some(({ kind }) => kind === 'courtyard')) throw new DeadEnd('no ground is left for a courtyard');
+
   // Parts of a floor that no corridor reaches get a stair of their own from the floor below, or are not built.
   const arrivals = new Set<number>();
   for (let floor = 2; floor <= floors; floor++) {

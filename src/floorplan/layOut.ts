@@ -278,7 +278,7 @@ class LayoutMaker {
     // The keep leaves a court at least one cell wide between itself and the ranges, and two before the gate hall.
     const limits: Rect = { a0: -deep + HALL_DEEP + 2, a1: deep - 1, b0: -wide + sideDepths[0] + 2, b1: wide - sideDepths[1] - 2 };
     // A crowded keep may grow over the ranges on either side, and leaves only the courts before it.
-    if (isCrowded) [limits.b0, limits.b1] = [1 - wide, wide - 1];
+    if (isCrowded) [limits.a0, limits.b0, limits.b1] = [limits.a0 + 1, 1 - wide, wide - 1];
     const grow = [
       () => { keep.a0 = Math.max(keep.a0 - 1, limits.a0); },
       () => { keep.a1 = Math.min(keep.a1 + 1, limits.a1); },
