@@ -1,19 +1,18 @@
-// Draws what is planted in the grounds: one mesh for each material, with only the plots that are near enough to matter, and
-// fewer flowers the further off they are.
+// Draws what is planted in the grounds: one mesh for each material, with only the plots that are in view, and fewer flowers
+// the further off they are.
 import * as THREE from 'three';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
 import type { Planting } from './planting';
 
 export interface PlantingView {
   readonly object: THREE.Object3D;
-  showFor(eye: { x: number; y: number; z: number }): void;
+  /** Chooses what to draw for a camera, whose matrices are up to date. */
+  showFor(camera: THREE.PerspectiveCamera): void;
   dispose(): void;
 }
 
 /** Nearer than the first, every flower is drawn; then every other card, up to the second; then one in four. */
-const FLOWERS = [11, 24];
-/** Chosen again when the player has gone this far. */
-const CHOOSE_AGAIN = 2;
+const FLOWERS = [8, 18];
 /** A card is two triangles. */
 const CARD = 6;
 
@@ -28,38 +27,57 @@ export function createPlantingView({ meshes, plots }: Planting, materials: Castl
     mesh.name = data.material;
     mesh.castShadow = data.material !== 'Water';
     mesh.receiveShadow = true;
-    if (data.material === 'Water') mesh.renderOrder = 1;
+    // Each plot is looked at by itself.
+    mesh.frustumCulled = false;
+    // Hedges hide much of what is behind them, which then need not be painted; water is seen through.
+    mesh.renderOrder = data.material === 'Water' ? 1 : data.material === 'Box hedge' ? -1 : 0;
     object.add(mesh);
-    return { data, geometry, all };
+    return { material: data.material, mesh, all, index: geometry.index! };
   });
-  const at = new THREE.Vector3(Infinity, 0, 0);
+  const seen = plots.map(({ ball: [x, y, z, radius], parts }) => ({ ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), parts }));
+  const frustum = new THREE.Frustum();
+  const matrix = new THREE.Matrix4();
+  /** How each plot was last drawn: 0 for not at all, or one card in so many. */
+  let last = '';
 
   return {
     object,
-    showFor({ x, y, z }) {
-      if (at.distanceToSquared({ x, y, z } as THREE.Vector3) < CHOOSE_AGAIN ** 2) return;
-      at.set(x, y, z);
-      for (const { data, geometry, all } of drawn) {
-        if (data.material !== 'Flowers') continue;
-        const into = geometry.index!.array as Uint32Array;
+    showFor(camera) {
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const every = seen.map(({ ball }) => {
+        if (!frustum.intersectsSphere(ball)) return 0;
+        const away = ball.distanceToPoint(camera.position);
+        return away < FLOWERS[0] ? 1 : away < FLOWERS[1] ? 2 : 4;
+      });
+      const now = every.join('');
+      if (now === last) return;
+      last = now;
+      for (const { material, mesh, all, index } of drawn) {
+        const into = index.array as Uint32Array;
+        const isFlowers = material === 'Flowers';
         let count = 0;
-        for (const { ball: [px, py, pz, radius], parts } of plots) {
-          const part = parts.find(({ material }) => material === data.material);
-          if (!part) continue;
-          const away = Math.hypot(px - x, py - y, pz - z) - radius;
-          const every = away < FLOWERS[0] ? 1 : away < FLOWERS[1] ? 2 : 4;
-          for (let i = part.from; i < part.to; i += CARD * every) {
-            for (let k = 0; k < CARD; k++) into[count++] = all[i + k];
+        seen.forEach(({ parts }, i) => {
+          const part = every[i] ? parts.find((one) => one.material === material) : undefined;
+          if (!part) return;
+          if (!isFlowers || every[i] === 1) {
+            into.set(all.subarray(part.from, part.to), count);
+            count += part.to - part.from;
+          } else {
+            for (let k = part.from; k < part.to; k += CARD * every[i]) {
+              into.set(all.subarray(k, k + CARD), count);
+              count += CARD;
+            }
           }
-        }
-        geometry.setDrawRange(0, count);
-        geometry.index!.clearUpdateRanges();
-        geometry.index!.addUpdateRange(0, count);
-        geometry.index!.needsUpdate = true;
+        });
+        mesh.visible = count > 0;
+        mesh.geometry.setDrawRange(0, count);
+        index.clearUpdateRanges();
+        index.addUpdateRange(0, count);
+        index.needsUpdate = true;
       }
     },
     dispose() {
-      for (const { geometry } of drawn) geometry.dispose();
+      for (const { mesh } of drawn) mesh.geometry.dispose();
     },
   };
 }

@@ -198,7 +198,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
 
   let sight: Sight | undefined;
 
-  function showWhatIsSeen({ rooms, doors, lamps, shafts, land, tufts, plants, furnishings }: Shown) {
+  function showWhatIsSeen({ rooms, doors, lamps, shafts, land, tufts, furnishings }: Shown) {
     if (!sight) return;
     for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
@@ -210,7 +210,6 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     shafts.showFor(sight.rooms, eye);
     land.showFor(eye);
     tufts.showFor(eye);
-    plants?.showFor(eye);
     effort.rooms = sight.rooms.size;
   }
 
@@ -377,6 +376,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(view.x, view.y, view.z);
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
+      shown.plants?.showFor(camera);
       materials.light.flicker(time);
       materials.light.carry(view, camera);
       shown.lamps.burn(time);

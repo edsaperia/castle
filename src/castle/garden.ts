@@ -131,8 +131,8 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     const ways = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'clear' || (stand.kind === 'wall' && stand.opening !== null && !BARRED.includes(stand.opening)); }).map(middleOf);
     /** Where tall gates stand open across it. */
     const gatesAcross = doors.crossed.filter(({ cell }) => own.has(cell)).map(({ side }) => middleOf(side));
-    /** Closed gates and portcullises are looked through, so nothing stands before them either. */
-    const shutGates = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'wall' && (stand.opening === 'grille' || stand.opening === 'greatGrille'); }).map(middleOf);
+    /** Closed gates, portcullises and railings are looked through, so nothing stands before them either. */
+    const shutGates = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'wall' && stand.opening !== null && BARRED.includes(stand.opening); }).map(middleOf);
     // Under a bridge there are piers, and no sky.
     const bridged = cells.filter(({ id }) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined));
     const fromWalls = (at: Point) => Math.min(...sides.map((side) => fromLine(at, side))) - HALF_WALL;

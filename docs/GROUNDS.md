@@ -12,7 +12,9 @@ Ed, 2026-12-26: "Put gardens or lawns in currently clear/flat areas around the c
 
 So a valley has the most, and a crag or a steep headland little: some castles have only lawn, and no plots.
 
-## For whoever plants them
+## The list of plots
+
+They are planted by `planting.ts` ([PLANTING.md](PLANTING.md)).
 
 `grounds.plots` is on `CastleShape` (what the page has), on `CastleGround` (where the land is made) and so on `Castle`. Each `Plot` has:
 
