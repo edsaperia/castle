@@ -60,42 +60,44 @@ export interface WeatherPalette {
   ambient: number;
   /** Where the fog begins and where it hides everything, in grid units, and how high up the sky it reaches, in degrees. */
   fog: { near: number; far: number; height: number };
+  /** How hard the wind blows, 0 to 1. */
+  wind: number;
 }
 
 export const WEATHER_PALETTES: Record<Weather, WeatherPalette> = {
   clear: {
     veil: { horizon: 0xffffff, zenith: 0xffffff, amount: 0 },
     clouds: { cover: 0.3, strength: 0.6, colour: 0xffffff },
-    seeThrough: 1, direct: 1, ambient: 1, fog: { near: 250, far: 1600, height: 0 },
+    seeThrough: 1, direct: 1, ambient: 1, fog: { near: 250, far: 1600, height: 0 }, wind: 0.4,
   },
   hazy: {
     veil: { horizon: 0xeee6d3, zenith: 0xb9c8d0, amount: 0.65 },
     clouds: { cover: 0.25, strength: 0.25, colour: 0xfffaf0 },
-    seeThrough: 0.75, direct: 0.7, ambient: 0.95, fog: { near: 30, far: 480, height: 4 },
+    seeThrough: 0.75, direct: 0.7, ambient: 0.95, fog: { near: 30, far: 480, height: 4 }, wind: 0.15,
   },
   overcast: {
     veil: { horizon: 0xc9cdd0, zenith: 0x9ca4ab, amount: 0.94 },
     clouds: { cover: 0.75, strength: 0.45, colour: 0x858d95 },
-    seeThrough: 0, direct: 0.14, ambient: 0.8, fog: { near: 110, far: 900, height: 3 },
+    seeThrough: 0, direct: 0.14, ambient: 0.8, fog: { near: 110, far: 900, height: 3 }, wind: 0.5,
   },
   mist: {
     veil: { horizon: 0xd2d6d7, zenith: 0xbcc5ca, amount: 0.92 },
     clouds: { cover: 0, strength: 0, colour: 0xffffff },
-    seeThrough: 0.3, direct: 0.25, ambient: 0.85, fog: { near: 3, far: 70, height: 20 },
+    seeThrough: 0.3, direct: 0.25, ambient: 0.85, fog: { near: 3, far: 70, height: 20 }, wind: 0.04,
   },
   rain: {
     veil: { horizon: 0xa3acb2, zenith: 0x717b84, amount: 0.95 },
     clouds: { cover: 0.8, strength: 0.5, colour: 0x5a646d },
-    seeThrough: 0, direct: 0.07, ambient: 0.6, fog: { near: 20, far: 340, height: 9 },
+    seeThrough: 0, direct: 0.07, ambient: 0.6, fog: { near: 20, far: 340, height: 9 }, wind: 0.65,
   },
   storm: {
     veil: { horizon: 0x667267, zenith: 0x36413e, amount: 0.97 },
     clouds: { cover: 0.85, strength: 0.75, colour: 0x222a29 },
-    seeThrough: 0, direct: 0.03, ambient: 0.38, fog: { near: 12, far: 260, height: 9 },
+    seeThrough: 0, direct: 0.03, ambient: 0.38, fog: { near: 12, far: 260, height: 9 }, wind: 1,
   },
   snow: {
     veil: { horizon: 0xe6eaed, zenith: 0xc6ccd2, amount: 0.95 },
     clouds: { cover: 0.7, strength: 0.4, colour: 0xb4bbc3 },
-    seeThrough: 0, direct: 0.12, ambient: 1, fog: { near: 6, far: 170, height: 12 },
+    seeThrough: 0, direct: 0.12, ambient: 1, fog: { near: 6, far: 170, height: 12 }, wind: 0.3,
   },
 };

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import {
-  fitBanquetTable, fitBookshelf, fitBrazier, fitCarpet, fitFireplace, fitFirePit, fitGreatWindow, fitHighTable, fitLancetRow, fitLongHearth, fitRoseWindow, fitTapestry,
+  fitBanner, fitBanquetTable, fitBookshelf, fitBrazier, fitCarpet, fitFireplace, fitFirePit, fitFlag, fitGreatWindow, fitHighTable, fitLancetRow, fitLongHearth, fitPennant, fitRoseWindow, fitStreamers, fitTapestry,
   TAPESTRY_DESIGNS, type CarpetKind, type TableKind, type TapestryDesign,
 } from '../fitting';
 import { BOOKSHELF_KINDS, type BookshelfKind } from '../materials/bookshelves';
@@ -9,17 +9,19 @@ import { GLAZING_DESIGNS, type GlazingDesign } from '../materials/glazing';
 import type { MaterialLibrary } from '../materials/library';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
 import { brazier, fireplace, firePit, longHearth } from '../props/fires';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
 import { wallTapestry } from '../props/wallTapestry';
+import { METRES_PER_UNIT } from '../scale';
 import { TRACERIES, type Tracery } from '../props/windowPlans';
 
 /** A furnishing the page can show. Sizes are in grid units; `other` is a wall's height or a floor's length. */
 export interface Kind {
   name: string;
   /** What it fills, and so where the page puts it. */
-  place: 'window' | 'wall' | 'floor' | 'floor by the wall';
+  place: 'window' | 'wall' | 'floor' | 'floor by the wall' | 'open ground';
   designs: readonly string[];
   /** Shown in a dim room, for its fire to light. */
   isFire?: boolean;
@@ -58,6 +60,19 @@ const BURNING = ['Lit', 'Unlit'];
 const burning = (design: string) => ({ isLit: design === 'Lit' });
 
 const glazed = (design: string) => ({ glazing: design as GlazingDesign });
+
+/** Cloths that move in the wind are shown in any of these, as `Sky.wind` has them. */
+const WINDS = { Breeze: 0.4, Calm: 0.04, 'Strong wind': 0.65, Storm: 1 } as const;
+const windOf = (design: string) => WINDS[design as keyof typeof WINDS];
+
+const flown = (kind: 'Flag' | 'Pennant', fitOne: typeof fitFlag, first: readonly [number, number]): Kind => ({
+  name: `${kind} on a pole`, place: 'open ground', designs: Object.keys(WINDS), first, most: [4, 6],
+  fit(width, height) {
+    const found = fitOne({ width, height });
+    return found && { counts: `a ${(found.pole * METRES_PER_UNIT).toFixed(1)} m pole`, size: [found.width, found.height] };
+  },
+  make: (library, width, height, design) => flagOnPole(library, { width, height }, { kind, wind: windOf(design) }),
+});
 
 export const KINDS: readonly Kind[] = [
   {
@@ -143,5 +158,23 @@ export const KINDS: readonly Kind[] = [
       return found && { counts: `${count(found.bays, 'bay')}, ${count(found.shelves, 'shelf', 'shelves')} high`, size: [found.width, found.height] };
     },
     make: (library, width, height, design) => bookshelf(library, { width, height }, { kind: design as BookshelfKind }),
+  },
+  {
+    name: 'Banner on a wall', place: 'wall', isHung: true, designs: Object.keys(WINDS), first: [1.4, 4], most: [4, 8],
+    fit(width, height) {
+      const found = fitBanner({ width, height });
+      return found && { counts: `a head, ${count(found.middles, 'middle')} and a tail`, size: [found.width, found.height] };
+    },
+    make: (library, width, height, design) => bannerOnWall(library, { width, height }, { wind: windOf(design) }),
+  },
+  flown('Flag', fitFlag, [2, 3]),
+  flown('Pennant', fitPennant, [2.2, 3]),
+  {
+    name: 'Streamers in a row', place: 'open ground', designs: Object.keys(WINDS), first: [6, 1.5], most: [12, 3],
+    fit(width, height) {
+      const found = fitStreamers({ width, height });
+      return found && { counts: `${count(found.repeats, 'pennant')} of ${(found.width * METRES_PER_UNIT).toFixed(1)} m`, size: [found.row, found.pole] };
+    },
+    make: (library, width, height, design) => streamers(library, { width, height }, { wind: windOf(design) }),
   },
 ];

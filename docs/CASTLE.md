@@ -17,6 +17,7 @@ Every visit makes another castle from the same recipe. The recipe and the seed c
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
 | `castleLight.ts` | The shader that lights the stone |
 | `shafts.ts` | Light shafts from the windows near the player |
+| `cloths.ts`, `clothsView.ts` | Its flags, pennants and banners, and their drawing ([FLAGS.md](FLAGS.md)) |
 | `sight.ts` | Which rooms can be seen from a place |
 | `ground.ts` | Turns the land so that the gate faces the easiest way up, and levels it under the walls |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
@@ -55,7 +56,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.
 - Lamps of one kind are drawn all at once: the nearest 3 in full, and the rest in a far simpler shape.
-- While the player stands still, only 24 pictures a second are drawn, for the flames and the dust.
+- While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths and the dust.
 - If pictures come slowly, they are drawn with fewer pixels, as on `walk.html`.
 
 ## Known limits
