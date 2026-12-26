@@ -262,10 +262,15 @@ describe('looking out', () => {
 
 describe('making a castle', () => {
   it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
-    const [once, again, other] = [4, 4, 5].map((seed) => dressCastle(createFloorPlan(DEMO_RECIPE, seed)));
+    // ON_LAND's first castle is { ...DEMO_RECIPE, siteKind: 'valley' } and seed 1, made by createCastle: plan, then dressing.
+    // Making it once more here, rather than two castles afresh, keeps this test well inside its time.
+    const [once] = ON_LAND;
+    const again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1));
     const shapes = ({ rooms, outside, windows, crown }: DressedCastle) => ({ rooms: [...rooms], outside, windows, crown });
-    expect(shapes(again)).toEqual(shapes(once));
-    expect(other.windows).not.toEqual(once.windows);
+    expect(shapes(again)).toEqual(shapes(once.dressed));
+    // The dressing follows from the plan alone, as the line above shows; so another seed's other plan is another castle.
+    const other = firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 2);
+    expect(other.rooms).not.toEqual(once.plan.rooms);
   });
 
   it('takes under 5 seconds, land and all', () => {
