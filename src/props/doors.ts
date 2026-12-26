@@ -100,17 +100,16 @@ function planking(leaf: LeafParts, [from, to]: readonly [number, number], count:
 }
 
 /** An iron strap from the hinges, narrowing to a spear's head, with a rivet in each plank. */
-function strap(leaf: LeafParts, from: number, to: number, y: number, { z = FRONT, isScrolled = false, rivets = 4, size = 1 } = {}) {
+function strap(leaf: LeafParts, from: number, to: number, y: number, { z = FRONT, scrolls = [] as readonly (1 | -1)[], rivets = 4, size = 1 } = {}) {
   const [wide, narrow, head] = [metres(0.045) * size, metres(0.024) * size, metres(0.12) * size];
   const neck = to - head;
   leaf.add('Wrought iron', slab([
     at(from, y - wide), at(neck, y - narrow), at(neck + head * 0.35, y - wide * 1.2), at(to, y), at(neck + head * 0.35, y + wide * 1.2), at(neck, y + narrow), at(from, y + wide),
   ], FLAT).translate(0, 0, z));
   for (let k = 0; k < rivets; k++) leaf.add('Wrought iron', stud(from + ((neck - from) * (k + 0.5)) / rivets, y, z + FLAT, metres(0.02) * size));
-  if (!isScrolled) return;
-  // Two scrolls spring from it, one up and one down.
+  // Scrolls that spring from it, up or down.
   const [radius, root] = [metres(0.13), from + (neck - from) * 0.52];
-  for (const way of [-1, 1]) {
+  for (const way of scrolls) {
     const curl = (k: number, thick: number) => {
       const turn = -Math.PI / 2 + (k / 7) * Math.PI * 1.35;
       return at(root + (radius + thick) * Math.cos(turn), y + way * (radius + narrow * 0.5 + (radius + thick) * Math.sin(turn)));
@@ -129,7 +128,7 @@ function handle(leaf: LeafParts, x: number, y: number, z: number, side: 1 | -1 =
 }
 
 /** The pin that a strap turns on. */
-const pintle = (y: number) => new THREE.CylinderGeometry(metres(0.018), metres(0.018), metres(0.12), 6).translate(-metres(0.004), y, metres(0.02));
+const pintle = (x: number, y: number) => new THREE.CylinderGeometry(metres(0.018), metres(0.018), metres(0.12), 6).translate(x - metres(0.004), y, metres(0.02));
 
 /**
  * One leaf of a planked oak door with iron straps, to fill the way or half of it. Its hinges are at x = 0, its back
@@ -175,8 +174,8 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
   };
   for (const y of heights) {
     const [from, to] = reach(y, metres(0.045));
-    strap(leaf, from, to, y, { isScrolled: isGrand && to - from > metres(0.6), rivets: Math.max(2, Math.round((to - from) / DOOR.plank)) });
-    leaf.add('Wrought iron', pintle(y));
+    strap(leaf, from, to, y, { scrolls: !isGrand || to - from < metres(0.6) ? [] : wicket ? [1] : [1, -1], rivets: Math.max(2, Math.round((to - from) / DOOR.plank)) });
+    leaf.add('Wrought iron', pintle(from - 0.004, y));
     const [back, end] = reach(y, metres(0.07));
     leaf.across(back, end, y, -LEAF.back / 2, metres(0.14), LEAF.back);
   }
@@ -256,7 +255,7 @@ export function ironGateLeaf(library: MaterialLibrary, way: ArchedWay, { leaves,
   }
   for (let k = 0; k <= bars; k++) leaf.add('Wrought iron', new THREE.TorusGeometry(ring - bar * 0.25, bar * 0.4, 4, 10).translate(left + (k + 0.5) * pitch, (low + high) / 2, z));
   leaf.add('Wrought iron', box(metres(0.11), metres(0.2), metres(0.05), right - metres(0.06), (low + high) / 2, z));
-  for (const y of [foot + metres(0.15), top(0) - metres(0.12)]) leaf.add('Wrought iron', pintle(y));
+  for (const y of [foot + metres(0.15), top(0) - metres(0.12)]) leaf.add('Wrought iron', pintle(0, y));
   return leaf.build('Iron gate leaf');
 }
 
