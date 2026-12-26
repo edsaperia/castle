@@ -2,14 +2,17 @@
 // the slow painting, so it runs on another thread.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { FurnitureKind } from '../furnitureFitting';
 import type { MaterialLibrary } from '../materials/library';
-import { FINE_WORK, suitOfArmour, wallArms, weaponRack } from '../props/arms';
+import { suitOfArmour, wallArms, weaponRack } from '../props/arms';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { banner, lectern, painting } from '../props/furnishings';
+import { furniture } from '../props/furniture';
 import { railingPost, railings, stoneBay } from '../props/railings';
+import { FINE_WORK } from '../props/sheetWork';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';
@@ -44,9 +47,10 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
+  if (made) return furniture(library, kind as FurnitureKind, { width: w, depth: made.depth + 1e-3, height: l }, { ...made, isLamp: false });
   if (arms) {
     const { display } = arms;
     if (display) return wallArms(library, { width: w, height: l }, display, arms);

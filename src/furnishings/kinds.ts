@@ -4,6 +4,7 @@ import {
   TAPESTRY_DESIGNS, type CarpetKind, type TableKind, type TapestryDesign,
 } from '../fitting';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPONS, type Display, type ShieldForm, type Weapon } from '../armsFitting';
+import { designsOf, fitFurniture, FURNITURE_KINDS, sizesOf, type FurnitureKind } from '../furnitureFitting';
 import { archedWay, fitIronGate, fitLeaves, fitPortcullis, fitWicket } from '../doorFitting';
 import { BOOKSHELF_KINDS, type BookshelfKind } from '../materials/bookshelves';
 import { CARPET_DESIGNS, type CarpetDesign } from '../materials/carpets';
@@ -18,6 +19,7 @@ import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, t
 import { FLOWER_SEASONS } from '../materials/flowers';
 import { gardenPiece } from '../props/garden';
 import { brazier, fireplace, firePit, longHearth } from '../props/fires';
+import { furniture } from '../props/furniture';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
 import { wallTapestry } from '../props/wallTapestry';
@@ -157,6 +159,20 @@ const armsOf = (kind: Display['kind'], designs: readonly string[], first: readon
   make: (library, width, height, design) => wallArms(library, { width, height }, displayOf(design)),
 });
 
+/** Furniture for a chamber, against a wall two units high. What stands out on the floor is shown there too. */
+const chamberPiece = (kind: FurnitureKind): Kind => {
+  const [largest] = sizesOf(kind, designsOf(kind)[0]);
+  const space = (width: number, depth: number) => ({ width, depth, height: 2 });
+  return {
+    name: kind, place: 'floor by the wall', designs: designsOf(kind), first: [largest.width + 0.4, largest.depth + 0.4], most: [3, 3],
+    fit(width, depth, design) {
+      const found = fitFurniture(kind, design, space(width, depth));
+      return found && { counts: `${(found.height * METRES_PER_UNIT).toFixed(1)} m high`, size: [found.width, found.depth] };
+    },
+    make: (library, width, depth, design) => furniture(library, kind, space(width, depth), { design }),
+  };
+};
+
 export const KINDS: readonly Kind[] = [
   {
     name: 'Lancet row', place: 'window', designs: GLAZING_DESIGNS, first: [3.4, 2], most: [12, 6],
@@ -267,6 +283,7 @@ export const KINDS: readonly Kind[] = [
     fit: (width, height) => (width >= ARMOUR.width && height >= ARMOUR.height ? { counts: 'on a stand', size: [ARMOUR.width, ARMOUR.height] } : undefined),
     make: (library, width, height) => (width >= ARMOUR.width && height >= ARMOUR.height ? suitOfArmour(library) : undefined),
   },
+  ...FURNITURE_KINDS.map(chamberPiece),
   ...DOOR_KINDS.map(doorOf),
   flown('Flag', fitFlag, [2, 3]),
   flown('Pennant', fitPennant, [2.2, 3]),

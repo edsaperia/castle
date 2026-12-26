@@ -128,7 +128,7 @@ describe('the grounds of a finished castle', () => {
         expect(over, kind).toBeGreaterThan(-0.3);
         for (const other of before) expect(fromLine(end as [number, number], other) - other.radius - radius, kind).toBeGreaterThan(0.2);
       }
-      const { fall, at: [x, y], model } = piece;
+      const { fall, at: [x, y] } = piece;
       // The player is stopped by it.
       expect(castle.level.nearest(x, -y, -fall! + 0.05, -fall! + 0.2, 1.3)).toBeDefined();
     }

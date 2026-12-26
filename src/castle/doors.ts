@@ -9,6 +9,7 @@ import type { Point } from '../grid/grid';
 import { vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { frameOf, SURROUND } from './halfWall';
+import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
 import { COURT_WAY, type Narrows } from './railings';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
@@ -99,37 +100,6 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
   }
   return chosen;
 }
-
-/** A rectangle in plan: its middle, the way it runs, and half its length and width. */
-interface Footprint { at: Point; run: Point; long: number; wide: number }
-
-const cornersOf = ({ at: [x, y], run: [rx, ry], long, wide }: Footprint): Point[] =>
-  [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + rx * long * a - ry * wide * b, y + ry * long * a + rx * wide * b]);
-
-/**
- * Whether two rectangles overlap: they do unless a line along a side of either has them on its two sides. It is asked
- * hundreds of thousands of times for each castle, so it makes no lists and takes no square roots.
- */
-function overlaps(one: Footprint, other: Footprint): boolean {
-  const [ax, ay] = one.run;
-  const [bx, by] = other.run;
-  const dx = other.at[0] - one.at[0];
-  const dy = other.at[1] - one.at[1];
-  const along = Math.abs(ax * bx + ay * by);
-  const across = Math.abs(ax * by - ay * bx);
-  return Math.abs(dx * ax + dy * ay) < one.long + other.long * along + other.wide * across
-    && Math.abs(dy * ax - dx * ay) < one.wide + other.long * across + other.wide * along
-    && Math.abs(dx * bx + dy * by) < other.long + one.long * along + one.wide * across
-    && Math.abs(dy * bx - dx * by) < other.wide + one.long * across + one.wide * along;
-}
-
-/** How far a point is from a rectangle. */
-function away({ at, run, long, wide }: Footprint, [x, y]: Point): number {
-  const [dx, dy] = [x - at[0], y - at[1]];
-  return Math.hypot(Math.max(0, Math.abs(dx * run[0] + dy * run[1]) - long), Math.max(0, Math.abs(dx * run[1] - dy * run[0]) - wide));
-}
-
-const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: middleOf([from, to]), run: distance(from, to) > 1e-6 ? direction(from, to) : [1, 0], long: distance(from, to) / 2, wide });
 
 /** Half the width kept clear for walking, from the middle of a cell to each of its ways: the player's side, and some to spare. */
 const WALK = 0.2;
@@ -478,6 +448,16 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
 
 /** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */
 const DEEP = { onWall: 0.16, besideTable: 1.24, beyondTable: 0.15 };
+
+/** What the leaves in each room take up, standing open. */
+export function leavesOf(doors: Doors): (room: string) => readonly Footprint[] {
+  const byRoom = new Map<string, Footprint[]>();
+  for (const piece of doors.pieces) {
+    const leaf = doorFootprint(piece);
+    if (leaf) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), leaf]);
+  }
+  return (room) => byRoom.get(room) ?? [];
+}
 
 /**
  * The furnishings but for those that a door's leaf would touch. Carpets stay: a door hangs clear of the floor, to pass

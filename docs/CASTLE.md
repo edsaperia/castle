@@ -20,6 +20,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
+| `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
 | `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
@@ -88,7 +89,7 @@ With the site `river` or `gorge` the plan has a channel through its middle ([FLO
 
 ## Furnishings
 
-Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), and its shields, weapons and armour ([ARMS.md](ARMS.md)).
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), its shields, weapons and armour ([ARMS.md](ARMS.md)), and the furniture of its chambers, which are bedchambers, studies, bath rooms and more ([FURNITURE.md](FURNITURE.md)).
 
 - **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
 - **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.

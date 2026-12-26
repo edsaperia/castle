@@ -7,14 +7,14 @@ import {
   type Display, type ShieldForm, type Weapon,
 } from '../armsFitting';
 import type { Wall } from '../fitting';
-import { armsSheet, shieldBox, stuffBox, type ArmsStuff, type Swatch } from '../materials/arms';
-import type { PictureBox } from '../materials/flags';
-import { surfaceMaterial, type MaterialLibrary, type MaterialName } from '../materials/library';
+import { armsSheet, shieldBox, stuffBox, type ArmsStuff } from '../materials/arms';
+import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { metres } from '../scale';
 import { slab } from './arches';
 import type { Contact } from './contactShadow';
 import { box } from './parts';
 import { shared } from './shared';
+import { ball, faceted, rod, swatchOf, Work } from './sheetWork';
 
 export interface ArmsOptions {
   /** Whose arms are on it: 0 is the castle's own house, and 1 and 2 its guests'. */
@@ -23,84 +23,19 @@ export interface ArmsOptions {
   seed?: number;
 }
 
-/** Of the parts of a piece, those with this name are fine work, to be seen from close by. */
-export const FINE_WORK = 'Fine work';
+class ArmsWork extends Work<ArmsStuff> {
+  constructor() { super(stuffBox); }
+}
 
 /** The sheet that all of a castle's arms show. */
 export function armsMaterial(library: MaterialLibrary, seed: number): THREE.MeshStandardMaterial {
   return shared(library, `arms ${seed}`, () => {
-    const swatch = (name: MaterialName): Swatch => {
-      const { data, width, height } = library.get(name).map!.image as { data: Uint8Array; width: number; height: number };
-      return { pixels: data, width, height };
-    };
-    const material = surfaceMaterial(armsSheet(seed, { iron: swatch('Wrought iron'), timber: swatch('Rough timber'), gilding: swatch('Gilding') }));
+    const material = surfaceMaterial(armsSheet(seed, { iron: swatchOf(library, 'Wrought iron'), timber: swatchOf(library, 'Rough timber'), gilding: swatchOf(library, 'Gilding') }));
     material.name = `Arms ${seed}`;
     return material;
   });
 }
 
-/** Lays a part of the sheet over a shape, seen from the front: its picture runs up the longest way of the shape. */
-function cover(source: THREE.BufferGeometry, [left, bottom, width, height]: PictureBox): THREE.BufferGeometry {
-  const geometry = source.index ? source.toNonIndexed() : source;
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox!;
-  const size = max.clone().sub(min);
-  const [across, up] = size.x > size.y ? ['y', 'x'] as const : ['x', 'y'] as const;
-  const position = geometry.getAttribute('position');
-  const uv = new Float32Array(position.count * 2);
-  const p = new THREE.Vector3();
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i);
-    uv[i * 2] = left + ((p[across] - min[across]) / Math.max(size[across], 1e-6)) * width;
-    uv[i * 2 + 1] = bottom + ((p[up] - min[up]) / Math.max(size[up], 1e-6)) * height;
-  }
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return geometry;
-}
-
-/** The pieces of one thing: what is always drawn, and its fine work. */
-class Work {
-  private readonly plain: THREE.BufferGeometry[] = [];
-  private readonly fine: THREE.BufferGeometry[] = [];
-
-  add(stuff: ArmsStuff | PictureBox, geometry: THREE.BufferGeometry, isFine = false): this {
-    const covered = cover(geometry, typeof stuff === 'string' ? stuffBox(stuff) : stuff);
-    for (const name of Object.keys(covered.attributes)) if (!['position', 'normal', 'uv'].includes(name)) covered.deleteAttribute(name);
-    (isFine ? this.fine : this.plain).push(covered);
-    return this;
-  }
-
-  /** Puts all of another's pieces somewhere in this. */
-  take(other: Work, move: THREE.Matrix4): this {
-    for (const [own, its] of [[this.plain, other.plain], [this.fine, other.fine]]) own.push(...its.map((geometry) => geometry.applyMatrix4(move)));
-    return this;
-  }
-
-  build(name: string, material: THREE.Material): THREE.Group {
-    const group = new THREE.Group();
-    group.name = name;
-    for (const [part, geometries] of [[name, this.plain], [FINE_WORK, this.fine]] as const) {
-      if (!geometries.length) continue;
-      const mesh = new THREE.Mesh(mergeGeometries([...geometries]), material);
-      mesh.name = part;
-      mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
-      for (const geometry of geometries) geometry.dispose();
-    }
-    return group;
-  }
-}
-
-/** A shape with flat faces, each catching its own light. */
-function faceted(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
-  loose.computeVertexNormals();
-  return loose;
-}
-/** An upright shaft or bar of a few sides. */
-const rod = (radius: number, from: number, to: number, { top = radius, sides = 6, flat = 1, x = 0, z = 0 } = {}) =>
-  new THREE.CylinderGeometry(top, radius, to - from, sides, 1, true).scale(1, 1, flat).translate(x, (from + to) / 2, z);
-const ball = (radius: number, x: number, y: number, z: number, sides = 8) => new THREE.SphereGeometry(radius, sides, Math.max(4, Math.round(sides * 0.6))).translate(x, y, z);
 /** A thin plate cut to an outline, seen from the front, its middle at z = 0. */
 const plate = (points: readonly (readonly [number, number])[], thick: number) => slab(points.map(([x, y]) => new THREE.Vector2(x, y)), thick).translate(0, 0, -thick / 2);
 
@@ -112,8 +47,8 @@ function blade(half: number, thick: number, from: number, to: number, tip: numbe
 }
 
 /** A weapon standing upright, the middle of its length at 0 and its edge to +x. */
-function weaponWork(weapon: Weapon): Work {
-  const work = new Work();
+function weaponWork(weapon: Weapon): ArmsWork {
+  const work = new ArmsWork();
   const [top, foot] = [WEAPON_LENGTHS[weapon] / 2, -WEAPON_LENGTHS[weapon] / 2];
   const shaft = (to: number, radius = SHAFT) => work.add('timber', rod(radius, foot, to));
   if (weapon === 'Sword') {
@@ -182,8 +117,8 @@ const SHIELD_THICK = metres(0.02);
 const BULGE = metres(0.075);
 
 /** A shield, its middle at 0, 0 and the back of its edge at z = 0. */
-function shieldWork(form: ShieldForm, house: number): Work {
-  const work = new Work();
+function shieldWork(form: ShieldForm, house: number): ArmsWork {
+  const work = new ArmsWork();
   const { width, height } = SHIELDS[form];
   const half = width / 2;
   const isRound = form === 'Round shield';
@@ -267,7 +202,7 @@ const offWall = (weapon: Weapon) => (weapon === 'Mace' ? MACE_HEAD.out + metres(
 export function wallArms(library: MaterialLibrary, wall: Wall, display: Display, { house = 0, seed = library.seed }: ArmsOptions = {}): THREE.Group | undefined {
   if (!fitDisplay(wall, display)) return undefined;
   const { left, right, foot } = displayBounds(display);
-  const work = new Work();
+  const work = new ArmsWork();
   const placed = weaponsOf(display);
   const [x, y] = [-(left + right) / 2, -foot];
   for (const { weapon, lean, isTurned, layer } of placed) {
@@ -296,7 +231,7 @@ export function weaponRack(library: MaterialLibrary, wall: Wall, { seed = librar
   if (!fit) return undefined;
   const { width, weapons } = fit;
   const { ends, unit, depth, foot } = WEAPON_RACK;
-  const work = new Work();
+  const work = new ArmsWork();
   const post = ends / 2;
   const middle = depth / 2;
   for (const side of [-1, 1]) {
@@ -338,7 +273,7 @@ function plates(rings: readonly (readonly [number, number, number])[], x = 0, z 
 
 /** A suit of plate armour on a low stand, its hands on the pommel of its sword, with its house's arms on its tabard. */
 export function suitOfArmour(library: MaterialLibrary, { house = 0, seed = library.seed }: ArmsOptions = {}): THREE.Group {
-  const work = new Work();
+  const work = new ArmsWork();
   const m = metres;
   const { width, depth } = ARMOUR;
   work.add('timber', box(width, m(0.05), depth, 0, m(0.025), depth / 2));
