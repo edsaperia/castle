@@ -65,9 +65,10 @@ describe('the entrances of a finished castle', () => {
             ray.direction.set(flat * Math.cos(turn), height, flat * Math.sin(turn));
             const hit = tree.raycastFirst(ray, THREE.DoubleSide);
             if (!hit) continue;
-            // Only the entrance's own stone, within its reach.
+            // Only the entrance's own stone: within its reach, and before the castle's wall.
             const [dx, dy] = [hit.point.x - entrancesOf(castle.plan)[0].at[0], -hit.point.z - entrancesOf(castle.plan)[0].at[1]];
-            if (Math.hypot(dx, dy) > (isPorch ? 7 : 4.6)) continue;
+            const { out } = entrancesOf(castle.plan)[0];
+            if (Math.hypot(dx, dy) > (isPorch ? 7 : 4.6) || dx * out[0] + dy * out[1] < 0.16) continue;
             hits++;
             if (hit.face!.normal.dot(ray.direction) < 1e-3) continue;
             // The rim of a thin piece seen edge on has the front of another right behind it, within 0.4 m. A hole has not.

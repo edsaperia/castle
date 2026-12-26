@@ -197,11 +197,12 @@ const OVERHANG = 0.27;
 
 /** Dark slits for archers, in a pale frame, where a wall faces. */
 function arrowSlit(mason: Mason, z: number) {
-  mason.front('Carved stone', [-0.1, 0.1], 0.007, [z - 0.46, z + 0.46]);
-  mason.front('Carved stone', [-0.19, -0.1], 0.007, [z - 0.07, z + 0.13]);
-  mason.front('Carved stone', [0.1, 0.19], 0.007, [z - 0.07, z + 0.13]);
-  mason.front(DARK, [-0.035, 0.035], 0.012, [z - 0.4, z + 0.4]);
-  mason.front(DARK, [-0.14, 0.14], 0.0125, [z, z + 0.065]);
+  const frame = (u: Span, up: Span) => mason.block('Carved stone', u, [-0.05, 0.012], up, { under: true, back: false });
+  frame([-0.1, 0.1], [z - 0.46, z + 0.46]);
+  frame([-0.19, -0.1], [z - 0.07, z + 0.13]);
+  frame([0.1, 0.19], [z - 0.07, z + 0.13]);
+  mason.front(DARK, [-0.035, 0.035], 0.017, [z - 0.4, z + 0.4]);
+  mason.front(DARK, [-0.14, 0.14], 0.0175, [z, z + 0.065]);
 }
 
 function drum(mason: Mason, { drums: { aside, out, radius, foot, top, hasRoofs }, body }: Gatehouse, side: 1 | -1) {
@@ -225,10 +226,12 @@ function drum(mason: Mason, { drums: { aside, out, radius, foot, top, hasRoofs }
   for (let i = 0; i < merlons; i++) {
     const [from, to] = [((i + 0.2) * 2 * Math.PI) / merlons, ((i + 0.8) * 2 * Math.PI) / merlons];
     const [low, high] = [top + PARAPET.sill, top + PARAPET.top];
-    mason.turned('Ashlar wall', u, v, [[wide, low], [wide, high], [inside, high], [inside, low]], 3, [from, to], radius);
+    // A hair in from the wall below, whose flat strips are not the same as theirs.
+    const [outer, inner] = [wide - 0.012, inside + 0.012];
+    mason.turned('Ashlar wall', u, v, [[outer, low], [outer, high], [inner, high], [inner, low]], 3, [from, to], radius);
     for (const [angle, isStart] of [[from, true], [to, false]] as const) {
       const at = (r: number, z: number) => [u + r * Math.cos(angle), v + r * Math.sin(angle), z] as const;
-      const corners = [at(inside, low), at(wide, low), at(wide, high), at(inside, high)];
+      const corners = [at(inner, low), at(outer, low), at(outer, high), at(inner, high)];
       mason.face('Ashlar wall', isStart ? corners : corners.reverse());
     }
   }
