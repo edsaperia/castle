@@ -50,18 +50,21 @@ export const star: Figure = (x, y) => {
   return Math.hypot(x, y) < 0.4 + 0.5 * angle ** 1.5;
 };
 
+/** What heraldic cloth is dyed and painted with: a field in one or two colours, and its figures in a metal. */
+export const HERALDIC_COLOURS: readonly Colour[] = [[138, 28, 34], [30, 52, 108], [30, 84, 56], [40, 36, 40], [92, 36, 88]];
+export const HERALDIC_METALS: readonly Colour[] = [[214, 170, 74], [222, 212, 188]];
+export const FIGURES: readonly Figure[] = [fleurDeLis, cross, tower, star, quatrefoil];
+
 /** Painted cloth, twice as tall as it is wide: a divided field with one figure on it. It does not repeat. */
 export function bannerCloth(seed: number): Surface {
   const [width, height] = [256, 512];
   const surface = createSurface(width, height, metres(1), { tiles: false, roughness: 1 });
   const rng = createRng(deriveSeed(seed, 'design'));
-  const colours: readonly Colour[] = [[138, 28, 34], [30, 52, 108], [30, 84, 56], [40, 36, 40], [92, 36, 88]];
-  const metals: readonly Colour[] = [[214, 170, 74], [222, 212, 188]];
-  const field = pick(colours, rng());
-  const second = pick(colours.filter((colour) => colour !== field), rng());
-  const metal = pick(metals, rng());
+  const field = pick(HERALDIC_COLOURS, rng());
+  const second = pick(HERALDIC_COLOURS.filter((colour) => colour !== field), rng());
+  const metal = pick(HERALDIC_METALS, rng());
   const division = pick(['plain', 'halves', 'quarters', 'chevron', 'slope'] as const, rng());
-  const figure = pick([fleurDeLis, cross, tower, star, quatrefoil], rng());
+  const figure = pick(FIGURES, rng());
   const threads = noiseField(width, height, deriveSeed(seed, 'threads'), { cells: [100, 200], octaves: 1 });
   const fade = noiseField(width, height, deriveSeed(seed, 'fade'), { cells: [2, 4], octaves: 5 });
   for (let row = 0; row < height; row++) {
