@@ -51,6 +51,8 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
   let place: THREE.Group | undefined;
   let lights: WindowLights | undefined;
   let flicker: (seconds: number) => void = () => {};
+  /** Moves a cloth in its wind. */
+  let blow: ((seconds: number) => void) | undefined;
   let shown: Kind | undefined;
   let reach = 1;
   let milliseconds = 0;
@@ -73,10 +75,10 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
     const [halfUp, shape] = [Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), camera.aspect];
     const next = flat
       ? (Math.hypot(width, other) * 0.56 + 0.3) / halfUp / Math.min(shape, 1.3)
-      : Math.max((other * 0.62) / halfUp, (width * 0.56) / halfUp / shape);
+      : Math.max((other * (kind.place === 'open ground' ? 0.72 : 0.62)) / halfUp, (width * 0.56) / halfUp / shape);
     if (shown !== kind) {
       const way = {
-        window: [0.42, 0.06, -1], wall: [0.3, 0.05, -1], floor: [0.75, 0.75, -0.9], 'floor by the wall': [0.5, 0.45, -1],
+        window: [0.42, 0.06, -1], 'open ground': [0.35, 0.05, -1], wall: [0.3, 0.05, -1], floor: [0.75, 0.75, -0.9], 'floor by the wall': [0.5, 0.45, -1],
       }[kind.place] as THREE.Vector3Tuple;
       controls.target.copy(middle);
       camera.position.copy(middle).addScaledVector(new THREE.Vector3(...way).normalize(), next);
@@ -116,6 +118,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
     controls.update();
     camera.updateMatrixWorld();
     flicker(seconds);
+    blow?.(seconds);
     lights?.draw(seconds, camera);
     renderer.render(scene, camera);
   });
@@ -129,7 +132,9 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
       const piece = kind.make(library, width, other, design);
       const isWindow = kind.place === 'window';
       const isBurning = kind.isFire && design === 'Lit';
-      if (kind.place.startsWith('floor')) {
+      if (kind.place === 'open ground') {
+        shell.add('Flagstone floor', box(Math.max(width, 2) + 2, WALL, 4, 0, -WALL / 2, 0));
+      } else if (kind.place.startsWith('floor')) {
         // The floor is just the space asked for.
         shell.add('Flagstone floor', box(width, WALL, other, 0, -WALL / 2, -other / 2));
         if (kind.place === 'floor by the wall') shell.add('Ashlar wall', box(width, 2, WALL, 0, 1, WALL / 2));
@@ -156,6 +161,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
       }
       scene.add(place);
       flicker = createFlicker(place);
+      blow = piece?.userData.blow as typeof blow;
       if (isWindow && piece) {
         const half = Math.max(width, 6) / 2 + 2;
         const sides = roomSides([{ x: -half, y: 0 }, { x: half, y: 0 }, { x: half, y: 14 }, { x: -half, y: 14 }], 0, 12);

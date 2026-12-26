@@ -1,5 +1,5 @@
 // What the player sees of the castle. Only the rooms in sight are drawn, and the outside and the land only when some of
-// the outside is in sight; nothing in the castle moves, so its shadows are drawn once. It has to run on a phone.
+// the outside is in sight; only its cloths and flames move, so its shadows are drawn once. It has to run on a phone.
 import * as THREE from 'three';
 import type { View } from '../player/walk';
 import { distantHillsGeometry, distantSeaGeometry } from '../render/distantHillsView';
@@ -10,6 +10,8 @@ import type { Sky } from '../sky/sky';
 import type { Terrain } from '../terrain/terrain';
 import { glassMaterials, lightInRoom } from './castleLight';
 import { castleGeometry, createCastleMaterials } from './castleMaterials';
+import { placeCloths } from './cloths';
+import { createClothsView, type ClothsView } from './clothsView';
 import type { Castle } from './createCastle';
 import { standingCrown } from './crown';
 import { turnSky } from './ground';
@@ -131,6 +133,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   let lampShapes: LampShapes | undefined;
   let lamps: LampsView | undefined;
   let shafts: Shafts | undefined;
+  let cloths: ClothsView | undefined;
   /** What to free when the next castle comes: the glass and its pictures. */
   let glassToFree: { dispose(): void }[] = [];
   /** The colours of the glass that sunlight has come through, as seen from the sun. */
@@ -224,6 +227,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       });
       lamps?.dispose();
       shafts?.dispose();
+      cloths?.dispose();
       for (const one of glassToFree) one.dispose();
       const seen = turnSky(sky, ground.turn);
       dome.show(seen);
@@ -258,6 +262,9 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       lamps = createLampsView(dressed.lamps, dressed.roomNumbers, lampShapes, materials.library, materials.light, rooms);
       shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
 
+      cloths = createClothsView(dressed, placeCloths(dressed), seen.wind, materials.light);
+      for (const [id, banners] of cloths.inRooms) rooms.get(id)!.add(banners);
+
       const { terrain } = ground;
       const patches = landPatches(terrain).map((geometry) => {
         const mesh = new THREE.Mesh(geometry, groundMaterial);
@@ -270,7 +277,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       ]);
       land.applyMatrix4(ground.toPlan);
       const stone = dressed.outside.flatMap(meshesOf);
-      outside = groupOf([...stone, ...doors.map(({ sheet }) => sheet), land]);
+      outside = groupOf([...stone, ...doors.map(({ sheet }) => sheet), cloths.outside, land]);
       shown = groupOf([...rooms.values(), outside, lamps.object]);
       scene.add(shown);
       light.direct.updateMatrixWorld();
@@ -295,7 +302,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!sightlines) return;
       time += Math.min(seconds, PAUSE);
-      // Standing still, only the flames and the dust move, which needs fewer pictures. It spares a phone's battery.
+      // Standing still, only the flames, the cloths and the dust move, which needs fewer pictures. It spares a phone's battery.
       if (same && !changed && time - drawnAt < STILL_PICTURE) return;
       const isStill = same && !changed;
       drawnAt = time;
@@ -324,6 +331,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       camera.updateMatrixWorld();
       materials.light.flicker(time);
       lamps!.burn(time);
+      cloths!.blow(time);
       shafts!.draw(time, camera);
       renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;
