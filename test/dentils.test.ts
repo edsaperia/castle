@@ -88,7 +88,12 @@ describe('the picture of far dentils', () => {
 
 describe('the dentils of a castle', () => {
   let castles: Castle[];
-  beforeAll(() => { castles = SEEDS.map((seed) => createCastle(DEMO_RECIPE, seed)); }, 60_000);
+  let withPorch: Castle;
+  beforeAll(() => {
+    castles = SEEDS.map((seed) => createCastle(DEMO_RECIPE, seed));
+    const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => hasDentils('gateHall', chanceOf(k)))!;
+    withPorch = createCastle({ ...DEMO_RECIPE, entrance: 'porch' }, seed);
+  }, 60_000);
 
   /** The castle's wall behind a course outside: its cell, and the storey the course is in. */
   const wallOf = ({ dressed: { storeys } }: Castle, course: DentilCourse) => {
@@ -199,8 +204,7 @@ describe('the dentils of a castle', () => {
   it('leave a little bare wall before the highest banner', () => expect(LEDGE.deep + DENTIL.high + DENTIL.band).toBeLessThan(UNDER_LEDGE - 0.01));
 
   it('are at the eaves of a porch too', () => {
-    const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => hasDentils('gateHall', chanceOf(k)))!;
-    const { plan, dressed: { dentils: { courses } } } = createCastle({ ...DEMO_RECIPE, entrance: 'porch' }, seed);
+    const { plan, dressed: { dentils: { courses } } } = withPorch;
     const entrance = entrancesOf(plan)[0];
     expect(entrance.kind).toBe('porch');
     const own = courses.filter((course) => { const [u, v] = inFrame(entrance, ...middleOf(course)); return Math.abs(u) < 0.01 && Math.abs(v - entrance.porch!.depth) < 0.01; });
