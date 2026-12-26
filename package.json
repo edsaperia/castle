@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "vitest run -t '^(?!.*\\[timed\\])' && vitest run --no-file-parallelism -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {

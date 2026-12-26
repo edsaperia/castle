@@ -275,7 +275,7 @@ describe('making a castle', () => {
     expect(other.rooms).not.toEqual(once.plan.rooms);
   });
 
-  it('takes under 5 seconds, land and all', () => {
+  it('takes under 5 seconds, land and all [timed]', () => {
     const start = performance.now();
     createCastle(DEMO_RECIPE, 11);
     expect(performance.now() - start).toBeLessThan(5000);
