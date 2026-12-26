@@ -119,6 +119,8 @@ export interface CastleFeature<Name extends string = string> {
     make?(land: LaidLand): MadeOnLandAs<Name>;
     /** Stone in the open, which is also walked on. */
     stone?(maker: MeshMaker, made: MadeOnLandAs<Name>): void;
+    /** What is only seen there: the player meets the `solids` in its place. */
+    shapes?(maker: MeshMaker, made: MadeOnLandAs<Name>): void;
     solids?(made: MadeOnLandAs<Name>): THREE.BufferGeometry[];
   };
 

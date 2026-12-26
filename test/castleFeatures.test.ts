@@ -37,6 +37,7 @@ const testStones = feature({
   land: {
     make: ({ plan }) => ({ rooms: plan.rooms.length }),
     stone: (maker, { rooms }) => maker.level('Carved stone', [0, 0], [[-1, -1], [1, -1], [1, 1], [-1, 1]], UNDER - rooms),
+    shapes: (maker) => maker.level('Carved stone', [0, 0], [[-1, -1], [1, -1], [1, 1], [-1, 1]], UNDER + 2),
     solids: () => [new THREE.BoxGeometry(1, 1, 1).translate(0, UNDER + 5, 0)],
   },
 });
@@ -102,10 +103,13 @@ describe('the castle\'s features', () => {
     expect(rooms).toBeGreaterThan(10);
     expect(packLand(outdoors).onLand['test stones']).toEqual({ rooms });
     expect(heightsOf(outdoors.stone)).toContain(UNDER - rooms);
+    expect(heightsOf(outdoors.stone)).toContain(UNDER + 2);
     const level = openMeshLevel(outdoors.level);
     // A block's top, and the paving.
     expect(level.surfaceBelow(0.1, 0.2, UNDER + 7, UNDER + 1)).toBeCloseTo(UNDER + 5.5, 5);
     expect(level.surfaceBelow(0.1, 0.2, UNDER - rooms + 1, UNDER - rooms - 1)).toBeCloseTo(UNDER - rooms, 5);
+    // What is only seen is not met.
+    expect(level.surfaceBelow(0.1, 0.2, UNDER + 3, UNDER + 1)).toBeUndefined();
     // So low down, the open sky is 0.87 of all there could be: 222 of 255.
     expect(outdoors.stone.every(({ light }) => light.every((value, i) => i % 4 !== 3 || value === 222))).toBe(true);
   });

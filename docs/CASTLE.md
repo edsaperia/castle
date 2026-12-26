@@ -1,6 +1,6 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start at the foot of the road up to the front gate, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start on the road to the front gate, at the edge of the forest, and the crown is in the top room.
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 
@@ -24,7 +24,8 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
 | `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
-| `approach.ts` | The road up to the front gate, over the land as it lies |
+| `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
+| `grounds.ts`, `plotPieces.ts` | The lawns and garden plots on the flat land round the castle, and what stands in them ([GROUNDS.md](GROUNDS.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -68,7 +69,7 @@ A feature is one thing that a castle has, such as its doors, its lamps or its ga
    | `props` | the stone's thread | many copies of a few models. They are lit, solid and drawn with no more work |
    | `lights` | the stone's thread and the page | its lamps |
    | `solids` | the stone's thread | what else the player meets of it, besides its stone and its props |
-   | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, and what is solid there |
+   | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, what is only seen there, and what is solid |
    | `paint` | another thread | one picture for the castle's seed |
    | `view` | the page | what to draw, what to do when the player sees something else, and what moves |
 
@@ -93,7 +94,7 @@ These parts are not features, and stay in files of their own:
 
 - **Walls, floors, roofs, windows and the plants on ledges** (`dressCastle.ts`): each is cut to fit the others, cell by cell.
 - **The shape of the land** (`ground.ts`): the moat, the road's bed and the level ground change the same heights, and each depends on the others. A feature can ask for level ground with `land.level`.
-- **The land, its grass, the glass and the light through it** (`castleView.ts`): they are drawn for the whole castle at once.
+- **The land, its lawns and grass, the glass and the light through it** (`castleView.ts`): they are drawn for the whole castle at once.
 - **Closed gates between two spaces** (`grilles.ts`) and **ways that lead nowhere**: they decide what the walls are, so they are chosen first.
 
 ## Rules it follows

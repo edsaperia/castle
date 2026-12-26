@@ -541,7 +541,8 @@ class Dresser {
         return;
       }
       if (coversEnds) {
-        const isTop = !(this.wallsGoOn(floor + 1, at));
+        // Under a room its cap would come up through the floor.
+        const isTop = !(this.wallsGoOn(floor + 1, at)) && !isBuilt(this.storeys.at(floor + 1, cell.id));
         // Over open air it is closed underneath.
         const isHanging = floor > 1 && !hasPier([...(this.wallsBelow.get(pointKey(at)) ?? [])]);
         pier(maker, 'Carved stone', corner, base, [...(isHanging ? [[0, 0] as [number, number]] : []), ...plainPier(PIER, floor === 1 ? -this.wallFootAt(at) : 0, FLOOR, isTop)]);

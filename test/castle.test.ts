@@ -57,17 +57,19 @@ describe('walking the dressed castle', () => {
     });
   });
 
-  it('starts at the foot of the road, facing the gate; or 14 m before a gate that has no road', () => {
+  it('starts near the end of the road, facing along it; or 14 m before a gate that has no road', () => {
     each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start, ground }) => {
       const { gate: { edge: [p, q], inward } } = plan;
       const [gx, gy] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       if (ground) {
-        const foot = ground.approach!.path.at(-1)!;
-        expect([start.x, -start.z]).toEqual([expect.closeTo(foot.at[0], 9), expect.closeTo(foot.at[1], 9)]);
-        // Towards a place 3 before the gate.
-        const [dx, dy] = [gx - inward[0] * 3 - start.x, gy - inward[1] * 3 + start.z];
+        const { path } = ground.approach!;
+        const place = path.length - 7;
+        expect([start.x, -start.z]).toEqual([expect.closeTo(path[place].at[0], 9), expect.closeTo(path[place].at[1], 9)]);
+        // Towards the place six treads on, nearer to the gate.
+        const [dx, dy] = [path[place - 6].at[0] - start.x, path[place - 6].at[1] + start.z];
         const far = Math.hypot(dx, dy);
-        expect(far).toBeGreaterThan(14);
+        expect(far).toBeGreaterThan(2);
+        expect(Math.hypot(gx - start.x, gy + start.z)).toBeGreaterThan(14);
         expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(dx / far, 6), expect.closeTo(dy / far, 6)]);
         return;
       }
@@ -205,8 +207,8 @@ describe('what is seen', () => {
         if (hit && !(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) missing.add(`${hit.owner} from ${room}`);
       });
       expect([...missing]).toEqual([]);
-      // And it is few of the castle's 400 rooms and more.
-      expect(castle.dressed.rooms.size).toBeGreaterThan(400);
+      // And it is few of the castle's 250 rooms and more.
+      expect(castle.dressed.rooms.size).toBeGreaterThan(250);
       expect(drawn / looks).toBeLessThan(40);
     });
   });

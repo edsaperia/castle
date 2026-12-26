@@ -21,6 +21,8 @@ import { glassSheetTexture, tileTexture } from './glassSheet';
 import { SHEET } from './glassTiles';
 import { createBladeMaterial, createTuftsView, GRASS, GRASS_ON_PHONE, layTurf, type TuftsView } from './grassView';
 import { holeLine } from './halfWall';
+import { entrancesOf, inFrame } from './entrances';
+import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
 import type { MaterialName } from '../materials/library';
 import type { Surface } from '../materials/surface';
@@ -213,7 +215,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     effort,
 
     async show(castle, painted, sky, isWanted = () => true) {
-      const { dressed, land: made, turn, toPlan, stoneOnLand } = castle;
+      const { plan, dressed, land: made, turn, toPlan, stoneOnLand, grounds } = castle;
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -261,8 +263,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         await pause();
       }
 
+      const [front] = entrancesOf(plan);
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook);
+      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
       const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), ...features.flatMap(({ outside: own }) => own ?? []), land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, ...features.flatMap(({ object: own }) => own ?? [])]);
       object.updateMatrixWorld(true);
@@ -298,6 +301,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       dome.show(seen);
       light.show(seen);
       turf.setSeason(seen.season);
+      turf.setGrounds(grounds && { map: grounds.map, toMap: toGroundsMap(front, toPlan) });
       blades.setSeason(seen.season);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       grassWind.set(seen.wind, dressed.cloths.windWay);

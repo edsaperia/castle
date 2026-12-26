@@ -1,15 +1,12 @@
 // The castle's lamps: chandeliers, candelabra, torches and fires.
 import * as THREE from 'three';
 import { feature } from '../feature';
-import { CANDELABRUM_RADIUS, placeLamps, type Lamp } from '../lamps';
+import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, placeLamps, type Lamp } from '../lamps';
 import { createLampShapes, createLampsView } from '../lampsView';
 
 declare module '../feature' {
   interface Made { lamps: readonly Lamp[] }
 }
-
-/** A fireplace as the player meets it, with its hearth stone. */
-const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 /** What the player meets of a lamp: a post for a candelabrum, and a block for a fireplace. Others are over the player's head. */
 function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[] {

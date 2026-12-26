@@ -648,8 +648,8 @@ export function buildApproach(maker: MeshMaker, approach: Approach) {
     maker.face('Carved stone', [at(i, half, b - deep), at(i - 1, half, a - deep), at(i - 1, half, a), at(i, half, b)].reverse() as Place[]);
     maker.face('Carved stone', [at(i - 1, -half, a - deep), at(i, -half, b - deep), at(i, -half, b), at(i - 1, -half, a)].reverse() as Place[]);
   }
-  // A post on either side of its foot.
-  const last = path.length - 1;
+  // A post on either side, where its first bend ends.
+  const last = approach.posts;
   const [ax, ay] = across[last];
   const foot = new Mason(maker, { at: [path[last].at[0], path[last].at[1]], along: [ax, ay], out: [-ay, ax] });
   for (const side of [-1, 1]) post(foot, side * (half + 0.3), 0, 0.2, [path[last].height - 0.8, path[last].height + 0.8]);

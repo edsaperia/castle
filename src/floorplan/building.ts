@@ -196,6 +196,8 @@ export class Building {
     const { owner, height, spanTo, octagons, squares, rooms, openings, stairs, stairwells } = this;
     const [owners, heights, octagon, square] = [owner.map((cells) => cells.slice()), height.slice(), new Set(octagons), new Set(squares)];
     const [spans, isInside, isUnhung] = [spanTo.slice(), this.inside.slice(), new Set(this.unhung)];
+    // Filling the castle can give a room more cells.
+    const roomCells = rooms.map(({ cells }) => cells);
     const [roomCount, openingCount, stairCount, stairwellCount] = [rooms.length, openings.length, stairs.length, stairwells.length];
     return () => {
       owners.forEach((cells, floor) => owner[floor].set(cells));
@@ -203,6 +205,7 @@ export class Building {
       this.octagons = new Set(octagon);
       this.squares = new Set(square);
       rooms.length = roomCount;
+      roomCells.forEach((cells, i) => { rooms[i].cells = cells; });
       openings.length = openingCount;
       stairs.length = stairCount;
       stairwells.length = stairwellCount;
@@ -293,6 +296,33 @@ export class Building {
     this.images.forEach((image, motion) => {
       Object.assign(this.rooms[this.owner[floor][image[cells[0]]]], motion === 0 ? name : this.renamed(name, motion));
     });
+  }
+
+  /**
+   * Gives one room's cells to another beside it on the same floor, and the same to their images. Only before the first
+   * has any way in: it opens nothing. Whether it could be done, which it can't where a room would lie partly over its own
+   * image; but with `across`, a room on a mirror line joins those on both sides of it into one.
+   */
+  joinRoom(index: number, into: number, across = false): boolean {
+    const [small, large] = [this.rooms[index], this.rooms[into]];
+    const both = [...large.cells, ...small.cells];
+    if (this.keptBy(both) === null) {
+      const group = new Set(both);
+      const over = this.images.filter((image) => both.some((cell) => group.has(image[cell])));
+      if (!across || this.keptBy([...new Set(over.flatMap((image) => both.map((cell) => image[cell])))]) === null) return false;
+    }
+    const owners = this.owner[small.floor];
+    const pairs = this.images.map((image) => [image[small.cells[0]], image[large.cells[0]]]);
+    for (const pair of pairs) {
+      // Whatever has been joined already is joined on to.
+      const [from, to] = pair.map((cell) => owners[cell]);
+      const { cells } = this.rooms[from];
+      if (from === to) continue;
+      for (const cell of cells) owners[cell] = to;
+      this.rooms[to].cells = [...this.rooms[to].cells, ...cells];
+      this.rooms[from].cells = [];
+    }
+    return true;
   }
 
   addStair(stair: DraftStair): void {
