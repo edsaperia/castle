@@ -1,9 +1,12 @@
-// Which rooms can be seen from where the player stands. It looks out through the ways between cells, as seen in plan,
-// however the player's head is turned, so that turning never waits for a room to appear.
+// Which rooms can be seen from where the player stands. It looks out through the ways between cells, whichever way the
+// player's head is turned, so that turning never waits for a room to appear. What of the outside is seen is for `outlook.ts`.
 import { frameOf } from './halfWall';
 import { FLOOR, wayThrough } from './measures';
+import { EYE_HEIGHT } from '../player/measures';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
+import { ExtentMaker, type Extent } from './extents';
+import { distanceTo, Outlook, type WayOut } from './outlook';
 
 export interface Sight {
   /** The rooms with ceilings that may be seen into, by id. */
@@ -52,7 +55,8 @@ export interface OuterDoor {
   top: number;
 }
 
-interface Way { from: Point; to: Point; room: string | null; cell: string }
+/** `foot` and `top` are the heights it is open between. */
+interface Way { from: Point; to: Point; foot: number; top: number; room: string | null; cell: string }
 
 /** From this far off, a door in the open is shown dark, not looked into. */
 const LOOK_IN = 18;
@@ -60,6 +64,16 @@ const LOOK_IN = 18;
 const ON_THE_WAY = 0.35;
 /** Enough for any castle; it only guards against a plan that goes round for ever. */
 const MOST_STEPS = 6000;
+
+/** Ways are taken to be this much larger, and nearer, than they are: for the step the player may take before looking again. */
+const SLACK = 0.12;
+
+/** The slopes between which one sees through the height of a way, somewhere on the part of it between two places. */
+function slopesOf(a: Point, b: Point, foot: number, top: number): [number, number] {
+  const near = Math.max(1e-3, distanceTo(a, b) - SLACK);
+  const far = Math.max(Math.hypot(...a), Math.hypot(...b)) + SLACK;
+  return [foot / (foot < 0 ? near : far), top / (top > 0 ? near : far)];
+}
 
 const cross = (a: Point, b: Point) => a[0] * b[1] - a[1] * b[0];
 
@@ -82,10 +96,15 @@ function clip(a: Point, b: Point, right: Point | null, left: Point | null): [Poi
 
 export class Sightlines {
   readonly doors: readonly OuterDoor[];
+  /** Where each of `doors` is. */
+  readonly doorsAt: readonly Extent[];
   /** The ways out of each cell of each room, on all of the room's floors. */
   private readonly ways = new Map<string, Way[]>();
+  /** What of the outside is in sight from where it was last looked from. */
+  readonly outlook: Outlook;
 
   constructor(private readonly storeys: Storeys) {
+    this.outlook = new Outlook(storeys);
     const doors: OuterDoor[] = [];
     for (const room of storeys.plan.rooms) {
       if (room.openToSky) continue;
@@ -96,13 +115,13 @@ export class Sightlines {
             const stand = storeys.standing(floor, id, side);
             const there = storeys.at(floor, side.beyond);
             if (stand.kind === 'clear') {
-              if (floor === room.floor) ways.push({ from: side.from, to: side.to, room: room.id, cell: side.beyond! });
+              if (floor === room.floor) ways.push({ from: side.from, to: side.to, foot: (floor - 1) * FLOOR, top: storeys.topFloorOf(room, id) * FLOOR, room: room.id, cell: side.beyond! });
             } else if (stand.kind === 'wall' && stand.opening) {
               const isOut = !isBuilt(there);
-              ways.push({ from: side.from, to: side.to, room: isIndoors(there) ? there.id : null, cell: side.beyond! });
+              const { width, springing, top } = wayThrough(stand.opening, side.length);
+              const foot = (floor - 1) * FLOOR;
+              ways.push({ from: side.from, to: side.to, foot, top: foot + top, room: isIndoors(there) ? there.id : null, cell: side.beyond! });
               if (isOut) {
-                const { width, springing, top } = wayThrough(stand.opening, side.length);
-                const foot = (floor - 1) * FLOOR;
                 doors.push({ room: room.id, floor, cell: id, from: side.from, to: side.to, width, foot, springing: foot + springing, top: foot + top });
               }
             }
@@ -112,23 +131,29 @@ export class Sightlines {
       }
     }
     this.doors = doors;
+    this.doorsAt = doors.map(({ from: [x, y], to: [u, v], foot, top }) => {
+      const maker = new ExtentMaker();
+      maker.add(Math.min(x, u), Math.max(x, u), Math.min(y, v), Math.max(y, v), foot, top);
+      return maker.finish();
+    });
   }
 
-  /** From an eye at a place in plan, with its feet at a height. */
-  from(x: number, y: number, feet: number): Sight {
+  /** From an eye at a place in plan, with its feet at a height, and itself at another. `outlook` then says what is seen outside. */
+  from(x: number, y: number, feet: number, eye = feet + EYE_HEIGHT): Sight {
     const { storeys } = this;
     const rooms = new Set<string>();
     let outside = false;
     let isAllRound = false;
     const waysOut: [Point, Point][] = [];
+    const views: WayOut[] = [];
     let steps = 0;
     const behind = new Set<string>();
     const floor = Math.floor(feet / FLOOR + 0.2) + 1;
     const cell = storeys.cellAt(x, y);
     const here = storeys.at(floor, cell);
 
-    /** Everything seen from the eye within a wedge, going on from a cell. */
-    const look = (room: string, id: string, right: Point | null, left: Point | null) => {
+    /** Everything seen from the eye within a wedge and between two slopes, going on from a cell. */
+    const look = (room: string, id: string, right: Point | null, left: Point | null, low: number, high: number) => {
       const key = `${room} ${id}`;
       rooms.add(room);
       // A cell that is not convex can seem to lead back to one already looked through.
@@ -138,32 +163,51 @@ export class Sightlines {
         const seen = clip([way.from[0] - x, way.from[1] - y], [way.to[0] - x, way.to[1] - y], right, left);
         if (!seen) continue;
         const [a, b] = seen;
+        const [foot, top] = slopesOf(a, b, way.foot - eye - SLACK, way.top - eye + SLACK);
+        const [from, to] = [Math.max(low, foot), Math.min(high, top)];
+        if (from >= to) continue;
         if (way.room === null) {
           outside = true;
           waysOut.push([a, b]);
-        } else look(way.room, way.cell, a, b);
+          views.push({ right: a, left: b, low: from, high: to });
+        } else look(way.room, way.cell, a, b, from, to);
       }
       behind.delete(key);
     };
     const lookFrom = (room: string, id: string) => {
-      look(room, id, null, null);
+      look(room, id, null, null, -Infinity, Infinity);
       for (const { from, to, room: next, cell: beyond } of this.ways.get(`${room} ${id}`)!) {
         const { length } = frameOf(from, to, 0);
         if (cross([(to[0] - from[0]) / length, (to[1] - from[1]) / length], [x - from[0], y - from[1]]) > ON_THE_WAY) continue;
         if (next === null) outside = isAllRound = true;
-        else look(next, beyond, null, null);
+        else look(next, beyond, null, null, -Infinity, Infinity);
       }
     };
 
     if (isIndoors(here)) lookFrom(here.id, cell!);
     else outside = isAllRound = true;
     if (outside) {
-      for (const { room, cell: id, from, to } of this.doors) {
-        const [a, b]: Point[] = [[to[0] - x, to[1] - y], [from[0] - x, from[1] - y]];
-        // Seen only from its outer side, or from on its threshold.
-        if (Math.hypot(...a) < 1.2) lookFrom(room, id);
-        else if (cross(a, b) > 1e-9 && Math.hypot(...a) < LOOK_IN) look(room, id, a, b);
-      }
+      const { outlook } = this;
+      outlook.standAt(x, y, eye);
+      if (isAllRound) outlook.lookRound();
+      // Out of the ways found so far and into the doors seen from there, and out again on the other side of those, and so on.
+      let doors = this.doors.map((_, i) => i);
+      do {
+        outlook.lookThrough(views.splice(0));
+        doors = doors.filter((i) => {
+          const { room, cell: id, from, to, foot, top } = this.doors[i];
+          const [a, b]: Point[] = [[to[0] - x, to[1] - y], [from[0] - x, from[1] - y]];
+          // Seen only from its outer side, or from on its threshold.
+          if (Math.hypot(...a) < 1.2) lookFrom(room, id);
+          else if (cross(a, b) <= 1e-9 || Math.hypot(...a) >= LOOK_IN) return false;
+          else if (!outlook.sees(this.doorsAt[i])) return true;
+          else {
+            const [low, high] = slopesOf(a, b, foot - eye - SLACK, top - eye + SLACK);
+            look(room, id, a, b, low, high);
+          }
+          return false;
+        });
+      } while (views.length > 0);
     }
     return { rooms, outside, waysOut: isAllRound ? null : waysOut };
   }
