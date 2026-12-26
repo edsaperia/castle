@@ -51,11 +51,10 @@ describe('a topology', () => {
       expect(new Set(ids).size).toBe(ids.length);
       const names = edgeNames(edgesOf(topology));
       expect(new Set(names).size).toBe(names.length);
-      for (const { from, to } of topology.connections) {
-        expect(from).not.toBe(to);
-        expect(ids).toContain(from);
-        expect(ids).toContain(to);
-      }
+      // One expect per castle, not three per connection: the same checks, fast enough for CI's machines.
+      const known = new Set(ids);
+      const wrong = topology.connections.filter(({ from, to }) => from === to || !known.has(from) || !known.has(to));
+      expect(wrong).toEqual([]);
     });
   });
 
@@ -104,9 +103,9 @@ describe('a topology', () => {
       expect(topology.paths).toHaveLength(recipe.pathsToTopRoom);
       for (const path of topology.paths) {
         expect([path[0], path.at(-1)]).toEqual([entrance, topRoom]);
-        for (const step of edgeNames(path.slice(1).map((id, i) => [path[i], id] as const))) {
-          expect(names).toContain(step);
-        }
+        // One expect per path, not one per step: the same check, fast enough for CI's machines.
+        const missing = edgeNames(path.slice(1).map((id, i) => [path[i], id] as const)).filter((step) => !names.has(step));
+        expect(missing).toEqual([]);
       }
       const between = topology.paths.flatMap((path) => path.slice(1, -1));
       expect(new Set(between).size).toBe(between.length);
