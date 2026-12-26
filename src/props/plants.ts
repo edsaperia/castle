@@ -177,7 +177,7 @@ const stick = ([ax, ay]: readonly [number, number], [bx, by]: readonly [number, 
   box(Math.hypot(bx - ax, by - ay) + thick * 0.3, thick, thick).rotateZ(Math.atan2(by - ay, bx - ax)).translate((ax + bx) / 2, (ay + by) / 2, z);
 
 /** Posts and hoops of timber over a path, with roses up them and over. One walks through it along z. */
-export const ARBOUR = { post: 0.05, deep: 0.5 };
+export const ARBOUR = { post: 0.05, deep: 0.5, /** How far its posts go into the ground, which may lean. */ footing: 0.15 };
 export function roseArbour(shapes: Shapes, { width: w, height: h }: GardenModel): GardenShapes {
   const cards = new Cards();
   const { post, deep } = ARBOUR;
@@ -185,7 +185,7 @@ export function roseArbour(shapes: Shapes, { width: w, height: h }: GardenModel)
   const spring = h - half;
   const hoop = Array.from({ length: 9 }, (_, k): readonly [number, number] => [-Math.cos((k / 8) * Math.PI) * half, spring + Math.sin((k / 8) * Math.PI) * half]);
   for (const z of [-deep / 2, deep / 2]) {
-    for (const side of [-1, 1]) shapes.add('Rough timber', box(post, spring, post, side * half, spring / 2, z));
+    for (const side of [-1, 1]) shapes.add('Rough timber', box(post, spring + ARBOUR.footing, post, side * half, (spring - ARBOUR.footing) / 2, z));
     hoop.slice(1).forEach(([x, y], k) => shapes.add('Rough timber', stick(hoop[k], [x, y], post * 0.8, z)));
   }
   for (const [x, y] of [...hoop.filter((_, k) => k % 2 === 0), [-half, spring * 0.5], [half, spring * 0.5]] as const) shapes.add('Rough timber', box(post * 0.6, post * 0.6, deep, x, y, 0));
