@@ -1,0 +1,70 @@
+// What the weather and the years have put on the outside walls: rain's streaks, ivy, wisteria and climbing roses
+// (docs/WEATHERING.md). The stone's own weathering is in its shader, which this tells where north is.
+import type { Point } from '../../grid/grid';
+import { entrancesOf } from '../entrances';
+import { feature, type Building } from '../feature';
+import { createOnWallsView } from '../onWallsView';
+import { isOnGround, outerWalls, type OuterWall } from '../outerWalls';
+import { streakWalls } from '../rainStreaks';
+import { isRoom } from '../storeys';
+import { growIvy, growRoses, growWisteria, overBanner, PartMaker, type OnWalls } from '../wallPlants';
+
+declare module '../feature' {
+  interface Made { wallParts: OnWalls }
+}
+
+/** The smallest court that the sun gets down into. */
+const SUNNY_COURT = 4;
+
+function grow(castle: Building): OnWalls {
+  const { storeys, plan, roofs, chance, onWalls, made: { lamps, cloths } } = castle;
+  const walls = outerWalls(castle);
+  const into = new PartMaker();
+  streakWalls(walls, chance, into);
+  const about = {
+    walls, chance, isOverBanner: overBanner(cloths.hung),
+    mayStart: (wall: OuterWall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
+    clear: [
+      ...lamps.filter(({ room }) => room === null).map(({ at }) => ({ at, radius: 0.55 })),
+      // The slits for archers.
+      ...onWalls.filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.5).map(({ from, to, low, high }) => ({ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (low + high) / 2] as const, radius: (high - low) / 2 + 0.2 })),
+    ],
+  };
+  const ruined = new Set([...roofs.values()].filter(({ kind }) => kind === 'broken').map(({ cell }) => cell));
+  const ivy = growIvy({ ...about, isRuined: ({ cell, side }) => ruined.has(storeys.cells.get(cell)!.sides[side].beyond ?? '') }, into);
+  /** One of three chances: for a wall in the open, for one in a court, and for one of those with a door. */
+  const sunny = (open: number, court: number, door: number) => (wall: OuterWall) => {
+    if (!isOnGround(wall, { storeys })) return 0;
+    const here = storeys.at(1, wall.cell);
+    if (!isRoom(here)) return open;
+    return here.cells.length < SUNNY_COURT ? 0 : wall.holes.some(({ low }) => low < 0.1) ? door : court;
+  };
+  const wisteria = growWisteria({ ...about, ivy, likes: sunny(0.25, 0.6, 0.6) }, into);
+  // More outside on a palace, which has a porch.
+  growRoses({ ...about, ivy: [...ivy, ...wisteria], likes: sunny(entrancesOf(plan)[0].kind === 'porch' ? 0.16 : 0.06, 0.3, 0.6) }, into);
+  return into.finish();
+}
+
+export const wallParts = feature({
+  name: 'wallParts',
+
+  make: grow,
+  meshes: ({ meshes }) => meshes,
+
+  view: ({ materials, camera }) => ({ castle: { plan, dressed, turn } }) => {
+    /** The way to the north in the castle's own plan, which is turned on its land. */
+    const north: Point = [Math.sin(turn), Math.cos(turn)];
+    const view = createOnWallsView(dressed.wallParts, materials, north);
+    let isWeathered = false;
+    return {
+      outside: view.object,
+      move() {
+        // Not before, for the last castle is still shown while this one is made ready.
+        if (!isWeathered) materials.weather.set(north, plan.seed);
+        isWeathered = true;
+        view.showFor(camera);
+      },
+      dispose: view.dispose,
+    };
+  },
+});
