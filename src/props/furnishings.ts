@@ -4,6 +4,7 @@ import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { landscapePicture, portraitPicture } from '../materials/pictures';
 import { metres } from '../scale';
 import { archHeightAt, pictureFace, pointedArch, slab } from './arches';
+import type { Contact } from './contactShadow';
 import { at, ball, bar, box, Parts, post, turned } from './parts';
 
 export interface PaintingSize {
@@ -47,7 +48,9 @@ export function painting(library: MaterialLibrary, options: Partial<PaintingSize
   const [innerWidth, innerHeight] = [width - border * 2, height - border * 2];
   const surface = (subject === 'landscape' ? landscapePicture : portraitPicture)(seed, innerWidth / innerHeight);
   parts.addWith(surfaceMaterial(surface), new THREE.PlaneGeometry(innerWidth, innerHeight).translate(0, height / 2, depth * 0.3));
-  return parts.build(subject === 'landscape' ? 'Landscape painting' : 'Portrait painting');
+  const group = parts.build(subject === 'landscape' ? 'Landscape painting' : 'Portrait painting');
+  group.userData.contact = { on: 'wall', width, height, middle: [0, height / 2], spread: depth * 1.6 } satisfies Contact;
+  return group;
 }
 
 export interface BannerSize {
@@ -87,7 +90,11 @@ export function banner(library: MaterialLibrary, {
   const material = surfaceMaterial(bannerCloth(seed));
   material.side = THREE.DoubleSide;
   parts.addWith(material, cloth);
-  return parts.build('Banner');
+  const group = parts.build('Banner');
+  // To the middle of its two points.
+  const tall = poleY - height * 0.065;
+  group.userData.contact = { on: 'wall', width: clothWidth, height: tall, middle: [0, poleY - tall / 2], spread: depth * 0.9 } satisfies Contact;
+  return group;
 }
 
 export interface DoorSize {

@@ -9,6 +9,9 @@ import { createPictureLight, type PictureLight } from './pictureLight';
 import { poolsOf, shaftLength, type Pool, type Side } from './pools';
 import { eyesUsedTo, glassGlow, rightOf, shaftThrough, type Point, type Shaft, type WindowPane } from './shaft';
 
+/** Pools of light lie this far off the floor and walls: over the thickest carpet, 0.01, and its binding, 0.012. */
+export const POOL_LIFT = 0.014;
+
 /** A window that lets light into a room. */
 export interface LightWindow {
   pane: WindowPane;
@@ -253,7 +256,7 @@ function stoneLaidOn({ facing }: Side, span: number): THREE.Matrix3 {
 
 function poolGeometry({ corners, side }: Pool): THREE.BufferGeometry {
   // Just clear of the stone.
-  const off = pointToThree(side.facing).multiplyScalar(0.004);
+  const off = pointToThree(side.facing).multiplyScalar(POOL_LIFT);
   const geometry = new THREE.BufferGeometry().setFromPoints(corners.map(({ point }) => pointToThree(point).add(off)));
   geometry.setAttribute('lit', new THREE.Float32BufferAttribute(corners.flatMap(({ across, up, along }) => [across, up, along]), 3));
   geometry.setIndex(corners.slice(2).flatMap((_, i) => [0, i + 1, i + 2]));
