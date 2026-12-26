@@ -152,7 +152,8 @@ async function copies() {
   await phone.picture('copied');
   const text = await page.evaluate(() => navigator.clipboard.readText()) as string;
   assert.match(text, /^Castle debug info, 20/);
-  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1$/m);
+  // So small a castle has none of the grand parts that the page asks for by itself, and its address says so.
+  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&arches=0&wells=0&descents=0$/m);
   assert.match(text, /^Errors: none$/m);
   assert.match(text, /^Last walk: told for \d+\.\d s, until \d+\.\d s ago, went (?!0\.00)\d+\.\d\d$/m);
   assert.match(text, /move let go of touch -\d+, never lifted/);

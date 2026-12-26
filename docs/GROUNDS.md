@@ -8,7 +8,7 @@ Ed, 2026-12-26: "Put gardens or lawns in currently clear/flat areas around the c
 
 - **The land is eased first** (`ground.ts`): from the castle, or its moat, out to 18, hollows are filled and humps taken off. What is steep, by water or already levelled for a gate is left as it is.
 - **Lawn** is all land within 46 of the castle's middle that is less steep than 0.36 (rise over run), dry, off the beach, free of snow, clear of stone, moat and railed forecourts, and has fewer than three trees within 3.2. A tree or two may stand in it. Patches of fewer than 60 square units are left as meadow. It is kept on a net of one place a unit (`Grounds.lawn`), and `mownAt` reads it between the places.
-- **Plots** are laid where the lawn is flattest: squares of 5.2 with gravel paths of 0.8 between, on one lattice square to the front gate. Of twelve places for the lattice the one with the most whole plots is taken. A plot is nowhere steeper than 0.24, at most one tree is cut down for it, and a group of fewer than three is left out.
+- **Plots** are laid where the lawn is flattest: squares of 5.2 with gravel paths of 0.8 between, on one lattice square to the front gate. Of twelve places for the lattice the one with the most whole plots is taken, counting those before the gate three times and those the road crosses four. A plot is nowhere steeper than 0.24, at most one tree is cut down for it, and a group of fewer than three is left out.
 
 So a valley has the most, and a crag or a steep headland little: some castles have only lawn, and no plots.
 

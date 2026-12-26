@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { onRoad } from '../src/castle/approach';
 import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { entrancesOf, inFrame, outOfFrame } from '../src/castle/entrances';
-import { inside } from '../src/castle/grounds';
+import { inside, mownAt } from '../src/castle/grounds';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { heightAt, valueAt } from '../src/terrain/heightfield';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
@@ -11,6 +11,7 @@ import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 const RECIPES: [string, RecipeRequest, number][] = [
   ['a gatehouse in a valley', { siteKind: 'valley', entrance: 'gatehouse' }, 1],
   ['a moat in a valley', { siteKind: 'valley', entrance: 'moat' }, 2],
+  ['a gatehouse in a wide valley', { siteKind: 'valley', entrance: 'gatehouse' }, 2],
   ['a barbican on a crag', { siteKind: 'crag', entrance: 'barbican' }, 2],
   ['a porch on the coast', { siteKind: 'coast', entrance: 'porch' }, 3],
 ];
@@ -69,7 +70,14 @@ describe('the grounds of a finished castle', () => {
   };
 
   it('are laid round every castle, with plots in a valley', () => {
-    for (const { ground } of castles.slice(0, 2)) expect(ground.grounds!.plots.length).toBeGreaterThanOrEqual(3);
+    for (const { ground } of castles.slice(0, 3)) expect(ground.grounds!.plots.length).toBeGreaterThanOrEqual(3);
+    // The road goes through the plots before both gatehouses. Past the moat the land there is too steep for plots.
+    for (const { ground } of [castles[0], castles[2]]) expect(ground.grounds!.plots.filter(({ isCrossed }) => isCrossed).length).toBeGreaterThanOrEqual(2);
+    // And over 5 of lawn at least, before every one.
+    for (const { ground, plan } of castles.slice(0, 3)) {
+      const onLawn = ground.approach!.path.filter(({ at: [x, y] }) => mownAt(ground.grounds!, ...(inFrame(entrancesOf(plan)[0], x, y) as [number, number])) > 0.5);
+      expect(onLawn.length * 0.45).toBeGreaterThan(5);
+    }
     // A net of one place a unit, so 200 of them are 800 square metres.
     for (const { ground } of castles) expect(ground.grounds!.lawn.filter((share) => share > 127).length).toBeGreaterThan(200);
   });

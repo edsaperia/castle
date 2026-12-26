@@ -79,17 +79,20 @@ function bedsIn(kind: PlotKind, { at: [u, v], half: [a, b] }: Rect): Rect[] {
   return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => ({ at: [u + x * (gap + half[0]), v + y * (gap + half[1])], half }));
 }
 
-/** Lays plots wherever a whole one fits, on the lattice that has space for the most. `middle` is the castle's, in the gate's frame. */
+/** Lays plots wherever a whole one fits, on the lattice that has space for the most, above all before the gate. `middle` is the castle's, in the gate's frame. */
 export function layGrounds(all: Lawnable, middle: Point, chance: (name: string) => number): Grounds {
   // Of a whole forest, only the trees that are near.
   const land = { ...all, trees: all.trees.filter(([u, v]) => Math.hypot(u - middle[0], v - middle[1]) < GROUNDS_REACH + PITCH) };
   const grounds: Grounds = { plots: [], lawn: mown(land, middle), middle };
   let best = new Map<string, { at: Point; isCrossed: boolean }>();
+  let most = 0;
   // Even about the way in: with a row of plots on it, or a path.
   for (const across of [0, PITCH / 2]) {
     for (let shift = 0; shift < PITCH; shift += 1) {
       const found = fitted(land, grounds, across, shift);
-      if (found.size > best.size) best = found;
+      // Those by the road and before the gate are what is seen on the way in.
+      const worth = [...found.values()].reduce((sum, { at, isCrossed }) => sum + (isCrossed ? 4 : at[1] > 0 ? 3 : 1), 0);
+      if (worth > most) [best, most] = [found, worth];
     }
   }
   const { plots } = grounds;
