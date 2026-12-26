@@ -108,7 +108,8 @@ function coreProfile({ core, shaft, plinth }: PillarSize, { hasFoot, head, sink 
   const foot: [number, number][] = hasFoot ? [[plinth, -sink], [plinth, PLINTH - 0.05], [plinth - 0.02, PLINTH], [core, PLINTH]] : [[core, 0]];
   if (head === undefined) return [...foot, [core, FLOOR]];
   const reach = core + 0.4 * shaft + shaft + 0.045;
-  return [...foot, [core, head - ABACUS], [reach, head - ABACUS], [reach, head], [0, head]];
+  // Its top is against the vault, and never seen.
+  return [...foot, [core, head - ABACUS], [reach, head - ABACUS], [reach, head]];
 }
 
 /**
@@ -124,7 +125,7 @@ export function compoundPier(maker: MeshMaker, { at, from, to }: Corner, size: P
   for (const shaft of shafts) {
     const own = { ...storey, head: storey.head === undefined ? undefined : shaft.top };
     const middle = shaftAt(at, size, shaft.angle);
-    turned(maker, 'Carved stone', middle, arcOf(shaft), shaft.part === 'whole' ? 5 : 3, storey.base, shaftProfile(size.shaft, own));
+    turned(maker, 'Carved stone', middle, arcOf(shaft), shaft.part === 'whole' ? 4 : 2, storey.base, shaftProfile(size.shaft, own));
     if (style === 'filleted') fillet(maker, middle, shaft, size.shaft, own);
   }
 }
