@@ -75,7 +75,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
     const [halfUp, shape] = [Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), camera.aspect];
     const next = flat
       ? (Math.hypot(width, other) * 0.56 + 0.3) / halfUp / Math.min(shape, 1.3)
-      : Math.max((other * 0.62) / halfUp, (width * 0.56) / halfUp / shape);
+      : Math.max((other * (kind.place === 'open ground' ? 0.72 : 0.62)) / halfUp, (width * 0.56) / halfUp / shape);
     if (shown !== kind) {
       const way = {
         window: [0.42, 0.06, -1], 'open ground': [0.35, 0.05, -1], wall: [0.3, 0.05, -1], floor: [0.75, 0.75, -0.9], 'floor by the wall': [0.5, 0.45, -1],

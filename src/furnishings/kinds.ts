@@ -69,7 +69,7 @@ const flown = (kind: 'Flag' | 'Pennant', fitOne: typeof fitFlag, first: readonly
   name: `${kind} on a pole`, place: 'open ground', designs: Object.keys(WINDS), first, most: [4, 6],
   fit(width, height) {
     const found = fitOne({ width, height });
-    return found && { counts: `on a pole of ${(found.pole * METRES_PER_UNIT).toFixed(1)} m`, size: [found.width, found.height] };
+    return found && { counts: `a ${(found.pole * METRES_PER_UNIT).toFixed(1)} m pole`, size: [found.width, found.height] };
   },
   make: (library, width, height, design) => flagOnPole(library, { width, height }, { kind, wind: windOf(design) }),
 });
