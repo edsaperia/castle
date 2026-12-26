@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: the sky</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/skyPage.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="The sky over a few stone blocks in 3D. Drag, or use the arrow keys, to look around."></canvas>
+    <div id="controls">
+      <label id="time">
+        <span>Time</span>
+        <input type="range" id="hour" min="0" max="24" step="0.05" />
+        <output id="clock" for="hour"></output>
+      </label>
+      <label><span>Season</span> <select id="season" aria-label="Season"></select></label>
+      <label><span>Weather</span> <select id="weather" aria-label="Weather"></select></label>
+      <button type="button" id="random">Random</button>
+      <button type="button" id="face-light"></button>
+    </div>
+    <script type="module" src="/src/skyPage.ts"></script>
+  </body>
+</html>

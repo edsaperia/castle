@@ -9,9 +9,12 @@ const LATITUDE = 50;
 /** How far the sun stands north of the equator, in degrees. Spring and autumn are a few weeks into the season, so they differ. */
 const DECLINATION: Record<Season, number> = { spring: 9, summer: 21, autumn: -9, winter: -21 };
 
+/** Any hour as one from 0 up to 24. */
+export const wrapHour = (hour: number): number => ((hour % 24) + 24) % 24;
+
 /** Where the sun is, below the horizon included. */
 export function sunDirection(hour: number, season: Season): Direction {
-  const turn = (hour - 12) * 15 * RADIANS;
+  const turn = (wrapHour(hour) - 12) * 15 * RADIANS;
   const [latitude, declination] = [LATITUDE * RADIANS, DECLINATION[season] * RADIANS];
   return {
     x: -Math.cos(declination) * Math.sin(turn),
