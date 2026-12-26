@@ -17,6 +17,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `feature.ts`, `features.ts`, `features/` | What a feature of the castle is, the list of them all, and one file for each ([Adding a feature](#adding-a-feature)) |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
+| `compoundPier.ts`, `vaultRibs.ts` | Compound pillars in grand rooms (great halls, gate halls, the top room, any room over a storey high), each cell drawing its corner's share, with a shaft under each rib and arch; and the wide vaults' ribs along their creases and arches, springing from those shafts |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
