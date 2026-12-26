@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { fitTapestry, TAPESTRY, TAPESTRY_DESIGNS, TAPESTRY_UNIT, type TapestryDesign, type Wall } from '../fitting';
-import { housesOf } from '../materials/flags';
+import { fitTapestry, TAPESTRY, TAPESTRY_UNIT, type TapestryDesign, type Wall } from '../fitting';
 import { BORDER_VERSIONS, carpetBorder, dyesOf, type CarpetDesign } from '../materials/carpets';
 import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { deriveSeed } from '../materials/noise';
@@ -15,15 +14,13 @@ import { shared } from './shared';
 import { Rectangles, slowTone } from './versionedFace';
 
 /** Which carpet's border goes round each design. */
-const BORDER_OF: Record<TapestryDesign, CarpetDesign> = { Millefleur: 'Floral', 'Hunting scenes': 'Floral', 'Castle scenes': 'Lattice', Heraldic: 'Heraldic', Gardens: 'Lattice', 'Arms and supporters': 'Heraldic' };
+const BORDER_OF: Record<TapestryDesign, CarpetDesign> = { Millefleur: 'Floral', 'Hunting scenes': 'Floral', 'Castle scenes': 'Lattice', Heraldic: 'Heraldic' };
 
 export interface TapestryOptions {
   design?: TapestryDesign;
   seed?: number;
   /** How far its rod stands out from the wall. */
   depth?: number;
-  /** The arms on an 'Arms and supporters' tapestry: the castle's seed and which of its houses. The library's own house if none. */
-  house?: { seed: number; house: number };
 }
 
 function cloth(surface: Surface, name: string): THREE.MeshStandardMaterial {
@@ -68,7 +65,7 @@ function hemOf(wide: number, high: number): THREE.BufferGeometry {
 export function wallTapestry(library: MaterialLibrary, wall: Wall, options: TapestryOptions = {}): THREE.Group | undefined {
   const { seed = library.seed, depth = metres(0.12) } = options;
   // Whatever fits, if the design is left open: a narrow wall has no room for a scene.
-  const open = TAPESTRY_DESIGNS.filter((design) => fitTapestry(wall, design));
+  const open = (['Millefleur', 'Hunting scenes', 'Castle scenes', 'Heraldic'] as const).filter((design) => fitTapestry(wall, design));
   const design = options.design ?? pick(open, createRng(deriveSeed(seed, 'tapestry design'))());
   const fit = design && fitTapestry(wall, design);
   if (!fit) return undefined;
@@ -76,10 +73,8 @@ export function wallTapestry(library: MaterialLibrary, wall: Wall, options: Tape
   const { border, rod, above } = TAPESTRY;
   const unit = TAPESTRY_UNIT[design];
 
-  // Only the arms tapestry is a house's own.
-  const house = design === 'Arms and supporters' ? options.house ?? { seed: library.seed, house: 0 } : undefined;
-  const field = shared(library, `tapestry field ${design}${house ? ` ${house.seed}/${house.house}` : ''}`, () => {
-    const { surface, ...sheet } = tapestryField(design, library.seed, house && housesOf(house.seed)[house.house]);
+  const field = shared(library, `tapestry field ${design}`, () => {
+    const { surface, ...sheet } = tapestryField(design, library.seed);
     return { sheet, material: cloth(surface, 'Tapestry field') };
   });
   const edge = shared(library, `tapestry border ${BORDER_OF[design]}`, () => {

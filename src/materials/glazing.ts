@@ -1,27 +1,14 @@
 import { PANEL_TALL } from '../fitting';
 import { createRng, type Rng } from '../rng';
 import { glaze, PALE_GLASS, PEARL, SCHEMES, type GlassScheme } from './glass';
-import type { Arms } from './flags';
-import { figureAt, hare, hound, stag, tree, walker, type Part } from './figures';
 import { cross, fleurDeLis, quatrefoil, star, tower } from './heraldry';
 import { deriveSeed } from './noise';
 import { sheetOf, type Sheet } from './sheet';
 import { mix, pick, type Colour, type Surface } from './surface';
 
 /** What the lights of a window are glazed with. All but the first two are mostly pale, to let the daylight in. */
-export const GLAZING_DESIGNS = ['Medallions', 'Figures', 'Shields', 'Grisaille', 'Pale quarries', 'Scene roundels', 'House arms', 'Vine borders', 'Plain quarries'] as const;
+export const GLAZING_DESIGNS = ['Medallions', 'Figures', 'Shields', 'Grisaille', 'Pale quarries'] as const;
 export type GlazingDesign = (typeof GLAZING_DESIGNS)[number];
-
-/**
- * How rich each design is: the richest for halls, the top room and chapels, the middle for chambers and gate halls, the
- * plainest for passages and stairs (Ed, 2026-12-26: "More stained glass designs"; the coordinator: "chapel and great hall
- * the richest").
- */
-export const GLAZING_TIERS: readonly (readonly GlazingDesign[])[] = [
-  ['Figures', 'Medallions', 'Scene roundels', 'House arms'],
-  ['Shields', 'Grisaille', 'Vine borders'],
-  ['Pale quarries', 'Plain quarries'],
-];
 
 /** One panel, in pixels. */
 const WIDTH = 192;
@@ -36,20 +23,12 @@ export const GLAZING_HEART: Record<GlazingDesign, { up: number; radius: number }
   Shields: { up: 0.7, radius: 0.4 },
   Grisaille: { up: 0.75, radius: 0.33 },
   'Pale quarries': { up: 0.75, radius: 0.3 },
-  'Scene roundels': { up: 0.75, radius: 0.38 },
-  'House arms': { up: 0.72, radius: 0.4 },
-  'Vine borders': { up: 0.75, radius: 0.3 },
-  'Plain quarries': { up: 0.75, radius: 0.3 },
 };
 
 /** Names a piece of glass and says its colour, or how to choose it, which is then done once. The two sides of a panel mirror each other, in shape and colour. */
 type Glass = (name: string, colour: Colour | (() => Colour)) => number;
 /** Draws one version of a panel: `x` is from -0.5 to 0.5 and `y` from 0 to `PANEL_TALL`, both in panel widths. */
-type Painter = (glass: Glass, scheme: GlassScheme, rng: Rng, salt: number, arms: Arms | undefined, version: number) => (x: number, y: number) => number;
-
-const ROUNDEL_SCENES = ['walker', 'stag', 'hound', 'tree', 'ship'] as const;
-/** The scene in a version's roundel: each in turn, so that a window's panels show all five. */
-export const roundelSceneOf = (version: number): (typeof ROUNDEL_SCENES)[number] => ROUNDEL_SCENES[version % ROUNDEL_SCENES.length];
+type Painter = (glass: Glass, scheme: GlassScheme, rng: Rng, salt: number) => (x: number, y: number) => number;
 
 /** Lozenge panes, their rows running on from one panel into the next. */
 function quarry(x: number, y: number, rows: number): string {
@@ -211,110 +190,10 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
       });
     };
   },
-  'Scene roundels'(glass, scheme, rng, salt, _arms, version) {
-    // A roundel with a small scene in it, the versions taking turns: a walker, a stag, a hound after a hare, a tree, a ship.
-    const scene = roundelSceneOf(version);
-    const [robe, coat] = [pick(scheme.figure, rng()), pick<Colour>([[250, 226, 170], [196, 120, 60], [150, 96, 60]], rng())];
-    const flip = rng() < 0.5 ? -1 : 1;
-    const ground: Colour = [90, 170, 80];
-    const sky = pick(scheme.ground, rng());
-    const parts: Part[] = {
-      walker: walker(robe, scheme.ring, FLESH, rng() < 0.5),
-      stag: stag(coat, PEARL),
-      hound: [...hound(coat, scheme.ring), ...hare([226, 200, 150], PEARL).map((part) => ({ ...part, limbs: part.limbs.map(([x1, y1, x2, y2, r1, r2]) => [x1 * 0.5 + 0.55, y1 * 0.5 + 0.1, x2 * 0.5 + 0.55, y2 * 0.5 + 0.1, r1 * 0.5, r2 * 0.5] as const) }))],
-      tree: tree([60, 150, 70], [140, 200, 90], [130, 80, 40], scheme.figure[0]),
-      ship: [],
-    }[scene];
-    const scale = scene === 'walker' || scene === 'tree' ? 0.5 : 0.42;
-    const footY = scene === 'walker' || scene === 'tree' ? 0.5 : 0.7;
-    return (x, y) => {
-      const side = sideBorder(glass, x, y, scheme.borderA, scheme.borderB);
-      if (side !== undefined) return side;
-      const dy = y - 0.75;
-      const r = Math.hypot(x, dy);
-      if (r < 0.38) {
-        if (r > 0.35) return glass(`rim ${Math.floor((Math.atan2(dy, x) / Math.PI + 1) * 4)}`, [250, 206, 92]);
-        if (dy < -0.18 + 0.03 * Math.sin(x * 9)) return glass('meadow', ground);
-        if (scene === 'ship') {
-          // A hull on the waves and a sail on its mast.
-          if (dy < -0.12) return glass('sea', [40, 90, 200]);
-          if (dy < -0.06 && Math.abs(x) < 0.2 - (-0.06 - dy) * 1.2) return glass('hull', [150, 90, 40]);
-          if (Math.abs(x) < 0.012 && dy < 0.22) return glass('mast', [150, 90, 40]);
-          if (dy > -0.02 && dy < 0.18 && Math.abs(x - 0.01 * flip) < 0.12 - dy * 0.15) return glass('sail', PEARL);
-          return glass('sky', sky);
-        }
-        const colour = figureAt(parts, (x / scale) * flip, (y - footY) / scale - (scene === 'walker' || scene === 'tree' ? 0 : 0.0), 0, [0, 0, 0]);
-        if (colour) return glass(`scene ${colour.join(',')} ${Math.floor(y / 0.18)}`, colour);
-        return glass(`sky ${dy > 0.12}`, sky);
-      }
-      // Quatrefoils in the corners, which the next panel completes.
-      const end = Math.hypot(x, Math.min(y, PANEL_TALL - y));
-      if (end < 0.13) return glass(`corner ${y < 1}`, scheme.ring);
-      const name = quarry(x, y, 8);
-      return glass(name, () => pick(scheme.ground, chanceOf(name, salt)));
-    };
-  },
-
-  'House arms'(glass, scheme, rng, salt, arms) {
-    // The castle's own arms, crowned with a helm and mantling, on a ground of coloured diamonds.
-    const own = arms ?? { field: scheme.ring, second: scheme.borderB, metal: [252, 208, 84] as Colour, figure: pick(CHARGES, rng()), division: 'plain' as const, tail: 'forked' as const };
-    // Glass is lit from behind: a dark field is still a deep colour, never black.
-    const bright = (colour: Colour): Colour => mix(colour, [255, 255, 255], Math.max(0.18, 0.45 - (colour[0] + colour[1] + colour[2]) / 765));
-    const [field, second, metal] = [bright(own.field), bright(own.second), bright(own.metal)];
-    return (x, y) => {
-      const ax = Math.abs(x);
-      const side = sideBorder(glass, x, y, scheme.borderA, scheme.borderB);
-      if (side !== undefined) return side;
-      const down = 0.68 - y;
-      const isShield = y < 0.9 && y > 0.24 && (down < 0 ? ax < 0.24 : Math.hypot(ax + 0.24, down) < 0.48);
-      if (isShield) {
-        if (own.figure(x / 0.15, (y - 0.64) / 0.15)) return glass(`charge ${Math.floor((y - 0.64) / 0.1)}`, metal);
-        const isSecond = { plain: false, halves: x > 0, stripe: ax < 0.08 }[own.division];
-        return isSecond ? glass(`second ${y > 0.64}`, second) : glass(`field ${y > 0.64} ${x > 0}`, field);
-      }
-      // A helm above, and mantling falling either side of it in the house's colours.
-      const helm = Math.hypot(x / 0.1, (y - 1.02) / 0.11);
-      if (helm < 1) return Math.abs(y - 1.02) < 0.015 ? glass('visor', [60, 60, 80]) : glass(`helm ${y > 1.02}`, [200, 206, 220]);
-      if (y > 0.86 && y < 1.15 && ax < 0.36 && Math.sin(ax * 26 - y * 14) > 0.1) return glass(`mantle ${Math.floor(ax / 0.09)} ${Math.floor(y / 0.1)}`, ax > 0.2 ? metal : field);
-      const name = quarry(x, y, 9);
-      return glass(name, () => pick(scheme.ground, chanceOf(name, salt)));
-    };
-  },
-
-  'Vine borders'(glass, scheme, rng, salt) {
-    // A wide border of a vine scrolling up both sides, its leaves green on a ruby or blue ground, and pale glass within.
-    const [behind, grapes] = [pick([scheme.borderA, scheme.borderB, scheme.ring], rng()), pick(scheme.figure, rng())];
-    const leaf: Colour = [70, 170, 70];
-    const turn = rng() * PANEL_TALL;
-    return (x, y) => {
-      const ax = Math.abs(x);
-      if (ax > 0.3) {
-        if (ax > 0.47) return glass('outer fillet', PEARL);
-        // The stem waves up the border; a leaf on each bend, a bunch of grapes between.
-        const stem = 0.385 + 0.045 * Math.sin(((y + turn) / PANEL_TALL) * Math.PI * 4);
-        if (Math.abs(ax - stem) < 0.012) return glass(`stem ${Math.floor(y / 0.3)}`, [130, 190, 70]);
-        const bend = Math.round(((y + turn) / PANEL_TALL) * 4 - 0.25) / 4 * PANEL_TALL - turn + PANEL_TALL / 8;
-        if (petalled((ax - 0.385) / 0.065, (y - bend) / 0.065, 3, 0.3) < 1) return glass(`leaf ${Math.round(bend * 10)}`, leaf);
-        if (Math.hypot(ax - 0.385, y - bend - PANEL_TALL / 8) < 0.04) return glass(`grapes ${Math.round(bend * 10)}`, grapes);
-        return glass(`vine ground ${Math.floor(y / 0.5)}`, behind);
-      }
-      if (ax > 0.285) return glass('inner fillet', PEARL);
-      const name = quarry(x, y, 9);
-      return glass(name, () => pick(GREY_GREEN, chanceOf(name, salt)));
-    };
-  },
-
-  'Plain quarries'(glass, _scheme, _rng, salt) {
-    // Small diamond panes of pale glass, each its own faint tint: for humble windows.
-    return (x, y) => {
-      const name = quarry(x, y, 10);
-      return glass(name, () => pick(PALE_GLASS, chanceOf(name, salt)));
-    };
-  },
 };
 
 /** A panel that repeats up a window's lights, one light wide, in several versions. Each is leaded all round, as real panels are. */
-export function glazingSheet(design: GlazingDesign, seed: number, arms?: Arms): Sheet {
+export function glazingSheet(design: GlazingDesign, seed: number): Sheet {
   const scheme = pick(SCHEMES, createRng(deriveSeed(seed, 'scheme'))());
   const panel = (k: number): Surface => {
     const own = deriveSeed(seed, `${design} ${k}`);
@@ -331,7 +210,7 @@ export function glazingSheet(design: GlazingDesign, seed: number, arms?: Arms): 
       // From 2, since 0 is stone, and a pane and its mirror image are a pair.
       return at * 2 + (isRight ? 3 : 2);
     };
-    const paint = PAINTERS[design](glass, scheme, createRng(own), own, arms, k);
+    const paint = PAINTERS[design](glass, scheme, createRng(own), own);
     return glaze(own, WIDTH, HEIGHT, 1, (x, y) => {
       isRight = x >= 0;
       return paint(x, y);

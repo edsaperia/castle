@@ -114,8 +114,8 @@ export const TASKS = {
   /** The stained glass of one castle. Asked for with no tiles, it paints the sheets of panes that they will need. */
   glass: ({ seed, tiles }: { seed: number; tiles: readonly GlassTile[] }): Glass => {
     const designs = designsFor(seed);
-    prepareGlazing(designs, LIBRARY_SEED, seed);
-    const pictures = tiles.map((tile) => paintTile(tile, designs, LIBRARY_SEED, seed));
+    prepareGlazing(designs, LIBRARY_SEED);
+    const pictures = tiles.map((tile) => paintTile(tile, designs, LIBRARY_SEED));
     return { sheet: glassSheet(pictures), pictures };
   },
 } satisfies Record<string, (order: never) => unknown>;

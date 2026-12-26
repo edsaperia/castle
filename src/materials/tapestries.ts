@@ -1,9 +1,7 @@
 import { TAPESTRY_UNIT, type TapestryDesign } from '../fitting';
 import { createRng, type Rng } from '../rng';
 import { dyesOf, flower, weave, type Dyes, type Weave } from './carpets';
-import type { Arms } from './flags';
 import { figureAt, hare, hound, rider, stag, tree, walker, type Part } from './figures';
-import { shieldOfArms } from './paintings/portraits';
 import { cross, fleurDeLis, quatrefoil, star, tower } from './heraldry';
 import { deriveSeed } from './noise';
 import { sheetOf, withEdgesOf, type Sheet } from './sheet';
@@ -132,111 +130,7 @@ function castle(x0: number, y0: number, size: number, wall: Colour, roof: Colour
   };
 }
 
-/** A figure stood up on its hind legs, turned `angle` anticlockwise about its middle: a supporter of a shield. */
-function rampant(parts: readonly Part[], at: readonly [number, number], size: number, angle: number, dark: Colour, flip: boolean) {
-  const [cos, sin] = [Math.cos(-angle), Math.sin(-angle)];
-  const line = LINE / size;
-  return (px: number, py: number): Colour | undefined => {
-    const [x, y] = [((px - at[0]) / size) * (flip ? -1 : 1), (py - at[1]) / size];
-    if (Math.abs(x) > 0.75 || Math.abs(y) > 0.75) return undefined;
-    return figureAt(parts, x * cos - y * sin, x * sin + y * cos, line, dark);
-  };
-}
-
-/** A lion: a body, a maned head, a long tail with a tuft, and four legs. */
-const lion = (coat: Colour, mane: Colour): Part[] => [
-  { colour: mane, limbs: [[0.3, 0.12, 0.36, 0.18, 0.12, 0.1], [-0.48, 0.24, -0.5, 0.28, 0.04, 0.035]] },
-  { colour: coat, limbs: [
-    [-0.24, 0, 0.18, 0.04, 0.1, 0.12], [0.36, 0.17, 0.48, 0.13, 0.065, 0.045], [-0.26, 0.04, -0.48, 0.24, 0.02, 0.015],
-    [0.2, -0.04, 0.38, -0.2, 0.045, 0.025], [0.38, -0.2, 0.46, -0.24, 0.028, 0.022], [0.14, -0.04, 0.22, -0.3, 0.045, 0.025], [0.22, -0.3, 0.3, -0.36, 0.028, 0.022],
-    [-0.24, -0.04, -0.3, -0.24, 0.06, 0.028], [-0.3, -0.24, -0.22, -0.42, 0.028, 0.022], [-0.16, -0.04, -0.12, -0.26, 0.055, 0.028], [-0.12, -0.26, -0.04, -0.42, 0.028, 0.022],
-  ] },
-];
-
-/** A walled garden: a fountain, an arbour of roses or raised beds, people walking, and the castle over the wall. */
-const gardens = (): Painter => (dyes, rng, version) => {
-  const { front } = setting(dyes, rng);
-  const flowers = scatter(rng, 12, 0.07, 0.08, dyes, 0.0, 0.3);
-  const robes = [dyes.second, dyes.accents[1], dyes.accents[2], dyes.figure];
-  const kind = (['fountain', 'arbour', 'beds'] as const)[version % 3];
-  const flip = rng() < 0.5;
-  const people = [0.22, 0.74].slice(0, 1 + Math.floor(rng() * 2)).map((x, k) => placed(walker(pick(robes, rng()), pick(robes, rng()), FLESH, k === 0 && rng() < 0.5), [x, 0.08 + rng() * 0.05], 0.3, dyes.dark, flip !== (k === 1)));
-  const dog = rng() < 0.4 ? [placed(hound(pick(COATS, rng()), dyes.second), [0.38 + rng() * 0.2, 0.08], 0.16, dyes.dark, flip)] : [];
-  const stone: Colour = [214, 202, 176];
-  const keep = rng() < 0.6 ? castle(0.5 + (rng() - 0.5) * 0.2, 0.62, 0.3, stone, pick([dyes.second, dyes.accents[1]], rng()), dyes.dark, rng) : undefined;
-  return (x, y) => {
-    const near = front(x, y) ?? people.reduce<Colour | undefined>((found, one) => found ?? one(x, y), undefined) ?? dog[0]?.(x, y);
-    if (near) return near;
-    const dx = x - 0.5;
-    if (kind === 'fountain') {
-      // A round basin on a stem, a bowl over it, and water falling from the bowl.
-      if (Math.abs(dx) < 0.17 && y > 0.18 && y < 0.25) return Math.abs(y - 0.245) < 0.008 ? dyes.dark : stone;
-      if (Math.abs(dx) < 0.03 && y >= 0.25 && y < 0.38) return stone;
-      if (Math.abs(dx) < 0.08 && y >= 0.38 && y < 0.42) return stone;
-      const fall = Math.abs(Math.abs(dx) - 0.08 - (0.4 - y) * 0.35) < 0.009 && y > 0.25 && y < 0.4;
-      if (fall || (Math.abs(dx) < 0.008 && y > 0.42 && y < 0.5)) return [176, 200, 214];
-    } else if (kind === 'arbour') {
-      // A round arch of trellis, roses climbing it.
-      const r = Math.hypot(dx / 0.2, (y - 0.32) / 0.2);
-      const onArch = (Math.abs(r - 1) < 0.08 && y > 0.32) || (Math.abs(Math.abs(dx) - 0.2) < 0.016 && y < 0.32 && y > 0.12);
-      if (onArch) return Math.sin(x * 90) * Math.sin(y * 90) > 0.55 ? pick(dyes.accents, (Math.floor(x * 30) + Math.floor(y * 30)) % 3 / 3) : LEAF;
-    } else if (y > 0.14 && y < 0.3 && Math.abs(dx) < 0.4) {
-      // Raised beds edged with boards, each sown with a knot of small flowers.
-      const bed = Math.floor((dx + 0.4) / 0.27);
-      const inBed = Math.abs(((dx + 0.4) % 0.27) - 0.135) < 0.11;
-      if (inBed) {
-        if (y < 0.16 || y > 0.28) return TRUNK;
-        return (Math.floor((x + y) * 40) + Math.floor((x - y) * 40) + bed) % 3 === 0 ? dyes.accents[bed % 3] : PALE_LEAF;
-      }
-    }
-    // A wall round the garden, with the castle over it, and the sky.
-    if (y > 0.46 && y < 0.56 + (Math.floor(x * 24) % 2 === 0 ? 0.025 : 0)) return Math.abs(((y - 0.46) / 0.033) % 1 - 0.5) < 0.08 ? mix(stone, dyes.dark, 0.4) : stone;
-    if (y >= 0.56) {
-      const far = keep?.(x, y);
-      if (far) return far;
-      const [column, row] = [Math.floor(x * 10), Math.floor(y * 10)];
-      const [sx, sy] = [x * 10 - column - 0.5, y * 10 - row - 0.5];
-      return (column + row) % 2 === 0 && Math.abs(sx) + Math.abs(sy) < 0.13 ? dyes.figure : dyes.ground;
-    }
-    return flowersAt(flowers, x, y, dyes.figure) ?? (Math.abs(((x * 5 + y * 5) % 1) - 0.5) < 0.04 ? PALE_LEAF : LEAF);
-  };
-};
-
-/** The house's arms, a helm and mantling over them, held up by two beasts on a mound in a field of flowers. */
-const armsAndSupporters = (shared: Rng, given?: Arms): Painter => {
-  const fixed = shared();
-  return (dyes, rng, version) => {
-    const arms = given ?? { field: dyes.second, second: dyes.accents[2], metal: dyes.figure, figure: fleurDeLis, division: 'plain' as const, tail: 'forked' as const };
-    const flowers = scatter(rng, 22, 0.06, 0.1, dyes);
-    const joints: Flowers = [[0, 0, 0.04], [0, 0.5, 0.04]].flatMap(([x, y, size], k) => [0, 1].flatMap((dx) => [0, 1].map((dy) =>
-      ({ x: x + dx, y: y + dy, petals: 5, size, turn: fixed * 6 + k, colour: [WHITE, dyes.accents[2]][k] }))));
-    // Lions, harts or hounds hold up the shield, turning as the versions do.
-    const beast = [lion([196, 150, 70], [150, 96, 40]), stag([158, 104, 62], WHITE), hound(WHITE, arms.field)][version % 3];
-    const supporters = [false, true].map((flip) => rampant(beast, [flip ? 0.76 : 0.24, 0.42], 0.3, 1.25, dyes.dark, flip));
-    const ground = mix(dyes.dark, LEAF, 0.45);
-    return (x, y) => {
-      for (const one of supporters) {
-        const colour = one(x, y);
-        if (colour) return colour;
-      }
-      // The shield, outlined, its arms woven in.
-      const [sx, sy] = [(x - 0.5) / 0.15, (y - 0.5) / 0.19];
-      const shield = shieldOfArms(arms, sx, sy);
-      if (shield) return shieldOfArms(arms, sx * 1.08, sy * 1.06 + 0.04) ? shield : dyes.dark;
-      // A helm over it, with mantling in the house's colours.
-      const helm = ((x - 0.5) / 0.055) ** 2 + ((y - 0.75) / 0.06) ** 2 < 1 && y > 0.69;
-      if (helm) return Math.abs(y - 0.755) < 0.006 ? dyes.dark : [168, 170, 178];
-      const mantle = Math.abs(x - 0.5) < 0.18 && y > 0.66 && y < 0.78 && Math.sin((Math.abs(x - 0.5) * 30) + y * 20) > 0.2 && Math.abs(x - 0.5) > 0.05;
-      if (mantle) return Math.abs(x - 0.5) > 0.12 ? arms.metal : arms.field;
-      // A scroll at its foot, and the green mound the supporters stand on.
-      if (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.24 - 0.02 * Math.cos((x - 0.5) * 14)) < 0.022) return Math.abs(y - 0.24 - 0.02 * Math.cos((x - 0.5) * 14)) > 0.016 ? dyes.dark : WHITE;
-      if (y > 0.05 && y < 0.17 + 0.06 * Math.cos((x - 0.5) * 3.4) && Math.abs(x - 0.5) < 0.4) return flowersAt(flowers, x, y, dyes.figure) ?? PALE_LEAF;
-      return flowersAt(joints, x, y, dyes.figure) ?? flowersAt(flowers, x, y, dyes.figure) ?? ground;
-    };
-  };
-};
-
-const PAINTERS: Record<TapestryDesign, (shared: Rng, arms?: Arms) => Painter> = {
+const PAINTERS: Record<TapestryDesign, (shared: Rng) => Painter> = {
   Millefleur: (shared) => {
     const fixed = shared();
     return (dyes, rng) => {
@@ -308,17 +202,15 @@ const PAINTERS: Record<TapestryDesign, (shared: Rng, arms?: Arms) => Painter> = 
       return Math.hypot(((Math.abs(x) + 0.14) % 0.28) - 0.14, ((Math.abs(y) + 0.14) % 0.28) - 0.14) < 0.035 ? dyes.accents[0] : dyes.ground;
     };
   },
-  Gardens: gardens,
-  'Arms and supporters': armsAndSupporters,
 };
 
 /** A tapestry's field: one square unit, `TAPESTRY_UNIT` wide, in several versions with the same edges. */
-export function tapestryField(design: TapestryDesign, seed: number, arms?: Arms): Sheet {
+export function tapestryField(design: TapestryDesign, seed: number): Sheet {
   const dyes = dyesOf(seed);
-  const cloth = TAPESTRY_UNIT[design] > 0.5 ? SCENE : FINE;
+  const cloth = design === 'Hunting scenes' || design === 'Castle scenes' ? SCENE : FINE;
   const size = Math.round(TAPESTRY_UNIT[design] * cloth.perUnit);
   const version = (k: number): Surface => {
-    const paint = PAINTERS[design](createRng(deriveSeed(seed, `${design} shared`)), arms)(dyes, createRng(deriveSeed(seed, `${design} design ${k}`)), k);
+    const paint = PAINTERS[design](createRng(deriveSeed(seed, `${design} shared`)))(dyes, createRng(deriveSeed(seed, `${design} design ${k}`)), k);
     return weave(size, size, true, deriveSeed(seed, `${design} cloth ${k}`), (x, y) => paint(x / size, y / size), cloth);
   };
   const edges = version(0);

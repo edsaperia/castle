@@ -167,10 +167,10 @@ export function fitBrazier(floor: Floor): BrazierFit | undefined {
   return { bars: Math.round((Math.PI * across) / 0.08), width: across, length: across };
 }
 
-export const TAPESTRY_DESIGNS = ['Millefleur', 'Hunting scenes', 'Castle scenes', 'Heraldic', 'Gardens', 'Arms and supporters'] as const;
+export const TAPESTRY_DESIGNS = ['Millefleur', 'Hunting scenes', 'Castle scenes', 'Heraldic'] as const;
 export type TapestryDesign = (typeof TAPESTRY_DESIGNS)[number];
 /** One square repeat of each design: a whole scene, or a stretch of flowers or shields. */
-export const TAPESTRY_UNIT: Record<TapestryDesign, number> = { Millefleur: 0.4, 'Hunting scenes': 0.8, 'Castle scenes': 0.8, Heraldic: 0.4, Gardens: 0.8, 'Arms and supporters': 0.8 };
+export const TAPESTRY_UNIT: Record<TapestryDesign, number> = { Millefleur: 0.4, 'Hunting scenes': 0.8, 'Castle scenes': 0.8, Heraldic: 0.4 };
 /** A tapestry's border, how far its rod reaches past it at each side, and the rod and loops above it. */
 export const TAPESTRY = { border: 0.1, rod: 0.05, above: 0.08 } as const;
 export interface TapestryFit extends Wall { across: number; up: number }

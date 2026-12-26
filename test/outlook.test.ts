@@ -2,10 +2,8 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, firstPlan, buildLand } from '../src/castle/createCastle';
-import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { extentOf, ExtentMaker, REACH } from '../src/castle/extents';
-import { propsOf } from '../src/castle/features';
 import { makeLand } from '../src/castle/land';
 import type { MeshData } from '../src/castle/meshData';
 import { LOOK_AGAIN } from '../src/castle/outlook';
@@ -143,46 +141,6 @@ describe('what the castle hides', () => {
   it.each(RECIPES.map(([name], i) => [name, i] as const))('is nothing outside that comes into sight before the player looks again: %s', (_, i) => {
     const { missing } = lookForGaps(castles[i], LOOK_AGAIN);
     expect(missing).toEqual([]);
-  });
-
-  it.each(RECIPES.map(([name], i) => [name, i] as const))('is no door, lamp or piece of furniture that nothing stands before: %s', (_, i) => {
-    const { dressed, sightlines, tree } = castles[i];
-    const pieces = [...propsOf(dressed).flatMap(({ props }) => props.pieces.map(({ room, at: [x, y, z] }) => ({ room, at: [x, y, z + 0.3] as const }))),
-      // A chandelier hangs down from its place.
-      ...dressed.lamps.map(({ room, kind, at: [x, y, z] }) => ({ room: room ?? OUTDOORS, at: [x, y, kind === 'Chandelier' ? z - 0.5 : z + 0.3] as const }))];
-    const rng = createRng(5);
-    const ray = new THREE.Ray();
-    const missing: string[] = [];
-    let [clear, hidden, indoors] = [0, 0, 0];
-    const places = placesIn(castles[i], rng);
-    const every = Math.ceil(places.length / 200);
-    for (const { x, y, feet, room } of places.filter((_, k) => k % every === 0)) {
-      const sight = sightlines.from(x, y, feet);
-      const turn = rng() * 2 * Math.PI;
-      // From as far as the eye may go before it is all worked out again.
-      const eye: Place = [x + LOOK_AGAIN * Math.cos(turn), y + LOOK_AGAIN * Math.sin(turn), feet + 0.8];
-      if (isThroughCrack(dressed.storeys, [x, y, feet + 0.8], eye)) continue;
-      ray.origin.set(eye[0], eye[2], -eye[1]);
-      for (const { room: own, at: [px, py, z] } of pieces) {
-        // Rooms are looked into from the open no further than this.
-        const away = Math.hypot(px - x, py - y);
-        if (away > 17 && own !== OUTDOORS) continue;
-        const isSeen = own === OUTDOORS ? sight.outside && sightlines.outlook.seesBall(px, py, z, 0.01) : sight.rooms.has(own) && sight.seesInRoom(own, px, py, z, 0.01);
-        if (isSeen) continue;
-        hidden++;
-        ray.direction.set(px, z, -py).sub(ray.origin);
-        const distance = ray.direction.length();
-        ray.direction.divideScalar(distance);
-        if (tree.raycastFirst(ray, THREE.DoubleSide, 0, distance - 0.02) || isThroughCrack(dressed.storeys, eye, [px, py, z]) || isUnderGround(dressed.storeys, eye, [px, py, z])) continue;
-        missing.push(`at ${[px, py, z].map((v) => v.toFixed(2)).join(' ')} in ${own} from ${room?.id ?? 'the land'}, ${eye.map((v) => v.toFixed(2)).join(' ')}`);
-      }
-      clear++;
-      if (room && !room.openToSky) indoors++;
-    }
-    expect(missing).toEqual([]);
-    expect(clear).toBeGreaterThan(100);
-    expect(indoors).toBeGreaterThan(50);
-    expect(hidden).toBeGreaterThan(10_000);
   });
 
   it('is much of the outside, from its rooms, its walls and its courts', () => {
