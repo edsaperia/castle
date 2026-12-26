@@ -1,6 +1,7 @@
 // The slow parts of making a castle, each with only plain data going in and coming out, so that they can be done on
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
+import { paintClimbers } from '../materials/climbers';
 import { paintFlowers } from '../materials/flowers';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
@@ -101,6 +102,9 @@ export const TASKS = {
   /** The picture of the flowers in the gardens, in all seasons, the same for every castle. */
   flowers: (_: null): Uint8Array<ArrayBuffer> => paintFlowers(LIBRARY_SEED),
 
+  /** The picture of the ivy and the wisteria, in all seasons, the same for every castle. */
+  climbers: (_: null): Uint8Array<ArrayBuffer> => paintClimbers(LIBRARY_SEED),
+
   /** Some of the pieces that furnish rooms. */
   furnishings: (models: readonly Model[]): PackedModels => {
     makeModels ??= createModelMaker(library ??= createMaterialLibrary(LIBRARY_SEED, known));
@@ -110,8 +114,8 @@ export const TASKS = {
   /** The stained glass of one castle. Asked for with no tiles, it paints the sheets of panes that they will need. */
   glass: ({ seed, tiles }: { seed: number; tiles: readonly GlassTile[] }): Glass => {
     const designs = designsFor(seed);
-    prepareGlazing(designs, LIBRARY_SEED);
-    const pictures = tiles.map((tile) => paintTile(tile, designs, LIBRARY_SEED));
+    prepareGlazing(designs, LIBRARY_SEED, seed);
+    const pictures = tiles.map((tile) => paintTile(tile, designs, LIBRARY_SEED, seed));
     return { sheet: glassSheet(pictures), pictures };
   },
 } satisfies Record<string, (order: never) => unknown>;

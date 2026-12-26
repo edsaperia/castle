@@ -46,7 +46,7 @@ Each length has a whole number of blocks with half a gap at each end, so a cours
 
 The walls of the same kinds of room have two more carved lines, all part of the walls' own stone, at no more draws:
 
-- **String courses**: a line 14 cm high that stands out 6 cm, with a sloping top, between one storey and the next of an outside wall. It stops at piers, windows, slits, banners, and what grows or hangs on the wall. It is made after those (`features.ts`), so nothing has to make way for it. It is left out where a roof or a walk meets the wall there.
+- **String courses**: a line 14 cm high that stands out 5 cm, with a sloping top, between one storey and the next of an outside wall. It stops at piers, windows, slits and banners. It is made after those (`features.ts`), so nothing has to make way for it. Climbing plants lie over it. It is left out where a roof or a walk meets the wall there.
 - **Hoods**: a second moulding round the point of a window outside, past its flat one, down to 20 cm below the foot of the arch. It stands out 10 cm. Tall rooms have them inside over their doorways too, where they stop higher up, clear of the doors that stand open beside them.
 
 ## Near and far

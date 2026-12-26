@@ -39,7 +39,7 @@ describe('the carved mouldings of a castle', () => {
     expect(found).toBeGreaterThan(100);
   });
 
-  it('stop at windows, slits, plants and banners', () => {
+  it('stop at windows, slits and banners', () => {
     each(castles, ({ dressed: { storeys, windows, onWalls, cloths, mouldings: { strings } } }) => {
       const hung = cloths.hung.filter(({ room }) => room === null).map(({ at: [x, y, z], facing, width, height }) => {
         // A cloth needs a little room to sway.
@@ -64,6 +64,30 @@ describe('the carved mouldings of a castle', () => {
         }
       }
     });
+  });
+
+  it('stand out less than the plants that climb over them', () => {
+    let over = 0;
+    each(castles, ({ dressed: { wallParts, mouldings: { strings } } }) => {
+      for (const { material, positions } of wallParts.meshes) {
+        if (material !== 'Climbers' && material !== 'Flowers') continue;
+        // Each picture has four corners of its own.
+        for (let i = 0; i < positions.length; i += 12) {
+          const middle = [0, 1, 2].map((k) => (positions[i + k] + positions[i + 3 + k] + positions[i + 6 + k] + positions[i + 9 + k]) / 4);
+          const [x, y, z] = [middle[0], -middle[2], middle[1]];
+          for (const course of strings) {
+            if (Math.abs(z - course.foot) > 0.2) continue;
+            const [nx, ny] = outOf(course);
+            const [dx, dy] = [x - course.from[0], y - course.from[1]];
+            const [along, out] = [dx * ny - dy * nx, dx * nx + dy * ny];
+            if (along < 0 || along > Math.hypot(course.to[0] - course.from[0], course.to[1] - course.from[1]) || out < 0 || out > 0.12) continue;
+            over++;
+            expect(out).toBeGreaterThan(STRING.proud);
+          }
+        }
+      }
+    });
+    expect(over).toBeGreaterThan(10);
   });
 
   it('have a moulding over the windows of grand rooms and over the doorways of tall ones, with clear air before it', () => {

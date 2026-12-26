@@ -3,7 +3,6 @@ import { dentilRelief } from '../../materials/dentils';
 import { layDentils, type Dentils } from '../dentils';
 import { createDentilsView } from '../dentilsView';
 import { feature } from '../feature';
-import { shadeOutside } from '../skyShade';
 
 declare module '../feature' {
   interface Made { dentils: Dentils }
@@ -12,11 +11,8 @@ declare module '../feature' {
 export const dentils = feature({
   name: 'dentils',
 
-  make(castle) {
-    const made = layDentils(castle);
-    if (made.relief) shadeOutside([[made.relief]], castle.storeys);
-    return made;
-  },
+  make: layDentils,
+  meshes: ({ relief }) => (relief ? [relief] : []),
   paint: dentilRelief,
 
   view: ({ materials, isPhone }) => ({ castle: { dressed }, picture }) => {

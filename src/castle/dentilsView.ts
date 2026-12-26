@@ -11,6 +11,7 @@ import { createCopies, type Copy } from './copies';
 import type { DentilCourse } from './dentils';
 import type { InSight } from './feature';
 import type { MeshData } from './meshData';
+import { weathered } from './weathering';
 
 /** Blocks are made this near the player. From further off they stand out by less than two pixels or so. */
 export const BLOCKS_WITHIN = { desktop: 16, phone: 10 } as const;
@@ -38,13 +39,13 @@ function blockShape(): THREE.BufferGeometry {
     .setAttribute('uv', new THREE.Float32BufferAttribute(kept.flatMap((i) => [uv.getX(i), uv.getY(i)]), 2));
 }
 
-export function createDentilsView(courses: readonly DentilCourse[], relief: MeshData, picture: Surface, { get, light }: CastleMaterials, isPhone: boolean) {
+export function createDentilsView(courses: readonly DentilCourse[], relief: MeshData, picture: Surface, { get, light, weather }: CastleMaterials, isPhone: boolean) {
   const device = isPhone ? 'phone' : 'desktop';
   const object = new THREE.Group();
   object.name = 'Dentils';
   const map = texture(picture.colour, picture, true);
   map.wrapT = THREE.ClampToEdgeWrapping;
-  const painted = lightByCorner(new THREE.MeshLambertMaterial({ map }), light);
+  const painted = weathered(lightByCorner(new THREE.MeshLambertMaterial({ map }), light), weather);
   painted.name = 'Dentils far off';
   const far = new THREE.Mesh(castleGeometry(relief), painted);
   far.receiveShadow = true;

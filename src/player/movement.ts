@@ -62,7 +62,7 @@ const touching = (level: Level, x: number, y: number, z: number) =>
   level.nearest(x, z, y + STEP_HEIGHT + HAIR, y + BODY_HEIGHT, BODY_RADIUS);
 
 /** Moves the body level until it touches nothing, or gives up where it cannot fit. */
-function pushOut(level: Level, x: number, y: number, z: number): { x: number; z: number } | undefined {
+export function pushOut(level: Level, x: number, y: number, z: number): { x: number; z: number } | undefined {
   for (let tries = 0; tries < 8; tries++) {
     const contact = touching(level, x, y, z);
     if (!contact) return { x, z };

@@ -19,8 +19,8 @@ export interface StringCourse { from: Point; to: Point; foot: number }
 export interface Hood { room: string | null; top: Place; facing: number }
 export interface Mouldings { strings: StringCourse[]; hoods: Hood[] }
 
-/** A string course has its middle at the floor between two storeys. Its top slopes, to throw off the rain. */
-export const STRING = { high: 0.07, proud: 0.03 } as const;
+/** A string course has its middle at the floor between two storeys. Its top slopes, to throw off the rain. Climbing plants lie over it (`wallPlants.ts`). */
+export const STRING = { high: 0.07, proud: metres(0.05) } as const;
 /** A hood lies round the flat moulding of its window, and stands out past it. Over a window it comes down this far below the arch. */
 const HOOD = { width: 0.045, proud: 0.05, down: 0.1, stops: 4 } as const;
 /** Over a doorway a hood stops this much of the arch's height above its foot, clear of the leaves that stand open beside it. */
@@ -56,13 +56,12 @@ export function carveMouldings(castle: Building): Mouldings {
     }),
   ];
 
-  /** The parts of a stretch of wall that nothing hangs on or opens in, between two heights. */
-  function bareParts({ at, length }: Frame, [s0, s1]: readonly [number, number], low: number, high: number): (readonly [number, number])[] {
+  /** The parts of a stretch of wall that nothing in the way hangs on or opens in. */
+  function bareParts({ at, length }: Frame, [s0, s1]: readonly [number, number], inTheWay: readonly Taken[]): (readonly [number, number])[] {
     const [[ox, oy], [px, py], [qx, qy]] = [at(0, 0, 0), at(1, 0, 0), at(0, 1, 0)];
     const [dx, dy, nx, ny] = [px - ox, py - oy, qx - ox, qy - oy];
     let parts: (readonly [number, number])[] = [[s0, s1]];
-    for (const { from, to, low: foot, high: top } of taken) {
-      if (top <= low || foot >= high) continue;
+    for (const { from, to } of inTheWay) {
       const ends = [from, to].map(([x, y]) => [(x - ox) * dx + (y - oy) * dy, Math.abs((x - ox) * nx + (y - oy) * ny)] as const);
       if (ends.some(([, off]) => off > HALF_WALL + 0.05)) continue;
       const [a, b] = [Math.min(ends[0][0], ends[1][0]), Math.max(ends[0][0], ends[1][0])];
@@ -73,7 +72,7 @@ export function carveMouldings(castle: Building): Mouldings {
   }
 
   /** Between this storey and the next, where a wall goes on past both and nothing stands against it. */
-  function stringCourse(floor: number, cell: PlanCell, walls: readonly ReturnType<typeof wallsAt>[]) {
+  function stringCourse(floor: number, cell: PlanCell, walls: readonly ReturnType<typeof wallsAt>[], inTheWay: readonly Taken[]) {
     const { id, sides } = cell;
     if (storeys.at(floor + 1, id) !== undefined || roofs.has(`${floor + 1} ${id}`) || undersideAt(floor, id) || undersideAt(floor + 1, id)) return;
     const base = (floor - 1) * FLOOR;
@@ -85,7 +84,7 @@ export function carveMouldings(castle: Building): Mouldings {
       if (!storeys.isInside(id) && wallCoveredTo(plan, p, q, true) > base + foot) return;
       const frame = frameOf(p, q, base);
       const [under, over] = [0, 1].map((up) => clearOf(storeys, floor + up, cell, i, walls[up], false));
-      const parts = bareParts(frame, [Math.max(under[0], over[0]), length - Math.max(under[1], over[1])], base + foot, base + foot + STRING.high);
+      const parts = bareParts(frame, [Math.max(under[0], over[0]), length - Math.max(under[1], over[1])], inTheWay);
       for (const [s0, s1] of parts) {
         string(outsideAt(p), frame, s0, s1, foot);
         const [[fx, fy], [tx, ty]] = [frame.at(s0, HALF_WALL, 0), frame.at(s1, HALF_WALL, 0)];
@@ -103,10 +102,12 @@ export function carveMouldings(castle: Building): Mouldings {
   let walls = wallsAt(storeys, 1);
   for (let floor = 1; floor <= storeys.highest; floor++) {
     const next = wallsAt(storeys, floor + 1);
+    const [low, high] = [floor * FLOOR - STRING.high / 2, floor * FLOOR + STRING.high / 2];
+    const inTheWay = taken.filter((one) => one.high > low && one.low < high);
     for (const cell of storeys.cells.values()) {
       const { id, sides } = cell;
       const here = storeys.at(floor, id);
-      if (!isBuilt(here)) stringCourse(floor, cell, [walls, next]);
+      if (!isBuilt(here)) stringCourse(floor, cell, [walls, next], inTheWay);
       // Over the doorways of tall rooms, inside: elsewhere a vault comes down to there.
       if (!isRoom(here) || here.openToSky || here.floor !== floor || !TALL.has(here.kind) || !hasDentils(here.kind, chance)) continue;
       if (hasVault(here) && storeys.topFloorOf(here, id) === floor) continue;
