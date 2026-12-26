@@ -14,6 +14,7 @@ import { furnish, type Furnishings } from './furnish';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
+import { forecourtsOf, narrowsOf, railedWalls, standRailings, type Railings } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
 import { shadeOutside } from './skyShade';
 import { spiralFlight, straightFlight } from './stairs';
@@ -54,6 +55,9 @@ export interface DressedCastle {
   /** Its doors, gates and portcullises, open and closed, and the arches that lead nowhere. */
   doors: Doors;
   doorLight: Uint8Array;
+  /** Its iron railings, their posts and their gates. */
+  railings: Railings;
+  railingLight: Uint8Array;
   /** Each room's number in its corners' light, from 1. */
   roomNumbers: ReadonlyMap<string, number>;
   /** The crown's middle, on its floor, in plan coordinates. */
@@ -140,7 +144,11 @@ class Dresser {
     const towers = raiseTowers(new Storeys(plan, raised), plan, this.chance);
     const bare = new Storeys(plan, raised, towers);
     this.blind = chooseBlindWays({ storeys: bare, chance: this.chance });
-    this.storeys = new Storeys(plan, raised, towers, chooseGrilles(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side)));
+    const railed = railedWalls(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side));
+    // A court with railings needs no portcullis besides.
+    const railedCourts = new Set(railed.map(({ between }) => bare.at(1, between[1])));
+    const isTaken = (floor: number, cell: string, side: number) => this.isBlind(bare, floor, cell, side) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
+    this.storeys = new Storeys(plan, raised, towers, [...railed, ...chooseGrilles(bare, this.chance, isTaken)]);
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
   }
 
@@ -162,14 +170,15 @@ class Dresser {
       hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)),
     };
     const lamps = placeLamps(about);
-    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind });
+    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance) });
+    const railings = standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed);
     const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
-    const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }] = [litPieces(furnishings), litPieces(doors)];
+    const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }, { open: openRailings, light: railingLight }] = [litPieces(furnishings), litPieces(doors), litPieces(railings)];
     const outside = [...this.patches.values()].map((maker) => maker.finish());
-    shadeOutside([...outside, openDoors], storeys);
+    shadeOutside([...outside, openDoors, openRailings], storeys);
     bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
-      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
+      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
@@ -336,7 +345,7 @@ class Dresser {
       // The great doors stand open before a gate: nothing is to hang there.
       if (!indoors && stand.opening === 'gate' && hole) this.takeWall(frame, hole.width + 0.4, 0, hole.top + 0.1);
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening === null || !['arcade', 'narrowArcade', 'railing', 'railingOnBase'].includes(stand.opening) });
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides. Up in a hall there is no floor below a grille on this side, and it stops at the wall.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -665,7 +674,7 @@ class Dresser {
     for (const { floor, between: [one, other], edge, way } of this.storeys.grilles) {
       const room = this.storeys.at(floor, one);
       if (!isIndoors(room) || isBuilt(this.storeys.at(floor, other))) continue;
-      const side = this.storeys.cells.get(one)!.sides.find(({ from }) => from === edge[0])!;
+      const side = this.storeys.cells.get(one)!.sides.find(({ from }) => pointKey(from) === pointKey(edge[0]))!;
       const { width, top } = wayThrough(way, side.length);
       add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width, OPEN_BETWEEN_BARS);
     }
