@@ -467,14 +467,16 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
     const leaf = doorFootprint(piece);
     if (leaf) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), { leaf, low: piece.at[2], high: piece.at[2] + piece.block!.height }]);
   }
-  const kept = pieces.filter(({ model, room, at: [x, y, z], facing }) => {
+  const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
     if (kind === 'Large rug' || kind === 'Runner') return true;
     const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
     const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
+    /** How far what is on a wall stands out from it. */
+    const deep = Math.max(DEEP.onWall, block?.to ?? 0);
     const own: Footprint = kind === 'Trestle table' ? { at: [x, y], run: [fx, fy], long: length / 2 + DEEP.beyondTable, wide: DEEP.besideTable / 2 }
       : isStanding ? { at: [x, y], run: [fx, fy], long: Math.max(width, length) / 2 + 0.05, wide: Math.max(width, length) / 2 + 0.05 }
-        : { at: [x + (fx * DEEP.onWall) / 2, y + (fy * DEEP.onWall) / 2], run: [-fy, fx], long: width / 2, wide: DEEP.onWall / 2 };
+        : { at: [x + (fx * deep) / 2, y + (fy * deep) / 2], run: [-fy, fx], long: width / 2, wide: deep / 2 };
     return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding ? 1 : length) > low && overlaps(leaf, own));
   });
   // Only the models still used, in the order they were.
