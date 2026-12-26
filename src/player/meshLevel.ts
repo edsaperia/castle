@@ -4,8 +4,11 @@ import * as THREE from 'three';
 import { MeshBVH, type SerializedBVH } from 'three-mesh-bvh';
 import type { Level } from './level';
 
+/** The triangles of a level as plain arrays, with nothing worked out yet. */
+export interface Solids { positions: Float32Array; index: Uint32Array }
+
 /** Puts the triangles of many geometries, all in the drawing's coordinates, into one. Only their positions are kept. */
-function mergePositions(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function mergeSolids(geometries: readonly THREE.BufferGeometry[]): Solids {
   const pieces = geometries.map((geometry) => ({ position: geometry.getAttribute('position'), index: geometry.getIndex() }));
   const positions = new Float32Array(pieces.reduce((sum, { position }) => sum + position.count * 3, 0));
   const index = new Uint32Array(pieces.reduce((sum, piece) => sum + (piece.index ?? piece.position).count, 0));
@@ -21,26 +24,26 @@ function mergePositions(geometries: readonly THREE.BufferGeometry[]): THREE.Buff
     vertices += position.count;
     corners += count;
   }
-  return new THREE.BufferGeometry()
-    .setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    .setIndex(new THREE.BufferAttribute(index, 1));
+  return { positions, index };
 }
+
+const treeOver = ({ positions, index }: Solids): MeshBVH =>
+  new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1)));
 
 /** A level as plain arrays: its triangles and the hierarchy over them, which take a while to work out. */
 export interface PackedLevel { positions: Float32Array; tree: SerializedBVH }
 
 /** Works out a level's hierarchy, for `openMeshLevel` to use, perhaps on another thread. */
-export function packMeshLevel(geometries: readonly THREE.BufferGeometry[]): PackedLevel {
-  const merged = mergePositions(geometries);
-  return { positions: merged.getAttribute('position').array as Float32Array, tree: MeshBVH.serialize(new MeshBVH(merged), { cloneBuffers: false }) };
-}
+export const packSolids = (solids: Solids): PackedLevel =>
+  ({ positions: solids.positions, tree: MeshBVH.serialize(treeOver(solids), { cloneBuffers: false }) });
+export const packMeshLevel = (geometries: readonly THREE.BufferGeometry[]): PackedLevel => packSolids(mergeSolids(geometries));
 
 export function openMeshLevel({ positions, tree }: PackedLevel): Level {
   return levelOf(MeshBVH.deserialize(tree, new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3))));
 }
 
 /** The geometries are read once and can be thrown away afterwards. */
-export const createMeshLevel = (geometries: readonly THREE.BufferGeometry[]): Level => levelOf(new MeshBVH(mergePositions(geometries)));
+export const createMeshLevel = (geometries: readonly THREE.BufferGeometry[]): Level => levelOf(treeOver(mergeSolids(geometries)));
 
 function levelOf(tree: MeshBVH): Level {
   const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
