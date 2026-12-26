@@ -6,7 +6,7 @@ export default defineConfig({
   base: '/castle/',
   build: {
     // Every page the site serves.
-    rolldownOptions: { input: ['index.html', 'terrain.html'] },
+    rolldownOptions: { input: ['index.html', 'architecture.html', 'terrain.html'] },
     // Three.js alone is over Vite's default 500 kB warning.
     chunkSizeWarningLimit: 1000,
   },
