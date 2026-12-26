@@ -56,11 +56,13 @@ export interface LampOptions {
   storeys: Storeys;
   chance(name: string): number;
   hasVault(room: Room): boolean;
+  /** How high the ceiling is over the middle of a cell, where it is not the usual vault or timber ceiling. */
+  ceilingOver(room: Room, floor: number, cell: string): number | undefined;
   /** Whether a wall has a window in it on a floor. */
   hasWindow(floor: number, cell: string, side: number): boolean;
 }
 
-export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   /** The plain walls of a cell on a floor, long enough to fix something to. */
@@ -112,9 +114,9 @@ export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions
     for (const id of candidates) {
       const cell = storeys.cells.get(id)!;
       const top = storeys.topFloorOf(room, id);
-      const ceiling = (top - 1) * FLOOR + (hasVault(room) ? VAULT_TOP - 0.13 : TIMBER_CEILING);
+      const ceiling = ceilingOver(room, top, id) ?? (top - 1) * FLOOR + (hasVault(room) ? VAULT_TOP - 0.13 : TIMBER_CEILING);
       // In a high hall they hang low enough to light its floor.
-      const chain = top > room.floor ? 1.1 : 0;
+      const chain = top > room.floor ? Math.max(1.1, (top - room.floor) * FLOOR - 1.4) : 0;
       const at: Place = [...cell.centre, ceiling - chain];
       if (cell.cell.shape === 'joining' || chosen.length >= most || chosen.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < 3)) continue;
       chosen.push(lamp('Chandelier', room.id, at, chance(`chandelier ${room.id} ${id}`) * Math.PI, chain));
@@ -126,6 +128,20 @@ export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions
     const walls = room.cells.flatMap((id) => plainWalls(room.floor, storeys.cells.get(id)!)).filter(({ length }) => length > 1.5);
     const wall = pick(walls, `fire wall ${room.id}`);
     return wall ? [onWall('Fireplace', room.id, wall, (room.floor - 1) * FLOOR)] : [];
+  }
+
+  /** A torch at each landing, and one chandelier down the open middle, half way up. */
+  function wellLamps(room: Room): Lamp[] {
+    const { cells, landings, from } = plan.stairwells.find((well) => well.cells.includes(room.cells[0]))!;
+    const middle = storeys.cells.get(cells[4])!.centre;
+    const [ceiling, half] = [(from + room.floorsHigh - 2) * FLOOR + VAULT_TOP - 0.13, (room.floorsHigh * FLOOR) / 2];
+    return [
+      lamp('Chandelier', room.id, [...middle, ceiling - half], chance(`chandelier ${room.id}`) * Math.PI, half),
+      ...landings.flatMap((id, i) => {
+        const wall = pick(plainWalls(from + i, storeys.cells.get(id)!), `torch ${room.id} ${i}`);
+        return wall ? [onWall('Wall torch', room.id, wall, (from + i - 1) * FLOOR + TORCH_HEIGHT)] : [];
+      }),
+    ];
   }
 
   const lampsOf = (room: Room): Lamp[] => {
@@ -143,6 +159,8 @@ export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions
         return room.cells.length > 1 || isLit(0.4) ? torches(room, 3, room.floor) : [];
       case 'stairTower': case 'straightStair':
         return isLit(0.75) ? torches(room, room.cells.length, room.floor + 1) : [];
+      case 'stairwell':
+        return wellLamps(room);
       case 'chamber':
         if (room.cells.length >= 4 && !hasVault(room) && isLit(0.4)) return [...fire(room), ...candelabra(room, 1)];
         return isLit(0.6) ? candelabra(room, room.cells.length >= 4 ? 2 : 1) : [];

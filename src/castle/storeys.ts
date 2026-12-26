@@ -3,6 +3,7 @@
 import { distance, sidesOf } from '../architecture/plan';
 import type { FloorPlan, Opening, Room } from '../floorplan/floorPlan';
 import { completeCells, cutAt, H, type Cell, type CutMap, type Point } from '../grid/grid';
+import { withOpenWells } from './wells';
 
 /** One cell, with its sides divided wherever the cell across them changes. */
 export interface PlanCell {
@@ -73,17 +74,22 @@ function cellsOf(cuts: CutMap): ReadonlyMap<string, PlanCell> {
 }
 
 export class Storeys {
+  /** The plan, with each open stairwell made one room. */
+  readonly plan: FloorPlan;
   readonly cells: ReadonlyMap<string, PlanCell>;
   /** The highest floor with anything on it. Bare towers and the top room's height can go past the plan's floors. */
   readonly highest: number;
   private readonly fillings = new Map<string, Filling>();
   private readonly openings = new Map<string, Opening>();
   private readonly cuts: CutMap;
+  /** Where a flight in the open leaves or reaches a landing, as `floor landing cell`. */
+  private readonly flightEnds = new Set<string>();
   /** What has been found to stand on each side, by floor. */
   private readonly stands = new Map<Side, Standing[]>();
 
   /** `raised` gives a room more floors of height than the plan does, and `towers` adds solid storeys, as [floor, cell]. */
-  constructor(readonly plan: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = []) {
+  constructor(whole: FloorPlan, readonly raised: ReadonlyMap<string, number> = new Map(), readonly towers: readonly (readonly [number, string])[] = []) {
+    const plan = this.plan = withOpenWells(whole);
     this.cuts = plan.floors[0].cuts;
     this.cells = cellsOf(this.cuts);
     for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
@@ -95,6 +101,10 @@ export class Storeys {
       for (let i = 0; i < floorsHigh; i++) for (const cell of room.cells) this.fillings.set(`${room.floor + i} ${cell}`, room);
     }
     this.highest = highest;
+    for (const { kind, bottom, top, over } of plan.stairs) {
+      if (kind !== 'flight') continue;
+      for (const [{ floor, cell }, beside] of [[bottom, over![0]], [top, over!.at(-1)!]] as const) this.flightEnds.add(`${floor} ${cell} ${beside}`);
+    }
     for (const opening of plan.openings) {
       const [one, other] = opening.between;
       this.openings.set(`${opening.floor} ${one} ${other}`, opening).set(`${opening.floor} ${other} ${one}`, opening);
@@ -139,7 +149,7 @@ export class Storeys {
       if (opening.kind !== 'arcade') return { kind: 'wall', opening: 'doorway' };
       return { kind: 'wall', opening: [cell, side.beyond!].some((id) => this.hasSharpEnd(id, side)) ? 'narrowArcade' : 'arcade' };
     }
-    if (!isRoom(here) || here.kind === 'courtyard' || isWay) return CLEAR;
+    if (!isRoom(here) || here.kind === 'courtyard' || isWay || this.flightEnds.has(`${floor} ${cell} ${side.beyond}`)) return CLEAR;
     // Now a wall-walk or a bridge, beside open air or another walk.
     if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
     return { kind: 'battlements' };

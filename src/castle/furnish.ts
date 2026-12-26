@@ -250,7 +250,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
   }
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair') continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell') continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

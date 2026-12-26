@@ -39,10 +39,12 @@ export function facesOf({ rooms, outside }: DressedCastle) {
 export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean } | null) => void) {
   const { tree, owners } = facesOf(castle.dressed);
   const ray = new THREE.Ray();
+  const steps = new Set(castle.plan.stairs.flatMap(({ bottom, over }) => (over ?? []).map((cell) => `${bottom.floor} ${cell}`)));
   for (const room of castle.plan.rooms) {
     // On a stair the eye would be inside its steps.
     if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair') continue;
     for (const id of room.cells) {
+      if (steps.has(`${room.floor} ${id}`)) continue;
       const [x, y] = castle.dressed.storeys.cells.get(id)!.centre;
       const feet = (room.floor - 1) * 2;
       for (let i = 0; i < 60; i++) {
