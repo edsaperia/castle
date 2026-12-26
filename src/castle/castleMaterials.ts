@@ -1,28 +1,27 @@
 // The castle's materials: the library's pictures under the simplest lighting there is, which a phone draws quickly, with
 // the light that was worked out beforehand for each corner.
 import * as THREE from 'three';
-import { createMaterialLibrary, type MaterialLibrary, type MaterialName } from '../materials/library';
+import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { lessRepeated, varietyOf } from '../materials/variedMaterial';
 import { CARVED_STONE_RELIEF, createCastleLight, lightByCorner, type CastleLight } from './castleLight';
-import type { CastleMaterial, MeshData } from './meshData';
+import { paintPlants, PLANT_SHEET } from './plantPictures';
+import type { MeshData } from './meshData';
 
 export interface CastleMaterials {
   library: MaterialLibrary;
   light: CastleLight;
-  get(name: CastleMaterial): THREE.Material;
-  /** Puts a castle's own glass in the windows. */
-  setGlass(inside: THREE.Material, outside: THREE.Material): void;
+  get(name: MaterialName | 'Ledge plants'): THREE.Material;
 }
 
-export function createCastleMaterials(seed: number): CastleMaterials {
-  const library = createMaterialLibrary(seed);
+export function createCastleMaterials(library: MaterialLibrary): CastleMaterials {
   const light = createCastleLight();
-  const made = new Map<CastleMaterial, THREE.Material>();
+  const made = new Map<MaterialName | 'Ledge plants', THREE.Material>();
   return {
     library,
     light,
     get(name) {
       let material = made.get(name);
+      if (!material && name === 'Ledge plants') made.set(name, material = lightByCorner(plantMaterial(), light));
       if (!material) {
         const stone = name as MaterialName;
         const { map, normalMap } = library.get(stone);
@@ -39,11 +38,19 @@ export function createCastleMaterials(seed: number): CastleMaterials {
       }
       return material;
     },
-    setGlass(inside, outside) {
-      made.set('Stained glass', inside);
-      made.set('Stained glass from outside', outside);
-    },
   };
+}
+
+function plantMaterial(): THREE.MeshLambertMaterial {
+  const map = new THREE.DataTexture(paintPlants(1), PLANT_SHEET.width, PLANT_SHEET.height);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  const material = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide });
+  material.name = 'Ledge plants';
+  return material;
 }
 
 export function castleGeometry({ positions, normals, uvs, light, index }: MeshData): THREE.BufferGeometry {

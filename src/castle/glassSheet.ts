@@ -16,6 +16,9 @@ function glazing(design: GlazingDesign, seed: number): Sheet {
   return glazings.get(key)!;
 }
 
+/** Paints the sheets of panes for some designs ahead of time. */
+export const prepareGlazing = (designs: readonly GlazingDesign[], seed: number): void => { for (const design of designs) glazing(design, seed); };
+
 /** The designs a castle has, the same for the same seed. */
 export function designsFor(castleSeed: number): GlazingDesign[] {
   const chance = chanceOf(castleSeed);
@@ -51,8 +54,11 @@ function finished(texture: THREE.DataTexture): THREE.DataTexture {
   return texture;
 }
 
-/** All the pictures on one sheet, each drawn out to fill its tile. */
-export function glassSheetTexture(pictures: readonly LightPicture[]): THREE.DataTexture {
+/** The one sheet with all the pictures on it. */
+export const glassSheetTexture = (pixels: Uint8Array<ArrayBuffer>): THREE.DataTexture => finished(new THREE.DataTexture(pixels, SHEET.width, SHEET.height));
+
+/** Lays all the pictures out on one sheet, each drawn out to fill its tile. */
+export function glassSheet(pictures: readonly LightPicture[]): Uint8Array<ArrayBuffer> {
   const pixels = new Uint8Array(SHEET.width * SHEET.height * 4);
   const words = new Uint32Array(pixels.buffer);
   pictures.forEach((picture, index) => {
@@ -65,5 +71,5 @@ export function glassSheetTexture(pictures: readonly LightPicture[]): THREE.Data
       }
     }
   });
-  return finished(new THREE.DataTexture(pixels, SHEET.width, SHEET.height));
+  return pixels;
 }
