@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -155,10 +155,11 @@ describe('windows', () => {
 });
 
 describe('what is seen', () => {
-  const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]];
+  // One test for each castle, for each to have a test's own 5 s.
+  const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]].map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const);
 
-  it('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind', () => {
-    each(SOME, (castle) => {
+  it.each(SOME)('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind: %s', (_, one) => {
+    each([one], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let [rays, backs] = [0, 0];
       const holes: string[] = [];
@@ -175,8 +176,8 @@ describe('what is seen', () => {
     });
   });
 
-  it('is always among the rooms that are drawn', () => {
-    each(SOME, (castle) => {
+  it.each(SOME)('is always among the rooms that are drawn: %s', (_, one) => {
+    each([one], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let drawn = 0;
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
@@ -248,11 +249,13 @@ describe('looking out', () => {
 });
 
 describe('making a castle', () => {
+  let again: DressedCastle;
+  beforeAll(() => { again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1)); });
+
   it('gives the same castle again for the same recipe and seed, and another for another seed', () => {
     // ON_LAND's first castle is { ...DEMO_RECIPE, siteKind: 'valley' } and seed 1, made by createCastle: plan, then dressing.
     // Making it once more here, rather than two castles afresh, keeps this test well inside its time.
     const [once] = ON_LAND;
-    const again = dressCastle(firstPlan({ ...DEMO_RECIPE, siteKind: 'valley' }, 1));
     const shapes = ({ rooms, outside, windows, crown }: DressedCastle) => ({ rooms: [...rooms], outside, windows, crown });
     expect(shapes(again)).toEqual(shapes(once.dressed));
     // The dressing follows from the plan alone, as the line above shows; so another seed's other plan is another castle.
