@@ -114,6 +114,7 @@ function placeTower(site: GrandSite) {
       : [SQUARE_TOWER, LARGE_SQUARE_TOWER, CLOVER_TOWER, EIGHT_SIDED_TOWER];
   const inside = new Set(region);
   const hall = new Set(walls.hall);
+  const floors = range(1, building.mainFloors);
   const to = building.mainFloors + 1 + Math.floor(rng() * recipe.towerRise);
   let best: { score: number; shape: TowerShape; anchor: number } | null = null;
   // The shape drawn first is taken if it fits at all, and then the others in turn.
@@ -122,8 +123,8 @@ function placeTower(site: GrandSite) {
     const shape = shapes[(first + i) % shapes.length];
     for (const anchor of region) {
       const cells = at(site, anchor, shape.cells);
-      if (!cells.every((cell) => inside.has(cell) && !building.channel[cell]) || !areClear(site, cells, range(1, building.mainFloors))) continue;
-      if (cells.some((cell) => range(1, building.mainFloors).some((floor) => site.isKeptClear(floor, cell)))) continue;
+      if (!cells.every((cell) => inside.has(cell) && !building.channel[cell]) || !areClear(site, cells, floors)) continue;
+      if (cells.some((cell) => floors.some((floor) => site.isKeptClear(floor, cell)))) continue;
       if (cells.some((cell) => lattice.neighbours[cell].some((n) => hall.has(n))) || !site.mayHold(cells)) continue;
       if (!at(site, anchor, shape.octagons).every((cell) => building.canBeOctagon(cell))) continue;
       const near = building.towers.reduce((sum, tower) => sum + Math.max(0, 8 - Math.min(...tower.cells.map((cell) =>
@@ -186,38 +187,52 @@ function placeHall(site: GrandSite) {
   throw new NoSpace('no space for a great hall');
 }
 
+/** For an arch with its rooms from `low` up to `to`: the cells it can pass over, and those its ends can stand on. */
+function archGround(site: GrandSite, low: number, to: number): { spans: Uint8Array; supports: Uint8Array } {
+  const { building, lattice, region } = site;
+  const [spans, supports] = [new Uint8Array(lattice.count), new Uint8Array(lattice.count)];
+  for (const cell of region) {
+    const height = building.height[cell];
+    // There is at least a floor of air between the block and what it passes over.
+    if (height <= low - 2 && areClear(site, [cell], range(Math.max(2, height + 1), to)) && range(2, to).every((floor) => !site.isKeptClear(floor, cell))) spans[cell] = 1;
+    if (building.spanFrom[cell] === 0 && building.owner[1][cell] < 0 && range(1, low - 1).every((floor) => building.isFree(floor, cell))) supports[cell] = 1;
+  }
+  return { spans, supports };
+}
+
 /**
  * A block of rooms carried over open ground, or over the roof of something low, from one tall part of the castle to
  * another. Where there is nothing tall enough at one end, a support is built there from the ground up.
  */
 function placeArch(site: GrandSite) {
   const { building, lattice, region, recipe, rng } = site;
-  const inside = new Set(region);
   const isMagic = recipe.magic >= FREE_SPANS;
   const main = building.mainFloors;
   const from = 3 + Math.floor(rng() * Math.min(main - 2, 3));
   let best: { score: number; arch: DraftArch; supports: number[] } | null = null;
   for (const low of range(3, Math.min(main, 6))) {
     const to = Math.min(main, low + Math.floor(rng() * 3));
-    /** Whether the block can pass over a cell: there is at least a floor of air between. */
-    const canSpan = (cell: number) => inside.has(cell) && building.height[cell] <= low - 2 && areClear(site, [cell], range(Math.max(2, building.height[cell] + 1), to))
-      && range(2, to).every((floor) => !site.isKeptClear(floor, cell));
-    const canSupport = (cell: number) => inside.has(cell) && building.spanFrom[cell] === 0 && building.owner[1][cell] < 0 && range(1, low - 1).every((floor) => building.isFree(floor, cell));
+    const { spans, supports: holds } = archGround(site, low, to);
+    const canSpan = (cell: number) => cell >= 0 && spans[cell] === 1;
+    const canSupport = (cell: number) => cell >= 0 && holds[cell] === 1;
     for (const along of ['a', 'b'] as const) {
       const step = (cell: number, forward: number, aside: number) => along === 'a'
         ? lattice.at(lattice.a(cell) + forward, lattice.b(cell) + aside) : lattice.at(lattice.a(cell) + aside, lattice.b(cell) + forward);
       for (const corner of region) {
         if (!canSpan(corner)) continue;
+        /** Whether a row across the block, so far along, is all of one sort. */
+        const isRow = (i: number, width: number, may: (cell: number) => boolean) => {
+          for (let j = 0; j < width; j++) if (!may(step(corner, i, j))) return false;
+          return true;
+        };
         for (const width of [2, 3, 4]) {
-          const row = (i: number) => range(0, width - 1).map((j) => step(corner, i, j));
-          const start = row(-1);
-          if (!start.every(canSupport)) continue;
+          if (!isRow(-1, width, canSupport)) continue;
           for (let length = 1; length <= LONGEST_ARCH; length++) {
-            if (!row(length - 1).every((cell) => cell >= 0 && canSpan(cell))) break;
-            const end = row(length);
-            if (length < 2 || width * length < 6 || !end.every((cell) => cell >= 0 && canSupport(cell))) continue;
-            const supports = [...start, ...end];
-            const cells = range(0, width - 1).flatMap((j) => range(0, length - 1).map((i) => step(corner, i, j)));
+            if (!isRow(length - 1, width, canSpan)) break;
+            if (length < 2 || width * length < 6 || !isRow(length, width, canSupport)) continue;
+            const across = range(0, width - 1);
+            const supports = [-1, length].flatMap((i) => across.map((j) => step(corner, i, j)));
+            const cells = across.flatMap((j) => range(0, length - 1).map((i) => step(corner, i, j)));
             if (!site.mayHold([...cells, ...supports])) continue;
             const missing = supports.reduce((sum, cell) => sum + Math.max(0, low - building.height[cell]), 0);
             const overCourt = cells.filter((cell) => building.height[cell] === 0).length / cells.length;
