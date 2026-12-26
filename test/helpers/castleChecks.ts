@@ -35,8 +35,8 @@ export function facesOf({ rooms, outside }: DressedCastle) {
   return { tree: new MeshBVH(geometry, { indirect: true }), owners };
 }
 
-/** Looks 60 ways from the middle of every cell of every room with a ceiling. */
-export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean } | null) => void) {
+/** Looks 60 ways from the middle of every cell of every room with a ceiling. What a look meets is placed in plan, with z up. */
+export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean; at: readonly [number, number, number] } | null) => void) {
   const { tree, owners } = facesOf(castle.dressed);
   const ray = new THREE.Ray();
   const steps = new Set(castle.plan.stairs.flatMap(({ bottom, over }) => (over ?? []).map((cell) => `${bottom.floor} ${cell}`)));
@@ -55,7 +55,7 @@ export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit:
         ray.origin.set(x + 0.03, feet + 0.8, -y + 0.02);
         ray.direction.set(level * Math.cos(turn), up, level * Math.sin(turn));
         const hit = tree.raycastFirst(ray, THREE.DoubleSide);
-        visit({ room: room.id, x: x + 0.03, y: y - 0.02, feet }, hit && { owner: owners[hit.faceIndex!], isBack: hit.face!.normal.dot(ray.direction) > 1e-4 });
+        visit({ room: room.id, x: x + 0.03, y: y - 0.02, feet }, hit && { owner: owners[hit.faceIndex!], isBack: hit.face!.normal.dot(ray.direction) > 1e-4, at: [hit.point.x, -hit.point.z, hit.point.y] });
       }
     }
   }
