@@ -159,9 +159,11 @@ describe('a moat beside a river', () => {
 });
 
 describe('stones fallen from a broken tower', () => {
+  let castle: ReturnType<typeof standCastle>;
+  beforeAll(() => { castle = standCastle({ siteKind: 'river' }, 1); });
+
   it('do not hang over the water', () => {
     // Here the tower over the river has lost its spire.
-    const castle = standCastle({ siteKind: 'river' }, 1);
     const { storeys } = castle.dressed;
     const see = looker(castle);
     let looks = 0;

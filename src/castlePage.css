@@ -323,6 +323,7 @@ body:has(#diagnostic) #making {
   display: none;
 }
 
+#view-kind,
 #sensitivities {
   display: grid;
   grid-template-columns: 1fr;
@@ -335,6 +336,7 @@ body:has(#diagnostic) #making {
   font-size: 14px;
 }
 
+#view-kind label,
 #sensitivities label {
   display: flex;
   justify-content: space-between;
@@ -353,6 +355,7 @@ body:has(#diagnostic) #making {
   touch-action: pan-y;
 }
 
+#view-kind .tick,
 #sensitivities .tick {
   justify-content: flex-start;
   align-items: center;
@@ -360,6 +363,7 @@ body:has(#diagnostic) #making {
   min-height: 36px;
 }
 
+#view-kind .tick input,
 #sensitivities .tick input {
   width: 20px;
   height: 20px;
@@ -371,5 +375,43 @@ body:has(#diagnostic) #making {
 @media not (pointer: coarse) {
   #sensitivities .for-touch {
     display: none;
+  }
+}
+
+/* Crouching, on a phone: a round button in the bottom right corner, beside the prototypes' when they are on. C on a keyboard. */
+#crouch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  body:not(.making) #crouch {
+    position: fixed;
+    z-index: 2;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    display: block;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 2px solid rgb(250 247 240 / 75%);
+    border-radius: 50%;
+    background: rgb(47 43 38 / 35%);
+    color: #faf7f0;
+    font: inherit;
+    font-size: 12px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.playing:not(.making) #crouch {
+    right: calc(12px + 2 * 56px + 2 * 10px + env(safe-area-inset-right));
+  }
+
+  body:not(.making) #crouch.held {
+    background: rgb(232 201 122 / 70%);
+    color: #2f2b26;
   }
 }

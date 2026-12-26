@@ -6,6 +6,8 @@ import type { Planting } from './planting';
 
 export interface PlantingView {
   readonly object: THREE.Object3D;
+  /** Leaves out the plots of which nothing may be seen, until it is asked again. */
+  hide(sees: (ball: THREE.Sphere) => boolean): void;
   /** Chooses what to draw for a camera, whose matrices are up to date. */
   showFor(camera: THREE.PerspectiveCamera): void;
   dispose(): void;
@@ -34,7 +36,7 @@ export function createPlantingView({ meshes, plots }: Planting, materials: Castl
     object.add(mesh);
     return { material: data.material, mesh, all, index: geometry.index! };
   });
-  const seen = plots.map(({ ball: [x, y, z, radius], parts }) => ({ ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), parts }));
+  const seen = plots.map(({ ball: [x, y, z, radius], parts }) => ({ ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), parts, isHidden: false }));
   const frustum = new THREE.Frustum();
   const matrix = new THREE.Matrix4();
   /** How each plot was last drawn: 0 for not at all, or one card in so many. */
@@ -42,10 +44,11 @@ export function createPlantingView({ meshes, plots }: Planting, materials: Castl
 
   return {
     object,
+    hide(sees) { for (const plot of seen) plot.isHidden = !sees(plot.ball); },
     showFor(camera) {
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      const every = seen.map(({ ball }) => {
-        if (!frustum.intersectsSphere(ball)) return 0;
+      const every = seen.map(({ ball, isHidden }) => {
+        if (isHidden || !frustum.intersectsSphere(ball)) return 0;
         const away = ball.distanceToPoint(camera.position);
         return away < FLOWERS[0] ? 1 : away < FLOWERS[1] ? 2 : 4;
       });

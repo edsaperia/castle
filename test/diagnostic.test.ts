@@ -48,7 +48,7 @@ describe('the report to paste', () => {
   const REPORT: Report = {
     ...WALKING, when: '2026-12-26T16:30:00.000Z', commit: 'abc123', offline: 'page came from the kept site; kept: 1a2b (this page)',
     address: 'https://example.test/castle/', castle: 'seed 12, ?seed=12', sky: 'autumn, storm, 17.5 h', told: [{ words: 'TypeError: a', places: 'draw view.js:3:4' }, { words: 'b', places: '' }],
-    lastWalk: { seconds: 2.04, ago: 4, distance: 0.01 }, pitch: -0.1, lookTouch: undefined, settings: { look: 1.25, move: 0.8, isUpInverted: true },
+    lastWalk: { seconds: 2.04, ago: 4, distance: 0.01 }, pitch: -0.1, lookTouch: undefined, settings: { look: 1.25, move: 0.8, isUpInverted: true, view: 'third' },
     touches: [{ words: 'touch -7 down at 1, 2: move', ago: 6.12 }], screen: '844 by 390 at 3',
   };
 
@@ -75,6 +75,7 @@ Mozilla/5.0 (iPhone)
 Pitch: -0.10
 Look: by swiping, free
 Sensitivity: look 125%, move 80%, up and down inverted
+View: third person
 Last walk: told for 2.0 s, until 4.0 s ago, went 0.01 (STUCK)
 Touches: 
   6.1 s ago: touch -7 down at 1, 2: move

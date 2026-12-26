@@ -101,8 +101,11 @@ A kitchen is only chosen where its hearth fits, and a stable where stalls do. Ro
 - it is clear of the walls, their shafts, lamps, open doors and other pieces;
 - it is not within 1 m of the front of a door, in front of a fire, or, if it is higher than 1.2 m, close beside a window;
 - it is off every route, with 0.4 m to each side of it;
+- it is off the room's **lanes** (`lanes.ts`), 0.64 m wide: from each doorway straight to every other, by one of the shortest ways from cell to cell, and through each **neck**, where the room is one cell's side wide and there is no other way on;
 - the floor before it is free, and beside beds. A great bed has both sides free, a single bed one;
 - **every way into the room can still be walked to from every other**, and so can the floor before every piece. The room's floor is searched for this, 18 cm at a time, as wide as the player. Where an open door leaves a gap too narrow for that search to see, the gap itself is kept clear.
+
+**The rest of the castle's rooms** keep the same doorways, necks and lanes clear of shelves, weapon racks, suits of armour and chairs (`isOffLanes` in `furnish.ts`). The long tables of halls keep only the doorways and necks clear, for one walks round them.
 
 So it works for a room of any size and shape, and for one that is walked through.
 

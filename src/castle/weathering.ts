@@ -68,7 +68,12 @@ export function weathered<T extends THREE.Material>(material: T, { uniforms }: W
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFacing;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacing = normalize(mat3(modelMatrix) * normal);');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vFacing = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        #else
+          vFacing = normalize(mat3(modelMatrix) * normal);
+        #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${PARS}`)
       .replace('#include <color_fragment>', `${WEATHERED}\n#include <color_fragment>`);

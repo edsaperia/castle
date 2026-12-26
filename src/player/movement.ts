@@ -5,7 +5,7 @@
 // it and is stepped on to; whatever is higher pushes it away, level, which is what makes it slide along walls.
 import type { Level } from './level';
 import {
-  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, FAST_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
+  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
 } from './measures';
 
 export interface Player {
@@ -23,6 +23,8 @@ export interface Player {
   /** How fast the player is falling: 0 or less. */
   readonly vy: number;
   readonly standing: boolean;
+  /** Whether it is crouched: slower, lower, and harder to see and hear. The body it collides with is the same. */
+  readonly crouching?: boolean;
 }
 
 /** What the player wants to do. It holds until it changes. */
@@ -32,6 +34,8 @@ export interface Wish {
   /** From -1 (back) to 1 (forward). */
   readonly forward: number;
   readonly fast: boolean;
+  /** Crouched, at the crouching pace. */
+  readonly crouch?: boolean;
 }
 
 export const STAND_STILL: Wish = { right: 0, forward: 0, fast: false };
@@ -110,7 +114,7 @@ const towards = (from: number, to: number, most: number) => from + Math.min(most
 export function tick(level: Level, player: Player, wish: Wish): Player {
   // The wish is a pace in the direction faced. Two keys at once are no faster than one.
   const size = Math.hypot(wish.right, wish.forward);
-  const pace = (wish.fast ? FAST_SPEED : WALK_SPEED) / Math.max(1, size);
+  const pace = (wish.crouch ? CROUCH_SPEED : wish.fast ? FAST_SPEED : WALK_SPEED) / Math.max(1, size);
   const [sin, cos] = [Math.sin(player.yaw), Math.cos(player.yaw)];
   const wantX = (wish.right * cos - wish.forward * sin) * pace;
   const wantZ = (-wish.right * sin - wish.forward * cos) * pace;
@@ -124,8 +128,9 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   const reach = player.standing ? STEP_HEIGHT : -vy * TICK;
   const attempt = (dx: number, dz: number) => {
     const moved = tryMove(level, player, dx, dz, reach);
-    return moved && { ...player, ...moved, vx, vz, vy: moved.standing ? 0 : vy };
+    return moved && { ...player, ...moved, vx, vz, vy: moved.standing ? 0 : vy, crouching };
   };
+  const crouching = wish.crouch === true;
   // Where the body can't fit at all it stays put, wedged if it was falling, and is free to walk back out.
-  return attempt(vx * TICK, vz * TICK) ?? attempt(0, 0) ?? { ...player, vx, vz, vy: 0, standing: true };
+  return attempt(vx * TICK, vz * TICK) ?? attempt(0, 0) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
 }
