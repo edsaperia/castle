@@ -99,3 +99,15 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **terrain**: the land the castle stands on, made from a seed; its ground is a **heightfield**.
 - **castle site**: the flat, dry disc near the map's middle where the castle goes; its **relief** is its highest ground less its lowest.
 - **lake level**: the height of a lake's surface, where it would spill over. **snow line** / **tree line**: where snow starts on level ground / above which no tree grows.
+- **feature**: one thing a castle has besides its walls, floors, roofs and land, such as its doors or its garden, in a file of its own under `src/castle/features/` with a line in the list of features.
+- **wide vault** / **half pier**: a vault spanning up to 3 cells from pier to pier, under a great arch or over a high hall / the pier against the wall at each end of a great arch.
+- **balustrade**: a low rail on small stone posts, along a flight or a landing.
+- **bay**: a cell or two of a corridor or room that opens to it with no wall between, and leads nowhere else.
+- **midstream piers**: the row of piers in the middle of a river or gorge that the castle's vaults over it stand on.
+- **railings** / **forecourt**: tall iron bars with spear points, in bays between stone posts / the railed ground before a gate.
+- **entrance**: what stands before a gate: a **gatehouse** (two round towers forward of the wall, with a vaulted passage), a **porch** (a carved arch under a gable at the head of a flight of steps) or a plain gate. **machicolation**: battlements that stand out on corbels, with holes between them.
+- **moat** / **ditch**: water, or on rock a dry cut, round the castle or across its front. **drawbridge**: the timber deck let down on chains from the gatehouse. **barbican**: the walled court beyond the bridge, with its gate in its side. **approach**: the road from where the player starts up to the front gate.
+- **grounds** / **plot**: the lawns and garden plots round a castle / one square of them with a path round it: a lawn, beds, a knot garden or a maze.
+- **garden piece**: something that stands in a court or the grounds, such as a statue, fountain or hedge; **centrepiece**: the large one in the middle of a court; **avenue**: matching pairs beside the way to a gate. **knot garden**: low hedges in a pattern, with flowers between. **topiary**: a bush clipped to a shape. **arbour**: an arch over a path with roses on it.
+- **arms**: shields (**heater**, **round**, **kite**), weapons, a **trophy** (a fan of weapons behind a shield), a **weapon rack** and a **suit of armour**; a **guard room** is a chamber mostly hung with them.
+- **purpose**: what a chamber is for, such as a bedchamber or a study, which decides its furniture. **four-poster**, **canopy**, **truckle** and **day bed**; **console table** (narrow, against a wall); **vanity** (a dressing table with a mirror); **washstand** (basin and ewer, or a stone sink).
