@@ -25,7 +25,7 @@ const CASTLES = ([['valley', 1], ['coast', 3]] as const).map(([siteKind, seed]) 
     const { x: mx, z: mz } = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
     return [mx, -mz] as const;
   };
-  const meadow = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'), dressed.standing);
+  const meadow = createMeadow(land, dressed.storeys, dressed.garden.covered, onMap, toMap.elements[13], seasonChange('summer'), dressed.standing);
   return { plan, dressed, ground, land, toMap, meadow };
 });
 /** Every tuft within 40 of a castle's middle. */
@@ -42,9 +42,9 @@ const TUFTS = CASTLES.map(({ meadow }) => {
 
 describe('blades of grass', () => {
   it('stand on the ground, all over the meadows and in the courts', () => {
+    let inCourts = 0;
     CASTLES.forEach(({ ground, toMap, dressed }, k) => {
       expect(TUFTS[k].length).toBeGreaterThan(20_000);
-      let inCourts = 0;
       for (const { x, y, up } of TUFTS[k]) {
         const place = new THREE.Vector3(x, up, -y).applyMatrix4(toMap);
         expect(Math.abs(place.y - heightAt(ground.terrain.field, place.x, -place.z))).toBeLessThan(0.001);
@@ -54,8 +54,9 @@ describe('blades of grass', () => {
           inCourts++;
         }
       }
-      expect(inCourts).toBeGreaterThan(50);
     });
+    // A small court's grass can be all but covered by its fountain, so this is of both castles together.
+    expect(inCourts).toBeGreaterThan(50);
   });
 
   it('never come up through a floor or paving, or stand against a wall', () => {

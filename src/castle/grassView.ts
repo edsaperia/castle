@@ -155,10 +155,10 @@ export interface TuftsView {
   dispose(): void;
 }
 
-export function createTuftsView(land: Ground, { storeys, standing }: Pick<DressedCastle, 'storeys' | 'standing'>, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook): TuftsView {
+export function createTuftsView(land: Ground, { storeys, standing, garden }: Pick<DressedCastle, 'storeys' | 'standing' | 'garden'>, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook): TuftsView {
   const map = toPlan.clone().invert();
   const place = new THREE.Vector3();
-  const meadow = createMeadow(land, storeys, (x, y) => {
+  const meadow = createMeadow(land, storeys, garden.covered, (x, y) => {
     place.set(x, 0, -y).applyMatrix4(map);
     return [place.x, -place.z];
   }, map.elements[13], seasonChange(season), standing);

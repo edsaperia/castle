@@ -1,11 +1,12 @@
-// The castle's shapes as plain arrays, ready for the graphics chip. No Three.js: the drawing and the player's level both
+// The castle's shapes as plain arrays, ready for the graphics chip. Of Three.js, only its types: the drawing and the player's level both
 // wrap these. Places go in as plan coordinates (x, y on the ground, z up) and are kept in the drawing's (y up).
+import type * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
 
 export type Place = readonly [x: number, y: number, z: number];
 
 /** What a face is made of: one of the castle's materials, or stained glass, which looks one way from inside and another from outside, or a plant's picture. */
-export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants';
+export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside' | 'Ledge plants' | 'Water';
 
 export interface MeshData {
   material: CastleMaterial;
@@ -57,6 +58,21 @@ class Sheet {
       this.uvs[at * 2 + 1] = z / Math.max(level, 0.2);
     }
     return at;
+  }
+
+  /** A corner of a shape that is already as it is drawn: y up, and with its own texture coordinates. */
+  drawn(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number): void {
+    const at = this.corners++;
+    if (at === this.room) this.grow();
+    this.positions[at * 3] = x;
+    this.positions[at * 3 + 1] = y;
+    this.positions[at * 3 + 2] = z;
+    this.normals[at * 4] = Math.round(nx * 127);
+    this.normals[at * 4 + 1] = Math.round(ny * 127);
+    this.normals[at * 4 + 2] = Math.round(nz * 127);
+    this.uvs[at * 2] = u;
+    this.uvs[at * 2 + 1] = v;
+    this.index.push(at);
   }
 
   private grow() {
@@ -151,6 +167,27 @@ export class MeshMaker {
         if (!same(rows[j - 1][i - 1], rows[j - 1][i])) sheet.index.push(a, b, c);
         if (!same(rows[j][i], rows[j][i - 1])) sheet.index.push(a, c, d);
       }
+    }
+  }
+
+  /**
+   * A shape made with Three.js, in its own coordinates, put in its place by `matrix`. Each of its triangles is laid with the
+   * material square on, from a place of its own in the pattern, unless the shape says where (`isLaid`).
+   */
+  shape(material: CastleMaterial, geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, isLaid = false): void {
+    const sheet = this.sheet(material);
+    const [position, normal, uv] = ['position', 'normal', 'uv'].map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
+    const e = matrix.elements;
+    const turned = (x: number, y: number, z: number, row: number) => e[row] * x + e[4 + row] * y + e[8 + row] * z;
+    for (let i = 0; i < position.count; i += 3) {
+      const [a, b, c] = [i, i + 1, i + 2].map((k): Place => [position.getX(k), position.getY(k), position.getZ(k)]);
+      const [fx, fy, fz] = cross(minus(b, a), minus(c, a)).map(Math.abs);
+      [a, b, c].forEach(([x, y, z], k) => {
+        const [nx, ny, nz] = [normal.getX(i + k), normal.getY(i + k), normal.getZ(i + k)];
+        const [u, v] = isLaid ? [uv.getX(i + k), uv.getY(i + k)] : fy > fx && fy > fz ? [x, -z] : fx > fz ? [z, y] : [x, y];
+        sheet.drawn(turned(x, y, z, 0) + e[12], turned(x, y, z, 1) + e[13], turned(x, y, z, 2) + e[14],
+          turned(nx, ny, nz, 0), turned(nx, ny, nz, 1), turned(nx, ny, nz, 2), isLaid ? u : u + e[12], isLaid ? v : v + e[14]);
+      });
     }
   }
 
