@@ -75,6 +75,7 @@ const MOSS: Colour = [92, 98, 58];
 
 function paintStones(seed: number, span: number, { stone, inside }: StoneMap, look: StoneLook): Surface {
   const surface = createSurface(SIZE, SIZE, span);
+  surface.pieces = { of: stone };
   const field = (label: string, cells: number, octaves: number) =>
     noiseField(SIZE, SIZE, deriveSeed(seed, label), { cells: [cells, cells], octaves });
   const lumps = field('lumps', 12, 4);
@@ -251,12 +252,14 @@ export function chequeredTileFloor(seed: number): Surface {
   ];
   const [dark, light] = pick(schemes, createRng(deriveSeed(seed, 'scheme'))());
   const surface = createSurface(SIZE, SIZE, metres(1.6), { roughness: 0.6 });
+  const isDarkTile = (id: number) => ((id % across) + Math.floor(id / across)) % 2 === 0;
+  surface.pieces = { of: stone, kinds: Uint8Array.from(slabs, (_, id) => Number(isDarkTile(id))) };
   const wear = noiseField(SIZE, SIZE, deriveSeed(seed, 'wear'), { cells: [3, 3], octaves: 6 });
   const grain = noiseField(SIZE, SIZE, deriveSeed(seed, 'grain'), { cells: [80, 80], octaves: 2 });
   const chips = noiseField(SIZE, SIZE, deriveSeed(seed, 'chips'), { cells: [14, 14], octaves: 4 });
   for (let i = 0; i < stone.length; i++) {
     const id = stone[i];
-    const isDark = ((id % across) + Math.floor(id / across)) % 2 === 0;
+    const isDark = isDarkTile(id);
     const chipped = smoothstep(0.66, 0.84, chips[i]) * 6;
     const face = smoothstep(0, 3, inside[i] - 1.4 - chipped);
     const worn = smoothstep(0.45, 0.75, wear[i]) * 0.55;
@@ -278,6 +281,8 @@ export function roofSlates(seed: number): Surface {
     return { starts: startsOf(widths), shift: (course % 2) * (SIZE / 16) + rng() * 10 + 12, drops: widths.map(() => rng() * 9) };
   });
   const surface = createSurface(SIZE, SIZE, metres(2), { roughness: 0.72 });
+  const pieces = new Int32Array(SIZE * SIZE);
+  surface.pieces = { of: pieces };
   const ragged = noiseField(SIZE, SIZE, deriveSeed(seed, 'ragged'), { cells: [32, 32], octaves: 2 });
   const layers = noiseField(SIZE, SIZE, deriveSeed(seed, 'layers'), { cells: [6, 24], octaves: 4 });
   const lichen = noiseField(SIZE, SIZE, deriveSeed(seed, 'lichen'), { cells: [9, 9], octaves: 4 });
@@ -305,6 +310,7 @@ export function roofSlates(seed: number): Surface {
         above = y + 12 + SIZE - course * rise - rows[course % courses].drops[slate.k];
       }
       const id = (course % courses) * 16 + slate.k;
+      pieces[i] = id;
       const gap = smoothstep(0.6, 2.6, slate.side + (ragged[i] - 0.5) * 2);
       const upSlope = clamp01(above / rise);
       surface.relief[i] = gap * (3 - 2.6 * upSlope) + (layers[i] - 0.5) * 3 + (hash01(id, seed) - 0.5) * 2;
