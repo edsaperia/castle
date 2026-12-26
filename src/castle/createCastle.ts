@@ -81,7 +81,7 @@ export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Play
 
 export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
-const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
+export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
 
 /** The plan of a castle. A wall that follows the edge of its site has to know the land first; any other does not. */
 export function planFor(recipe: RecipeRequest, seed: number): Planned {
@@ -138,30 +138,34 @@ export interface PackedStone {
   storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[]; grilles: readonly Grille[] };
   level: PackedLevel;
 }
+/** The same before its level is worked out, which another thread can do. */
+export type PackedShape = Omit<PackedStone, 'level'>;
 export interface PackedLand { land: Land; turn: number; toPlan: number[]; level: PackedLevel }
 
-export const packStone = ({ plan, dressed: whole, level }: Stone): PackedStone => {
-  const { plan: _, storeys, ...dressed } = whole;
-  return { plan, dressed, cloths: placeCloths(whole), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles }, level };
-};
+export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
+  ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
+export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnType<typeof buildLand>): PackedLand =>
   ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), level });
 
-/** What the page needs of a castle, to draw it and to walk in it. */
-export interface OpenCastle {
+/** What the page needs of a castle to draw it. */
+export interface CastleShape {
   plan: FloorPlan;
   dressed: DressedCastle;
   cloths: CastleCloths;
   land: Land;
   turn: number;
   toPlan: THREE.Matrix4;
+}
+/** And to walk in it. */
+export interface OpenCastle extends CastleShape {
   level: Level;
   start: Player;
 }
 
-export function openCastle({ plan, dressed, cloths, storeys: { raised, towers, grilles }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
-  return {
-    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land,
-    turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: bothLevels(openMeshLevel(level), openMeshLevel(outdoors)), start: startBefore(plan),
-  };
+export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan }: PackedLand): CastleShape {
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan) };
 }
+export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
+  ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start: startBefore(shape.plan) });
+export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);
