@@ -9,6 +9,7 @@ All of it is added when the site is built, by the Vite plugin in `src/offline/of
 | `offlineSite.ts` | Gives each page its head, and writes the web app manifest, the icons and `service-worker.js` |
 | `serviceWorker.ts` | Keeps the site on the device and answers for it |
 | `keepOffline.ts` | Runs on every page: starts the service worker, and asks for a newer version at each visit |
+| `keptVersions.ts` | Says which versions are kept, and which one a page is, for the castle's debug info |
 | `homeScreenIcon.ts` | Draws the icon, as a PNG |
 
 The service worker is our own, not `vite-plugin-pwa`'s. It is short, it needs nothing downloaded, and it does two things that Workbox does not do by itself: it checks every file against its hash, and it removes itself when it is stuck.

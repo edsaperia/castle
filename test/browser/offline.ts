@@ -78,6 +78,14 @@ async function checkCastle() {
   await picture('offline-castle');
   step('offline, a refresh of the castle works');
 
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#options button').first().click();
+  await page.click('#copy-debug');
+  await page.waitForFunction(() => document.querySelector('#copy-debug')!.textContent === 'Copied', null, limit);
+  const version = kept.name.slice('castle '.length);
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(`\nOffline: page came from the kept site; kept: ${version} (this page)\n`));
+  step('the debug info says that the page is from the kept version');
+
   // The castle page may keep its buttons in a panel, behind the first button of #options.
   if (!await page.isVisible('#new-castle')) await page.locator('#options button').first().click();
   await page.click('#new-castle');

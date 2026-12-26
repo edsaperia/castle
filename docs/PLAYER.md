@@ -32,6 +32,7 @@ To put the player in another level: `createWalk(createMeshLevel(geometries), pla
 - **Computer:** W A S D or the arrow keys, Shift for the faster pace, and the mouse once the page has been clicked. Esc lets the mouse go.
 - **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half the **look stick**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The look stick turns faster the further it is pushed, up to 150° a second.
 - **Touches are numbered by the browser,** and Safari's numbers on an iPhone are often below 0. A number says only which touch it is: none of them means "no touch".
+- **A browser may never say that a touch has ended.** So a stick whose finger is not on the glass any more, by the browser's own count of fingers, is let go. `controls.touches` keeps the last of what was heard, for the debug info.
 
 ## The practice ground (`src/walk/`)
 
