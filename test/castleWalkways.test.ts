@@ -133,6 +133,43 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
   });
 });
 
+describe.each([21, 41])('the balustrades of bridges and open stairwells: seed %i', (seed) => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle({ ...DEMO_RECIPE, entrance: 'gatehouse' }, seed); });
+
+  it('stand wherever one could step off', () => {
+    const { storeys } = castle.dressed;
+    const { rooms, stairs } = castle.plan;
+    const see = looker(castle);
+    const centreOf = (id: string) => storeys.cells.get(id)!.centre;
+    /** Something stands between a place and where one would step off, as high as a rail is, or as the gaps of battlements are. */
+    const isGuarded = ([x, y]: readonly [number, number], floor: number, [ox, oy]: readonly [number, number], what: string, heights = [0.47]) => {
+      const met = heights.map((up) => see([x, y, floor + up], [ox - x, oy - y, 0])?.distance ?? Infinity);
+      expect(Math.min(...met), what).toBeLessThan(Math.hypot(ox - x, oy - y) + 0.12);
+    };
+    let [onBridges, onStairs] = [0, 0];
+    for (const { id, kind, floor, cells } of rooms) {
+      if (kind !== 'bridge') continue;
+      for (const cell of cells) {
+        for (const side of storeys.cells.get(cell)!.sides) {
+          if (['clear', 'wall'].includes(storeys.standing(floor, cell, side).kind)) continue;
+          onBridges++;
+          isGuarded(centreOf(cell), (floor - 1) * 2, [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2], id, [0.47, 0.2]);
+        }
+      }
+    }
+    for (const { id, cells } of castle.plan.stairwells) {
+      const middle = centreOf(cells[4]);
+      const halfWay = (cell: string): [number, number] => { const [x, y] = centreOf(cell); return [(x + middle[0]) / 2, (y + middle[1]) / 2]; };
+      for (const { bottom, over } of stairs.filter((stair) => stair.kind === 'flight' && cells.includes(stair.bottom.cell))) {
+        // Half way up each of its two runs.
+        for (const [k, climbed] of [[0, 0.5], [2, 1.5]] as const) { onStairs++; isGuarded(centreOf(over![k]), (bottom.floor - 1) * 2 + climbed + 0.05, halfWay(over![k]), `a flight of ${id}`); }
+      }
+    }
+    expect([onBridges, onStairs].every((count) => count > 3)).toBe(true);
+  });
+});
+
 describe('a cloister', () => {
   let castle: Standing;
   beforeAll(() => { castle = standCastle({ cloisters: 1, entrance: 'gatehouse' }, 21); });
