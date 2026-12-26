@@ -296,6 +296,7 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
     const from = inHalf(cell);
     // Where the two sides differ, nothing has been laid out yet.
     const isShared = half.blocked[from] === 0;
+    whole.blocked[cell] = half.blocked[from];
     if (isShared) {
       whole.height[cell] = half.height[from];
       whole.inside[cell] = half.inside[from];

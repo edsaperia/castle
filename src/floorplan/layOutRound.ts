@@ -231,41 +231,42 @@ class RoundLayoutMaker extends LayoutMaker {
     /** Which way it goes on a floor: in towards the middle on the top one, and the other way on each one below. */
     const way = (floor: number) => ((floors - floor) % 2 === 0 ? -1 : 1);
     const isDoor = (id: string | null | undefined) => typeof id === 'string' && this.kindOf(id) === 'waypoint';
-    for (let attempt = 0; attempt < 300; attempt++) {
-      const generous = 1 - attempt / 300;
-      const placed: { id: string | null; from: number; to: number; floor: number }[] = [];
-      // The stair up from the ground floor stands in the middle of the hall, with its door's cell before it.
-      const stairs = [this.between(3, last - 2)];
-      placed.push({ id: this.pathPlaces[path][1][0], from: stairs[0] - way(1), to: stairs[0] - way(1), floor: 1 });
-      let fits = true;
-      for (let floor = 2; floor <= floors && fits; floor++) {
-        const items: { id: string | null; depth: number }[] = this.pathPlaces[path][floor].map((id) =>
-          ({ id, depth: this.kindOf(id) === 'destinationRoom' && this.request.rng() < generous ? this.between(1, 3) : 1 }));
-        if (!isDoor(items[0]?.id)) items.unshift({ id: null, depth: 1 });
-        if (floor < floors && !(isDoor(items.at(-1)?.id) && items.length > 1)) items.push({ id: null, depth: 1 });
-        const ahead = way(floor);
-        const length = items.reduce((sum, { depth }) => sum + depth, 0);
-        const start = stairs[floor - 2];
-        const spares = floor === floors ? [start - reach - 1 - length] : range(0, last).filter((spare) => {
-          const end = start + ahead * (length + spare + 1);
-          return end >= (this.hasMiddleRoom(floor) || this.hasMiddleRoom(floor + 1) || floor + 1 === floors ? reach + 2 : 2) && end <= last
-            && stairs.every((stair) => Math.abs(stair - end) !== 1);
-        });
-        if (spares.length === 0 || spares[0] < 0) {
-          fits = false;
-          break;
-        }
-        const spare = this.pick(spares);
-        const gapAfter = this.between(0, floor === floors ? items.length - 1 : Math.max(0, items.length - 2));
+    type Piece = { id: string | null; from: number; to: number; floor: number };
+    /** Where the stairs from this floor up can stand, with the pieces of the path on it and above, if the last one stands at `start`. */
+    const goOn = (floor: number, stairs: readonly number[], roomDepth: () => number): { stairs: readonly number[]; pieces: Piece[] } | null => {
+      const [start, ahead] = [stairs.at(-1)!, way(floor)];
+      const items: { id: string | null; depth: number }[] = this.pathPlaces[path][floor].map((id) => ({ id, depth: this.kindOf(id) === 'destinationRoom' ? roomDepth() : 1 }));
+      if (!isDoor(items[0]?.id)) items.unshift({ id: null, depth: 1 });
+      if (floor < floors && !(isDoor(items.at(-1)?.id) && items.length > 1)) items.push({ id: null, depth: 1 });
+      const length = items.reduce((sum, { depth }) => sum + depth, 0);
+      const least = floor + 1 === floors || this.hasMiddleRoom(floor) || this.hasMiddleRoom(floor + 1) ? reach + 2 : 2;
+      const spares = floor === floors ? [start - reach - 1 - length].filter((spare) => spare >= 0) : range(0, last).filter((spare) => {
+        const end = start + ahead * (length + spare + 1);
+        return end >= least && end <= last && stairs.every((stair) => Math.abs(stair - end) !== 1);
+      });
+      for (const spare of this.shuffled(spares)) {
+        const next = floor === floors ? { stairs, pieces: [] } : goOn(floor + 1, [...stairs, start + ahead * (length + spare + 1)], roomDepth);
+        if (!next) continue;
+        // The spare cells go in one place: never between a stair and its door.
+        const gapAfter = this.between(0, Math.max(0, items.length - (floor === floors ? 1 : 2)));
         let at = start;
-        for (const [j, { id, depth }] of items.entries()) {
+        const pieces = items.map(({ id, depth }, j) => {
           const [near, far] = [at + ahead, at + ahead * depth];
-          placed.push({ id, from: Math.min(near, far), to: Math.max(near, far), floor });
           at = far + (j === gapAfter ? ahead * spare : 0);
-        }
-        if (floor < floors) stairs.push(at + ahead);
+          return { id, from: Math.min(near, far), to: Math.max(near, far), floor };
+        });
+        return { stairs: next.stairs, pieces: [...pieces, ...next.pieces] };
       }
-      if (!fits) continue;
+      return null;
+    };
+    for (let attempt = 0; attempt < 12; attempt++) {
+      // The stair up from the ground floor stands in the middle of the hall, with its door's cell before it.
+      const firsts = this.shuffled(range(way(1) > 0 ? 3 : 2, way(1) > 0 ? last : last - 2));
+      const found = firsts.reduce<ReturnType<typeof goOn>>((so, first) => so ?? goOn(2, [first], () => (this.request.rng() < 1 - attempt / 8 ? this.between(1, 3) : 1)), null);
+      if (!found) continue;
+      const { stairs } = found;
+      const door = stairs[0] - way(1);
+      const placed: Piece[] = [{ id: this.pathPlaces[path][1][0], from: door, to: door, floor: 1 }, ...found.pieces];
       stairs.forEach((a, i) => {
         const floor = i + 1;
         const [cell, door] = [lattice.at(a, 0), lattice.at(a - way(floor), 0)];

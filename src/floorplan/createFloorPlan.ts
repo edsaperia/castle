@@ -10,7 +10,7 @@ import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import type { FloorPlan, Gate, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
-import { DeadEnd, hallHalfWidth, layOut, type LayoutRequest } from './layOut';
+import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { vary } from './vary';
 import { makeWalls, NoWall, type Walls } from './walls';
@@ -94,6 +94,8 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       shape, motions, isRound, radius, floors, edge,
       hasFreeWings: symmetry !== 'none' && degree === 'core',
       hallHalfWidth: isRound ? ARM_HALF_WIDTH : hallHalfWidth(topology.paths.length),
+      // Many routes need more ways out of the hall.
+      hallPastRing: topology.paths.length >= CROWDED_PATHS ? 3 : 2,
     }, lattice, rng);
     const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng };
     const layout = isRound ? layOutRound(request, symmetry) : layOut(request);
@@ -104,19 +106,21 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       fillIn(building, { topRoom: topRoom(), isHalf: building === layout.building && isHalf }, rng);
       if (isHalf && building === layout.building) building = unfold(building, walls, topology.mirror!);
     };
+    /** What is to be the same on every side: not where the wall itself differs. */
+    let core = new Set<number>();
     if (hasFreeWings) {
       if (isHalf) building = unfold(building, walls, topology.mirror!);
-      if (degree === 'core') fillIn(building, { topRoom: topRoom(), within: layout.core }, rng);
+      if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0));
+      if (degree === 'core') fillIn(building, { topRoom: topRoom(), within: core }, rng);
       building.endSymmetry();
       building.blocked.fill(0);
-      raiseWings(building, walls, layout.core, rng);
+      raiseWings(building, walls, core, rng);
     }
     fillWhole();
     const isSymmetric = symmetry !== 'none' && degree !== 'outline';
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
-    if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...layout.core] : range(lattice.count));
-    const core = isSymmetric && degree === 'core' ? [...layout.core].filter((cell) => walls.inside[cell]) : [];
-    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, core).write();
+    if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
+    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core]).write();
   } catch (error) {
     if (error instanceof DeadEnd || error instanceof NoWall) return null;
     throw error;

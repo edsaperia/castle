@@ -138,6 +138,16 @@ class RoundTopologyMaker {
     return [left, isAcross ? left : this.junctionFreeOn('left', to, floor, left)];
   }
 
+  /**
+   * A floor for something more on a path. The path on the mirror line can't turn aside, so it takes no more on one
+   * floor than on another, and nothing on the ground floor, where it is still inside the hall.
+   */
+  private floorFor(path: number): number {
+    if (!this.isLine(path)) return 1 + this.below(this.floors);
+    const lengths = this.onPath[path].slice(1).map((stretch) => stretch.length);
+    return this.pick(lengths.flatMap((length, i) => (length === Math.min(...lengths) ? [i + 2] : [])));
+  }
+
   // Rooms.
 
   private addRooms() {
@@ -162,9 +172,8 @@ class RoundTopologyMaker {
   }
 
   private addLineRoom() {
-    const floor = 2 + this.below(this.floors - 1);
     if (this.onLine) {
-      this.addToPath('destinationRoom', this.free, floor);
+      this.addToPath('destinationRoom', this.free, this.floorFor(this.free));
       return;
     }
     const across = this.gaps.findIndex(({ by }) => isMirror(MOTIONS[this.symmetry][by]));
@@ -181,8 +190,7 @@ class RoundTopologyMaker {
   /** Adds a room off the mirror lines: on a path, beside one, or joining two. */
   private addRoomAnywhere() {
     const path = this.below(this.onPath.length);
-    // On the ground floor the path on the mirror line is still inside the hall.
-    const floor = this.isLine(path) ? 2 + this.below(this.floors - 1) : 1 + this.below(this.floors);
+    const floor = this.floorFor(path);
     const gaps = this.openGaps(floor).filter((gap) => !isMirror(MOTIONS[this.symmetry][this.gaps[gap].by]));
     const ways = [
       () => this.addSideRoom(path, floor),

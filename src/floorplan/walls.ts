@@ -41,6 +41,8 @@ export interface WallRequest {
   floors: number;
   /** The entrance hall is this many cells wide on either side of its middle. */
   hallHalfWidth: number;
+  /** With two rings, how far it reaches in past the inner one. */
+  hallPastRing: number;
   /** How far the site reaches in each direction, for a wall that follows its edge: see `siteEdge.ts`. */
   edge?: readonly number[];
 }
@@ -105,7 +107,7 @@ class WallMaker {
   }
 
   make(): Walls {
-    const { lattice, request: { shape, isRound, hallHalfWidth: half, floors, hasFreeWings } } = this;
+    const { lattice, request: { shape, isRound, hallHalfWidth: half, floors, hasFreeWings, hallPastRing } } = this;
     const { a, b } = lattice;
     // A plain square needs none of what the other shapes do, and comes out as it always has.
     const isPlain = shape === 'square' && !hasFreeWings && !isRound;
@@ -121,7 +123,7 @@ class WallMaker {
 
     const isDouble = shape === 'concentric';
     const wallFloors = isDouble ? (floors >= 4 ? 2 : 1) : floors >= 5 ? 2 : 1;
-    const hallDeep = isDouble ? INNER_RING + 2 : HALL_DEEP;
+    const hallDeep = isDouble ? INNER_RING + hallPastRing : HALL_DEEP;
     const front = this.cells.filter((cell) => Math.abs(b(cell)) <= half && a(cell) >= -deep && a(cell) < (isRound ? half + 1 : -deep + hallDeep));
     const hall = isRound ? this.withImages(front) : front;
     const isHall = new Set(hall);
