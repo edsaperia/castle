@@ -1,6 +1,7 @@
 // The sticks as a browser drives them: pointer events in, and what the player wants out.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createControls, type Controls } from '../src/player/controls';
+import { DEFAULT_SETTINGS, readSettings, saveSettings, type ControlSettings } from '../src/player/settings';
 
 /** As much of an element as the sticks touch. */
 class Element extends EventTarget {
@@ -14,6 +15,8 @@ const ring = () => Object.assign(new Element(), { firstElementChild: new Element
 
 let surface: Element;
 let controls: Controls;
+let settings: ControlSettings;
+let looks: number;
 const touch = (type: string, pointerId: number, clientX: number, clientY: number) =>
   surface.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: 'touch', clientX, clientY }));
 /** The older kind of event, which says how many fingers are on the glass. */
@@ -23,7 +26,8 @@ beforeEach(() => {
   vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 844 }));
   vi.stubGlobal('document', new EventTarget());
   surface = new Element();
-  controls = createControls(...[surface, ring(), ring()] as unknown as Parameters<typeof createControls>);
+  [settings, looks] = [{ ...DEFAULT_SETTINGS }, 0];
+  controls = createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings, () => { looks++; });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,7 +55,120 @@ describe.each([['as Chrome numbers touches', 2, 3], ['as an iPhone numbers touch
     touch('pointermove', first, 100, 244);
     touch('pointermove', second, 756, 300);
     expect(controls.wish().forward).toBe(1);
-    expect(controls.takeLook(0.1).left).toBeCloseTo(-0.2618, 4);
+    // 56 px of 422 for half a turn.
+    expect(controls.takeLook().left).toBeCloseTo((-56 / 422) * Math.PI, 6);
+    expect(controls.wish().forward).toBe(1);
+  });
+});
+
+describe('looking by swiping the right half', () => {
+  const HALF_TURN = 422;
+  const left = () => controls.takeLook().left;
+
+  it('turns as far as the finger goes, and not while it is still or gone', () => {
+    touch('pointerdown', -7, 600, 200);
+    expect(left()).toBeCloseTo(0);
+    touch('pointermove', -7, 640, 200);
+    touch('pointermove', -7, 700, 200);
+    expect(left()).toBeCloseTo((-100 / HALF_TURN) * Math.PI, 6);
+    // Far from where it landed, and still.
+    expect(left()).toBeCloseTo(0);
+    touch('pointerup', -7, 700, 200);
+    expect(left()).toBeCloseTo(0);
+  });
+
+  it('adds swipes up, from wherever each begins', () => {
+    for (const from of [500, 640, 440]) {
+      touch('pointerdown', -7, from, 200);
+      touch('pointermove', -7, from + 200, 260);
+      touch('pointerup', -7, from + 200, 260);
+    }
+    const look = controls.takeLook();
+    expect(look.left).toBeCloseTo((-600 / HALF_TURN) * Math.PI, 6);
+    expect(look.up).toBeCloseTo((-180 / HALF_TURN) * Math.PI, 6);
+  });
+
+  it('goes on into the left half, and leaves the move stick alone', () => {
+    touch('pointerdown', -7, 430, 200);
+    touch('pointermove', -7, 130, 200);
+    expect(left()).toBeCloseTo((300 / HALF_TURN) * Math.PI, 6);
+    expect(controls.wish()).toEqual({ right: 0, forward: 0, fast: false });
+  });
+
+  it('heeds the first finger only', () => {
+    touch('pointerdown', -7, 600, 200);
+    touch('pointerdown', -8, 700, 200);
+    touch('pointermove', -8, 800, 200);
+    expect(left()).toBeCloseTo(0);
+  });
+
+  it('is not locked by a finger whose lifting was never heard of', () => {
+    touch('pointerdown', -7, 600, 200);
+    touch('pointerdown', -8, 650, 200);
+    fingers('touchstart', 1);
+    touch('pointermove', -8, 750, 200);
+    expect(left()).toBeCloseTo((-100 / HALF_TURN) * Math.PI, 6);
+  });
+
+  it('tells the page of the first look, and not of a tap', () => {
+    touch('pointerdown', -7, 600, 200);
+    touch('pointerup', -7, 600, 200);
+    expect(looks).toBe(0);
+    touch('pointerdown', -7, 600, 200);
+    touch('pointermove', -7, 610, 200);
+    expect(looks).toBeGreaterThan(0);
+  });
+
+  it('heeds the sensitivities at once', () => {
+    Object.assign(settings, { look: 2, isUpInverted: true, move: 2 });
+    touch('pointerdown', -7, 600, 200);
+    touch('pointermove', -7, 700, 180);
+    const look = controls.takeLook();
+    expect(look.left).toBeCloseTo((-200 / HALF_TURN) * Math.PI, 6);
+    expect(look.up).toBeCloseTo((-40 / HALF_TURN) * Math.PI, 6);
+    // Twice as sensitive: a full push is 28 px.
+    touch('pointerdown', -8, 100, 300);
+    touch('pointermove', -8, 100, 272);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
+  });
+
+  it('turns by the mouse as before, 0.0022 a pixel, times the same sensitivity', () => {
+    Object.assign(document, { pointerLockElement: surface });
+    const move = () => document.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 100, movementY: 50 }));
+    move();
+    expect(controls.takeLook()).toEqual({ left: expect.closeTo(-0.22, 9), up: expect.closeTo(-0.11, 9) });
+    Object.assign(settings, { look: 0.5, isUpInverted: true });
+    move();
+    expect(controls.takeLook()).toEqual({ left: expect.closeTo(-0.11, 9), up: expect.closeTo(0.055, 9) });
+  });
+});
+
+describe('the sensitivities kept on the device', () => {
+  const store = (text: string | null) => {
+    let kept = text;
+    return { getItem: () => kept, setItem: (_: string, value: string) => { kept = value; } };
+  };
+
+  it('come back as they were saved', () => {
+    const device = store(null);
+    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false });
+    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true });
+    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true });
+  });
+
+  it.each([
+    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false }],
+    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false }],
+    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false }],
+    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false }],
+  ])('are made good where the device holds %s', (_, text, good) => {
+    expect(readSettings(store(text))).toEqual(good);
+  });
+
+  it('do without a device that keeps nothing', () => {
+    const refuses = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } };
+    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false });
+    expect(() => saveSettings(refuses, DEFAULT_SETTINGS)).not.toThrow();
   });
 });
 
@@ -78,11 +195,12 @@ describe('after a thumb whose lifting was never heard of', () => {
     fingers('touchstart', 1);
     expect(controls.wish().forward).toBe(0);
     touch('pointermove', -8, 756, 300);
-    expect(controls.takeLook(0.1).left).toBeLessThan(0);
+    expect(controls.takeLook().left).toBeLessThan(0);
     // On a button the surface hears of no touch.
     window.dispatchEvent(new Event('pointerdown'));
     fingers('touchstart', 1);
-    expect(controls.takeLook(0.1).left).toBeCloseTo(0);
+    touch('pointermove', -8, 800, 300);
+    expect(controls.takeLook().left).toBeCloseTo(0);
   });
 
   it('the player stops as soon as no finger is on the glass', () => {
@@ -111,7 +229,7 @@ describe('after a thumb whose lifting was never heard of', () => {
     touch('pointerdown', -8, 120, 300);
     fingers('touchstart', 1);
     expect(controls.touches.map(({ words }) => words)).toEqual([
-      'touch -7 down at 100, 300: move', 'touch -7 moved, 2 times, to 100, 250', 'touch -8 down at 120, 300: no stick free', 'move let go of touch -7, never lifted', 'touch -8 given move',
+      'touch -7 down at 100, 300: move', 'touch -7 moved, 2 times, to 100, 250', 'touch -8 down at 120, 300: taken already', 'move let go of touch -7, never lifted', 'touch -8 given move',
     ]);
   });
 

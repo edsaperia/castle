@@ -59,9 +59,10 @@ body #controls {
 .stick {
   position: fixed;
   display: none;
-  width: 112px;
-  height: 112px;
-  margin: -56px 0 0 -56px;
+  /* As wide as a full push. */
+  width: calc(var(--reach, 56px) * 2);
+  height: calc(var(--reach, 56px) * 2);
+  margin: calc(var(--reach, 56px) * -1) 0 0 calc(var(--reach, 56px) * -1);
   box-sizing: border-box;
   border: 2px solid rgb(255 253 248 / 75%);
   border-radius: 50%;
@@ -72,7 +73,7 @@ body #controls {
 
 .stick span {
   position: absolute;
-  inset: 28px;
+  inset: calc(50% - 28px);
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -94,9 +95,26 @@ body #controls {
   top: calc(100% - 84px - env(safe-area-inset-bottom));
 }
 
-#look-stick {
-  left: calc(100% - 88px - env(safe-area-inset-right));
-  top: calc(100% - 84px - env(safe-area-inset-bottom));
+/* Until a finger has looked round for the first time. */
+#look-hint {
+  position: fixed;
+  right: calc(12% + env(safe-area-inset-right));
+  bottom: calc(48px + env(safe-area-inset-bottom));
+  display: none;
+  justify-items: center;
+  gap: 4px;
+  color: #fffdf8;
+  font-size: 14px;
+  text-shadow: 0 0 4px rgb(47 43 38 / 80%);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+#look-hint svg {
+  width: 88px;
+  height: 40px;
+  fill: currentColor;
+  filter: drop-shadow(0 0 2px rgb(47 43 38 / 70%));
 }
 
 #turn-phone {
@@ -113,6 +131,10 @@ body #controls {
 @media (pointer: coarse) {
   .stick {
     display: block;
+  }
+
+  #look-hint:not([hidden]) {
+    display: grid;
   }
 
   #help {
