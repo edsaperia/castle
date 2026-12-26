@@ -28,10 +28,10 @@ class Sheet {
   readonly uvs: number[] = [];
   readonly index: number[] = [];
 
-  corner([x, y, z]: Place, [nx, ny, nz]: Place): number {
+  corner([x, y, z]: Place, [nx, ny, nz]: Place, isFlat = Math.abs(nz) > 0.7): number {
     this.positions.push(x, z, -y);
     this.normals.push(Math.round(nx * 127), Math.round(nz * 127), Math.round(-ny * 127), 0);
-    if (Math.abs(nz) > 0.7) {
+    if (isFlat) {
       // Along the diagonals, as the castle's long walls run.
       this.uvs.push((x + y) * DIAGONAL, (y - x) * DIAGONAL);
     } else {
@@ -104,7 +104,8 @@ export class MeshMaker {
         const other = rows[j > 0 ? j - 1 : j + 1];
         normal = cross(minus(other[Math.min(row.length - 1, i + 1)], other[Math.max(0, i - 1)]), minus(above, below));
       }
-      return sheet.corner(place, unit(normal));
+      // All of it is laid out as seen from below, so that nothing smears where it turns steep.
+      return sheet.corner(place, unit(normal), true);
     }));
     for (let j = 1; j < at.length; j++) {
       for (let i = 1; i < at[j].length; i++) {

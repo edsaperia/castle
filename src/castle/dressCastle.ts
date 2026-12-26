@@ -126,26 +126,30 @@ class Dresser {
 
   // Windows.
 
-  /** Whether the other side of a wall is open air or a walk, with no roof standing against it. */
-  private isClear(floor: number, { beyond }: Side, from: string): boolean {
-    if (beyond === undefined || isBuilt(this.storeys.at(floor, beyond))) return false;
+  /**
+   * How high over its floor a storey's wall is covered by a roof standing against its outside: 0 where it is clear, and
+   * Infinity where the other side is not open air or a walk at all.
+   */
+  private coveredTo(floor: number, { beyond }: Side, from: string): number {
+    if (beyond === undefined || isBuilt(this.storeys.at(floor, beyond))) return Infinity;
     const roof = this.roofs.get(`${floor} ${beyond}`);
-    if (!roof) return true;
+    if (!roof) return 0;
+    if (roof.kind === 'spire') return Infinity;
     const sides = this.storeys.cells.get(beyond)!.sides;
-    return roof.kind === 'pitched' && !sides.some((side, i) => side.beyond === from && Math.max(roof.rim[i], roof.rim[(i + 1) % sides.length]) > 0.35);
+    return Math.max(0, ...sides.map((side, i) => (side.beyond === from ? Math.max(roof.rim[i], roof.rim[(i + 1) % sides.length]) : 0)));
   }
 
   private chooseWindows() {
     const { storeys, plan } = this;
     for (const room of plan.rooms) {
       if (room.openToSky) continue;
-      const share = room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
+      const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       for (const id of room.cells) {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
           if (side.length < 0.99 || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
-          const isFree = (floor: number) => this.isClear(floor, side, id) && !storeys.opening(floor, id, side.beyond) && !storeys.isGate(floor, side);
+          const covered = (floor: number) => (storeys.opening(floor, id, side.beyond) || storeys.isGate(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, point: number) => {
@@ -158,13 +162,15 @@ class Dresser {
             holes.forEach((hole, k) => this.windowHoles.set(`${floor + k} ${id} ${i}`, hole));
           };
           for (let floor = room.floor; floor <= top; floor++) {
-            if (!isFree(floor)) continue;
+            // A window stands clear of any roof below it, if that leaves it enough height.
+            const low = covered(floor) > 0 ? covered(floor) + 0.12 : 0;
+            if (low > 0.95) continue;
             // Low in a hall's lower storey there is a ledge first, as in the painting's bays.
-            if (!isStair && floor < top && isFree(floor + 1)) {
+            if (!isStair && floor < top && covered(floor + 1) === 0) {
               add(floor, 2, 1, 1.62);
               floor++;
             } else if (isStair) add(floor, 1, 0.95, 1.6);
-            else add(floor, 1, floor > room.floor ? 0.25 : 0.55, 1.6);
+            else add(floor, 1, Math.max(low, floor > room.floor ? 0.25 : 0.55), 1.6);
           }
         });
       }

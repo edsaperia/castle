@@ -76,6 +76,8 @@ export function layOutRoofs(storeys: Storeys): Map<string, RoofCell> {
   for (const { floor, id } of bare) {
     const isEaves = storeys.cells.get(id)!.sides.map(({ beyond }) => {
       const there = storeys.at(floor, beyond);
+      // Roofs stay low beside the top room, for its windows.
+      if (isRoom(there) && there.kind === 'topRoom') return true;
       if (isBuilt(there)) return false;
       if (hasSomethingAbove(floor, id)) return true;
       return isRoom(there) || beyond === undefined || !isBare.has(`${floor} ${beyond}`) || isOctagonTop(floor, beyond) || hasSomethingAbove(floor, beyond);

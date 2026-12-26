@@ -118,6 +118,16 @@ describe('the crown', () => {
   });
 });
 
+describe('windows', () => {
+  it('light the top room from at least four sides, over the roofs beside it', () => {
+    each(EVERY, ({ plan, dressed }) => {
+      const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!;
+      const own = dressed.windows.filter(({ room }) => room === topRoom.id);
+      expect(new Set(own.map(({ cell, side }) => `${cell} ${side}`)).size).toBeGreaterThanOrEqual(4);
+    });
+  });
+});
+
 /** Every triangle of a castle, with the room it belongs to. */
 function facesOf({ rooms, outside }: DressedCastle) {
   const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().map((mesh) => ({ id: 'outside', mesh }))];

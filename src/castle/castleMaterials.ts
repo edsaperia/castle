@@ -20,6 +20,14 @@ function lightByCorner(material: THREE.MeshLambertMaterial): THREE.MeshLambertMa
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vCornerLight;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_HEMI_LIGHTS > 0
+          // Indoors the sky's light has come off walls all round, so the ground's colour does not fill the vaults.
+          vec3 roomLight = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.72 + 0.16 * dot(normal, hemisphereLights[0].direction));
+          // White stone all round takes most of the sky's blue out of it.
+          roomLight = 1.25 * mix(roomLight, vec3((roomLight.r + roomLight.g + roomLight.b) / 3.0), 0.55);
+          float indoors = 1.0 - smoothstep(0.75, 1.0, vCornerLight.a);
+          reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, roomLight * BRDF_Lambert(diffuseColor.rgb), indoors);
+        #endif
         reflectedLight.indirectDiffuse *= vCornerLight.a;
         reflectedLight.indirectDiffuse += vCornerLight.rgb * diffuseColor.rgb;`);
   };
