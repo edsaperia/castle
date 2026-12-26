@@ -10,6 +10,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 | `otherDestinationRooms` (besides the top room, which every castle has) | 0 to 12 | 4 |
 | `pathsToTopRoom` | 1 to 6 | 3 |
 | `symmetry` | `none`, `mirror` | `none` |
+| `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and ignored by the topology) | `valley`, `crag`, `coast` | `valley` |
 
 `readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are only what the generator is tested with. A property it does not know is refused, so that a misspelling is not ignored.
 

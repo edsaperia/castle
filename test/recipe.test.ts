@@ -10,12 +10,25 @@ describe('the castle recipe', () => {
   it('fills in what is left out', () => {
     expect(readRecipe({})).toEqual({
       ok: true,
-      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none' },
+      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', siteKind: 'valley' },
     });
     expect(readRecipe({ floors: 2, symmetry: 'mirror' })).toEqual({
       ok: true,
-      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror' },
+      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', siteKind: 'valley' },
     });
+  });
+
+  it('reads a recipe saved before there were site kinds as a castle in a valley', () => {
+    const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror"}') as RecipeRequest;
+    expect(readRecipe(saved)).toEqual({
+      ok: true,
+      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', siteKind: 'valley' },
+    });
+  });
+
+  it.each(['valley', 'crag', 'coast'] as const)('accepts a castle on the site kind %s', (siteKind) => {
+    const reading = readRecipe({ siteKind });
+    expect(reading.ok && reading.recipe.siteKind).toBe(siteKind);
   });
 
   it('accepts the smallest and the largest castle', () => {
@@ -34,6 +47,7 @@ describe('the castle recipe', () => {
     [{ otherDestinationRooms: -1 }, 'A castle cannot have fewer than 0 other destination rooms. This recipe asks for -1.'],
     [{ otherDestinationRooms: 13 }, 'The generator makes at most 12 other destination rooms for now. This recipe asks for 13.'],
     [{ symmetry: 'threefold' }, 'The symmetry must be "none" or "mirror". This recipe asks for "threefold".'],
+    [{ siteKind: 'island' }, 'The site kind must be "valley", "crag" or "coast". This recipe asks for "island".'],
     [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
   ])('refuses %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);

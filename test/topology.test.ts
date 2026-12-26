@@ -10,7 +10,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 const RECIPES: CastleRecipe[] = range(2, 8).flatMap((floors) =>
   range(0, 12).flatMap((otherDestinationRooms) =>
     range(1, 6).flatMap((pathsToTopRoom) =>
-      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ floors, otherDestinationRooms, pathsToTopRoom, symmetry })),
+      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ floors, otherDestinationRooms, pathsToTopRoom, symmetry, siteKind: 'valley' as const })),
     ),
   ),
 );
@@ -138,6 +138,11 @@ describe('the seed', () => {
       const seed = CASTLES.find((castle) => castle.topology === topology)!.seed;
       expect(createTopology(recipe, seed)).toEqual(topology);
     });
+  });
+
+  it('gives the same topology wherever the castle stands', () => {
+    expect(createTopology({ siteKind: 'crag' }, 1)).toEqual(createTopology({}, 1));
+    expect(createTopology({ siteKind: 'coast' }, 1)).toEqual(createTopology({}, 1));
   });
 
   it('usually gives a different topology for a different seed', () => {
