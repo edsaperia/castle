@@ -27,7 +27,7 @@ export function barrels({ width, depth, height, design, timber }: Order): Joiner
 export function sacks({ width, depth, height, design }: Order): Joinery {
   const work = new Joinery();
   const count = width > 1.1 ? 3 : 2;
-  const wide = (width / count) * 0.98;
+  const wide = width / count;
   for (let k = 0; k < count; k++) {
     const x = ((k + 0.5) / count - 0.5) * width;
     work.sack(x, 0, wide * 0.41, wide, k === count - 1 ? height : height * (0.78 + 0.08 * k));

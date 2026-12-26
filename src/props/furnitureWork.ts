@@ -188,7 +188,7 @@ export class Joinery extends Work<FurnitureStuff> {
   barrel(x: number, y: number, z: number, radius: number, height: number, timber: Timber, lie?: THREE.Matrix4, inside?: FurnitureStuff): this {
     const own = new Joinery();
     const end = radius * 0.82;
-    const swell = (share: number) => end + (radius - 0.008 - end) * Math.sin(share * Math.PI);
+    const swell = (share: number) => end + (radius - end) * Math.sin(share * Math.PI);
     own.cloth(timber, lathe([0, 0.25, 0.5, 0.75, 1].map((share) => [swell(share), share * height] as const), 0, 0, 0, 16), false, [1, 0.8]);
     for (const share of [0.06, 0.28, 0.72, 0.94]) own.cloth('iron', lathe([[swell(share) + 0.008, share * height - 0.018], [swell(share) + 0.008, share * height + 0.018]], 0, 0, 0, 16));
     const lid = new THREE.CircleGeometry(end - 0.01, 16).rotateX(-Math.PI / 2);
@@ -204,8 +204,8 @@ export class Joinery extends Work<FurnitureStuff> {
   sack(x: number, y: number, z: number, wide: number, high: number, lean = 0, turn = 0): this {
     const own = new Joinery();
     const profile = [[0.36, 0], [0.47, 0.08], [0.5, 0.3], [0.45, 0.55], [0.3, 0.74], [0.12, 0.83], [0.1, 0.86], [0.2, 1]] as const;
-    own.cloth('sacking', lathe(profile.map(([r, h]) => [r * wide, h * high] as const), 0, 0, 0, 9).scale(1, 1, 0.82));
-    own.cloth('rope', lathe([[0.125 * wide, 0.82 * high], [0.125 * wide, 0.87 * high]], 0, 0, 0, 9).scale(1, 1, 0.82));
+    own.cloth('sacking', lathe(profile.map(([r, h]) => [r * wide, h * high] as const), 0, 0, 0, 8).scale(1, 1, 0.82));
+    own.cloth('rope', lathe([[0.125 * wide, 0.82 * high], [0.125 * wide, 0.87 * high]], 0, 0, 0, 8).scale(1, 1, 0.82));
     this.take(own, new THREE.Matrix4().makeRotationZ(lean).premultiply(new THREE.Matrix4().makeRotationY(turn)).setPosition(x, y, z));
     return this;
   }
