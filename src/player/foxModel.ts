@@ -5,22 +5,25 @@
 // It faces -z, its right hand is +x, and its feet are at its origin. `apply` puts it in a pose from `foxMotion.ts`.
 import * as THREE from 'three';
 import { createRng } from '../rng';
+import { crossbowShape } from '../props/playThings';
 import { METRES_PER_UNIT } from '../scale';
 import type { FoxPose, Limb } from './foxMotion';
 
 const COLOURS = {
   fur: 0xc65f28,
-  furDark: 0x9c4519,
   white: 0xf0e9dc,
   dark: 0x2b221d,
   nose: 0x161210,
   eye: 0x1e1712,
   earInside: 0xe3d3c0,
-  tunic: 0x3f5b6c,
-  tunicHem: 0x34495a,
-  cloak: 0x4c5836,
-  belt: 0x5b3b24,
-  buckle: 0xb2925a,
+  /** The assassin's clothes, muted so that the fur and the white tail tip still read. */
+  cloak: 0x363d3a,
+  leather: 0x5a3d2b,
+  leatherDark: 0x3a2a20,
+  cloth: 0x333d36,
+  scarf: 0x6a2a33,
+  wrap: 0x786e5e,
+  iron: 0x8a8478,
 } as const;
 type Colour = keyof typeof COLOURS;
 
@@ -57,8 +60,8 @@ const NAMES = Object.keys(BONES) as BoneName[];
 /** Places to hang things on: a crossbow in a hand, a pack on the back. */
 export type Attachment = 'handL' | 'handR' | 'back';
 
-/** A part: its shape, in the bone's own space, the bone, and its colour. */
-interface Part { geometry: THREE.BufferGeometry; bone: BoneName; colour: Colour }
+/** A part: its shape, in the bone's own space, the bone, and its colour, or `own` for a shape with colours of its own. */
+interface Part { geometry: THREE.BufferGeometry; bone: BoneName; colour: Colour | 'own' }
 
 /** A squashed ball. */
 const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, across = 7, down = 5) =>
@@ -72,27 +75,44 @@ const standing = (bottom: number, top: number, length: number, sides = 7, from =
 
 function parts(): Part[] {
   const list: Part[] = [];
-  const add = (bone: BoneName, colour: Colour, geometry: THREE.BufferGeometry) => list.push({ bone, colour, geometry });
+  const add = (bone: BoneName, colour: Colour | 'own', geometry: THREE.BufferGeometry) => list.push({ bone, colour, geometry });
+  /** A thin band round a limb, `from` down its bone. */
+  const band = (radius: number, from: number) => new THREE.CylinderGeometry(radius, radius * 0.96, 0.046, 6).rotateX(0.12).translate(0, -from, 0);
 
-  // The tunic, belted, its skirt to above the knee; the chest's white fur at the collar.
-  add('hips', 'tunicHem', hanging(0.155, 0.205, 0.22, 8, 0.02).translate(0, 0, 0.01));
-  add('hips', 'belt', standing(0.158, 0.158, 0.045, 8, 0.0));
-  add('hips', 'buckle', new THREE.BoxGeometry(0.05, 0.04, 0.02).translate(0, 0.022, -0.158));
-  add('hips', 'belt', new THREE.BoxGeometry(0.07, 0.08, 0.04).translate(0.13, -0.03, -0.07).rotateY(-0.5));
-  add('spine', 'tunic', standing(0.15, 0.158, 0.22, 8, -0.02));
-  add('chest', 'tunic', standing(0.16, 0.18, 0.2, 8, -0.02));
-  add('chest', 'tunic', blob(0.2, 0.06, 0.13, 0, 0.17, 0, 8, 4));
-  add('chest', 'white', new THREE.ConeGeometry(0.075, 0.13, 5).rotateZ(Math.PI).scale(1, 1, 0.45).translate(0, 0.16, -0.15));
-  // The hood, down, lying on the shoulders; the cloak hangs from it behind.
+  // A fitted leather jerkin, short-skirted, and a belt with pouches and a dagger at the left hip.
+  add('hips', 'leather', hanging(0.155, 0.195, 0.17, 8, 0.02).translate(0, 0, 0.01));
+  add('hips', 'leatherDark', standing(0.16, 0.16, 0.045, 8, 0));
+  add('hips', 'iron', new THREE.BoxGeometry(0.04, 0.035, 0.02).translate(0, 0.022, -0.16));
+  add('hips', 'leatherDark', new THREE.BoxGeometry(0.07, 0.075, 0.04).translate(0.11, -0.03, -0.12).rotateY(-0.6));
+  add('hips', 'leatherDark', new THREE.BoxGeometry(0.06, 0.065, 0.035).translate(0.155, -0.025, 0.04).rotateY(-1.4));
+  const dagger = (geometry: THREE.BufferGeometry) => geometry.rotateZ(-0.35).rotateX(-0.25).translate(-0.17, -0.06, -0.02);
+  add('hips', 'leatherDark', dagger(new THREE.BoxGeometry(0.035, 0.22, 0.02).translate(0, -0.11, 0)));
+  add('hips', 'iron', dagger(new THREE.BoxGeometry(0.085, 0.014, 0.022).translate(0, 0.005, 0)));
+  add('hips', 'leather', dagger(new THREE.CylinderGeometry(0.011, 0.011, 0.08, 5).translate(0, 0.05, 0)));
+  add('hips', 'iron', dagger(blob(0.017, 0.017, 0.017, 0, 0.098, 0, 5, 3)));
+  add('spine', 'leather', standing(0.15, 0.158, 0.22, 8, -0.02));
+  add('chest', 'leather', standing(0.16, 0.18, 0.2, 8, -0.02));
+  add('chest', 'leather', blob(0.2, 0.06, 0.13, 0, 0.17, 0, 8, 4));
+  // The crossbow's strap, across the chest from the right shoulder, and the crossbow (#72's own shape) on the back.
+  add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(-0.62).translate(0, 0.06, -0.176));
+  add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(0.62).translate(0, 0.06, 0.29));
+  add('chest', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).rotateX(Math.PI / 2).translate(0, -0.05, 0.31));
+  // A scarf round the neck, and drawn up over the muzzle, which leaves the eyes, the nose's tip and the ears free.
+  add('neck', 'scarf', new THREE.TorusGeometry(0.075, 0.04, 4, 8).rotateX(Math.PI / 2).translate(0, 0.02, -0.005));
+  add('chest', 'scarf', new THREE.BoxGeometry(0.06, 0.2, 0.015).rotateZ(0.15).translate(0.05, 0.1, 0.2));
+  // A dark cloak from the shoulders to the hips, its hood up, with the ears through it.
   add('chest', 'cloak', new THREE.TorusGeometry(0.11, 0.045, 4, 8).rotateX(Math.PI / 2).scale(1.3, 1, 1.05).translate(0, 0.205, 0.02));
-  add('cloak', 'cloak', new THREE.CylinderGeometry(0.2, 0.25, 0.3, 9, 1, true, -Math.PI / 2 - 0.2, Math.PI + 0.4).translate(0, -0.15, -0.08));
-  // The neck and head: a round skull, a long muzzle, white cheeks and jaw, dark nose and eyes.
+  add('cloak', 'cloak', new THREE.CylinderGeometry(0.2, 0.29, 0.55, 9, 1, true, -Math.PI / 2 - 0.2, Math.PI + 0.4).translate(0, -0.27, -0.08));
+  add('neck', 'cloak', new THREE.ConeGeometry(0.13, 0.17, 7, 1, true, -Math.PI / 2 - 0.4, Math.PI + 0.8).rotateX(0.25).translate(0, 0.07, 0.05));
+  add('head', 'cloak', blob(0.125, 0.115, 0.125, 0, 0.07, 0.045, 8, 6));
+  add('head', 'cloak', new THREE.ConeGeometry(0.07, 0.12, 6).rotateX(-0.9).translate(0, 0.12, 0.14));
+  // The head: a round skull, a long muzzle, white cheeks, dark nose and eyes.
   add('neck', 'fur', standing(0.07, 0.06, 0.13, 6, -0.02));
   add('head', 'fur', blob(0.105, 0.095, 0.11, 0, 0.06, 0, 8, 6));
   add('head', 'fur', new THREE.ConeGeometry(0.052, 0.17, 6).rotateX(-Math.PI / 2).scale(1, 0.85, 1).translate(0, 0.035, -0.15));
-  add('head', 'white', new THREE.ConeGeometry(0.04, 0.13, 5).rotateX(-Math.PI / 2).scale(1, 0.7, 1).translate(0, 0.0, -0.13));
-  add('head', 'white', blob(0.065, 0.05, 0.06, -0.06, 0.015, -0.045, 6, 4));
-  add('head', 'white', blob(0.065, 0.05, 0.06, 0.06, 0.015, -0.045, 6, 4));
+  add('head', 'scarf', new THREE.ConeGeometry(0.068, 0.13, 7).rotateX(-Math.PI / 2).scale(1, 0.85, 1).translate(0, 0.005, -0.11));
+  add('head', 'white', blob(0.05, 0.04, 0.05, -0.065, 0.035, -0.04, 6, 4));
+  add('head', 'white', blob(0.05, 0.04, 0.05, 0.065, 0.035, -0.04, 6, 4));
   add('head', 'nose', blob(0.021, 0.018, 0.02, 0, 0.04, -0.235, 5, 3));
   add('head', 'eye', blob(0.017, 0.021, 0.01, -0.048, 0.085, -0.093, 5, 3).rotateY(0.35));
   add('head', 'eye', blob(0.017, 0.021, 0.01, 0.048, 0.085, -0.093, 5, 3).rotateY(-0.35));
@@ -101,17 +121,19 @@ function parts(): Part[] {
     add(ear, 'dark', new THREE.ConeGeometry(0.022, 0.06, 4).scale(1, 1, 0.55).rotateY(Math.PI / 4).translate(0, 0.155, 0));
     add(ear, 'earInside', new THREE.ConeGeometry(0.035, 0.13, 3).scale(1, 1, 0.3).translate(side * 0.002, 0.06, -0.016));
   }
-  // Arms: sleeves to the elbow, then dark fur and paws.
+  // Arms: cloth sleeves to the elbow, then dark fur wrapped in bands, and paws.
   for (const [arm, elbow, hand] of [['armL', 'elbowL', 'handL'], ['armR', 'elbowR', 'handR']] as const) {
-    add(arm, 'tunic', hanging(0.07, 0.06, 0.29, 6, 0.03));
+    add(arm, 'cloth', hanging(0.07, 0.06, 0.29, 6, 0.03));
     add(elbow, 'dark', hanging(0.055, 0.042, 0.25, 6, 0.01));
+    for (const [radius, from] of [[0.056, 0.05], [0.053, 0.1], [0.05, 0.15], [0.047, 0.2]] as const) add(elbow, 'wrap', band(radius, from));
     add(hand, 'dark', blob(0.047, 0.06, 0.04, 0, -0.035, 0, 5, 4));
   }
-  // Legs: fur above, dark below the knee, and long dark feet.
+  // Legs: dark cloth above, dark fur wrapped below the knee, and soft boots.
   for (const [leg, knee, foot] of [['legL', 'kneeL', 'footL'], ['legR', 'kneeR', 'footR']] as const) {
-    add(leg, 'furDark', hanging(0.09, 0.065, 0.42, 6, 0.02));
+    add(leg, 'cloth', hanging(0.09, 0.065, 0.42, 6, 0.02));
     add(knee, 'dark', hanging(0.062, 0.042, 0.4, 6, 0.01));
-    add(foot, 'dark', blob(0.06, 0.045, 0.12, 0, -0.015, -0.05, 6, 4));
+    for (const [radius, from] of [[0.063, 0.07], [0.06, 0.12], [0.057, 0.17], [0.054, 0.22], [0.051, 0.27], [0.048, 0.32]] as const) add(knee, 'wrap', band(radius, from));
+    add(foot, 'leatherDark', blob(0.062, 0.048, 0.125, 0, -0.012, -0.05, 6, 4));
   }
   // The brush: three widening, then narrowing, lengths, the last ending white.
   add('tail1', 'fur', blob(0.08, 0.08, 0.17, 0, 0, 0.11, 6, 5));
@@ -141,16 +163,18 @@ export function foxGeometry(seed = 7): THREE.BufferGeometry {
   const places = restPlaces();
   const pieces = parts().map(({ geometry, bone, colour }) => {
     if (BIG_HEAD.has(bone)) geometry.scale(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE);
-    const flat = geometry.toNonIndexed().translate(places[bone].x, places[bone].y, places[bone].z);
-    geometry.dispose();
+    const flat = (geometry.index ? geometry.toNonIndexed() : geometry).translate(places[bone].x, places[bone].y, places[bone].z);
+    if (flat !== geometry) geometry.dispose();
     const count = flat.getAttribute('position').count;
     const colours = new Float32Array(count * 3);
-    const base = new THREE.Color(COLOURS[colour]);
+    const own = colour === 'own' ? flat.getAttribute('color') : undefined;
+    const base = new THREE.Color(colour === 'own' ? 0 : COLOURS[colour]);
     const tone = new THREE.Color();
     for (let face = 0; face < count / 3; face++) {
       // Each face its own stroke: a little lighter or darker, and a touch warmer or cooler.
       const light = 0.9 + rng() * 0.2;
       const warm = (rng() - 0.5) * 0.06;
+      if (own) base.fromBufferAttribute(own, face * 3);
       tone.setRGB(base.r * light * (1 + warm), base.g * light, base.b * light * (1 - warm));
       for (let k = 0; k < 3; k++) tone.toArray(colours, (face * 3 + k) * 3);
     }
