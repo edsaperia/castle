@@ -1,13 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { firstPlan } from '../src/castle/createCastle';
 import { entrancesOf, groundFall, inFrame, isUnderEntrance, moatDepth, moatOf, outOfFrame, wayOut, type Entrance } from '../src/castle/entrances';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { completeCells } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 const plans: Record<string, FloorPlan> = {};
 beforeAll(() => {
-  const make = (name: string, recipe: RecipeRequest, seed: number) => { plans[name] = firstPlan({ ...DEMO_RECIPE, ...recipe }, seed); };
+  const make = (name: string, recipe: RecipeRequest, seed: number) => { plans[name] = firstPlan({ ...USUAL_RECIPE, ...recipe }, seed); };
   make('gatehouse', { entrance: 'gatehouse' }, 1);
   make('fourGatehouses', { entrance: 'gatehouse', curtainWall: 'concentric', symmetry: 'eightfold' }, 1);
   make('porch', { entrance: 'porch' }, 2);
@@ -75,7 +76,7 @@ describe('the entrances of a castle', () => {
 
   it('are chosen by the seed with `any`: porches for a good share of castles, but none on a crag or behind two rings', () => {
     const kindsOf = (recipe: RecipeRequest) => {
-      const [own] = [firstPlan({ ...DEMO_RECIPE, entrance: 'any', ...recipe }, 3)];
+      const [own] = [firstPlan({ ...USUAL_RECIPE, entrance: 'any', ...recipe }, 3)];
       return Array.from({ length: 200 }, (_, seed) => entrancesOf({ ...own, seed })[0].kind);
     };
     const share = (kinds: readonly string[], kind: string) => kinds.filter((one) => one === kind).length / kinds.length;
@@ -87,7 +88,7 @@ describe('the entrances of a castle', () => {
     expect(share(mirrored, 'porch')).toBeGreaterThan(share(plain, 'porch'));
     expect(share(crag, 'porch')).toBe(0);
     // Of the gatehouses, four in ten have a barbican, four a moat alone, and two neither.
-    const onCrag = firstPlan({ ...DEMO_RECIPE, entrance: 'any', siteKind: 'crag' }, 3);
+    const onCrag = firstPlan({ ...USUAL_RECIPE, entrance: 'any', siteKind: 'crag' }, 3);
     const outworks = Array.from({ length: 300 }, (_, seed) => entrancesOf({ ...onCrag, seed })[0]);
     const part = (holds: (one: Entrance) => boolean) => outworks.filter(holds).length / 300;
     expect(Math.abs(part(({ barbican }) => barbican !== undefined) - 0.4)).toBeLessThan(0.09);

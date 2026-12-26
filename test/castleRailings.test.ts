@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chanceOf } from '../src/castle/chance';
-import { buildLand, castleSolids, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
+import { buildLand, castleSolids, firstPlan, startBefore } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { forecourtCells, type Bay } from '../src/castle/railings';
 import { Storeys } from '../src/castle/storeys';
@@ -14,15 +14,16 @@ import { propBounds } from '../src/props/parts';
 import { railingPost, railings, stoneBay } from '../src/props/railings';
 import { each } from './helpers/castleChecks';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** Castles with a gatehouse, for a porch has no forecourt. */
-const WITH_GATEHOUSE = { ...DEMO_RECIPE, entrance: 'gatehouse' } as const;
+const WITH_GATEHOUSE = { ...USUAL_RECIPE, entrance: 'gatehouse' } as const;
 
 /** In grid units of 2 m. One castle for each style of forecourt, and one that is its own mirror image: before a plain gate. */
 interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; start: Player }
 let castles: Walked[] = [];
 beforeAll(() => {
-  castles = [firstPlan(WITH_GATEHOUSE, 2), firstPlan(WITH_GATEHOUSE, 12), firstPlan(WITH_GATEHOUSE, 77), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7)].map((plan) => {
+  castles = [firstPlan(WITH_GATEHOUSE, 2), firstPlan(WITH_GATEHOUSE, 12), firstPlan(WITH_GATEHOUSE, 77), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
     const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };

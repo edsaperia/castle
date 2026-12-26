@@ -7,10 +7,11 @@ import { entrancesOf } from '../src/castle/entrances';
 import type { Furnishing } from '../src/castle/furnish';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { each, facesOf } from './helpers/castleChecks';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 // Sizes in grid units of 2 m, worked out by hand in doorFitting.test.ts.
 const CASTLES = [
-  firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 5, symmetry: 'quarterTurn' }, 3),
+  firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan({ ...USUAL_RECIPE, floors: 5, symmetry: 'quarterTurn' }, 3),
 ].map(dressCastle);
 
 const baseOf = (floor: number) => (floor - 1) * 2;

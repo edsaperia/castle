@@ -108,6 +108,71 @@
           </select>
         </div>
         <div class="field">
+          <label for="sizes">Room sizes</label>
+          <select id="sizes">
+            <option value="usual">Usual</option>
+            <option value="large">Large</option>
+            <option value="grand">Grand</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="arches">Great arches</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One arch fewer">−</button>
+            <input id="arches" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One arch more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="towers">Great towers</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One tower fewer">−</button>
+            <input id="towers" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One tower more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rise">Storeys the towers rise</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One storey fewer">−</button>
+            <input id="rise" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One storey more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="wells">Open stairwells</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One stairwell fewer">−</button>
+            <input id="wells" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One stairwell more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="descents">Times a route goes down</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="Once less">−</button>
+            <input id="descents" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="Once more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="scales">Shape repeats in</label>
+          <select id="scales">
+            <option value="1">The wall only</option>
+            <option value="2">Wall and keep</option>
+            <option value="3">Wall, keep and towers</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="magic">Magic</label>
+          <select id="magic">
+            <option value="0">None</option>
+            <option value="1">Arches without piers</option>
+            <option value="2">And floating stairs</option>
+            <option value="3">And towers on towers</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="site">Site</label>
           <select id="site">
             <option value="valley">Valley</option>

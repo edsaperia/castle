@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { blueprintOf, timetable } from '../src/castle/blueprint';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 const PRINTS = [
-  { recipe: DEMO_RECIPE, seed: 1 }, { recipe: { ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' } as const, seed: 1 },
+  // The demo's great towers go on two floors over the top room, in this one.
+  { recipe: USUAL_RECIPE, seed: 1 }, { recipe: DEMO_RECIPE, seed: 1 }, { recipe: { ...USUAL_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' } as const, seed: 1 },
 ].map(({ recipe, seed }) => blueprintOf(firstPlan(recipe, seed)));
 
 describe('a castle’s blueprint', () => {
@@ -20,8 +22,8 @@ describe('a castle’s blueprint', () => {
   });
 
   it('has walls on each floor, and paths from the front gate at the foot of the sheet to the crown', () => {
+    expect(PRINTS.map(({ floors }) => floors.length)).toEqual([6, 8, 6]);
     for (const { floors, paths, crown, extent } of PRINTS) {
-      expect(floors).toHaveLength(6);
       for (const lines of floors) expect(lines.length).toBeGreaterThan(10);
       expect(paths).toHaveLength(4);
       for (const path of paths) {
