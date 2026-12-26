@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dentilMiddles, fitDentils, SMALL_DENTIL } from '../dentilFitting';
 import { FIRE_PIT, fitBrazier, fitFireplace, fitFirePit, fitLongHearth, FIREPLACE, LONG_HEARTH, type Floor, type Wall } from '../fitting';
 import type { MaterialLibrary } from '../materials/library';
 import { metres } from '../scale';
@@ -14,6 +15,8 @@ export interface FireOptions {
   seed?: number;
 }
 
+/** The stone between a mantel's dentils, which little light gets to. */
+const SHADED_STONE = new THREE.MeshStandardMaterial({ name: 'Shaded stone', color: 0x7d746a, roughness: 1 });
 const SOOT = new THREE.MeshStandardMaterial({ name: 'Soot', color: 0x2a2623, roughness: 1 });
 
 function light(group: THREE.Group, size: FireSize, x: number, y: number, z: number, lamp: THREE.Vector3, seed: number): void {
@@ -38,12 +41,14 @@ function hood(low: readonly [number, number], high: readonly [number, number], f
  * A stone fireplace in proportion to its wall; nothing if none fits. It stands against the wall, so that the wall needs no
  * hole: its back is at z = 0 and it stands on height 0. Its chimney breast rises to the wall's top.
  */
-export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, seed = library.seed }: FireOptions = {}): THREE.Group | undefined {
+export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, isDentilled = false, seed = library.seed }: FireOptions & { isDentilled?: boolean } = {}): THREE.Group | undefined {
   const fit = fitFireplace(wall);
   if (!fit) return undefined;
   const { units, width, height, opening } = fit;
   const parts = new Parts(library);
-  const [side, frieze] = [FIREPLACE.sides / 2, FIREPLACE.mantel - metres(0.1)];
+  // Dentils take their height from the frieze, so that the shelf is as high as without them.
+  const [side, over] = [FIREPLACE.sides / 2, FIREPLACE.mantel - metres(0.1)];
+  const frieze = over - (isDentilled ? SMALL_DENTIL.high : 0);
   const depth = 0.2 + 0.1 * opening.width;
   const lip = metres(0.05);
   // The body stops short of the full width, which is the shelf's.
@@ -57,7 +62,7 @@ export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, 
     const across = 1 - (k / 12) * 2;
     return new THREE.Vector2((across * opening.width) / 2, opening.height - rise + rise * Math.sqrt(1 - across * across * 0.96));
   });
-  const [half, top] = [body / 2, opening.height + frieze * 0.1];
+  const [half, top] = [body / 2, opening.height + over * 0.1];
   const edge = [[-half, 0], [-opening.width / 2, 0]].map(([x, y]) => new THREE.Vector2(x, y));
   parts.add('Carved stone', slab([...edge, ...arch.reverse(), new THREE.Vector2(opening.width / 2, 0), new THREE.Vector2(half, 0), new THREE.Vector2(half, top), new THREE.Vector2(-half, top)], plate).translate(0, 0, depth - plate));
   for (const way of [-1, 1]) {
@@ -90,8 +95,14 @@ export function fireplace(library: MaterialLibrary, wall: Wall, { isLit = true, 
       [0, 0], [1.75, 0], [1.75, 0.06], [1.3, 0.09], [1.5, 0.115], [1, 0.14], [1, 0.82], [1.25, 0.835], [1, 0.85], [1.2, 0.9], [1.7, 0.96], [1.7, 1], [0, 1],
     ] as const).map(([radius, h]) => [radius * r, h * tall] as const), x, 0, depth + r * 0.4, 14));
   }
+  if (isDentilled) {
+    const row = fitDentils(body, SMALL_DENTIL)!;
+    const middle = low + frieze + SMALL_DENTIL.high / 2;
+    parts.addWith(SHADED_STONE, box(body, SMALL_DENTIL.high, depth, 0, middle, depth / 2));
+    for (const x of dentilMiddles(row)) parts.add('Carved stone', box(row.wide, SMALL_DENTIL.high, SMALL_DENTIL.proud, x - body / 2, middle, depth + SMALL_DENTIL.proud / 2));
+  }
   // The shelf, in three steps, each further out.
-  const shelf = low + frieze;
+  const shelf = low + frieze + (isDentilled ? SMALL_DENTIL.high : 0);
   [[0.45, 0.028], [0.75, 0.028], [1, 0.044]].reduce((y, [out, thick]) => {
     const [across, deep] = [body + lip * 2 * out, depth + (r * 1.6 + lip) * out];
     parts.add('Carved stone', box(across, metres(thick), deep, 0, y + metres(thick) / 2, deep / 2));

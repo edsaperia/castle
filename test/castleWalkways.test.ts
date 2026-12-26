@@ -20,16 +20,13 @@ const CASES: [string, RecipeRequest, number][] = [
 
 const lengthOf = ({ sides }: Walkway, i: number) => { const [[px, py], [qx, qy]] = sides[i].edge; return Math.hypot(qx - px, qy - py); };
 
-/** Whether a place in plan is over a walkway, or on the ground before a stair's foot. */
-const isOn = ({ sides }: Walkway, [x, y]: readonly [number, number]) => sides.some(({ edge: [[px, py], [qx, qy]] }) => {
+/** Whether a place in plan is over a walkway, or on the ground before a stair's foot. Round an outer corner its deck goes on past the ends of both sides that meet there. */
+const isOn = ({ sides, isRing }: Walkway, [x, y]: readonly [number, number]) => sides.some(({ edge: [[px, py], [qx, qy]] }, i) => {
   const length = Math.hypot(qx - px, qy - py);
   const [dx, dy] = [(qx - px) / length, (qy - py) / length];
   const [along, out] = [(x - px) * dx + (y - py) * dy, (y - py) * dx - (x - px) * dy];
-  if (along > -0.01 && along < length + 0.01 && out > 0 && out < WALKWAY_REACH) return true;
-  // Round an outer corner its deck goes on to a point, before the ends of both sides that meet there.
-  const isCorner = sides.some(({ edge: [[rx, ry], [tx, ty]] }) => Math.hypot(rx - qx, ry - qy) < 1e-6 && dx * (ty - ry) - dy * (tx - rx) < -0.1);
-  const past = along - length;
-  return isCorner && past >= 0 && past < WALKWAY_REACH && out > 0 && out < WALKWAY_REACH;
+  const [before, after] = [isRing || i > 0, isRing || i < sides.length - 1].map((goesOn) => (goesOn ? WALKWAY_REACH : 0.01));
+  return along > -before && along < length + after && out > 0 && out < WALKWAY_REACH;
 });
 
 describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
@@ -62,7 +59,10 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
           for (let i = 0; i < 90; i++) player = tick(castle.level, player, { right: 0, forward: 1, fast: true });
           // It may slide along, up or down a stair, but not over the edge.
           expect(player.y, `${walkway.id} (${walkway.kind}), side ${side}`).toBeGreaterThan(height - (low === high ? 0.05 : 1.1));
-          expect(isOn(walkway, [player.x, -player.z]), `${walkway.id} (${walkway.kind}), side ${side}`).toBe(true);
+          // Where it can slide along to a door of the walkway's own, it may be in the room behind that.
+          const cell = castle.dressed.storeys.cellAt(player.x, -player.z);
+          const isByDoor = walkway.doors.some(({ floor, between }) => floor === walkway.floor && between.includes(cell!) && !walkway.sides.some((one) => one.cell === cell));
+          expect(isByDoor || isOn(walkway, [player.x, -player.z]), `${walkway.id} (${walkway.kind}), side ${side}`).toBe(true);
           tried++;
         }
       }

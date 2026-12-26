@@ -11,7 +11,8 @@ import { BODY_RADIUS } from '../player/measures';
 import type { Timber } from '../props/furnitureWork';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import { FIREPLACE_BLOCK, type Lamp } from './lamps';
-import { COLUMN, HALF_WALL, PIER, wayThrough } from './measures';
+import { lanesOf } from './lanes';
+import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
 export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable'] as const;
@@ -39,10 +40,6 @@ const FOOT = 0.045;
 const WALK = BODY_RADIUS + 0.02;
 /** Half the width kept clear along a route. */
 const ROUTE = 0.2;
-/** The floor kept clear before a door, or a way with none. */
-const BEFORE_WAY = 0.5;
-/** And before bars, to come up to them and look through. */
-const BEFORE_GRILLE = 0.85;
 /** The floor kept clear before a fire: its hearth, and room to stand. */
 const FIRE = { width: 0.95, depth: 0.8 };
 const CANDELABRUM = 0.14;
@@ -112,7 +109,7 @@ export class RoomFloor {
     for (const id of room.cells) {
       const { sides } = storeys.cells.get(id)!;
       sides.forEach((side, i) => {
-        const { from, to, length } = side;
+        const { from, to } = side;
         area += (from[0] * to[1] - to[0] * from[1]) / 2;
         const stand = storeys.standing(floor, id, side);
         const isWall = stand.kind !== 'clear';
@@ -127,11 +124,12 @@ export class RoomFloor {
         if (stand.kind !== 'wall' || !stand.opening) return;
         const [nx, ny] = leftOf(direction(from, to));
         const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-        this.kept.push(standing(middle, Math.atan2(ny, nx), wayThrough(stand.opening, length).width + 0.06, stand.opening.toLowerCase().endsWith('grille') ? BEFORE_GRILLE : BEFORE_WAY));
         this.ways.push([middle[0] + nx * 0.32, middle[1] + ny * 0.32]);
       });
     }
     this.area = area;
+    const { doorways, necks, between } = lanesOf(storeys, room);
+    this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
     this.bodies.push(...leaves);
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
@@ -215,6 +213,11 @@ export class RoomFloor {
     return found;
   }
 
+  /** The free places a piece against a wall is used from: before the middle of it, not only by one end. */
+  private usedFrom(use: Footprint): number[] {
+    return this.around({ ...use, long: use.long * 0.7 }, HAIR);
+  }
+
   /** Asked of every place on the floor, so it makes no lists. */
   private isInside(at: Point): boolean {
     const x = at[0];
@@ -256,7 +259,7 @@ export class RoomFloor {
   }
 
   /** Whether every way can still be walked to from every other, and to each piece, with one more body on the floor. */
-  private isWalkedThrough(body: Footprint, uses: readonly Footprint[]): boolean {
+  private isWalkedThrough(body: Footprint, uses: readonly Footprint[], isAllRound: boolean): boolean {
     if (!this.doors.length) return false;
     const taken = this.around(body, WALK);
     for (const i of taken) this.free[i] = 0;
@@ -268,11 +271,11 @@ export class RoomFloor {
     if (isOpen) this.reach(this.doors[0]);
     for (const i of taken) this.free[i] = 1;
     const isSeen = (i: number) => this.seen[i] === this.search;
-    return isWhole && this.doors.every(isSeen) && this.uses.every((places) => places.some(isSeen)) && uses.every((use) => this.around(use, HAIR).some(isSeen));
+    return isWhole && this.doors.every(isSeen) && this.uses.every((places) => places.some(isSeen)) && uses.every((use) => (isAllRound ? this.around(use, HAIR) : this.usedFrom(use)).some(isSeen));
   }
 
   /** Whether a piece can stand somewhere, with the floor it is used from. */
-  private hasRoomFor(body: Footprint, height: number, uses: readonly Footprint[]): boolean {
+  private hasRoomFor(body: Footprint, height: number, uses: readonly Footprint[], isAllRound = false): boolean {
     const own = grown(body, -HAIR);
     const touches = (all: readonly Footprint[], by: Footprint) => {
       for (const one of all) if (overlaps(one, by)) return true;
@@ -286,14 +289,14 @@ export class RoomFloor {
       if (touches(this.walls, floor) || touches(this.bodies, floor)) return false;
     }
     if (!this.isInside(body.at) || !cornersOf(own).every((at) => this.isInside(at))) return false;
-    return this.isWalkedThrough(body, uses);
+    return this.isWalkedThrough(body, uses, isAllRound);
   }
 
   private keep(body: Footprint, uses: readonly Footprint[]): void {
     for (const i of this.around(body, WALK)) this.free[i] = 0;
     this.bodies.push(body);
     this.used.push(...uses);
-    this.uses.push(...uses.map((use) => this.around(use, HAIR)));
+    this.uses.push(...uses.map((use) => this.usedFrom(use)));
     this.taken += body.long * body.wide * 4;
   }
 
@@ -327,12 +330,12 @@ export class RoomFloor {
     const all = [...this.free.keys()].filter((i) => this.free[i]).map((i) => this.placeOf(i));
     const middle = all.reduce<Point>(([x, y], at) => [x + at[0] / all.length, y + at[1] / all.length], [0, 0]);
     const from = all.filter((_, i) => i % 4 === 0).map((at) => ({ at, far: Math.hypot(at[0] - middle[0], at[1] - middle[1]) })).sort((a, b) => a.far - b.far);
-    for (const { at: [x, y] } of from.slice(0, 40)) {
+    for (const { at: [x, y] } of from.slice(0, 120)) {
       for (const facing of ways) {
         const back: Point = [x - (Math.cos(facing) * size.depth) / 2, y - (Math.sin(facing) * size.depth) / 2];
         const body = standing(back, facing, size.width, size.depth);
         // The floor kept round it counts as floor it is used from, though it need not all be walked.
-        if (!this.hasRoomFor(body, size.height, [grown(body, size.front)])) continue;
+        if (!this.hasRoomFor(body, size.height, [grown(body, size.front)], true)) continue;
         this.keep(body, []);
         return { at: back, facing };
       }

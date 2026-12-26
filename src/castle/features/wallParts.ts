@@ -64,6 +64,7 @@ export const wallParts = feature({
     let isWeathered = false;
     return {
       outside: view.object,
+      showFor: ({ sees }) => view.hide((ball) => sees(null, ball)),
       move() {
         // Not before, for the last castle is still shown while this one is made ready.
         if (!isWeathered) materials.weather.set(north, plan.seed);

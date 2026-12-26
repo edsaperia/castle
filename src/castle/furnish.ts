@@ -13,7 +13,8 @@ import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
-import type { Footprint } from './footprint';
+import { overlaps, type Footprint } from './footprint';
+import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
@@ -26,7 +27,8 @@ export type FurnishingKind =
   | 'Altarpiece'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
-  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster';
+  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -94,6 +96,8 @@ export interface FurnishOptions {
   workRooms: WorkRooms;
   /** What the door leaves of a room take up, standing open. */
   leavesIn(room: string): readonly Footprint[];
+  /** Rooms furnished by something else, such as the chapel: left alone here. */
+  apart?: ReadonlySet<string>;
 }
 
 /** Clear floor left round a carpet, and between a run's walls and a table's space. */
@@ -119,7 +123,7 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
   const { plan } = storeys;
   const models: Model[] = [];
   const numbers = new Map<string, number>();
@@ -141,6 +145,16 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       models.push(model);
     }
     pieces.push({ model: numbers.get(key)!, room: room.id, at, facing, block, ...(more && { more }) });
+  }
+
+  const lanes = new Map<string, Lanes>();
+  /** Whether something solid can stand somewhere on a room's floor and leave its doorways and its necks clear, and the lanes between its doorways too, unless it is walked round. */
+  function isOffLanes(room: Room, [x, y]: readonly [number, number], facing: number, { width, from, to }: Block, isWalkedRound = false): boolean {
+    if (!lanes.has(room.id)) lanes.set(room.id, lanesOf(storeys, room));
+    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+    const own: Footprint = { at: [x + (fx * (from + to)) / 2, y + (fy * (from + to)) / 2], run: [-fy, fx], long: width / 2, wide: (to - from) / 2 };
+    const { doorways, necks, between } = lanes.get(room.id)!;
+    return ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
   }
 
   const baseOf = (floor: number) => (floor - 1) * FLOOR;
@@ -189,10 +203,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       const own = cells.slice(0, longest);
       const fit = fitBanquetTable({ width: CELL - HALF_WALL * 2, length: own.length * CELL - HALF_WALL * 2 });
       if (!fit) continue;
-      own.forEach((id) => taken.add(id));
       const length = fit.length;
-      add({ kind: 'Trestle table', width: fit.width, length, version: version(`table ${room.id} ${own[0]}`, 2) }, room, [...middleOf(own), baseOf(room.floor)], way,
-        { width: TABLE_BLOCK, from: -length / 2, to: length / 2, height: 0.42 });
+      const block: Block = { width: TABLE_BLOCK, from: -length / 2, to: length / 2, height: 0.42 };
+      if (!isOffLanes(room, middleOf(own), way, block, true)) continue;
+      own.forEach((id) => taken.add(id));
+      add({ kind: 'Trestle table', width: fit.width, length, version: version(`table ${room.id} ${own[0]}`, 2) }, room, [...middleOf(own), baseOf(room.floor)], way, block);
       most--;
     }
     return taken;
@@ -298,7 +313,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (hasStand || length < 1) return false;
     const fit = fitBookshelf({ width: length, height: hasVault(room) ? 1.21 : 1.5 });
     if (!fit) return false;
-    add({ kind: 'Bookshelf', width: fit.width, length: fit.height, version: version(`books ${name}`, 4) }, room, [...middle, baseOf(floor)], facing, { width: fit.width, from: 0, to: DEEPEST, height: fit.height });
+    const block: Block = { width: fit.width, from: 0, to: DEEPEST, height: fit.height };
+    if (floor === room.floor && !isOffLanes(room, middle, facing, block)) return false;
+    add({ kind: 'Bookshelf', width: fit.width, length: fit.height, version: version(`books ${name}`, 4) }, room, [...middle, baseOf(floor)], facing, block);
     return true;
   }
 
@@ -347,7 +364,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   function standRack(room: Room, { length, middle, facing, floor, hasStand, isBroad }: PlainWall): boolean {
     const fit = hasStand || !isBroad ? undefined : fitWeaponRack({ width: length, height: hasVault(room) ? 1.21 : 1.5 });
     if (!fit) return false;
-    add({ kind: 'Weapon rack', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, { width: fit.width, from: 0, to: WEAPON_RACK.depth, height: fit.height });
+    const block: Block = { width: fit.width, from: 0, to: WEAPON_RACK.depth, height: fit.height };
+    if (floor === room.floor && !isOffLanes(room, middle, facing, block)) return false;
+    add({ kind: 'Weapon rack', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, block);
     return true;
   }
   /** Walls that already have arms on them, or furniture before them that leaves no room over it. */
@@ -356,10 +375,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const lowBefore = new Set<string>();
   /** Suits of armour against the walls of cells that nobody walks through. */
   function standArmour(room: Room, most: number, taken: ReadonlySet<string> = new Set()) {
-    const walls = plainWalls(room).filter(({ cell, floor, length, hasStand, isBroad, name }) => floor === room.floor && !hasStand && isBroad && length >= ARMOUR.width + 0.1 && !armed.has(name)
-      && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell));
+    const stand: Block = { width: ARMOUR.width, from: 0, to: ARMOUR.depth, height: ARMOUR.height };
+    const walls = plainWalls(room).filter(({ cell, floor, length, hasStand, isBroad, name, middle, facing }) => floor === room.floor && !hasStand && isBroad && length >= ARMOUR.width + 0.1 && !armed.has(name)
+      && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell) && isOffLanes(room, middle, facing, stand));
     for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`)).slice(0, most)) {
-      add({ kind: 'Suit of armour', width: ARMOUR.width, length: ARMOUR.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, { width: ARMOUR.width, from: 0, to: ARMOUR.depth, height: ARMOUR.height });
+      add({ kind: 'Suit of armour', width: ARMOUR.width, length: ARMOUR.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, stand);
       armed.add(name);
     }
   }
@@ -444,7 +464,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const [x, y] = storeys.cells.get(id)!.centre;
     const facing = Math.hypot(mx - x, my - y) > 0.1 ? Math.atan2(my - y, mx - x) : 0;
     const size = kind === 'Lectern' ? { width: 0.31, length: 0.25, height: 0.65 } : { width: 0.28, length: 0.23, height: 0.75 };
-    add({ kind, width: size.width, length: size.length, version: 0 }, room, [x, y, baseOf(room.floor)], facing, { width: size.width, from: -size.length / 2, to: size.length / 2, height: size.height });
+    const block: Block = { width: size.width, from: -size.length / 2, to: size.length / 2, height: size.height };
+    if (isOffLanes(room, [x, y], facing, block)) add({ kind, width: size.width, length: size.length, version: 0 }, room, [x, y, baseOf(room.floor)], facing, block);
   }
 
   // The chambers' furniture (docs/FURNITURE.md).
@@ -524,13 +545,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
   for (const room of plan.rooms) {
     const use = uses.get(room.id)!;
+    if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library') furnishChamber(room, use);
   }
-  for (const room of plan.rooms) if (uses.get(room.id) === 'solar') furnishChamber(room, 'bedchamber');
+  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister') continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

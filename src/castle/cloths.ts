@@ -73,7 +73,7 @@ const STREAMER_POLE = metres(2.9);
 /** A banner on an outside wall starts this far over the ground, or over a walk or a court. */
 const OVERHEAD = 1.05;
 /** Under the ledge at the top of a wall. */
-const UNDER_LEDGE = 0.25;
+export const UNDER_LEDGE = 0.25;
 /** No banner is longer than three storeys, and none under this is worth hanging outside. */
 const LONGEST = 3 * FLOOR;
 const SHORTEST = metres(3);

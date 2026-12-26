@@ -5,15 +5,18 @@ import type { CastleFeature, Made, MadeOnLand } from './feature';
 import type { Furnishings } from './furnish';
 import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
+import { chapel } from './features/chapel';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
+import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
 import { greatArches } from './features/greatArches';
 import { lamps } from './features/lamps';
+import { mouldings } from './features/mouldings';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
@@ -37,15 +40,18 @@ export const FEATURES: readonly AnyFeature[] = [
   wideHalls,
   walkways,
   entrances,
+  dentils,
   approach,
   planting,
   crown,
   lamps,
   doors,
   railings,
+  chapel,
   furnishings,
   garden,
   cloths,
+  mouldings,
   wallParts,
 ];
 
