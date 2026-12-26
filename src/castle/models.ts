@@ -8,7 +8,7 @@ import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
-import { balusterPost, balustrade } from '../props/balustrades';
+import { baluster, FROM_AFAR } from '../props/balusters';
 import { banner, lectern, painting } from '../props/furnishings';
 import { railingPost, railings, stoneBay } from '../props/railings';
 import { banquetTable, chair } from '../props/tables';
@@ -35,6 +35,8 @@ export interface PackedModel {
     geometry: PackedGeometry;
     /** Only worth drawing close by. */
     isSmall: boolean;
+    /** Drawn in place of the rest where it is far off. */
+    isFar?: boolean;
   }[];
   /** Where it touches the wall or floor it is on, if it is flat, for its shadow there. */
   contact?: Contact;
@@ -54,9 +56,8 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     return kind === 'Weapon rack' ? weaponRack(library, { width: w, height: l }, arms) : suitOfArmour(library, arms);
   }
   if (railing) {
-    const { kind: part, hasBase, way, rise } = railing;
-    if (part === 'balustrade') return balustrade(library, width, rise);
-    if (part === 'baluster post') return balusterPost(library);
+    const { kind: part, hasBase, way } = railing;
+    if (part === 'baluster') return baluster(library, length);
     return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, { hasBase, ...(way && { way }) });
   }
   if (door) {
@@ -116,7 +117,7 @@ export function createModelMaker(library: MaterialLibrary): (models: readonly Mo
         const geometry = child.geometry as THREE.BufferGeometry;
         if (material.map && library.get('Gilding') !== material && library.get('Wrought iron') !== material) {
           if (TEXTURED.has(material.name)) {
-            packed.pieces.push({ material: material.name, geometry: packGeometry(geometry), isSmall: false });
+            packed.pieces.push({ material: material.name, geometry: packGeometry(geometry), isSmall: false, ...(child.name === FROM_AFAR && { isFar: true }) });
             continue;
           }
           if (!keys.has(material)) keys.set(material, `${material.name || model.kind} ${keys.size}`);

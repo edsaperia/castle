@@ -93,6 +93,16 @@ export function stairDeck({ sides, floor, footFirst, doors }: Pick<Walkway, 'sid
   return { pieces, spare };
 }
 
+/** Whether a place is within an outline, of any shape. */
+function isInside(outline: readonly Point[], x: number, y: number): boolean {
+  let is = false;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    if ((ay > y) !== (by > y) && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) is = !is;
+  });
+  return is;
+}
+
 class Planner {
   private readonly cells: ReadonlyMap<string, PlanCell>;
   private readonly rng: Rng;
@@ -186,8 +196,14 @@ class Planner {
 
   /** Whether another wall leans in over an end of this one, as beside an octagon, so that a walkway would run out to nothing there. */
   private isPinched(floor: number, { cell, side: { from, to } }: Step): boolean {
-    const isWall = (id: string) => this.isBuilt(floor, id) !== this.isBuilt(floor, cell) || this.in(floor, id) !== this.in(floor, cell);
+    // An octagon that is built up nearly this far may rise into a turret, which the plan does not know of.
+    const mayRise = (id: string) => this.cells.get(id)!.cell.shape === 'octagon' && [1, 2].some((down) => this.isBuilt(floor - down, id));
+    const isWall = (id: string) => this.in(floor, id) !== this.in(floor, cell) || this.in(floor, id) === undefined && mayRise(id);
     const near = [cell, ...this.cells.get(cell)!.sides.flatMap(({ beyond }) => (beyond !== undefined && !isWall(beyond) ? [beyond] : []))];
+    // Its whole breadth is to be over open space, but for its ends, which may be against walls.
+    const [[dx, dy], length] = [direction(from, to), distance(from, to)];
+    const isOver = ([x, y]: Point) => near.some((id) => isInside(this.cells.get(id)!.cell.outline, x, y));
+    if (![0.3, length / 2, length - 0.3].every((along) => [0.2, WALKWAY_REACH].every((out) => isOver([from[0] + dx * along - dy * out, from[1] + dy * along + dx * out])))) return true;
     return near.some((id) => this.cells.get(id)!.sides.some((other) => {
       if (other.beyond !== undefined && !isWall(other.beyond)) return false;
       const own: WallSide = { cell, edge: [from, to] };

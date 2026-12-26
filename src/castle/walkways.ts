@@ -1,11 +1,12 @@
 // The stone of the walkways at height (docs/WALKWAYS.md): decks on brackets along walls, stairs up them, and where the
-// balustrades at their edges stand. The balustrades themselves are props, so that many are drawn at once.
+// balustrades at their edges stand. All the balusters are copies of one prop, so that however many there are, they are
+// drawn at once.
 import { direction, leftOf } from '../architecture/plan';
 import type { Walkway } from '../floorplan/floorPlan';
 import { stairDeck, WALKWAY_REACH, type DeckPiece } from '../floorplan/walkways';
 import type { Point } from '../grid/grid';
-import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
-import { frameOf } from './halfWall';
+import type { Furnishing, Furnishings } from './furnish';
+import { frameOf, pier } from './halfWall';
 import { FLOOR, HALF_WALL, PARAPET } from './measures';
 import type { MeshMaker, Place } from './meshData';
 import type { Storeys } from './storeys';
@@ -191,30 +192,54 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
   }
 }
 
-/** Adds the balustrades to what stands free in a castle. */
-export function standBalustrades<T extends Furnishings>(into: T, { bays, posts }: Rails): T {
-  const [models, pieces] = [into.models.slice(), into.pieces.slice()];
-  const numbers = new Map(models.map((model, i) => [modelKey(model), i]));
-  const add = (model: Model, room: string, at: Place, facing: number, block: Furnishing['block']) => {
-    const key = modelKey(model);
-    if (!numbers.has(key)) {
-      numbers.set(key, models.length);
-      models.push(model);
-    }
-    pieces.push({ model: numbers.get(key)!, room, at, facing, block });
-  };
-  const near = (value: number) => Math.round(value * 100) / 100;
+/** A rail and a plinth: half as wide as this, and from one height to another over the foot of the balustrade. */
+const RAIL = { half: 0.05, from: PARAPET - 0.06, to: PARAPET };
+const PLINTH = { half: 0.042, from: 0, to: 0.045 };
+/** Balusters stand about this far apart, middle to middle. */
+const APART = 0.155;
+
+/** The rails, plinths and posts of the balustrades, as part of the stone round them. `makerFor` is given a room and a place. */
+export function buildBalustrades({ bays, posts }: Rails, makerFor: (room: string, at: Point) => MeshMaker) {
   for (const { room, from, to } of bays) {
-    const run = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const maker = makerFor(room, [from[0], from[1]]);
     const n = leftOf(direction([from[0], from[1]], [to[0], to[1]]));
-    // To the nearest 2 cm, so that bays that are nearly alike are drawn as one. What is lost is inside the posts.
-    const [width, rise] = [near(run), near(from[2] - to[2])];
-    add({ kind: 'Balustrade', width, length: PARAPET, version: 0, railing: { kind: 'balustrade', hasBase: false, way: null, rise } }, room,
-      [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], Math.atan2(n[1], n[0]), { width, from: -0.05, to: 0.05, height: PARAPET, rise });
+    const at = ([x, y, z]: Place, aside: number, up: number): Place => [x + n[0] * aside, y + n[1] * aside, z + up];
+    for (const { half, from: low, to: high } of [RAIL, PLINTH]) {
+      maker.face('Carved stone', [at(to, half, low), at(from, half, low), at(from, half, high), at(to, half, high)]);
+      maker.face('Carved stone', [at(from, -half, low), at(to, -half, low), at(to, -half, high), at(from, -half, high)]);
+      maker.face('Carved stone', [at(from, -half, high), at(to, -half, high), at(to, half, high), at(from, half, high)]);
+      if (low > 0) maker.face('Carved stone', [at(from, half, low), at(to, half, low), at(to, -half, low), at(from, -half, low)]);
+    }
   }
-  for (const { room, at, facing } of posts) {
-    const width = POST_HALF * 2;
-    add({ kind: 'Baluster post', width, length: PARAPET + 0.07, version: 0, railing: { kind: 'baluster post', hasBase: false, way: null } }, room, at, facing, { width, from: -POST_HALF, to: POST_HALF, height: PARAPET + 0.07 });
+  for (const { room, at: [x, y, z], facing } of posts) {
+    const maker = makerFor(room, [x, y]);
+    const [c, s] = [Math.cos(facing), Math.sin(facing)];
+    const ring = (half: number, up: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]): Place => [x + (a * c - b * s) * half, y + (a * s + b * c) * half, z + up]);
+    // A foot, the post, and a cap, and on it a ball.
+    const top = PARAPET + 0.07;
+    const rings = [ring(POST_HALF * 1.2, 0), ring(POST_HALF * 1.2, 0.06), ring(POST_HALF, 0.06), ring(POST_HALF, top - 0.045), ring(POST_HALF * 1.3, top - 0.045), ring(POST_HALF * 1.3, top), ring(0.001, top)];
+    rings.slice(1).forEach((upper, j) => rings[j].forEach((p, i) => maker.face('Carved stone', [p, rings[j][(i + 1) % 4], upper[(i + 1) % 4], upper[i]])));
+    pier(maker, 'Carved stone', { at: [x, y], from: 0, to: 2 * Math.PI }, z + top, [[0.025, 0], [0.055, 0.04], [0.04, 0.09], [0, 0.11]]);
   }
-  return { ...into, models, pieces };
+}
+
+/** Adds the balusters to what stands free in a castle. All are the same one. */
+export function standBalusters<T extends Furnishings>(into: T, { bays }: Rails): T {
+  if (bays.length === 0) return into;
+  const model = into.models.length;
+  const length = RAIL.from - PLINTH.to;
+  const pieces = bays.flatMap(({ room, from, to }): Furnishing[] => {
+    const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / APART));
+    const n = leftOf(direction([from[0], from[1]], [to[0], to[1]]));
+    return Array.from({ length: count }, (_, k): Furnishing => {
+      const share = (k + 0.5) / count;
+      const [x, y, z] = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * share);
+      // The rail over it is what the player meets.
+      return { model, room, at: [x, y, z + PLINTH.to], facing: Math.atan2(n[1], n[0]), block: null };
+    });
+  });
+  return {
+    ...into, pieces: [...into.pieces, ...pieces],
+    models: [...into.models, { kind: 'Baluster', width: 0.056 * 2, length, version: 0, railing: { kind: 'baluster', hasBase: false, way: null } }],
+  };
 }

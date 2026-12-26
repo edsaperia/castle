@@ -26,7 +26,7 @@ import { guardSide, openFlight, slab } from './flights';
 import { corbelFacets, faceOver, heightOver, undersideOf, HALF_BAND, vaultFacets, type Facet, type Rows } from './greatVaults';
 import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
 import { depthsOf, spansOver, type Span } from './overChannel';
-import { buildWalkway, guardBay, standBalustrades, type Rails } from './walkways';
+import { buildBalustrades, buildWalkway, guardBay, standBalusters, type Rails } from './walkways';
 import { stairDeck } from '../floorplan/walkways';
 import { withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, Storeys, type Filling, type Grille, type PlanCell, type Side, type Standing } from './storeys';
@@ -245,6 +245,7 @@ class Dresser {
     this.buildPiersOfArches();
     this.buildInChannel();
     this.buildWalkways();
+    buildBalustrades(this.rails, (room, at) => (room === OUTDOORS ? this.outsideMaker(at) : this.roomMaker(room)));
     for (const entrance of entrancesOf(plan)) buildEntrance(this.outsideMaker(entrance.at), entrance);
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
@@ -258,7 +259,7 @@ class Dresser {
     };
     const lamps = placeLamps(about);
     const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance).filter(({ cell, side }) => !plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some((one) => one.cell === cell || one.cell === side.beyond))) });
-    const railings = standBalustrades(standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed), this.rails);
+    const railings = standBalusters(standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed), this.rails);
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
     for (const { cell, side } of doors.crossed) {
       for (const id of [cell, side.beyond!]) {
@@ -873,7 +874,7 @@ class Dresser {
   private baysIn = ([from, to]: readonly [number, number], isMagic: boolean) => (isMagic ? 1 : Math.ceil((to - from) / (Math.SQRT2 * H) / LONGEST_BAY - 1e-6));
 
   /** The same for the vault of a wide hall, which its walls carry, and piers where it is wide both ways. */
-  private shapeOfHall({ cells, floor, floorsHigh }: Room) {
+  private shapeOfHall({ id, cells, floor, floorsHigh }: Room) {
     const { rows, as, bs } = this.rowsOf(cells);
     const isMagic = this.plan.recipe.magic > 0;
     const { linesA, linesB, bays, widest } = this.divide(as, bs, this.baysIn(as, isMagic), this.baysIn(bs, isMagic));
@@ -883,7 +884,9 @@ class Dresser {
     const at = (a: number, b: number): Point => [rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b];
     const piers = linesA.slice(1, -1).flatMap((a) => linesB.slice(1, -1).flatMap((b): Point[] => (
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].every(([s, t]) => own.has(this.storeys.cellAt(...at(a + (s * step) / 2, b + (t * step) / 2)) ?? '')) ? [at(a, b)] : [])));
-    return { rows, bays, widest, top, springing: top - Math.min(1.25, widest * 1.1), piers };
+    // Over a gallery in its top storey it springs higher, to leave space for heads close to the walls.
+    const hasGallery = this.plan.walkways.some((one) => one.kind === 'gallery' && one.over === id && one.floor === floor + floorsHigh - 1);
+    return { rows, bays, widest, top, springing: top - Math.min(hasGallery ? 0.8 : 1.25, widest * 1.1), piers };
   }
 
   /** How a great arch's vaults are divided into bays, where they stand and how high they spring. */
