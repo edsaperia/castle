@@ -26,15 +26,15 @@ export interface Diagram {
   bands: { floor: number; top: number; bottom: number }[];
   circles: PlacedCircle[];
   lines: PlacedLine[];
-  /** Where each path's number goes, just after it leaves the entrance. */
-  pathNumbers: Spot[];
+  /** Where each path's number is written: on every floor, just after the path comes onto it. */
+  pathNumbers: (Spot & { path: number })[];
 }
 
 /** The space between neighbouring paths, and between rows of places. */
 const COLUMN = 72;
 const ROW = 34;
 /** From the outer paths to the sides: a side room and the floor's label fit here. */
-const MARGIN = 52;
+const MARGIN = 56;
 const LEAST_WIDTH = 240;
 /** How far a side room stands from its path. Two of them fit side by side between neighbouring paths. */
 const SIDE_ROOM = 23;
@@ -43,6 +43,9 @@ const BAND_PADDING = 28;
 /** From the entrance (or the top room) to where the paths turn to run side by side, and to the nearest row. */
 const FAN = 38;
 const FAN_TO_ROW = 60;
+/** From a path to the middle of its number, clear of its stairs, and from the number's foot to where the path comes in. */
+const NUMBER_ASIDE = 13;
+const NUMBER_UP = 4;
 /** From the entrance (or the top room) to the edge of its band, with space for its name. */
 const END_PADDING = 38;
 
@@ -128,7 +131,10 @@ export function layOut(topology: Topology): Diagram {
     bands: bottoms.map((bottom, i) => ({ floor: i + 1, top: height - (bottoms[i + 1] ?? height), bottom: height - bottom })).reverse(),
     circles: places.map((place) => ({ place, radius: RADIUS[place.kind], ...spots.get(place.id)! })),
     lines,
-    pathNumbers: paths.map((_, i) => ({ x: columnX(i), y: height - END_PADDING - FAN })),
+    pathNumbers: bottoms.flatMap((bottom, i) => {
+      const comesIn = height - (i === 0 ? END_PADDING + FAN : bottom);
+      return paths.map((_, path) => ({ path, x: columnX(path) + NUMBER_ASIDE, y: comesIn - NUMBER_UP }));
+    }),
   };
 }
 

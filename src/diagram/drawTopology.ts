@@ -52,7 +52,7 @@ export function drawTopology(topology: Topology): SVGElement {
     picture.append(drawLine(ends, 'mirror-line'));
   }
   picture.append(...lines.map((line) => drawLine(line.points, lineClass(line))));
-  picture.append(...pathNumbers.map(({ x, y }, i) => text(x + 10, y - 4, 'path-number', String(i + 1))));
+  picture.append(...pathNumbers.map(({ path, x, y }) => text(x, y, 'path-number', String(path + 1))));
   picture.append(...circles.map(drawCircle));
   return picture;
 }

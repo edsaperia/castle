@@ -126,6 +126,8 @@ polyline.climb {
 .path-4 { --path: #f2a600; }
 .path-5 { --path: #ee7fac; }
 .path-6 { --path: #008a17; }
+.path-7 { --path: #6a4ce2; }
+.path-8 { --path: #9c4a1a; }
 
 circle {
   fill: var(--ink);
@@ -206,9 +208,23 @@ polyline.mirror-line {
   display: none;
 }
 
-@media (min-width: 800px) {
+/* One row of controls on a wide page, and on a phone held sideways, where the diagram needs the height. */
+@media (min-width: 800px), (min-width: 650px) and (max-height: 500px) {
   #recipe {
-    grid-template-columns: repeat(5, 170px) 110px;
+    /* At their least these fit 650 px. */
+    grid-template-columns: repeat(3, minmax(124px, 170px)) minmax(76px, 100px) minmax(64px, 100px) minmax(74px, 100px);
+    column-gap: 8px;
     justify-content: center;
+  }
+}
+
+/* In a narrow row the seed's own arrows would cover its digits. */
+@media (max-width: 799px) {
+  #seed {
+    appearance: textfield;
+  }
+
+  #seed::-webkit-inner-spin-button {
+    display: none;
   }
 }

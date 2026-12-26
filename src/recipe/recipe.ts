@@ -32,19 +32,19 @@ const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: strin
     name: 'floors',
     least: 2,
     tooFew: 'A castle needs at least 2 floors, so that the top room is above the entrance.',
-    most: 8,
+    most: 12,
   },
   otherDestinationRooms: {
     name: 'other destination rooms',
     least: 0,
     tooFew: 'A castle cannot have fewer than 0 other destination rooms.',
-    most: 12,
+    most: 24,
   },
   pathsToTopRoom: {
     name: 'paths to the top room',
     least: 1,
     tooFew: 'A castle needs at least 1 path to the top room, or nobody could reach it.',
-    most: 6,
+    most: 8,
   },
 };
 
