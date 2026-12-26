@@ -348,6 +348,19 @@ describe('room sizes', () => {
 });
 
 describe('one shape at several scales', () => {
+  it('has every turret on something: rooms or stone right under it', () => {
+    // Castles whose turrets hung in the air where the rooms under them could not be reached.
+    for (const [scales, floors, seed] of [[3, 4, 9], [2, 5, 58], [3, 7, 111]]) {
+      const plan = createFloorPlan({ scales, floors, curtainWall: 'octagonal', roomSizes: 'grand', pathsToTopRoom: 2 }, seed);
+      const filled = new Set([...solidIn(plan), ...plan.rooms.flatMap(spotsOf)]);
+      for (const cell of plan.scales.slice(1).flatMap(({ corners }) => corners)) {
+        const top = Math.max(...plan.floors.filter(({ solid }) => solid.includes(cell)).map(({ floor }) => floor));
+        expect(top).toBeGreaterThan(floors);
+        for (let floor = 1; floor < top; floor++) expect(filled.has(spotKey({ floor, cell }))).toBe(true);
+      }
+    }
+  });
+
   it('is an octagon of cells 12, then 5, then 2 cells out, smaller each time by about 1 + √2', () => {
     every((plan, { request }) => {
       const sizes = plan.scales.map(({ what, size }) => `${what} ${size}`);

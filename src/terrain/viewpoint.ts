@@ -38,7 +38,7 @@ export function chooseViewpoint({ field, site, lakeOf }: Terrain, distance: numb
     }
     let score = Math.min(0, clearance - 3) * 10 + behind + water * 1.2 + 35 * (ax * sun.x + ay * sun.y);
     // A river or a gorge is best seen along its length.
-    if (site.channel) score += 60 * Math.abs(Math.cos(angle - site.channel.angle));
+    if (site.channel) score += 120 * Math.abs(Math.cos(angle - site.channel.angle));
     if (score > best.score) best = { x: site.x + ax * distance, y: site.y + ay * distance, height, score };
   }
   return { x: best.x, y: best.y, height: best.height };

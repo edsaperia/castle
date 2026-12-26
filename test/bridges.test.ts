@@ -206,7 +206,7 @@ describe('a castle across a river or a gorge', () => {
       [{ greatTowers: 2, floors: 4, roomSizes: 'large', pathsToTopRoom: 3 }, 775],
       [{ greatTowers: 3, floors: 5, pathsToTopRoom: 2 }, 1661],
     ] satisfies [RecipeRequest, number][]).map(([more, seed]) => {
-      const request: RecipeRequest = { siteKind: 'river', ...more };
+      const request = { ...more, siteKind: 'river' as const };
       return { request, seed, plan: createFloorPlan(request, seed) };
     }));
   });

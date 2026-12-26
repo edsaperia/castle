@@ -147,7 +147,7 @@ Each goes with every kind and degree of symmetry, except that `eightfold` needs 
 - Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs. Only great towers rise over the castle.
 - A route sometimes crosses a river or a gorge by a narrow bridge of its own, which has no piers, as no narrow bridge has.
-- `index.html` levels all the ground under a castle and does not know channels yet, so a castle asked for with `?site=river` or `?site=gorge` there stands on a filled-in channel.
+- `index.html` does not know channels yet. Its form does not offer them, but `?site=river` or `?site=gorge` in the address gives a castle with the ground under it filled in level. For that it needs to turn the castle so that `plan.channel` lies along `terrain.site.channel`, leave the channel unlevelled, and draw the piers and the arches.
 - `castle.html` does not know arches with piers, open stairwells or storeys over the top room yet, so its recipe asks for nothing grand.
 - Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused. So are castles whose routes go down 2 or 3 times and have 6 or more paths.
 - Floors of the curtain wall under its wall-walk are solid.

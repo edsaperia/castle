@@ -579,10 +579,10 @@ describe.each((['river', 'gorge'] as const).flatMap((kind) => SEEDS.map((seed) =
     expect(furthestDown).toBeGreaterThan(60);
   });
 
-  it('is not first seen from straight across', () => {
+  it('is seen along its length at first', () => {
     const from = chooseViewpoint(terrain(seed, siteKind), 120, 44, { x: -1, y: 0 });
     const cosine = Math.abs((from.x - site.x) * ux + (from.y - site.y) * uy) / 120;
-    expect(cosine).toBeGreaterThan(0.5);
+    expect(cosine).toBeGreaterThan(0.7);
   });
 });
 

@@ -149,7 +149,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       if (!ownStair(part, floor - 1, floor - 1) && !within) {
         for (const cell of part) {
           if (building.curtain[cell]) building.inside[cell] = 0;
-          else if (floor <= building.support[cell] || building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
+          else if (floor <= building.support[cell] || building.owner.slice(floor + 1).some((above) => above[cell] >= 0 || above[cell] === SOLID)) building.owner[floor][cell] = SOLID;
           else if (building.spanFrom[cell] > 0 && floor >= building.spanFrom[cell]) building.spanTo[cell] = Math.min(building.spanTo[cell], floor - 1);
           else building.height[cell] = Math.min(building.height[cell], floor - 1);
         }
