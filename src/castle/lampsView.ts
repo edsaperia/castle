@@ -115,7 +115,7 @@ export function createLampShapes(library: MaterialLibrary, light: CastleLight) {
 
 export type LampShapes = ReturnType<typeof createLampShapes>;
 
-export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>): LampsView {
+export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>, mantels: readonly string[] = []): LampsView {
   const object = new THREE.Group();
   object.name = 'Lamps';
   const shared = lamps.filter((lamp): lamp is Lamp & { kind: SharedKind } => lamp.kind !== 'Fireplace');
@@ -138,7 +138,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   const fires: { room: string; burn: (seconds: number) => void }[] = [];
   lamps.forEach((lamp, i) => {
     if (lamp.kind !== 'Fireplace' || !lamp.room) return;
-    const prop = fireplace(library, FIREPLACE_WALL, { seed: i });
+    const prop = fireplace(library, FIREPLACE_WALL, { seed: i, isDentilled: mantels.includes(lamp.room) });
     if (!prop) return;
     const lights: THREE.Object3D[] = [];
     prop.traverse((part) => {

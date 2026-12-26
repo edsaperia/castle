@@ -11,7 +11,7 @@ import { FEATURES, lightsOf, propsOf } from './features';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
-import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
+import { COLUMN, FLOOR, FOOTING, HALF_WALL, INNER_LEDGE, LEDGE, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
 import { MeshMaker, type CastleMaterial, type MeshData } from './meshData';
 import { isPaved } from './paving';
@@ -23,6 +23,7 @@ import { heightOver, undersideOf, type Facet } from './greatVaults';
 import { brokenWall, fallenStone, growIvy, growRoses, growTuft } from './ruins';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
+import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
 import { isWideHall } from './vaultBays';
 
@@ -76,20 +77,12 @@ export interface OnWall { from: Point; to: Point; low: number; high: number }
 
 const PATCH = 14;
 const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
-/** The ledge at the top of an outside wall, and how far it stands out. */
-const LEDGE = { proud: 0.05, deep: 0.15 };
 /** The shares of towers that have lost their spires, and of wall-tops that are broken. */
 const BROKEN_TOWERS = 0.13;
 const BROKEN_WALLS = 0.07;
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
 }
-
-/** Whether a pier stands where walls leave a corner in these ways: not where one just runs straight on. */
-const hasPier = (ways: readonly number[]) => ways.length > 0 && !(ways.length === 2 && Math.abs(Math.abs(ways[0] - ways[1]) - 180) < 2);
-
-/** The ways walls leave each corner of a floor, in degrees. */
-type WallsAt = Map<string, Set<number>>;
 
 class Dresser {
   private readonly storeys: Storeys;
@@ -140,7 +133,7 @@ class Dresser {
     const { storeys } = this;
     let wallsBefore: WallsAt = new Map();
     for (let floor = 1; floor <= storeys.highest + 1; floor++) {
-      const walls = this.wallsAt(floor);
+      const walls = wallsAt(this.storeys, floor);
       this.wallsBelow = wallsBefore;
       wallsBefore = walls;
       for (const cell of storeys.cells.values()) {
@@ -300,23 +293,6 @@ class Dresser {
 
   // Walls.
 
-  private wallsAt(floor: number): WallsAt {
-    const walls: WallsAt = new Map();
-    const add = (p: Point, q: Point) => {
-      const key = pointKey(p);
-      if (!walls.has(key)) walls.set(key, new Set());
-      walls.get(key)!.add((Math.round((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI) + 360) % 360);
-    };
-    for (const { id, sides } of this.storeys.cells.values()) {
-      for (const side of sides) {
-        if (this.storeys.standing(floor, id, side).kind !== 'wall') continue;
-        add(side.from, side.to);
-        add(side.to, side.from);
-      }
-    }
-    return walls;
-  }
-
   private dressCell(floor: number, cell: PlanCell, walls: WallsAt) {
     const { storeys, plan } = this;
     const { id, sides, centre } = cell;
@@ -388,7 +364,7 @@ class Dresser {
       }
       // A ledge at the foot of a hall's upper storey, broken by its tall windows.
       if (indoors && floor === here.floor && floor < top && here.kind !== 'stairTower' && here.kind !== 'straightStair' && here.kind !== 'stairwell' && !window?.hole.opensAbove && !stand.opening) {
-        bar(maker, 'Carved stone', frame, [mitres[0] * HALF_WALL, side.length - mitres[1] * HALF_WALL], [HALF_WALL, HALF_WALL + 0.06], [FLOOR - 0.1, FLOOR], { under: true });
+        bar(maker, 'Carved stone', frame, [mitres[0] * HALF_WALL, side.length - mitres[1] * HALF_WALL], [HALF_WALL, HALF_WALL + INNER_LEDGE.proud], [FLOOR - INNER_LEDGE.deep, FLOOR], { under: true });
       }
     });
 
@@ -561,7 +537,7 @@ class Dresser {
   private nextWalls?: { floor: number; walls: WallsAt };
 
   private wallsGoOn(floor: number, at: Point): boolean {
-    if (this.nextWalls?.floor !== floor) this.nextWalls = { floor, walls: this.wallsAt(floor) };
+    if (this.nextWalls?.floor !== floor) this.nextWalls = { floor, walls: wallsAt(this.storeys, floor) };
     return this.nextWalls.walls.has(pointKey(at));
   }
 

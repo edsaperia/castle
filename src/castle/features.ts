@@ -8,6 +8,7 @@ import { bridgePiers } from './features/bridgePiers';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
+import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
@@ -32,6 +33,7 @@ export const FEATURES: readonly AnyFeature[] = [
   overChannel,
   wideHalls,
   entrances,
+  dentils,
   approach,
   planting,
   crown,

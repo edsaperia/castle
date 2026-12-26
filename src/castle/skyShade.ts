@@ -1,7 +1,7 @@
 // How much of the sky's soft light gets to each corner of the castle's outside, worked out once when it is made: less at
 // the foot of a wall, in a corner between two, under a ledge or an arch, and in a narrow court.
 import { entrancesOf, fillsStorey } from './entrances';
-import { FLOOR } from './measures';
+import { FLOOR, LEDGE as WALL_LEDGE } from './measures';
 import type { MeshData } from './meshData';
 import { isBuilt, type Storeys } from './storeys';
 
@@ -26,8 +26,6 @@ const DARKEST = 0.14;
 /** A dimming close to a surface: how much of the light goes, and over what distance. */
 const FOOT = { lost: 0.38, over: 0.45 };
 const LEDGE = { lost: 0.38, over: 0.28 };
-/** Under a ledge, which is this deep. */
-const LEDGE_DEEP = 0.15;
 /** Low down, less light comes from round about than high up over the roofs and trees. */
 const LOW = { share: 0.86, until: 9 };
 
@@ -165,7 +163,7 @@ export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys:
       let share = THROWN_BACK + (1 - THROWN_BACK) * seen;
       if (Math.abs(nz) < 0.5) {
         if (z > -0.7) share *= near(z - blocks.floorUnder(px, py, z), FOOT);
-        const under = blocks.topOver(x - nx * 0.36, y - ny * 0.36, z) - LEDGE_DEEP - z;
+        const under = blocks.topOver(x - nx * 0.36, y - ny * 0.36, z) - WALL_LEDGE.deep - z;
         if (under > -0.01) share *= near(under, LEDGE);
       }
       share *= LOW.share + (1 - LOW.share) * Math.min(1, Math.max(0, z) / LOW.until);
