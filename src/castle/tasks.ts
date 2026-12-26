@@ -1,6 +1,7 @@
 // The slow parts of making a castle, each with only plain data going in and coming out, so that they can be done on
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
+import { paintFlowers } from '../materials/flowers';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
 import type { FloorPlan } from '../floorplan/floorPlan';
@@ -96,6 +97,9 @@ export const TASKS = {
 
   /** The picture of the plants on the ledges, the same for every castle. */
   plants: (_: null): Uint8Array<ArrayBuffer> => paintPlants(LIBRARY_SEED),
+
+  /** The picture of the flowers in the gardens, in all seasons, the same for every castle. */
+  flowers: (_: null): Uint8Array<ArrayBuffer> => paintFlowers(LIBRARY_SEED),
 
   /** Some of the pieces that furnish rooms. */
   furnishings: (models: readonly Model[]): PackedModels => {

@@ -15,7 +15,7 @@ import { garden } from './features/garden';
 import { greatArches } from './features/greatArches';
 import { lamps } from './features/lamps';
 import { overChannel } from './features/overChannel';
-import { plotPieces } from './features/plotPieces';
+import { planting } from './features/planting';
 import { railings } from './features/railings';
 import { stairs } from './features/stairs';
 import { walkways } from './features/walkways';
@@ -35,7 +35,7 @@ export const FEATURES: readonly AnyFeature[] = [
   walkways,
   entrances,
   approach,
-  plotPieces,
+  planting,
   crown,
   lamps,
   doors,

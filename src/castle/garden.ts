@@ -1,6 +1,6 @@
 // What stands in the castle's courts and before its gates, as plain data: which piece, how large and where. Nothing stands
 // on a route, near a door, or against a wall, and a player can still get from every door of a court to every other.
-import { BENCH, fitBench, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
+import { BENCH, fitBench, fitFlowerBed, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, TOPIARY_SHAPES, type GardenModel, type RoundKind } from '../gardenFitting';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
@@ -67,6 +67,9 @@ const BY_ROAD = 0.3;
 /** From the middle of one of the castle's cells to about where its walls stand, as the land counts it (`ground.ts`). */
 const STONE_REACH = 1.1;
 
+/** A beast or a bird now and then, among the plainer shapes. */
+export const topiaryShape = (roll: number): (typeof TOPIARY_SHAPES)[number] => (roll < 0.3 ? 'Cone' : roll < 0.52 ? 'Ball' : roll < 0.75 ? 'Spiral' : roll < 0.93 ? 'Tiers' : 'Peacock');
+
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point, by = 1): Point => [a[0] + b[0] * by, a[1] + b[1] * by];
 const middleOf = ({ from, to }: { from: Point; to: Point }): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
@@ -81,8 +84,9 @@ export function fromLine([x, y]: Point, { from, to }: { from: Point; to: Point }
 /** The ground a piece stands on. */
 export function groundOf({ model, at, facing }: GardenPiece): Covered {
   const { kind, width, height } = model;
-  if (kind !== 'Hedge' && kind !== 'Garden path' && kind !== 'Stone bench') return { from: at, to: at, radius: reachOf(model) };
-  const deep = (kind === 'Garden path' ? height : HEDGE.depth) / 2;
+  const isLaid = kind === 'Garden path' || kind === 'Flower bed' || kind === 'Knot garden';
+  if (!isLaid && kind !== 'Hedge' && kind !== 'Stone bench') return { from: at, to: at, radius: reachOf(model) };
+  const deep = (isLaid ? height : HEDGE.depth) / 2;
   const half = Math.max(0, width / 2 - (kind === 'Garden path' ? 0 : deep));
   const along: Point = [-Math.sin(facing), Math.cos(facing)];
   return { from: plus(at, along, -half), to: plus(at, along, half), radius: deep };
@@ -130,6 +134,8 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     const ways = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'clear' || (stand.kind === 'wall' && stand.opening !== null && !BARRED.includes(stand.opening)); }).map(middleOf);
     /** Where tall gates stand open across it. */
     const gatesAcross = doors.crossed.filter(({ cell }) => own.has(cell)).map(({ side }) => middleOf(side));
+    /** Closed gates, portcullises and railings are looked through, so nothing stands before them either. */
+    const shutGates = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'wall' && stand.opening !== null && BARRED.includes(stand.opening); }).map(middleOf);
     // Under a bridge there are piers, and no sky.
     const bridged = cells.filter(({ id }) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined));
     const fromWalls = (at: Point) => Math.min(...sides.map((side) => fromLine(at, side))) - HALF_WALL;
@@ -194,7 +200,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
       const reach = reachOf(model);
       const piece = { model, at, facing };
       if (fromWalls(at) < reach + ROUND_WALLS || !isOffRails(at, reach) || !inCourt(at) || !isUnderSky(at, reach) || isOnBank(at) || !isOffRoutes(at, reach)
-        || [...ways, ...gatesAcross].some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + (isGarth ? ROUND_CLOISTER_WAYS : ROUND_WAYS))
+        || [...ways, ...gatesAcross, ...shutGates].some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + (isGarth ? ROUND_CLOISTER_WAYS : ROUND_WAYS))
         || leaves.some((leaf) => fromLine(at, leaf) < leaf.radius + reach + 0.4) || overlaps(at, reach, court, apart) || !takeGround(piece)) return false;
       court.push(piece);
       return true;
@@ -231,6 +237,13 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
       return [0.85, BENCH.least].some((long) => stand(fitBench(long), at, facing, apart));
     };
 
+    /** A bed of flowers, as large as there is room for. */
+    const standBed = (at: Point, name: string, apart: number) => {
+      const version = Math.floor(chance(`planting ${name}`) * 4);
+      const edging = pick(`edging ${room.id}`, ['Box', 'Stone'] as const);
+      return [[1.3, 0.8], [0.9, 0.6], [0.6, 0.6]].some(([width, depth]) => { const model = fitFlowerBed({ width, depth }, edging); return stand(model && { ...model, version }, at, facingFor(at), apart); });
+    };
+
     // A court whose grass is mostly under a great arch is no garden, but there can be room beside that.
     if (inner.filter(({ centre }) => isUnderSky(centre, 0)).length >= GARDEN_CELLS) layGarden();
     if (court.length === 0) {
@@ -246,11 +259,11 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
       // A few smaller things about the rest of it.
       const most = Math.floor(cells.length / 5);
       let stood = 0;
-      const small = ['Stone bench', 'Bird bath', 'Urn', 'Planter', 'Sundial', 'Pillar'] as const;
+      const small = ['Stone bench', 'Flower bed', 'Bird bath', 'Rose bush', 'Urn', 'Topiary', 'Planter', 'Rose bush', 'Sundial', 'Flower bed', 'Pillar'] as const;
       for (const at of [...places].sort((a, b) => chance(`place ${room.id} ${a}`) - chance(`place ${room.id} ${b}`))) {
         if (stood >= most) break;
         const kind = pick(`small ${room.id} ${stood}`, small);
-        if (kind === 'Stone bench' ? standBench(at, heart, 0.7) : stand(smallPiece(kind, `${room.id} ${stood}`), at, facingFor(at), 1.1)) stood++;
+        if (kind === 'Stone bench' ? standBench(at, heart, 0.7) : kind === 'Flower bed' ? standBed(at, `${room.id} ${stood}`, 0.6) : stand(smallPiece(kind, `${room.id} ${stood}`), at, facingFor(at), 1.1)) stood++;
       }
     }
     pieces.push(...court);
@@ -314,7 +327,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
         }
       }
 
-      const kinds = ['Stone bench', 'Bird bath', 'Statue', 'Sundial', 'Urn', 'Pillar', 'Planter'] as const;
+      const kinds = ['Flower bed', 'Stone bench', 'Topiary', 'Bird bath', 'Rose bush', 'Statue', 'Flower bed', 'Sundial', 'Topiary', 'Urn', 'Rose bush', 'Pillar', 'Planter'] as const;
       const turn = Math.floor(chance(`beds ${room.id}`) * kinds.length);
       const used = new Map<string, number>();
       let k = 0;
@@ -325,7 +338,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
         const next = kinds.findIndex((_, i) => {
           const kind = kinds[(turn + k + i) % kinds.length];
           const many = used.get(kind) ?? 0;
-          if (many >= 2 || !(kind === 'Stone bench' ? standBench(centre, heart, 0.3)
+          if (many >= 2 || !(kind === 'Stone bench' ? standBench(centre, heart, 0.3) : kind === 'Flower bed' ? standBed(centre, id, 0.25)
             : stand(kind === 'Statue' ? statueOf(`bed ${room.id}`, k + i, 0.62) : smallPiece(kind, id), centre, facing, 0.3))) return false;
           used.set(kind, many + 1);
           return true;
@@ -335,11 +348,12 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     }
   }
 
-  function smallPiece(kind: Exclude<RoundKind, 'Statue' | 'Well' | 'Tiered fountain' | 'Basin fountain'>, name: string): GardenModel | undefined {
+  function smallPiece(kind: Exclude<RoundKind, 'Statue' | 'Well' | 'Tiered fountain' | 'Basin fountain' | 'Rose arbour'>, name: string): GardenModel | undefined {
     const version = Math.floor(chance(`version ${name}`) * 3);
-    const [width, height] = { 'Bird bath': [0.42, 0.5], Sundial: [0.5, 0.58], Urn: [0.36, 0.64], Planter: [0.4, 0.7], Pillar: [0.4, 1.5 + 0.35 * version] }[kind];
+    const [width, height] = { 'Bird bath': [0.42, 0.5], Sundial: [0.5, 0.58], Urn: [0.36, 0.64], Planter: [0.4, 0.7], Pillar: [0.4, 1.5 + 0.35 * version], 'Rose bush': [0.46, 0.46], Topiary: [0.5, 1] }[kind];
     const model = fitRound(kind, { width, height });
-    return model && { ...model, version, ...(kind === 'Pillar' && { design: pick(`pillar ${name}`, ['Whole', 'Broken', 'Broken', 'Stump']) }) };
+    return model && { ...model, version, ...(kind === 'Pillar' && { design: pick(`pillar ${name}`, ['Whole', 'Broken', 'Broken', 'Stump']) }),
+      ...(kind === 'Rose bush' && { design: pick(`rose ${name}`, ['Pink', 'White']) }), ...(kind === 'Topiary' && { design: topiaryShape(chance(`topiary ${name}`)) }) };
   }
 
   // Before the gates.
@@ -394,7 +408,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
   function layForecourt(name: string, entrance: Entrance, isRailed: boolean) {
     const { pairs, row } = placesBefore(entrance, isRailed);
     // Pairs that match, to either side of the way in. They face each other across it.
-    const kind = pick(`avenue ${name}`, ['Statue', 'Pillar', 'Planter', 'Urn', 'Statue'] as const);
+    const kind = pick(`avenue ${name}`, entrance.kind === 'porch' ? ['Statue', 'Topiary', 'Urn', 'Topiary'] as const : ['Statue', 'Pillar', 'Planter', 'Urn', 'Statue'] as const);
     pairs.forEach(({ places, footing = 0 }, k) => {
       const model = kind === 'Statue' ? statueOf(`avenue ${name}`, k, 0.6) : smallPiece(k === 2 && kind === 'Pillar' ? 'Urn' : kind, `avenue ${name}`);
       if (!model) return;

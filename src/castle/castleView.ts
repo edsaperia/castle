@@ -24,9 +24,8 @@ import { holeLine } from './halfWall';
 import { entrancesOf, inFrame } from './entrances';
 import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
-import type { MaterialName } from '../materials/library';
 import type { Surface } from '../materials/surface';
-import type { MeshData } from './meshData';
+import type { CastleMaterial, MeshData } from './meshData';
 import type { Glass } from './tasks';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
@@ -133,7 +132,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
-  const views = FEATURES.flatMap(({ name, view }) => (view ? [{ name, stage: view({ materials, isPhone }) }] : []));
+  const views = FEATURES.flatMap(({ name, view }) => (view ? [{ name, stage: view({ materials, isPhone, camera }) }] : []));
   /** The colours of the glass that sunlight has come through, as seen from the sun. */
   const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
   let [time, drawnAt] = [0, 0];
@@ -225,7 +224,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const meshesOf = (all: readonly MeshData[]) => all.map((data) => {
         const isGlass = data.material === 'Stained glass' || data.material === 'Stained glass from outside';
-        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as MaterialName | 'Ledge plants' | 'Water'));
+        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as Exclude<CastleMaterial, keyof typeof own>));
         // Glass lets the light through, and so does water.
         mesh.receiveShadow = !isGlass;
         mesh.castShadow = !isGlass && data.material !== 'Water';
@@ -304,6 +303,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       turf.setGrounds(grounds && { map: grounds.map, toMap: toGroundsMap(front, toPlan) });
       blades.setSeason(seen.season);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
+      materials.setSeason(seen.season);
       grassWind.set(seen.wind, dressed.cloths.windWay);
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
