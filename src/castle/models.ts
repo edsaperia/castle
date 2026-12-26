@@ -8,6 +8,7 @@ import { carpet } from '../props/carpets';
 import type { Contact } from '../props/contactShadow';
 import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { banner, lectern, painting } from '../props/furnishings';
+import { railingPost, railings, stoneBay } from '../props/railings';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';
@@ -42,9 +43,13 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
+  if (railing) {
+    const { kind: part, hasBase, way } = railing;
+    return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, { hasBase, ...(way && { way }) });
+  }
   if (door) {
     const { way, hand, isRaised } = door;
     if (door.kind === 'portcullis') return portcullis(library, way, { isRaised });

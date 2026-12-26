@@ -26,18 +26,19 @@ export type Filling = Room | 'solid' | undefined;
 
 /**
  * A `narrowArcade` is one beside a sharp corner, which a wider arch would cut behind. A `grille`, as wide as a doorway, and
- * a `greatGrille`, as wide as a gate, are shut with bars: they are seen through, and not walked through.
+ * a `greatGrille`, as wide as a gate, are shut with bars: they are seen through, and not walked through. So is a `railing`,
+ * nearly as wide as an arcade, and a `railingOnBase`, which has a low wall under it.
  */
-export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate' | 'grille' | 'greatGrille';
+export type WayKind = 'doorway' | 'arcade' | 'narrowArcade' | 'gate' | 'grille' | 'greatGrille' | 'railing' | 'railingOnBase';
 
-/** A closed gate or portcullis in a wall between two real spaces, which is none of the plan's openings. */
+/** A closed gate, a portcullis or railings in a wall between two real spaces, which is none of the plan's openings. */
 export interface Grille {
   floor: number;
   /** Its front faces the first. */
   between: [string, string];
   edge: [Point, Point];
-  way: 'grille' | 'greatGrille';
-  kind: 'iron gate' | 'portcullis';
+  way: 'grille' | 'greatGrille' | 'railing' | 'railingOnBase';
+  kind: 'iron gate' | 'portcullis' | 'railings';
 }
 
 /**

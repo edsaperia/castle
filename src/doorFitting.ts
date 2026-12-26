@@ -99,3 +99,14 @@ export function openLeaf(face: number, lean: number): OpenLeaf {
     run: { away: sin, into: cos },
   };
 }
+
+/** Tall iron railings, and the stone that goes with them. */
+export const RAILINGS = {
+  height: metres(3.4), apart: metres(0.15), bar: metres(0.03), rail: metres(0.05), spear: metres(0.16),
+  /** The low wall that some stand on. */
+  base: metres(0.8), baseThick: metres(0.3),
+  post: metres(0.4), postHeight: metres(3.8),
+} as const;
+
+/** Upright bars across a bay, in the middles of equal spaces. */
+export const fitRailings = (width: number): number => Math.max(1, Math.round(width / RAILINGS.apart));

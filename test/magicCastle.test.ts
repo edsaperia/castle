@@ -3,7 +3,7 @@ import type { RecipeRequest } from '../src/recipe/recipe';
 import { innerCorners, isHeldUp, looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 const CASES: [string, RecipeRequest, number][] = [
-  ['every magic', { magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1, roomSizes: 'grand' }, 1],
+  ['every magic', { magic: 3, greatArches: 3, stairwells: 2, greatTowers: 2, roomSizes: 'large', descents: 1 }, 100],
   ['its shape at three scales', { scales: 3, curtainWall: 'octagonal' }, 1],
 ];
 

@@ -128,7 +128,7 @@ async function build(seed: number) {
 /** The furnishings come a little after the castle: they are inside, and the player starts outside. */
 async function furnish(into: OpenCastle, isWanted: () => boolean) {
   store ??= createModelStore(await materials);
-  const missing = store.missing([...into.dressed.furnishings.models, ...into.dressed.doors.models]);
+  const missing = store.missing([...into.dressed.furnishings.models, ...into.dressed.doors.models, ...into.dressed.railings.models]);
   if (missing.length) store.add(missing, await workshop.make('furnishings', missing));
   if (isWanted()) await view!.furnish(into, store);
   canvas.dataset.furnished = into.plan.seed.toString();
