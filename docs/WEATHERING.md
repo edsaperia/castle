@@ -10,6 +10,7 @@ Ed, 2026-12-26, on breaking the castle's regularity: "Following the land, weathe
 | `src/castle/wallPlants.ts` | Ivy, wisteria and climbing roses |
 | `src/materials/climbers.ts` | One picture of ivy and wisteria: a column for each kind of cluster, a row for each season |
 | `src/castle/onWallsView.ts` | Draws it all |
+| `src/castle/features/wallParts.ts` | The feature: which walls each plant likes, and how the castle uses all this |
 
 ## The stone
 

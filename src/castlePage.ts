@@ -6,6 +6,7 @@ import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
 import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
+import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
 import { crewFor, FOR_FURNISHINGS, LIBRARY_SEED, MATERIAL_SHARES } from './castle/tasks';
 import { createCopyBox } from './castle/copyText';
@@ -106,9 +107,9 @@ async function build(seed: number) {
     planned.then((plan) => { if (own === latest) sheet.draw(blueprintOf(plan)); }, () => {});
     void workshop.make('terrain', { recipe, seed }).catch(() => {});
     // The flags first, which are soon painted, for the land takes until the stone is ready.
-    const cloths = planned.then((plan) => workshop.make('cloths', plan.seed));
+    const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
     const land = planned.then((plan) => workshop.make('land', { recipe, plan }));
-    for (const work of [land, cloths]) work.catch(() => {});
+    for (const work of [land, ...features.values()]) work.catch(() => {});
     const { solids, ...stone } = await workshop.make('stone', { recipe, seed });
     if (own !== latest) return;
     // All that the stone decides, at once, each on a thread of its own.
@@ -124,7 +125,7 @@ async function build(seed: number) {
     reach('putting it together');
     sheet.finish();
     const shape = openShape(stone, outdoors);
-    await shownIn.show(shape, { glass, cloths }, createSky(skyOver(shape.plan.seed, asked.sky)), () => own === latest);
+    await shownIn.show(shape, { glass, features }, createSky(skyOver(shape.plan.seed, asked.sky)), () => own === latest);
     if (own !== latest) return;
     const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
@@ -148,8 +149,7 @@ async function build(seed: number) {
   reach('furnishing');
   try {
     // Not sooner, or a phone would share out its few cores and the castle itself would be later.
-    const { furnishings, doors, railings } = castle.dressed;
-    await makeFurnishings([...furnishings.models, ...doors.models, ...railings.models]);
+    await makeFurnishings(propsOf(castle.dressed).flatMap(({ props }) => props.models));
     if (own !== latest) return;
     await view!.furnish(castle, store!);
     canvas.dataset.furnished = castle.plan.seed.toString();

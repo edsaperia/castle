@@ -1,10 +1,11 @@
 // The castle's outside walls as plain data, storey by storey, for what grows on them and what the rain leaves (docs/WEATHERING.md).
 import { direction, leftOf } from '../architecture/plan';
 import type { Point } from '../grid/grid';
-import type { DressedCastle } from './dressCastle';
+import { blindKey } from './doors';
+import type { Building } from './feature';
 import { isUnderEntrance, wallCoveredTo } from './entrances';
 import { FLOOR, wayThrough, type Hole } from './measures';
-import { isBuilt, isIndoors, isRoom, type PlanCell, type Side } from './storeys';
+import { isBuilt, isIndoors, isRoom, pointKey, type PlanCell, type Side } from './storeys';
 
 /** A rectangle on a wall: from and to along it, and heights over the plan's ground. */
 export interface WallBox { from: number; to: number; low: number; high: number }
@@ -33,16 +34,19 @@ export interface OuterWall {
 }
 
 export const wallKey = (floor: number, cell: string, side: number) => `${floor} ${cell} ${side}`;
-export const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-
-/** The hole of a closed way that leads nowhere in a wall, as seen from an open cell. */
-interface Blind { blindHole(floor: number, cell: string, side: number): Hole | undefined }
 
 /** What a wall's mouldings take round a hole. */
 const MOULDING = 0.07;
 
-export function outerWalls({ plan, storeys, roofs, windows, blindHole }: Pick<DressedCastle, 'plan' | 'storeys' | 'roofs' | 'windows'> & Blind): Map<string, OuterWall> {
+export function outerWalls({ plan, storeys, roofs, windows, blind }: Pick<Building, 'plan' | 'storeys' | 'roofs' | 'windows' | 'blind'>): Map<string, OuterWall> {
   const walls = new Map<string, OuterWall>();
+  /** The hole of a closed way that leads nowhere, which is known from one side of its wall. */
+  const blindHole = (floor: number, id: string, i: number, from: Point, beyond: string | undefined): Hole | undefined => {
+    const own = blind.get(blindKey(floor, id, i));
+    if (own || beyond === undefined) return own?.hole;
+    const other = storeys.cells.get(beyond)!.sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
+    return blind.get(blindKey(floor, beyond, other))?.hole;
+  };
   const add = (floor: number, { id }: PlanCell, i: number, { from, to, length, beyond }: Side) => {
     const base = (floor - 1) * FLOOR;
     const here = storeys.at(floor, id);
@@ -63,7 +67,7 @@ export function outerWalls({ plan, storeys, roofs, windows, blindHole }: Pick<Dr
     if (low > high - 0.3) return;
     const holes: WallBox[] = [];
     const stand = storeys.standing(floor, id, storeys.cells.get(id)!.sides[i]);
-    const hole = stand.kind === 'wall' && stand.opening ? wayThrough(stand.opening, length) : blindHole(floor, id, i);
+    const hole = stand.kind === 'wall' && stand.opening ? wayThrough(stand.opening, length) : blindHole(floor, id, i, from, beyond);
     if (hole) holes.push({ from: (length - hole.width) / 2 - MOULDING, to: (length + hole.width) / 2 + MOULDING, low: base, high: base + hole.top + MOULDING });
     walls.set(wallKey(floor, id, i), { floor, cell: id, side: i, from, to, length, along, out, low, high, isTop: !isBuilt(storeys.at(floor + 1, beyond)), holes, sills: [] });
   };
@@ -89,7 +93,7 @@ export function outerWalls({ plan, storeys, roofs, windows, blindHole }: Pick<Dr
 }
 
 /** Whether a wall's foot is on the ground, in the open or in a court. */
-export const isOnGround = (wall: OuterWall, castle: Pick<DressedCastle, 'storeys'>): boolean => {
+export const isOnGround = (wall: OuterWall, castle: Pick<Building, 'storeys'>): boolean => {
   const here = castle.storeys.at(1, wall.cell);
   return wall.floor === 1 && wall.low <= 0 && (here === undefined || isRoom(here) && here.kind === 'courtyard');
 };

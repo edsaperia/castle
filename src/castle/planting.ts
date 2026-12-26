@@ -29,8 +29,8 @@ export interface Planting {
 export interface Planted extends Planting {
   pieces: GardenPiece[];
   maze: PlantedMaze | null;
-  /** The maze's hedges, as the player meets them. */
-  hedges: THREE.BufferGeometry[];
+  /** The maze's hedges, as the player meets them: three numbers for each corner of each triangle. */
+  hedges: Float32Array[];
 }
 
 export interface PlantingOptions {
@@ -124,7 +124,7 @@ export function plantGrounds({ plan, grounds, approach, heightAt, chance }: Plan
         return [x, -y] as const;
       });
       const hedge = drape(hedgeAlong(line, MAZE.thick, MAZE.high).translate(0, -SUNK, 0)).toNonIndexed();
-      planted.hedges.push(hedge);
+      planted.hedges.push(hedge.getAttribute('position').array as Float32Array);
       maker.shape('Box hedge', hedge, still);
     }
     const middle = maze.size / 2;

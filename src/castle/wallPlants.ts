@@ -10,7 +10,8 @@ import { climberBox, type ClimberTile } from '../materials/climbers';
 import { FLOOR, HALF_WALL, PIER } from './measures';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import type { HungCloth } from './cloths';
-import { pointKey, wallKey, type OuterWall, type WallBox } from './outerWalls';
+import { wallKey, type OuterWall, type WallBox } from './outerWalls';
+import { pointKey } from './storeys';
 
 /** A stretch of one of the meshes' index. */
 export interface Stretch { mesh: number; from: number; to: number }
