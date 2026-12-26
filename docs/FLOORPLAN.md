@@ -56,6 +56,7 @@ All of them are symmetries of the sketch grid itself (`src/symmetry/symmetry.ts`
 | `quarterTurn` | turned by 90° | 4, 8 | 4 |
 | `twoMirrors` | across both diagonals | 2, 4, 6, 8 | 8 |
 | `fourMirrors` | across both diagonals and both axes, so turned by 90° too | 4, 8 | never |
+| `eightfold` | turned by 90°, and nearly by 45°; needs an octagonal or concentric wall | 4, 8 | 4 |
 
 **`mirror`** has its mirror line on the diagonal x = y, so that the gate is in the middle of a straight wall. Half the castle is laid out, and the other half is its image. The middle path of an odd number runs along the line itself, so its rooms and stairs stand in a row there.
 
@@ -67,6 +68,21 @@ All of them are symmetries of the sketch grid itself (`src/symmetry/symmetry.ts`
 - With two or four mirrors, a path can run along the line in through the gate. Its first stair then stands in the middle of the hall.
 - **Refused, with the reason:** numbers of paths that can't be shared out (the table), and other destination rooms that can't. With a turn, rooms come in twos or fours, except that a room in the very middle is its own image. There is space for one of those on each floor between the first and the last.
 - A room of the castle's own that lies across a mirror line, or in the middle, has a door on each side. It then joins parts that the topology does not. The number of separate routes stays the same.
+
+### Nearly eightfold
+
+The grid has walls at 45°, but turned by 45° it does not land on itself: only quarter turns take every corner to a corner. So with `eightfold` the quarter turn holds exactly, and the wall, its towers and the keep come as near to an eighth of a turn as the grid allows.
+
+- **The wall**, on the usual footprint, is 12 cells out on the straight sides, with |a| + |b| at most 17 on the slanting ones. Its corner towers are at (±12, ±5) and (±5, ±12), 22.6° off the straight ways out, where a true octagon has 22.5°.
+- **A straight side** is the 11 cells from (12, −5) to (12, 5): 17.07 between its corner towers. **A slanting side** is the 8 outer cells from (12, 5) to (5, 12), each one step slantwise from the last, with a cell behind each pair: 16.90. That is 1% shorter.
+- **Each side** has a tower at each corner and two between, 24 in all. Turned by 45°, each comes down within 0.4 of another; a tower is 2.4 wide.
+- **What gives it away:** the gates are only on the four straight sides, and the slanting walls go in steps.
+- With two rings, the inner one is 9 cells out and at most 13 slantwise. Its slanting sides are 12% shorter than its straight ones.
+- The keep has eight sides in the same way. With free wings (`core`), corners are cut off the wall as in any other castle.
+
+### Eightfold symmetry in a single cell
+
+A cell that is an octagon has all eight mirrors and turns by itself, exactly: all its sides are 1 long. So whatever is built in one and centred on it, such as a tower, a vault or a spire, can be truly eightfold in any castle. Those cells have the shape `octagon` in `completeCells(plan.floors[0].cuts)`. What breaks it is where the ways through are: the four sides at 45° can each lead to a neighbouring cell, and the four upright and level ones only to another octagon.
 
 ## Degrees of symmetry (`symmetryDegree`)
 
@@ -80,7 +96,7 @@ The generator checks the finished plan against its degree, and tries again if th
 
 ## Shapes of the curtain wall (`curtainWall`, `walls.ts`)
 
-Each goes with every kind and degree of symmetry.
+Each goes with every kind and degree of symmetry, except that `eightfold` needs one with eight sides.
 
 - **`square`**: the largest near-square rectangle that fits the footprint.
 - **`octagonal`**: with the corners cut off along the grid's axes. The slanting walls go in steps of one cell, with a tower at every other step.

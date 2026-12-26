@@ -8,10 +8,12 @@
  * - `halfTurn`: turned by 180° about its middle. `quarterTurn`: turned by 90°, 180° and 270°.
  * - `twoMirrors`: across both diagonals, and so turned by 180° too.
  * - `fourMirrors`: across both diagonals and both axes, and so turned by 90° too.
+ * - `eightfold`: as near as the grid comes to a turn by 45°. The grid itself has none, so what holds exactly is the
+ *   quarter turn; the wall, its towers and the keep are eight-sided, with straight and slanting sides nearly alike.
  */
-export type Symmetry = 'none' | 'mirror' | 'axisMirror' | 'halfTurn' | 'quarterTurn' | 'twoMirrors' | 'fourMirrors';
+export type Symmetry = 'none' | 'mirror' | 'axisMirror' | 'halfTurn' | 'quarterTurn' | 'twoMirrors' | 'fourMirrors' | 'eightfold';
 
-export const SYMMETRIES: readonly Symmetry[] = ['none', 'mirror', 'axisMirror', 'halfTurn', 'quarterTurn', 'twoMirrors', 'fourMirrors'];
+export const SYMMETRIES: readonly Symmetry[] = ['none', 'mirror', 'axisMirror', 'halfTurn', 'quarterTurn', 'twoMirrors', 'fourMirrors', 'eightfold'];
 
 /**
  * One way a symmetry moves the castle onto itself: lattice cell (a, b) goes to (aa·a + ab·b, ba·a + bb·b).
@@ -46,6 +48,7 @@ export const MOTIONS: Record<Symmetry, readonly Motion[]> = {
   quarterTurn: [STAY, QUARTER, HALF, THREE_QUARTERS],
   twoMirrors: [STAY, HALF, ACROSS_A, ACROSS_B],
   fourMirrors: [STAY, QUARTER, HALF, THREE_QUARTERS, ACROSS_A, ACROSS_B, ACROSS_AXIS, ACROSS_OTHER_AXIS],
+  eightfold: [STAY, QUARTER, HALF, THREE_QUARTERS],
 };
 
 export const isMirror = ({ aa, ab, ba, bb }: Motion) => aa * bb - ab * ba < 0;
@@ -99,7 +102,8 @@ export function sectorEdges(symmetry: Symmetry): SectorEdge[] {
   switch (symmetry) {
     case 'axisMirror': return [across('last', ACROSS_AXIS)];
     case 'halfTurn': return [{ from: 'last', to: 'first', by: indexOf(symmetry, HALF) }];
-    case 'quarterTurn': return [{ from: 'last', to: 'first', by: indexOf(symmetry, QUARTER) }];
+    case 'quarterTurn':
+    case 'eightfold': return [{ from: 'last', to: 'first', by: indexOf(symmetry, QUARTER) }];
     case 'twoMirrors': return [across('last', ACROSS_B), across('first', ACROSS_A)];
     case 'fourMirrors': return [across('last', ACROSS_AXIS), across('first', ACROSS_A)];
     default: return [];

@@ -37,6 +37,8 @@ export interface WallRequest {
   motions: readonly Motion[];
   /** Whether everything is laid out round the middle, with a gate on every image of the front. */
   isRound: boolean;
+  /** Whether its eight sides are to be as nearly alike as the grid allows. */
+  isEightfold: boolean;
   /** Whether the castle's wings are free, and the wall with them. */
   hasFreeWings: boolean;
   radius: number;
@@ -83,7 +85,7 @@ function extentsWithin(radius: number): Extent[] {
 }
 
 /** A square with its corners cut off: |a| and |b| at most `deep`, and together at most `sum`. */
-interface Octagon {
+export interface Octagon {
   deep: number;
   sum: number;
 }
@@ -96,6 +98,9 @@ function octagonsWithin(radius: number, hallHalfWidth: number): Octagon[] {
   const largest = Math.max(...all.map(area));
   return all.filter((octagon) => area(octagon) >= largest * 0.93);
 }
+
+/** How much longer the slanting sides of a wall are than the straight ones, as a share: measured between corner towers. */
+export const unevenness = ({ deep, sum }: Octagon) => ((2 * deep - sum) * Math.SQRT2) / (2 * (sum - deep)) - 1;
 
 export function makeWalls(request: WallRequest, lattice: Lattice, rng: Rng): Walls {
   return new WallMaker(request, lattice, rng).make();
@@ -121,6 +126,7 @@ class WallMaker {
     const inside = this.shapeOf(shape);
     if (hasFreeWings) this.cutCorner(inside);
     const depth = this.depths(inside);
+    if (this.request.isEightfold && shape === 'concentric' && !hasFreeWings) this.evenRings(depth);
     const furthest = (axis: 'a' | 'b', way: 1 | -1) => {
       let steps = 0;
       while (inside[axis === 'a' ? lattice.at(way * (steps + 1), 0) : lattice.at(0, way * (steps + 1))]) steps++;
@@ -148,6 +154,18 @@ class WallMaker {
     return { deep, back, wide, isStraight: shape === 'square', inside, curtain, bailey, hall, gates, towers, ringInset: isDouble ? this.innerRing - 1 : 0, leanTos: isDouble && this.request.baileyWidth > 1 ? this.leanTos(depth, isHall) : [], depth };
   }
 
+  private octagon: Octagon | null = null;
+
+  /** In an eightfold castle the inner ring is as even as the outer, and not just the same distance in all round. */
+  private evenRings(depth: Uint8Array) {
+    const { lattice: { a, b }, innerRing } = this;
+    const { deep, sum } = this.octagon!;
+    const inset = innerRing - 1;
+    const inner = { deep: deep - inset, sum: Math.min(Math.round((deep - inset) * Math.SQRT2), sum - 4) };
+    const within = Uint8Array.from(this.cells, (cell) => (Math.max(Math.abs(a(cell)), Math.abs(b(cell))) <= inner.deep && Math.abs(a(cell)) + Math.abs(b(cell)) <= inner.sum ? 1 : 0));
+    this.depths(within).forEach((steps, cell) => { depth[cell] = steps > 0 ? steps + inset : Math.min(depth[cell], inset); });
+  }
+
   private below(count: number): number {
     return Math.floor(this.rng() * count);
   }
@@ -172,7 +190,10 @@ class WallMaker {
       const { deep, wide } = swaps ? { deep: even, wide: even } : this.pick(extents);
       return where((x, y) => Math.abs(x) <= deep && Math.abs(y) <= wide);
     }
-    const { deep, sum } = this.pick(octagonsWithin(radius, hallHalfWidth));
+    const octagons = octagonsWithin(radius, hallHalfWidth);
+    this.octagon = this.request.isEightfold
+      ? octagons.reduce((best, one) => (Math.abs(unevenness(one)) < Math.abs(unevenness(best)) ? one : best)) : this.pick(octagons);
+    const { deep, sum } = this.octagon;
     return where((x, y) => Math.abs(x) <= deep && Math.abs(y) <= deep && Math.abs(x) + Math.abs(y) <= sum);
   }
 
@@ -324,12 +345,28 @@ class WallMaker {
       // On a slanting stretch every other cell is a corner, so there they are spaced too, starting from its ends.
       const isEnd = (cell: number) => neighbours[cell].some((n) => n >= 0 && depth[n] === ring && outwards(n) === 1);
       const corners = own.filter((cell) => outwards(cell) === 2);
+      const isCorner = (cell: number) => corners.includes(cell) && isEnd(cell);
       for (const cell of corners) if (isEnd(cell)) add(cell, 0);
-      for (const cell of corners) add(cell, CORNER_SPACING);
-      const straight = own.filter((cell) => outwards(cell) === 1).map((cell) => [this.rng(), cell]).sort((x, y) => x[0] - y[0]);
+      if (!this.request.isEightfold) for (const cell of corners) add(cell, CORNER_SPACING);
+      if (this.request.isEightfold) this.evenTowers(own, isCorner, add);
+      const straight = (this.request.isEightfold ? [] : own).filter((cell) => outwards(cell) === 1).map((cell) => [this.rng(), cell]).sort((x, y) => x[0] - y[0]);
       for (const [, cell] of straight) add(cell, TOWER_SPACING);
     }
     return [...towers];
+  }
+
+  /**
+   * Two towers on every side of a ring, as far from its corners on the slanting sides as on the straight ones: there the
+   * gates' own towers set the distance.
+   */
+  private evenTowers(own: readonly number[], isCorner: (cell: number) => boolean, add: (cell: number, spacing: number) => void) {
+    const { lattice: { a, b, at }, request: { hallHalfWidth: half } } = this;
+    const corner = own.find((cell) => isCorner(cell) && a(cell) > b(cell) && b(cell) > 0);
+    if (corner === undefined) return;
+    const [deep, side] = [a(corner), b(corner)];
+    const fromCorner = side - half - 1;
+    add(at(deep, half + 1), 0);
+    if (fromCorner > 0) add(at(deep - Math.max(1, Math.round(fromCorner / Math.SQRT2)), side + Math.max(1, Math.round(fromCorner / Math.SQRT2))), 0);
   }
 
   private leanTos(depth: Uint8Array, isHall: ReadonlySet<number>): [number, number][] {

@@ -6,7 +6,7 @@ import { countSeparatePaths, reachable } from './helpers/separatePaths';
 
 /** The kinds of symmetry about the castle's middle, with how many ways each moves the castle, and how many are mirrors. */
 const KINDS: [Symmetry, number, number][] = [
-  ['axisMirror', 2, 1], ['halfTurn', 2, 0], ['quarterTurn', 4, 0], ['twoMirrors', 4, 2], ['fourMirrors', 8, 4],
+  ['axisMirror', 2, 1], ['halfTurn', 2, 0], ['quarterTurn', 4, 0], ['twoMirrors', 4, 2], ['fourMirrors', 8, 4], ['eightfold', 4, 0],
 ];
 
 describe('the motions of each symmetry', () => {
@@ -25,7 +25,7 @@ describe('the motions of each symmetry', () => {
 /** Every recipe of a kind over a spread of sizes, where it can be made. */
 const castles = KINDS.flatMap(([symmetry, size]) => [2, 3, 4, 7, 12].flatMap((floors) => [2, 4, 6, 8].flatMap((pathsToTopRoom) =>
   [0, 1, 2, 3, 4, 5, 6, 7, 24].flatMap((otherDestinationRooms) => {
-    const request: RecipeRequest = { symmetry, floors, pathsToTopRoom, otherDestinationRooms };
+    const request: RecipeRequest = { symmetry, curtainWall: symmetry === 'eightfold' ? 'octagonal' : 'square', floors, pathsToTopRoom, otherDestinationRooms };
     return readRecipe(request).ok ? [1, 2, 3].map((seed) => ({ request, size, seed, topology: createTopology(request, seed) })) : [];
   }))));
 

@@ -118,6 +118,7 @@ const PATH_RULES: Partial<Record<Symmetry, string>> = {
   quarterTurn: 'A quarter turn moves each path on to the next in fours, so the number of paths must be 4 or 8.',
   twoMirrors: 'Two mirrors give each path an image across the castle, so they need an even number of paths.',
   fourMirrors: 'Four mirrors repeat each path in fours or eights, so the number of paths must be 4 or 8.',
+  eightfold: 'An eightfold castle repeats each path in fours, so the number of paths must be 4 or 8.',
 };
 
 /**
@@ -126,16 +127,18 @@ const PATH_RULES: Partial<Record<Symmetry, string>> = {
  */
 export function middleRooms(symmetry: Symmetry, rooms: number): number {
   if (symmetry === 'halfTurn' || symmetry === 'twoMirrors') return rooms % 2;
-  return symmetry === 'quarterTurn' || symmetry === 'fourMirrors' ? rooms % 4 : 0;
+  return symmetry === 'quarterTurn' || symmetry === 'fourMirrors' || symmetry === 'eightfold' ? rooms % 4 : 0;
 }
 
 /** Why this symmetry can't be had with these numbers. They must each be fine by themselves. */
 function symmetryRefusals(recipe: CastleRecipe): string[] {
   const { pathsToTopRoom: paths, otherDestinationRooms: rooms, floors } = recipe;
+  const wall = recipe.symmetry === 'eightfold' && recipe.curtainWall !== 'octagonal' && recipe.curtainWall !== 'concentric'
+    ? [`An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "${recipe.curtainWall}".`] : [];
   const symmetry = routeSymmetry(recipe);
   const rule = PATH_RULES[symmetry];
-  if (!rule) return [];
-  const refusals = sectorPaths(symmetry, paths) ? [] : [`${rule} This recipe asks for ${paths}.`];
+  if (!rule) return wall;
+  const refusals = sectorPaths(symmetry, paths) ? wall : [...wall, `${rule} This recipe asks for ${paths}.`];
   const middle = middleRooms(symmetry, rooms);
   if (middle > floors - 2) {
     const group = MOTIONS[symmetry].some(({ aa }) => aa === 0) ? 'fours' : 'pairs';

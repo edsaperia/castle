@@ -9,7 +9,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 | `floors` | 2 to 12 | 4 |
 | `otherDestinationRooms` (besides the top room, which every castle has) | 0 to 24 | 4 |
 | `pathsToTopRoom` | 1 to 8 | 3 |
-| `symmetry` | `none`, `mirror`, `axisMirror`, `halfTurn`, `quarterTurn`, `twoMirrors`, `fourMirrors` ([what each is](FLOORPLAN.md#kinds-of-symmetry-symmetry-in-the-recipe)) | `none` |
+| `symmetry` | `none`, `mirror`, `axisMirror`, `halfTurn`, `quarterTurn`, `twoMirrors`, `fourMirrors`, `eightfold` ([what each is](FLOORPLAN.md#kinds-of-symmetry-symmetry-in-the-recipe)) | `none` |
 | `symmetryDegree` (how much of the castle it holds for) | `outline`, `routes`, `core`, `nearly`, `full` | `full` |
 | `curtainWall` (for the floor plan, and ignored by the topology) | `square`, `octagonal`, `irregular`, `concentric` | `square` |
 | `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and ignored by the topology) | `valley`, `crag`, `coast` | `valley` |

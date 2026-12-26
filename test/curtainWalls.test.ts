@@ -44,6 +44,21 @@ describe('the shapes of the curtain wall', () => {
     }
   });
 
+  it.each([
+    // The cells out to a straight side, and to a slanting one counted along both ways: of the largest octagons that
+    // fit, the one whose sides are most alike. Straight sides are 2 × (sum − deep) cells of 1.707, slanting ones 2 × deep − sum steps of 2.414.
+    [22, 11, 16], // 17.07 and 14.49, against 13.66 and 16.90 for 11 and 15
+    [24, 12, 17], // 17.07 and 16.90
+    [28, 14, 20], // 20.49 and 19.31, against 17.07 and 21.73 for 14 and 19
+    [32, 16, 23], // 23.90 and 21.73, against 27.31 and 19.31 for 16 and 24
+  ])('eightfold, in a footprint of radius %i: %i cells out, and %i slantwise', (radius, deep, sum) => {
+    for (const seed of [1, 2, 3, 4]) {
+      const cells = cellsOf(createFloorPlan({ symmetry: 'eightfold', symmetryDegree: 'outline', pathsToTopRoom: 1, curtainWall: 'octagonal' }, seed, { radius }));
+      expect(Math.max(...cells.map(({ a }) => Math.abs(a)))).toBe(deep);
+      expect(Math.max(...cells.map(({ a, b }) => Math.abs(a) + Math.abs(b)))).toBe(sum);
+    }
+  });
+
   it('irregular: neither, different for each seed, and never thinner than three cells', () => {
     const shapes = new Set<string>();
     for (const plan of plans('irregular')) {

@@ -196,10 +196,29 @@ class RoundLayoutMaker extends LayoutMaker {
       if (!growA || swaps) halfB = Math.min(halfB + 1, mostB);
     }
     const keep = { a0: -halfA, a1: halfA, b0: -halfB, b1: halfB };
+    if (this.symmetry === 'eightfold') {
+      // The keep has eight sides too, and so has the step round it.
+      const half = Math.min(halfA + 1, mostA - 1);
+      this.buildEightSided(half, floors);
+      if (floors >= 4 && half < mostA - 1) this.buildEightSided(half + 1, floors - 1);
+      this.buildRanges([mostA - half, mostB - half]);
+      return;
+    }
     this.buildUpTo(keep, floors);
     this.addToCore(keep);
     if (floors >= 4 && halfA < mostA && halfB < mostB) this.buildUpTo({ a0: -halfA - 1, a1: halfA + 1, b0: -halfB - 1, b1: halfB + 1 }, floors - 1);
     this.buildRanges([mostA - halfA, mostB - halfB]);
+  }
+
+  /** Builds up an eight-sided block round the middle, its sides as nearly alike as the grid allows. */
+  private buildEightSided(half: number, floors: number) {
+    const { lattice, building } = this;
+    for (const cell of this.region) {
+      const [a, b] = [Math.abs(lattice.a(cell)), Math.abs(lattice.b(cell))];
+      if (Math.max(a, b) > half || a + b > Math.round(half * Math.SQRT2)) continue;
+      building.buildUnder([cell], floors);
+      if (floors === this.floors) this.core.add(cell);
+    }
   }
 
   /** The lower ranges on each side that has the space for one, the same on all the images of a side. */

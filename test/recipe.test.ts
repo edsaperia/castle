@@ -46,7 +46,7 @@ describe('the castle recipe', () => {
     [{ pathsToTopRoom: 9 }, 'The generator makes at most 8 paths to the top room for now. This recipe asks for 9.'],
     [{ otherDestinationRooms: -1 }, 'A castle cannot have fewer than 0 other destination rooms. This recipe asks for -1.'],
     [{ otherDestinationRooms: 25 }, 'The generator makes at most 24 other destination rooms for now. This recipe asks for 25.'],
-    [{ symmetry: 'threefold' }, 'The symmetry must be "none", "mirror", "axisMirror", "halfTurn", "quarterTurn", "twoMirrors" or "fourMirrors". This recipe asks for "threefold".'],
+    [{ symmetry: 'threefold' }, 'The symmetry must be "none", "mirror", "axisMirror", "halfTurn", "quarterTurn", "twoMirrors", "fourMirrors" or "eightfold". This recipe asks for "threefold".'],
     [{ symmetryDegree: 'half' }, 'The degree of symmetry must be "outline", "routes", "core", "nearly" or "full". This recipe asks for "half".'],
     [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
     [{ siteKind: 'island' }, 'The site kind must be "valley", "crag" or "coast". This recipe asks for "island".'],
@@ -70,9 +70,10 @@ describe('the castle recipe', () => {
     ['quarterTurn', [4, 8]],
     ['twoMirrors', [2, 4, 6, 8]],
     ['fourMirrors', [4, 8]],
+    ['eightfold', [4, 8]],
   ] as const)('accepts the symmetry %s with %j paths', (symmetry, possible) => {
     const accepted = (symmetryDegree: 'full' | 'outline') =>
-      [1, 2, 3, 4, 5, 6, 7, 8].filter((pathsToTopRoom) => refusals({ symmetry, symmetryDegree, pathsToTopRoom }) === 'accepted');
+      [1, 2, 3, 4, 5, 6, 7, 8].filter((pathsToTopRoom) => refusals({ symmetry, symmetryDegree, pathsToTopRoom, curtainWall: 'octagonal' }) === 'accepted');
     expect(accepted('full')).toEqual(possible);
     // With only the outline symmetric, the paths are free.
     expect(accepted('outline')).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -83,6 +84,9 @@ describe('the castle recipe', () => {
     [{ symmetry: 'halfTurn', pathsToTopRoom: 3 }, 'A half turn swaps the paths in pairs, so it needs an even number of them. This recipe asks for 3.'],
     [{ symmetry: 'quarterTurn', pathsToTopRoom: 6 }, 'A quarter turn moves each path on to the next in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
     [{ symmetry: 'twoMirrors', pathsToTopRoom: 5 }, 'Two mirrors give each path an image across the castle, so they need an even number of paths. This recipe asks for 5.'],
+    [{ symmetry: 'eightfold', curtainWall: 'octagonal', pathsToTopRoom: 6 }, 'An eightfold castle repeats each path in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
+    [{ symmetry: 'eightfold', pathsToTopRoom: 4 }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "square".'],
+    [{ symmetry: 'eightfold', symmetryDegree: 'outline', curtainWall: 'irregular' }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "irregular".'],
     [{ symmetry: 'fourMirrors', pathsToTopRoom: 2 }, 'Four mirrors repeat each path in fours or eights, so the number of paths must be 4 or 8. This recipe asks for 2.'],
     [{ symmetry: 'halfTurn', pathsToTopRoom: 2, floors: 2, otherDestinationRooms: 3 },
       'With this symmetry other destination rooms come in pairs, except one in the middle of each floor between the first and the last. This recipe asks for 3, which would need 1 there, and has no such floor.'],

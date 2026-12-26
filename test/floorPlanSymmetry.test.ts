@@ -18,6 +18,8 @@ const IMAGES: Record<Exclude<Symmetry, 'none'>, ((u: number, v: number) => [numb
   quarterTurn: [(u, v) => [-v, u], (u, v) => [-u, -v], (u, v) => [v, -u]],
   twoMirrors: [(u, v) => [v, u], (u, v) => [-v, -u], (u, v) => [-u, -v]],
   fourMirrors: [(u, v) => [v, u], (u, v) => [-v, -u], (u, v) => [-u, v], (u, v) => [u, -v], (u, v) => [-v, u], (u, v) => [-u, -v], (u, v) => [v, -u]],
+  // What holds exactly is its quarter turn.
+  eightfold: [(u, v) => [-v, u], (u, v) => [-u, -v], (u, v) => [v, -u]],
 };
 type Kind = keyof typeof IMAGES;
 const KINDS = Object.keys(IMAGES) as Kind[];
@@ -34,10 +36,10 @@ const move = (cell: string, image: (u: number, v: number) => [number, number]) =
 
 /** Every kind with every degree, over all the walls, 2 to 9 floors, and every number of paths the kind can have. */
 const CASTLES = KINDS.flatMap((symmetry, k) => DEGREES.flatMap((symmetryDegree, d) => [0, 1].map((turn) => {
-  const possible = { mirror: [2, 3, 5, 8], axisMirror: [2, 4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [2, 4, 6, 8], fourMirrors: [4, 8] }[symmetry];
+  const possible = { mirror: [2, 3, 5, 8], axisMirror: [2, 4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [2, 4, 6, 8], fourMirrors: [4, 8], eightfold: [4, 8] }[symmetry];
   const recipe: CastleRecipe = {
     ...DEFAULT_RECIPE, symmetry, symmetryDegree,
-    curtainWall: WALLS[(k + d + turn) % 4],
+    curtainWall: symmetry === 'eightfold' ? (['octagonal', 'concentric'] as const)[(d + turn) % 2] : WALLS[(k + d + turn) % 4],
     floors: [4, 3, 6, 5, 2, 9, 4][(k * 2 + d + turn * 3) % 7],
     pathsToTopRoom: possible[(d + turn) % possible.length],
     otherDestinationRooms: [4, 8, 0, 12, 16][(k + d * 2 + turn) % 5],
@@ -79,8 +81,8 @@ const oddOnes = (kinds: Map<string, string>, image: (u: number, v: number) => [n
 const roomNames = (rooms: readonly Room[], of: (cell: string) => string) => rooms.map(({ kind, floor, floorsHigh, cells }) => `${kind} ${floor} ${floorsHigh} ${cells.map(of).sort().join(' ')}`).sort();
 
 describe('the kinds of symmetry', () => {
-  it('covers 60 castles: 6 kinds, each to 5 degrees, twice', () => {
-    expect(CASTLES).toHaveLength(60);
+  it('covers 70 castles: 7 kinds, each to 5 degrees, twice', () => {
+    expect(CASTLES).toHaveLength(70);
     for (const wall of WALLS) expect(CASTLES.filter(({ recipe }) => recipe.curtainWall === wall).length).toBeGreaterThanOrEqual(12);
   });
 
@@ -105,6 +107,28 @@ describe('the kinds of symmetry', () => {
     }, withDegree('full'));
   });
 
+  it('eightfold: the wall is an octagon with eight equal corners and sides, nearly, and two towers on each side', () => {
+    for (const curtainWall of ['octagonal', 'concentric'] as const) {
+      for (const seed of [1, 2, 3]) {
+        const plan = createFloorPlan({ symmetry: 'eightfold', pathsToTopRoom: 4, curtainWall }, seed);
+        const shapes = new Map(completeCells(plan.floors[0].cuts).map(({ id, shape }) => [id, shape]));
+        const H = (1 + Math.SQRT2) / 2;
+        const towers = [...outline(plan)].filter((cell) => shapes.get(cell) === 'octagon').map((cell) => cell.split(':')[1].split(',').map((n) => Number(n) * H));
+        // Eight corners, and two between each pair of them.
+        expect(towers).toHaveLength(24);
+        // Turned by 45°, every tower comes down almost on another: less than a sixth of a tower's width away.
+        for (const [x, y] of towers) {
+          const turned = [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
+          expect(Math.min(...towers.map(([s, t]) => Math.hypot(turned[0] - s, turned[1] - t)))).toBeLessThan(0.4);
+        }
+        const corners = towers.map(([x, y]) => ({ x, y, out: Math.hypot(x, y), turn: Math.atan2(y, x) })).sort((p, q) => q.out - p.out).slice(0, 8).sort((p, q) => p.turn - q.turn);
+        const sides = corners.map(({ x, y }, i) => Math.hypot(x - corners[(i + 1) % 8].x, y - corners[(i + 1) % 8].y));
+        // Ten cells of 1 + 1/√2 on a straight side; seven slanting steps of 1 + √2 on the others.
+        expect([...new Set(sides.map((side) => side.toFixed(2)))].sort()).toEqual(['16.90', '17.07']);
+      }
+    }
+  });
+
   it('hold for no other kind of image: a half turn is no mirror, and a mirror no turn', () => {
     const differs = (symmetry: Kind, image: (u: number, v: number) => [number, number]) => {
       const { plan } = createFloorPlanFor(symmetry);
@@ -118,7 +142,7 @@ describe('the kinds of symmetry', () => {
   });
 
   it('give a gate on each image of the front, all leading into the one hall, and only the mirror through the gate just one', () => {
-    const gates: Record<Kind, number> = { mirror: 1, axisMirror: 2, halfTurn: 2, quarterTurn: 4, twoMirrors: 2, fourMirrors: 4 };
+    const gates: Record<Kind, number> = { mirror: 1, axisMirror: 2, halfTurn: 2, quarterTurn: 4, twoMirrors: 2, fourMirrors: 4, eightfold: 4 };
     every((castle) => {
       const { plan, recipe } = castle;
       expect(plan.gates[0]).toEqual(plan.gate);
@@ -293,8 +317,8 @@ describe('a symmetric castle is still a castle', () => {
 
 describe('crossings in a symmetric castle', () => {
   it('can be had with these numbers of paths, from 3 floors up', () => {
-    const possible: Record<Kind, number[]> = { mirror: [4, 5, 6, 7, 8], axisMirror: [4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [8], fourMirrors: [] };
-    const accepted: Record<Kind, number[]> = { mirror: [1, 2, 3, 4, 5, 6, 7, 8], axisMirror: [2, 4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [2, 4, 6, 8], fourMirrors: [4, 8] };
+    const possible: Record<Kind, number[]> = { mirror: [4, 5, 6, 7, 8], axisMirror: [4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [8], fourMirrors: [], eightfold: [4, 8] };
+    const accepted: Record<Kind, number[]> = { mirror: [1, 2, 3, 4, 5, 6, 7, 8], axisMirror: [2, 4, 6, 8], halfTurn: [2, 4, 6, 8], quarterTurn: [4, 8], twoMirrors: [2, 4, 6, 8], fourMirrors: [4, 8], eightfold: [4, 8] };
     for (const symmetry of KINDS) {
       const can = (pathsToTopRoom: number, floors = 3, symmetryDegree: SymmetryDegree = 'full') => canCross({ ...DEFAULT_RECIPE, symmetry, symmetryDegree, pathsToTopRoom, floors });
       expect(accepted[symmetry].filter((paths) => can(paths))).toEqual(possible[symmetry]);

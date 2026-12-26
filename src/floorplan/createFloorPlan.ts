@@ -88,10 +88,12 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
   const { symmetry, symmetryDegree: degree, curtainWall: shape, floors } = recipe;
   const isRound = topology.round !== undefined;
   const motions = MOTIONS[symmetry];
+  const isEightfold = symmetry === 'eightfold';
   const hasFreeWings = symmetry !== 'none' && (degree === 'routes' || degree === 'core');
   try {
     const walls = makeWalls({
-      shape, motions, isRound, radius, floors, edge,
+      // An eightfold wall has mirrors as well, which the turned castle inside it does not.
+      shape, motions: isEightfold ? MOTIONS.fourMirrors : motions, isEightfold, isRound, radius, floors, edge,
       hasFreeWings: symmetry !== 'none' && degree === 'core',
       hallHalfWidth: isRound ? ARM_HALF_WIDTH : hallHalfWidth(topology.paths.length),
       // Many routes need more ways out of the hall.
