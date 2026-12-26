@@ -116,12 +116,13 @@ describe('the furniture of the chambers', () => {
     }
   });
 
-  it.each([0, 1, 2])('leaves every way into its room open to every other, and floor before each piece to stand on, in castle %i', (which) => {
+  // It is the slowest thing here, so each castle's rooms are done in two halves.
+  it.each([0, 1, 2].flatMap((which) => [[which, 0], [which, 1]]))('leaves every way into its room open to every other, and floor before each piece to stand on, in castle %i, half %i', (which, half) => {
     // Walked over the solid castle itself, a step at a time, as wide as the player.
     const step = 0.05;
     let [rooms, reachedPieces] = [0, 0];
     for (const { castle: { plan, storeys }, byRoom, solid } of [castles[which]]) {
-      for (const [id, own] of byRoom) {
+      for (const [id, own] of [...byRoom].filter((_, i) => i % 2 === half)) {
         const { floor, cells } = own[0].room;
         const ways = plan.openings.filter((opening) => opening.floor === floor && opening.kind !== 'open' && opening.between.filter((cell) => cells.includes(cell)).length === 1);
         const base = baseOf(own[0].room);
@@ -162,8 +163,8 @@ describe('the furniture of the chambers', () => {
         }
       }
     }
-    expect(rooms).toBeGreaterThan(50);
-    expect(reachedPieces).toBeGreaterThan(100);
+    expect(rooms).toBeGreaterThan(25);
+    expect(reachedPieces).toBeGreaterThan(50);
   });
 
   it('gives each bedchamber its bed, with floor at its side, and each bath room its bath', () => {

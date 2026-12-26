@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
-import { AGAINST_WALLS as ON_WALLS, modelKey } from '../src/castle/furnish';
-import { createModelMaker } from '../src/castle/models';
+import { AGAINST_WALLS as ON_WALLS, modelKey, type Model } from '../src/castle/furnish';
+import { createModelMaker, type PackedModels } from '../src/castle/models';
 import { hasCandles, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -108,11 +108,17 @@ describe('the furnishings', () => {
 });
 
 describe('the models of the furnishings', () => {
-  it('are each as large as they were fitted, with the pictures they need', () => {
+  let some: readonly Model[];
+  let packed: PackedModels;
+  beforeAll(() => {
     const [{ furnishings: { models } }] = CASTLES;
     // One of each kind: the slow part is their pictures.
-    const some = models.filter(({ kind }, i) => models.findIndex((other) => other.kind === kind) === i);
-    const { models: made, pictures } = createModelMaker(createMaterialLibrary(1))(some);
+    some = models.filter(({ kind }, i) => models.findIndex((other) => other.kind === kind) === i);
+    packed = createModelMaker(createMaterialLibrary(1))(some);
+  }, 60_000);
+
+  it('are each as large as they were fitted, with the pictures they need', () => {
+    const { models: made, pictures } = packed;
     made.forEach(({ pieces, flames }, i) => {
       const { kind, width, length } = some[i];
       const box = new THREE.Box3();
