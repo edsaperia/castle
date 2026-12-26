@@ -25,14 +25,14 @@ const window = greatWindow(library, { width: 4.4, height: 6 }, { glazing: 'Grisa
 | Runner | `carpet`, `kind: 'Runner'` | 0.4 long, one wide | a border of 0.1 |
 | Trestle and feasting tables | `banquetTable` | a middle unit of 0.6, for two people each side | two ends of 0.3 |
 | High table | `highTable` | the same | the dais is 0.3 longer at each end, and 1.4 deep |
-| Tapestry | `wallTapestry` | 0.4 square for millefleur and heraldic, 0.8 for hunting and castle scenes | a border of 0.1, 0.05 of rod at each side and 0.08 above |
+| Tapestry | `wallTapestry` | 0.4 square for millefleur and heraldic, 0.8 for hunting and castle scenes, gardens, and arms and supporters | a border of 0.1, 0.05 of rod at each side and 0.08 above |
 | Fireplace | `fireplace` | a carved quatrefoil, 0.2 wide; 2 to 12 | two sides of 0.22; its breast fills the wall's height |
 | Fire-pit | `firePit` | a kerb stone of 0.2; 8 to 20 in the ring | 0.6 clear all round |
 | Long hearth | `longHearth` | a middle unit of 0.4; 1 to 8 | two ends of 0.2; 0.6 wide; 0.6 clear all round |
 | Brazier | `brazier` | a bar about every 0.08 | 0.2 to 0.45 across; 0.4 clear all round |
 | Bookshelf | `bookshelf` | a bay of 0.6 and a shelf of 0.2 | none |
 
-Flags, pennants and banners for outside are on the same page, and in [FLAGS.md](FLAGS.md). So are doors, gates and portcullises, in [DOORS.md](DOORS.md), shields, weapons and armour, in [ARMS.md](ARMS.md), and beds, cabinets, tables for games and baths, in [FURNITURE.md](FURNITURE.md).
+Paintings are on the same page too, and in [PAINTINGS.md](PAINTINGS.md). Flags, pennants and banners for outside are on the same page, and in [FLAGS.md](FLAGS.md). So are doors, gates and portcullises, in [DOORS.md](DOORS.md), shields, weapons and armour, in [ARMS.md](ARMS.md), and beds, cabinets, tables for games and baths, in [FURNITURE.md](FURNITURE.md).
 
 A great window's arch is always as tall as an equal-sided one, so a wide, low wall gets fewer lights. For such a wall, use a lancet row, or several great windows side by side: `fitRow(wall.width, { ends: 0, unit: window.width + gap })` says how many.
 
@@ -43,6 +43,10 @@ Ed, 2026-12-26: "we'll be seeing a lot of these textures as we navigate the cast
 - **Versions.** Each unit is drawn several times over, with other flowers, charges, figures or books, on one sheet (`src/materials/sheet.ts`): 6 of a carpet's field, 4 of its border, 8 of a glazing panel, 6 of a tapestry's field, 12 of a shelf. All versions have the same edges, to the pixel, so any may stand by any other without a seam. Glazing panels are leaded all round instead, as real ones are.
 - **Which goes where** (`pickVersions`). No two alike touch, and those alike are kept as far apart as the number of versions allows.
 - **Slow tone** (`slowTone`). A carpet, tapestry or bookshelf is a little darker in some places than others, over several repeats.
+
+## Tapestry designs
+
+Millefleur (small flowers, now and then an animal), hunting scenes, castle scenes, heraldic (shields in a net of flowers), **gardens** (a walled garden: a fountain, an arbour of roses or raised beds, people walking, a castle over the wall) and **arms and supporters** (the house's own arms, helm and mantling, held up by lions, harts or hounds on a mound, in a field of flowers). A castle keeps to two designs. Its arms tapestry carries the arms of its first house (`housesOf` in `src/materials/flags.ts`), so that one is painted for each castle; the furnishings page shows the arms of its own seed.
 
 ## Thickness
 

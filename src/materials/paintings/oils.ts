@@ -38,8 +38,23 @@ export function paintInOils(seed: number, width: number, height: number, scene: 
       exact[i + 2] = b;
     }
   }
-  // About 90 strokes across, whatever the size, so that a small panel and a great canvas are painted with the same hand.
-  const dab = Math.max(2.5, Math.max(width, height) / 90);
+  // Softened a little, so that no edge is cut to the pixel: a brush has none.
+  const soft = new Float32Array(exact.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const row = Math.min(Math.max(y + dy, 0), height - 1) * width;
+          for (let dx = -1; dx <= 1; dx++) sum += exact[(row + Math.min(Math.max(x + dx, 0), width - 1)) * 3 + c] * (dx === 0 && dy === 0 ? 4 : dx === 0 || dy === 0 ? 2 : 1);
+        }
+        soft[(y * width + x) * 3 + c] = sum / 16;
+      }
+    }
+  }
+  exact.set(soft);
+  // About 60 strokes across, whatever the size, so that a small panel and a great canvas are painted with the same hand.
+  const dab = Math.max(2.5, Math.max(width, height) / 60);
   const [across, up] = [Math.ceil(width / dab) + 2, Math.ceil(height / dab) + 2];
   const dabs = Array.from({ length: across * up }, (_, k) => {
     const x = ((k % across) - 0.5 + hash01(k, seed)) * dab;
