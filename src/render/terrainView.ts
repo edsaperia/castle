@@ -107,7 +107,7 @@ const OPEN_SEA_DEPTH = 5;
 
 /**
  * One sheet of water over every square that has any: lakes and sea flat, rivers following their beds. Deep water is
- * less clear. Open sea is flat and of nearly one colour, so two triangles do for a whole block of it.
+ * less clear. Open sea is flat and of nearly one colour, so a few large triangles do for a whole block of it.
  */
 export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): THREE.BufferGeometry {
   const { size, heights } = field;
@@ -144,7 +144,7 @@ export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): TH
   }
   const isOpenSea = (i: number) => lakeOf[i] >= 0 && lakes[lakeOf[i]].isSea === true && lakes[lakeOf[i]].level - heights[i] > OPEN_SEA_DEPTH;
   const inBlock = new Uint8Array(heights.length);
-  const blocks: number[] = [];
+  const corners: number[] = [];
   for (let row = 0; row + SEA_BLOCK < size; row += SEA_BLOCK) {
     for (let column = 0; column + SEA_BLOCK < size; column += SEA_BLOCK) {
       let open = true;
@@ -153,8 +153,24 @@ export function waterGeometry({ field, lakes, lakeOf, riverDepth }: Terrain): TH
       }
       if (!open) continue;
       for (let r = row; r < row + SEA_BLOCK; r++) inBlock.fill(1, r * size + column, r * size + column + SEA_BLOCK);
-      const [a, b] = [row * size + column, (row + SEA_BLOCK) * size + column];
-      blocks.push(a, a + SEA_BLOCK, b + SEA_BLOCK, a, b + SEA_BLOCK, b);
+      corners.push(row * size + column);
+    }
+  }
+  // Each block is a fan round its middle. A side along another block is one edge; any other side has every point of
+  // the finer squares beside it, or the sea bed would glint through hairline gaps there.
+  const blocks: number[] = [];
+  for (const corner of corners) {
+    const middle = corner + (SEA_BLOCK / 2) * (size + 1);
+    const [column, row] = [corner % size, Math.floor(corner / size)];
+    const sides = [
+      [corner, 1, row > 0 && inBlock[corner - size]],
+      [corner + SEA_BLOCK, size, inBlock[corner + SEA_BLOCK]],
+      [corner + SEA_BLOCK * (size + 1), -1, inBlock[corner + SEA_BLOCK * size]],
+      [corner + SEA_BLOCK * size, -size, column > 0 && inBlock[corner - 1]],
+    ] as const;
+    for (const [from, step, besideBlock] of sides) {
+      const stride = besideBlock ? SEA_BLOCK : 1;
+      for (let k = 0; k < SEA_BLOCK; k += stride) blocks.push(middle, from + k * step, from + (k + stride) * step);
     }
   }
   const wetSquares = squares(size, heights, (i) => !inBlock[i] && (isWet(i) || isWet(i + 1) || isWet(i + size) || isWet(i + size + 1)));

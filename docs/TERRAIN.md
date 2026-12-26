@@ -38,7 +38,7 @@ They are hidden by distance only through the scene's fog. The page takes its fog
 
 ## The sea
 
-Sea level is height 0; the low land lies about 15 above it, and the open sea is up to 16 deep. The sheet of water has two triangles for each 8 × 8 squares of open sea, and full detail near the shore.
+Sea level is height 0; the low land lies about 15 above it, and the open sea is up to 16 deep. The sheet of water has four triangles for each 8 × 8 squares of open sea, and full detail near the shore.
 
 ## Known limits
 
