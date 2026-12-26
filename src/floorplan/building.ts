@@ -323,8 +323,11 @@ export class Building {
   buildUnder(cells: readonly number[], floor: number): void {
     for (const cell of this.withImages(cells)) {
       // What stands on a span stands on its arch, and the air under it stays.
-      if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
-      else this.height[cell] = Math.max(this.height[cell], floor);
+      if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) {
+        this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
+        continue;
+      }
+      this.height[cell] = Math.max(this.height[cell], floor);
       // Over a gorge it stands on its piers from the ground floor up.
       if (this.channel[cell] && this.lowest === 1 && this.owner[1][cell] === AIR) this.owner[1][cell] = FREE;
     }

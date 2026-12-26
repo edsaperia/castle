@@ -104,13 +104,13 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
   }
 
   /** Whether a corridor or a room can be reached from a door without going through the stair behind it. */
-  function leadsOut(floor: number, door: number, tower: number): boolean {
+  function leadsOut(floor: number, door: number, tower: number, counts = canHang): boolean {
     const seen = new Set([tower, door]);
     const queue = [door];
     for (const cell of queue) {
       for (const n of lattice.neighbours[cell]) {
         if (n < 0 || seen.has(n)) continue;
-        if (canHang(floor, n)) return true;
+        if (counts(floor, n)) return true;
         seen.add(n);
         if (waits(floor, n)) queue.push(n);
       }
@@ -161,12 +161,12 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
    * Gives a part of a floor a stair of its own to the floor above or below it, one of which can be reached. `foot` is
    * the stair's lower floor, and `from` the one it is reached from. Whether there was space.
    */
-  function ownStair(part: readonly number[], foot: number, from: number): boolean {
+  function ownStair(part: readonly number[], foot: number, from: number, counts = canHang): boolean {
     const choices = part.flatMap((tower) => lattice.neighbours[tower].flatMap((door) => {
       const usable = [tower, door].every((cell) => cell >= 0 && waits(foot + 1, cell) && waits(foot, cell) && !building.curtain[cell]);
       // A stair has one door, so one on the mirror line has it on the line too.
       const oneDoor = () => (!isHalf || lattice.b(tower) !== 0 || lattice.b(door) === 0) && keepsWith(tower, door);
-      return usable && oneDoor() && building.canBeOctagon(tower) && leadsOut(from, door, tower) ? [{ tower, door, score: (building.octagons.has(tower) ? -1 : 0) + rng() }] : [];
+      return usable && oneDoor() && building.canBeOctagon(tower) && leadsOut(from, door, tower, counts) ? [{ tower, door, score: (building.octagons.has(tower) ? -1 : 0) + rng() }] : [];
     }));
     const best = choices.sort((x, y) => x.score - y.score)[0];
     if (!best) return false;
@@ -188,13 +188,15 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
    */
   function reachFarBank() {
     if (building.lowest < 2) return;
-    const isCourt = (cell: number) => building.owner[1][cell] >= 0 && building.rooms[building.owner[1][cell]].kind === 'courtyard';
-    const isReached = (floor: number, part: readonly number[]) => part.some((cell) => canHang(floor, cell) && !(floor === 1 && isCourt(cell)));
+    // A great tower's own stairs start from the ground, and a court has no way in yet: neither says that a part is reached.
+    const ofTowers = new Set(building.towers.flatMap(({ cells: own }) => own));
+    const isReachable = (floor: number, cell: number) => canHang(floor, cell) && !ofTowers.has(cell) && building.rooms[building.owner[floor][cell]].kind !== 'courtyard';
+    const isReached = (floor: number, part: readonly number[]) => part.some((cell) => isReachable(floor, cell));
     const onGround = () => groups((cell) => waits(1, cell) || canHang(1, cell));
     const cutOff = new Set(onGround().filter((part) => !isReached(1, part)).flat());
     for (let floor = building.mainFloors - 1; floor >= 1; floor--) {
       const parts = floor === 1 ? onGround() : groups((cell) => waits(floor, cell) || canHang(floor, cell));
-      for (const part of parts) if (!isReached(floor, part) && part.some((cell) => cutOff.has(cell))) ownStair(part, floor, floor + 1);
+      for (const part of parts) if (!isReached(floor, part) && part.some((cell) => cutOff.has(cell))) ownStair(part, floor, floor + 1, isReachable);
     }
   }
 
@@ -302,6 +304,23 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     }
     hangRooms(floor);
   }
+  if (building.lowest > 1 && !within) checkReached();
+
+  /** Makes sure that nobody has to be on the far bank already to get there. */
+  function checkReached() {
+    const next = new Map<string, string[]>();
+    const join = (one: string, other: string) => {
+      for (const [from, to] of [[one, other], [other, one]]) next.set(from, [...(next.get(from) ?? []), to]);
+    };
+    for (const { floor, one, other } of building.openings) join(`${floor}/${one}`, `${floor}/${other}`);
+    for (const { floor, cell, arrives = cell } of building.stairs) join(`${floor}/${cell}`, `${floor + 1}/${arrives}`);
+    const hall = building.rooms.find(({ kind }) => kind === 'gateHall')!;
+    const seen = new Set([`1/${hall.cells[0]}`]);
+    for (const here of seen) for (const there of next.get(here) ?? []) seen.add(there);
+    if (building.rooms.some(({ kind, floor, cells: own }) => own.length > 0 && kind !== 'stairwell' && !own.some((cell) => seen.has(`${floor}/${cell}`)))) {
+      throw new DeadEnd('part of the far bank cannot be reached');
+    }
+  }
 
   /** Gives each room of the castle's own on this floor one way in, working outwards from the rooms already reached. */
   function hangRooms(floor: number) {
@@ -311,9 +330,11 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     const lookFrom = (index: number) => {
       const rank = HANGS_FROM[building.rooms[index].kind];
       if (rank === undefined) return;
+      // Over a river a great tower may itself be reached by way of this, so it is the last to hang things from.
+      const isLast = building.lowest > 1 && building.towers.some(({ climb }) => climb.landing === building.rooms[index].cells[0]);
       for (const from of building.rooms[index].cells) {
         for (const to of lattice.neighbours[from]) {
-          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + rng(), from, to });
+          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + (isLast ? 9 : 0) + rng(), from, to });
         }
       }
     };
