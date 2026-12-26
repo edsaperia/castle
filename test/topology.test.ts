@@ -10,7 +10,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 const RECIPES: CastleRecipe[] = range(2, 12).flatMap((floors) =>
   range(0, 24).flatMap((otherDestinationRooms) =>
     range(1, 8).flatMap((pathsToTopRoom) =>
-      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ floors, otherDestinationRooms, pathsToTopRoom, symmetry })),
+      (['none', 'mirror'] satisfies Symmetry[]).map((symmetry) => ({ floors, otherDestinationRooms, pathsToTopRoom, symmetry, siteKind: 'valley' as const })),
     ),
   ),
 );
@@ -161,6 +161,11 @@ describe('the seed', () => {
     });
   });
 
+  it('gives the same topology wherever the castle stands', () => {
+    expect(createTopology({ siteKind: 'crag' }, 1)).toEqual(createTopology({}, 1));
+    expect(createTopology({ siteKind: 'coast' }, 1)).toEqual(createTopology({}, 1));
+  });
+
   it('usually gives a different topology for a different seed', () => {
     const recipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3 };
     const different = new Set(range(1, 100).map((seed) => JSON.stringify(createTopology(recipe, seed))));
@@ -256,7 +261,7 @@ describe('small topologies written out by hand', () => {
 
 describe('the largest castle', () => {
   it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 20 ms to make, with symmetry %s', (symmetry) => {
-    const recipe: CastleRecipe = { floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry };
+    const recipe: CastleRecipe = { floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry, siteKind: 'valley' };
     const times = range(1, 101).map((seed) => {
       const start = performance.now();
       createTopology(recipe, seed);

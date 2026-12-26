@@ -9,10 +9,17 @@
     <link rel="stylesheet" href="/src/terrainPage.css" />
   </head>
   <body>
-    <canvas id="view" aria-label="Hills, lakes and snowy peaks around the castle site, in 3D"></canvas>
+    <canvas id="view" aria-label="Hills, lakes, snowy peaks and sometimes a sea around the castle site, in 3D"></canvas>
     <div id="controls">
       <button type="button" id="new-seed">New seed</button>
       <button type="button" id="trees" aria-pressed="true">Trees</button>
+      <label>Site
+        <select id="site-kind">
+          <option value="valley">Valley</option>
+          <option value="crag">Crag</option>
+          <option value="coast">Coast</option>
+        </select>
+      </label>
       <output id="seed">Seed 1</output>
       <label>Mountains <input type="range" id="mountains" min="0.4" max="1.6" step="0.1" value="1" /></label>
       <label>Lakes <input type="range" id="lakes" min="0" max="2" step="0.1" value="1" /></label>

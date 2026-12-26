@@ -14,6 +14,10 @@ const SAND = colour(0xc9b98c);
 const LAKE_BED = colour(0x4b5a4a);
 const RIVER_BED = colour(0x6f6a55);
 const SNOW = colour(0xf4f7fb);
+/** Woods seen from far off, where no single tree is drawn. */
+const WOODS = colour(0x3d5a31);
+const SHALLOW_WATER = colour(0x7fa9a0);
+const DEEP_WATER = colour(0x2c5668);
 
 /** The ground's colour at every point, from its height, slope and moisture, as red, green and blue in turn. */
 export function groundColours(terrain: Terrain): Float32Array {
@@ -49,6 +53,34 @@ export function groundColours(terrain: Terrain): Float32Array {
     result[i * 3] = mix.r * open;
     result[i * 3 + 1] = mix.g * open;
     result[i * 3 + 2] = mix.b * open;
+  }
+  return result;
+}
+
+/** Writes water's colour and how solid it looks as the `at`th of `colours`: the deeper, the less clear. */
+export function waterColour(depth: number, colours: Float32Array, at: number): void {
+  const murk = 1 - Math.exp(-depth * 0.45);
+  for (const [k, channel] of (['r', 'g', 'b'] as const).entries()) {
+    colours[at * 4 + k] = SHALLOW_WATER[channel] + (DEEP_WATER[channel] - SHALLOW_WATER[channel]) * murk;
+  }
+  colours[at * 4 + 3] = 0.55 + 0.4 * murk;
+}
+
+/** The colours of the hills beyond the map, from their heights and slopes: grass and woods, then rock, then snow. */
+export function distantColours({ distantHills: { points }, treeLine, snowLine }: Terrain, normals: ArrayLike<number>): Float32Array {
+  const result = new Float32Array(points.length);
+  const mix = new THREE.Color();
+  for (let i = 0; i < points.length; i += 3) {
+    const [x, y, height] = [points[i], points[i + 1], points[i + 2]];
+    const slope = Math.hypot(normals[i], normals[i + 2]) / normals[i + 1];
+    // Any slow wave does for where the woods are: nobody goes there.
+    const wooded = smoothstep(-0.5, 0.7, Math.sin(x * 0.021 + 1.3 * Math.sin(y * 0.017)) + Math.sin(y * 0.026));
+    mix.copy(GRASS).lerp(DRY_GRASS, 0.4)
+      .lerp(WOODS, wooded * (1 - smoothstep(treeLine * 0.7, treeLine, height)))
+      .lerp(SCRUB, smoothstep(treeLine * 0.6, treeLine, height) * 0.8)
+      .lerp(ROCK, Math.max(smoothstep(0.6, 1, slope), smoothstep(treeLine * 0.95, snowLine * 1.1, height) * 0.8))
+      .lerp(SNOW, smoothstep(8, 30, height - snowLine - 25 * slope));
+    result.set([mix.r, mix.g, mix.b], i);
   }
   return result;
 }

@@ -1,16 +1,21 @@
+import type { SiteKind } from '../recipe/recipe';
 import { createRng } from '../rng';
+import { basinRoom, edgeRise, layBeaches, layOutCoast, SEA_LEVEL, type Coast } from './coast';
 import { findMoisture, layOutSnow } from './cover';
+import { layOutDistantHills, type DistantHills } from './distantHills';
 import { crumble, erodeByWater, trimEdges } from './erosion';
 import { positionOf, slopes, type Heightfield } from './heightfield';
 import { findLakes, type Lake } from './lakes';
 import { createNoise, layered, ridged, smoothstep } from './noise';
 import { cutRivers } from './rivers';
-import { makeCastleSite, measureSite, type CastleSite } from './site';
+import { makeCoastSite, makeCragSite, makeValleySite, measureSite, ROCK_REACH, type CastleSite } from './site';
 import { plantTrees, type Tree } from './trees';
 
 export interface TerrainOptions {
   /** A whole number: the same options always give the same terrain. */
   seed: number;
+  /** Where the castle stands, as in the castle recipe. A sea comes only with `coast`. */
+  siteKind?: SiteKind;
   /** How high the mountains are, times the usual. */
   mountainHeight?: number;
   /** How deep the lake basins are dug, times the usual. At 0, only the land's own hollows hold water. */
@@ -22,10 +27,12 @@ export interface TerrainOptions {
 /** The whole terrain as plain data. Every array has one value for each point of the heightfield. */
 export interface Terrain {
   field: Heightfield;
+  siteKind: SiteKind;
   slope: Float32Array;
+  /** The sea is among them, where there is one. */
   lakes: Lake[];
   lakeOf: Int32Array;
-  /** How deep the river is over each point of its bed; 0 where there is no river, and under lakes. */
+  /** How deep the river is over each point of its bed; 0 where there is no river, and under lakes and the sea. */
   riverDepth: Float32Array;
   /** 0 (dry) to 1. */
   moisture: Float32Array;
@@ -35,6 +42,8 @@ export interface Terrain {
   treeLine: number;
   trees: Tree[];
   site: CastleSite;
+  /** The hills beyond the map. */
+  distantHills: DistantHills;
 }
 
 export const MAP_POINTS = 321;
@@ -42,8 +51,11 @@ export const MAP_SPACING = 1.25;
 /** A hollow under this many points is filled with soil, not water. */
 const SMALLEST_LAKE = 40;
 
-/** Hills everywhere, and ridged mountains towards the edges, so that the castle's middle lies among them. */
-function shapeLand(field: Heightfield, seed: number, mountainHeight: number): void {
+/**
+ * Hills everywhere, and ridged mountains towards the edges, so that the castle's middle lies among them. Towards a
+ * coast, the mountains sink into the hills and the hills into the sea.
+ */
+function shapeLand(field: Heightfield, seed: number, mountainHeight: number, coast?: Coast): void {
   const rng = createRng(seed);
   const [bendX, bendY, hills, ridges, region] = Array.from({ length: 5 }, () => createNoise(rng));
   const { size, heights } = field;
@@ -59,13 +71,14 @@ function shapeLand(field: Heightfield, seed: number, mountainHeight: number): vo
       const mountainous = smoothstep(0.12, 0.95, outward * 0.75 + region(wx / 170, wy / 170) * 0.75);
       const hill = 15 + 26 * layered(hills, wx / 105, wy / 105, 6);
       const mountain = 88 * ridged(ridges, wx / 105, wy / 105, 6);
-      heights[row * size + column] = hill + mountain * mountainous * mountainHeight;
+      const height = hill + mountain * mountainous * mountainHeight * (coast ? smoothstep(15, 130, -coast.offshore(x, y)) : 1);
+      heights[row * size + column] = coast ? coast.letSeaIn(height, x, y) : height;
     }
   }
 }
 
 /** Digs smooth basins into the low land, for lakes to lie in, and gives the flat valley floors a gentle roll. */
-function digBasins(field: Heightfield, seed: number, lakeDepth: number): void {
+function digBasins(field: Heightfield, seed: number, lakeDepth: number, coast?: Coast): void {
   const rng = createRng(seed);
   const [noise, ripples] = [createNoise(rng), createNoise(rng)];
   const { size, heights } = field;
@@ -74,29 +87,36 @@ function digBasins(field: Heightfield, seed: number, lakeDepth: number): void {
     for (let column = 0; column < size; column++) {
       const x = positionOf(field, column);
       const i = row * size + column;
-      const basin = Math.max(0, layered(noise, x / 58, y / 58, 3) - 0.08);
+      const room = coast ? basinRoom(field, coast, x, y) : 1;
+      const basin = Math.max(0, layered(noise, x / 58, y / 58, 3) - 0.08) * room;
       const low = 1 - smoothstep(18, 50, heights[i]);
       heights[i] += layered(ripples, x / 24, y / 24, 3) * 2.2 - basin * 34 * low * lakeDepth;
+      if (coast) heights[i] += edgeRise(field, coast, x, y);
     }
   }
 }
 
-export function generateTerrain({ seed, mountainHeight = 1, lakeDepth = 1, snowLine = 45 }: TerrainOptions): Terrain {
+export function generateTerrain({ seed, siteKind = 'valley', mountainHeight = 1, lakeDepth = 1, snowLine = 45 }: TerrainOptions): Terrain {
   // Each stage has its own random numbers, so a change to one leaves the others' alone.
   const seedFor = createRng(seed);
-  const [landSeed, waterSeed, basinSeed, snowSeed, treeSeed] =
-    Array.from({ length: 5 }, () => Math.floor(seedFor() * 2 ** 32));
+  const [landSeed, waterSeed, basinSeed, snowSeed, treeSeed, coastSeed, rockSeed, distantSeed] =
+    Array.from({ length: 8 }, () => Math.floor(seedFor() * 2 ** 32));
 
   const field: Heightfield = {
     size: MAP_POINTS, spacing: MAP_SPACING, heights: new Float32Array(MAP_POINTS * MAP_POINTS),
   };
-  shapeLand(field, landSeed, mountainHeight);
+  const coast = siteKind === 'coast' ? layOutCoast(createRng(coastSeed)) : undefined;
+  if (coast) field.seaLevel = SEA_LEVEL;
+  shapeLand(field, landSeed, mountainHeight, coast);
   erodeByWater(field, 8, 0.075, createRng(waterSeed));
   crumble(field, 5, 1.1);
   trimEdges(field);
-  digBasins(field, basinSeed, lakeDepth);
-  const site = makeCastleSite(field);
-  const rivers = cutRivers(field, site);
+  digBasins(field, basinSeed, lakeDepth, coast);
+  if (coast) layBeaches(field);
+  const site = coast ? makeCoastSite(field, coast, createNoise(createRng(rockSeed)))
+    : siteKind === 'crag' ? makeCragSite(field, createNoise(createRng(rockSeed)))
+    : makeValleySite(field);
+  const rivers = cutRivers(field, site, siteKind === 'valley' ? 0 : ROCK_REACH);
   const { lakes, lakeOf } = findLakes(field, { smallest: SMALLEST_LAKE });
   Object.assign(site, measureSite(field, site.x, site.y));
 
@@ -109,5 +129,6 @@ export function generateTerrain({ seed, mountainHeight = 1, lakeDepth = 1, snowL
   const treeLine = snowLine * 0.85;
   const treeRng = createRng(treeSeed);
   const trees = plantTrees({ field, slope, moisture, snow, isWater, treeLine, site }, createNoise(treeRng), treeRng);
-  return { field, slope, lakes, lakeOf, riverDepth, moisture, snow, snowLine, treeLine, trees, site };
+  const distantHills = layOutDistantHills(field, createRng(distantSeed), mountainHeight, coast);
+  return { field, siteKind, slope, lakes, lakeOf, riverDepth, moisture, snow, snowLine, treeLine, trees, site, distantHills };
 }

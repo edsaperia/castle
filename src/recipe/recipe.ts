@@ -1,5 +1,8 @@
 export type Symmetry = 'none' | 'mirror';
 
+/** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, or on a headland over the sea. */
+export type SiteKind = 'valley' | 'crag' | 'coast';
+
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
   /** How many floors the castle has. Floor 1 is the ground floor. */
@@ -9,6 +12,8 @@ export interface CastleRecipe {
   /** How many separate paths lead from the entrance to the top room. They share no room or junction on the way. */
   pathsToTopRoom: number;
   symmetry: Symmetry;
+  /** For the terrain; the topology ignores it. */
+  siteKind: SiteKind;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -22,6 +27,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   otherDestinationRooms: 4,
   pathsToTopRoom: 3,
   symmetry: 'none',
+  siteKind: 'valley',
 };
 
 type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom';
@@ -68,6 +74,9 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   if (recipe.symmetry !== 'none' && recipe.symmetry !== 'mirror') {
     refusals.push(`The symmetry must be "none" or "mirror". This recipe asks for "${String(recipe.symmetry)}".`);
+  }
+  if (!['valley', 'crag', 'coast'].includes(recipe.siteKind)) {
+    refusals.push(`The site kind must be "valley", "crag" or "coast". This recipe asks for "${String(recipe.siteKind)}".`);
   }
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {

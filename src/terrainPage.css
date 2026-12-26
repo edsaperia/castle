@@ -12,13 +12,23 @@
   accent-color: #4d463c;
 }
 
+#controls select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+}
+
 #controls[aria-busy='true'] {
   opacity: 0.6;
 }
 
 /* On a phone the three sliders share one row, each under its name. */
 @media (max-width: 640px) {
-  #controls label {
+  #controls label:has(input) {
     flex: 1 1 28%;
     flex-direction: column;
     gap: 0;
@@ -27,5 +37,17 @@
 
   #controls input[type='range'] {
     width: 100%;
+  }
+}
+
+/* On a phone held sideways everything goes on one row, to leave the land in view. */
+@media (max-height: 480px) {
+  #controls label {
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  #controls input[type='range'] {
+    width: 64px;
   }
 }

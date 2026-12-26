@@ -9,6 +9,11 @@ export interface Heightfield {
   spacing: number;
   /** Row by row, `size` × `size`. */
   heights: Float32Array;
+  /**
+   * The height of the sea, which comes in over all ground lower than it that can be reached from the map's edge. All
+   * water then runs to the sea. Without one, water runs away over the edge.
+   */
+  seaLevel?: number;
 }
 
 export const pointIndex = (field: Heightfield, column: number, row: number) => row * field.size + column;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SiteKind } from '../src/recipe/recipe';
 import { pointIndex, type Heightfield } from '../src/terrain/heightfield';
 import { findLakes } from '../src/terrain/lakes';
 import { generateTerrain, type Terrain } from '../src/terrain/terrain';
@@ -83,11 +84,52 @@ describe('filled lakes, on heightfields built by hand', () => {
   });
 });
 
+describe('the sea, on heightfields built by hand', () => {
+  // The sea is at 5. It comes in at the 1 on the left edge, and the pass of 4 lets it on into the hollow of 2.
+  // The 3 lies lower than the sea too, but behind ground of 8 and 7: it is a lake, and stands at 7.
+  const coastline = () => ({
+    ...field([
+      [9, 9, 9, 9, 9, 9, 9],
+      [1, 4, 2, 9, 8, 9, 9],
+      [9, 9, 9, 7, 3, 8, 9],
+      [9, 9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9, 6],
+      [9, 9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9, 9],
+    ]),
+    seaLevel: 5,
+  });
+
+  it('floods what it can reach from the edge, and leaves a low hollow inland to its own lake', () => {
+    const { lakes, lakeOf } = findLakes(coastline(), { smallest: 1 });
+    expect([...lakes].sort((a, b) => a.level - b.level)).toEqual([
+      { level: 5, points: 3, isSea: true },
+      { level: 7, points: 1 },
+    ]);
+    const sea = lakes.findIndex((lake) => lake.isSea);
+    expect([7, 8, 9].map((i) => lakeOf[i])).toEqual([sea, sea, sea]);
+  });
+
+  it('is where all water runs: a hollow at the edge inland is filled with soil, up to where it would spill', () => {
+    const ground = coastline();
+    findLakes(ground, { smallest: 1 });
+    expect(ground.heights[pointIndex(ground, 6, 4)]).toBe(9);
+  });
+
+  it('is one sea, though it comes in at two places', () => {
+    const ground = { ...field([[1, 9, 9, 9], [9, 9, 9, 9], [9, 9, 9, 9], [9, 9, 2, 2]]), seaLevel: 5 };
+    expect(findLakes(ground, { smallest: 1 }).lakes).toEqual([{ level: 5, points: 3, isSea: true }]);
+  });
+});
+
 const SEEDS = [1, 2, 3, 77, 4242];
-const terrains = new Map<number, Terrain>();
-function terrain(seed: number): Terrain {
-  if (!terrains.has(seed)) terrains.set(seed, generateTerrain({ seed }));
-  return terrains.get(seed)!;
+const SITE_KINDS: SiteKind[] = ['valley', 'crag', 'coast'];
+const CASES = SITE_KINDS.flatMap((siteKind) => SEEDS.map((seed) => [siteKind, seed] as const));
+const terrains = new Map<string, Terrain>();
+function terrain(seed: number, siteKind: SiteKind = 'valley'): Terrain {
+  const name = `${siteKind} ${seed}`;
+  if (!terrains.has(name)) terrains.set(name, generateTerrain({ seed, siteKind }));
+  return terrains.get(name)!;
 }
 
 describe('the same seed', () => {
@@ -99,6 +141,15 @@ describe('the same seed', () => {
     expect(again.site).toEqual(terrain(1).site);
   });
 
+  it.each(['crag', 'coast'] as const)('gives the same terrain for the same site kind: %s', (siteKind) => {
+    const [once, again] = [terrain(1, siteKind), generateTerrain({ seed: 1, siteKind })];
+    expect(again.field.heights).toEqual(once.field.heights);
+    expect(again.lakeOf).toEqual(once.lakeOf);
+    expect(again.trees).toEqual(once.trees);
+    expect(again.site).toEqual(once.site);
+    expect(again.distantHills).toEqual(once.distantHills);
+  });
+
   it('is needed: another seed gives other heights', () => {
     const [a, b] = [terrain(1).field.heights, terrain(2).field.heights];
     let differing = 0;
@@ -107,13 +158,13 @@ describe('the same seed', () => {
   });
 });
 
-describe.each(SEEDS)('seed %i', (seed) => {
+describe.each(CASES)('%s, seed %i', (siteKind, seed) => {
   it('has only finite heights', () => {
-    expect(terrain(seed).field.heights.every(Number.isFinite)).toBe(true);
+    expect(terrain(seed, siteKind).field.heights.every(Number.isFinite)).toBe(true);
   });
 
-  it('has lakes that are flat and full', () => {
-    const { field: ground, lakeOf, lakes } = terrain(seed);
+  it('has lakes that are flat and full, and all but the sea inland', () => {
+    const { field: ground, lakeOf, lakes } = terrain(seed, siteKind);
     const { size, heights } = ground;
     expect(lakes.length).toBeGreaterThan(0);
     const counted = lakes.map(() => 0);
@@ -125,8 +176,9 @@ describe.each(SEEDS)('seed %i', (seed) => {
         if (lake < 0) continue;
         counted[lake]++;
         const onEdge = row === 0 || column === 0 || row === size - 1 || column === size - 1;
-        if (onEdge) throw new Error(`lake ${lake} touches the edge of the map`);
         if (heights[row * size + column] >= lakes[lake].level) throw new Error(`lake ${lake} has dry ground marked as water`);
+        if (lakes[lake].isSea) continue;
+        if (onEdge) throw new Error(`lake ${lake} touches the edge of the map`);
         for (let r = row - 1; r <= row + 1; r++) {
           for (let c = column - 1; c <= column + 1; c++) {
             const beside = lakeOf[r * size + c];
@@ -138,11 +190,81 @@ describe.each(SEEDS)('seed %i', (seed) => {
       }
     }
     expect(counted).toEqual(lakes.map((lake) => lake.points));
-    expect(lowestShore).toEqual(lakes.map((lake) => lake.level));
+    expect(lowestShore).toEqual(lakes.map((lake) => (lake.isSea ? Infinity : lake.level)));
+  });
+
+  it('has rivers that all reach a lake or the sea; with no sea, they may run on over the edge of the map', () => {
+    const { field: { size, heights }, lakeOf, lakes, riverDepth } = terrain(seed, siteKind);
+    const seen = new Uint8Array(heights.length);
+    const hasSea = lakes.some((lake) => lake.isSea);
+    let [rivers, stranded] = [0, 0];
+    for (let first = 0; first < heights.length; first++) {
+      if (riverDepth[first] === 0 || seen[first]) continue;
+      const river = [first];
+      seen[first] = 1;
+      let lowest = first;
+      // It must run into water beside it, and at its lower end: no river is over 1.05 deep, and small hollows in its
+      // bed are filled, so the bed there is at most that much above its lowest.
+      const ends = (i: number) => {
+        if (heights[i] > heights[lowest] + 1.05) return false;
+        const [column, row] = [i % size, Math.floor(i / size)];
+        // Beds are cut as far as the last point before the edge.
+        if (!hasSea && Math.min(column, row, size - 1 - column, size - 1 - row) <= 1) return true;
+        for (let r = Math.max(0, row - 1); r <= Math.min(size - 1, row + 1); r++) {
+          for (let c = Math.max(0, column - 1); c <= Math.min(size - 1, column + 1); c++) if (lakeOf[r * size + c] >= 0) return true;
+        }
+        return false;
+      };
+      for (let k = 0; k < river.length; k++) {
+        const [column, row] = [river[k] % size, Math.floor(river[k] / size)];
+        if (heights[river[k]] < heights[lowest]) lowest = river[k];
+        for (let r = Math.max(0, row - 1); r <= Math.min(size - 1, row + 1); r++) {
+          for (let c = Math.max(0, column - 1); c <= Math.min(size - 1, column + 1); c++) {
+            const next = r * size + c;
+            if (riverDepth[next] === 0 || seen[next]) continue;
+            seen[next] = 1;
+            river.push(next);
+          }
+        }
+      }
+      rivers++;
+      if (!river.some(ends)) stranded++;
+    }
+    expect(rivers).toBeGreaterThan(3);
+    expect(stranded).toBe(0);
+  });
+
+  it('has distant hills that lie wholly beyond the map, and join its edge without a gap', () => {
+    const { field: { size, spacing, heights }, distantHills: { points, triangles } } = terrain(seed, siteKind);
+    // The map is 400 across.
+    const beyond = (i: number) => Math.max(Math.abs(points[i * 3]), Math.abs(points[i * 3 + 1])) - 200;
+    let [inside, onEdge, unlike] = [0, 0, 0];
+    for (let i = 0; i < points.length / 3; i++) {
+      if (beyond(i) < 0) inside++;
+      if (beyond(i) !== 0) continue;
+      onEdge++;
+      const [column, row] = [points[i * 3] / spacing + 160, points[i * 3 + 1] / spacing + 160];
+      if (points[i * 3 + 2] !== heights[row * size + column]) unlike++;
+    }
+    expect({ inside, onEdge, unlike }).toEqual({ inside: 0, onEdge: 1280, unlike: 0 });
+
+    // Seen from above, the triangles all face up, and together they fill the square ring from 400 to 4000 across
+    // exactly. So none lies over the map or over another, and there is no hole.
+    let [area, turned] = [0, 0];
+    for (let t = 0; t < triangles.length; t += 3) {
+      const [a, b, c] = [triangles[t] * 3, triangles[t + 1] * 3, triangles[t + 2] * 3];
+      const twice = (points[b] - points[a]) * (points[c + 1] - points[a + 1]) - (points[b + 1] - points[a + 1]) * (points[c] - points[a]);
+      if (twice <= 0) turned++;
+      area += twice / 2;
+    }
+    expect(turned).toBe(0);
+    expect(Math.abs(area / (4000 * 4000 - 400 * 400) - 1)).toBeLessThan(1e-6);
+    // Few enough for a phone: the map's own ground has 204,800.
+    expect(triangles.length / 3).toBeLessThan(12_000);
   });
 
   it('has no hollow left without water', () => {
-    const { field: ground, lakeOf } = terrain(seed);
+    const { field: ground, lakeOf } = terrain(seed, siteKind);
     const { size, heights } = ground;
     // Dry ground always has a way down or along to the edge, so no dry point is lower than all eight around it.
     let pits = 0;
@@ -158,7 +280,7 @@ describe.each(SEEDS)('seed %i', (seed) => {
   });
 
   it('has snow only above the snow line, and lower on gentle slopes than on steep ones', () => {
-    const { field: ground, snow, snowLine } = terrain(seed);
+    const { field: ground, snow, snowLine } = terrain(seed, siteKind);
     const { size, heights } = ground;
     let lowest = Infinity;
     let steepest = 0;
@@ -176,7 +298,7 @@ describe.each(SEEDS)('seed %i', (seed) => {
   });
 
   it('has trees only where trees grow', () => {
-    const { field: ground, trees, lakeOf, riverDepth, snow, treeLine, snowLine, site } = terrain(seed);
+    const { field: ground, trees, lakeOf, riverDepth, snow, treeLine, snowLine, site } = terrain(seed, siteKind);
     const { size, spacing } = ground;
     expect(trees.length).toBeGreaterThan(1000);
     expect(treeLine).toBeLessThan(snowLine);
@@ -199,7 +321,7 @@ describe.each(SEEDS)('seed %i', (seed) => {
   });
 
   it('has a castle site as flat as it says, dry and near the middle', () => {
-    const { field: ground, site, lakeOf, riverDepth } = terrain(seed);
+    const { field: ground, site, lakeOf, riverDepth } = terrain(seed, siteKind);
     const { size, spacing, heights } = ground;
     let [lowest, highest, wet] = [Infinity, -Infinity, 0];
     for (let row = 0; row < size; row++) {
@@ -220,12 +342,14 @@ describe.each(SEEDS)('seed %i', (seed) => {
     expect(site.height).toBeLessThanOrEqual(highest);
     expect(wet).toBe(0);
     expect(Math.hypot(site.x, site.y)).toBeLessThanOrEqual(60);
+    expect(Math.max(Math.abs(site.x), Math.abs(site.y)) + site.radius).toBeLessThan(200);
   });
 
   it('has a first view of the site with no ground in the way', () => {
-    const { field: ground, site } = terrain(seed);
-    const from = chooseViewpoint(terrain(seed), 135, 44, { x: -1, y: 0 });
-    expect(Math.hypot(from.x - site.x, from.y - site.y)).toBeCloseTo(135, 6);
+    const { field: ground, site } = terrain(seed, siteKind);
+    const [distance, above] = { valley: [135, 44], crag: [150, 16], coast: [145, 36] }[siteKind];
+    const from = chooseViewpoint(terrain(seed, siteKind), distance, above, { x: -1, y: 0 });
+    expect(Math.hypot(from.x - site.x, from.y - site.y)).toBeCloseTo(distance, 6);
     let lowestGap = Infinity;
     for (let t = 0; t <= 1; t += 0.01) {
       const at = (a: number, b: number) => a + (b - a) * t;
@@ -235,6 +359,141 @@ describe.each(SEEDS)('seed %i', (seed) => {
       lowestGap = Math.min(lowestGap, at(site.height + 6, from.height) - ground.heights[row * ground.size + column]);
     }
     expect(lowestGap).toBeGreaterThan(0);
+  });
+});
+
+/** The height of the map's point nearest to a place. */
+function heightNear({ field: { size, spacing, heights } }: Terrain, x: number, y: number): number {
+  return heights[(Math.round(y / spacing) + 160) * size + Math.round(x / spacing) + 160];
+}
+
+/** The ways out from the castle site, 16 of them, as directions of length 1. */
+const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
+
+describe('a site in a valley', () => {
+  it('is what a terrain has when no site kind is asked for', () => {
+    expect(generateTerrain({ seed: 1 }).field.heights).toEqual(terrain(1, 'valley').field.heights);
+  });
+
+  it('is where it was before there were other kinds', () => {
+    // Taken down from the terrain as it was in PR #11.
+    const before = [[1, 0, 0, 23.2716], [2, 6, -6, 23.0792], [3, 54, 24, 24.5418], [77, 18, 12, 19.3996], [4242, 18, 0, 20.4151]];
+    for (const [seed, x, y, height] of before) {
+      const { site } = terrain(seed);
+      expect([seed, site.x, site.y]).toEqual([seed, x, y]);
+      expect(site.height).toBeCloseTo(height, 3);
+    }
+  });
+
+  it('has no sea', () => {
+    for (const seed of SEEDS) expect(terrain(seed).lakes.some((lake) => lake.isSea)).toBe(false);
+  });
+});
+
+describe.each(SEEDS)('a site on a crag, seed %i', (seed) => {
+  it('stands well above the land around it, with steep sides', () => {
+    const land = terrain(seed, 'crag');
+    const { site } = land;
+    const around = WAYS.map(([ax, ay]) => heightNear(land, site.x + ax * 80, site.y + ay * 80));
+    const lower = around.filter((height) => height < site.height - 12).length;
+    // On a steep side, the ground falls by more than 10 within some 8 on the way out from the top.
+    const steep = WAYS.filter(([ax, ay]) => {
+      for (let t = site.radius; t < 70; t++) {
+        const at = (d: number) => heightNear(land, site.x + ax * d, site.y + ay * d);
+        if (at(t) - at(t + 8) > 10) return true;
+      }
+      return false;
+    }).length;
+    expect(lower).toBeGreaterThanOrEqual(10);
+    expect(steep).toBeGreaterThanOrEqual(10);
+  });
+
+  it('has a way down: one can walk from the top out into the land, over no steep ground and no lake', () => {
+    const { site, field: ground, lakeOf } = terrain(seed, 'crag');
+    const { size, spacing } = ground;
+    const start = (Math.round(site.y / spacing) + 160) * size + Math.round(site.x / spacing) + 160;
+    const seen = new Uint8Array(size * size);
+    const walked = [start];
+    seen[start] = 1;
+    let furthest = 0;
+    for (let k = 0; k < walked.length; k++) {
+      const [column, row] = [walked[k] % size, Math.floor(walked[k] / size)];
+      furthest = Math.max(furthest, Math.hypot((column - 160) * spacing - site.x, (row - 160) * spacing - site.y));
+      for (const [c, r] of [[column + 1, row], [column - 1, row], [column, row + 1], [column, row - 1]]) {
+        if (c < 0 || r < 0 || c >= size || r >= size) continue;
+        const next = r * size + c;
+        // A slope of 1 is 45 degrees.
+        if (seen[next] || lakeOf[next] >= 0 || slopeAt(ground, c, r) >= 1) continue;
+        seen[next] = 1;
+        walked.push(next);
+      }
+    }
+    expect(furthest).toBeGreaterThan(120);
+  });
+});
+
+describe.each(SEEDS)('a site on the coast, seed %i', (seed) => {
+  it('has a sea at sea level over part of the map', () => {
+    const { field: { size, seaLevel }, lakes, lakeOf } = terrain(seed, 'coast');
+    expect(seaLevel).toBe(0);
+    const seas = lakes.filter((lake) => lake.isSea);
+    expect(seas.map((sea) => sea.level)).toEqual([0]);
+    const share = seas[0].points / (size * size);
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.6);
+    // It reaches the edge, and goes on beyond it.
+    const sea = lakes.indexOf(seas[0]);
+    expect(Array.from({ length: size }, (_, k) => [k, (size - 1) * size + k, k * size, k * size + size - 1]).flat()
+      .filter((i) => lakeOf[i] === sea).length).toBeGreaterThan(100);
+    const { points } = terrain(seed, 'coast').distantHills;
+    let [under, over] = [0, 0];
+    for (let i = 2; i < points.length; i += 3) if (points[i] < 0) under++; else over++;
+    expect(under / (under + over)).toBeGreaterThan(0.2);
+    expect(over / (under + over)).toBeGreaterThan(0.2);
+  });
+
+  it('keeps lakes inland, above the sea', () => {
+    const inland = terrain(seed, 'coast').lakes.filter((lake) => !lake.isSea);
+    expect(inland.length).toBeGreaterThan(2);
+    for (const lake of inland) expect(lake.level).toBeGreaterThan(0);
+  });
+
+  it('stands high above the sea, with the sea near on many sides', () => {
+    const land = terrain(seed, 'coast');
+    const { site, lakes, lakeOf, field: { size, spacing } } = land;
+    expect(site.height).toBeGreaterThan(12);
+    const isSea = (x: number, y: number) => {
+      const lake = lakeOf[(Math.round(y / spacing) + 160) * size + Math.round(x / spacing) + 160];
+      return lake >= 0 && lakes[lake].isSea === true;
+    };
+    const toSea = WAYS.map(([ax, ay]) => {
+      for (let t = site.radius; t < 75; t++) if (isSea(site.x + ax * t, site.y + ay * t)) return t;
+      return Infinity;
+    });
+    expect(Math.min(...toSea)).toBeLessThan(50);
+    expect(toSea.filter((distance) => distance < 75).length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('has both beaches and cliffs along its shore', () => {
+    const { field: ground, lakes, lakeOf } = terrain(seed, 'coast');
+    const sea = lakes.findIndex((lake) => lake.isSea);
+    const { size } = ground;
+    let [gentle, steep] = [0, 0];
+    for (let row = 4; row < size - 4; row++) {
+      for (let column = 4; column < size - 4; column++) {
+        const i = row * size + column;
+        if (lakeOf[i] >= 0 || ![i - 1, i + 1, i - size, i + size].some((j) => lakeOf[j] === sea)) continue;
+        // The highest ground within 5 of the shore (4 points).
+        let above = 0;
+        for (let r = row - 4; r <= row + 4; r += 2) {
+          for (let c = column - 4; c <= column + 4; c += 2) above = Math.max(above, ground.heights[r * size + c]);
+        }
+        if (above < 1.5) gentle++;
+        if (above > 7) steep++;
+      }
+    }
+    expect(gentle).toBeGreaterThan(20);
+    expect(steep).toBeGreaterThan(20);
   });
 });
 
@@ -251,6 +510,13 @@ describe('the settings', () => {
     expect(water(generateTerrain({ seed: 1, lakeDepth: 0 }))).toBeLessThan(water(terrain(1)));
   });
 
+  it('make more or less lake inland of a sea, and leave the sea about as it is', () => {
+    const count = (t: Terrain, sea: boolean) => t.lakes.reduce((sum, lake) => sum + (!!lake.isSea === sea ? lake.points : 0), 0);
+    const [deep, usual] = [generateTerrain({ seed: 1, siteKind: 'coast', lakeDepth: 2 }), terrain(1, 'coast')];
+    expect(count(deep, false)).toBeGreaterThan(count(usual, false));
+    expect(Math.abs(count(deep, true) / count(usual, true) - 1)).toBeLessThan(0.05);
+  });
+
   it('move the snow line', () => {
     const snowy = (t: Terrain) => t.snow.reduce((count, amount) => count + (amount > 0 ? 1 : 0), 0);
     expect(snowy(generateTerrain({ seed: 1, snowLine: 30 }))).toBeGreaterThan(snowy(terrain(1)));
@@ -258,10 +524,10 @@ describe('the settings', () => {
 });
 
 describe('time', () => {
-  it('makes a full map in under 3 seconds', () => {
-    generateTerrain({ seed: 5 });
+  it.each(SITE_KINDS)('makes a full map in under 3 seconds: %s', (siteKind) => {
+    generateTerrain({ seed: 5, siteKind });
     const start = performance.now();
-    generateTerrain({ seed: 6 });
+    generateTerrain({ seed: 6, siteKind });
     const taken = performance.now() - start;
     console.log(`one full map: ${taken.toFixed(0)} ms`);
     expect(taken).toBeLessThan(3000);
