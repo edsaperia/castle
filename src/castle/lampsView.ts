@@ -5,6 +5,7 @@ import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { chandelier, floorCandelabrum, wallTorch } from '../props/candles';
 import { fireplace } from '../props/fires';
 import { Parts, post, box } from '../props/parts';
+import { createCopies, createFlames, flameMaterial, type CornerLight, type Flame } from './copies';
 import { metres } from '../scale';
 import { lightByCorner, lightInRoom, type CastleLight } from './castleLight';
 import type { Lamp, LampKind } from './lamps';
@@ -88,41 +89,6 @@ function simpleShape(kind: SharedKind, library: MaterialLibrary, { flames }: Sha
   return parts.build(kind);
 }
 
-/** Every flame in sight, each one square that turns to face the camera: a drop of fire with a soft glow round it. */
-function flameMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { seconds: { value: 0 } },
-    vertexShader: `
-      attribute vec4 flame;
-      uniform float seconds;
-      varying vec2 spot;
-      varying float wave;
-      void main() {
-        float phase = fract(dot(flame.xyz, vec3(3.17, 5.31, 7.77))) * 100.0;
-        wave = 0.5 + 0.22 * sin(seconds * 7.3 + phase) + 0.17 * sin(seconds * 12.7 + phase * 2.0) + 0.11 * sin(seconds * 23.9 + phase * 3.0);
-        // The square is five flames high and stands with its middle a little way up the flame.
-        spot = position.xy * 5.0;
-        vec4 seen = viewMatrix * modelMatrix * vec4(flame.xyz + vec3(0.0, flame.w * 0.4, 0.0), 1.0);
-        seen.xy += position.xy * flame.w * 5.0;
-        gl_Position = projectionMatrix * seen;
-      }`,
-    fragmentShader: `
-      varying vec2 spot;
-      varying float wave;
-      void main() {
-        float tall = 0.82 + 0.18 * wave;
-        float up = (spot.y + 0.4) / tall;
-        float wide = 0.2 * sqrt(max(up, 0.0)) * pow(max(1.0 - up, 0.0), 0.7) * 2.2;
-        float body = up > 0.0 && up < 1.0 ? smoothstep(wide, wide * 0.55, abs(spot.x + 0.05 * (wave - 0.5) * up)) : 0.0;
-        vec3 fire = mix(vec3(1.0, 0.42, 0.09), vec3(1.0, 0.86, 0.5), smoothstep(0.0, 0.35, up) * smoothstep(1.0, 0.5, up));
-        float glow = max(0.0, 1.0 - length(spot) / 2.5);
-        gl_FragColor = vec4(fire * body + vec3(1.0, 0.5, 0.17) * glow * glow * glow * (0.3 + 0.12 * wave), 1.0);
-        #include <colorspace_fragment>
-      }`,
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-  });
-}
-
 export interface LampsView {
   readonly object: THREE.Object3D;
   /** Shows the lamps of the rooms in sight, those nearest the eye in full. */
@@ -158,52 +124,15 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
     return [lamp, new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y)] as const;
   }));
 
-  /** One drawing of up to `most` copies of a shape's pieces. */
-  function copies(pieces: Shape['pieces'], most: number) {
-    const corner = new THREE.InstancedBufferAttribute(new Uint8Array(Math.max(1, most) * 4), 4, true);
-    const meshes = pieces.map(({ geometry, material }) => {
-      const own = new THREE.BufferGeometry();
-      for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
-      own.setIndex(geometry.index).setAttribute('cornerLight', corner);
-      const mesh = new THREE.InstancedMesh(own, material, Math.max(1, most));
-      mesh.count = 0;
-      // The copies in sight are chosen by room.
-      mesh.frustumCulled = false;
-      object.add(mesh);
-      return mesh;
-    });
-    return {
-      show(which: readonly { matrix: THREE.Matrix4; room: number }[]) {
-        for (const mesh of meshes) {
-          which.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix));
-          mesh.count = which.length;
-          mesh.visible = which.length > 0;
-          mesh.instanceMatrix.needsUpdate = true;
-        }
-        which.forEach(({ room }, i) => corner.setXYZW(i, (room & 255) / 255, (room >> 8) / 255, 0.1, room ? SKY_SHARE : 1));
-        corner.needsUpdate = true;
-      },
-      dispose() { for (const mesh of meshes) { mesh.dispose(); mesh.geometry.dispose(); } },
-    };
-  }
   const drawn = new Map(KINDS.map((kind) => {
     const count = shared.filter((lamp) => lamp.kind === kind).length;
-    return [kind, { full: copies(shapes.full.get(kind)!.pieces, MOST_IN_FULL), simple: copies(shapes.simple.get(kind)!.pieces, count) }] as const;
+    return [kind, { full: createCopies(object, shapes.full.get(kind)!.pieces, MOST_IN_FULL), simple: createCopies(object, shapes.simple.get(kind)!.pieces, count) }] as const;
   }));
   const hanging = shared.filter(({ chain }) => chain > 0);
-  const chains = copies([{ geometry: shapes.chain, material: shapes.iron }], hanging.length);
+  const chains = createCopies(object, [{ geometry: shapes.chain, material: shapes.iron }], hanging.length);
 
   const flameCount = shared.reduce((sum, { kind }) => sum + shapes.full.get(kind)!.flames.length, 0);
-  const flamePlaces = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, flameCount) * 4), 4);
-  const square = new THREE.InstancedBufferGeometry();
-  square.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
-  square.setIndex([0, 1, 2, 0, 2, 3]).setAttribute('flame', flamePlaces);
-  square.instanceCount = 0;
-  const flames = new THREE.Mesh(square, shapes.flames);
-  flames.name = 'Candle flames';
-  flames.frustumCulled = false;
-  flames.renderOrder = 5;
-  object.add(flames);
+  const flames = createFlames(object, flameCount, shapes.flames);
 
   // A fireplace is one of a kind, and stands with its room.
   const fires: { room: string; burn: (seconds: number) => void }[] = [];
@@ -224,6 +153,10 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
     roomObjects.get(lamp.room)!.add(prop);
   });
 
+  const lightOf = ({ room }: Lamp): CornerLight => {
+    const number = room === null ? 0 : roomNumbers.get(room)!;
+    return [(number & 255) / 255, (number >> 8) / 255, 0.1, number ? SKY_SHARE : 1];
+  };
   let inSight: ReadonlySet<string> = new Set();
   const spot = new THREE.Vector3();
   return {
@@ -232,8 +165,8 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
       inSight = rooms;
       const seen = shared.filter(({ room }) => (room === null ? outside : rooms.has(room)));
       const away = ({ at: [x, y, z] }: Lamp) => Math.hypot(x - eye.x, -y - eye.z, z - eye.y);
-      const at = (lamp: Lamp) => ({ matrix: matrices.get(lamp)!, room: lamp.room === null ? 0 : roomNumbers.get(lamp.room)! });
-      let count = 0;
+      const at = (lamp: Lamp) => ({ matrix: matrices.get(lamp)!, light: lightOf(lamp) });
+      const burning: Flame[] = [];
       for (const kind of KINDS) {
         const own = seen.filter((lamp) => lamp.kind === kind).sort((a, b) => away(a) - away(b));
         const close = own.filter((lamp, i) => i < MOST_IN_FULL && away(lamp) < NEAR);
@@ -242,15 +175,13 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
         for (const lamp of own) {
           for (const flame of shapes.full.get(kind)!.flames) {
             spot.copy(flame.at).applyMatrix4(matrices.get(lamp)!);
-            flamePlaces.setXYZW(count++, spot.x, spot.y, spot.z, flame.height);
+            burning.push([spot.x, spot.y, spot.z, flame.height]);
           }
         }
       }
-      square.instanceCount = count;
-      flames.visible = count > 0;
-      flamePlaces.needsUpdate = true;
+      flames.show(burning);
       chains.show(hanging.filter((lamp) => seen.includes(lamp)).map((lamp) => ({
-        matrix: matrices.get(lamp)!.clone().multiply(new THREE.Matrix4().makeScale(1, lamp.chain, 1)), room: at(lamp).room,
+        matrix: matrices.get(lamp)!.clone().multiply(new THREE.Matrix4().makeScale(1, lamp.chain, 1)), light: lightOf(lamp),
       })));
     },
     burn(seconds) {
@@ -260,7 +191,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
     dispose() {
       for (const { full, simple } of drawn.values()) { full.dispose(); simple.dispose(); }
       chains.dispose();
-      square.dispose();
+      flames.dispose();
     },
   };
 }

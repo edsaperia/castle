@@ -2,6 +2,7 @@ import { readAddress, skyOver, writeAddress } from './castle/address';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
 import { openCastle, type OpenCastle } from './castle/createCastle';
+import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { LIBRARY_SEED } from './castle/tasks';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
@@ -24,6 +25,7 @@ const anySeed = () => Math.floor(Math.random() * 1_000_000);
 let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
+let store: ModelStore | undefined;
 let recipe = asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
@@ -62,6 +64,16 @@ async function build(seed: number) {
   link.href = `?${writeAddress(location.search, recipe, castle.plan.seed)}`;
   link.textContent = `Seed ${castle.plan.seed}`;
   document.body.classList.remove('making');
+  await furnish(castle, () => own === latest);
+}
+
+/** The furnishings come a little after the castle: they are inside, and the player starts outside. */
+async function furnish(into: OpenCastle, isWanted: () => boolean) {
+  store ??= createModelStore(await materials);
+  const missing = store.missing(into.dressed.furnishings.models);
+  if (missing.length) store.add(missing, await workshop.make('furnishings', missing));
+  if (isWanted()) await view!.furnish(into, store);
+  canvas.dataset.furnished = into.plan.seed.toString();
 }
 
 /** Buttons give the keyboard back to the walk, or the space bar and Enter would press them again. */

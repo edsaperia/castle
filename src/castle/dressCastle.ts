@@ -9,6 +9,7 @@ import { bakeLight, type LightSource, type LightWay } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
+import { furnish, type Furnishings } from './furnish';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, pinnacle, pitchedRoof, raiseTowers, spire, type RoofCell } from './roofs';
@@ -43,6 +44,9 @@ export interface DressedCastle {
   /** The pictures its windows need. */
   glass: readonly GlassTile[];
   lamps: readonly Lamp[];
+  furnishings: Furnishings;
+  /** Each piece's own light, as `MeshData.light` has it. */
+  furnishingLight: Uint8Array;
   /** Each room's number in its corners' light, from 1. */
   roomNumbers: ReadonlyMap<string, number>;
   /** The crown's middle, on its floor, in plan coordinates. */
@@ -62,6 +66,26 @@ const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 10
 
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
+}
+
+/**
+ * A corner in the middle of each piece's front, or over it if it lies on the floor, for each piece to be lit as one. The
+ * light is read back, in the order of the pieces, once they have been lit.
+ */
+function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData[]>; light(): Uint8Array } {
+  const corners = pieces.map(({ at: [x, y, z], facing, model }): MeshData => {
+    const { kind, length } = models[model];
+    const isUpright = kind === 'Tapestry' || kind === 'Bookshelf' || kind === 'Banner' || kind === 'Landscape painting' || kind === 'Portrait painting';
+    const [nx, ny] = [Math.cos(facing), Math.sin(facing)];
+    return {
+      material: 'Rough timber', index: new Uint32Array(0), uvs: new Float32Array(2), light: new Uint8Array(4),
+      positions: Float32Array.of(x + (isUpright ? nx * 0.1 : 0), z + (isUpright ? length / 2 : 0.1), -(y + (isUpright ? ny * 0.1 : 0))),
+      normals: isUpright ? Int8Array.of(Math.round(nx * 127), 0, Math.round(-ny * 127), 0) : Int8Array.of(0, 127, 0, 0),
+    };
+  });
+  const lit = new Map<string, MeshData[]>();
+  pieces.forEach(({ room }, i) => lit.set(room, [...(lit.get(room) ?? []), corners[i]]));
+  return { lit, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
 }
 
 /** The ways walls leave each corner of a floor, in degrees. */
@@ -99,13 +123,16 @@ class Dresser {
     this.buildPiersUnderBridges();
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
-    const lamps = placeLamps({
-      storeys, chance: this.chance, hasVault: (room) => this.hasVault(room),
-      hasWindow: (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`),
-    });
-    bakeLight(rooms, (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
+    const about = {
+      storeys, chance: this.chance, hasVault: (room: Room) => this.hasVault(room),
+      hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`),
+    };
+    const lamps = placeLamps(about);
+    const furnishings = furnish({ ...about, lamps });
+    const { lit, light: furnishingLight } = litPieces(furnishings);
+    bakeLight(new Map([...rooms, ...lit].map(([id]) => [id, [...(rooms.get(id) ?? []), ...(lit.get(id) ?? [])]])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
-      plan, storeys, rooms, roomNumbers, lamps, roofs: this.roofs, windows: this.windows,
+      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), roofs: this.roofs, windows: this.windows,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside: [...this.patches.values()].map((maker) => maker.finish()),
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],

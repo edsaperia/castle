@@ -12,6 +12,7 @@ import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
+import type { Furnishing } from './furnish';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import { layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
@@ -61,8 +62,14 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 }
 
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = ({ rooms, outside, crown, lamps }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid)];
+export const castleSolids = ({ rooms, outside, crown, lamps, furnishings }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...furnishings.pieces.flatMap(furnishingSolid)];
+
+function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
+  if (!block) return [];
+  const { width, from, to, height } = block;
+  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+}
 
 /** In front of the gate, facing it. */
 export function startBefore({ gate: { edge: [p, q], inward } }: FloorPlan): Player {

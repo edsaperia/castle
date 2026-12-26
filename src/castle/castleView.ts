@@ -7,6 +7,7 @@ import { createSkyDome, skyward } from '../render/skyDome';
 import { createGroundMaterial } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
 import { glassMaterials, lightInRoom } from './castleLight';
+import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
 import type { OpenCastle } from './createCastle';
 import { standingCrown } from './crown';
@@ -47,6 +48,8 @@ export interface CastleView {
    * `isWanted` says, along the way, whether it still should.
    */
   show(castle: OpenCastle, glass: Glass, sky: Sky, isWanted?: () => boolean): Promise<void>;
+  /** Puts the furnishings in the rooms of the castle shown. All its models must be in the store. */
+  furnish(castle: OpenCastle, store: ModelStore): Promise<void>;
   /** Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. */
   draw(view: View, seconds: number): void;
   readonly effort: Effort;
@@ -63,6 +66,7 @@ interface Shown {
   lamps: LampsView;
   shafts: Shafts;
   land: LandView;
+  furnishings?: FurnishingsView;
   dispose(): void;
 }
 
@@ -168,12 +172,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
 
   let sight: Sight | undefined;
 
-  function showWhatIsSeen({ rooms, doors, lamps, shafts, land }: Shown) {
+  function showWhatIsSeen({ rooms, doors, lamps, shafts, land, furnishings }: Shown) {
     if (!sight) return;
     for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
     const eye = { x: last!.x, y: last!.y, z: last!.z };
     lamps.showFor(sight.rooms, sight.outside, eye);
+    furnishings?.showFor(sight.rooms, eye);
     shafts.showFor(sight.rooms, eye);
     land.showFor(eye);
     effort.rooms = sight.rooms.size;
@@ -241,6 +246,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
             if (one instanceof THREE.Mesh) one.geometry.dispose();
           });
           for (const one of [lamps, shafts, land, ...toFree]) one.dispose();
+          next.furnishings?.dispose();
         },
       };
       // The graphics chip's own programs, which take the longest the first time. Browsers that can, make them on the side.
@@ -270,6 +276,22 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
       mapSunThroughGlass(sheet, stone.filter(({ name }) => name === 'Stained glass from outside'));
+      stoodAt = '';
+      changed = true;
+    },
+
+    async furnish({ dressed }, store) {
+      const into = shown;
+      if (!into) return;
+      const furnishings = createFurnishingsView(dressed, store);
+      furnishings.object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
+      await renderer.compileAsync(furnishings.object, camera, scene);
+      if (into !== shown) {
+        furnishings.dispose();
+        return;
+      }
+      into.furnishings = furnishings;
+      into.object.add(furnishings.object);
       stoodAt = '';
       changed = true;
     },
@@ -307,6 +329,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.updateMatrixWorld();
       materials.light.flicker(time);
       shown.lamps.burn(time);
+      shown.furnishings?.burn(time);
       shown.shafts.draw(time, camera);
       renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;

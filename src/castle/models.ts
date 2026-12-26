@@ -1,0 +1,121 @@
+// The castle's furnishings as the props make them, taken apart into plain data: shapes, and the pictures on them. It does
+// the slow painting, so it runs on another thread.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { MaterialLibrary } from '../materials/library';
+import { bookshelf } from '../props/bookshelves';
+import { carpet } from '../props/carpets';
+import { banner, lectern, painting } from '../props/furnishings';
+import { banquetTable, chair } from '../props/tables';
+import { wallTapestry } from '../props/wallTapestry';
+import type { Model } from './furnish';
+import { packGeometry, type PackedGeometry } from './packed';
+
+/** A picture from a prop's material. */
+export interface PropPicture {
+  width: number;
+  height: number;
+  pixels: Uint8Array<ArrayBuffer>;
+  /** Which way each pixel faces, for cloth whose weave shows. */
+  facing: Uint8Array<ArrayBuffer> | null;
+  /** Whether it repeats across, and up. */
+  wraps: readonly [boolean, boolean];
+  isTwoSided: boolean;
+}
+
+export interface PackedModel {
+  pieces: {
+    /** One of the materials of the library, or the key of a picture; null for small things of plain colours, which have them at their corners. */
+    material: string | null;
+    geometry: PackedGeometry;
+    /** Only worth drawing close by. */
+    isSmall: boolean;
+  }[];
+  /** Where its flames stand, and how high they are. */
+  flames: { at: [number, number, number]; height: number }[];
+}
+
+export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
+
+/** Each is as large as its model says, so whatever is asked for fits. */
+function build(library: MaterialLibrary, { kind, width, length, version, design }: Model): THREE.Group | undefined {
+  // A hair more than its size, so that rounding never makes it fit one unit fewer.
+  const [w, l] = [width + 1e-3, length + 1e-3];
+  switch (kind) {
+    case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1 });
+    case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1 });
+    case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1 });
+    case 'Bookshelf': return bookshelf(library, { width: w, height: l }, { kind: 'Leather books', seed: version + 1 });
+    case 'Landscape painting': return painting(library, { subject: 'landscape', width, height: length, seed: version + 1 });
+    case 'Portrait painting': return painting(library, { subject: 'portrait', width, height: length, seed: version + 1 });
+    case 'Banner': return banner(library, { width, height: length, seed: version + 1 });
+    case 'Lectern': return lectern(library);
+    case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
+  }
+}
+
+/** The colour of a small thing: its picture's mean, as light. */
+function meanColour({ map, color }: THREE.MeshStandardMaterial): THREE.Color {
+  if (!map) return color.clone();
+  const { data } = map.image as { data: Uint8Array };
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4 * 37) {
+    for (let c = 0; c < 3; c++) sum[c] += (data[i + c] / 255) ** 2.2;
+    count++;
+  }
+  return new THREE.Color(...(sum.map((value) => value / count) as [number, number, number])).multiply(color);
+}
+
+/** Materials of the library that are drawn with their own pictures. Anything else without one of its own is a small plain thing. */
+const TEXTURED = new Set(['Rough timber', 'Carved stone', 'Tapestry']);
+
+export function createModelMaker(library: MaterialLibrary): (models: readonly Model[]) => PackedModels {
+  const keys = new Map<THREE.Material, string>();
+  const colours = new Map<THREE.Material, THREE.Color>();
+  return (models) => {
+    const pictures = new Map<string, PropPicture>();
+    const pack = (model: Model): PackedModel => {
+      const prop = build(library, model);
+      const packed: PackedModel = { pieces: [], flames: [] };
+      if (!prop) return packed;
+      const small: THREE.BufferGeometry[] = [];
+      for (const child of prop.children) {
+        if (child.name === 'Flame') packed.flames.push({ at: child.position.toArray(), height: child.children[0].scale.y });
+        if (!(child instanceof THREE.Mesh)) continue;
+        const material = child.material as THREE.MeshStandardMaterial;
+        const geometry = child.geometry as THREE.BufferGeometry;
+        if (material.map && library.get('Gilding') !== material && library.get('Wrought iron') !== material) {
+          if (TEXTURED.has(material.name)) {
+            packed.pieces.push({ material: material.name, geometry: packGeometry(geometry), isSmall: false });
+            continue;
+          }
+          if (!keys.has(material)) keys.set(material, `${material.name || model.kind} ${keys.size}`);
+          const key = keys.get(material)!;
+          if (!pictures.has(key)) {
+            const { data, width, height } = material.map.image as { data: Uint8Array; width: number; height: number };
+            const isWoven = /Carpet|Tapestry/.test(material.name);
+            pictures.set(key, {
+              width, height, pixels: data.slice(), facing: isWoven && material.normalMap ? (material.normalMap.image as { data: Uint8Array }).data.slice() as Uint8Array<ArrayBuffer> : null,
+              wraps: [material.map.wrapS === THREE.RepeatWrapping, material.map.wrapT === THREE.RepeatWrapping], isTwoSided: material.side === THREE.DoubleSide,
+            } as PropPicture);
+          }
+          packed.pieces.push({ material: key, geometry: packGeometry(geometry), isSmall: false });
+          continue;
+        }
+        if (!colours.has(material)) colours.set(material, meanColour(material));
+        const { r, g, b } = colours.get(material)!;
+        const plain = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+        plain.deleteAttribute('uv');
+        const count = plain.getAttribute('position').count;
+        plain.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).map((_, i) => [r, g, b][i % 3]), 3));
+        small.push(plain);
+      }
+      // A picture's frame, a banner's pole and a chair's knobs show from afar; what is on a table does not.
+      if (small.length) packed.pieces.push({ material: null, geometry: packGeometry(mergeGeometries(small)), isSmall: model.kind === 'Trestle table' });
+      prop.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      return packed;
+    };
+    return { models: models.map(pack), pictures };
+  };
+}
