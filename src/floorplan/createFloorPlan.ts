@@ -4,11 +4,12 @@ import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { SITE_RADIUS } from '../terrain/site';
 import { createTopology } from '../topology/createTopology';
 import type { Topology } from '../topology/topology';
-import { SOLID, unfold, type Building } from './building';
+import { AIR, SOLID, unfold, type Building } from './building';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
-import type { FloorPlan, Gate, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
+import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
+import type { Air, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
@@ -56,15 +57,19 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   }
   const topology = createTopology(reading.recipe, seed);
   const effort = { left: searches };
+  // Looking for places for grand things is work too, and counts as so many searches.
+  const grandWork = isGrand(reading.recipe) ? 120 : 0;
   try {
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
+      effort.left -= grandWork;
       const plan = tryFloorPlan(reading.recipe, topology, seed, { radius, edge }, attempt, effort);
       if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
     }
   } catch (error) {
     if (!(error instanceof OutOfEffort)) throw error;
   }
-  throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms.`);
+  throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms`
+    + `${grandWork > 0 ? ', or fewer great towers, stairwells, arches or times to go down' : ''}.`);
 }
 
 /**
@@ -88,33 +93,46 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
   const { symmetry, symmetryDegree: degree, curtainWall: shape, floors } = recipe;
   const isRound = topology.round !== undefined;
   const motions = MOTIONS[symmetry];
-  const isEightfold = symmetry === 'eightfold';
+  // So has one whose shape repeats at other sizes.
+  const isEven = symmetry === 'eightfold' || recipe.scales > 1;
   const hasFreeWings = symmetry !== 'none' && (degree === 'routes' || degree === 'core');
   try {
     const walls = makeWalls({
       // An eightfold wall has mirrors as well, which the turned castle inside it does not.
-      shape, motions: isEightfold ? MOTIONS.fourMirrors : motions, isEightfold, isRound, radius, floors, edge,
-      hasFreeWings: symmetry !== 'none' && degree === 'core',
+      shape, motions: isEven ? MOTIONS.fourMirrors : motions, isEightfold: isEven, isRound, radius, floors, edge,
+      // A wall whose shape is to repeat keeps all its corners.
+      hasFreeWings: symmetry !== 'none' && degree === 'core' && recipe.scales < 2,
       hallHalfWidth: isRound ? ARM_HALF_WIDTH : hallHalfWidth(topology.paths.length),
       // Many routes need more ways out of the hall.
       hallPastRing: topology.paths.length >= CROWDED_PATHS ? 3 : 2,
       baileyWidth: topology.paths.length >= MANY_PATHS ? 1 : 2,
     }, lattice, rng);
-    const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng };
+    const request: LayoutRequest = { topology, lattice, walls, hasFreeWings, cramped: attempt >= ROOMY_ATTEMPTS, effort, rng, grand: recipe };
     const layout = isRound ? layOutRound(request, symmetry) : layOut(request);
     let { building } = layout;
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
     const isHalf = topology.mirror !== null;
     const fillWhole = () => {
-      fillIn(building, { topRoom: topRoom(), isHalf: building === layout.building && isHalf }, rng);
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf };
+      const undo = building.remember();
+      for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
+        try {
+          fillIn(building, filling, rng);
+          break;
+        } catch (error) {
+          if (!(error instanceof DeadEnd) || left === 1) throw error;
+          undo();
+        }
+      }
       if (isHalf && building === layout.building) building = unfold(building, walls, topology.mirror!);
     };
     /** What is to be the same on every side: not where the wall itself differs. */
     let core = new Set<number>();
     if (hasFreeWings) {
       if (isHalf) building = unfold(building, walls, topology.mirror!);
-      if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0));
-      if (degree === 'core') fillIn(building, { topRoom: topRoom(), within: core }, rng);
+      const ofTowers = new Set(building.towers.flatMap(({ cells }) => cells));
+      if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0 && !ofTowers.has(cell)));
+      if (degree === 'core') fillIn(building, { topRoom: topRoom(), sizes: recipe.roomSizes, within: core }, rng);
       building.endSymmetry();
       building.blocked.fill(0);
       raiseWings(building, walls, core, rng);
@@ -123,14 +141,37 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const isSymmetric = symmetry !== 'none' && degree !== 'outline';
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
-    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core]).write();
+    checkGrand(building);
+    return new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep).write();
   } catch (error) {
-    if (error instanceof DeadEnd || error instanceof NoWall) return null;
+    if (error instanceof DeadEnd || error instanceof NoWall || error instanceof NoSpace) return null;
     throw error;
   }
 }
 
+/** Whether a recipe asks for anything grand. */
+const isGrand = ({ greatTowers, stairwells, descents, greatArches, roomSizes, scales }: CastleRecipe) =>
+  greatTowers + stairwells + descents + greatArches > 0 || roomSizes !== 'usual' || scales > 1;
+
+/** How often a castle with grand things is filled again if some room of its own can't be reached, before its routes are given up. */
+const FILLINGS = 4;
+
 const range = (count: number) => Array.from({ length: count }, (_, i) => i);
+
+/** Makes sure that filling the castle has left its arches with rooms on them and air beneath, and its towers their full height. */
+function checkGrand(building: Building) {
+  const { owner, rooms } = building;
+  for (const { cells, from, to } of building.arches) {
+    const carried = new Set(range(to - from + 1).flatMap((i) => cells.map((cell) => owner[from + i][cell])));
+    if (cells.some((cell) => owner[from][cell] < 0) || carried.size < 2) throw new DeadEnd('a great arch does not carry rooms');
+    if (from > 2 && cells.some((cell) => owner[from - 1][cell] !== AIR)) throw new DeadEnd('the space under a great arch is filled');
+  }
+  for (const { cells, from, to } of building.towers) {
+    for (let floor = from; floor <= to; floor++) {
+      if (!cells.some((cell) => owner[floor][cell] >= 0 && rooms[owner[floor][cell]].floor <= floor)) throw new DeadEnd('a great tower has lost a storey');
+    }
+  }
+}
 
 /** Makes sure that each of these cells has the same kind of thing on it as its images do, on every floor. */
 function checkSymmetry(building: Building, motions: (typeof MOTIONS)[keyof typeof MOTIONS], cells: readonly number[]) {
@@ -156,6 +197,7 @@ class Writer {
     private readonly building: Building,
     private readonly crown: number,
     private readonly core: readonly number[],
+    private readonly scaledKeep: number,
   ) {}
 
   write(): FloorPlan {
@@ -180,11 +222,14 @@ class Writer {
       return { floor, kind, between: [id(one), id(other)], edge: sharedEdge(lattice, octagons, one, other)! };
     });
 
-    const stairs: Stair[] = building.stairs.map(({ kind, room, floor, cell }) =>
-      ({ kind, room: names[room], bottom: { floor, cell: id(cell) }, top: { floor: floor + 1, cell: id(cell) } }));
+    const stairs: Stair[] = building.stairs.map(({ kind, room, floor, cell, arrives = cell, over }) => ({
+      kind, room: names[room], bottom: { floor, cell: id(cell) }, top: { floor: floor + 1, cell: id(arrives) }, ...(over ? { over: over.map(id) } : {}),
+    }));
 
     const cuts = cutsFor(lattice, octagons, this.radius);
-    const floors = range(building.floors).map((i) => ({
+    // Over the top room's floor there are only as many as the great towers need.
+    const highest = building.owner.reduce((most, owners, floor) => (floor > most && owners.some((owner) => owner >= 0 || owner === SOLID) ? floor : most), building.mainFloors);
+    const floors = range(highest).map((i) => ({
       floor: i + 1,
       cuts,
       solid: range(lattice.count).filter((cell) => building.owner[i + 1][cell] === SOLID).map(id),
@@ -206,11 +251,129 @@ class Writer {
       stairs,
       gate: gates[0],
       gates,
-      crown: { floor: building.floors, cell: id(crown), at: centreOf(lattice, crown) },
+      crown: { floor: building.mainFloors, cell: id(crown), at: centreOf(lattice, crown) },
       mirrored: symmetry === 'mirror' && symmetryDegree === 'full',
       core: this.core.map(id),
+      ...this.grandThings(names, id),
     };
     return { ...plan, routes: this.findRoutes(plan) };
+  }
+
+  private grandThings(names: readonly string[], id: (cell: number) => string): Pick<FloorPlan, 'air' | 'arches' | 'towers' | 'stairwells' | 'scales'> {
+    const { building, recipe } = this;
+    const { owner, rooms } = building;
+    const ofTower = new Set(building.towers.flatMap(({ cells, stem }) => (stem ? cells : [])));
+    const air: Air[] = [];
+    owner.forEach((owners, floor) => owners.forEach((index, cell) => {
+      if (index === AIR) air.push({ floor, cell: id(cell), kind: floor > building.mainFloors && ofTower.has(cell) ? 'underTower' : 'underArch' });
+      if (index < 0) return;
+      const room = rooms[index];
+      if (floor > room.floor && room.kind !== 'stairTower' && room.kind !== 'straightStair') air.push({ floor, cell: id(cell), kind: 'overRoom' });
+    }));
+    for (const { cells, landings, from, to } of building.stairwells) {
+      for (let floor = from + 1; floor <= to; floor++) for (const cell of cells) if (cell !== landings[floor - from]) air.push({ floor, cell: id(cell), kind: 'stairwell' });
+    }
+
+    const roomsOn = (cells: readonly number[], from: number, to: number) => [...new Set(range(to - from + 1).flatMap((i) => cells.flatMap((cell) => {
+      const index = owner[from + i][cell];
+      return index >= 0 ? [names[index]] : [];
+    })))];
+    const arches: GreatArch[] = building.arches.map(({ cells, from, to, length, bays, isMagic }, i) => ({
+      id: `arch-${i + 1}`, over: cells.some((cell) => owner[1][cell] >= 0 && rooms[owner[1][cell]].kind === 'courtyard') ? 'court' : 'roof',
+      floor: from, cells: cells.map(id), rooms: roomsOn(cells, from, to), length, bays, isMagic,
+      piers: isMagic ? [] : this.piersUnder(cells, from, true),
+    }));
+    for (const room of rooms) {
+      const floor = room.floor + room.floorsHigh;
+      if (recipe.roomSizes === 'usual' || room.kind !== 'greatHall' || room.floorsHigh < 2 || floor > building.mainFloors) continue;
+      const over = room.cells.filter((cell) => owner[floor][cell] >= 0);
+      const carried = roomsOn(over, floor, floor);
+      if (carried.length < 2) continue;
+      const piers = this.breadthOf(room.cells) > LONGEST_BAY ? this.piersUnder(room.cells, floor, false) : [];
+      const breadth = this.breadthOf(room.cells);
+      const isMagic = recipe.magic > 0 && piers.length > 0;
+      arches.push({
+        id: `arch-${arches.length + 1}`, over: 'hall', floor, cells: over.map(id), rooms: carried,
+        length: breadth, bays: isMagic ? 1 : Math.ceil(breadth / LONGEST_BAY), isMagic, piers: isMagic ? [] : piers,
+      });
+    }
+
+    const towers = building.towers.map(({ cells, from, to, turrets, stem }, i) => ({
+      id: `tower-${i + 1}`, cells: cells.map(id), from, to, turrets: turrets.map(id),
+      standsOn: stem ? `tower-${building.towers.findIndex((below) => below.stem === null && stem.every((cell) => below.cells.includes(cell))) + 1}` : null,
+      stem: (stem ?? []).map(id),
+    }));
+    const stairwells = building.stairwells.map(({ cells, from, to, landings, isMagic }, i) =>
+      ({ id: `stairwell-${i + 1}`, cells: cells.map(id), from, to, landings: landings.map(id), isMagic }));
+    return { air, arches, towers, stairwells, scales: this.scaledShapes() };
+  }
+
+  /** How far a vault has to reach over a room: the side of the largest square of cells inside it. The walls' own corners carry the rest. */
+  private breadthOf(cells: readonly number[]): number {
+    const { lattice } = this;
+    const group = new Set(cells);
+    let breadth = 1;
+    const holds = (corner: number, side: number) => range(side * side).every((i) => group.has(lattice.at(lattice.a(corner) + Math.floor(i / side), lattice.b(corner) + (i % side))));
+    while (cells.some((corner) => holds(corner, breadth + 1))) breadth++;
+    return breadth;
+  }
+
+  /**
+   * Where piers stand under a group of cells that is carried over open space, so that no arch is longer than one can be.
+   * A block on arches has them in rows across it, at its long sides and between. A hall has walls all round, and needs
+   * them only where it is broad both ways.
+   */
+  private piersUnder(cells: readonly number[], floor: number, isOpenSided: boolean): Pier[] {
+    const { building, lattice } = this;
+    const group = new Set(cells);
+    const [as, bs] = [cells.map(lattice.a), cells.map(lattice.b)];
+    const [a0, a1, b0, b1] = [Math.min(...as), Math.max(...as), Math.min(...bs), Math.max(...bs)];
+    /** The lines between cells, from one end to the other, where a row of piers goes. */
+    const lines = (from: number, to: number) => {
+      const bays = Math.ceil((to - from + 1) / LONGEST_BAY);
+      return Array.from({ length: bays - 1 }, (_, i) => from + Math.round(((i + 1) * (to - from + 1)) / bays));
+    };
+    const arch = isOpenSided ? building.arches.find((one) => one.cells[0] === cells[0])! : null;
+    const [linesA, linesB] = [lines(a0, a1), lines(b0, b1)];
+    const crossings = arch === null ? linesA.flatMap((a) => linesB.map((b) => [a, b]))
+      : arch.along === 'a' ? linesA.flatMap((a) => [b0, ...linesB, b1 + 1].map((b) => [a, b]))
+        : linesB.flatMap((b) => [a0, ...linesA, a1 + 1].map((a) => [a, b]));
+    return crossings.flatMap(([a, b]): Pier[] => {
+      const round = [[a - 1, b - 1], [a - 1, b], [a, b - 1], [a, b]].map(([x, y]) => lattice.at(x, y)).filter((cell) => group.has(cell));
+      if (round.length < (isOpenSided ? 1 : 4)) return [];
+      // It stands on the ground, or on the roof of what is built below.
+      let from = floor;
+      while (from > 1 && round.every((cell) => building.owner[from - 1][cell] === AIR || (building.owner[from - 1][cell] >= 0 && this.isOpenBelow(building.owner[from - 1][cell], from - 1, floor)))) from--;
+      const [x, y] = [centreOf(lattice, lattice.at(a - 1, b - 1)), centreOf(lattice, lattice.at(a, b))];
+      return from < floor ? [{ at: [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2], from, to: floor }] : [];
+    });
+  }
+
+  /** Whether a pier can come down through this floor of a room: it is open space, or a court, or the hall under the arch. */
+  private isOpenBelow(index: number, floor: number, carried: number): boolean {
+    const room = this.building.rooms[index];
+    return room.kind === 'courtyard' || (room.kind === 'greatHall' && room.floor <= floor && room.floor + room.floorsHigh === carried);
+  }
+
+  private scaledShapes(): ScaledShape[] {
+    const { building, lattice, recipe: { scales }, scaledKeep, walls } = this;
+    if (scales < 2) return [];
+    const id = (cell: number) => cellId(lattice, cell);
+    const shape = (what: ScaledShape['what'], size: number, middle: number): ScaledShape => {
+      const [a, b] = [lattice.a(middle), lattice.b(middle)];
+      return {
+        what, size, centre: centreOf(lattice, middle),
+        cells: range(lattice.count).filter((cell) => isInEightSided(size, lattice.a(cell) - a, lattice.b(cell) - b)).map(id),
+        corners: eightCorners(size).map(([da, db]) => id(lattice.at(a + da, b + db))),
+      };
+    };
+    return [
+      shape('wall', walls.deep, lattice.at(0, 0)), shape('keep', scaledKeep, this.crown),
+      ...(scales < 3 ? [] : building.towers.filter(({ stem }) => stem === null).map(({ cells }) => {
+        const mean = (of: (cell: number) => number) => Math.round(cells.reduce((sum, cell) => sum + of(cell), 0) / cells.length);
+        return shape('tower', 2, lattice.at(mean(lattice.a), mean(lattice.b)));
+      })),
+    ];
   }
 
   /** Follows each of the topology's paths through its own rooms, corridors and stairs, by the shortest walk. */

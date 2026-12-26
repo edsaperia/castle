@@ -57,6 +57,11 @@
   gap: 4px;
 }
 
+#look-field {
+  padding: 0 12px 8px;
+}
+
+#look,
 #recipe input,
 #recipe select,
 #recipe button {
