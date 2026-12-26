@@ -72,7 +72,7 @@ export function createFurnishingView(canvas: HTMLCanvasElement, coveredBelow: ()
     const middle = flat ? new THREE.Vector3(0, 0.1, -other / 2) : new THREE.Vector3(0, other / 2, 0);
     const [halfUp, shape] = [Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), camera.aspect];
     const next = flat
-      ? (Math.hypot(width, other) * 0.5 + 0.3) / halfUp / Math.min(shape, 1.3)
+      ? (Math.hypot(width, other) * 0.56 + 0.3) / halfUp / Math.min(shape, 1.3)
       : Math.max((other * 0.62) / halfUp, (width * 0.56) / halfUp / shape);
     if (shown !== kind) {
       const way = {

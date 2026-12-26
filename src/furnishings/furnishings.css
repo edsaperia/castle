@@ -30,7 +30,7 @@ body {
 }
 
 #controls .size {
-  flex: 1 1 200px;
+  flex: 1 1 150px;
 }
 
 #controls input[type='range'] {
@@ -63,10 +63,6 @@ body {
   width: 6em;
 }
 
-/* The longest names would push the rest onto another row. */
-#kind {
-  max-width: 190px;
-}
 
 .seeds {
   display: flex;
@@ -88,7 +84,7 @@ body {
   }
 }
 
-/* On a phone held sideways, everything in two rows at most, to leave the picture as tall as it can be. */
+/* On a phone held sideways, two rows, to leave the picture as tall as it can be. */
 @media (height < 480px) and (width >= 640px) {
   body #controls {
     width: calc(100% - 24px);
@@ -96,16 +92,18 @@ body {
     gap: 0 8px;
   }
 
+  /* The menus and the seed, and then the sliders. */
   body #controls .size {
-    flex: 1 1 0;
+    order: 1;
+    flex: 1 1 40%;
+  }
+
+  body #controls #kind {
+    flex: 1;
   }
 
   body #controls label:not(.size) {
     font-size: 0;
-  }
-
-  body #controls .size span {
-    display: none;
   }
 
   body #controls select,
