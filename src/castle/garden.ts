@@ -16,7 +16,7 @@ export interface GardenPiece {
   at: Point;
   /** The way its front faces, in radians anticlockwise from the plan's x. A bench, a hedge or a path runs across that. */
   facing: number;
-  /** How far its ground lies below the castle's own, as before a porch's steps. */
+  /** How far its ground lies below the castle's own, as before a porch's steps, or over it, below 0. */
   fall?: number;
   /** How far the stone under it goes into the ground, where that may lean away. */
   footing?: number;

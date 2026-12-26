@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { flights, grade, layApproach, onRoad, type Lie } from '../src/castle/approach';
+import { carryOn, flights, grade, layApproach, LONGEST_ROAD, onRoad, type Lie } from '../src/castle/approach';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
-import { entrancesOf, inFrame } from '../src/castle/entrances';
+import { entrancesOf, inFrame, outOfFrame } from '../src/castle/entrances';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 
 let plans: Record<'gatehouse' | 'moat' | 'barbican' | 'porch' | 'plain', FloorPlan>;
@@ -91,8 +91,60 @@ describe('the approach', () => {
   });
 
   it('knows how near a place is to it, and its height there', () => {
-    const road = { halfWidth: 1, isStep: [false], path: [{ at: [0, 0] as const, height: 0 }, { at: [4, 0] as const, height: -2 }] };
+    const road = { halfWidth: 1, posts: 1, start: 1, isStep: [false], path: [{ at: [0, 0] as const, height: 0 }, { at: [4, 0] as const, height: -2 }] };
     expect(onRoad(road, 1, 3)).toEqual({ away: 3, height: -0.5, along: 0.25 });
     expect(onRoad(road, 7, 4)).toEqual({ away: 5, height: -2, along: 1 });
+  });
+});
+
+describe('the road beyond its first bend', () => {
+  /** Trees 2 apart over a square of land from `from` to `to` in the gate's frame. */
+  const woods = (plan: FloorPlan, [u0, v0]: readonly [number, number], [u1, v1]: readonly [number, number]) => {
+    const all: (readonly [number, number])[] = [];
+    for (let u = u0; u <= u1; u += 2) for (let v = v0; v <= v1; v += 2) all.push(outOfFrame(entrancesOf(plan)[0], u, v) as [number, number]);
+    return all;
+  };
+  const whole = (height: (u: number, v: number) => number, wet: (u: number, v: number) => boolean, wood: readonly [readonly [number, number], readonly [number, number]]) => {
+    const plan = plans.moat;
+    const lie = land(plan, height, wet);
+    const [entrance] = entrancesOf(plan);
+    // The castle itself is behind the gate.
+    const road = carryOn(layApproach(plan, lie)!, { ...lie, isOpen: (x, y) => inFrame(entrance, x, y)[1] > 11, trees: woods(plan, ...wood) });
+    return { road, line: road.path.map(({ at: [x, y] }) => inFrame(entrance, x, y)) };
+  };
+
+  it('goes on into the wood, no further than it must, and the player starts among the trees', () => {
+    const { road, line } = whole(() => 0, () => false, [[-60, 36], [60, 90]]);
+    const [, out] = line[road.start];
+    expect(out).toBeGreaterThan(34);
+    expect(out).toBeLessThan(44);
+    expect(line.at(-1)![1]).toBeGreaterThan(out);
+    expect(road.path.length * 0.45).toBeLessThan(LONGEST_ROAD + 1);
+  });
+
+  it('has its places one tread apart, and never turns sharply', () => {
+    const { line } = whole((u, v) => Math.sin(u / 9) * 2 + Math.cos(v / 11) * 2, () => false, [[-60, 40], [60, 90]]);
+    line.slice(1).forEach(([u, v], i) => expect(Math.hypot(u - line[i][0], v - line[i][1])).toBeLessThan(0.51));
+    line.slice(2).forEach(([u, v], i) => {
+      const [[a, b], [c, d]] = [line[i], line[i + 1]];
+      const turn = Math.atan2(v - d, u - c) - Math.atan2(d - b, c - a);
+      // 20 degrees in 0.9 m.
+      expect(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), `place ${i}`).toBeLessThan(0.35);
+    });
+  });
+
+  it('goes round a lake and round a hill rather than through them', () => {
+    const isLake = (u: number, v: number) => Math.abs(u) < 30 && v > 30 && v < 34 && !(u > 8 && u < 14);
+    const { line } = whole(() => 0, isLake, [[-60, 38], [60, 90]]);
+    expect(line.some(([u, v]) => isLake(u, v))).toBe(false);
+    expect(line.at(-1)![1]).toBeGreaterThan(35);
+    const hill = (u: number, v: number) => 9 * Math.exp(-(((u + 12) / 6) ** 2) - ((v - 32) / 5) ** 2);
+    const { road } = whole(hill, () => false, [[-60, 42], [60, 90]]);
+    expect(Math.max(...road.path.map(({ height }) => height))).toBeLessThan(4);
+  });
+
+  it('goes as far as it may where there is no wood', () => {
+    const { road } = whole(() => 0, () => false, [[-90, 200], [-88, 202]]);
+    expect(road.path.length * 0.45).toBeGreaterThan(40);
   });
 });

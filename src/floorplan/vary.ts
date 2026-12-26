@@ -1,6 +1,7 @@
 import type { Rng } from '../rng';
 import type { Motion } from '../symmetry/symmetry';
 import type { Building } from './building';
+import { joined } from './channel';
 import { imagesOf } from './lattice';
 
 /** The share of the rooms that could be changed that are. */
@@ -8,9 +9,10 @@ const CHANGED = 0.2;
 
 /**
  * Makes a finished symmetric castle nearly symmetric: some of its own rooms at the ends of the ways get their door
- * in another wall, or a wall across them. Every cell keeps its kind, and every room its way in.
+ * in another wall, or a wall across them. Every cell keeps its kind, and every room its way in. Both parts of a room with
+ * a wall across it have more than `smallest` cells.
  */
-export function vary(building: Building, motions: readonly Motion[], rng: Rng): void {
+export function vary(building: Building, motions: readonly Motion[], rng: Rng, smallest = 0): void {
   // Each change is made in one place only.
   building.endSymmetry();
   const { lattice, rooms } = building;
@@ -52,6 +54,9 @@ export function vary(building: Building, motions: readonly Motion[], rng: Rng): 
     } else if (cuts.length > 0) {
       const { axis, at } = pick(cuts);
       const far = cells.filter((cell) => (axis(cell) < at) !== (axis(doorCell) < at));
+      // Both parts must hang together, and in a castle without closets neither may be one.
+      const parts = [far, cells.filter((cell) => !far.includes(cell))];
+      if (parts.some((part) => part.length <= smallest || joined(lattice, part).length !== 1)) continue;
       const between = building.openings.filter((opening) => opening.floor === floor && group.has(opening.one) && group.has(opening.other) && far.includes(opening.one) !== far.includes(opening.other));
       if (between.length === 0) continue;
       for (const opening of between) drop.add(opening);

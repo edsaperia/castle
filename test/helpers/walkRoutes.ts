@@ -70,12 +70,12 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
   return places;
 }
 
-/** From the foot of the road, up it and in through all that stands before the front gate. */
+/** From where the player starts on the road, up it and in through all that stands before the front gate. */
 export function wayUp(plan: FloorPlan, approach: Approach | null): Waypoint[] {
   if (!approach) return [];
   const [entrance] = entrancesOf(plan);
   return [
-    ...approach.path.map(({ at }, i): Waypoint => ({ at, height: NaN, name: `place ${i} of the road` })).reverse(),
+    ...approach.path.slice(0, approach.start + 1).map(({ at }, i): Waypoint => ({ at, height: NaN, name: `place ${i} of the road` })).reverse(),
     ...wayOut(plan).places.slice(1).reverse().map(([u, v]): Waypoint => ({ at: outOfFrame(entrance, u, v), height: NaN, name: `${v.toFixed(1)} before the gate` })),
   ];
 }
@@ -126,11 +126,11 @@ export function waypointsOnWalkway(walkway: Walkway): Waypoint[] {
       const ends = footFirst ? [[from, low], [to, high]] : [[to, high], [from, low]];
       return ends.filter(([along]) => along > 0.3 && along < lengths[side] - 0.3).map(([along, z]) => ({ at: on(side, along, ON_WALKWAY), height: Number.isInteger(z) && z === deck ? z : NaN, name: `${along.toFixed(2)} along side ${side} of ${id} (${kind})` }));
     });
-    return [{ at: on(foot.side, start, ON_WALKWAY), height: 0, name: `the foot of ${id}` }, ...climbed, through(first, ON_WALKWAY), through(first, 0), through(first, -0.5)];
+    return [{ at: on(foot.side, start, ON_WALKWAY), height: 0, name: `the foot of ${id}` }, ...climbed, through(first, ON_WALKWAY), through(first, 0), through(first, -0.3)];
   }
   const count = sides.length;
   const begin = sideOf(first);
-  const way = [through(first, -0.5), through(first, 0), through(first, ON_WALKWAY)];
+  const way = [through(first, -0.3), through(first, 0), through(first, ON_WALKWAY)];
   if (isRing) for (let k = 0; k <= count; k++) way.push(...alongSide((begin + k) % count, true, deck));
   else {
     for (let side = begin; side < count; side++) way.push(...alongSide(side, true, deck));
@@ -139,7 +139,7 @@ export function waypointsOnWalkway(walkway: Walkway): Waypoint[] {
   if (last === first) return way;
   if (!isRing) for (let side = 0; side < sideOf(last); side++) way.push(...alongSide(side, true, deck));
   else for (let side = (begin + 1) % count; side !== sideOf(last); side = (side + 1) % count) way.push(...alongSide(side, true, deck));
-  return [...way, through(last, ON_WALKWAY), through(last, 0), through(last, -0.5)];
+  return [...way, through(last, ON_WALKWAY), through(last, 0), through(last, -0.3)];
 }
 
 /** Walks all of a walkway from where it starts. */

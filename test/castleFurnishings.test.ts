@@ -6,6 +6,7 @@ import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
 import { AGAINST_WALLS as ON_WALLS, modelKey } from '../src/castle/furnish';
 import { createModelMaker } from '../src/castle/models';
+import { hasCandles, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { facesOf } from './helpers/castleChecks';
@@ -30,8 +31,8 @@ describe('the furnishings', () => {
       const kinds = new Set(pieces.map(({ model }) => models[model].kind));
       for (const kind of ['Large rug', 'Runner', 'Trestle table', 'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Banner'] as const) expect(kinds).toContain(kind);
       expect(pieces.length).toBeGreaterThan(200);
-      // Arms are of each castle's own few sorts, counted in castleArms.test.ts.
-      expect(models.filter(({ arms }) => !arms).length).toBeLessThan(60);
+      // Arms and the chambers' furniture have limits of their own, in castleArms.test.ts and castleFurniture.test.ts.
+      expect(models.filter(({ arms, furniture }) => !arms && !furniture).length).toBeLessThan(60);
       expect(new Set(models.map(modelKey)).size).toBe(models.length);
     });
   });
@@ -68,8 +69,9 @@ describe('the furnishings', () => {
       const { plan, storeys, furnishings: { models, pieces } } = castle;
       const level = createMeshLevel([...[...castle.rooms.values()].flat().map(({ positions, index }) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1)))]);
       for (const { model, at: [x, y, z], facing, room } of pieces) {
-        const { kind, width, length: fitted } = models[model];
-        if (ON_WALLS.has(kind)) continue;
+        const { kind, width, length: fitted, furniture } = models[model];
+        // Furniture is looked at in castleFurniture.test.ts.
+        if (ON_WALLS.has(kind) || furniture) continue;
         // With a carpet's fringe, 0.04 at each end. Square ones have none.
         const length = fitted + ((kind === 'Large rug' || kind === 'Runner') && fitted > width + 0.01 ? 0.08 : 0);
         const own = plan.rooms.find(({ id }) => id === room)!;
@@ -116,7 +118,7 @@ describe('the models of the furnishings', () => {
       const box = new THREE.Box3();
       for (const { geometry } of pieces) box.union(new THREE.Box3().setFromArray(geometry.attributes.find(({ name }) => name === 'position')!.numbers));
       const size = box.getSize(new THREE.Vector3());
-      const isUpright = ON_WALLS.has(kind);
+      const isUpright = ON_WALLS.has(kind) || some[i].furniture !== undefined;
       // A table's benches stand outside its own width, and a chair's and a desk's sizes are those of their feet.
       if (kind !== 'Trestle table' && kind !== 'Lectern' && kind !== 'High-backed chair') expect(size.x, kind).toBeCloseTo(width, 2);
       if (kind !== 'Lectern' && kind !== 'High-backed chair') {
@@ -126,7 +128,7 @@ describe('the models of the furnishings', () => {
         expect(isUpright ? size.y : size.z, kind).toBeCloseTo(length + (isFringed ? 0.08 : 0), isCarpet ? 2 : 1);
       }
       if (isUpright) expect(box.min.z, kind).toBeGreaterThan(-0.001);
-      expect(flames.length > 0, kind).toBe(kind === 'Trestle table');
+      expect(flames.length > 0, kind).toBe(kind === 'Trestle table' || (some[i].furniture !== undefined && hasCandles(kind as FurnitureKind, some[i].furniture!.design)));
       for (const { material } of pieces) if (material !== null && !['Rough timber', 'Carved stone', 'Tapestry'].includes(material)) expect(pictures.has(material)).toBe(true);
     });
   });

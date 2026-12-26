@@ -21,6 +21,8 @@ import { glassSheetTexture, tileTexture } from './glassSheet';
 import { SHEET } from './glassTiles';
 import { createBladeMaterial, createTuftsView, GRASS, GRASS_ON_PHONE, layTurf, type TuftsView } from './grassView';
 import { holeLine } from './halfWall';
+import { entrancesOf, inFrame } from './entrances';
+import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
 import { createLampShapes, createLampsView, type LampsView } from './lampsView';
 import type { MaterialName } from '../materials/library';
@@ -213,7 +215,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach }, painted, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach, grounds }, painted, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -264,8 +266,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       for (const [id, banners] of cloths.inRooms) rooms.get(id)!.add(banners);
       await pause();
 
+      const [front] = entrancesOf(plan);
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook);
+      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
       const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);
@@ -301,13 +304,14 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       dome.show(seen);
       light.show(seen);
       turf.setSeason(seen.season);
+      turf.setGrounds(grounds && { map: grounds.map, toMap: toGroundsMap(front, toPlan) });
       blades.setSeason(seen.season);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       grassWind.set(seen.wind, placed.windWay);
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
-      materials.light.setLamps(dressed.lamps, dressed.roomNumbers);
+      materials.light.setLamps([...dressed.lamps, ...dressed.candles], dressed.roomNumbers);
       scene.add(object);
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.

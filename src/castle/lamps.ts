@@ -47,6 +47,8 @@ const TORCH_HEIGHT = 0.9;
 const FROM_WALLS = 0.24;
 /** Candelabra on a stand are met as a post this thick. */
 export const CANDELABRUM_RADIUS = 0.09;
+/** A fireplace as the player meets it, with its hearth stone. */
+export const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 const lamp = (kind: LampKind, room: string | null, at: Place, facing: number, chain = 0): Lamp => {
   const { up, out, strength, reach } = LIGHT[kind];

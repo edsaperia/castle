@@ -6,12 +6,17 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Sky } from '../sky/sky';
 import type { Direction } from '../sky/sun';
+import { blur } from '../terrain/cover';
 import { heightAt, positionOf, slopes, valueAt } from '../terrain/heightfield';
 import { smoothstep } from '../terrain/noise';
 import { fromChannel } from '../terrain/site';
 import type { Terrain } from '../terrain/terrain';
-import { layApproach, onRoad, type Approach } from './approach';
-import { entrancesOf, groundFall, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, startOut } from './entrances';
+import { carryOn, layApproach, onRoad, type Approach, type Lie } from './approach';
+import { chanceOf } from './chance';
+import type { GardenPiece } from './garden';
+import { layPlotPieces } from './plotPieces';
+import { isKept, layGrounds, type Grounds } from './grounds';
+import { entrancesOf, groundFall, inFrame, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, outOfFrame, startOut } from './entrances';
 import type { Storeys } from './storeys';
 
 export interface CastleGround {
@@ -23,6 +28,10 @@ export interface CastleGround {
   toPlan: THREE.Matrix4;
   /** The road up to the front gate, where there is one. */
   approach: Approach | null;
+  /** The lawns and garden plots round the castle. None with a plain gate. */
+  grounds: Grounds | null;
+  /** What stands in those plots. */
+  plotPieces: GardenPiece[];
 }
 
 /** A moat looks so many times deeper than it is, for still water full of weed. */
@@ -94,9 +103,15 @@ const CELL_REACH = 1.1;
 const BED = { flat: 2.4, out: 5.5, sunk: 0.06, over: 5 };
 /** The grass beside a road is worn away, from here to here. */
 const WORN = [1.3, 2.5] as const;
-/** No tree stands nearer than this to the road, the castle's stone or its moat. */
+/** No tree stands nearer than this to the castle's stone or its moat, nor than the second to the road. */
 const CLEAR_OF_TREES = 3;
-/** Nor this near to the line from the road's foot to the gate. */
+const BESIDE_ROAD = 2.1;
+/** The road past its first bend keeps this far from the castle, or from its moat, and the lawns this far. */
+const ROAD_OFF = 2.5;
+const LAWN_OFF = 1.6;
+/** The land is eased over so many of its points to each side, from this near to the castle or its moat to this far off. */
+const EASED = { over: 5, from: 0.5, whole: 3, last: 12, to: 18 };
+/** Nor this near to the line from the end of the road's first bend to the gate. */
 const IN_VIEW = 5;
 
 /** `alsoLevel` is more cells, on the land, to be level like those of the castle. */
@@ -113,6 +128,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   middles.push(...levelPlaces(plan));
   const moat = moatOf(plan);
   const outer = outerStone(plan);
+  const hasGrounds = entrancesOf(plan)[0].kind !== 'plain';
   const further = moat?.isRound ? MOAT_REACHES + PAST_MOAT - (LEVEL_WITHIN - CELL_REACH) : 0;
 
   const heights = field.heights.slice();
@@ -120,6 +136,8 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const [bare, murk] = [new Float32Array(heights.length), new Float32Array(heights.length)];
   /** How far each place is from the castle's stone, where that matters. */
   const awayFrom = new Map<number, number>();
+  /** And from the land that is kept quite level for it. */
+  const apart = new Map<number, number>();
   const reach = plan.footprint.radius + OWN_BEYOND + further + 4 + (outer.length > 0 ? 8 : 0);
   const level = site.height;
   const inPlan = (i: number): Point => {
@@ -145,9 +163,10 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     for (const [mx, my] of stone) toStone = Math.min(toStone, (px - mx) ** 2 + (py - my) ** 2);
     let nearest = toStone;
     for (const [mx, my] of middles) nearest = Math.min(nearest, (px - mx) ** 2 + (py - my) ** 2);
+    apart.set(i, Math.sqrt(nearest) - LEVEL_WITHIN - further);
     const own = smoothstep(LEVEL_WITHIN + further, OWN_BEYOND + further, Math.sqrt(nearest));
     heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
-    if (!moat) return;
+    if (outer.length === 0 && !hasGrounds) return;
     let away = Math.sqrt(toStone) - CELL_REACH;
     for (const [[mx, my], radius] of outer) away = Math.min(away, Math.hypot(px - mx, py - my) - radius);
     awayFrom.set(i, away);
@@ -155,11 +174,27 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     if (depth <= 0) return;
     // Off the edge of a rock there is nothing to cut.
     heights[i] = Math.min(heights[i], level - depth);
-    if (!moat.isWet) return;
+    if (!moat?.isWet) return;
     const water = level + MOAT_WATER - heights[i];
     if (terrain.lakeOf[i] < 0 && riverDepth[i] === 0 && water > 0) [riverDepth[i], murk[i]] = [water, water * STILL_WATER];
     moisture[i] = Math.max(moisture[i], 0.6);
   });
+
+  // The land of the grounds is eased: its hollows filled and its humps taken off, but for what is steep or by the water.
+  if (hasGrounds) {
+    const isInChannel = (i: number) => {
+      if (!site.channel) return false;
+      const column = i % field.size;
+      return fromChannel(site, positionOf(field, column), positionOf(field, (i - column) / field.size)) < site.channel.halfWidth;
+    };
+    const smooth = blur(heights, field.size, EASED.over);
+    const wet = blur(Float32Array.from(heights, (_, i) => (terrain.lakeOf[i] >= 0 || terrain.riverDepth[i] > 0 || isInChannel(i) ? 1 : 0)), field.size, 2);
+    for (const [i, away] of awayFrom) {
+      const past = away - (moat ? MOAT_REACHES : 0);
+      const share = smoothstep(EASED.from, EASED.whole, past) * (1 - smoothstep(EASED.last, EASED.to, past)) * (1 - smoothstep(reach - 8, reach - 1, Math.hypot(...inPlan(i)))) * (1 - smoothstep(0.5, 0.9, terrain.slope[i])) * smoothstep(0, 3, apart.get(i)!) * (wet[i] > 0 ? 0 : 1);
+      heights[i] += (smooth[i] - heights[i]) * share;
+    }
+  }
 
   const levelled = { ...field, heights };
   const toField = ([x, y]: Point): Point => { const [mx, my] = turned([x, y], turn); return [mx + site.x, my + site.y]; };
@@ -167,9 +202,33 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const [column, row] = [x, y].map((v) => Math.min(field.size - 1, Math.max(0, Math.round(v / field.spacing + (field.size - 1) / 2))));
     return row * field.size + column;
   };
-  const approach = layApproach(plan, {
+  const lie: Lie = {
     heightAt: (x, y) => heightAt(levelled, ...(toField([x, y]) as [number, number])) - level,
     isWet: (x, y) => { const i = nearestTo(...(toField([x, y]) as [number, number])); return terrain.lakeOf[i] >= 0 || riverDepth[i] > 0; },
+  };
+  const bend = layApproach(plan, lie);
+  const inMap = (field.size / 2) * field.spacing - 8;
+  const awayAt = (x: number, y: number) => awayFrom.get(nearestTo(...(toField([x, y]) as [number, number]))) ?? Infinity;
+  const pastMoat = moat ? MOAT_REACHES : 0;
+  /** Whether a place is over a river or a gorge, or this near to its bank. */
+  const isOver = (x: number, y: number, margin: number) => {
+    if (!site.channel) return false;
+    const [mx, my] = toField([x, y]);
+    return fromChannel(site, mx, my) < site.channel.halfWidth + margin;
+  };
+  /** From the end of the first bend one sees the gate's towers. */
+  const [foot, gate] = [bend?.path.at(-1)!.at, entrancesOf(plan)[0].at];
+  const isInView = (x: number, y: number) => {
+    const [ex, ey] = [gate[0] - foot![0], gate[1] - foot![1]];
+    const share = Math.min(1, Math.max(-0.2, ((x - foot![0]) * ex + (y - foot![1]) * ey) / (ex * ex + ey * ey)));
+    return Math.hypot(x - foot![0] - ex * share, y - foot![1] - ey * share) < IN_VIEW;
+  };
+  /** Whether a tree at a place in the plan is cut down, for the castle and the view of it. */
+  const isFelled = (x: number, y: number) => isInView(x, y) || awayAt(x, y) < (moat ? MOAT_REACHES + CLEAR_OF_TREES : 0) || isUnderEntrance(plan, x, y, CLEAR_OF_TREES);
+  const approach = bend && carryOn(bend, {
+    ...lie,
+    isOpen: (x, y) => awayAt(x, y) > pastMoat + ROAD_OFF && toField([x, y]).every((v) => Math.abs(v) < inMap) && !isUnderEntrance(plan, x, y, ROAD_OFF) && !isOver(x, y, ROAD_OFF),
+    trees: terrain.trees.map((tree) => turned([tree.x - site.x, tree.y - site.y], -turn)).filter(([x, y]) => !isFelled(x, y)),
   });
   if (approach) {
     const places = approach.path.map(({ at }) => toField(at as Point));
@@ -187,23 +246,43 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     });
   }
   const isPlain = !approach;
-  /** From the foot of the road one sees the gate's towers. */
-  const [foot, gate] = [approach?.path.at(-1)!.at, entrancesOf(plan)[0].at];
-  const isInView = (x: number, y: number) => {
-    const [ex, ey] = [gate[0] - foot![0], gate[1] - foot![1]];
-    const share = Math.min(1, Math.max(-0.2, ((x - foot![0]) * ex + (y - foot![1]) * ey) / (ex * ex + ey * ey)));
-    return Math.hypot(x - foot![0] - ex * share, y - foot![1] - ey * share) < IN_VIEW;
-  };
-  const trees = terrain.trees.flatMap((tree) => {
-    if (Math.hypot(tree.x - site.x, tree.y - site.y) >= reach * 1.5) return [tree];
+  const furthest = Math.max(reach * 1.5, ...(approach?.path.map(({ at: [x, y] }) => Math.hypot(x, y) + BED.out + 1) ?? []));
+  let trees = terrain.trees.flatMap((tree) => {
+    if (Math.hypot(tree.x - site.x, tree.y - site.y) >= furthest) return [tree];
     const [x, y] = turned([tree.x - site.x, tree.y - site.y], -turn);
-    if (!isPlain && (isInView(x, y) || onRoad(approach, x, y).away < CLEAR_OF_TREES || (awayFrom.get(nearestTo(tree.x, tree.y)) ?? Infinity) < MOAT_REACHES + CLEAR_OF_TREES || isUnderEntrance(plan, x, y, CLEAR_OF_TREES))) return [];
+    if (!isPlain && (onRoad(approach, x, y).away < BESIDE_ROAD || isFelled(x, y))) return [];
     return [{ ...tree, ground: heightAt(levelled, tree.x, tree.y) }];
   });
+  let grounds: Grounds | null = null;
+  let plotPieces: GardenPiece[] = [];
+  if (approach) {
+    const [front] = entrancesOf(plan);
+    const placed = trees.map((tree) => inFrame(front, ...(turned([tree.x - site.x, tree.y - site.y], -turn) as [number, number])));
+    const railed = [...storeys.cells.values()].filter(({ id }) => isLevel.has(id)).map(({ centre }) => centre);
+    const groundAt = (u: number, v: number) => lie.heightAt(...(outOfFrame(front, u, v) as [number, number]));
+    const chance = chanceOf(plan.seed);
+    grounds = layGrounds({
+      heightAt: groundAt,
+      isClear(u, v) {
+        const [x, y] = outOfFrame(front, u, v);
+        // The castle's nearest stone is known only to within a square of the land.
+        if (awayAt(x, y) < pastMoat + (moat ? 0.8 : LAWN_OFF) || isUnderEntrance(plan, x, y, 0.4) || lie.isWet(x, y) || isOver(x, y, LAWN_OFF)) return false;
+        const i = nearestTo(...(toField([x, y]) as [number, number]));
+        // Nor on a beach.
+        const beside = [2, -2, 2 * field.size, -2 * field.size].map((step) => terrain.lakes[terrain.lakeOf[i + step]]).find((lake) => lake);
+        if (beside && heights[i] - beside.level < 0.8) return false;
+        return terrain.snow[i] < 0.1 && !railed.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < LAWN_OFF);
+      },
+      fromRoad: (u, v) => onRoad(approach, ...(outOfFrame(front, u, v) as [number, number])).away,
+      trees: placed,
+    }, inFrame(front, 0, 0), chance);
+    plotPieces = layPlotPieces(front, grounds, groundAt, chance);
+    trees = trees.filter((_, i) => !isKept(grounds!, ...(placed[i] as [number, number])));
+  }
   // The map's drawing has z = -y, so a turn by `turn` in plan is the same turn about the drawing's upright.
   const toMap = new THREE.Matrix4().makeRotationY(turn).setPosition(site.x, level + SUNK, -site.y);
   const shaped = isPlain ? {} : { slope: slopes(levelled), riverDepth, moisture, bare, murk };
-  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach };
+  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach, grounds, plotPieces };
 }
 
 /** Beside a gorge, squares of ground steeper than this are out of bounds: whoever fell in could never climb out. */

@@ -8,7 +8,7 @@ import type { Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
-import { fillIn } from './fillIn';
+import { CLOSET, fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
 import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
@@ -142,7 +142,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     }
     fillWhole();
     const isSymmetric = symmetry !== 'none' && degree !== 'outline';
-    if (isSymmetric && degree === 'nearly') vary(building, motions, rng);
+    if (isSymmetric && degree === 'nearly') vary(building, motions, rng, recipe.roomSizes === 'usual' ? 0 : CLOSET);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
     checkGrand(building);
     return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write());

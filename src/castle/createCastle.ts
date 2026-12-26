@@ -16,10 +16,12 @@ import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
 import { groundOf, type GardenPiece } from './garden';
-import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
+import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, type Lamp } from './lamps';
 import type { Approach } from './approach';
-import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
+import { groundFall, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
+import { buildGarden } from './gardenStone';
+import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
@@ -43,8 +45,6 @@ export interface Castle {
   start: Player;
 }
 
-/** A fireplace as the player meets it, with its hearth stone. */
-const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 /** Beside a river or a gorge, what keeps the player out of it ends under the castle's upper floors: 3 m. */
 const LOW_BARRIER = 1.5;
@@ -102,22 +102,27 @@ export function startBefore(plan: FloorPlan): Player {
   return placePlayer(x, 0.05 - groundFall(plan, x, y), -y, Math.atan2(-inward[0], inward[1]));
 }
 
-/** At the foot of the road up to the gate, facing the gate's towers; or in front of a gate that has no road. */
+/** The player looks this many places ahead at the start: 5 m. */
+const AHEAD = 6;
+
+/** On the road where it comes out of the wood, facing along it; or in front of a gate that has no road. */
 function startOn(plan: FloorPlan, approach: Approach | null): Player {
   if (!approach) return startBefore(plan);
-  const { at: [x, y], height } = approach.path.at(-1)!;
-  const [gx, gy] = outOfFrame(entrancesOf(plan)[0], 0, 3);
+  const { at: [x, y], height } = approach.path[approach.start];
+  // As far on as one looks at the road when walking.
+  const { at: [gx, gy] } = approach.path[Math.max(0, approach.start - AHEAD)];
   return placePlayer(x, height + ROAD + 0.05, -y, Math.atan2(x - gx, gy - y));
 }
 
 /** So low down, the open sky counts for this much on level paving (`skyShade.ts`). */
 const OPEN_SKY = 0.87;
 
-/** The road's stone, as plain data. */
-function approachStone(approach: Approach | null): MeshData[] {
+/** The stone of the road, and of what stands in the plots beside it, as plain data. */
+function approachStone(approach: Approach | null, pieces: readonly GardenPiece[] = []): MeshData[] {
   if (!approach) return [];
   const maker = new MeshMaker();
   buildApproach(maker, approach);
+  buildGarden(pieces, () => maker, maker);
   const made = maker.finish();
   for (const { light } of made) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return made;
@@ -153,8 +158,9 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
   const storeys = new Storeys(plan);
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, forecourtCells(storeys, chanceOf(plan.seed)));
   const outdoors = [groundGeometry(ground.terrain), barriers(boundsOf(ground, storeys), ground.terrain.site.channel && LOW_BARRIER), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  const approach = approachStone(ground.approach);
-  return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...approach.map(geometryOf)]) };
+  // The player meets the pieces as plain blocks.
+  const [approach, road] = [approachStone(ground.approach, ground.plotPieces), approachStone(ground.approach)];
+  return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...road.map(geometryOf), ...ground.plotPieces.flatMap(gardenSolid)]) };
 }
 
 /** What is met in either of two levels. */
@@ -188,13 +194,18 @@ export interface PackedStone {
 }
 /** The same before its level is worked out, which another thread can do. */
 export type PackedShape = Omit<PackedStone, 'level'>;
-export interface PackedLand { land: Land; turn: number; toPlan: number[]; approach: MeshData[]; start: Player; level: PackedLevel }
+export interface PackedLand { land: Land; turn: number; toPlan: number[]; approach: MeshData[]; start: Player; grounds: PackedGrounds | null; level: PackedLevel }
+
+/** The grounds, and the map of them that the ground is drawn with. */
+export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 
 export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
   ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
-export const packLand = ({ ground: { terrain, turn, toPlan }, approach, start, level }: Outdoors): PackedLand =>
-  ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, start, level });
+export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, approach, start, level }: Outdoors): PackedLand => ({
+  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), approach, start, level,
+  grounds: grounds && { ...grounds, map: groundsMap(grounds) },
+});
 
 /** What the page needs of a castle to draw it. */
 export interface CastleShape {
@@ -207,12 +218,13 @@ export interface CastleShape {
   /** The stone of the road up to the front gate, and where the player starts. */
   approach: MeshData[];
   start: Player;
+  grounds: PackedGrounds | null;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape { level: Level }
 
-export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, approach, start }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, start };
+export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, approach, start, grounds }: PackedLand): CastleShape {
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), approach, start, grounds };
 }
 export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
   ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)) });

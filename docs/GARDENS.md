@@ -9,6 +9,7 @@ What stands in the castle's courts and before its gates (Ed, 2026-12-26: "Make a
 | `src/props/water.ts` | Pools and falls, and the shader that moves them |
 | `src/materials/garden.ts` | *Gravel* and *Box hedge* |
 | `src/castle/garden.ts` | Which go where in a castle, as plain data |
+| `src/castle/gardenStone.ts` | Puts their shapes in their places among the castle's stone |
 
 ## Sizes
 
@@ -60,6 +61,8 @@ What they keep clear of:
 After each piece, the court is checked on a grid of 0.15: **every door must still lead to every other** for a body as wide as the player's. If not, the piece is left out.
 
 Grass grows up to the foot of a piece and no nearer (`covered`), and none on a path.
+
+The plots of the castle's grounds have pieces of their own ([GROUNDS.md](GROUNDS.md)).
 
 ## Drawing
 

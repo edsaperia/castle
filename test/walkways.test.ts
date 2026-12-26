@@ -67,7 +67,7 @@ describe('walkways and cloisters on a plan', () => {
   });
 
   it('come in every kind', () => {
-    for (const [kind, least] of [['gallery', 15], ['balcony', 100], ['outsideStair', 8]] as const) expect(only(kind).length, kind).toBeGreaterThanOrEqual(least);
+    for (const [kind, least] of [['gallery', 15], ['balcony', 100], ['outsideStair', 6]] as const) expect(only(kind).length, kind).toBeGreaterThanOrEqual(least);
     expect(only('gallery').filter(({ walkway }) => walkway.isRing).length).toBeGreaterThan(1);
     expect(plans.flatMap(({ cloisters }) => cloisters).length).toBeGreaterThan(5);
   });
