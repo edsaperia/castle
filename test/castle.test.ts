@@ -153,10 +153,12 @@ describe('windows', () => {
 });
 
 describe('what is seen', () => {
-  const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]];
+  // One test for each castle here too: a castle's 40,000 rays and more take a second or two, and all three together went over 5 s on CI.
+  const SOME = [ON_LAND[0], ON_LAND[1], ON_THE_FLAT[3]].map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const);
 
-  it('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind', () => {
-    each(SOME, (castle) => {
+  it.each(SOME)('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind: %s', (_, only) => {
+    expect(SOME).toHaveLength(3);
+    each([only], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let [rays, backs] = [0, 0];
       const holes: string[] = [];
@@ -173,8 +175,8 @@ describe('what is seen', () => {
     });
   });
 
-  it('is always among the rooms that are drawn', () => {
-    each(SOME, (castle) => {
+  it.each(SOME)('is always among the rooms that are drawn: %s', (_, only) => {
+    each([only], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       let drawn = 0;
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
