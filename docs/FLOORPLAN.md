@@ -29,6 +29,8 @@ Main and gap cells together are a plain square lattice turned by 45°, and two c
 4. **Junctions, links and side rooms** then hang on those corridors. A junction takes its place on its path's corridor when something needs it, in the topology's order.
 5. **The castle's own rooms** (`fillIn.ts`) fill whatever is built and still empty: a great hall, chambers, tower rooms and the wall-walk. Ground that is not built on becomes courts. Each is given one way in, never through the top room, so these rooms add places to explore and no new way round. A part of a floor that nothing reaches gets a stair of its own.
 
+   With `large` or `grand` rooms there are **no closets** (Ed, 2026-12-26: "One cell is fine for corridors but rooms can feel like closets"). Before the ways in are chosen, a room of one or two cells joins the smallest room of the castle's own beside it, or a great room only if there is no other. With none beside it, it becomes a **bay** of the corridor or room there: part of it, with no wall between and no way through. A destination room so small takes in a chamber instead. What stays small is a tower room with only a corridor beside it (an octagon, 19 m²), and a chamber or two shut in between tall halls, stairs and courts. With `usual` rooms nothing changes, so old recipes keep their castles, closets and all.
+
 A corridor over open air is a **bridge**; one on top of the curtain wall is part of the **wall-walk**.
 
 ## Grand architecture (`grand.ts`)
@@ -144,7 +146,7 @@ Each goes with every kind and degree of symmetry, except that `eightfold` needs 
 
 ## Known limits
 
-- Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
+- Most cells are chambers, and with `usual` room sizes many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs. Only great towers rise over the castle.
 - A route sometimes crosses a river or a gorge by a narrow bridge of its own, which has no piers, as no narrow bridge has.
 - `index.html` does not know channels yet. Its form does not offer them, but `?site=river` or `?site=gorge` in the address gives a castle with the ground under it filled in level. For that it needs to turn the castle so that `plan.channel` lies along `terrain.site.channel`, leave the channel unlevelled, and draw the piers and the arches.
