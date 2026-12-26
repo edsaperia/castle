@@ -26,7 +26,7 @@ const CASTLES = ([['valley', 1], ['coast', 3]] as const).map(([siteKind, seed]) 
     const { x: mx, z: mz } = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
     return [mx, -mz] as const;
   };
-  const meadow = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'));
+  const meadow = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'), dressed.standing);
   return { plan, dressed, ground, land, toMap, meadow, onMap };
 });
 /** Every tuft within 40 of a castle's middle. */
@@ -61,7 +61,7 @@ describe('blades of grass', () => {
 
   it('grow nowhere on ground that is kept, and just as before beyond it', () => {
     const [{ land, dressed, toMap, meadow, onMap }] = CASTLES;
-    const kept = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'), (x) => x < 0);
+    const kept = createMeadow(land, dressed.storeys, onMap, toMap.elements[13], seasonChange('summer'), dressed.standing, (x) => x < 0);
     let grown = 0;
     for (const { x, y } of TUFTS[0]) {
       if (Math.abs(x) < 0.3) continue;
@@ -117,7 +117,7 @@ describe('blades of grass', () => {
   it('are the same whenever the player comes back, and different from square to square', () => {
     const [{ dressed, ground, land, meadow }] = CASTLES;
     const { material } = createBladeMaterial(createWind(), GRASS);
-    const view = createTuftsView(land, dressed.storeys, ground.toPlan, 'summer', material, GRASS);
+    const view = createTuftsView(land, dressed, ground.toPlan, 'summer', material, GRASS);
     const seen = () => {
       const { geometry } = view.object;
       return Array.from((geometry.getAttribute('tuft') as THREE.InterleavedBufferAttribute).data.array.slice(0, (geometry as THREE.InstancedBufferGeometry).instanceCount * TUFT_NUMBERS));
@@ -138,7 +138,7 @@ describe('blades of grass', () => {
   it('are drawn only close to the ground, and in few triangles: 12 for each tuft, so 36,000 at most on a phone', () => {
     const [{ dressed, ground, land }] = CASTLES;
     for (const [look, most] of [[GRASS, 5600], [GRASS_ON_PHONE, 3000]] as const) {
-      const view = createTuftsView(land, dressed.storeys, ground.toPlan, 'summer', createBladeMaterial(createWind(), look).material, look);
+      const view = createTuftsView(land, dressed, ground.toPlan, 'summer', createBladeMaterial(createWind(), look).material, look);
       const geometry = view.object.geometry as THREE.InstancedBufferGeometry;
       expect(geometry.index!.count / 3).toBe(12);
       for (let step = 0; step < 40; step++) {

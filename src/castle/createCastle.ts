@@ -26,8 +26,14 @@ import { MeshMaker, type MeshData } from './meshData';
 import { forecourtCells } from './railings';
 import { Storeys, type Grille } from './storeys';
 
-/** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
-export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any' };
+/**
+ * What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12), with the grand architecture on by
+ * default (Ed, 2026-12-26), without magic.
+ */
+export const DEMO_RECIPE: RecipeRequest = {
+  floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+};
 
 export interface Castle {
   plan: FloorPlan;

@@ -13,7 +13,7 @@ const heightOf = (floor: number) => (floor - 1) * 2;
 
 /**
  * The places a route goes through, worked out from the plan alone: the middle of each way through, the middle of each
- * cell, and round each spiral stair.
+ * cell, round each spiral stair, up or down, and up the middle of each flight of an open stairwell.
  */
 export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
   const cells = new Map(completeCells(plan.floors[0].cuts).map((cell) => [cell.id, cell]));
@@ -33,6 +33,12 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
     if (next && next.floor > spot.floor) {
       const stair = plan.stairs.find(({ bottom }) => bottom.floor === spot.floor && bottom.cell === spot.cell)!;
       if (stair.kind === 'straight') return;
+      if (stair.kind === 'flight') {
+        places.push({ at: centre(spot.cell), height: heightOf(spot.floor), name });
+        // A flight's middle cell is level, half way up.
+        stair.over!.forEach((cell, k) => places.push({ at: centre(cell), height: k === 1 ? heightOf(spot.floor) + 1 : NaN, name: `the flight over ${cell} from ${name}` }));
+        return;
+      }
       const [x, y] = centre(spot.cell);
       const [dx, dy] = between(spot.floor, route[i - 1].cell, spot.cell);
       const start = Math.atan2(dy - y, dx - x);
@@ -43,7 +49,20 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
       places.push({ at: between(next.floor, spot.cell, route[i + 2].cell), height: heightOf(next.floor), name: `the head of the stair at ${name}` });
       return;
     }
-    const arrivedByStair = i > 0 && route[i - 1].floor < spot.floor;
+    if (next && next.floor < spot.floor) {
+      // Down a spiral stair: the same way round as up, but backwards.
+      const [x, y] = centre(spot.cell);
+      const [dx, dy] = between(next.floor, spot.cell, route[i + 2].cell);
+      const start = Math.atan2(dy - y, dx - x);
+      for (let k = 8; k >= 0; k--) {
+        const angle = start + (k * Math.PI) / 4;
+        places.push({ at: [x + 0.65 * Math.cos(angle), y + 0.65 * Math.sin(angle)], height: NaN, name: `the stair down at ${name}` });
+      }
+      places.push({ at: between(next.floor, spot.cell, route[i + 2].cell), height: heightOf(next.floor), name: `the foot of the stair down at ${name}` });
+      return;
+    }
+    const arrivedByStair = i > 0 && route[i - 1].floor !== spot.floor && plan.stairs.some(({ kind, bottom, top }) => kind !== 'flight'
+      && [bottom, top].some(({ floor, cell }) => floor === spot.floor && cell === spot.cell));
     if (!isStraight(spot) && !arrivedByStair && spot.cell !== plan.crown.cell) places.push({ at: centre(spot.cell), height: heightOf(spot.floor), name });
     if (next) places.push({ at: between(spot.floor, spot.cell, next.cell), height: isStraight(spot) && isStraight(next) ? NaN : heightOf(spot.floor), name: `the way on from ${name}` });
   });

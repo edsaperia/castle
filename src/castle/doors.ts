@@ -133,6 +133,8 @@ const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: middle
 
 /** Half the width kept clear for walking, from the middle of a cell to each of its ways: the player's side, and some to spare. */
 const WALK = 0.2;
+/** So far straight in from a way, a body's width is clear too. */
+const STRAIGHT_IN = 0.82;
 /** No part of a vault hangs lower than this. */
 const LOWEST_VAULT = 0.85;
 /** What a shaft or pier takes up, its base and capital with it. */
@@ -298,7 +300,12 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
         const isWalled = stands[i].kind === 'wall' || stands[(i + sides.length - 1) % sides.length].kind === 'wall';
         return outline.some((p) => distance(p, from) < 1e-6) ? [{ at: from, clear: isWalled ? SHAFT : SHAFT - 0.06 }] : [];
       }),
-      walks: (waysAt.get(key) ?? []).map((edge) => strip(centre, middleOf(edge), WALK)),
+      walks: (waysAt.get(key) ?? []).flatMap((edge) => {
+        const [middle, d] = [middleOf(edge), direction(...edge)];
+        // Straight in as well, where the cell's middle is not straight before the way.
+        const side = (centre[0] - middle[0]) * -d[1] + (centre[1] - middle[1]) * d[0] > 0 ? 1 : -1;
+        return [strip(centre, middle, WALK), strip([middle[0] - d[1] * side * STRAIGHT_IN, middle[1] + d[0] * side * STRAIGHT_IN], middle, 0.125)];
+      }),
       quiet: quietSides.get(key) ?? [],
     };
     known.set(key, found);

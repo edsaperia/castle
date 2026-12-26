@@ -63,7 +63,11 @@ export function blueprintOf(plan: FloorPlan): Blueprint {
     stairs: plan.stairs.map(({ kind, bottom, top }) => ({
       floor: bottom.floor, radius: kind === 'spiral' ? 0.8 : 0.5, at: upright(middle(centreOf(bottom.cell), centreOf(top.cell))),
     })),
-    paths: plan.routes.map((route) => [gate, ...route.map(({ cell }) => upright(centreOf(cell))), upright(plan.crown.at)]),
+    paths: plan.routes.map((route) => [gate, ...route.flatMap(({ floor, cell }, i) => {
+      // Up the flight of an open stairwell it goes round the corner, not across.
+      const flight = route[i + 1]?.floor > floor && plan.stairs.find((stair) => stair.kind === 'flight' && stair.bottom.floor === floor && stair.bottom.cell === cell);
+      return [cell, ...(flight ? flight.over! : [])].map((id) => upright(centreOf(id)));
+    }), upright(plan.crown.at)]),
   };
 }
 

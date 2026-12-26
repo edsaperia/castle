@@ -8,7 +8,7 @@ import { GRASSES, GRASS_HEIGHTS } from '../render/grassColours';
 import type { Season } from '../sky/settings';
 import { GROUNDS_MAP } from './grounds';
 import { createMeadow, tuftsOf, TUFT_NUMBERS, type Ground, type SeasonChange } from './grass';
-import type { Storeys } from './storeys';
+import type { DressedCastle } from './dressCastle';
 
 /** What a season adds to the land's own colours, for each kind of grass. */
 export function seasonChange(season: Season): SeasonChange {
@@ -210,13 +210,13 @@ export interface TuftsView {
   dispose(): void;
 }
 
-export function createTuftsView(land: Ground, storeys: Storeys, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook, isKept?: (x: number, y: number) => boolean): TuftsView {
+export function createTuftsView(land: Ground, { storeys, standing }: Pick<DressedCastle, 'storeys' | 'standing'>, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook, isKept?: (x: number, y: number) => boolean): TuftsView {
   const map = toPlan.clone().invert();
   const place = new THREE.Vector3();
   const meadow = createMeadow(land, storeys, (x, y) => {
     place.set(x, 0, -y).applyMatrix4(map);
     return [place.x, -place.z];
-  }, map.elements[13], seasonChange(season), isKept);
+  }, map.elements[13], seasonChange(season), standing, isKept);
   const geometry = tuftShape();
   // Squares that any place in the player's own can see to.
   const squares: [column: number, row: number, highest: number][] = [];
