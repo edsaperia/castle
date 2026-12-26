@@ -10,6 +10,8 @@ import type { MeshMaker, Place } from './meshData';
 const RIB = { half: 0.045, deep: 0.075 };
 /** A rib along an open edge: how far into each cell it goes, and how deep it is. */
 const ALONG = { into: 0.072, deep: 0.12 };
+/** The block under the foot of a rib beside an octagon: half as wide as this, and out to here, as `besideOctagon` has places. */
+const FOOT = { half: 0.06, to: 0.4 };
 /** What is there to be seen from behind lies this far over the web itself. */
 const BACK = 0.004;
 
@@ -187,6 +189,19 @@ function fillBesideOctagon(maker: MeshMaker, a: VaultCorner, b: VaultCorner, cen
     const back = [at(p, rib(p)), at(q, rib(q)), at(q, rib(q), -RIB.half), at(p, rib(p), -RIB.half)];
     maker.face('Carved stone', inner === a ? back.reverse() : back);
   });
+  // A solid block under the foot of the rib, or its first bit and the web's would come out of the wall beside it like splinters.
+  const { springing } = vaultHeights(floorsHigh);
+  const under = (k: number) => springing + ((rib(FOOT.to) - RIB.deep - springing) * (1 - k)) / (1 - FOOT.to);
+  const foot = [FOOT.to, ...bends.filter((k) => k > FOOT.to + 1e-6)];
+  foot.slice(1).forEach((q, i) => {
+    const p = foot[i];
+    for (const side of [1, -1]) {
+      const cheek = [at(p, under(p), side * FOOT.half), at(q, under(q), side * FOOT.half), at(q, rib(q), side * FOOT.half), at(p, rib(p), side * FOOT.half)];
+      maker.face('Carved stone', (inner === a) === (side > 0) ? cheek.reverse() : cheek);
+    }
+  });
+  const sole = [at(FOOT.to, under(FOOT.to), -FOOT.half), at(1, under(1), -FOOT.half), at(1, under(1), FOOT.half), at(FOOT.to, under(FOOT.to), FOOT.half)];
+  maker.face('Carved stone', inner === a ? sole.reverse() : sole);
   const line = half.map(({ k, z }) => ({ at: along(inner.at, outer.at, k), z: base + z }));
   ribAlong(maker, inner === a ? line : line.reverse(), n, { freeEnd: inner === a ? 'end' : 'start', isSeenOver: true });
 }

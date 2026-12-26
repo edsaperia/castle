@@ -34,6 +34,6 @@ export const planting = feature({
   view: ({ materials, camera }) => ({ castle: { onLand: { planting: planted } } }) => {
     if (!planted) return {};
     const view = createPlantingView(planted, materials);
-    return { outside: view.object, move: () => view.showFor(camera), dispose: view.dispose };
+    return { outside: view.object, showFor: ({ sees }) => view.hide((ball) => sees(null, ball)), move: () => view.showFor(camera), dispose: view.dispose };
   },
 });
