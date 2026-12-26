@@ -11,7 +11,8 @@ import { eyesUsedTo } from '../lighting/shaft';
 import type { View } from '../player/walk';
 import type { Sky } from '../sky/sky';
 import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
-import { MOST_LAMPS, MOST_LAMPS_OUTSIDE, type Lamp } from './lamps';
+import type { RoomLamp } from './daylight';
+import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
 const FLAME_LIGHT = new THREE.Color(0xffae6a);
@@ -46,7 +47,7 @@ export const CARVED_STONE_RELIEF = 0.25;
 export interface CastleLight {
   readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
   setSky(sky: Sky): void;
-  setLamps(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): void;
+  setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
@@ -55,7 +56,7 @@ export interface CastleLight {
 }
 
 /** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
-export function lampPixels(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer> } {
+export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer> } {
   const [width, height] = [MOST_LAMPS_OUTSIDE * 2, roomNumbers.size + 1];
   const data = new Float32Array(width * height * 4);
   const counts = new Uint8Array(height);
