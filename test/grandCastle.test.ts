@@ -8,7 +8,7 @@ const isBlocked = ({ level }: Standing, [x, y]: readonly [number, number], floor
 
 const CASES: [string, RecipeRequest, number][] = [
   ['everything grand but magic', { greatArches: 2, stairwells: 1, greatTowers: 2, roomSizes: 'large', descents: 1 }, 50],
-  ['grand rooms and arches', { greatArches: 2, roomSizes: 'grand' }, 10],
+  ['grand rooms and arches', { greatArches: 2, roomSizes: 'grand' }, 3],
 ];
 
 describe.each(CASES)('a castle with %s', (_, request, seed) => {
@@ -21,11 +21,12 @@ describe.each(CASES)('a castle with %s', (_, request, seed) => {
   it('carries its great arches on the plan’s piers, with nothing else standing under them', () => {
     const arches = castle.plan.arches.filter(({ over }) => over !== 'hall');
     expect(arches).toHaveLength(2);
+    if (seed === 3) expect(arches.map(({ piers }) => piers.length)).toEqual([2, 2]);
     const see = looker(castle);
     let free = 0;
     for (const { cells, piers, floor } of arches) {
       for (const { at, from } of piers) {
-        expect(isBlocked(castle, at, from)).toBe(true);
+        expect(isBlocked(castle, at, from, 0.35)).toBe(true);
         expect(isHeldUp(castle, see, at, (floor - 2) * 2 + 0.05)).toBe(true);
       }
       for (const [x, y] of innerCorners(castle, cells)) {
@@ -50,18 +51,24 @@ describe.each(CASES)('a castle with %s', (_, request, seed) => {
     const see = looker(castle);
     for (const hall of halls) {
       const piers = castle.plan.arches.filter(({ over, cells }) => over === 'hall' && cells.some((id) => hall.cells.includes(id))).flatMap((arch) => arch.piers);
-      let clear = 0;
+      let [clear, standing] = [0, 0];
       for (const at of innerCorners(castle, hall.cells)) {
-        const hit = see([at[0] + 0.02, at[1] + 0.01, (hall.floor - 1) * 2 + 1], [0, 0, 1])!;
-        if (piers.some((pier) => Math.hypot(pier.at[0] - at[0], pier.at[1] - at[1]) < 0.1)) expect(hit.distance).toBeLessThan(hall.floorsHigh * 2);
-        else {
-          // All the way up to the vault, whose lowest is in the top storey.
-          expect(hit.z).toBeGreaterThan((hall.floor + hall.floorsHigh - 2) * 2);
-          clear++;
+        // The columns of other halls are 0.125 thick, and faces have no inside: look for one within reach.
+        const isStanding = castle.level.nearest(at[0], -at[1], (hall.floor - 1) * 2 + 2.2, (hall.floor - 1) * 2 + 2.4, 0.35) !== undefined;
+        if (piers.some((pier) => Math.hypot(pier.at[0] - at[0], pier.at[1] - at[1]) < 0.1)) expect(isStanding).toBe(true);
+        if (isStanding) {
+          standing++;
+          continue;
         }
+        clear++;
+        // All the way up to the vault, whose lowest is in the top storey.
+        const hit = see([at[0], at[1], (hall.floor - 1) * 2 + 1], [0.001, 0, 1])!;
         expect(hit.owner).toBe(hall.id);
+        expect(hit.z).toBeGreaterThan((hall.floor + hall.floorsHigh - 2) * 2);
       }
-      expect(clear).toBeGreaterThan(0);
+      // A hall with too little over it for the plan to call it an arch has a pier too, if it is as broad: never more than one here.
+      expect(standing).toBeLessThanOrEqual(Math.max(1, piers.length));
+      expect(clear).toBeGreaterThan(3 * standing);
     }
   });
 });

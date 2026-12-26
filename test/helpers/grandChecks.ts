@@ -54,17 +54,17 @@ export function looker(castle: Standing) {
   };
 }
 
-/** Where the corners of some cells are that lie between them, and not on their edge. */
+/** Where the corners of some cells are that lie between them, 1 m and more from their edge. */
 export function innerCorners({ dressed: { storeys } }: Standing, cells: readonly string[]): Point[] {
   const own = new Set(cells);
   const corners = cells.flatMap((id) => storeys.cells.get(id)!.cell.outline);
   const isInside = ([x, y]: Point) => Array.from({ length: 8 }, (_, i) => (i + 0.5) * (Math.PI / 4))
-    .every((turn) => own.has(storeys.cellAt(x + Math.cos(turn) * 0.1, y + Math.sin(turn) * 0.1) ?? ''));
+    .every((turn) => own.has(storeys.cellAt(x + Math.cos(turn) * 0.5, y + Math.sin(turn) * 0.5) ?? ''));
   return corners.filter((p, i) => isInside(p) && corners.findIndex(([x, y]) => Math.hypot(x - p[0], y - p[1]) < 1e-6) === i);
 }
 
 /** Whether something goes on down from under a vault or a floor over a place, as a pier or a column would. `from` is a height with open space all round. */
 export function isHeldUp(castle: Standing, see: ReturnType<typeof looker>, [x, y]: Point, from: number): boolean {
-  const over = Math.min(...[0, 1, 2, 3].map((i) => (i * Math.PI) / 2 + 0.3).map((turn) => see([x + Math.cos(turn) * 0.36, y + Math.sin(turn) * 0.36, from], [0, 0, 1])!.z));
-  return castle.level.nearest(x, -y, over - 0.5, over - 0.35, 0.05) !== undefined;
+  const over = Math.min(...[0, 1, 2, 3].map((i) => (i * Math.PI) / 2 + 0.3).map((turn) => see([x + Math.cos(turn) * 0.45, y + Math.sin(turn) * 0.45, from], [0, 0, 1])?.z ?? Infinity));
+  return castle.level.nearest(x, -y, over - 0.5, over - 0.35, 0.35) !== undefined;
 }

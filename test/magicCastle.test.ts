@@ -32,6 +32,8 @@ describe('magic', () => {
   let castle: Standing;
   beforeAll(() => { castle = standCastle({ magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1 }, 1); });
 
+  it('can be walked, up the stairs in the open too', () => walkEveryRoute(castle));
+
   it('needs no piers under an arch, a tower on a tower, or stairs in the open', () => {
     const { plan, dressed: { storeys } } = castle;
     const see = looker(castle);
@@ -54,6 +56,12 @@ describe('magic', () => {
     }
     const [well] = plan.stairwells;
     expect(well.isMagic).toBe(true);
+    // No pier at the corner of a landing that is towards the middle.
+    well.landings.slice(1).forEach((id, i) => {
+      const [[lx, ly], [mx, my]] = [centre(id), centre(well.cells[4])];
+      const base = (well.from + i) * 2;
+      expect(castle.level.nearest((lx + mx) / 2, -(ly + my) / 2, base - 0.6, base - 0.3, 0.2)).toBeUndefined();
+    });
     // Stairs and landings with the sky over the last of them, and a way down past them all.
     const [x, y] = centre(well.cells[4]);
     expect(see([x + 0.02, y + 0.01, well.to * 2], [0, 0, 1])).toBeNull();
