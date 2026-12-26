@@ -32,7 +32,7 @@ const window = greatWindow(library, { width: 4.4, height: 6 }, { glazing: 'Grisa
 | Brazier | `brazier` | a bar about every 0.08 | 0.2 to 0.45 across; 0.4 clear all round |
 | Bookshelf | `bookshelf` | a bay of 0.6 and a shelf of 0.2 | none |
 
-Flags, pennants and banners for outside are on the same page, and in [FLAGS.md](FLAGS.md). So are doors, gates and portcullises, in [DOORS.md](DOORS.md).
+Flags, pennants and banners for outside are on the same page, and in [FLAGS.md](FLAGS.md). So are doors, gates and portcullises, in [DOORS.md](DOORS.md), and shields, weapons and armour, in [ARMS.md](ARMS.md).
 
 A great window's arch is always as tall as an equal-sided one, so a wide, low wall gets fewer lights. For such a wall, use a lancet row, or several great windows side by side: `fitRow(wall.width, { ends: 0, unit: window.width + gap })` says how many.
 

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  ARMOUR, AXE_HEAD, curvedEdge, displayBounds, fitDisplay, fitWeaponRack, GUARD, HALBERD_HEAD, MACE_HEAD, SHAFT, SHIELDS, shieldScale, SPEAR_HEAD, WEAPON_LENGTHS, WEAPON_RACK, weaponsOf,
+  ARMOUR, AXE_HEAD, curvedEdge, displayBounds, fitDisplay, fitWeaponRack, GUARD, HALBERD_HEAD, MACE_HEAD, POMMEL, SHAFT, SHIELDS, shieldScale, SPEAR_HEAD, WEAPON_LENGTHS, WEAPON_RACK, weaponsOf,
   type Display, type ShieldForm, type Weapon,
 } from '../armsFitting';
 import type { Wall } from '../fitting';
@@ -121,7 +121,7 @@ function weaponWork(weapon: Weapon): Work {
     work.add('steel', blade(metres(0.028), metres(0.007), guard, top, top - metres(0.14)));
     work.add('leather', rod(metres(0.014), foot + metres(0.05), guard));
     work.add('iron', box(GUARD.width, metres(0.022), metres(0.026), 0, guard));
-    work.add('gilding', ball(metres(0.028), 0, foot + metres(0.028), 0));
+    work.add('gilding', ball(POMMEL, 0, foot + POMMEL, 0));
     for (const side of [-1, 1]) work.add('gilding', ball(metres(0.017), side * (GUARD.width / 2 - metres(0.017)), guard, 0, 6), true);
     for (let k = 0; k < 4; k++) work.add('gilding', rod(metres(0.0165), foot + metres(0.075 + k * 0.04), foot + metres(0.083 + k * 0.04)), true);
     return work;
@@ -130,8 +130,8 @@ function weaponWork(weapon: Weapon): Work {
     shaft(top - MACE_HEAD.top);
     // Eight flanges, as four plates crossing on the shaft.
     const [low, high, half] = [top - MACE_HEAD.foot, top - MACE_HEAD.top, MACE_HEAD.out];
-    const middle = (low + high) / 2;
-    for (let k = 0; k < 4; k++) work.add('steel', plate([[-half * 0.35, low], [half * 0.35, low], [half, middle], [half * 0.35, high], [-half * 0.35, high], [-half, middle]], metres(0.012)).rotateY((k * Math.PI) / 4));
+    const [middle, neck] = [(low + high) / 2, half * MACE_HEAD.neck];
+    for (let k = 0; k < 4; k++) work.add('steel', plate([[-neck, low], [neck, low], [half, middle], [neck, high], [-neck, high], [-half, middle]], metres(0.012)).rotateY((k * Math.PI) / 4));
     work.add('gilding', new THREE.ConeGeometry(metres(0.024), MACE_HEAD.top + metres(0.01), 6, 1, true).translate(0, top - MACE_HEAD.top / 2 - metres(0.005), 0));
     work.add('leather', rod(metres(0.02), foot + metres(0.03), foot + metres(0.24)));
     work.add('iron', rod(metres(0.024), foot + metres(0.24), foot + metres(0.26)), true);

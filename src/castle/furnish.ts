@@ -163,7 +163,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
     return lamps.some((lamp) => lamp.kind === 'Fireplace' && lamp.room === room.id && Math.hypot(lamp.at[0] - x, lamp.at[1] - y) < 1);
   };
 
-  interface PlainWall { /** What is free of it. */ length: number; middle: readonly [number, number]; facing: number; floor: number; hasStand: boolean; name: string; cell: string; /** Whether neither end is a sharp corner, so that something deeper can stand there. */ isBroad: boolean }
+  interface PlainWall { /** What is free of it. */ length: number; middle: readonly [number, number]; facing: number; floor: number; hasStand: boolean; name: string; cell: string; /** Whether neither end is a sharp corner, where a pier may stand close before it: so that something deep or wide can go there. */ isBroad: boolean }
   /** How much of a wall is lost at a corner, for things that stand up to `DEEPEST` out from it. */
   const clearOf = ({ from, to }: Corner) => {
     const angle = to - from;
@@ -257,28 +257,24 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
   /** The largest fan of weapons that fits, or a crossed pair on a narrow wall. */
   function hangTrophy(room: Room, wall: PlainWall): boolean {
     // A small one now and then in a guard room, for there may be several.
-    const isLarge = useOf(room) !== 'guard' || chance(`trophy ${wall.name}`) < 0.65;
+    const isLarge = wall.isBroad && (useOf(room) !== 'guard' || chance(`trophy ${wall.name}`) < 0.65);
     return (isLarge && hangDisplay(room, wall, { kind: 'Trophy', weapon: 'Spear', shield: 'Heater shield' })) || hangDisplay(room, wall, { kind: 'Trophy', weapon: 'Sword', shield: 'Round shield' }) || hangCrossed(room, wall);
   }
-  function standRack(room: Room, { length, middle, facing, floor, hasStand }: PlainWall): boolean {
-    const fit = hasStand ? undefined : fitWeaponRack({ width: length, height: hasVault(room) ? 1.21 : 1.5 });
+  function standRack(room: Room, { length, middle, facing, floor, hasStand, isBroad }: PlainWall): boolean {
+    const fit = hasStand || !isBroad ? undefined : fitWeaponRack({ width: length, height: hasVault(room) ? 1.21 : 1.5 });
     if (!fit) return false;
     add({ kind: 'Weapon rack', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, { width: fit.width, from: 0, to: WEAPON_RACK.depth, height: fit.height });
     return true;
   }
   /** Walls that already have arms on them. */
   const armed = new Set<string>();
-  /** Suits of armour against the walls of cells that nobody walks through, far apart. */
+  /** Suits of armour against the walls of cells that nobody walks through. */
   function standArmour(room: Room, most: number, taken: ReadonlySet<string> = new Set()) {
     const walls = plainWalls(room).filter(({ cell, floor, length, hasStand, isBroad, name }) => floor === room.floor && !hasStand && isBroad && length >= ARMOUR.width + 0.1 && !armed.has(name)
       && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell));
-    const stood: (readonly [number, number])[] = [];
-    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`))) {
-      if (stood.length === most) break;
-      if (stood.some(([x, y]) => Math.hypot(x - middle[0], y - middle[1]) < 1.5)) continue;
+    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`)).slice(0, most)) {
       add({ kind: 'Suit of armour', width: ARMOUR.width, length: ARMOUR.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, { width: ARMOUR.width, from: 0, to: ARMOUR.depth, height: ARMOUR.height });
       armed.add(name);
-      stood.push(middle);
     }
   }
   /** Over the high end of a hall, which is where its longest table ends furthest from the way in, and over and beside its fire. */
@@ -297,13 +293,19 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
       hang(hangCrossed, byDistance(at, isLow, 2.2), 2);
     }
     const [row] = rowsOf(room, (id) => tables.has(id));
-    if (!row) return;
-    const way = plan.openings.find(({ floor, between, kind }) => kind !== 'open' && floor === room.floor && between.some((id) => room.cells.includes(id)));
-    const door = way && storeys.cells.get(way.between[0])?.centre;
-    const ends = [row.cells[0], row.cells.at(-1)!].map((id) => storeys.cells.get(id)!.centre);
-    const far = ([x, y]: readonly number[]) => (door ? Math.hypot(x - door[0], y - door[1]) : 0);
-    const high = far(ends[0]) >= far(ends[1]) ? ends[0] : ends[1];
-    hang(hangTrophy, byDistance(high, isLow, 2.2), 2);
+    if (row) {
+      const way = plan.openings.find(({ floor, between, kind }) => kind !== 'open' && floor === room.floor && between.some((id) => room.cells.includes(id)));
+      const door = way && storeys.cells.get(way.between[0])?.centre;
+      const ends = [row.cells[0], row.cells.at(-1)!].map((id) => storeys.cells.get(id)!.centre);
+      const far = ([x, y]: readonly number[]) => (door ? Math.hypot(x - door[0], y - door[1]) : 0);
+      hang(hangTrophy, byDistance(far(ends[0]) >= far(ends[1]) ? ends[0] : ends[1], isLow, 2.2), 2);
+    }
+    // With neither a fire nor a table by a wall, a great hall has them on its widest, one over the other: the lower may be
+    // where a door swings.
+    if (room.kind === 'greatHall' && !walls.some(({ name }) => armed.has(name))) {
+      const widest = [...walls].sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1));
+      for (const up of [0, 1]) hang(hangTrophy, widest.filter(({ floor }) => floor === room.floor + up), 1);
+    }
   }
 
   /** What goes on each wall of a room, by the share of its walls that get it. */
@@ -363,7 +365,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
           layRug(room, cells, way, 'Runner');
         }
       }
-      dressWalls(room, [[hangPainting, 0.14], [hangTapestry, 0.09], [hangShield, 0.05], [hangWeapon, 0.03]]);
+      dressWalls(room, [[hangPainting, 0.14], [hangTapestry, 0.09], [hangShield, 0.03], [hangWeapon, 0.02]]);
       continue;
     }
     if (room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon') {

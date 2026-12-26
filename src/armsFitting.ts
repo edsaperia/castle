@@ -18,11 +18,13 @@ export type Weapon = (typeof WEAPONS)[number];
 export const WEAPON_LENGTHS: Record<Weapon, number> = { Sword: metres(1.24), Axe: metres(0.96), Mace: metres(0.9), Spear: metres(2), Halberd: metres(2) };
 /** A sword's cross-guard: its width, and its middle's height over the pommel's foot. */
 export const GUARD = { width: metres(0.24), up: metres(0.26) } as const;
+/** The radius of its pommel. */
+export const POMMEL = metres(0.028);
 /** How far the head of an axe or halberd reaches from the middle of its shaft, before and behind, how much less at the ends of its curved edge, and how high it is there: from the top down. */
 export const AXE_HEAD = { edge: metres(0.2), curve: metres(0.035), top: metres(0.02), foot: metres(0.3), back: metres(0.05) } as const;
 export const HALBERD_HEAD = { edge: metres(0.19), curve: metres(0.03), top: metres(0.32), foot: metres(0.6), back: metres(0.14), spike: metres(0.45) } as const;
-/** How far a mace's flanges stand out from its middle. */
-export const MACE_HEAD = { out: metres(0.075), top: metres(0.05), foot: metres(0.2) } as const;
+/** How far a mace's flanges stand out from its middle, and what share of that at their ends. */
+export const MACE_HEAD = { out: metres(0.075), neck: 0.35, top: metres(0.05), foot: metres(0.2) } as const;
 /** Half the width of a spear's head, and of any shaft at its foot. */
 export const SPEAR_HEAD = { out: metres(0.045), up: metres(0.24) } as const;
 export const SHAFT = metres(0.017);
@@ -36,10 +38,15 @@ export function weaponCorners(weapon: Weapon): readonly (readonly [number, numbe
   const [top, foot] = [WEAPON_LENGTHS[weapon] / 2, -WEAPON_LENGTHS[weapon] / 2];
   const ends = [[0, top], [SHAFT, foot], [-SHAFT, foot]] as const;
   switch (weapon) {
-    case 'Sword': return [...ends, [GUARD.width / 2, foot + GUARD.up], [-GUARD.width / 2, foot + GUARD.up]];
+    // Round its pommel, a ball, in eighths of a turn.
+    case 'Sword': return [[0, top], ...Array.from({ length: 5 }, (_, k) => [-POMMEL * Math.cos((k * Math.PI) / 4), foot + POMMEL * (1 - Math.sin((k * Math.PI) / 4))] as const), [GUARD.width / 2, foot + GUARD.up], [-GUARD.width / 2, foot + GUARD.up]];
     case 'Axe': return [...ends, [SHAFT, top], [-SHAFT, top], ...curvedEdge(AXE_HEAD, top), [-AXE_HEAD.back, top - metres(0.1)]];
     case 'Halberd': return [...ends, ...curvedEdge(HALBERD_HEAD, top), [-HALBERD_HEAD.back, top - HALBERD_HEAD.spike]];
-    case 'Mace': return [...ends, [MACE_HEAD.out, top - MACE_HEAD.top], [-MACE_HEAD.out, top - MACE_HEAD.top], [MACE_HEAD.out, top - MACE_HEAD.foot], [-MACE_HEAD.out, top - MACE_HEAD.foot]];
+    case 'Mace': {
+      // Each flange is widest halfway up.
+      const [middle, neck] = [top - (MACE_HEAD.top + MACE_HEAD.foot) / 2, MACE_HEAD.out * MACE_HEAD.neck];
+      return [...ends, [MACE_HEAD.out, middle], [-MACE_HEAD.out, middle], [neck, top - MACE_HEAD.top], [-neck, top - MACE_HEAD.top]];
+    }
     case 'Spear': return [...ends, [SPEAR_HEAD.out, top - SPEAR_HEAD.up], [-SPEAR_HEAD.out, top - SPEAR_HEAD.up]];
   }
 }
