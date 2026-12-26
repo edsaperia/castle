@@ -19,6 +19,7 @@ import { planting } from './features/planting';
 import { railings } from './features/railings';
 import { stairs } from './features/stairs';
 import { wideHalls } from './features/wideHalls';
+import { workRooms } from './features/workRooms';
 
 /** A feature whatever its name. What it has made is only ever given back to it. */
 // The names differ from one to the next, and each part takes only what its own feature made.
@@ -35,6 +36,7 @@ export const FEATURES: readonly AnyFeature[] = [
   approach,
   planting,
   crown,
+  workRooms,
   lamps,
   doors,
   railings,

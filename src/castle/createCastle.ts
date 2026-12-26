@@ -14,7 +14,7 @@ import { chanceOf } from './chance';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
-import type { Furnishing } from './furnish';
+import type { Block, Furnishing } from './furnish';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { ROAD } from './entranceStone';
@@ -70,11 +70,9 @@ const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Wate
 export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
   [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
 
-/** A prop is met as a plain block. */
-function propSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
-  if (!block) return [];
-  const { width, from, to, height } = block;
-  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+/** A prop is met as a plain block, or as a few. */
+function propSolid({ at: [x, y, z], facing, block, more = [] }: Furnishing): THREE.BufferGeometry[] {
+  return (block ? [block, ...more] : more).map(({ width, from, to, height, aside = 0 }: Block) => new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, -aside).rotateY(facing).translate(x, z, -y));
 }
 
 /** In front of the gate, facing it. */

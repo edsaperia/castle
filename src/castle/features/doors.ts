@@ -10,8 +10,8 @@ declare module '../feature' {
 export const doors = feature({
   name: 'doors',
 
-  make({ storeys, chance, hasVault, hasWindow, blind, made: { lamps }, takeWall }) {
-    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows: narrowsOf(storeys, chance) });
+  make({ storeys, chance, hasVault, hasWindow, blind, made: { lamps, workRooms }, takeWall }) {
+    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows: narrowsOf(storeys, chance), workRooms });
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
     for (const { cell, side } of hung.crossed) {
       for (const id of [cell, side.beyond!]) {
