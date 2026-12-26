@@ -9,6 +9,10 @@ export const BODY_RADIUS = metres(0.25);
 export const STEP_HEIGHT = metres(0.4);
 export const WALK_SPEED = metres(1.4);
 export const FAST_SPEED = metres(3.5);
+/** Crouched: slow and quiet. */
+export const CROUCH_SPEED = metres(0.9);
+/** How far the eye comes down when crouched. */
+export const CROUCH_DROP = metres(0.3);
 /** How quickly the player gets up to speed and stops. */
 export const ACCELERATION = metres(14);
 export const GRAVITY = metres(9.81);

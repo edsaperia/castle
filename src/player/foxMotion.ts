@@ -51,6 +51,9 @@ export interface FoxMotion {
 /** A full stride, left foot to left foot, at the walk and at the faster pace: 1.3 m and 2.2 m. */
 const WALK_STRIDE = metres(1.3);
 const JOG_STRIDE = metres(2.2);
+/** Crouched: a short stride, and how far the hips and knees bend. */
+const CROUCH_STRIDE = metres(0.9);
+const CROUCH_BEND = 0.75;
 /** The lengths of thigh and shin, for how far the hips drop when the knees bend. Kept with the model's. */
 export const THIGH = metres(0.4);
 export const SHIN = metres(0.42);
@@ -96,6 +99,8 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
   const rng = createRng(seed);
   let twitch: { ear: number; at: number; next: number } = { ear: 0, at: -1, next: TWITCH_WAIT[0] };
   let headYaw = 0;
+  /** How far down into a crouch, 0 to 1, eased. */
+  let low = 0;
 
   return {
     get facing() { return facing; },
@@ -115,7 +120,9 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       if (seconds > 0) turning += (wrap(facing - before) / seconds - turning) * (1 - Math.exp(-12 * seconds));
 
       const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
-      phase = (phase + (speed * seconds) / (WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog)) % 1;
+      low += ((player.crouching ? 1 : 0) - low) * (1 - Math.exp(-8 * seconds));
+      const stride = WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog;
+      phase = (phase + (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low)) % 1;
 
       if (player.standing) {
         if (air > FALL_AFTER) [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
@@ -143,7 +150,7 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
 
       // The stride: legs swing opposite, the knee bends as the leg comes through, arms swing against the legs.
-      const legSwing = move * (0.42 + 0.3 * jog) * sin;
+      const legSwing = move * (0.42 + 0.3 * jog) * (1 - 0.4 * low) * sin;
       const knee = (s: number) => move * (0.12 + (0.45 + 0.65 * jog) * Math.max(0, s));
       const armSwing = move * (0.32 + 0.35 * jog);
       const elbow = 0.12 + move * (0.15 + 1.1 * jog);
@@ -154,11 +161,13 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
         ? impact * (sinceLanding < 0.08 ? smooth(sinceLanding / 0.08) : 1 - smooth((sinceLanding - 0.08) / (LANDING - 0.08)))
         : 0;
       const squat = crouch * 0.75;
-      const drop = (THIGH + SHIN) * (1 - Math.cos(squat));
+      // Crouched, the hips and knees bend as in a landing, and stay bent.
+      const bent = CROUCH_BEND * low;
+      const drop = (THIGH + SHIN) * (1 - Math.cos(squat + bent));
 
       const flick = (ear: number) => (twitch.ear === ear && time - twitch.at < TWITCH ? Math.sin(((time - twitch.at) / TWITCH) * Math.PI) : 0);
       const ear = (side: number): Ear => ({
-        back: 0.1 + 0.25 * move + 0.25 * jog + 0.5 * falling + 0.75 * rest * flick(side),
+        back: 0.1 + 0.25 * move + 0.25 * jog + 0.5 * falling + 0.2 * low + 0.75 * rest * flick(side),
         turn: 0.12 + 0.05 * Math.sin(time * 0.9 + side * 2),
       });
 
@@ -166,22 +175,22 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const fall = falling;
       const own: FoxPose = {
         bob: move * (metres(0.025) + metres(0.04) * jog) * (Math.abs(cos) * 2 - 1) * (1 - fall) - drop + rest * metres(0.004) * breath,
-        lean: move * (0.05 + 0.22 * jog) + crouch * 0.35 - fall * 0.1,
+        lean: move * (0.05 + 0.22 * jog) + crouch * 0.35 + 0.45 * low - fall * 0.1,
         roll: clamp(turning * 0.05 * (0.3 + move + jog), -0.3, 0.3) + rest * 0.02 * Math.sin((time / 7) * 2 * Math.PI),
         twist: move * 0.14 * sin,
         breath,
-        head: { pitch: -move * 0.05 + crouch * 0.2 + fall * 0.2, yaw: headYaw, roll: 0 },
+        head: { pitch: -move * 0.05 + crouch * 0.2 + fall * 0.2 + 0.35 * low, yaw: headYaw, roll: 0 },
         arms: [
-          limb(-armSwing * sin * (1 - fall) + fall * 0.5 + crouch * 0.3, 0.08 + fall * 1.1, elbow + fall * 0.3),
-          limb(armSwing * sin * (1 - fall) + fall * 0.4 + crouch * 0.3, 0.08 + fall * 1.0, elbow + fall * 0.2),
+          limb(-armSwing * sin * (1 - fall) + fall * 0.5 + crouch * 0.3 + 0.3 * low, 0.08 + fall * 1.1, elbow + fall * 0.3 + 0.5 * low),
+          limb(armSwing * sin * (1 - fall) + fall * 0.4 + crouch * 0.3 + 0.3 * low, 0.08 + fall * 1.0, elbow + fall * 0.2 + 0.5 * low),
         ],
         legs: [
-          limb(legSwing * (1 - fall) + fall * 0.4 + squat, 0.02, knee(cos) * (1 - fall) + fall * 0.7 + squat * 2),
-          limb(-legSwing * (1 - fall) - fall * 0.1 + squat, 0.02, knee(-cos) * (1 - fall) + fall * 0.2 + squat * 2),
+          limb(legSwing * (1 - fall) + fall * 0.4 + squat + bent, 0.02, knee(cos) * (1 - fall) + fall * 0.7 + (squat + bent) * 2),
+          limb(-legSwing * (1 - fall) - fall * 0.1 + squat + bent, 0.02, knee(-cos) * (1 - fall) + fall * 0.2 + (squat + bent) * 2),
         ],
         tail: {
           sway: rest * (0.3 * Math.sin((time / TAIL_SWAY) * 2 * Math.PI) + 0.08 * Math.sin(time * 1.7)) + move * 0.22 * Math.sin(angle + 0.8),
-          lift: 0.45 + 0.15 * move + 0.45 * jog + 0.7 * fall - crouch * 0.2,
+          lift: 0.45 + 0.15 * move + 0.45 * jog + 0.7 * fall - crouch * 0.2 - 0.15 * low,
           curl: 0.25 + rest * 0.08 * Math.sin(time * 1.1) - 0.15 * jog,
         },
         ears: [ear(0), ear(1)],

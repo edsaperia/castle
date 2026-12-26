@@ -365,7 +365,7 @@ function walkAndDraw(now: number) {
     const seen = isThird ? follow!.follow(own, seconds) : { ...own, distance: 0, isFirstPerson: true };
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
-    const feet = own.y - EYE_HEIGHT;
+    const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
@@ -498,7 +498,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { facing: motion.facing, pose: motion.pose() },
+    fox: () => motion && { facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
   },

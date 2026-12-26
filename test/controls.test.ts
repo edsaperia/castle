@@ -241,3 +241,37 @@ describe('after a thumb whose lifting was never heard of', () => {
     expect(controls.touches.at(-1)!.words).toBe('touch 29 up');
   });
 });
+
+// Crouching: a toggle, by C on a keyboard or a button on a phone; while it is on, the wish says so, and is never the
+// faster pace.
+describe('crouching', () => {
+  const key = (type: string, code: string) => window.dispatchEvent(Object.assign(new Event(type), { code }));
+  let button: Element;
+  beforeEach(() => {
+    button = new Element();
+    controls = createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings, () => {}, button as unknown as HTMLElement);
+  });
+
+  it('is turned on and off by C, and holds with the keys that walk', () => {
+    expect(controls.wish().crouch).toBeUndefined();
+    key('keydown', 'KeyC');
+    key('keyup', 'KeyC');
+    expect(controls.wish()).toEqual({ right: 0, forward: 0, fast: false, crouch: true });
+    key('keydown', 'KeyW');
+    key('keydown', 'ShiftLeft');
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: false, crouch: true });
+    key('keydown', 'KeyC');
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
+  });
+
+  it('is turned on and off by the button, which shows it, and goes with the move stick', () => {
+    button.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 9, pointerType: 'touch' }));
+    expect(button.classes.has('held')).toBe(true);
+    touch('pointerdown', 3, 100, 300);
+    touch('pointermove', 3, 100, 244);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: false, crouch: true });
+    button.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 9, pointerType: 'touch' }));
+    expect(button.classes.has('held')).toBe(false);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
+  });
+});

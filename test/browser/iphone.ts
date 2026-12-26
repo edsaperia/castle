@@ -423,6 +423,21 @@ async function views() {
   assert.equal(after, yaw);
   step('third person to begin with, and the fox turns to the way the stick sends it while the camera looks on');
 
+  // The crouch button: the fox goes down, and the camera with it; pressed again, it stands.
+  const crouched = () => page.evaluate(() => (window as unknown as { castleChecks: { fox(): { crouching: boolean } } }).castleChecks.fox().crouching);
+  const cameraHeight = async () => Number((await camera()).split(' ')[3]);
+  const high = await cameraHeight();
+  assert.equal(await page.isVisible('#crouch'), true);
+  await page.tap('#crouch');
+  await page.waitForFunction(() => document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), true);
+  await page.waitForFunction((was: number) => Number(document.querySelector('#view')!.getAttribute('data-camera')!.split(' ')[3]) < was - 0.1, high, limit);
+  await phone.picture('fox-crouching');
+  await page.tap('#crouch');
+  await page.waitForFunction(() => !document.querySelector('#crouch')!.classList.contains('held'));
+  assert.equal(await crouched(), false);
+  step('the crouch button puts the fox down, the camera with it, and up again');
+
   await page.tap('#cog');
   assert.equal(await page.isChecked('#view-kind input[value="third"]'), true);
   await page.locator('#view-kind').scrollIntoViewIfNeeded();

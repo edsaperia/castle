@@ -128,6 +128,28 @@ describe('standing still', () => {
   });
 });
 
+describe('crouching', () => {
+  const crouched = (player: Player): Player => ({ ...player, crouching: true });
+
+  it('lowers the hips about 0.22 m (0.11), bends the knees and leans forward, and stands again', () => {
+    const motion = createFoxMotion(0);
+    const up = run(motion, still(), 1).at(-1)!;
+    const down = run(motion, crouched(still()), 1).at(-1)!;
+    expect(up.bob - down.bob).toBeCloseTo(0.11, 2);
+    expect(down.legs[0].bend).toBeGreaterThan(up.legs[0].bend + 1);
+    expect(down.lean).toBeGreaterThan(up.lean + 0.3);
+    expect(Math.abs(run(motion, still(), 1).at(-1)!.bob - up.bob)).toBeLessThan(0.01);
+  });
+
+  it('takes short, low strides: about 0.9 m each', () => {
+    // At 0.9 m a second for 4 seconds, about 4 strides of one leg.
+    const swings = run(createFoxMotion(0), crouched(moving(0, -0.45)), 4).map(({ legs }) => legs[0].swing);
+    const strides = swings.filter((swing, i) => i > 0 && swings[i - 1] < 0.75 && swing >= 0.75).length;
+    expect(strides).toBeGreaterThanOrEqual(3);
+    expect(strides).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('falling and landing', () => {
   const falling = (vy: number): Player => ({ ...still(), standing: false, vy });
 
