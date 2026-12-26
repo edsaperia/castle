@@ -13,7 +13,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 | `symmetryDegree` (how much of the castle it holds for) | `outline`, `routes`, `core`, `nearly`, `full` | `full` |
 | `curtainWall` (for the floor plan, and ignored by the topology) | `square`, `octagonal`, `irregular`, `concentric` | `square` |
 | `roomSizes`, `greatArches`, `greatTowers`, `towerRise`, `stairwells`, `descents`, `scales`, `magic` | [grand architecture](FLOORPLAN.md#grand-architecture-grandts); of these, the topology reads only `stairwells` and `descents` | nothing grand |
-| `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and ignored by the topology) | `valley`, `crag`, `coast` | `valley` |
+| `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and with a river or a gorge the [floor plan](FLOORPLAN.md#bridges-over-a-river-or-a-gorge-channelts); ignored by the topology) | `valley`, `crag`, `coast`, `river`, `gorge` | `valley` |
 
 `readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are not a rule of the game: Ed asked for larger ones for the combined demo (2026-12-26), and the generator is tested on every recipe within them. A property it does not know is refused, so that a misspelling is not ignored.
 

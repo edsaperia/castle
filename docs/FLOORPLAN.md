@@ -58,13 +58,15 @@ With a symmetry about the middle, or a mirror, grand things come in sets, so the
 
 Grand things are put down after the walls and the keep and before the routes, which go round, along and under them.
 
-## Bridges over a river or a gorge (being built)
+## Bridges over a river or a gorge (`channel.ts`)
 
-The aim: large parts of the castle stand on a bridge, several rooms wide and several floors high, with the gate on one bank and the keep on the other.
+With `siteKind` `river` or `gorge` the castle stands across a **channel**: five rows of cells (17 m) right through its middle, square to the way in through the gate, where there is no ground. It lies where the [terrain](TERRAIN.md) has its river or gorge.
 
-- A **channel** is a straight band of cells right across the castle, level with the gate wall, that nobody can walk on. `plan.channel` will say which cells they are.
-- Blocks of rooms cross it on arches and piers, built as great arches are, so no arch is longer than 3 cells (10 m) without magic. All routes to the top room go over it.
-- Over a river the ground floor is left open for the water, and rooms start on the second floor. Over a gorge they can start on the ground floor, since the piers go down below the ground.
+- **Whatever is built over it stands on arches and piers,** as wide and as high as the castle is there: the keep, the ranges along the walls, and the curtain wall itself. Over a river the ground floor is left open to the water, so the lowest rooms are on the second floor. Over a gorge they start on the ground floor.
+- **Two arrangements,** and the seed picks one, half the time each (Ed, 2026-12-26: "the seed chooses between the two"). Either the gate is on one bank and the keep on the other, with a great bridge of rooms from the gatehouse to the keep, 3 to 7 cells wide and several floors high, so that every route crosses. Or the keep itself stands on a great bridge, with a foot on each bank. A castle laid out round its middle, or with its shape at several scales, always has its keep on the bridge.
+- **`plan.channel`** is there only with a channel. It says which cells it takes, which way it runs, how wide it is, the lowest floor over it and which arrangement it is, and lists each **bridge**: its cells, the rooms on it, whether it goes all the way across, and where its piers stand on the bed. No arch is longer than 3 cells (10 m): a bridge right across has one row of piers in midstream. `plan.air` lists the open ground floor as `overChannel`.
+- **The far bank's ground floor** can't be reached at ground level over a river, so it has stairs down from the floors above, and `fillIn` checks that nothing there is an island.
+- **What is refused:** a concentric wall, whose bailey would be cut in half; symmetries with a quarter turn or a slanting mirror, but for their outline; and over a river, a castle laid out round its middle, since its hall runs from gate to gate on the ground, or one of fewer than 3 floors.
 
 ## When no castle is found
 
@@ -144,6 +146,8 @@ Each goes with every kind and degree of symmetry, except that `eightfold` needs 
 
 - Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs. Only great towers rise over the castle.
+- A route sometimes crosses a river or a gorge by a narrow bridge of its own, which has no piers, as no narrow bridge has.
+- `index.html` levels all the ground under a castle and does not know channels yet, so a castle asked for with `?site=river` or `?site=gorge` there stands on a filled-in channel.
 - `castle.html` does not know arches with piers, open stairwells or storeys over the top room yet, so its recipe asks for nothing grand.
 - Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused. So are castles whose routes go down 2 or 3 times and have 6 or more paths.
 - Floors of the curtain wall under its wall-walk are solid.
