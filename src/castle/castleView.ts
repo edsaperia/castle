@@ -197,7 +197,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const meshesOf = (all: readonly MeshData[]) => all.map((data) => {
         const isGlass = data.material === 'Stained glass' || data.material === 'Stained glass from outside';
-        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as MaterialName));
+        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as MaterialName | 'Ledge plants'));
         // Glass lets the light through.
         mesh.castShadow = mesh.receiveShadow = !isGlass;
         mesh.name = data.material;

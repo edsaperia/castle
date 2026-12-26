@@ -89,6 +89,26 @@ describe('castles of every kind', () => {
   });
 });
 
+describe('the castle’s age', () => {
+  it('shows in a few broken towers and wall-tops, and in plants on its ledges, and not in the tower over the crown', () => {
+    let [spires, broken] = [0, 0];
+    each(KINDS, ({ plan, dressed }) => {
+      for (const { kind, cell } of dressed.roofs.values()) {
+        if (kind === 'broken') broken++;
+        if (kind === 'spire') spires++;
+        if (cell === plan.crown.cell) expect(kind).not.toBe('broken');
+      }
+      const sheets = dressed.outside.flat().filter(({ material }) => material === 'Ledge plants').reduce((sum, { index }) => sum + index.length / 6, 0);
+      expect(sheets).toBeGreaterThan(100);
+      expect(sheets).toBeLessThan(1500);
+      // None of it is in the rooms.
+      expect([...dressed.rooms.values()].flat().some(({ material }) => material === 'Ledge plants')).toBe(false);
+    });
+    expect(broken).toBeGreaterThan(0);
+    expect(broken / (broken + spires)).toBeLessThan(0.3);
+  });
+});
+
 describe('the address', () => {
   it('sets how much the symmetry holds for, and the curtain wall', () => {
     expect(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe).toEqual({

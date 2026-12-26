@@ -14,6 +14,7 @@ import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, pinnacle, pitchedRoof, raiseTowers, spire, type RoofCell } from './roofs';
 import { spiralFlight, straightFlight } from './stairs';
+import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 
 /** A window in an outside wall. */
@@ -57,8 +58,12 @@ export interface DressedCastle {
 /** How far outside walls go into the ground, which is not quite level. */
 const FOOTING = 0.6;
 const PATCH = 14;
+const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
 /** The ledge at the top of an outside wall, and how far it stands out. */
 const LEDGE = { proud: 0.05, deep: 0.15 };
+/** The shares of towers that have lost their spires, and of wall-tops that are broken. */
+const BROKEN_TOWERS = 0.13;
+const BROKEN_WALLS = 0.07;
 /** The cells of paving before the gate. */
 const PAVED_BEFORE_GATE = 4;
 
@@ -88,6 +93,20 @@ function litPieces({ models, pieces }: Furnishings): { lit: Map<string, MeshData
   return { lit, light: () => Uint8Array.from(corners.flatMap(({ light }) => [...light])) };
 }
 
+/** An iron grating drawn up into the arch of a gate, over the player's head, with its spikes hanging down. */
+function portcullis(maker: MeshMaker, frame: ReturnType<typeof frameOf>, { width, top }: Hole) {
+  const [middle, thick, foot] = [frame.length / 2, 0.032, 1.08];
+  for (let k = -3; k <= 3; k++) {
+    const at = middle + (k * width) / 7;
+    bar(maker, 'Wrought iron', frame, [at - thick / 2, at + thick / 2], [0.01, 0.05], [foot, top], { back: true, ends: true });
+    // Each upright ends in a point.
+    const [a, b, tip] = [frame.at(at - thick / 2, 0.03, foot), frame.at(at + thick / 2, 0.03, foot), frame.at(at, 0.03, foot - 0.07)];
+    maker.face('Wrought iron', [tip, a, b]);
+    maker.face('Wrought iron', [tip, b, a]);
+  }
+  for (const high of [foot + 0.07, foot + 0.26, foot + 0.45]) bar(maker, 'Wrought iron', frame, [middle - width / 2, middle + width / 2], [0.016, 0.044], [high, high + thick], { back: true, under: true });
+}
+
 /** The ways walls leave each corner of a floor, in degrees. */
 type WallsAt = Map<string, Set<number>>;
 
@@ -107,7 +126,7 @@ class Dresser {
     // The top room is as high as two floors: nothing stands over it, and it is where the crown is.
     const raised = new Map(plan.rooms.filter(({ kind }) => kind === 'topRoom').map(({ id }) => [id, 1]));
     this.storeys = new Storeys(plan, raised, raiseTowers(new Storeys(plan, raised), plan, this.chance));
-    this.roofs = layOutRoofs(this.storeys);
+    this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
   }
 
   dress(): DressedCastle {
@@ -175,7 +194,7 @@ class Dresser {
     if (beyond === undefined || isBuilt(this.storeys.at(floor, beyond))) return Infinity;
     const roof = this.roofs.get(`${floor} ${beyond}`);
     if (!roof) return 0;
-    if (roof.kind === 'spire') return Infinity;
+    if (roof.kind !== 'pitched') return Infinity;
     const sides = this.storeys.cells.get(beyond)!.sides;
     return Math.max(0, ...sides.map((side, i) => (side.beyond === from ? Math.max(roof.rim[i], roof.rim[(i + 1) % sides.length]) : 0)));
   }
@@ -274,11 +293,19 @@ class Dresser {
       if (stand.kind === 'clear') return;
       const frame = frameOf(side.from, side.to, base);
       if (stand.kind !== 'wall') {
-        lowWall(maker, frame, stand.kind);
+        if (roof?.kind === 'broken') {
+          const heightAt = (at: Point) => 0.25 + 2.1 * this.chance(`broken corner ${pointKey(at)}`) ** 1.6;
+          brokenWall(maker, frame, heightAt(side.from), heightAt(side.to), (k) => this.chance(`broken ${id} ${i} ${k}`), HALF_WALL + 0.04);
+        } else if (roof && stand.kind === 'battlements' && this.chance(`broken wall ${id} ${i}`) < BROKEN_WALLS) {
+          brokenWall(maker, frame, 0.5, 0.4, (k) => this.chance(`broken ${id} ${i} ${k}`));
+          growTuft(maker, 'grass', frame.at(side.length * 0.55, 0.05, 0.2), 0.3, this.chance(`tuft ${id} ${i}`));
+        } else lowWall(maker, frame, stand.kind);
         return;
       }
       const window = indoors ? this.windowHoles.get(`${floor} ${id} ${i}`) : this.windowFromOutside(floor, id, side);
-      const hole = stand.opening ? wayThrough(stand.opening, side.length) : window?.hole;
+      const isSlit = !indoors && !window && !stand.opening && this.hasSlit(floor, id, i, side);
+      const hole = stand.opening ? wayThrough(stand.opening, side.length) : window?.hole ?? (isSlit ? SLIT : undefined);
+      if (isSlit) panel(maker, 'Wrought iron', frame, (side.length - SLIT.width) / 2 - 0.01, (side.length + SLIT.width) / 2 + 0.01, 0.004, SLIT.sill, SLIT.top);
       const mitre = (k: number, isWalled: boolean) => {
         if (!isWalled) return 0;
         const { from, to } = cornerOf(sides[(k + n - 1) % n].from, sides[k % n].from, sides[k % n].to);
@@ -287,6 +314,7 @@ class Dresser {
       const mitres = [mitre(i, stands[(i + n - 1) % n].kind === 'wall'), mitre(i + 1, stands[(i + 1) % n].kind === 'wall')] as const;
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
       halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
+      if (indoors && stand.opening === 'gate' && hole) portcullis(maker, frame, hole);
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -294,7 +322,10 @@ class Dresser {
         maker.face('Carved stone', [frame.at(near, out, sunk), frame.at(far, out, sunk), frame.at(far, into, sunk), frame.at(near, into, sunk)]);
       }
       if (!indoors && foot === 0 && floor === 1) panel(maker, 'Ashlar wall', frame, 0, side.length, HALF_WALL, -FOOTING, 0);
-      if (!indoors) this.ledge(maker, frame, floor, side, mitres);
+      if (!indoors) {
+        this.ledge(maker, frame, floor, side, mitres);
+        this.plantsOnWall(maker, frame, floor, cell, i, hole !== undefined, stand.opening !== null);
+      }
       // A ledge at the foot of a hall's upper storey, broken by its tall windows.
       if (indoors && floor === here.floor && floor < top && here.kind !== 'stairTower' && here.kind !== 'straightStair' && !window?.hole.opensAbove && !stand.opening) {
         bar(maker, 'Carved stone', frame, [mitres[0] * HALF_WALL, side.length - mitres[1] * HALF_WALL], [HALF_WALL, HALF_WALL + 0.06], [FLOOR - 0.1, FLOOR], { under: true });
@@ -327,6 +358,53 @@ class Dresser {
     const sides = this.storeys.cells.get(beyond)!.sides;
     const i = sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
     return this.windowHoles.get(`${floor} ${beyond} ${i}`);
+  }
+
+  /** A narrow slit for archers, in some of the curtain wall's bare stretches. */
+  private hasSlit(floor: number, id: string, i: number, { beyond, length }: Side): boolean {
+    return length > 1.5 && this.storeys.at(floor, beyond) === 'solid' && !this.storeys.isInside(id) && this.chance(`slit ${id} ${i}`) < 0.5 && floor === 1 + Math.floor(this.chance(`slit floor ${id}`) * 2);
+  }
+
+  /** What grows on an outside wall: grass along its foot and on its ledge, and ivy that hangs or climbs. */
+  private plantsOnWall(maker: MeshMaker, frame: ReturnType<typeof frameOf>, floor: number, { id, sides }: PlanCell, i: number, hasHole: boolean, isWay: boolean) {
+    const { length, beyond } = sides[i];
+    if (length < 0.99) return;
+    const roll = (what: string) => this.chance(`${what} ${floor} ${id} ${i}`);
+    const isTop = !isBuilt(this.storeys.at(floor + 1, beyond));
+    if (isTop && roll('ledge') < 0.2) {
+      const along = 0.25 + roll('ledge along') * (length - 0.5);
+      const plant = roll('ledge plant') < 0.55 ? 'grass' : roll('ledge plant') < 0.8 ? 'shrub' : 'flowers';
+      growTuft(maker, plant, frame.at(along, HALF_WALL + 0.01, FLOOR - 0.01), 0.28 + 0.34 * roll('ledge size'), roll('ledge turn'));
+      if (roll('hanging') < 0.35 && !hasHole) growIvy(maker, 'hanging ivy', frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, Math.min(length * 0.8, 1), 0.9 + 0.6 * roll('hanging long'), roll('hanging'));
+    }
+    if (floor > 1 || isRoom(this.storeys.at(1, id)) && this.storeys.isInside(id) && roll('court') > 0.35) return;
+    if (!hasHole && length > 1.5 && roll('climbing') < 0.14) growIvy(maker, 'climbing ivy', frame, length / 2, HALF_WALL + 0.025, -0.05, 1.5, 1.5 + 1.1 * roll('climbing high'), roll('climbing'));
+    for (let k = 0; k < 3; k++) {
+      if (roll(`foot ${k}`) > 0.42 || isWay || hasHole && k === 1) continue;
+      growTuft(maker, roll(`foot plant ${k}`) < 0.86 ? 'grass' : 'flowers', frame.at(length * (0.2 + 0.3 * k), HALF_WALL + 0.05, -0.03), 0.2 + 0.3 * roll(`foot size ${k}`), roll(`foot turn ${k}`));
+    }
+  }
+
+  /** On a tower without its spire: rubble, and what has grown in it since. Some of its stones lie on the ground outside. */
+  private brokenTop(maker: MeshMaker, id: string, [x, y]: Point, base: number) {
+    const roll = (what: string) => this.chance(`${what} ${id}`);
+    for (let k = 0; k < 7; k++) {
+      const [turn, out] = [roll(`rubble ${k}`) * 2 * Math.PI, 0.2 + 0.6 * roll(`rubble out ${k}`)];
+      const at: Point = [x + Math.cos(turn) * out, y + Math.sin(turn) * out];
+      if (k < 4) fallenStone(maker, at, base + 0.01, 0.2 + 0.16 * roll(`rubble size ${k}`), turn * 3, (roll(`rubble tip ${k}`) - 0.5) * 0.9);
+      else growTuft(maker, k === 4 ? 'shrub' : 'grass', [...at, base], k === 4 ? 0.8 : 0.4, roll(`rubble plant ${k}`));
+    }
+    for (const [i, { beyond, from, to }] of this.storeys.cells.get(id)!.sides.entries()) {
+      if (this.storeys.isInside(beyond)) continue;
+      const { at, length } = frameOf(to, from, 0);
+      for (let k = 0; k < 3; k++) {
+        const own = (what: string) => roll(`fallen ${what} ${i} ${k}`);
+        if (own('there') > 0.65) continue;
+        const [fx, fy] = at(length * own('along'), 0.4 + 1.6 * own('out') ** 2, 0);
+        if (this.plan.gates.some(({ edge: [p, q] }) => Math.hypot(fx - (p[0] + q[0]) / 2, fy - (p[1] + q[1]) / 2) < 3)) continue;
+        fallenStone(this.outsideMaker([fx, fy]), [fx, fy], -0.05, 0.22 + 0.3 * own('size'), own('turn') * Math.PI, (own('tip') - 0.5) * 0.9);
+      }
+    }
   }
 
   /** A moulded ledge along the top of an outside wall that goes no higher. */
@@ -413,6 +491,10 @@ class Dresser {
     }
     const base = (roof.floor - 1) * FLOOR;
     maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
+    if (roof.kind === 'broken') {
+      this.brokenTop(maker, cell.id, centre, base);
+      return;
+    }
     const isMiddle = cell.id === this.plan.crown.cell;
     spire(maker, cell.outline, centre, base, isMiddle ? 4.6 : 2.6 + 1.4 * this.chance(`spire ${cell.id}`), isMiddle ? 0.12 : 0.34);
     if (this.chance(`pinnacles ${cell.id}`) < 0.5 && !isMiddle) {

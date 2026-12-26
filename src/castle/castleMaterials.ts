@@ -3,27 +3,30 @@
 import * as THREE from 'three';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { CARVED_STONE_RELIEF, createCastleLight, lightByCorner, type CastleLight } from './castleLight';
+import { paintPlants, PLANT_SHEET } from './plantPictures';
 import type { MeshData } from './meshData';
 
 export interface CastleMaterials {
   library: MaterialLibrary;
   light: CastleLight;
-  get(name: MaterialName): THREE.Material;
+  get(name: MaterialName | 'Ledge plants'): THREE.Material;
 }
 
 export function createCastleMaterials(library: MaterialLibrary): CastleMaterials {
   const light = createCastleLight();
-  const made = new Map<MaterialName, THREE.Material>();
+  const made = new Map<MaterialName | 'Ledge plants', THREE.Material>();
   return {
     library,
     light,
     get(name) {
       let material = made.get(name);
+      if (!material && name === 'Ledge plants') made.set(name, material = lightByCorner(plantMaterial(), light));
       if (!material) {
-        const { map, normalMap } = library.get(name);
+        const stone = name as MaterialName;
+        const { map, normalMap } = library.get(stone);
         const [own, bumps] = [map!.clone(), normalMap!.clone()];
         // The castle's shapes carry lengths, not shares of a repeat.
-        for (const texture of [own, bumps]) texture.repeat.setScalar(1 / library.span(name));
+        for (const texture of [own, bumps]) texture.repeat.setScalar(1 / library.span(stone));
         const lambert = new THREE.MeshLambertMaterial({ map: own, normalMap: bumps });
         if (name === 'Carved stone') lambert.normalScale.setScalar(CARVED_STONE_RELIEF);
         material = lightByCorner(lambert, light);
@@ -35,6 +38,18 @@ export function createCastleMaterials(library: MaterialLibrary): CastleMaterials
       return material;
     },
   };
+}
+
+function plantMaterial(): THREE.MeshLambertMaterial {
+  const map = new THREE.DataTexture(paintPlants(1), PLANT_SHEET.width, PLANT_SHEET.height);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  const material = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide });
+  material.name = 'Ledge plants';
+  return material;
 }
 
 export function castleGeometry({ positions, normals, uvs, light, index }: MeshData): THREE.BufferGeometry {
