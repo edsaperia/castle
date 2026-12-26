@@ -15,3 +15,17 @@
 #controls[aria-busy='true'] {
   opacity: 0.6;
 }
+
+/* On a phone the three sliders share one row, each under its name. */
+@media (max-width: 640px) {
+  #controls label {
+    flex: 1 1 28%;
+    flex-direction: column;
+    gap: 0;
+    font-size: 14px;
+  }
+
+  #controls input[type='range'] {
+    width: 100%;
+  }
+}
