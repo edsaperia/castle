@@ -62,8 +62,8 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 }
 
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = ({ rooms, outside, crown, lamps, furnishings }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...furnishings.pieces.flatMap(furnishingSolid)];
+export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces].flatMap(furnishingSolid)];
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
   if (!block) return [];

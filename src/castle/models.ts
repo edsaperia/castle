@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { banner, lectern, painting } from '../props/furnishings';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
@@ -38,9 +39,17 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
+  if (door) {
+    const { way, hand, isRaised } = door;
+    if (door.kind === 'portcullis') return portcullis(library, way, { isRaised });
+    const leaf = door.kind === 'door' ? doorLeaf(library, way, door) : ironGateLeaf(library, way, door);
+    // A leaf is made from its hinges, and placed by its middle.
+    leaf?.children.forEach((part) => (part as THREE.Mesh).geometry.translate(((hand === 'left' ? -1 : 1) * width) / 2, 0, 0));
+    return leaf;
+  }
   switch (kind) {
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1 });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1 });
@@ -51,6 +60,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design 
     case 'Banner': return banner(library, { width, height: length, seed: version + 1 });
     case 'Lectern': return lectern(library);
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
+    default: return undefined;
   }
 }
 

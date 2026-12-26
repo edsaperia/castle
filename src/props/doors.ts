@@ -149,7 +149,7 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
   const overWicket: Line = (x) => wicket!.step + heightIn(head!, x - near);
   const isOver = (left: number, right: number) => wicket !== undefined && left >= near - 1e-6 && right <= far + 1e-6;
   const cuts = wicket ? [near, far] : [];
-  const footOver = (left: number, right: number): Line => (isOver(left, right) ? overWicket : () => 0);
+  const footOver = (left: number, right: number): Line => (isOver(left, right) ? overWicket : () => DOOR.foot);
   planking(leaf, [0, width], planks, footOver, top, [0, FRONT], { cuts });
   /** The line round the wicket, or a little outside it. */
   const round = (grow: number): THREE.Vector2[] => {
@@ -159,7 +159,7 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
     return [at(near - grow, wicket.step - grow), at(far + grow, wicket.step - grow), ...reversed(xs).map((x) => at(near - grow + x, wicket.step + heightIn(own, x)))];
   };
   const core = Array.from({ length: 13 }, (_, k) => 0.004 + ((width - 0.008) * k) / 12);
-  leaf.add('Wrought iron', slab([at(core[0], 0.002), at(core[12], 0.002), ...reversed(core).map((x) => at(x, top(x) - 0.004))], DOOR.thick * 0.2, wicket ? [reversed(round(0))] : []).translate(0, 0, DOOR.thick * 0.4));
+  leaf.add('Wrought iron', slab([at(core[0], DOOR.foot + 0.002), at(core[12], DOOR.foot + 0.002), ...reversed(core).map((x) => at(x, top(x) - 0.004))], DOOR.thick * 0.2, wicket ? [reversed(round(0))] : []).translate(0, 0, DOOR.thick * 0.4));
 
   // Where the straps go. Over a wicket they stop short of its frame.
   const heights = isGrand || wicket ? [hinged * 0.16, hinged * 0.62, Math.min(hinged * 1.2, (hinged + top(width / 2)) / 2)] : [hinged * 0.17, hinged * 0.84];
@@ -174,7 +174,7 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
   };
   for (const y of heights) {
     const [from, to] = reach(y, metres(0.045));
-    strap(leaf, from, to, y, { scrolls: !isGrand || to - from < metres(0.6) ? [] : wicket ? [1] : [1, -1], rivets: Math.max(2, Math.round((to - from) / DOOR.plank)) });
+    strap(leaf, from, to, y, { scrolls: !isGrand || to - from < metres(0.6) ? [] : wicket || y < DOOR.foot + metres(0.32) ? [1] : [1, -1], rivets: Math.max(2, Math.round((to - from) / DOOR.plank)) });
     leaf.add('Wrought iron', pintle(from - 0.004, y));
     const [back, end] = reach(y, metres(0.07));
     leaf.across(back, end, y, -LEAF.back / 2, metres(0.14), LEAF.back);

@@ -32,12 +32,12 @@ const corners = (piece: THREE.Object3D): THREE.Vector3[] => {
 };
 
 describe('a door leaf', () => {
-  it('is as wide and high as its half of the way, less 1 cm of room', () => {
+  it('is as wide and high as its half of the way, less 1 cm of room, and 3 cm over the floor', () => {
     // 1.225 m wide with its hinges' pins 2 cm out, and 3.43 m high.
     const { min, max } = propBounds(doorLeaf(library, GATE, { isGrand: true })!);
     expect(max.x).toBeCloseTo(0.6125, 2);
     expect(min.x).toBeGreaterThan(-0.015);
-    expect([min.y, max.y]).toEqual([expect.closeTo(0, 5), expect.closeTo(1.715, 2)]);
+    expect([min.y, max.y]).toEqual([expect.closeTo(0.015, 5), expect.closeTo(1.715, 2)]);
   });
 
   it('is no deeper than its place allows, 6 cm in front of its hinges’ line and 2.5 cm behind it, ironwork and all', () => {
@@ -63,7 +63,7 @@ describe('a door leaf', () => {
   it('has no gap to see through, wicket and all', () => {
     const leaf = doorLeaf(library, GATE, { isGrand: true, hasWicket: true })!;
     for (let x = 0.01; x < 0.61; x += 0.0071) {
-      for (const y of [0.03, 0.3, 0.77]) expect(crossed(leaf, [x, y, 1], [x, y, -1]), `${x}, ${y}`).toBeGreaterThan(0);
+      for (const y of [0.045, 0.3, 0.77]) expect(crossed(leaf, [x, y, 1], [x, y, -1]), `${x}, ${y}`).toBeGreaterThan(0);
     }
   });
 });

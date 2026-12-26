@@ -1,0 +1,447 @@
+// The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
+// open, wholly beside the way. Closed ones stand in blind arches: shallow recesses in walls that lead nowhere.
+import { distance, direction } from '../architecture/plan';
+import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
+import type { Opening, Room } from '../floorplan/floorPlan';
+import type { Point } from '../grid/grid';
+import { vaultOver } from './ceilings';
+import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
+import { frameOf, SURROUND } from './halfWall';
+import type { Lamp } from './lamps';
+import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
+import { isBuilt, isIndoors, isRoom, type Filling, type PlanCell, type Side, type Storeys } from './storeys';
+
+/** What fills a way: planked or iron leaves, with a wicket in one if there is room, or a portcullis. */
+export interface DoorStyle { kind: 'door' | 'iron gate' | 'portcullis'; leaves: 1 | 2; isGrand: boolean; hasWicket: boolean }
+/** One leaf, or a portcullis, as `src/props/doors.ts` makes it. */
+export interface DoorPart extends DoorStyle { way: ArchedWay; hand: 'left' | 'right'; isRaised: boolean }
+
+/** A shallow arch in one cell's half of a wall, with a closed door, gate or portcullis in it. */
+export interface BlindWay { floor: number; cell: string; side: number; hole: Hole; style: DoorStyle }
+/** Where a blind arch is, as a key of its floor, its cell and which of the cell's sides it is in. */
+export const blindKey = (floor: number, cell: string, side: number) => `${floor} ${cell} ${side}`;
+
+/** Pieces in the open belong to no room. */
+export const OUTDOORS = '';
+
+const GREAT_DOORS: DoorStyle = { kind: 'door', leaves: 2, isGrand: true, hasWicket: true };
+const GRAND_DOUBLE: DoorStyle = { kind: 'door', leaves: 2, isGrand: true, hasWicket: false };
+const GRAND_SINGLE: DoorStyle = { ...GRAND_DOUBLE, leaves: 1 };
+const DOUBLE: DoorStyle = { ...GRAND_DOUBLE, isGrand: false };
+const SINGLE: DoorStyle = { ...DOUBLE, leaves: 1 };
+const IRON_DOUBLE: DoorStyle = { ...DOUBLE, kind: 'iron gate' };
+const IRON_SINGLE: DoorStyle = { ...IRON_DOUBLE, leaves: 1 };
+const PORTCULLIS: DoorStyle = { ...IRON_DOUBLE, kind: 'portcullis' };
+
+const GRAND_ROOMS: readonly Room['kind'][] = ['gateHall', 'greatHall', 'topRoom', 'destinationRoom'];
+const isGrand = ({ kind }: Room) => GRAND_ROOMS.includes(kind);
+const isStair = ({ kind }: Room) => kind === 'stairTower' || kind === 'straightStair' || kind === 'stairwell';
+const middleOf = ([p, q]: readonly [Point, Point]): Point => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+const baseOf = (floor: number) => (floor - 1) * FLOOR;
+
+/** Lowered portcullises on the outside of the curtain wall, at most, and on walls round the courts. */
+const MOST_OUTSIDE = 3;
+const MOST_IN_COURTS = 2;
+/** Closed ways outside keep this far from each other, and from the gates. */
+const APART = 5;
+/** The shares of plain walls that have a blind door, and of the ends of corridors. */
+const BLIND = { corridorEnd: 0.5, destinationRoom: 0.1, gateHall: 0.12, chamber: 0.025 };
+
+export interface BlindOptions { storeys: Storeys; chance(name: string): number }
+
+/** Chooses the blind arches. This comes before the windows, which leave their walls alone. */
+export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, BlindWay> {
+  const { plan } = storeys;
+  const chosen = new Map<string, BlindWay>();
+  const add = (floor: number, cell: string, side: number, style: DoorStyle) => {
+    const { length } = storeys.cells.get(cell)!.sides[side];
+    chosen.set(blindKey(floor, cell, side), { floor, cell, side, style, hole: wayThrough(style.kind === 'portcullis' || style.hasWicket ? 'gate' : 'doorway', length) });
+  };
+  /** The long plain walls of a cell on a floor, with square corners at both ends. */
+  const plainWalls = (floor: number, id: string) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
+    const stand = storeys.standing(floor, id, side);
+    return stand.kind === 'wall' && !stand.opening && side.length > 1.5 && !storeys.opening(floor, id, side.beyond) && !storeys.hasSharpEnd(id, side) ? [{ side, i }] : [];
+  });
+  const waysOf = (room: Room) => [...plan.openings, ...plan.gates.map(({ floor, cell, edge }) => ({ floor, kind: 'doorway' as const, between: [cell, cell], edge }))]
+    .filter(({ floor, kind, between }) => kind !== 'open' && floor === room.floor && between.some((cell) => room.cells.includes(cell)));
+
+  for (const room of plan.rooms) {
+    if (!isIndoors(room) || isStair(room)) continue;
+    const walls = room.cells.flatMap((cell) => plainWalls(room.floor, cell).map((wall) => ({ cell, ...wall })));
+    if (room.kind === 'greatHall') {
+      // Great doors at its far end, as far as can be from the ways that people come in by.
+      const ways = waysOf(room).map(({ edge }) => middleOf(edge));
+      const far = walls.map((wall) => ({ wall, by: Math.min(Infinity, ...ways.map((way) => distance(way, middleOf([wall.side.from, wall.side.to])))) })).sort((a, b) => b.by - a.by)[0];
+      if (far) add(room.floor, far.wall.cell, far.wall.i, GREAT_DOORS);
+      continue;
+    }
+    if (room.kind === 'corridor') {
+      for (const { cell, side, i } of walls) {
+        const { sides } = storeys.cells.get(cell)!;
+        // The end of a straight stretch: it goes on, or came from, straight opposite, and no room is behind.
+        const [dx, dy] = direction(side.from, side.to);
+        const isEnd = sides.some((other) => {
+          const stand = storeys.standing(room.floor, cell, other);
+          const [ox, oy] = direction(other.from, other.to);
+          return Math.hypot(ox + dx, oy + dy) < 0.01 && (stand.kind === 'clear' || stand.kind === 'wall' && (stand.opening === 'arcade' || stand.opening === 'narrowArcade'));
+        });
+        if (isEnd && !isRoom(storeys.at(room.floor, side.beyond)) && chance(`blind ${room.id} ${cell} ${i}`) < BLIND.corridorEnd) add(room.floor, cell, i, chance(`blind kind ${cell}`) < 0.7 ? DOUBLE : IRON_DOUBLE);
+      }
+      continue;
+    }
+    const share = BLIND[room.kind as keyof typeof BLIND] ?? 0;
+    for (const { cell, side, i } of walls) {
+      if (isRoom(storeys.at(room.floor, side.beyond)) || chance(`blind ${room.id} ${cell} ${i}`) >= share) continue;
+      const roll = chance(`blind kind ${room.id} ${cell}`);
+      add(room.floor, cell, i, room.kind === 'gateHall' ? (roll < 0.5 ? PORTCULLIS : IRON_DOUBLE) : isGrand(room) ? GRAND_DOUBLE : roll < 0.75 ? DOUBLE : IRON_DOUBLE);
+      // One is enough for a room.
+      break;
+    }
+  }
+
+  // Lowered portcullises on outside walls, on the ground.
+  const outside = [...storeys.cells.values()].flatMap(({ id }) => {
+    const here = storeys.at(1, id);
+    if (isBuilt(here)) return [];
+    const isCourt = isRoom(here);
+    if (!isCourt && storeys.isInside(id)) return [];
+    return plainWalls(1, id).filter(({ side }) => isCourt || storeys.at(1, side.beyond) === 'solid').map(({ side, i }) => ({ id, i, isCourt, at: middleOf([side.from, side.to]), by: chance(`outer portcullis ${id} ${i}`) }));
+  }).sort((a, b) => a.by - b.by);
+  const kept: Point[] = plan.gates.map(({ edge }) => middleOf(edge));
+  const left = { court: MOST_IN_COURTS, wall: MOST_OUTSIDE };
+  for (const { id, i, isCourt, at } of outside) {
+    const where = isCourt ? 'court' : 'wall';
+    if (left[where] === 0 || kept.some((other) => distance(other, at) < APART)) continue;
+    left[where]--;
+    kept.push(at);
+    add(1, id, i, PORTCULLIS);
+  }
+  return chosen;
+}
+
+/** A rectangle in plan: its middle, the way it runs, and half its length and width. */
+interface Footprint { at: Point; run: Point; long: number; wide: number }
+
+const cornersOf = ({ at: [x, y], run: [rx, ry], long, wide }: Footprint): Point[] =>
+  [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + rx * long * a - ry * wide * b, y + ry * long * a + rx * wide * b]);
+
+/** Whether two rectangles overlap: they do unless a line along a side of either has them on its two sides. */
+function overlaps(one: Footprint, other: Footprint): boolean {
+  const [a, b] = [cornersOf(one), cornersOf(other)];
+  return [one.run, [-one.run[1], one.run[0]], other.run, [-other.run[1], other.run[0]]].every(([nx, ny]) => {
+    const [p, q] = [a, b].map((corners) => corners.map(([x, y]) => x * nx + y * ny));
+    return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p);
+  });
+}
+
+/** How far a point is from a rectangle. */
+function away({ at, run, long, wide }: Footprint, [x, y]: Point): number {
+  const [dx, dy] = [x - at[0], y - at[1]];
+  return Math.hypot(Math.max(0, Math.abs(dx * run[0] + dy * run[1]) - long), Math.max(0, Math.abs(dx * run[1] - dy * run[0]) - wide));
+}
+
+const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: middleOf([from, to]), run: distance(from, to) > 1e-6 ? direction(from, to) : [1, 0], long: distance(from, to) / 2, wide });
+
+/** Half the width kept clear for walking, from the middle of a cell to each of its ways: the player's side, and some to spare. */
+const WALK = 0.2;
+/** What a shaft or pier takes up, its base and capital with it. */
+const SHAFT = PIER + 0.05;
+/** A lamp's middle keeps this far from a door. */
+const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, 'Floor candelabrum': 0.18, Chandelier: 0.36, Fireplace: 0.7 };
+/**
+ * How far out from the wall its hinges may be, beyond the moulding: more where a shaft's base is in the way, or for a leaf to lie
+ * back in front of a whole shaft. */
+const STAND_OFFS = [0, 0.04, 0.1];
+/** How far a leaf may be swung past straight in: as far as there is room for. */
+const LEANS = [90, 65, 50, 40, 30, 20, 12, 6, 0].map((degrees) => (degrees * Math.PI) / 180);
+
+/** The doors placed, and what each takes up of its room's floor. */
+export interface Doors extends Furnishings { blind: ReadonlyMap<string, BlindWay> }
+
+/** What a piece takes up in plan, as `hangDoors` counts it. */
+export function doorFootprint({ at, facing, block }: Furnishing): Footprint | null {
+  if (!block) return null;
+  const middle = (block.from + block.to) / 2;
+  const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+  return { at: [at[0] + fx * middle, at[1] + fy * middle], run: [-fy, fx], long: block.width / 2, wide: (block.to - block.from) / 2 };
+}
+
+export interface HangOptions extends BlindOptions { hasVault(room: Room): boolean; hasWindow(floor: number, cell: string, side: number): boolean; lamps: readonly Lamp[]; blind: ReadonlyMap<string, BlindWay> }
+
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }: HangOptions): Doors {
+  const { plan } = storeys;
+  const models: Model[] = [];
+  const numbers = new Map<string, number>();
+  const pieces: Furnishing[] = [];
+  /** What the leaves hung so far take up, by floor. */
+  const taken = new Map<number, Footprint[]>();
+
+  function add(part: DoorPart, room: string, at: Point, floor: number, facing: number, isSolid: boolean) {
+    const { way } = part;
+    const width = part.kind === 'portcullis' ? way.width : fitLeaves(way, part.leaves)!.width;
+    const model: Model = { kind: part.kind === 'door' ? 'Door leaf' : part.kind === 'iron gate' ? 'Iron gate leaf' : 'Portcullis', width, length: way.top, version: 0, door: part };
+    const key = modelKey(model);
+    if (!numbers.has(key)) {
+      numbers.set(key, models.length);
+      models.push(model);
+    }
+    const piece: Furnishing = {
+      model: numbers.get(key)!, room, at: [...at, baseOf(floor)], facing,
+      block: isSolid ? { width, from: -LEAF.back, to: LEAF.front, height: way.top } : null,
+    };
+    pieces.push(piece);
+  }
+  const partOf = (style: DoorStyle, way: ArchedWay, hand: 'left' | 'right', isRaised = false): DoorPart => {
+    const fit = fitLeaves(way, style.leaves);
+    // The wicket is in the right leaf of two.
+    const hasWicket = style.hasWicket && (style.leaves === 1 || hand === 'right') && fit !== undefined && fitWicket(way, fit) !== undefined;
+    return { ...style, hasWicket, way: { width: way.width, springing: way.springing, top: way.top }, hand, isRaised };
+  };
+
+  // Closed, in the blind arches. Their fronts face the room.
+  for (const { floor, cell, side, hole, style } of blind.values()) {
+    const { from, to } = storeys.cells.get(cell)!.sides[side];
+    const here = storeys.at(floor, cell);
+    const room = isIndoors(here) ? here.id : OUTDOORS;
+    const { at, length } = frameOf(from, to, 0);
+    const [[ox, oy], [ix, iy]] = [at(0, 0, 0), at(0, 1, 0)];
+    const facing = Math.atan2(iy - oy, ix - ox);
+    const spot = (along: number, into: number): Point => [at(along, into, 0)[0], at(along, into, 0)[1]];
+    if (style.kind === 'portcullis') {
+      add(partOf(style, hole, 'left'), room, spot(length / 2, HALF_WALL / 2), floor, facing, true);
+      continue;
+    }
+    const { width } = fitLeaves(hole, style.leaves)!;
+    for (const hand of style.leaves === 2 ? (['left', 'right'] as const) : (['left'] as const)) {
+      // Seen from the room, the left is where the side ends.
+      const hinge = hole.width / 2 - DOOR.gap - width / 2;
+      add(partOf(style, hole, hand), room, spot(length / 2 + (hand === 'left' ? hinge : -hinge), LEAF.back + 0.01), floor, facing, true);
+    }
+  }
+
+  // Open, beside the ways that people walk.
+
+  /** Between which cells the routes go. In a hall that is open on, a leaf may stand at one end of a long open side that none goes through. */
+  const walked = new Set(plan.routes.flatMap((route) => route.slice(1).flatMap(({ floor, cell }, i) => [`${floor} ${cell} ${route[i].cell}`, `${floor} ${route[i].cell} ${cell}`])));
+  const waysAt = new Map<string, { edge: readonly [Point, Point]; hole: Hole | null }[]>();
+  const noteWay = (floor: number, cell: string, edge: readonly [Point, Point], hole: Hole | null) => {
+    const key = `${floor} ${cell}`;
+    waysAt.set(key, [...(waysAt.get(key) ?? []), { edge, hole }]);
+  };
+  /** The long open sides that no route goes through. */
+  const quietSides = new Map<string, (readonly [Point, Point])[]>();
+  /** Whether an open side is left clear: 1.8 m through its middle, or where that cannot be, 1.1 m there or to one side of it. */
+  const isPassable = ([p, q]: readonly [Point, Point], leaves: readonly Footprint[], isWide: boolean) => (isWide ? [0] : [-0.3, 0, 0.3]).some((aside) => {
+    const [[mx, my], [ex, ey]] = [middleOf([p, q]), direction(p, q)];
+    const [x, y] = [mx + ex * aside, my + ey * aside];
+    const path: Footprint = { at: [x, y], run: [-ey, ex], long: 0.5, wide: isWide ? 0.45 : 0.275 };
+    return !leaves.some((leaf) => overlaps(leaf, path));
+  });
+  /** The side of a cell that an opening is in, and the kind of way it is there. */
+  const sideOf = (floor: number, cell: string, [p, q]: readonly [Point, Point]) => {
+    const { sides } = storeys.cells.get(cell)!;
+    const isEnd = (one: Point, other: Point) => distance(one, other) < 1e-6;
+    const side = sides.find(({ from, to }) => (isEnd(from, p) && isEnd(to, q)) || (isEnd(from, q) && isEnd(to, p)));
+    const stand = side && storeys.standing(floor, cell, side);
+    return side && stand?.kind === 'wall' && stand.opening ? { side, kind: stand.opening } : undefined;
+  };
+  /** Whether an open side has a wall leaning in at one of its ends, as beside an octagon. */
+  const isPinched = ({ between, edge: [p, q] }: Opening) => between.some((id) => storeys.cells.get(id)!.sides.some((side) =>
+    [[p, q], [q, p]].some(([a, b]) => distance(side.from, a) < 1e-6 && distance(side.to, b) < 1e-6) && storeys.hasSharpEnd(id, side)));
+  for (const opening of plan.openings) {
+    const { floor, kind, between, edge } = opening;
+    if (kind === 'open' && distance(...edge) > 1.5 && !walked.has(`${floor} ${between[0]} ${between[1]}`) && !isPinched(opening)) {
+      for (const cell of between) quietSides.set(`${floor} ${cell}`, [...(quietSides.get(`${floor} ${cell}`) ?? []), edge]);
+      continue;
+    }
+    for (const cell of between) {
+      const found = sideOf(floor, cell, edge);
+      noteWay(floor, cell, edge, found ? wayThrough(found.kind, found.side.length) : null);
+    }
+  }
+  for (const { floor, cell, edge } of plan.gates) noteWay(floor, cell, edge, wayThrough('gate', distance(...edge)));
+
+  const near = (cell: PlanCell): PlanCell[] => [cell, ...new Set(cell.sides.flatMap(({ beyond }) => (beyond ? [storeys.cells.get(beyond)!] : [])))];
+
+  const vaults = new Map<string, (at: Point) => number>();
+  /** How low the ceiling is over a place on a room's floor. Halls of two storeys have none there, and timber ceilings are level. */
+  function ceilingOver(floor: number, room: Filling, spot: Point): number {
+    const id = storeys.cellAt(...spot)!;
+    if (!isIndoors(room) || !hasVault(room) || storeys.topFloorOf(room, id) > floor) return Infinity;
+    const key = `${floor} ${id}`;
+    if (!vaults.has(key)) {
+      const { cell: { outline }, centre, sides } = storeys.cells.get(id)!;
+      const isOpen = (edge: number) => sides.some(({ from, beyond }) => distance(from, outline[edge]) < 1e-6 && storeys.at(floor, beyond) === room);
+      vaults.set(key, vaultOver(outline, centre, 1, isOpen));
+    }
+    return vaults.get(key)!(spot);
+  }
+
+  /** Whether a leaf can stand somewhere in a room: clear of the walls, their shafts, the lamps, other leaves, and all that is walked. */
+  function isFree(leaf: Footprint, top: number, floor: number, room: Filling, cell: PlanCell, own: Side, isWide: boolean): boolean {
+    const corners = cornersOf(leaf);
+    const middles = corners.map((p, i) => middleOf([p, corners[(i + 1) % 4]]));
+    if ([...corners, ...middles, leaf.at].some(([x, y]) => storeys.at(floor, storeys.cellAt(x, y)) !== room)) return false;
+    for (const { id, sides, centre } of near(cell)) {
+      if (storeys.at(floor, id) !== room) continue;
+      for (const [i, side] of sides.entries()) {
+        const stand = storeys.standing(floor, id, side);
+        const { at, length } = frameOf(side.from, side.to, 0);
+        const spot = (along: number, into: number): Point => [at(along, into, 0)[0], at(along, into, 0)[1]];
+        if (stand.kind === 'wall') {
+          // The wall, its own but for the moulding that the leaf was placed clear of; and the mouldings and the ways in it.
+          const deep = side === own ? HALF_WALL : HALF_WALL + 0.004;
+          if (overlaps(leaf, strip(spot(0, deep / 2), spot(length, deep / 2), deep / 2))) return false;
+          const hole = stand.opening ? wayThrough(stand.opening, length) : blind.get(blindKey(floor, id, i))?.hole;
+          if (side !== own && (hole || hasWindow(floor, id, i))) {
+            const reach = (hole?.width ?? 0.84) / 2 + SURROUND.width;
+            if (overlaps(leaf, strip(spot(length / 2 - reach, 0.21), spot(length / 2 + reach, 0.21), 0.21))) return false;
+          }
+        }
+        // Whatever stands at a corner: a shaft where walls meet, or a column.
+        const isWalled = stand.kind === 'wall' || storeys.standing(floor, id, sides[(i + sides.length - 1) % sides.length]).kind === 'wall';
+        const isCorner = storeys.cells.get(id)!.cell.outline.some((p) => distance(p, side.from) < 1e-6);
+        if (isCorner && away(leaf, side.from) < (isWalled ? SHAFT : SHAFT - 0.06)) return false;
+      }
+      for (const { edge } of waysAt.get(`${floor} ${id}`) ?? []) if (overlaps(leaf, strip(centre, middleOf(edge), WALK))) return false;
+      if ((quietSides.get(`${floor} ${id}`) ?? []).some((edge) => !isPassable(edge, [leaf, ...(taken.get(floor) ?? [])], isWide))) return false;
+    }
+    if (taken.get(floor)?.some((other) => overlaps(leaf, other))) return false;
+    if (plan.crown.floor === floor && away(leaf, plan.crown.at) < 0.6) return false;
+    return !lamps.some(({ kind, room: lit, at: [x, y, z], facing }) => {
+      if (lit !== (isIndoors(room) ? room.id : null) || z > baseOf(floor) + (kind === 'Chandelier' ? top + 0.7 : top) || z < baseOf(floor) - 0.1) return false;
+      const out = kind === 'Wall torch' ? 0.15 : 0;
+      return away(leaf, [x + Math.cos(facing) * out, y + Math.sin(facing) * out]) < LAMP[kind];
+    });
+  }
+
+  /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string): boolean {
+    const room = storeys.at(floor, id);
+    const found = sideOf(floor, id, edge);
+    if (!found) return false;
+    const { side, kind } = found;
+    const way = wayThrough(kind, side.length);
+    const fit = fitLeaves(way, style.leaves);
+    if (!fit) return false;
+    const { at, length } = frameOf(side.from, side.to, 0);
+    const [along, into] = [direction(side.from, side.to), [at(0, 1, 0)[0] - at(0, 0, 0)[0], at(0, 1, 0)[1] - at(0, 0, 0)[1]]];
+    const cell = storeys.cells.get(id)!;
+    const stand = (hand: 'left' | 'right', lean: number, off: number) => {
+      // The front is outside when it is closed, so seen from the front the left is where the side starts.
+      const { hinge, run: { away: aside, into: inward } } = openLeaf(HALF_WALL + SURROUND.proud + off, lean);
+      const way1 = hand === 'left' ? -1 : 1;
+      const run: Point = [along[0] * aside * way1 + into[0] * inward, along[1] * aside * way1 + into[1] * inward];
+      const [hx, hy] = at(length / 2 + way1 * (way.width / 2 + hinge.away), hinge.into, 0);
+      const front: Point = hand === 'left' ? [run[1], -run[0]] : [-run[1], run[0]];
+      const middle: Point = [hx + (run[0] * fit.width) / 2, hy + (run[1] * fit.width) / 2];
+      const [long, wide, shift] = [(fit.width + LEAF.pin) / 2, (LEAF.front + LEAF.back) / 2, (LEAF.front - LEAF.back) / 2];
+      const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
+      return { hand, middle, front, leaf };
+    };
+    /** Whether all along its top it is lower than the ceiling. */
+    const isUnderCeiling = (hand: 'left' | 'right', [mx, my]: Point, [fx, fy]: Point) => Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).every((from) => {
+      const along = (hand === 'left' ? 1 : -1) * (from - fit.width / 2);
+      const top = heightIn(way, from + DOOR.gap);
+      return [-LEAF.back, 0, LEAF.front / 2, LEAF.front].every((out) => ceilingOver(floor, room, [mx - fy * along + fx * out, my + fx * along + fy * out]) > top + 0.01);
+    });
+    const first = chance(`hand ${name}`) < 0.5 ? 'left' : 'right';
+    const choices = style.leaves === 2 ? [['left', 'right'] as const] : [[first] as const, [first === 'left' ? 'right' : 'left'] as const];
+    for (const [isWide, lean, off] of [true, false].flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
+      for (const hands of choices) {
+        const leaves = hands.map((hand) => stand(hand, lean, off));
+        if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
+        for (const { hand, middle, front, leaf } of leaves) {
+          add(partOf(style, way, hand), isIndoors(room) ? room.id : OUTDOORS, middle, floor, Math.atan2(front[1], front[0]), true);
+          taken.set(floor, [...(taken.get(floor) ?? []), leaf]);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A portcullis drawn up into the arch of a way. */
+  function raise(floor: number, id: string, edge: readonly [Point, Point], hole: Hole) {
+    const room = storeys.at(floor, id);
+    const { from, to } = sideOf(floor, id, edge)!.side;
+    const { at } = frameOf(from, to, 0);
+    const [[ox, oy], [ix, iy]] = [at(0, 0, 0), at(0, 1, 0)];
+    add(partOf(PORTCULLIS, hole, 'left', true), isIndoors(room) ? room.id : OUTDOORS, middleOf(edge), floor, Math.atan2(oy - iy, ox - ix), false);
+  }
+
+  for (const [i, { floor, cell, edge }] of plan.gates.entries()) {
+    raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
+    // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
+    const { beyond } = sideOf(floor, cell, edge)!.side;
+    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`);
+  }
+
+  /** Which of a way's two cells its door opens into: a room rather than a corridor, and the grander of two rooms. */
+  const order = ({ floor, between }: Opening, name: string) => {
+    const rank = (id: string) => {
+      const room = storeys.at(floor, id);
+      return !isRoom(room) || !isIndoors(room) || isStair(room) ? 0 : room.kind === 'corridor' || room.kind === 'bridge' ? 1 : isGrand(room) ? 3 : 2;
+    };
+    const [one, other] = between;
+    const sorted = rank(one) - rank(other) || chance(`into ${name}`) - 0.5;
+    return (sorted > 0 ? [one, other] : [other, one]).filter((id) => rank(id) > 0);
+  };
+
+  for (const opening of plan.openings) {
+    const { floor, kind, between: [one, other], edge } = opening;
+    const [a, b] = [storeys.at(floor, one), storeys.at(floor, other)];
+    // Never within one room.
+    if (kind === 'open' || a === b || !isRoom(a) || !isRoom(b)) continue;
+    const name = `${floor} ${one} ${other}`;
+    const found = sideOf(floor, one, edge) ?? sideOf(floor, other, edge);
+    if (!found) continue;
+    const hole = wayThrough(found.kind, found.side.length);
+    if (kind === 'arcade') {
+      // One stretch of corridor to the next: nearly always just an arch. A few on the lower floors can be shut off.
+      if (floor <= 2 && isIndoors(a) && isIndoors(b) && hole.width > 1 && chance(`arcade ${name}`) < 0.14) raise(floor, one, edge, hole);
+      continue;
+    }
+    const [isWide, roll] = [hole.width > 0.7, chance(`door ${name}`)];
+    const isOutside = !isIndoors(a) || !isIndoors(b);
+    const grand = isGrand(a) || isGrand(b);
+    const isPlain = (room: Room) => !isGrand(room) && !isStair(room) && room.kind !== 'corridor';
+    // Between two plain chambers, and at a stair, about a third are only an arch.
+    if (!grand && !isOutside && (isPlain(a) && isPlain(b) || isStair(a) || isStair(b)) && roll < 0.35) continue;
+    const isIron = !grand && (isOutside ? roll < 0.3 : floor === 1 && roll > 0.9);
+    const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
+    const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
+      : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
+    order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)));
+  }
+  return { models, pieces, blind };
+}
+
+/** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */
+const DEEP = { onWall: 0.16, besideTable: 1.24, beyondTable: 0.15 };
+
+/**
+ * The furnishings but for those that a door's leaf would touch. Carpets stay: a door hangs clear of the floor, to pass
+ * over them.
+ */
+export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Furnishings {
+  const byRoom = new Map<string, { leaf: Footprint; low: number; high: number }[]>();
+  for (const piece of doors.pieces) {
+    const leaf = doorFootprint(piece);
+    if (leaf) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), { leaf, low: piece.at[2], high: piece.at[2] + piece.block!.height }]);
+  }
+  const kept = pieces.filter(({ model, room, at: [x, y, z], facing }) => {
+    const { kind, width, length } = models[model];
+    if (kind === 'Large rug' || kind === 'Runner') return true;
+    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+    const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
+    const own: Footprint = kind === 'Trestle table' ? { at: [x, y], run: [fx, fy], long: length / 2 + DEEP.beyondTable, wide: DEEP.besideTable / 2 }
+      : isStanding ? { at: [x, y], run: [fx, fy], long: Math.max(width, length) / 2 + 0.05, wide: Math.max(width, length) / 2 + 0.05 }
+        : { at: [x + (fx * DEEP.onWall) / 2, y + (fy * DEEP.onWall) / 2], run: [-fy, fx], long: width / 2, wide: DEEP.onWall / 2 };
+    return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding ? 1 : length) > low && overlaps(leaf, own));
+  });
+  // Only the models still used, in the order they were.
+  const used = [...new Set(kept.map(({ model }) => model))].sort((a, b) => a - b);
+  const number = new Map(used.map((model, i) => [model, i]));
+  return { models: used.map((model) => models[model]), pieces: kept.map((piece) => ({ ...piece, model: number.get(piece.model)! })) };
+}

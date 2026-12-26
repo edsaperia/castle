@@ -7,6 +7,7 @@ import { createSkyDome, skyward } from '../render/skyDome';
 import { createGroundMaterial } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
 import { glassMaterials, lightInRoom } from './castleLight';
+import { OUTDOORS } from './doors';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
 import { createClothsView, type ClothsView } from './clothsView';
@@ -70,7 +71,8 @@ interface Shown {
   shafts: Shafts;
   land: LandView;
   cloths: ClothsView;
-  furnishings?: FurnishingsView;
+  /** The furnishings, and the doors. */
+  furnishings: FurnishingsView[];
   dispose(): void;
 }
 
@@ -182,7 +184,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
     const eye = { x: last!.x, y: last!.y, z: last!.z };
     lamps.showFor(sight.rooms, sight.outside, eye);
-    furnishings?.showFor(sight.rooms, eye);
+    // Doors in the open are in no room.
+    const places = sight.outside ? new Set([...sight.rooms, OUTDOORS]) : sight.rooms;
+    for (const one of furnishings) one.showFor(places, eye);
     shafts.showFor(sight.rooms, eye);
     land.showFor(eye);
     effort.rooms = sight.rooms.size;
@@ -247,14 +251,14 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, lamps, shafts, land, cloths,
+        object, rooms, outside, doors, sightlines, lamps, shafts, land, cloths, furnishings: [],
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
             if (one instanceof THREE.Mesh) one.geometry.dispose();
           });
           for (const one of [lamps, shafts, land, cloths, ...toFree]) one.dispose();
-          next.furnishings?.dispose();
+          for (const one of next.furnishings) one.dispose();
         },
       };
       // The graphics chip's own programs, which take the longest the first time. Browsers that can, make them on the side.
@@ -293,15 +297,17 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     async furnish({ dressed }, store) {
       const into = shown;
       if (!into) return;
-      const furnishings = createFurnishingsView(dressed, store);
-      furnishings.object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
-      await renderer.compileAsync(furnishings.object, camera, scene);
+      const { roomNumbers } = dressed;
+      const furnishings = [{ pieces: dressed.furnishings, light: dressed.furnishingLight, roomNumbers }, { pieces: dressed.doors, light: dressed.doorLight, roomNumbers }].map((pieces) => createFurnishingsView(pieces, store));
+      const all = groupOf(furnishings.map(({ object }) => object));
+      all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
+      await renderer.compileAsync(all, camera, scene);
       if (into !== shown) {
-        furnishings.dispose();
+        for (const one of furnishings) one.dispose();
         return;
       }
       into.furnishings = furnishings;
-      into.object.add(furnishings.object);
+      into.object.add(all);
       stoodAt = '';
       changed = true;
     },
@@ -340,7 +346,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.flicker(time);
       shown.lamps.burn(time);
       shown.cloths.blow(time);
-      shown.furnishings?.burn(time);
+      for (const one of shown.furnishings) one.burn(time);
       shown.shafts.draw(time, camera);
       renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;

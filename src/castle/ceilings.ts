@@ -45,6 +45,49 @@ function agreedArch(length: number, floorsHigh: number): (k: number) => number {
 }
 
 /**
+ * How low a cell's vault hangs over a place in plan, ribs and all: what stands under it, such as an open door, has to be
+ * lower. `isOpen` is as in `vault`. Places outside the cell are under nothing.
+ */
+export function vaultOver(outline: readonly Point[], centre: Point, floorsHigh: number, isOpen: (edge: number) => boolean): (at: Point) => number {
+  const { edge: edgeTop } = vaultHeights(floorsHigh);
+  const corners = vaultCorners(outline, centre, floorsHigh);
+  const [beside, deep] = [RIB.half + 0.01, RIB.deep + 0.01];
+  return ([x, y]) => {
+    let low = Infinity;
+    corners.forEach((a, i) => {
+      // Under its rib, and a little to either side.
+      const d = direction(a.at, centre);
+      const [far, out] = [(x - a.at[0]) * d[0] + (y - a.at[1]) * d[1], Math.abs((x - a.at[0]) * d[1] - (y - a.at[1]) * d[0])];
+      const long = distance(a.at, centre);
+      if (far >= 0 && far <= long && out < beside) low = Math.min(low, a.rib(far / long) - deep - 0.03);
+
+      const b = corners[(i + 1) % corners.length];
+      if (inLine(a.at, b.at, centre)) return;
+      const [length, middle] = [distance(a.at, b.at), along(a.at, b.at, 1 / 2)];
+      const [run, into] = [direction(a.at, b.at), leftOf(direction(a.at, b.at))];
+      const off = (x - a.at[0]) * into[0] + (y - a.at[1]) * into[1];
+      const share = ((x - a.at[0]) * run[0] + (y - a.at[1]) * run[1]) / length;
+      if (isOpen(i) && off >= 0 && off < RIB.half * 1.6 + 0.01 && share >= 0 && share <= 1) low = Math.min(low, agreedArch(length, floorsHigh)(1 - Math.abs(share * 2 - 1)) - RIB.deep * 1.6 - 0.01);
+      // Under the web between them: how far out from the middle of the vault, and how far to one side, as `vault` has it.
+      const depth = (centre[0] - a.at[0]) * into[0] + (centre[1] - a.at[1]) * into[1];
+      const lambda = 1 - off / depth;
+      if (lambda < 0 || lambda > 1 || lambda < 1e-6) return;
+      const [mx, my] = [(x - centre[0]) / lambda + centre[0] - middle[0], (y - centre[1]) / lambda + centre[1] - middle[1]];
+      const side = ((mx * run[0] + my * run[1]) * 2) / length;
+      if (Math.abs(side) > 1) return;
+      const [corner, course] = [side < 0 ? a : b, lambda * Math.abs(side)];
+      const t = course > 1 - 1e-9 ? 0 : (1 - lambda) / (1 - course);
+      const top = Math.max(a.foot, b.foot) + Math.min(edgeTop - Math.max(a.foot, b.foot), length * 1.2);
+      const steep = Math.max(1, (top - Math.max(a.foot, b.foot)) / (length / 2));
+      const edge = corner.foot + (archHeight(1 - course, 1, steep) / steep) * (top - corner.foot);
+      // Its real sheet is flat between a few rows, and so a little lower than the curve.
+      low = Math.min(low, edge * (1 - t) + corner.rib(1 - course) * t - 0.03);
+    });
+    return low;
+  };
+}
+
+/**
  * Stone between a cell's rib and the arch over half a side of the octagon beside it, which is open to it. The octagon's
  * arch is at its lowest where the cell's side is pushed in, and at its highest at the cell's outer corner.
  */

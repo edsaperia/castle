@@ -69,7 +69,8 @@ export interface HalfWall {
 }
 
 const GLASS = 0.006;
-const SURROUND = { width: 0.065, proud: 0.03 };
+/** The moulding round a hole. */
+export const SURROUND = { width: 0.065, proud: 0.03 };
 
 export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glass, surround = true, foot = 0, thickness = HALF_WALL, onlyOver = false }: HalfWall) {
   const { length, at } = frame;

@@ -22,6 +22,8 @@ export const DOOR = {
   /** A plank is about this wide. */
   plank: metres(0.2),
   thick: metres(0.07),
+  /** Leaves hang this far over the floor, to pass over a carpet. */
+  foot: metres(0.03),
   /** The most a single leaf can fill; a wider way has two. */
   widestSingle: metres(1.9),
   narrowest: metres(0.6),

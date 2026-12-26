@@ -126,7 +126,7 @@ export class Storeys {
   }
 
   /** Whether a cell has a corner sharper than a right angle at either end of one of its sides, as beside an octagon. */
-  private hasSharpEnd(id: string, side: Side): boolean {
+  hasSharpEnd(id: string, side: Side): boolean {
     const { sides } = this.cells.get(id)!;
     return sides.some(({ from: at, to }, i) => {
       const { from } = sides[(i + sides.length - 1) % sides.length];
