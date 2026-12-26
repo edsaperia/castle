@@ -62,6 +62,23 @@ describe('walking on the level', () => {
 });
 
 describe('walls', () => {
+  it('do not hold a player who is exactly in line with one, away from its end', () => {
+    // A strip of a moulding along a castle's diagonal, half a wall's height up, as in seed 1147, and others that share its part of the tree.
+    const [end, low, high] = [0.5187005996704102, 0.5, 0.6000000238418579];
+    const strip = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([end, low, -end, -end, low, end, -end, high, end, end, low, -end, -end, high, end, end, high, -end], 3));
+    const level = createMeshLevel([floor, strip, box(-4, 0, 2.5, -3.9, 1, 3)]);
+    for (let i = 0; i < 400; i++) {
+      const at = 0.65 + i * 0.004;
+      // On the line, but for the last bit of a number, or a hair to one side of it.
+      for (const off of [2 ** -53, 1e-12, 1e-9, 1e-8, 1e-7, -1e-9]) expect(level.nearest(-at, at * (1 - off), 0.2, 0.875, 0.125), `at ${at}, ${off} off`).toBeUndefined();
+    }
+    // In the strip itself, and through it, it is met.
+    expect(level.nearest(-0.3, 0.3, 0.2, 0.875, 0.125)?.distance).toBeCloseTo(0, 9);
+    let player = placePlayer(-2.4, 0, 2.4, -Math.PI / 4);
+    player = walkFor(level, player, 4, FORWARD);
+    expect(Math.hypot(player.x, player.z)).toBeLessThan(end * Math.SQRT2 + 0.14);
+  });
+
   const wall = box(1, 0, -20, 1.12, 2, 20);
 
   it('stops at a wall, half its own width away', () => {
