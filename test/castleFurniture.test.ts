@@ -196,9 +196,11 @@ describe('the furniture of the chambers', () => {
     }
   });
 
+  let again: ReturnType<typeof dressCastle>['furnishings'];
+  beforeAll(() => { again = dressCastle(firstPlan(USUAL_RECIPE, 1)).furnishings; });
+
   it('is the same for the same castle', () => {
     const [{ castle }] = castles;
-    const again = dressCastle(firstPlan(USUAL_RECIPE, 1)).furnishings;
     expect(again.models.map(modelKey)).toEqual(castle.furnishings.models.map(modelKey));
     expect(again.pieces).toEqual(castle.furnishings.pieces);
   });
