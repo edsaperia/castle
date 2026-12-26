@@ -10,7 +10,7 @@ import type { Point } from '../src/grid/grid';
 import { each } from './helpers/castleChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
-interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; guards: { graph: NavGraph; patrols: Patrol[] } }
+interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; raw: NavGraph; guards: { graph: NavGraph; patrols: Patrol[] } }
 let castles: Walked[] = [];
 beforeAll(() => {
   castles = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
@@ -18,9 +18,10 @@ beforeAll(() => {
     const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     const level = createMeshLevel([flat, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
+    const raw = { ...graph, next: graph.next.map((next) => [...next]) };
     // As the page does, before any guard walks.
     while (!clearJoins(graph, level)(1000));
-    return { plan, dressed, level, guards: { graph, patrols: planPatrols(graph, plan.gate, plan.seed) } };
+    return { plan, dressed, level, raw, guards: { graph, patrols: planPatrols(graph, plan.gate, plan.seed) } };
   });
 }, 60_000);
 
@@ -86,10 +87,32 @@ describe('the guards’ graph of a castle', () => {
     });
   });
 
-  it('never crosses a closed gate, a portcullis or railings', () => {
-    each(castles, ({ dressed: { storeys }, guards: { graph } }) => {
+  it('goes from cell to cell only through the plan’s openings', () => {
+    each(castles, ({ plan, raw: graph }) => {
+      const middles = new Set(plan.openings.map(({ floor, edge: [p, q] }) => `${floor} ${((p[0] + q[0]) / 2).toFixed(3)} ${((p[1] + q[1]) / 2).toFixed(3)}`));
+      const ways = graph.kind.flatMap((kind, id) => (kind === 'way' ? [id] : []));
+      expect(ways.length).toBeGreaterThan(100);
+      for (const id of ways) expect(middles.has(`${graph.floor[id]} ${graph.x[id].toFixed(3)} ${graph.y[id].toFixed(3)}`), `a way at ${graph.x[id]}, ${graph.y[id]}`).toBe(true);
+      // And a cell's middle is joined only to ways, or to the steps of an open stairwell's flight.
+      graph.next.forEach((next, id) => {
+        if (graph.kind[id] === 'cell') for (const other of next) expect(graph.kind[other]).not.toBe('cell');
+      });
+    });
+  });
+
+  it('never crosses or stops in a closed gate, a portcullis or railings', () => {
+    each(castles, ({ dressed: { storeys }, raw: graph }) => {
       expect(storeys.grilles.length).toBeGreaterThan(2);
       for (const { floor, edge } of storeys.grilles) {
+        const [[px, py], [qx, qy]] = edge;
+        const length = Math.hypot(qx - px, qy - py);
+        graph.x.forEach((x, id) => {
+          if (graph.floor[id] !== floor) return;
+          // How far from the grille's line, and how far along it.
+          const along = ((x - px) * (qx - px) + (graph.y[id] - py) * (qy - py)) / length;
+          const off = Math.abs((x - px) * (qy - py) - (graph.y[id] - py) * (qx - px)) / length;
+          expect(along > -0.01 && along < length + 0.01 && off < 0.05, `place ${id} in the grille at ${x}, ${graph.y[id]}`).toBe(false);
+        });
         graph.next.forEach((next, a) => {
           for (const b of next) {
             if (graph.floor[a] !== floor && graph.floor[b] !== floor) continue;
@@ -97,6 +120,22 @@ describe('the guards’ graph of a castle', () => {
           }
         });
       }
+    });
+  });
+
+  it('loses to furniture only joins in rooms that have some: none in corridors, on bridges, on wall-walks or up stairs', () => {
+    each(castles, ({ raw, guards: { graph } }) => {
+      let lost = 0;
+      raw.next.forEach((next, a) => {
+        for (const b of next) {
+          if (graph.next[a].includes(b)) continue;
+          lost++;
+          const kinds = [a, b].map((id) => raw.roomKind[id]).filter(Boolean);
+          expect(kinds.length).toBeGreaterThan(0);
+          for (const kind of kinds) expect(['chamber', 'greatHall', 'destinationRoom', 'courtyard', 'topRoom', 'towerRoom', 'gateHall']).toContain(kind);
+        }
+      });
+      expect(lost).toBeGreaterThan(0);
     });
   });
 

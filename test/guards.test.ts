@@ -10,6 +10,7 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, type Player } from '../src/player/movement';
 import { TARGETS } from '../src/prototypes/hits';
+import { GUARDS } from '../src/guards/tuning';
 
 let graph: NavGraph;
 let patrols: Patrol[];
@@ -126,5 +127,22 @@ describe('guards in the castle', () => {
     run(guards, AWAY, 4.5);
     expect(guards.bodies[0].state).toBe('searching');
     for (const own of stop) own();
+  });
+});
+
+describe('guards’ speed', () => {
+  // A phone has 16 ms for a picture; the guards may have a sixteenth of it.
+  it('six guards, all awake and one beside a running player, take under 1 ms a picture on average [timed]', () => {
+    // Every guard within sight and hearing of a player who runs about among them: the most they have to do.
+    const near = createGuards({ graph, patrols, level, isInside, daylight: 1 }).bodies[0];
+    const runner = { ...placePlayer(near.x + 1, near.y, near.z + 1), vx: 1.75, standing: true };
+    const awake = { ...GUARDS, awakeReach: 1000 };
+    const busy = createGuards({ graph, patrols, level, isInside, daylight: 1 }, awake);
+    const began = performance.now();
+    for (let k = 0; k < 600; k++) busy.advance(1 / 60, runner);
+    const each = (performance.now() - began) / 600;
+    console.log(`guards: ${each.toFixed(3)} ms a picture, ${patrols.length} guards`);
+    expect(patrols).toHaveLength(6);
+    expect(each).toBeLessThan(1);
   });
 });
