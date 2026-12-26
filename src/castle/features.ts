@@ -16,8 +16,10 @@ import { greatArches } from './features/greatArches';
 import { lamps } from './features/lamps';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
+import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
 import { stairs } from './features/stairs';
+import { wallParts } from './features/wallParts';
 import { wideHalls } from './features/wideHalls';
 
 /** A feature whatever its name. What it has made is only ever given back to it. */
@@ -25,6 +27,7 @@ import { wideHalls } from './features/wideHalls';
 export type AnyFeature = CastleFeature<any>;
 
 export const FEATURES: readonly AnyFeature[] = [
+  prototypes,
   stairs,
   bridgePiers,
   greatArches,
@@ -41,6 +44,7 @@ export const FEATURES: readonly AnyFeature[] = [
   furnishings,
   garden,
   cloths,
+  wallParts,
 ];
 
 /** What one feature has made. */

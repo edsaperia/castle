@@ -20,7 +20,7 @@ const CASTLES = ([['valley', 1], ['coast', 3]] as const).map(([siteKind, seed]) 
   const planned = planFor(recipe, seed);
   const { dressed, plan } = buildStone(recipe, seed, planned);
   const { ground } = buildLand(recipe, seed, planned);
-  const land = makeLand(ground.terrain);
+  const land = makeLand(ground.terrain, ground.toPlan.elements);
   const toMap = ground.toPlan.clone().invert();
   const onMap = (x: number, y: number) => {
     const { x: mx, z: mz } = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
