@@ -18,7 +18,7 @@ import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import { layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import type { MeshData } from './meshData';
-import { Storeys } from './storeys';
+import { Storeys, type Grille } from './storeys';
 
 /** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
 export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' };
@@ -132,7 +132,7 @@ export interface PackedStone {
   dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
   cloths: CastleCloths;
   /** What its storeys were made with, besides the plan. They are quick to make again. */
-  storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[] };
+  storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[]; grilles: readonly Grille[] };
   level: PackedLevel;
 }
 /** The same before its level is worked out, which another thread can do. */
@@ -140,7 +140,7 @@ export type PackedShape = Omit<PackedStone, 'level'>;
 export interface PackedLand { land: Land; turn: number; toPlan: number[]; level: PackedLevel }
 
 export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
-  ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers } });
+  ({ plan, dressed, cloths: placeCloths({ plan, storeys, ...dressed }), storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnType<typeof buildLand>): PackedLand =>
   ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), level });
@@ -160,8 +160,8 @@ export interface OpenCastle extends CastleShape {
   start: Player;
 }
 
-export function openShape({ plan, dressed, cloths, storeys: { raised, towers } }: PackedShape, { land, turn, toPlan }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan) };
+export function openShape({ plan, dressed, cloths, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan }: PackedLand): CastleShape {
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, cloths, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan) };
 }
 export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
   ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start: startBefore(shape.plan) });

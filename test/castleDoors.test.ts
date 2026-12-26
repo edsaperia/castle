@@ -16,6 +16,7 @@ const baseOf = (floor: number) => (floor - 1) * 2;
 type Spot = readonly [x: number, y: number, z: number];
 const doorOf = ({ doors }: DressedCastle, { model }: Furnishing) => doors.models[model].door!;
 const leavesOf = (castle: DressedCastle) => castle.doors.pieces.filter((piece) => doorOf(castle, piece).kind !== 'portcullis');
+/** Whether a piece is one of the doors in a blind arch. */
 const isBlind = ({ doors, storeys }: DressedCastle, { at: [x, y, z] }: Furnishing) => [...doors.blind.values()].some(({ floor, cell, side }) => {
   const { from, to, length } = storeys.cells.get(cell)!.sides[side];
   const [ex, ey] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
@@ -24,6 +25,10 @@ const isBlind = ({ doors, storeys }: DressedCastle, { at: [x, y, z] }: Furnishin
   const into = dy * ex - dx * ey;
   return baseOf(floor) === z && Math.abs(dx * ex + dy * ey) < 0.4 && into > 0 && into < 0.12;
 });
+
+/** Whether it is shut, in a blind arch or as a grille in the middle of a wall. `castleGrilles.test.ts` is about grilles. */
+const isShut = (castle: DressedCastle, piece: Furnishing) => isBlind(castle, piece) || castle.storeys.grilles.some(({ floor, edge: [p, q] }) =>
+  baseOf(floor) === piece.at[2] && Math.hypot((p[0] + q[0]) / 2 - piece.at[0], (p[1] + q[1]) / 2 - piece.at[1]) < 0.35);
 
 /** A place on a leaf: `along` it from its middle, `out` from its back, and `up`. */
 const onLeaf = ({ at: [x, y, z], facing }: Furnishing, along: number, out: number, up: number): Spot =>
@@ -46,7 +51,7 @@ describe('the castle’s doors', () => {
       const kinds = new Set(castle.doors.models.map(({ door }) => `${door!.kind}${door!.isRaised ? ' raised' : ''}${door!.hasWicket ? ' wicket' : ''}`));
       for (const kind of ['door', 'door wicket', 'iron gate', 'portcullis', 'portcullis raised']) expect(kinds).toContain(kind);
       expect(castle.doors.models.length).toBeLessThan(30);
-      const open = leavesOf(castle).filter((piece) => !isBlind(castle, piece));
+      const open = leavesOf(castle).filter((piece) => !isShut(castle, piece));
       expect(open.length).toBeGreaterThan(100);
       expect(castle.doors.blind.size).toBeGreaterThan(5);
       expect(castle.doors.blind.size).toBeLessThan(open.length / 5);
@@ -69,9 +74,9 @@ describe('the castle’s doors', () => {
         const own = [...doors.blind.values()].filter(({ floor, cell }) => storeys.at(floor, cell) === hall);
         expect(own.map(({ style }) => [style.isGrand, style.hasWicket, style.leaves])).toEqual([[true, true, 2]]);
       }
-      // No plain leaf hangs in the top room.
+      // No plain door leads to the top room.
       const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
-      const top = doors.pieces.filter(({ room }) => room === topRoom);
+      const top = doors.pieces.filter((piece) => piece.room === topRoom && !isShut(castle, piece));
       expect(top.length).toBeGreaterThan(0);
       for (const piece of top) expect(doorOf(castle, piece).isGrand).toBe(true);
     });
@@ -94,7 +99,7 @@ describe('open doors', () => {
       const wrong: string[] = [];
       let checked = 0;
       for (const piece of leavesOf(castle)) {
-        if (isBlind(castle, piece)) continue;
+        if (isShut(castle, piece)) continue;
         const { way, leaves, hand } = doorOf(castle, piece);
         const { width } = castle.doors.models[piece.model];
         // The gates' own stand outside.
@@ -213,7 +218,7 @@ describe('open doors', () => {
   });
 });
 
-describe('closed doors, gates and portcullises', () => {
+describe('closed doors of wood', () => {
   it('stand only in walls with no way through them, on the floor of a room or on the ground', () => {
     let count = 0;
     each(CASTLES, ({ plan, storeys, doors, windows }) => {
@@ -243,7 +248,7 @@ describe('closed doors, gates and portcullises', () => {
       const ray = new THREE.Ray();
       for (const piece of castle.doors.pieces.filter((one) => !doorOf(castle, one).isRaised && isBlind(castle, one))) {
         const { width, door } = castle.doors.models[piece.model];
-        const deep = door!.kind === 'portcullis' ? 0.06 : 0.035;
+        const deep = 0.035;
         for (const along of [-0.4, 0, 0.4]) {
           const [x, y, z] = onLeaf(piece, along * width, 0.5, 0.5);
           ray.origin.set(x, z, -y);
@@ -256,17 +261,20 @@ describe('closed doors, gates and portcullises', () => {
     });
   });
 
-  it('are off every banner, and are shaded as the stone is when they are outside', () => {
-    each(CASTLES, ({ doors, doorLight, onWalls }) => {
+  it('and open ones are off every banner, and are shaded as the stone is when they are outside', () => {
+    each(CASTLES, (castle) => {
+      const { doors, doorLight, onWalls } = castle;
       const outside = doors.pieces.flatMap((piece, i) => (piece.room === OUTDOORS ? [{ piece, i }] : []));
       expect(outside.length).toBeGreaterThan(0);
-      for (const { piece: { at: [x, y] }, i } of outside) {
+      for (const { piece, i } of outside) {
+        const [x, y] = piece.at;
         // No room's lamps, and of the sky no less than 0.14, the darkest corner's, and no more than about 0.87, all there is so low down.
         const [low, high, lamp, sky] = doorLight.slice(i * 4, i * 4 + 4);
         expect([low, high, lamp]).toEqual([0, 0, 0]);
         expect(sky / 255).toBeGreaterThanOrEqual(0.139);
         expect(sky / 255).toBeLessThan(0.89);
-        expect(onWalls.some(({ from, to, low, high }) => low === 0 && high > 1.7 && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 1)).toBe(true);
+        // A grille is a way like any other, which `castleCloths.test.ts` keeps banners off.
+        if (!isShut(castle, piece)) expect(onWalls.some(({ from, to, low, high }) => low === 0 && high > 1.7 && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 1)).toBe(true);
       }
     });
   });
