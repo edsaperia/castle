@@ -5,6 +5,7 @@ import { distantHillsGeometry, distantSeaGeometry } from '../render/distantHills
 import { groundGeometry, waterGeometry } from '../render/terrainView';
 import type { Heightfield } from '../terrain/heightfield';
 import type { Terrain } from '../terrain/terrain';
+import { extentOf, ExtentMaker, type Extent } from './extents';
 import { packGeometry, type PackedGeometry } from './packed';
 
 /**
@@ -22,10 +23,12 @@ export interface TreeGroup {
   ball: Ball;
   matrices: Float32Array;
   colours: Float32Array;
+  /** Where they are, in the plan's coordinates. */
+  extent: Extent;
 }
 
 /** A sheet of water or hills in pieces that share their corners. */
-export interface Pieces { corners: PackedGeometry; pieces: { ball: Ball; index: Uint32Array }[] }
+export interface Pieces { corners: PackedGeometry; pieces: { ball: Ball; index: Uint32Array; extent: Extent }[] }
 
 export interface Land {
   /** The corners that all tiles share: `size` each way, `spacing` apart. */
@@ -33,6 +36,8 @@ export interface Land {
   size: number;
   spacing: number;
   tiles: Ball[];
+  /** Where each tile's ground is, in the plan's coordinates. */
+  tilesAt: Extent[];
   /**
    * For each corner, how far off the ground would look there if the triangles whose longest side it is the middle of were
    * not halved, counting all the halving that would come after; and how far away from it the last of those corners are.
@@ -145,7 +150,7 @@ const ballOf = (points: Iterable<readonly [number, number, number]>, spare = 0):
 };
 
 /** Divides a shape by where its triangles are, so that what is behind the player can be left out. */
-function inPieces(geometry: THREE.BufferGeometry): Pieces {
+function inPieces(geometry: THREE.BufferGeometry, toPlan: readonly number[]): Pieces {
   const { index, ...corners } = packGeometry(geometry);
   const positions = geometry.getAttribute('position').array;
   if (!index?.length) return { corners: { ...corners, index: null }, pieces: [] };
@@ -160,11 +165,18 @@ function inPieces(geometry: THREE.BufferGeometry): Pieces {
   }
   return {
     corners: { ...corners, index: null },
-    pieces: [...pieces.values()].map((own) => ({ index: Uint32Array.from(own), ball: ballOf(own.map((i) => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]] as const)) })),
+    pieces: [...pieces.values()].map((own) => ({ index: Uint32Array.from(own), extent: extentOf(positions, own, toPlan), ball: ballOf(own.map((i) => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]] as const)) })),
   };
 }
 
-function treeGroups({ trees, field }: Terrain): TreeGroup[] {
+/** A place on the map, in the plan. The plan is only turned and moved. */
+const onPlan = (m: readonly number[], x: number, y: number) => [m[0] * x - m[8] * y + m[12], -(m[2] * x - m[10] * y + m[14])] as const;
+/** How far a tree's branches reach from its stem, as a share of its height. */
+const TREE_REACH = 0.31;
+/** The ground's extent is taken from pieces of so many squares each way. */
+const BLOCK = 8;
+
+function treeGroups({ trees, field }: Terrain, toPlan: readonly number[]): TreeGroup[] {
   const whole = (field.size - 1) * field.spacing;
   const groups = new Map<number, number[]>();
   const of = (value: number) => Math.min(GROUPS - 1, Math.max(0, Math.floor((value / whole + 0.5) * GROUPS)));
@@ -176,31 +188,50 @@ function treeGroups({ trees, field }: Terrain): TreeGroup[] {
   const [matrix, tint, size] = [new THREE.Matrix4(), new THREE.Color(), new THREE.Vector3()];
   return [...groups.values()].map((own) => {
     const [matrices, colours] = [new Float32Array(own.length * 16), new Float32Array(own.length * 3)];
+    const extent = new ExtentMaker();
     own.forEach((i, k) => {
       const { x, y, ground, height } = trees[i];
+      const [px, py] = onPlan(toPlan, x, y);
+      const wide = TREE_REACH * height;
+      extent.add(px - wide, px + wide, py - wide, py + wide, ground - 0.15 + toPlan[13], ground + height + toPlan[13]);
       const vary = (i * 0.618034) % 1;
       matrix.makeRotationY(vary * 2 * Math.PI).scale(size.setScalar(height)).setPosition(x, ground - 0.15, -y).toArray(matrices, k * 16);
       tint.setHSL(0.27 + vary * 0.07, 0.34, 0.2 + ((i * 0.7548) % 1) * 0.08).toArray(colours, k * 3);
     });
-    return { matrices, colours, ball: ballOf(own.map((i) => [trees[i].x, trees[i].ground + trees[i].height / 2, -trees[i].y] as const), 2) };
+    return { matrices, colours, extent: extent.finish(), ball: ballOf(own.map((i) => [trees[i].x, trees[i].ground + trees[i].height / 2, -trees[i].y] as const), 2) };
   });
 }
 
-export function makeLand(terrain: Terrain): Land {
+/** `toPlan` is the matrix from the map's drawing coordinates to the plan's. */
+export function makeLand(terrain: Terrain, toPlan: readonly number[]): Land {
   const { size, spacing } = terrain.field;
   const ground = packGeometry(groundGeometry(terrain));
   const [positions, normals, colours] = ['position', 'normal', 'color'].map((name) => ground.attributes.find((one) => one.name === name)!.numbers);
   const tiles: Ball[] = [];
+  const tilesAt: Extent[] = [];
+  const rise = toPlan[13];
+  const blockAt = (extent: ExtentMaker, row: number, column: number) => {
+    let [low, high] = [Infinity, -Infinity];
+    for (let r = row; r <= row + BLOCK; r++) {
+      for (let i = r * size + column; i <= r * size + column + BLOCK; i++) [low, high] = [Math.min(low, positions[i * 3 + 1]), Math.max(high, positions[i * 3 + 1])];
+    }
+    const corners = [row, row + BLOCK].flatMap((r) => [column, column + BLOCK].map((c) => onPlan(toPlan, positions[(r * size + c) * 3], -positions[(r * size + c) * 3 + 2])));
+    const [xs, ys] = [0, 1].map((axis) => corners.map((p) => p[axis]));
+    extent.add(Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), low + rise, high + rise);
+  };
   for (let row = 0; row + TILE_SQUARES < size; row += TILE_SQUARES) {
     for (let column = 0; column + TILE_SQUARES < size; column += TILE_SQUARES) {
       const points: [number, number, number][] = [];
       for (let r = row; r <= row + TILE_SQUARES; r++) for (let i = r * size + column; i <= r * size + column + TILE_SQUARES; i++) points.push([positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]);
       tiles.push(ballOf(points));
+      const extent = new ExtentMaker();
+      for (let r = 0; r < TILE_SQUARES; r += BLOCK) for (let c = 0; c < TILE_SQUARES; c += BLOCK) blockAt(extent, row + r, column + c);
+      tilesAt.push(extent.finish());
     }
   }
   return {
-    ground: { ...ground, index: null }, size, spacing, tiles, ...measureFaults(terrain.field, colours, normals), trees: treeGroups(terrain),
-    water: inPieces(waterGeometry(terrain)), distantHills: inPieces(distantHillsGeometry(terrain)), distantSea: inPieces(distantSeaGeometry(terrain)),
+    ground: { ...ground, index: null }, size, spacing, tiles, tilesAt, ...measureFaults(terrain.field, colours, normals), trees: treeGroups(terrain, toPlan),
+    water: inPieces(waterGeometry(terrain), toPlan), distantHills: inPieces(distantHillsGeometry(terrain), toPlan), distantSea: inPieces(distantSeaGeometry(terrain), toPlan),
   };
 }
 

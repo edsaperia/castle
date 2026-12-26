@@ -1,7 +1,8 @@
 // The guards of the prototype mode in the real castle, on `vite preview` of the build:
 //   node test/browser/guards.ts [folder for pictures, or -] [time of day]
 // A guard walks its round; one spots a player who stands in its cone, chases and catches them, and "Caught!" puts them back
-// at the start; another spots a player who then vanishes, searches, and goes back to its round. With a folder, it keeps
+// at the start; another spots a player who then vanishes, searches, and goes back to its round; and a crossbow bolt (G)
+// knocks one down, and it gets up searching. With a folder, it keeps
 // pictures from the player's eye, the chase among them. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -55,13 +56,17 @@ step(`they walk their rounds: ${walked.map((far) => far.toFixed(1)).join(', ')} 
 
 /** Stands the player a few steps ahead of a guard, facing it, and says which guard. */
 async function standBefore(): Promise<number> {
-  const now = await bodies();
-  for (let i = 0; i < now.length; i++) {
-    const spot = await page.evaluate((i: number) => (window as any).castleChecks.guards.spotAhead(i), i);
-    if (!spot) continue;
-    const yaw = Math.atan2(spot.x - now[i].x, spot.z - now[i].z);
-    await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [spot.x, spot.y, spot.z, yaw]);
-    return i;
+  // A guard has one only while it walks on along its round, in sight of the next places: some do at any moment.
+  for (let tries = 0; tries < 40; tries++) {
+    const now = await bodies();
+    for (let i = 0; i < now.length; i++) {
+      const spot = await page.evaluate((i: number) => (window as any).castleChecks.guards.spotAhead(i), i);
+      if (!spot) continue;
+      const yaw = Math.atan2(spot.x - now[i].x, spot.z - now[i].z);
+      await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [spot.x, spot.y, spot.z, yaw]);
+      return i;
+    }
+    await wait(250);
   }
   throw new Error('no guard has a place ahead of it');
 }
@@ -102,6 +107,32 @@ const lost = await changesOf(i, since);
 assert.equal(lost.at(-1), 'patrolling', lost.join(' → '));
 assert.ok(lost.includes('searching') || lost.includes('returning'), lost.join(' → '));
 step(`guard ${i} loses a player who gets away: ${lost.join(' → ')}`);
+
+// A crossbow bolt (src/play/, G) at a guard ahead knocks it down; it gets up searching.
+let struck = -1;
+for (let tries = 0; tries < 6 && struck < 0; tries++) {
+  await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
+  i = await standBefore();
+  const target = (await bodies())[i];
+  const [x, y, z] = await player();
+  await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [x, y, z, Math.atan2(x - target.x, z - target.z)]);
+  since = await logged();
+  await page.keyboard.press('g');
+  for (let k = 0; k < 20 && struck < 0; k++) {
+    if ((await changesOf(i, since)).includes('stunned')) struck = i;
+    else await wait(100);
+  }
+  // Missed, or caught first: back to the start, and again.
+  if (struck < 0) await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);
+}
+assert.ok(struck >= 0, 'no bolt hit a guard');
+await wait(1500);
+await picture('stunned');
+await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);
+await page.waitForFunction((i: number) => (window as any).castleChecks.guards.bodies()[i].state !== 'stunned', struck, { timeout: 15_000 });
+const up = await changesOf(struck, since);
+assert.equal(up[up.indexOf('stunned') + 1], 'searching', up.join(' → '));
+step(`a bolt knocks guard ${struck} down, and it gets up searching (${up.join(' → ')})`);
 
 assert.deepEqual(errors, []);
 step('no errors on the page');

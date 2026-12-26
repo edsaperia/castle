@@ -21,12 +21,14 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
+| `workRooms.ts` | Which rooms are the kitchen, the stable and the store rooms ([FURNITURE.md](FURNITURE.md)) |
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
 | `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
 | `grounds.ts` | The lawns and garden plots on the flat land round the castle ([GROUNDS.md](GROUNDS.md)) |
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in those plots ([PLANTING.md](PLANTING.md)) |
+| `weathering.ts`, `outerWalls.ts`, `rainStreaks.ts`, `wallPlants.ts`, `onWallsView.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -69,6 +71,7 @@ A feature is one thing that a castle has, such as its doors, its lamps or its ga
    | `make` | the stone's thread, once the walls stand | its plain data, and any stone, through `outsideAt(place)`, `inRoom(room)` or `addOutside(name, maker)` |
    | `props` | the stone's thread | many copies of a few models. They are lit, solid and drawn with no more work |
    | `lights` | the stone's thread and the page | its lamps |
+   | `meshes` | the stone's thread | what its `view` draws outside by itself, to be shaded as the stone is |
    | `solids` | the stone's thread | what else the player meets of it, besides its stone and its props |
    | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, what is only seen there, and what is solid |
    | `paint` | another thread | one picture for the castle's seed |
@@ -134,7 +137,7 @@ With the site `river` or `gorge` the plan has a channel through its middle ([FLO
 
 ## Furnishings
 
-Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), its shields, weapons and armour ([ARMS.md](ARMS.md)), and the furniture of its chambers, which are bedchambers, studies, bath rooms and more ([FURNITURE.md](FURNITURE.md)).
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, a kitchen, a stable, a store room, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), its shields, weapons and armour ([ARMS.md](ARMS.md)), and the furniture of its chambers, which are bedchambers, studies, bath rooms and more ([FURNITURE.md](FURNITURE.md)).
 
 - **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
 - **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.
@@ -144,7 +147,7 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 ## Age
 
-Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
+Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
 
 ## Grass
 
@@ -180,7 +183,8 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
 - **Rock's grain** on the ground, which is slow noise, is worked out only where the ground is bare and near enough to show it.
 - **Trees** more than 22 units off are four-sided cones.
-- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
+- Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, between its two sides and between its foot and its top, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
+- What the castle's own walls hide outside is left out too: patches of its stone, the ground, trees, water and hills, and doors with the rooms behind them. `outlook.ts` sends 2,048 level rays from the eye over the plan, all round or out through the ways, and keeps for each how high the solid stone it has passed hides what is behind. What stands outside knows from its thread how low and high it is in each square of the plan (`extents.ts`). It errs one way only: something hidden may be drawn, but nothing in sight is left out. It takes 1 to 4 ms on the build machine, once every 12 cm of the way. Whoever adds stone outside with `outsideAt` or `addOutside` gets this for nothing. `test/outlook.test.ts` checks it against looks that really meet the stone.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.
@@ -206,5 +210,5 @@ A phone has no console, so the page says it itself.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.
 - Light through two windows in a row takes the colours of the first only.
-- `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
+- What stands on arches, such as a bridge or what is over a river or a gorge, hides nothing outside, though much of it could.
 - Doors in the open that are more than 18 units off, or on another side, show a plain dimness inside.

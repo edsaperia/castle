@@ -36,8 +36,8 @@ const ELSEWHERE = [[2.37, 1.41], [3.43, 2.62]] as const;
 const OTHER_TILES = [[2.25, 1.25], [3.5, 2]] as const;
 
 /** How alike a surface's tones are at places so far apart, for a pixel that covers a share of one repeat. */
-function alike(name: MaterialName, material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial, pixel: number, apart: readonly (readonly [number, number])[], span = 1): number[] {
-  const colour = drawnColour(material, pixel);
+function alike(name: MaterialName, material: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial, pixel: number, apart: readonly (readonly [number, number])[], span = 1, more?: Parameters<typeof drawnColour>[2]): number[] {
+  const colour = drawnColour(material, pixel, more);
   const places = name === 'Chequered tile floor' ? TILES : PLACES;
   const tones = (dx: number, dy: number) => places.map(([u, v]) => tone(colour((u + dx) * span, (v + dy) * span)));
   const here = tones(0, 0);
@@ -114,6 +114,9 @@ it('the castle draws its stone the same way', () => {
   const materials = createCastleMaterials(libraryOf(1));
   for (const name of ['Ashlar wall', 'Carved stone'] as const) {
     const material = materials.get(name) as THREE.MeshLambertMaterial;
-    expect(Math.max(...alike(name, material, FAR_OFF, REPEATS, materials.library.span(name)))).toBeLessThan(0.5);
+    // In a room, and outside, where the stone is weathered (`weathering.test.ts`): a wall that faces north, in half its light.
+    for (const vCornerLight of [[1 / 255, 0, 0, 1], [0, 0, 0, 0.5]]) {
+      expect(Math.max(...alike(name, material, FAR_OFF, REPEATS, materials.library.span(name), { vCornerLight, vFacing: [0, 0, -1], vPlace: [3, 4, 5] }))).toBeLessThan(0.5);
+    }
   }
 });
