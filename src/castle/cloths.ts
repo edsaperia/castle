@@ -122,10 +122,16 @@ class Tops {
     return { ...shape, foot, at: cell, reach: distance(insetOutline(cell.cell.outline, shape.inset)[0], cell.centre) };
   }
 
-  /** Whether anything within a distance of a place could be higher than a height. */
-  isAnyOver(height: number, place: Point, reach: number): boolean {
-    // No cell's corners are further from its middle than an octagon's, 1.31.
-    for (const { highest, centre } of this.cells.values()) if (highest > height && distance(centre, place) < reach + 1.31 + WALLS_OUT) return true;
+  /** Whether anything within a distance of a pole could be higher than a height. */
+  isAnyOver(height: number, pole: Point, reach: number): boolean {
+    for (const { highest, centre, spire } of this.cells.values()) {
+      if (highest <= height) continue;
+      const away = distance(centre, pole);
+      // A spire falls away under its own flag more steeply than the flag can hang. Its pinnacles are 1.17 high.
+      if (away < 1e-6 && spire && height > spire.foot + 1.3) continue;
+      // No cell's corners are further from its middle than an octagon's, 1.31.
+      if (away < reach + 1.31 + WALLS_OUT) return true;
+    }
     return false;
   }
 
@@ -348,7 +354,7 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
 }
 
 /** The stretches of a face, from low to high, that are bare for the whole of a width. */
-function bareStretches({ walls, taken }: Face, from: number, to: number): { low: number; high: number }[] {
+function bareStretches({ walls, taken }: Pick<Face, 'walls' | 'taken'>, from: number, to: number): { low: number; high: number }[] {
   const stretches: { low: number; high: number }[] = [];
   const floors = new Map<number, typeof walls>();
   for (const wall of walls) if (wall.from < to && wall.to > from) floors.set(wall.floor, [...(floors.get(wall.floor) ?? []), wall]);
@@ -372,11 +378,16 @@ interface Banner { width: number; middles: number; height: number; top: number }
 /** The largest banner that fits a face about each of some middles alike: nothing if none is long enough. */
 function largestBanner(face: Face, middles: readonly number[], widest: number): Banner | undefined {
   let best: Banner | undefined;
+  // Only what is near each of them matters, whatever the width.
+  const near = middles.map((middle): Pick<Face, 'walls' | 'taken'> => {
+    const isNear = ({ from, to }: Box) => from < middle + widest / 2 + SPARE && to > middle - widest / 2 - SPARE;
+    return { walls: face.walls.filter(isNear), taken: face.taken.filter(isNear) };
+  });
   for (const width of BANNER.widths) {
     if (width > widest) continue;
     // Its rod reaches a little past it on each side.
     const half = width / 2 + SPARE;
-    const bare = middles.map((middle) => bareStretches(face, middle - half, middle + half));
+    const bare = middles.map((middle, i) => bareStretches(near[i], middle - half, middle + half));
     const inAll = bare.reduce((one, other) => one.flatMap((a) => other.flatMap((b) => {
       const both = { low: Math.max(a.low, b.low), high: Math.min(a.high, b.high) };
       return both.high > both.low ? [both] : [];

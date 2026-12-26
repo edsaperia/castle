@@ -53,6 +53,8 @@ export type ClothPicture = 'head' | 'middle' | 'other middle' | 'tail' | 'flag' 
 /** A part of the sheet, as texture coordinates: left, bottom, width and height. */
 export type PictureBox = readonly [number, number, number, number];
 
+/** What cloth fades towards. */
+const FADED: Colour = [150, 130, 104];
 /** A banner's square, in pixels. The sheet is four of these each way. */
 const UNIT = 160;
 const SIZE = UNIT * 4;
@@ -96,14 +98,17 @@ function painterOf(picture: ClothPicture, { field, second, metal, figure, divisi
       return along < 2.55 || Math.abs(y) < 0.1 ? metal : y > 0 ? field : second;
     };
   }
+  const isDivided = { plain: () => false, halves: (x: number) => x > 0, stripe: (x: number) => Math.abs(x) < 0.34 }[division];
+  const isPainted = {
+    head: (x: number, y: number) => y > 0.93 || on(x, y + 0.02, 0.68),
+    middle: (x: number, y: number) => on(x, y, 0.5),
+    'other middle': (x: number, y: number) => on(Math.abs(x) - 0.42, Math.abs(y) - 0.48, 0.26) || on(x, y, 0.26),
+    tail: (x: number, y: number) => y < tailEdge(tail, x) + 0.13 || on(x, y - 0.42, 0.42),
+  }[picture];
   return (x, y) => {
     const side = Math.abs(x);
-    if (side > 0.92 || (side > 0.82 && side < 0.86)) return metal;
-    if (picture === 'head' && (y > 0.93 || on(x, y + 0.02, 0.68))) return metal;
-    if (picture === 'middle' && on(x, y, 0.5)) return metal;
-    if (picture === 'other middle' && (on(side - 0.42, Math.abs(y) - 0.48, 0.26) || on(x, y, 0.26))) return metal;
-    if (picture === 'tail' && (y < tailEdge(tail, x) + 0.13 || on(x, y - 0.42, 0.42))) return metal;
-    return { plain: false, halves: x > 0, stripe: side < 0.34 }[division] ? second : field;
+    if (side > 0.92 || (side > 0.82 && side < 0.86) || isPainted(x, y)) return metal;
+    return isDivided(x) ? second : field;
   };
 }
 
@@ -125,7 +130,7 @@ export function clothSheet(seed: number, houses: readonly Arms[] = housesOf(seed
         let region = colours.indexOf(colour);
         if (region < 0) region = colours.push(colour) - 1;
         regions[i] = region;
-        setPixel(surface.colour, i, mix(colour, [150, 130, 104], fade[i] * 0.2), (column + row) % 2 ? 1.04 : 0.98);
+        setPixel(surface.colour, i, mix(colour, FADED, fade[i] * 0.2), (column + row) % 2 ? 1.04 : 0.98);
       }
     }
   };
