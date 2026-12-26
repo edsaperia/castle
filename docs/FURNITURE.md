@@ -70,10 +70,12 @@ It goes by the room's **floor area as measured**, not by its cells, by where it 
 | Room | Purposes |
 |---|---|
 | Under 6.4 m² of floor | a store room |
-| A tower's | study, bedchamber, games room, bath room, dressing room |
+| On the ground floor | study, games room, store room, and a parlour if it is large |
+| A tower's, over the ground floor | study, bedchamber, games room, bath room, dressing room |
 | Beside a bedchamber | mostly a dressing room or a bath room |
-| Small, on the ground floor | a store room, bath room, study or bedchamber |
 | Any other | any but a store room |
+
+**No bedchamber is below the first floor** (Ed, 2026-12-26: "No bedrooms below the first floor."), nor a dressing room or a bath room, which go with them. The first floor is taken as the one over the ground: the plan's floor 2 (`LOWEST_BEDCHAMBER`). A room on the ground floor that would have been a solar is a plain chamber or a guard room, or for a destination room a feast hall or a gallery.
 
 Each purpose has a list of what it would have (`wantsOf`). Without its first piece it is no such room, and another purpose is tried. The rest come in turn until a third of the floor is taken. A floor over 32 m² has a second purpose too: a bedchamber is also a parlour, and a study a games room. That brings only what is not there yet.
 
