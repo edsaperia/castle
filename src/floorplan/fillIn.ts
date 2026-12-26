@@ -2,6 +2,7 @@ import type { RoomSizes } from '../recipe/recipe';
 import type { Rng } from '../rng';
 import { FREE, SOLID, type Building } from './building';
 import type { RoomKind } from './floorPlan';
+import { joined } from './channel';
 import { DeadEnd } from './layOut';
 
 /** Rooms of the castle's own hang from these, best first. Never from the top room, whose ways in are counted. */
@@ -283,7 +284,48 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     break;
   }
 
+  /** Turns stretches of the routes' corridors into rooms that the routes go through, with the free cells beside them. */
+  function layEnfilades(floor: number) {
+    const isFreeCell = (cell: number) => cell >= 0 && waits(floor, cell) && !building.curtain[cell] && !spanned.has(cell);
+    const long = building.rooms.flatMap((room, index) => (index < first && room.floor === floor && room.kind === 'corridor' && room.floorsHigh === 1 && room.cells.length > 0 && !building.curtain[room.cells[0]] ? [index] : []));
+    for (const index of long.map((one) => [rng(), one]).sort((x, y) => x[0] - y[0]).map(([, one]) => one)) {
+      // In the order they are walked.
+      const line = building.rooms[index].cells.slice();
+      for (let at = 0; at < line.length;) {
+        const part = line.slice(at, at + 2 + Math.floor(rng() * 2));
+        at += part.length;
+        if (part.some((cell) => building.owner[floor][cell] !== index) || part.some((cell) => spanned.has(cell))) continue;
+        const own = new Set(part);
+        const wanted = (sizes === 'grand' ? 6 : 4) + Math.floor(rng() * 5);
+        const group = part.slice();
+        // Nearest first, and what touches the group most, for a compact room.
+        while (group.length < wanted) {
+          const beside = [...new Set(group.flatMap((cell) => lattice.neighbours[cell].filter((n) => !own.has(n) && isFreeCell(n))))];
+          if (beside.length === 0) break;
+          const touch = (cell: number) => lattice.neighbours[cell].filter((n) => own.has(n)).length + 0.5 * rng();
+          const [next] = beside.map((cell) => ({ cell, t: touch(cell) })).sort((x, y) => y.t - x.t);
+          own.add(next.cell);
+          group.push(next.cell);
+        }
+        const more = group.slice(part.length);
+        if (more.length < 2 || group.length < 4 || !keptWhole(group)) continue;
+        const images = building.withImages(more);
+        building.partRoom(index, part, more, 'chamber');
+        for (const cell of building.withImages([part[0]])) arrivals.add(building.owner[floor][cell]);
+        openBay(floor, images);
+      }
+      // What is left of the corridor is a stretch between each two of them.
+      for (const stretch of joined(lattice, building.rooms[index].cells).slice(1)) {
+        building.partRoom(index, stretch, [], 'corridor');
+        for (const cell of building.withImages([stretch[0]])) arrivals.add(building.owner[floor][cell]);
+      }
+    }
+    /** Whether a group lies clear of its own images, or on them wholly. */
+    function keptWhole(group: readonly number[]) { return building.isApart(group) && (!isHalf || group.every((cell) => lattice.b(cell) < 0)); }
+  }
+
   for (let floor = 1; floor <= floors; floor++) {
+    if (sizes !== 'usual' && !within) layEnfilades(floor);
     // Under the top room its octagons go all the way down, and make a hall on each floor.
     if (topRoom.every((cell) => waits(floor, cell))) add('chamber', floor, topRoom.slice());
     for (const stretch of groups((cell) => building.isWallWalk(floor, cell) && waits(floor, cell) && !building.octagons.has(cell))) {
@@ -335,7 +377,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
    * itself where there is none. And a destination room so small takes in a room of the castle's own beside it.
    */
   function joinClosets(floor: number) {
-    const isOwn = (index: number) => index >= first && (building.rooms[index].kind === 'chamber' || building.rooms[index].kind === 'towerRoom');
+    const isOwn = (index: number) => index >= first && building.rooms[index].connection === null && building.rooms[index].place === null && (building.rooms[index].kind === 'chamber' || building.rooms[index].kind === 'towerRoom');
     const isLow = (index: number) => building.rooms[index].floorsHigh === 1 && !building.unhung.has(index);
     /** The rooms beside one. None that is off a block on arches for one that is on it, which would leave the block with a room fewer. */
     const beside = (index: number) => {
@@ -358,9 +400,9 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       while (size(index) <= CLOSET) {
         const own = byFit(beside(index).filter((other) => isOwn(other) && isLow(other) && keepsApart(building.rooms[other].cells, index)));
         const cellsOf = new Map(own.map((other) => [other, building.withImages(building.rooms[other].cells)]));
-        const joined = own.find((other) => building.joinRoom(other, index));
-        if (joined === undefined) return;
-        openBay(floor, cellsOf.get(joined)!);
+        const taken = own.find((other) => building.joinRoom(other, index));
+        if (taken === undefined) return;
+        openBay(floor, cellsOf.get(taken)!);
       }
     });
     for (const index of small) {
