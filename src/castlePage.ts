@@ -14,7 +14,8 @@ import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
-import { createControls } from './player/controls';
+import { setUpControls } from './player/controlsOnPage';
+import { LIMITS } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
 
@@ -29,7 +30,7 @@ const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
-const controls = createControls(canvas, element('#move-stick'), element('#look-stick'));
+const { controls, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
 
@@ -213,6 +214,24 @@ const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) =
 });
 onPress(element('#choose'), () => chooser.open(recipe));
 
+// The sensitivities. A slider moves by hundredths, as it says.
+for (const name of ['look', 'move'] as const) {
+  const [slider, says] = [element<HTMLInputElement>(`#${name}-sensitivity`), element(`#${name}-percent`)];
+  [slider.min, slider.max] = LIMITS[name].map((share) => String(Math.round(share * 100)));
+  const show = () => { says.textContent = `${Math.round(settings[name] * 100)}%`; };
+  slider.valueAsNumber = Math.round(settings[name] * 100);
+  show();
+  slider.addEventListener('input', () => {
+    set({ [name]: slider.valueAsNumber / 100 });
+    show();
+  });
+}
+const invertUp = element<HTMLInputElement>('#invert-up');
+invertUp.checked = settings.isUpInverted;
+invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
+// The keys walk again once a slider has been let go.
+for (const input of document.querySelectorAll<HTMLInputElement>('#sensitivities input')) input.addEventListener('change', () => input.blur());
+
 // iPhones have no full screen for a page, so there the button stays hidden.
 fullScreen.hidden = !document.fullscreenEnabled;
 // There a page on the home screen has it instead. Only Safari has `standalone`, which is false in the browser itself.
@@ -274,7 +293,7 @@ function walkAndDraw(now: number) {
   before = now;
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
-    const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
+    const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
     walk.advance(seconds, wish);
@@ -333,7 +352,7 @@ function report(): string {
     address: location.href,
     castle: castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`,
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
-    pitch: walk?.player.pitch ?? 0, lookStick: controls.lookStick, lastWalk: walkRecord.read(now / 1000),
+    pitch: walk?.player.pitch ?? 0, lookTouch: controls.lookPad.touch, settings, lastWalk: walkRecord.read(now / 1000),
     touches: controls.touches.map(({ words, at }) => ({ words, ago: (now - at) / 1000 })),
     screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
   });

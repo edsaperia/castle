@@ -1,5 +1,6 @@
 // What `?debug` in the address shows: how the page is doing, as a few lines to screenshot on a phone that has no console.
 import type { Wish } from '../player/movement';
+import type { ControlSettings } from '../player/settings';
 import type { Push } from '../player/sticks';
 
 export interface Took { name: string; seconds: number }
@@ -29,6 +30,7 @@ export interface Condition {
   userAgent: string;
 }
 
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 const yes = (is: boolean) => (is ? 'yes' : 'no');
 const listed = (all: readonly Took[]) => all.map(({ name, seconds }) => `${name} ${seconds.toFixed(1)}`).join(', ') || 'none yet';
 const two = (value: number) => value.toFixed(2);
@@ -133,7 +135,8 @@ export interface Report extends Condition {
   told: readonly PageError[];
   lastWalk?: LastWalk;
   pitch: number;
-  lookStick: { touch: number | undefined; push: Push };
+  lookTouch: number | undefined;
+  settings: Readonly<ControlSettings>;
   /** What was heard of touches, and how many seconds ago. */
   touches: readonly { words: string; ago: number }[];
   screen: string;
@@ -141,7 +144,7 @@ export interface Report extends Condition {
 
 /** Everything that may matter to someone who was not there, as text to paste. */
 export function reportText(report: Report): string {
-  const { when, commit, offline, address, castle, sky, told, lastWalk, pitch, lookStick, touches, screen } = report;
+  const { when, commit, offline, address, castle, sky, told, lastWalk, pitch, lookTouch, settings, touches, screen } = report;
   return [
     `Castle debug info, ${when}`,
     `Version: ${commit}`,
@@ -151,7 +154,8 @@ export function reportText(report: Report): string {
     `Sky: ${sky}`,
     diagnosticText({ ...report, errors: told.map(({ words, places }) => (places ? `${words} [${places}]` : words)) }),
     `Pitch: ${two(pitch)}`,
-    `Look stick: ${lookStick.touch === undefined ? 'free' : `touch ${lookStick.touch}`}, right ${two(lookStick.push.right)}, up ${two(lookStick.push.up)}`,
+    `Look: by swiping, ${lookTouch === undefined ? 'free' : `touch ${lookTouch}`}`,
+    `Sensitivity: look ${percent(settings.look)}, move ${percent(settings.move)}, up and down ${settings.isUpInverted ? 'inverted' : 'not inverted'}`,
     lastWalk ? `Last walk: told for ${lastWalk.seconds.toFixed(1)} s, until ${lastWalk.ago.toFixed(1)} s ago, went ${two(lastWalk.distance)}${lastWalk.seconds > 0.5 && lastWalk.distance < 0.05 ? ' (STUCK)' : ''}` : 'Last walk: never told to',
     `Touches: ${touches.length ? '' : 'none'}`,
     ...touches.map(({ words, ago }) => `  ${ago.toFixed(1)} s ago: ${words}`),
