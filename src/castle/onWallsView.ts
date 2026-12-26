@@ -7,6 +7,8 @@ import { showsAt, type OnWalls } from './wallPlants';
 
 export interface OnWallsView {
   readonly object: THREE.Object3D;
+  /** Leaves out the parts of which nothing may be seen, until it is asked again. */
+  hide(sees: (ball: THREE.Sphere) => boolean): void;
   /** Chooses what to draw for a camera, whose matrices are up to date. */
   showFor(camera: THREE.PerspectiveCamera): void;
   dispose(): void;
@@ -20,7 +22,7 @@ const CARD = 6;
 export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleMaterials, north: Point): OnWallsView {
   const object = new THREE.Group();
   object.name = 'On the walls';
-  const shown = parts.filter((part) => showsAt(part, north)).map(({ kind, ball: [x, y, z, radius], parts: stretches }) => ({ isIvy: kind === 'ivy', ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), stretches }));
+  const shown = parts.filter((part) => showsAt(part, north)).map(({ kind, ball: [x, y, z, radius], parts: stretches }) => ({ isIvy: kind === 'ivy', ball: new THREE.Sphere(new THREE.Vector3(x, y, z), radius), stretches, isHidden: false }));
   const drawn = meshes.map((data) => {
     const geometry = castleGeometry(data);
     const index = new THREE.BufferAttribute(data.index.slice(), 1).setUsage(THREE.DynamicDrawUsage);
@@ -59,9 +61,10 @@ export function createOnWallsView({ meshes, parts }: OnWalls, materials: CastleM
   let last = '';
   return {
     object,
+    hide(sees) { for (const part of shown) part.isHidden = !sees(part.ball); },
     showFor(camera) {
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      const every = shown.map(({ ball }) => (!frustum.intersectsSphere(ball) ? 0 : ball.distanceToPoint(camera.position) < FAR ? 1 : 2));
+      const every = shown.map(({ ball, isHidden }) => (isHidden || !frustum.intersectsSphere(ball) ? 0 : ball.distanceToPoint(camera.position) < FAR ? 1 : 2));
       const now = every.join('');
       if (now === last) return;
       last = now;

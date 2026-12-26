@@ -80,7 +80,8 @@ export interface DressedCastle extends Shell, Made {
 /** A stretch of an outside wall, between two places in plan as seen from the open cell on its left, and two heights. */
 export interface OnWall { from: Point; to: Point; low: number; high: number }
 
-const PATCH = 14;
+/** They are small, for the castle hides them one by one: a patch costs no draw of its own (`stoneView.ts`). */
+const PATCH = 3.6;
 const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
 /** The ledge at the top of an outside wall, and how far it stands out. */
 const LEDGE = { proud: 0.05, deep: 0.15 };

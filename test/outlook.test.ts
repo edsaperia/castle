@@ -7,9 +7,9 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { extentOf, ExtentMaker, REACH } from '../src/castle/extents';
 import { propsOf } from '../src/castle/features';
 import { makeLand } from '../src/castle/land';
-import type { MeshData } from '../src/castle/meshData';
+import { ballOf, type MeshData } from '../src/castle/meshData';
 import { LOOK_AGAIN } from '../src/castle/outlook';
-import { Sightlines } from '../src/castle/sight';
+import { facingOf, Sightlines } from '../src/castle/sight';
 import { isBuilt, type Storeys } from '../src/castle/storeys';
 import type { Room } from '../src/floorplan/floorPlan';
 import type { RecipeRequest } from '../src/recipe/recipe';
@@ -100,22 +100,23 @@ function extentAt({ x, y, z }: THREE.Vector3) {
 }
 
 /** Looks many ways from many places, from up to `step` away from where it was worked out what is in sight, and names what is met but left out. */
-function lookForGaps(castle: Looked, step: number) {
+function lookForGaps(castle: Looked, step: number, isOneWay = false) {
   const { dressed: { storeys }, sightlines, tree, owners } = castle;
   const rng = createRng(7);
   const ray = new THREE.Ray();
   let looks = 0;
   const missing: string[] = [];
   for (const { x, y, feet, room } of placesIn(castle, rng)) {
-    const sight = sightlines.from(x, y, feet);
+    const facing = isOneWay ? facingOf({ yaw: rng() * 2 * Math.PI, pitch: 0 }, 0.8) : null;
+    const sight = sightlines.from(x, y, feet, feet + 0.8, facing);
     for (let i = 0; i < 250; i++) {
       const up = rng() ** 2 * (rng() < 0.35 ? -1 : 1);
-      const [turn, level, aside] = [rng() * 2 * Math.PI, Math.sqrt(1 - up * up), rng() * 2 * Math.PI];
+      const [turn, level, aside] = [facing ? facing.middle + (rng() * 2 - 1) * 0.8 : rng() * 2 * Math.PI, Math.sqrt(1 - up * up), rng() * 2 * Math.PI];
       const eye: Place = [x + step * Math.cos(aside), y + step * Math.sin(aside), feet + 0.8];
       // Nobody steps into a wall.
       if (step > 0 && isThroughCrack(storeys, [x, y, feet + 0.8], eye)) continue;
       ray.origin.set(eye[0], eye[2], -eye[1]);
-      ray.direction.set(level * Math.cos(turn), up, level * Math.sin(turn));
+      ray.direction.set(level * Math.cos(turn), up, -level * Math.sin(turn));
       const hit = tree.raycastFirst(ray, THREE.DoubleSide);
       // Faces are not drawn from behind.
       if (!hit || hit.face!.normal.dot(ray.direction) > 1e-4) continue;
@@ -124,7 +125,7 @@ function lookForGaps(castle: Looked, step: number) {
       looks++;
       const owner = owners[hit.faceIndex!];
       // A door in the open more than 18 off shows a dark sheet.
-      if (typeof owner === 'string' ? step > 0 || sight.rooms.has(owner) || (sight.outside && hit.distance > 17) : sight.outside && sightlines.outlook.sees(owner.extent!) && sightlines.outlook.sees(extentAt(hit.point))) continue;
+      if (typeof owner === 'string' ? (step > 0 && !isOneWay) || sight.rooms.has(owner) || (sight.outside && hit.distance > 17) : sight.outside && sightlines.outlook.sees(owner.extent!) && sightlines.outlook.sees(extentAt(hit.point))) continue;
       // The eye within a wall's own thickness.
       if (hit.distance < 0.7 || isThroughCrack(storeys, eye, met)) continue;
       missing.push(`${typeof owner === 'string' ? owner : `${owner.material} outside`} from ${room?.id ?? 'the land'}, ${eye.map((v) => v.toFixed(2)).join(' ')} to ${met.map((v) => v.toFixed(2)).join(' ')}`);
@@ -183,6 +184,38 @@ describe('what the castle hides', () => {
     expect(clear).toBeGreaterThan(100);
     expect(indoors).toBeGreaterThan(50);
     expect(hidden).toBeGreaterThan(10_000);
+  });
+
+  it.each(RECIPES.map(([name], i) => [name, i] as const))('is never anything that a look really meets, when it is worked out only the way one faces: %s', (_, i) => {
+    const { looks, missing } = lookForGaps(castles[i], LOOK_AGAIN, true);
+    expect(looks).toBeGreaterThan(40_000);
+    expect(missing).toEqual([]);
+  });
+
+  it('is all that lies another way than the one it was asked for', () => {
+    const [castle] = castles;
+    // The garden's are as wide as the castle.
+    const meshes = castle.dressed.outside.flat().map((mesh) => ({ extent: mesh.extent!, ball: ballOf(mesh.positions) })).filter(({ ball }) => ball[3] < 8);
+    const { outlook } = castle.sightlines;
+    const rng = createRng(11);
+    let behind = 0;
+    for (const { x, y, feet } of placesIn(castle, rng).filter((_, k) => k % 4 === 0)) {
+      const facing = facingOf({ yaw: rng() * 2 * Math.PI, pitch: 0 }, 0.8)!;
+      if (!castle.sightlines.from(x, y, feet, feet + 0.8, facing).outside) continue;
+      for (const { extent, ball: [bx, , bz, radius] } of meshes) {
+        const [px, py] = [bx - x, -bz - y];
+        const away = Math.hypot(px, py);
+        if (away < radius + 2) continue;
+        const aside = Math.abs(Math.atan2(Math.sin(Math.atan2(py, px) - facing.middle), Math.cos(Math.atan2(py, px) - facing.middle)));
+        // Squares of the map are 1.2 wide, and a thing counts for all of each that it is in.
+        const own = Math.asin(Math.min(1, (radius + 2) / away));
+        if (aside - own > facing.half) {
+          behind++;
+          expect(outlook.sees(extent)).toBe(false);
+        }
+      }
+    }
+    expect(behind).toBeGreaterThan(500);
   });
 
   it('is much of the outside, from its rooms, its walls and its courts', () => {
