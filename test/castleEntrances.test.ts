@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { createCastle, type Castle } from '../src/castle/createCastle';
 import { entrancesOf, outOfFrame } from '../src/castle/entrances';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -8,6 +8,7 @@ import { groundGeometry } from '../src/render/terrainView';
 import { heightAt, valueAt } from '../src/terrain/heightfield';
 import { each, facesOf } from './helpers/castleChecks';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 const castles: Castle[] = [];
 const RECIPES: [string, RecipeRequest, number][] = [
@@ -26,7 +27,7 @@ const RECIPES: [string, RecipeRequest, number][] = [
 const stones: ReturnType<typeof facesOf>[] = [];
 // A hook for each castle and one for its faces, for each to have vitest's own time for one.
 for (const [, recipe, seed] of RECIPES) {
-  beforeAll(() => { castles.push(createCastle({ ...DEMO_RECIPE, ...recipe }, seed)); });
+  beforeAll(() => { castles.push(createCastle({ ...USUAL_RECIPE, ...recipe }, seed)); });
   beforeAll(() => { stones.push(facesOf(castles.at(-1)!.dressed)); });
 }
 /** For the slower checks: one test for each castle, for each to have a test's own 5 s. All ten together took over 5 s on CI. */

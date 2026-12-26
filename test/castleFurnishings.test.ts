@@ -10,8 +10,9 @@ import { hasCandles, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { facesOf } from './helpers/castleChecks';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
-const CASTLES = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map(dressCastle);
+const CASTLES = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map(dressCastle);
 
 function each(check: (castle: DressedCastle) => void) {
   for (const castle of CASTLES) {

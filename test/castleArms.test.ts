@@ -5,11 +5,12 @@ import { AGAINST_WALLS, modelKey, type Furnishing, type Model } from '../src/cas
 import { SHIELD_FORMS } from '../src/armsFitting';
 import { HOUSES } from '../src/materials/flags';
 import type { Room } from '../src/floorplan/floorPlan';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 interface Hung { model: Model; piece: Furnishing; room: Room }
 let castles: { castle: DressedCastle; all: Hung[]; arms: Hung[] }[];
 beforeAll(() => {
-  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan(DEMO_RECIPE, 3), firstPlan(DEMO_RECIPE, 5)].map((plan) => {
+  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan(DEMO_RECIPE, 3), firstPlan(DEMO_RECIPE, 5)].map((plan) => {
     const castle = dressCastle(plan);
     const { models, pieces } = castle.furnishings;
     const all = pieces.map((piece) => ({ piece, model: models[piece.model], room: plan.rooms.find(({ id }) => id === piece.room)! }));

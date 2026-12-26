@@ -15,6 +15,7 @@ import { chanceOf } from './chance';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
+import { groundOf, type GardenPiece } from './garden';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import type { Approach } from './approach';
 import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
@@ -25,8 +26,14 @@ import { MeshMaker, type MeshData } from './meshData';
 import { forecourtCells } from './railings';
 import { Storeys, type Grille } from './storeys';
 
-/** What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12). */
-export const DEMO_RECIPE: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any' };
+/**
+ * What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12), with the grand architecture on by
+ * default (Ed, 2026-12-26), without magic.
+ */
+export const DEMO_RECIPE: RecipeRequest = {
+  floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+};
 
 export interface Castle {
   plan: FloorPlan;
@@ -65,8 +72,19 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 }
 
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid)];
+export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings, garden }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid), ...garden.pieces.flatMap(gardenSolid)];
+
+/** A piece in the garden is met as a plain block round it, so that nobody is caught in a fountain's rim. Paths are walked on. */
+function gardenSolid(piece: GardenPiece): THREE.BufferGeometry[] {
+  const { model: { kind, width, height }, at: [x, y], facing, fall = 0 } = piece;
+  if (kind === 'Garden path') return [];
+  const { from, to, radius } = groundOf(piece);
+  const isLong = kind === 'Hedge' || kind === 'Stone bench';
+  const block = isLong ? new THREE.BoxGeometry(Math.hypot(to[0] - from[0], to[1] - from[1]) + radius * 2, height, radius * 2)
+    : kind === 'Statue' || kind === 'Pillar' || kind === 'Urn' || kind === 'Planter' ? new THREE.BoxGeometry(width, height, width) : new THREE.CylinderGeometry(width / 2, width / 2, height, 16);
+  return [block.translate(0, height / 2, 0).rotateY(facing + Math.PI / 2).translate(x, -fall, -y)];
+}
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
   if (!block) return [];
