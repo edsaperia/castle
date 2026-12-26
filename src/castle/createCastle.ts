@@ -21,7 +21,7 @@ import { ROAD } from './entranceStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
-import { MeshMaker, placed, type MeshData } from './meshData';
+import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
 import { Storeys, type Grille } from './storeys';
 
 /**
@@ -106,7 +106,7 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
     one.land?.stone?.(maker, madeBy(made, one));
     if (isAll) one.land?.shapes?.(maker, madeBy(made, one));
   }
-  const stone = placed(maker.finish());
+  const stone = placed(maker.finish()).map((mesh) => ({ ...mesh, ball: ballOf(mesh.positions) }));
   for (const { light } of stone) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return stone;
 }
@@ -183,8 +183,15 @@ export interface PackedLand { land: Land; turn: number; toPlan: number[]; onLand
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
 
+/** All of the stone with its corners in one array for each material. */
+function inSharedArrays({ rooms, outside }: Pick<DressedCastle, 'rooms' | 'outside'>): Pick<DressedCastle, 'rooms' | 'outside'> {
+  const shared = shareCorners([...[...rooms.values()].flat(), ...outside.flat()])[Symbol.iterator]();
+  const next = () => shared.next().value!;
+  return { rooms: new Map([...rooms].map(([id, meshes]) => [id, meshes.map(next)])), outside: outside.map((meshes) => meshes.map(next)) };
+}
+
 export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedShape =>
-  ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
+  ({ plan, dressed: { ...dressed, ...inSharedArrays(dressed) }, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, onLand, stone, start, level }: Outdoors): PackedLand => ({
   land: makeLand(terrain, toPlan.elements), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
