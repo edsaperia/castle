@@ -17,6 +17,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
+| `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
 | `daylight.ts` | Works out how much soft light reaches each corner of each room |
@@ -48,7 +49,7 @@ It reads the floor plan only through what `FloorPlan` promises.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
 
-- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and a portcullis drawn up into its arch.
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches, great doors standing open and a portcullis drawn up into its arch ([DOORS.md](DOORS.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
 
 ## Furnishings
@@ -94,8 +95,8 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 ## Known limits
 
 - A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
-- Fireplaces have no chimneys, and doorways no doors.
-- The furnishings throw no shadows.
+- Fireplaces have no chimneys.
+- The furnishings and the doors throw no shadows.
 - Lamps throw no shadows.
 - Light through two windows in a row takes the colours of the first only.
 - `sight.ts` thinks in plan, so it draws some rooms that a floor hides.

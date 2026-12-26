@@ -125,13 +125,21 @@ interface Footprint { at: Point; run: Point; long: number; wide: number }
 const cornersOf = ({ at: [x, y], run: [rx, ry], long, wide }: Footprint): Point[] =>
   [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + rx * long * a - ry * wide * b, y + ry * long * a + rx * wide * b]);
 
-/** Whether two rectangles overlap: they do unless a line along a side of either has them on its two sides. */
+/**
+ * Whether two rectangles overlap: they do unless a line along a side of either has them on its two sides. It is asked
+ * hundreds of thousands of times for each castle, so it makes no lists and takes no square roots.
+ */
 function overlaps(one: Footprint, other: Footprint): boolean {
-  const [a, b] = [cornersOf(one), cornersOf(other)];
-  return [one.run, [-one.run[1], one.run[0]], other.run, [-other.run[1], other.run[0]]].every(([nx, ny]) => {
-    const [p, q] = [a, b].map((corners) => corners.map(([x, y]) => x * nx + y * ny));
-    return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p);
-  });
+  const [ax, ay] = one.run;
+  const [bx, by] = other.run;
+  const dx = other.at[0] - one.at[0];
+  const dy = other.at[1] - one.at[1];
+  const along = Math.abs(ax * bx + ay * by);
+  const across = Math.abs(ax * by - ay * bx);
+  return Math.abs(dx * ax + dy * ay) < one.long + other.long * along + other.wide * across
+    && Math.abs(dy * ax - dx * ay) < one.wide + other.long * across + other.wide * along
+    && Math.abs(dx * bx + dy * by) < other.long + one.long * along + one.wide * across
+    && Math.abs(dy * bx - dx * by) < other.wide + one.long * across + one.wide * along;
 }
 
 /** How far a point is from a rectangle. */
@@ -144,6 +152,8 @@ const strip = (from: Point, to: Point, wide: number): Footprint => ({ at: middle
 
 /** Half the width kept clear for walking, from the middle of a cell to each of its ways: the player's side, and some to spare. */
 const WALK = 0.2;
+/** No part of a vault hangs lower than this. */
+const LOWEST_VAULT = 0.85;
 /** What a shaft or pier takes up, its base and capital with it. */
 const SHAFT = PIER + 0.05;
 /** A lamp's middle keeps this far from a door. */
@@ -223,10 +233,10 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
 
   /** Between which cells the routes go. In a hall that is open on, a leaf may stand at one end of a long open side that none goes through. */
   const walked = new Set(plan.routes.flatMap((route) => route.slice(1).flatMap(({ floor, cell }, i) => [`${floor} ${cell} ${route[i].cell}`, `${floor} ${route[i].cell} ${cell}`])));
-  const waysAt = new Map<string, { edge: readonly [Point, Point]; hole: Hole | null }[]>();
-  const noteWay = (floor: number, cell: string, edge: readonly [Point, Point], hole: Hole | null) => {
+  const waysAt = new Map<string, (readonly [Point, Point])[]>();
+  const noteWay = (floor: number, cell: string, edge: readonly [Point, Point]) => {
     const key = `${floor} ${cell}`;
-    waysAt.set(key, [...(waysAt.get(key) ?? []), { edge, hole }]);
+    waysAt.set(key, [...(waysAt.get(key) ?? []), edge]);
   };
   /** The long open sides that no route goes through. */
   const quietSides = new Map<string, (readonly [Point, Point])[]>();
@@ -254,14 +264,50 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
       for (const cell of between) quietSides.set(`${floor} ${cell}`, [...(quietSides.get(`${floor} ${cell}`) ?? []), edge]);
       continue;
     }
-    for (const cell of between) {
-      const found = sideOf(floor, cell, edge);
-      noteWay(floor, cell, edge, found ? wayThrough(found.kind, found.side.length) : null);
-    }
+    for (const cell of between) noteWay(floor, cell, edge);
   }
-  for (const { floor, cell, edge } of plan.gates) noteWay(floor, cell, edge, wayThrough('gate', distance(...edge)));
+  for (const { floor, cell, edge } of plan.gates) noteWay(floor, cell, edge);
 
-  const near = (cell: PlanCell): PlanCell[] => [cell, ...new Set(cell.sides.flatMap(({ beyond }) => (beyond ? [storeys.cells.get(beyond)!] : [])))];
+  /** What a leaf has to keep clear of in and round one cell on one floor. */
+  interface Surroundings {
+    /** Each side's wall, as its own door and as others see it, and the room before its window or way. */
+    walls: { side: Side; own: Footprint; other: Footprint; before: Footprint | null }[];
+    corners: { at: Point; clear: number }[];
+    walks: Footprint[];
+    quiet: readonly (readonly [Point, Point])[];
+  }
+  const known = new Map<string, Surroundings>();
+  function surroundings(floor: number, id: string): Surroundings {
+    const key = `${floor} ${id}`;
+    const before = known.get(key);
+    if (before) return before;
+    const { sides, centre, cell: { outline } } = storeys.cells.get(id)!;
+    const stands = sides.map((side) => storeys.standing(floor, id, side));
+    const found: Surroundings = {
+      walls: sides.flatMap((side, i) => {
+        const stand = stands[i];
+        if (stand.kind !== 'wall') return [];
+        const { at, length } = frameOf(side.from, side.to, 0);
+        const spot = (along: number, into: number): Point => [at(along, into, 0)[0], at(along, into, 0)[1]];
+        const wall = (deep: number) => strip(spot(0, deep / 2), spot(length, deep / 2), deep / 2);
+        const hole = stand.opening ? wayThrough(stand.opening, length) : blind.get(blindKey(floor, id, i))?.hole;
+        const reach = (hole?.width ?? 0.84) / 2 + SURROUND.width;
+        return [{
+          side, own: wall(HALF_WALL), other: wall(HALF_WALL + 0.004),
+          before: hole || hasWindow(floor, id, i) ? strip(spot(length / 2 - reach, 0.21), spot(length / 2 + reach, 0.21), 0.21) : null,
+        }];
+      }),
+      // Whatever stands at a corner: a shaft where walls meet, or a column.
+      corners: sides.flatMap(({ from }, i) => {
+        const isWalled = stands[i].kind === 'wall' || stands[(i + sides.length - 1) % sides.length].kind === 'wall';
+        return outline.some((p) => distance(p, from) < 1e-6) ? [{ at: from, clear: isWalled ? SHAFT : SHAFT - 0.06 }] : [];
+      }),
+      walks: (waysAt.get(key) ?? []).map((edge) => strip(centre, middleOf(edge), WALK)),
+      quiet: quietSides.get(key) ?? [],
+    };
+    known.set(key, found);
+    return found;
+  }
 
   const vaults = new Map<string, (at: Point) => number>();
   /** How low the ceiling is over a place on a room's floor. Halls of two storeys have none there, and timber ceilings are level. */
@@ -279,35 +325,19 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
 
   /** Whether a leaf can stand somewhere in a room: clear of the walls, their shafts, the lamps, other leaves, and all that is walked. */
   function isFree(leaf: Footprint, top: number, floor: number, room: Filling, cell: PlanCell, own: Side, isWide: boolean): boolean {
+    const others = taken.get(floor) ?? [];
+    if (others.some((other) => overlaps(leaf, other))) return false;
+    for (const id of new Set([cell.id, ...cell.sides.map(({ beyond }) => beyond)])) {
+      if (id === undefined || storeys.at(floor, id) !== room) continue;
+      const { walls, corners: posts, walks, quiet } = surroundings(floor, id);
+      if (walls.some(({ side, own: wall, other, before }) => (side === own ? overlaps(leaf, wall) : overlaps(leaf, other) || before !== null && overlaps(leaf, before)))) return false;
+      if (posts.some(({ at, clear }) => away(leaf, at) < clear) || walks.some((walk) => overlaps(leaf, walk))) return false;
+      if (quiet.some((edge) => !isPassable(edge, [leaf, ...others], isWide))) return false;
+    }
+    if (plan.crown.floor === floor && away(leaf, plan.crown.at) < 0.6) return false;
     const corners = cornersOf(leaf);
     const middles = corners.map((p, i) => middleOf([p, corners[(i + 1) % 4]]));
     if ([...corners, ...middles, leaf.at].some(([x, y]) => storeys.at(floor, storeys.cellAt(x, y)) !== room)) return false;
-    for (const { id, sides, centre } of near(cell)) {
-      if (storeys.at(floor, id) !== room) continue;
-      for (const [i, side] of sides.entries()) {
-        const stand = storeys.standing(floor, id, side);
-        const { at, length } = frameOf(side.from, side.to, 0);
-        const spot = (along: number, into: number): Point => [at(along, into, 0)[0], at(along, into, 0)[1]];
-        if (stand.kind === 'wall') {
-          // The wall, its own but for the moulding that the leaf was placed clear of; and the mouldings and the ways in it.
-          const deep = side === own ? HALF_WALL : HALF_WALL + 0.004;
-          if (overlaps(leaf, strip(spot(0, deep / 2), spot(length, deep / 2), deep / 2))) return false;
-          const hole = stand.opening ? wayThrough(stand.opening, length) : blind.get(blindKey(floor, id, i))?.hole;
-          if (side !== own && (hole || hasWindow(floor, id, i))) {
-            const reach = (hole?.width ?? 0.84) / 2 + SURROUND.width;
-            if (overlaps(leaf, strip(spot(length / 2 - reach, 0.21), spot(length / 2 + reach, 0.21), 0.21))) return false;
-          }
-        }
-        // Whatever stands at a corner: a shaft where walls meet, or a column.
-        const isWalled = stand.kind === 'wall' || storeys.standing(floor, id, sides[(i + sides.length - 1) % sides.length]).kind === 'wall';
-        const isCorner = storeys.cells.get(id)!.cell.outline.some((p) => distance(p, side.from) < 1e-6);
-        if (isCorner && away(leaf, side.from) < (isWalled ? SHAFT : SHAFT - 0.06)) return false;
-      }
-      for (const { edge } of waysAt.get(`${floor} ${id}`) ?? []) if (overlaps(leaf, strip(centre, middleOf(edge), WALK))) return false;
-      if ((quietSides.get(`${floor} ${id}`) ?? []).some((edge) => !isPassable(edge, [leaf, ...(taken.get(floor) ?? [])], isWide))) return false;
-    }
-    if (taken.get(floor)?.some((other) => overlaps(leaf, other))) return false;
-    if (plan.crown.floor === floor && away(leaf, plan.crown.at) < 0.6) return false;
     return !lamps.some(({ kind, room: lit, at: [x, y, z], facing }) => {
       if (lit !== (isIndoors(room) ? room.id : null) || z > baseOf(floor) + (kind === 'Chandelier' ? top + 0.7 : top) || z < baseOf(floor) - 0.1) return false;
       const out = kind === 'Wall torch' ? 0.15 : 0;
@@ -339,15 +369,17 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
       const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
       return { hand, middle, front, leaf };
     };
+    /** Places along a leaf and its height there, where that is over the lowest that a vault comes down to. */
+    const tops = Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).map((from) => [from, heightIn(way, from + DOOR.gap)] as const).filter(([, top]) => top > LOWEST_VAULT);
     /** Whether all along its top it is lower than the ceiling. */
-    const isUnderCeiling = (hand: 'left' | 'right', [mx, my]: Point, [fx, fy]: Point) => Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).every((from) => {
+    const isUnderCeiling = (hand: 'left' | 'right', [mx, my]: Point, [fx, fy]: Point) => tops.every(([from, top]) => {
       const along = (hand === 'left' ? 1 : -1) * (from - fit.width / 2);
-      const top = heightIn(way, from + DOOR.gap);
-      return [-LEAF.back, 0, LEAF.front / 2, LEAF.front].every((out) => ceilingOver(floor, room, [mx - fy * along + fx * out, my + fx * along + fy * out]) > top + 0.01);
+      return [-LEAF.back, LEAF.front / 2, LEAF.front].every((out) => ceilingOver(floor, room, [mx - fy * along + fx * out, my + fx * along + fy * out]) > top + 0.01);
     });
     const first = chance(`hand ${name}`) < 0.5 ? 'left' : 'right';
     const choices = style.leaves === 2 ? [['left', 'right'] as const] : [[first] as const, [first === 'left' ? 'right' : 'left'] as const];
-    for (const [isWide, lean, off] of [true, false].flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
+    const hasQuiet = [id, ...cell.sides.map(({ beyond }) => beyond)].some((one) => quietSides.has(`${floor} ${one}`));
+    for (const [isWide, lean, off] of (hasQuiet ? [true, false] : [true]).flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
       for (const hands of choices) {
         const leaves = hands.map((hand) => stand(hand, lean, off));
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
