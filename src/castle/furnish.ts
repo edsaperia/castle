@@ -27,7 +27,7 @@ export type FurnishingKind =
   | 'Altarpiece'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
-  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay'
+  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
   | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb';
 
 /** What stands against a wall or hangs on it, facing out from it. */
@@ -552,7 +552,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || apart.has(room.id)) continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

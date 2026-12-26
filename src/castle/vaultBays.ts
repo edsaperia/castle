@@ -39,7 +39,7 @@ export function divide([a0, a1]: readonly [number, number], [b0, b1]: readonly [
 export const baysIn = ([from, to]: readonly [number, number], isMagic: boolean) => (isMagic ? 1 : Math.ceil((to - from) / (Math.SQRT2 * H) / LONGEST_BAY - 1e-6));
 
 /** The same for the vault of a wide hall, which its walls carry, and piers where it is wide both ways. */
-export function shapeOfHall(plan: FloorPlan, storeys: Storeys, { cells, floor, floorsHigh }: Room) {
+export function shapeOfHall(plan: FloorPlan, storeys: Storeys, { id, cells, floor, floorsHigh }: Room) {
   const { rows, as, bs } = rowsOf(storeys, cells);
   const isMagic = plan.recipe.magic > 0;
   const { linesA, linesB, bays, widest } = divide(as, bs, baysIn(as, isMagic), baysIn(bs, isMagic));
@@ -49,7 +49,9 @@ export function shapeOfHall(plan: FloorPlan, storeys: Storeys, { cells, floor, f
   const at = (a: number, b: number): Point => [rows.a[0] * a + rows.b[0] * b, rows.a[1] * a + rows.b[1] * b];
   const piers = linesA.slice(1, -1).flatMap((a) => linesB.slice(1, -1).flatMap((b): Point[] => (
     [[-1, -1], [-1, 1], [1, -1], [1, 1]].every(([s, t]) => own.has(storeys.cellAt(...at(a + (s * step) / 2, b + (t * step) / 2)) ?? '')) ? [at(a, b)] : [])));
-  return { rows, bays, top, springing: top - Math.min(1.25, widest * 1.1), piers };
+  // Over a gallery in its top storey it springs higher, to leave space for heads close to the walls.
+  const hasGallery = plan.walkways.some((one) => one.kind === 'gallery' && one.over === id && one.floor === floor + floorsHigh - 1);
+  return { rows, bays, widest, top, springing: top - Math.min(hasGallery ? 0.8 : 1.25, widest * 1.1), piers };
 }
 
 /** How a great arch's vaults are divided into bays, where they stand and how high they spring. */
@@ -66,5 +68,5 @@ export function shapeOfArch(storeys: Storeys, { cells, floor, length, bays: coun
   let low = floor - 1;
   while (low > 1 && cells.every((id) => !isBuilt(storeys.at(low - 1, id)))) low--;
   const [ground, top] = [(low - 1) * FLOOR, (floor - 1) * FLOOR - 0.24];
-  return { rows, bays, linesA, linesB, isAlongA, top, springing: Math.max(ground + 1.2, top - widest * 1.1) };
+  return { rows, bays, widest, linesA, linesB, isAlongA, top, springing: Math.max(ground + 1.2, top - widest * 1.1) };
 }

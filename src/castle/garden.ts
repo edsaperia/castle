@@ -45,6 +45,8 @@ const PIER_OUT = 0.19;
 const PIER_FOOT = 0.35;
 /** Clear all round the middle of every way into a court. */
 const ROUND_WAYS = 0.95;
+/** The same in the garden of a cloister, which is small, and its ways in the middles of its sides: enough to walk round its centrepiece. */
+const ROUND_CLOISTER_WAYS = 0.42;
 const BETWEEN_PIECES = 0.5;
 const ROUTE_CLEAR = 0.45;
 /** The grid on which it is checked that a court can still be walked through. */
@@ -58,7 +60,7 @@ const GARDEN_CELLS = 4;
 const BANK = 2;
 
 /** Ways that are seen through and not walked through. */
-const BARRED: readonly WayKind[] = ['grille', 'greatGrille', 'railing', 'railingOnBase'];
+const BARRED: readonly WayKind[] = ['grille', 'greatGrille', 'railing', 'railingOnBase', 'cloisterArch'];
 
 /** Beside the start of a road, or a moat's bank, the ground can be a little sunk, and lean. What stands there has a footing this deep. */
 const BY_ROAD = 0.3;
@@ -125,6 +127,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
   };
 
   function layCourt(room: Room) {
+    const isGarth = plan.cloisters.some(({ garth }) => garth === room.id);
     const own = new Set(room.cells);
     const cells = room.cells.map((id) => storeys.cells.get(id)!);
     const sides = cells.flatMap(({ id, sides: all }) => all.filter(({ beyond }) => beyond === undefined || !own.has(beyond)).map((side) => ({ ...side, cell: id })));
@@ -197,7 +200,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
       const reach = reachOf(model);
       const piece = { model, at, facing };
       if (fromWalls(at) < reach + ROUND_WALLS || !isOffRails(at, reach) || !inCourt(at) || !isUnderSky(at, reach) || isOnBank(at) || !isOffRoutes(at, reach)
-        || [...ways, ...gatesAcross, ...shutGates].some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + ROUND_WAYS)
+        || [...ways, ...gatesAcross, ...shutGates].some((way) => Math.hypot(at[0] - way[0], at[1] - way[1]) < reach + (isGarth ? ROUND_CLOISTER_WAYS : ROUND_WAYS))
         || leaves.some((leaf) => fromLine(at, leaf) < leaf.radius + reach + 0.4) || overlaps(at, reach, court, apart) || !takeGround(piece)) return false;
       court.push(piece);
       return true;
@@ -244,8 +247,15 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     // A court whose grass is mostly under a great arch is no garden, but there can be room beside that.
     if (inner.filter(({ centre }) => isUnderSky(centre, 0)).length >= GARDEN_CELLS) layGarden();
     if (court.length === 0) {
-      const byRoom = [...places].filter((at) => fromWalls(at) > 0.8).sort((a, b) => fromWalls(b) - fromWalls(a) || Math.hypot(...minus(a, centroid)) - Math.hypot(...minus(b, centroid)));
+      const byRoom = [...places].filter((at) => fromWalls(at) > (isGarth ? 0.7 : 0.8)).sort((a, b) => fromWalls(b) - fromWalls(a) || Math.hypot(...minus(a, centroid)) - Math.hypot(...minus(b, centroid)));
       const heart = standCentre(byRoom.slice(0, 6));
+      // The garden of a small cloister has space for a small one only, in its very middle.
+      if (isGarth && !heart) {
+        const kinds = ['Bird bath', 'Sundial', 'Urn'] as const;
+        const first = Math.floor(chance(`garth ${room.id}`) * kinds.length);
+        const middles = [...byRoom].sort((a, b) => Math.hypot(...minus(a, centroid)) - Math.hypot(...minus(b, centroid)));
+        middles.some((at) => kinds.some((_, k) => stand(smallPiece(kinds[(first + k) % kinds.length], room.id), at, facingFor(at))));
+      }
       // A few smaller things about the rest of it.
       const most = Math.floor(cells.length / 5);
       let stood = 0;

@@ -1,7 +1,7 @@
 import { createFloorPlan, NoFloorPlan } from './floorplan/createFloorPlan';
 import { findCrossings } from './floorplan/crossings';
 import type { FloorPlan, RoomKind } from './floorplan/floorPlan';
-import { DEFAULT_RECIPE, readRecipe, type CurtainWall, type RecipeRequest, type RoomSizes, type SiteKind, type Symmetry, type SymmetryDegree } from './recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type CurtainWall, type RecipeRequest, type RoomSizes, type SiteKind, type Symmetry, type SymmetryDegree, type Walkways } from './recipe/recipe';
 import { ROOM_COLOURS } from './render/floorPlanBlocks';
 import { siteEdge } from './floorplan/siteEdge';
 import { focusesOf } from './render/floorPlanFocus';
@@ -24,6 +24,8 @@ const wells = find<HTMLInputElement>('#wells');
 const descents = find<HTMLInputElement>('#descents');
 const scales = find<HTMLSelectElement>('#scales');
 const magic = find<HTMLSelectElement>('#magic');
+const walkways = find<HTMLSelectElement>('#walkways');
+const cloisters = find<HTMLInputElement>('#cloisters');
 const seed = find<HTMLInputElement>('#seed');
 const look = find<HTMLSelectElement>('#look');
 let shownPlan: FloorPlan | null = null;
@@ -53,6 +55,7 @@ const KIND_NAMES: Partial<Record<RoomKind | 'solid', string>> = {
   stairTower: 'Stair',
   stairwell: 'Open stairwell',
   courtyard: 'Courtyard',
+  cloister: 'Cloister',
   solid: 'Solid wall',
 };
 
@@ -67,6 +70,8 @@ function row(colour: number, words: string, isLine = false): HTMLLIElement {
   return item;
 }
 
+const WALKWAY_NAMES = { gallery: ['gallery', 'galleries'], balcony: ['balcony', 'balconies'], outsideStair: ['stair up a court’s wall', 'stairs up courts’ walls'] } as const;
+
 function describe(plan: FloorPlan): string {
   const count = plan.routes.length;
   const places = new Set(findCrossings(plan).map(({ floor, cell }) => `${floor}/${cell}`)).size;
@@ -79,6 +84,8 @@ function describe(plan: FloorPlan): string {
   const grand = [
     ...several(plan.arches.length, 'great arch', 'great arches'), ...several(plan.towers.length, 'great tower', 'great towers'),
     ...several(plan.stairwells.length, 'open stairwell', 'open stairwells'),
+    ...(['gallery', 'balcony', 'outsideStair'] as const).flatMap((kind) => several(plan.walkways.filter((walkway) => walkway.kind === kind).length, WALKWAY_NAMES[kind][0], WALKWAY_NAMES[kind][1])),
+    ...several(plan.cloisters.length, 'cloister', 'cloisters'),
   ];
   return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${crossed}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
 }
@@ -118,6 +125,8 @@ function show() {
     descents: descents.valueAsNumber,
     scales: Number(scales.value),
     magic: Number(magic.value),
+    walkways: walkways.value as Walkways,
+    cloisters: cloisters.valueAsNumber,
   };
   const reading = readRecipe(request);
   const refusals = reading.ok ? [] : reading.refusals;
@@ -180,6 +189,8 @@ wells.valueAsNumber = DEFAULT_RECIPE.stairwells;
 descents.valueAsNumber = DEFAULT_RECIPE.descents;
 scales.value = String(DEFAULT_RECIPE.scales);
 magic.value = String(DEFAULT_RECIPE.magic);
+walkways.value = DEFAULT_RECIPE.walkways;
+cloisters.valueAsNumber = DEFAULT_RECIPE.cloisters;
 // `floorplan.html?seed=12` opens a given seed.
 const asked = Number(new URLSearchParams(location.search).get('seed') ?? 1);
 seed.valueAsNumber = Number.isInteger(asked) ? asked : 1;

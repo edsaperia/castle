@@ -12,8 +12,8 @@ import { isIndoors, isRoom, type Grille, type Side, type Storeys } from './store
 
 type Chance = (name: string) => number;
 
-/** A bay's worth of railings, a post, or a bay of stone, as `src/props/railings.ts` makes them. */
-export interface RailingPart { kind: 'railings' | 'post' | 'stone'; hasBase: boolean; way: ArchedWay | null }
+/** A bay's worth of railings, a post, or a bay of stone, as `src/props/railings.ts` makes them; or one stone baluster, as `balusters.ts` does. */
+export interface RailingPart { kind: 'railings' | 'post' | 'stone' | 'baluster'; hasBase: boolean; way: ArchedWay | null }
 
 /** How a run of railings is made: iron from the ground, on a low stone wall, or with every other bay of stone. */
 export type RailingStyle = 'iron' | 'on a base' | 'alternate';

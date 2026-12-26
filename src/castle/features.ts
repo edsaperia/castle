@@ -23,6 +23,7 @@ import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
 import { stairs } from './features/stairs';
+import { walkways } from './features/walkways';
 import { wallParts } from './features/wallParts';
 import { wideHalls } from './features/wideHalls';
 
@@ -38,6 +39,7 @@ export const FEATURES: readonly AnyFeature[] = [
   corbelledTowers,
   overChannel,
   wideHalls,
+  walkways,
   entrances,
   dentils,
   approach,

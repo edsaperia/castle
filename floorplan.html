@@ -140,6 +140,22 @@
           </select>
         </div>
         <div class="field">
+          <label for="walkways">Galleries and balconies</label>
+          <select id="walkways">
+            <option value="none">None</option>
+            <option value="some">Some</option>
+            <option value="many">Many</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cloisters">Cloisters, where there is space</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One cloister fewer">−</button>
+            <input id="cloisters" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One cloister more">+</button>
+          </div>
+        </div>
+        <div class="field">
           <label for="site">Site</label>
           <select id="site">
             <option value="valley">Valley</option>

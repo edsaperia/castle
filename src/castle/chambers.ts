@@ -149,7 +149,8 @@ export class RoomFloor {
         for (const [one, other] of [[spot.cell, next.cell], [next.cell, spot.cell]]) {
           if (!cells.has(one)) continue;
           const cell = storeys.cells.get(one)!;
-          const side = cell.sides.find(({ beyond }) => beyond === other);
+          // Beside an octagon several of its sides can be to the same cell. The way is through the longest.
+          const [side] = cell.sides.filter(({ beyond }) => beyond === other).sort((a, b) => b.length - a.length);
           if (side) this.kept.push(strip([...cell.centre], [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2], ROUTE));
         }
       });

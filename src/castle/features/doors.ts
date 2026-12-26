@@ -2,6 +2,7 @@
 import { hangDoors, type Doors } from '../doors';
 import { feature } from '../feature';
 import { narrowsOf } from '../railings';
+import { alongWalkways } from '../walkways';
 
 declare module '../feature' {
   interface Made { doors: Doors }
@@ -10,8 +11,11 @@ declare module '../feature' {
 export const doors = feature({
   name: 'doors',
 
-  make({ storeys, chance, hasVault, hasWindow, blind, workRooms, made: { lamps }, takeWall }) {
-    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows: narrowsOf(storeys, chance), workRooms });
+  make({ plan, storeys, chance, hasVault, hasWindow, blind, workRooms, made: { lamps }, takeWall }) {
+    // Gates that swing need all the space there is.
+    const { isByStair } = alongWalkways(plan);
+    const narrows = narrowsOf(storeys, chance).filter(({ cell, side }) => !isByStair(storeys, cell) && !isByStair(storeys, side.beyond!));
+    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms });
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
     for (const { cell, side } of hung.crossed) {
       for (const id of [cell, side.beyond!]) {

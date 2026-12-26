@@ -14,11 +14,11 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `bridge`: a corridor with nothing built under it. `wallWalk`: the way along the top of the curtain wall.
  * - `stairTower`: a spiral stair in an octagon. `straightStair`: a flight over two tilted squares.
  * - `stairwell`: one storey of an open stairwell, all but its landing. Only the lowest has a floor.
- * - `courtyard`: open ground inside the curtain wall.
+ * - `courtyard`: open ground inside the curtain wall. `cloister`: a vaulted walk round part of one, open to it by arches.
  */
 export type RoomKind =
   | 'gateHall' | 'topRoom' | 'destinationRoom' | 'greatHall' | 'chamber' | 'towerRoom'
-  | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard';
+  | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister';
 
 export interface Room {
   id: string;
@@ -175,6 +175,43 @@ export interface Channel {
   bridges: Bridge[];
 }
 
+/** One side of a cell, with that cell, which is open space, on the left of the way from the first end to the other. */
+export interface WallSide {
+  cell: string;
+  edge: [Point, Point];
+}
+
+/**
+ * A narrow way along a wall, high over a floor or the ground, with a balustrade at its edge.
+ *
+ * - `gallery`: along the walls of a hall, over its floor. `balcony`: outside a room's wall, over open air.
+ * - `outsideStair`: up a court's wall from the ground, to a door or a wall-walk on the floor it is on.
+ */
+export interface Walkway {
+  id: string;
+  kind: 'gallery' | 'balcony' | 'outsideStair';
+  /** The room it is in or over: a hall or a court, or null over the land. */
+  over: string | null;
+  /** The floor its deck is level with. A stair climbs to it from the ground. */
+  floor: number;
+  /** The walls it runs along, one after the other. */
+  sides: WallSide[];
+  /** Whether it goes all round, its last side meeting its first. */
+  isRing: boolean;
+  /** For a stair, whether its foot is at the first of its sides. Otherwise it is at the last. */
+  footFirst: boolean;
+  /** Its ways through the walls. The first cell is the one behind the wall, and the other the open one. They are not in `openings`. */
+  doors: Opening[];
+}
+
+/** A vaulted walk one cell wide round a garden, which is what is left of a court or part of one. */
+export interface Cloister {
+  id: string;
+  /** Its two rooms. The garden is the `courtyard` the walk goes round. */
+  walk: string;
+  garth: string;
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -216,6 +253,8 @@ export interface FloorPlan {
   stairwells: Stairwell[];
   /** With more than one of the recipe's `scales`, each size of the shape that repeats. Otherwise empty. */
   scales: ScaledShape[];
+  walkways: Walkway[];
+  cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;
   /** One for each of the topology's paths, in its order. */

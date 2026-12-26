@@ -19,8 +19,8 @@ export const greatArches = feature({
     const found: Vault[] = [];
     for (const arch of plan.arches) {
       if (arch.over === 'hall') continue;
-      const { rows, bays, springing, top } = shapeOfArch(storeys, arch);
-      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top));
+      const { rows, bays, springing, top, widest } = shapeOfArch(storeys, arch);
+      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top, widest));
       found.push({ floor: arch.floor - 1, cells: arch.cells, facets });
     }
     return found;

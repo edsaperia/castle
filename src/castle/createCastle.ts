@@ -30,7 +30,7 @@ import { Storeys, type Grille } from './storeys';
  */
 export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
-  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1,
 };
 
 /** The shares of castles across a river and across a gorge, where nothing says what site to have (Ed, 2026-12-26: one in four). */

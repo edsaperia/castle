@@ -1,13 +1,14 @@
-// Open stairwells, as the dressing reads them. The plan has a room for each storey of one and another for each landing;
+// Open stairwells and walkways, as the dressing reads them. The plan has a room for each storey of one and another for each landing;
 // in stone they are one space, open from its floor to the vault over its highest landing. One held up by magic stands in
-// the open: its landings are walks, and the rest of it is air.
+// the open: its landings are walks, and the rest of it is air. The doors of walkways are ways through walls like any other.
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
+import { walkwayDoors } from '../floorplan/walkways';
 
 const known = new WeakMap<FloorPlan, FloorPlan>();
 
-/** The same plan with each stairwell's rooms made one. A plan without any is given back as it is. */
+/** The same plan with each stairwell's rooms made one, and the doors of its walkways among its openings. A plan without either is given back as it is. */
 export function withOpenWells(plan: FloorPlan): FloorPlan {
-  if (plan.stairwells.length === 0) return plan;
+  if (plan.stairwells.length + plan.walkways.length === 0) return plan;
   const before = known.get(plan);
   if (before) return before;
   const gone = new Set<Room>();
@@ -26,7 +27,7 @@ export function withOpenWells(plan: FloorPlan): FloorPlan {
       made.push({ id, kind: 'courtyard', floor: 1, floorsHigh: 1, openToSky: true, cells: [...cells], place: null, connection });
     }
   }
-  const joined: FloorPlan = { ...plan, rooms: [...plan.rooms.filter((room) => !gone.has(room)), ...made] };
+  const joined: FloorPlan = { ...plan, rooms: [...plan.rooms.filter((room) => !gone.has(room)), ...made], openings: [...plan.openings, ...walkwayDoors(plan)] };
   known.set(plan, joined);
   known.set(joined, joined);
   return joined;

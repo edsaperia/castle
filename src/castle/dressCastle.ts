@@ -8,6 +8,7 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { chapelRooms } from './chapel';
 import { chanceOf } from './chance';
+import { cloisterArches } from './cloisters';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
 import { FEATURES, lightsOf, madeBy, propsOf } from './features';
@@ -15,7 +16,7 @@ import { CHAPEL_GLASS, DESIGNS_IN_A_CASTLE, GLASS_TIER, glassFor, MOST_TILES, on
 import { bar, cornerOf, type Corner, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, INNER_LEDGE, LEDGE, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
-import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
+import { chooseGrilles, openShare } from './grilles';
 import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshData';
 import { isPaved } from './paving';
 import { railedWalls } from './railings';
@@ -24,6 +25,7 @@ import { shadeOutside } from './skyShade';
 import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
 import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
+import { alongWalkways, hasBalustrade } from './walkways';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { hasPier, wallsAt, type WallsAt } from './wallEnds';
@@ -101,6 +103,8 @@ class Dresser {
   private readonly windows: CastleWindow[] = [];
   private readonly onWalls: OnWall[] = [];
   private readonly standing: Point[] = [];
+  /** The walls that walkways run along, where nothing else may be. */
+  private readonly along: ReturnType<typeof alongWalkways>;
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
   private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
@@ -117,8 +121,9 @@ class Dresser {
     const raised = new Map(plan.rooms.filter(({ kind }) => kind === 'topRoom').map(({ id }) => [id, 1]));
     const towers = raiseTowers(new Storeys(plan, raised), plan, this.chance);
     const bare = new Storeys(plan, raised, towers);
-    this.blind = chooseBlindWays({ storeys: bare, chance: this.chance });
-    const railed = railedWalls(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side));
+    this.along = alongWalkways(plan);
+    this.blind = new Map([...chooseBlindWays({ storeys: bare, chance: this.chance })].filter(([, { floor, cell, side }]) => !this.along.isAlong(bare, floor, cell, side)));
+    const railed = railedWalls(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side) || this.along.isBehind(bare, floor, cell, side));
     // A court with railings needs no portcullis besides.
     const railedCourts = new Set(railed.map(({ between }) => bare.at(1, between[1])));
     // The arches of a wide vault come down too low for a grille beside them.
@@ -126,8 +131,8 @@ class Dresser {
       const room = bare.at(floor, cell);
       return isRoom(room) && isWideHall(plan, room) && floor === room.floor + room.floorsHigh - 1;
     };
-    const isTaken = (floor: number, cell: string, side: number) => this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
-    this.storeys = new Storeys(plan, raised, towers, [...railed, ...chooseGrilles(bare, this.chance, isTaken)]);
+    const isTaken = (floor: number, cell: string, side: number) => this.along.isBehind(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
+    this.storeys = new Storeys(plan, raised, towers, [...railed, ...cloisterArches(bare), ...chooseGrilles(bare, this.chance, isTaken)]);
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
     for (const { vaults } of FEATURES) {
       for (const { floor, cells, facets } of vaults?.({ plan: whole, storeys: this.storeys }) ?? []) for (const id of cells) this.undersides.set(`${floor} ${id}`, facets);
@@ -177,7 +182,7 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
-    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side);
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side);
     return {
       plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),
@@ -256,7 +261,7 @@ class Dresser {
   private chooseWindows() {
     const { storeys, plan } = this;
     for (const room of plan.rooms) {
-      if (room.openToSky) continue;
+      if (room.openToSky || room.kind === 'cloister') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       const isWell = room.kind === 'stairwell';
@@ -266,7 +271,7 @@ class Dresser {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
           if (side.length < 0.99 || this.isBlind(storeys, room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
-          const covered = (floor: number) => (steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) ? Infinity : this.coveredTo(floor, side, id));
+          const covered = (floor: number) => (steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, highest: number) => {
@@ -294,7 +299,7 @@ class Dresser {
             const low = covered(floor) > 0 ? covered(floor) + 0.12 : 0;
             if (low > 0.95) continue;
             // Low in a hall's lower storey there is a ledge first, as in the painting's bays.
-            if (!isStair && !isWell && floor < top && covered(floor + 1) === 0) {
+            if (!isStair && !isWell && floor < top && covered(floor + 1) === 0 && !this.along.isAlong(storeys, floor + 1, id, i)) {
               add(floor, 2, 1, 1.62);
               floor++;
             } else if (isStair) add(floor, 1, 0.95, 1.6);
@@ -315,8 +320,11 @@ class Dresser {
     const roof = this.roofs.get(`${floor} ${id}`);
     const base = (floor - 1) * FLOOR;
     const maker = indoors ? this.roomMaker(here.id) : this.outsideMaker(centre);
+    // A cloister's low roof runs down to plain eaves.
+    const below = storeys.at(floor - 1, id);
+    const isOverCloister = isRoom(below) && below.kind === 'cloister';
     const stands: Standing[] = sides.map((side, i) => (roof
-      ? (roof.edges[i] ? { kind: 'battlements' } : storeys.standing(floor, id, side))
+      ? (roof.edges[i] && !isOverCloister ? { kind: 'battlements' } : storeys.standing(floor, id, side))
       : storeys.standing(floor, id, side)));
     if (!here && !roof && stands.every(({ kind }) => kind === 'clear') && storeys.at(floor + 1, id) === undefined
       // Where a corner of a building only touches it, its share of the pier there goes in it all the same.
@@ -333,6 +341,8 @@ class Dresser {
       if (stand.kind === 'clear') return;
       const frame = frameOf(side.from, side.to, base);
       if (stand.kind !== 'wall') {
+        // The walkways' feature puts one up in its place.
+        if (hasBalustrade(plan, this.chance, here)) return;
         if (roof?.kind === 'broken') {
           const heightAt = (at: Point) => 0.25 + 2.1 * this.chance(`broken corner ${pointKey(at)}`) ** 1.6;
           brokenWall(maker, frame, heightAt(side.from), heightAt(side.to), (k) => this.chance(`broken ${id} ${i} ${k}`), HALF_WALL + 0.04);
@@ -360,7 +370,7 @@ class Dresser {
       // Over a gorge, a wall ends where the vault under it begins.
       const footing = floor > 1 || storeys.isOverChannel(id) && storeys.isOverChannel(side.beyond) && plan.channel!.lowest === 1 ? 0 : -FOOTING;
       const foot = !indoors && !hole ? footing : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening === null || !['arcade', 'narrowArcade', 'railing', 'railingOnBase'].includes(stand.opening) });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening === null || !['arcade', 'narrowArcade', 'railing', 'railingOnBase', 'cloisterArch'].includes(stand.opening) });
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides. Up in a hall there is no floor below a grille on this side, and it stops at the wall.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -450,7 +460,7 @@ class Dresser {
   /** What grows on an outside wall: grass along its foot and on its ledge, and ivy that hangs or climbs. */
   private plantsOnWall(maker: MeshMaker, frame: ReturnType<typeof frameOf>, floor: number, { id, sides }: PlanCell, i: number, hasHole: boolean, isWay: boolean) {
     const { length, beyond, from, to } = sides[i];
-    if (length < 0.99 || !this.storeys.isInside(id) && wallCoveredTo(this.plan, from, to) > (floor - 1) * FLOOR) return;
+    if (length < 0.99 || this.along.isTaken(floor, from, to) || this.along.isTaken(floor + 1, from, to) || !this.storeys.isInside(id) && wallCoveredTo(this.plan, from, to) > (floor - 1) * FLOOR) return;
     // Nor on a porch's landing.
     if (floor === 1 && isUnderEntrance(this.plan, ...frame.at(length / 2, 0.4, 0).slice(0, 2) as [number, number], 0)) return;
     const roll = (what: string) => this.chance(`${what} ${floor} ${id} ${i}`);
@@ -739,12 +749,12 @@ class Dresser {
         add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width);
       }
     }
-    for (const { floor, between: [one, other], edge, way } of this.storeys.grilles) {
+    for (const { floor, between: [one, other], edge, way, kind } of this.storeys.grilles) {
       const room = this.storeys.at(floor, one);
       if (!isIndoors(room) || isBuilt(this.storeys.at(floor, other))) continue;
       const side = this.storeys.cells.get(one)!.sides.find(({ from }) => pointKey(from) === pointKey(edge[0]))!;
       const { width, top } = wayThrough(way, side.length);
-      add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width, OPEN_BETWEEN_BARS);
+      add(room.id, side, (floor - 1) * FLOOR, (floor - 1) * FLOOR + top, width, openShare({ kind }));
     }
     for (const { cell } of this.plan.gates) {
       const gateSide = this.storeys.cells.get(cell)!.sides.find((side) => this.storeys.isGate(1, side))!;
@@ -755,7 +765,7 @@ class Dresser {
 
   /** The ways from room to room indoors, for light to spill through. */
   private waysBetweenRooms(): LightWay[] {
-    const barred = this.storeys.grilles.map(({ way: kind, ...grille }) => ({ ...grille, kind, open: OPEN_BETWEEN_BARS }));
+    const barred = this.storeys.grilles.map(({ way, ...grille }) => ({ ...grille, kind: way, open: openShare(grille) }));
     return [...this.plan.openings.map((opening) => ({ ...opening, open: 0.85 })), ...barred].flatMap(({ floor, kind, open, between: [one, other], edge: [p, q] }): LightWay[] => {
       const [a, b] = [this.storeys.at(floor, one), this.storeys.at(floor, other)];
       if (kind === 'open' || !isIndoors(a) || !isIndoors(b)) return [];
