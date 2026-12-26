@@ -11,11 +11,11 @@ import { countSeparatePaths } from './helpers/separatePaths';
 /** Every number of paths with floors from the fewest to the most, both symmetries, and from 0 to 24 other rooms. */
 const CASTLES = [2, 3, 4, 5, 7, 9, 12].flatMap((floors, i) => [1, 2, 3, 4, 5, 6, 7, 8].map((pathsToTopRoom) => {
   const symmetry: Symmetry = (i + pathsToTopRoom) % 2 ? 'none' : 'mirror';
-  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
+  const recipe: CastleRecipe = { floors, pathsToTopRoom, symmetry, siteKind: 'valley', otherDestinationRooms: (floors * 5 + pathsToTopRoom * 7) % 25 };
   const seed = floors * 100 + pathsToTopRoom * 10;
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 })).concat([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
-  const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none' };
+  const recipe: CastleRecipe = { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', siteKind: 'valley' };
   return { recipe, seed, plan: createFloorPlan(recipe, seed) };
 }));
 
