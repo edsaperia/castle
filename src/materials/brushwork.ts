@@ -1,0 +1,98 @@
+import { deriveSeed, hash01, noiseField, smoothstep, wrap } from './noise';
+import type { Surface } from './surface';
+
+export interface BrushworkLook {
+  /** The width of a stroke, in pixels, as near as fits a whole number of strokes across. */
+  stroke: number;
+  /** How much of the paint shows: 0 leaves the picture as it was, 1 is nothing but strokes. */
+  strength: number;
+  /** How much one stroke differs from the next in lightness and warmth, from 0 to 1. */
+  broken: number;
+  /** Whether every stroke runs up the picture, along the grain of wood, rather than wandering. */
+  upright?: boolean;
+}
+
+/**
+ * Goes over a surface's colours with a brush: short strokes that follow a slowly turning direction, each one
+ * colour, taken from the picture under its middle (Ed, 2026-12-26: "a bit of a painterly look"). A picture that
+ * repeats still does. The relief is left alone, so smooth stone stays smooth. If `regions` numbers each pixel's
+ * region, such as a pane of glass, no stroke carries paint out of the region under its middle.
+ */
+export function brushwork(surface: Surface, seed: number, { stroke, strength, broken, upright = false }: BrushworkLook, regions?: Int32Array): Surface {
+  const { width, height, tiles } = surface;
+  const across = Math.max(3, Math.round(width / stroke));
+  const up = Math.max(3, Math.round(height / stroke));
+  const [cellX, cellY] = [width / across, height / up];
+  const count = across * up;
+  const middleX = Float32Array.from({ length: count }, (_, k) => ((k % across) + hash01(k, seed)) * cellX);
+  const middleY = Float32Array.from({ length: count }, (_, k) => (Math.floor(k / across) + hash01(k, seed + 1)) * cellY);
+  // The strokes turn slowly, so one direction for each block of 4 by 4 pixels is enough.
+  const coarse = Math.ceil(width / 4);
+  const flow = noiseField(coarse, Math.ceil(height / 4), deriveSeed(seed, 'flow'), { cells: [3, 3], octaves: 2 });
+  const cos = flow.map((n) => upright ? 0 : Math.cos(n * Math.PI * 3));
+  const sin = flow.map((n) => upright ? 1 : Math.sin(n * Math.PI * 3));
+  const nearest = new Int32Array(width * height);
+  // Where two strokes meet they blend over a pixel or two, so that their edges are soft.
+  const second = new Int32Array(width * height);
+  const share = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(y / cellY);
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const column = Math.floor(x / cellX);
+      const block = (y >> 2) * coarse + (x >> 2);
+      const [turnX, turnY] = [cos[block], sin[block]];
+      let best = Infinity;
+      let next = Infinity;
+      for (let r = row - 1; r <= row + 1; r++) {
+        if (!tiles && (r < 0 || r >= up)) continue;
+        const wrappedRow = r < 0 ? r + up : r >= up ? r - up : r;
+        for (let c = column - 1; c <= column + 1; c++) {
+          if (!tiles && (c < 0 || c >= across)) continue;
+          const wrappedColumn = c < 0 ? c + across : c >= across ? c - across : c;
+          const k = wrappedRow * across + wrappedColumn;
+          const dx = x - middleX[k] - (c - wrappedColumn) * cellX;
+          const dy = y - middleY[k] - (r - wrappedRow) * cellY;
+          const along = (dx * turnX + dy * turnY) * 0.5;
+          const aside = dy * turnX - dx * turnY;
+          const distance = along * along + aside * aside;
+          if (distance < best) {
+            next = best;
+            second[i] = nearest[i];
+            best = distance;
+            nearest[i] = k;
+          } else if (distance < next) {
+            next = distance;
+            second[i] = k;
+          }
+        }
+      }
+      share[i] = 0.5 * (1 - smoothstep(0, 2.5, Math.sqrt(next) - Math.sqrt(best)));
+    }
+  }
+  const under = Int32Array.from({ length: count }, (_, k) =>
+    wrap(Math.floor(middleY[k]), height) * width + wrap(Math.floor(middleX[k]), width));
+  for (const pixels of surface.glow ? [surface.colour, surface.glow] : [surface.colour]) {
+    const before = pixels.slice();
+    const paint = new Float32Array(count * 3);
+    for (let k = 0; k < count; k++) {
+      const from = under[k] * 4;
+      const light = 1 + (hash01(k, seed + 2) - 0.5) * 0.3 * broken;
+      const warmth = (hash01(k, seed + 3) - 0.5) * 0.1 * broken;
+      for (let c = 0; c < 3; c++) paint[k * 3 + c] = before[from + c] * (light + warmth * (1 - c));
+    }
+    for (let i = 0; i < nearest.length; i++) {
+      const a = nearest[i] * 3;
+      let b = second[i] * 3;
+      if (regions) {
+        if (regions[under[nearest[i]]] !== regions[i]) continue;
+        if (regions[under[second[i]]] !== regions[i]) b = a;
+      }
+      for (let c = 0; c < 3; c++) {
+        const painted = paint[a + c] + (paint[b + c] - paint[a + c]) * share[i];
+        pixels[i * 4 + c] = before[i * 4 + c] + (painted - before[i * 4 + c]) * strength;
+      }
+    }
+  }
+  return surface;
+}
