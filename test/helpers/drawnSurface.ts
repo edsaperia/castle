@@ -3,20 +3,35 @@ import { runGlsl, type Picture, type Value } from './glsl';
 
 const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
+interface Pixels { data: Float32Array; width: number; height: number }
+const sizes = new WeakMap<THREE.Texture, Pixels[]>();
+
+/** A picture's light at full size, or at half of it, and so on. Each size is worked out once. */
+function halved(texture: THREE.Texture, halvings: number): Pixels {
+  const made = sizes.get(texture) ?? [];
+  sizes.set(texture, made);
+  if (made[halvings]) return made[halvings];
+  if (halvings === 0) {
+    const { data, width, height } = texture.image as { data: ArrayLike<number>; width: number; height: number };
+    const isColour = texture.colorSpace === THREE.SRGBColorSpace;
+    const light = Float32Array.from({ length: 256 }, (_, value) => (isColour ? linear(value / 255) : value / 255));
+    const own = new Float32Array(data.length);
+    for (let i = 0; i < own.length; i++) own[i] = i % 4 === 3 ? data[i] / 255 : light[data[i]];
+    return (made[0] = { data: own, width, height });
+  }
+  const from = halved(texture, halvings - 1);
+  const [width, height] = [from.width / 2, from.height / 2];
+  const own = new Float32Array(width * height * 4);
+  for (let i = 0; i < own.length; i++) {
+    const at = (Math.floor(i / 4 / width) * 2 * from.width + (Math.floor(i / 4) % width) * 2) * 4 + (i % 4);
+    own[i] = (from.data[at] + from.data[at + 4] + from.data[at + from.width * 4] + from.data[at + from.width * 4 + 4]) / 4;
+  }
+  return (made[halvings] = { data: own, width, height });
+}
+
 /** A picture as a chip reads it: decoded, halved `halvings` times as things further off are, smoothed between pixels, and repeating. */
 function pictureOf(texture: THREE.Texture, halvings: number): Picture {
-  let { data, width, height } = texture.image as { data: ArrayLike<number>; width: number; height: number };
-  const isColour = texture.colorSpace === THREE.SRGBColorSpace;
-  data = Float32Array.from(data, (value, i) => (isColour && i % 4 < 3 ? linear(value / 255) : value / 255));
-  for (let k = 0; k < (texture.generateMipmaps ? halvings : 0); k++) {
-    const [from, across] = [data, width];
-    [width, height] = [width / 2, height / 2];
-    data = Float32Array.from({ length: width * height * 4 }, (_, i) => {
-      const [x, y, c] = [Math.floor(i / 4) % width, Math.floor(i / 4 / width), i % 4];
-      const at = (y * 2 * across + x * 2) * 4 + c;
-      return (from[at] + from[at + 4] + from[at + across * 4] + from[at + across * 4 + 4]) / 4;
-    });
-  }
+  const { data, width, height } = halved(texture, texture.generateMipmaps ? halvings : 0);
   const wrap = (x: number, size: number) => ((x % size) + size) % size;
   return ([u, v]) => {
     const [x, y] = [u * width - 0.5, v * height - 0.5];

@@ -53,11 +53,24 @@ function blurred(values: Float32Array, weight: Float32Array, radius: number): Fl
   return sums.map((sum, i) => (weights[i] > 0.5 ? sum / weights[i] : 0));
 }
 
-const dot = (a: Float32Array, b: Float32Array): number => a.reduce((sum, value, i) => sum + value * b[i], 0) / a.length;
+// Plain loops from here on: with a function call for each pixel, all this would take several times as long.
+function dot(a: Float32Array, b: Float32Array): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum / a.length;
+}
+
+/** Adds patterns up, each multiplied by its share. */
+function sumOf(...parts: readonly (readonly [Float32Array, number])[]): Float32Array {
+  const sum = new Float32Array(parts[0][0].length);
+  for (const [pattern, share] of parts) for (let i = 0; i < sum.length; i++) sum[i] += pattern[i] * share;
+  return sum;
+}
 
 /** Moves a pattern to average 0 and scales it to a spread of 1. Gives the spread it had. */
 function level(pattern: Float32Array): number {
-  const mean = pattern.reduce((a, b) => a + b, 0) / pattern.length;
+  let mean = 0;
+  for (let i = 0; i < pattern.length; i++) mean += pattern[i] / pattern.length;
   for (let i = 0; i < pattern.length; i++) pattern[i] -= mean;
   const spread = Math.sqrt(dot(pattern, pattern));
   if (spread > 0) for (let i = 0; i < pattern.length; i++) pattern[i] /= spread;
@@ -70,9 +83,13 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
   if (!pieces || width !== height) throw new Error('Only a square surface made of stones, tiles or boards has tones to vary');
   const step = width / SIZE;
   const count = SIZE * SIZE;
-  const pixelOf = Int32Array.from({ length: count }, (_, i) => Math.floor(i / SIZE) * step * width + (i % SIZE) * step);
-  const pieceOf = pixelOf.map((pixel) => pieces.of[pixel]);
-  const pieceCount = pieces.of.reduce((most, id) => Math.max(most, id), 0) + 1;
+  const [pixelOf, pieceOf] = [new Int32Array(count), new Int32Array(count)];
+  for (let i = 0; i < count; i++) {
+    pixelOf[i] = Math.floor(i / SIZE) * step * width + (i % SIZE) * step;
+    pieceOf[i] = pieces.of[pixelOf[i]];
+  }
+  let pieceCount = 0;
+  for (let i = 0; i < pieces.of.length; i++) pieceCount = Math.max(pieceCount, pieces.of[i] + 1);
   const kindOf = pieces.kinds ?? new Uint8Array(pieceCount);
 
   // Where a place is well inside its stone.
@@ -90,7 +107,8 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
   // the stains and clouds that lie across the stones.
   const kinds = Math.max(...kindOf) + 1;
   const measured = [0, 1, 2].map((c) => {
-    const log = Float32Array.from(pixelOf, (pixel) => LOG_LIGHT[colour[pixel * 4 + c]]);
+    const log = new Float32Array(count);
+    for (let i = 0; i < count; i++) log[i] = LOG_LIGHT[colour[pixelOf[i] * 4 + c]];
     const [sum, size, kindSum, kindSize] = [pieceCount, pieceCount, kinds, kinds].map((length) => new Float32Array(length));
     for (let i = 0; i < count; i++) {
       if (!inside[i]) continue;
@@ -103,7 +121,12 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     const kindMeans = kindSum.map((value, kind) => value / Math.max(kindSize[kind], 1));
     const stones = sum.map((value, id) => (size[id] ? value / size[id] - kindMeans[kindOf[id]] : 0));
     for (let i = 0; i < count; i++) log[i] -= stones[pieceOf[i]] + kindMeans[kindOf[pieceOf[i]]];
-    return { stones, marks: blurred(log, inside, Math.round(SMALLEST_MARK / 2 / step)) };
+    // Nails and chips are far darker than any stain, and stay where they are.
+    let [squares, places] = [0, 0];
+    for (let i = 0; i < count; i++) if (inside[i]) { squares += log[i] ** 2; places++; }
+    const most = 2 * Math.sqrt(squares / Math.max(places, 1));
+    const weight = inside.map((value, i) => (Math.abs(log[i]) < most ? value : 0));
+    return { stones, marks: blurred(log, weight, Math.round(SMALLEST_MARK / 2 / step)) };
   });
 
   // The brush spreads the stones' own tones along with the colours, so that both end in the same ragged edges.
@@ -111,23 +134,30 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     const own = deriveSeed(seed, `spare stones ${label}`);
     return Float32Array.from({ length: pieceCount }, (_, id) => hash01(id, own) + hash01(id, own + 1) + hash01(id, own + 2) - 1.5);
   });
-  let painted: Float32Array[] = [];
-  brushwork(surface, seed, look, undefined, (paintAt) => {
-    const paint = [...pixelOf].map(paintAt);
-    const [first, second] = [paint.map((from) => pieces.of[from.first]), paint.map((from) => pieces.of[from.second])];
-    painted = [...measured.map(({ stones }) => stones), ...spares].map((values) => Float32Array.from(pieceOf, (id, i) =>
-      lerp(values[id], lerp(values[first[i]], values[second[i]], paint[i].share), look.strength)));
+  const byPiece = [...measured.map(({ stones }) => stones), ...spares];
+  const painted = byPiece.map(() => new Float32Array(count));
+  brushwork(surface, seed, look, undefined, ({ first, second, share }) => {
+    byPiece.forEach((values, k) => {
+      for (let i = 0; i < count; i++) {
+        const pixel = pixelOf[i];
+        const paint = lerp(values[pieces.of[first(pixel)]], values[pieces.of[second(pixel)]], share[pixel]);
+        painted[k][i] = lerp(values[pieceOf[i]], paint, look.strength);
+      }
+    });
   });
 
-  const tone = measured.map(({ marks }, c) => painted[c].map((value, i) => value + marks[i]));
-  const lightness = tone[0].map((red, i) => 0.3 * red + 0.6 * tone[1][i] + 0.1 * tone[2][i]);
+  const tone = measured.map(({ marks }, c) => sumOf([painted[c], 1], [marks, 1]));
+  const lightness = sumOf([tone[0], 0.3], [tone[1], 0.6], [tone[2], 0.1]);
   level(lightness);
   // What each channel does along with the lightness, and then the main way the rest of its colour goes.
-  const alongLightness = tone.map((channel) => dot(channel, lightness));
+  // Where there are two kinds, one's colours would look wrong on the other, so there only the lightness changes.
+  const isOneKind = kinds === 1;
+  const alongLightness = tone.map((channel) => dot(isOneKind ? channel : tone[1], lightness));
   const rest = tone.map((channel, c) => {
-    const own = channel.map((value, i) => value - alongLightness[c] * lightness[i]);
-    const mean = own.reduce((a, b) => a + b, 0) / count;
-    return own.map((value) => value - mean);
+    const own = sumOf([channel, 1], [lightness, -alongLightness[c]]);
+    // Moved to average 0, at the spread it has.
+    const spread = level(own);
+    return sumOf([own, spread]);
   });
   const together = rest.map((a) => rest.map((b) => dot(a, b)));
   let way = [1, 0, -1];
@@ -137,8 +167,8 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     if (size < 1e-12) break;
     way = next.map((value) => value / size);
   }
-  const hue = rest[0].map((red, i) => red * way[0] + rest[1][i] * way[1] + rest[2][i] * way[2]);
-  const hueSpread = level(hue);
+  const hue = sumOf([rest[0], way[0]], [rest[1], way[1]], [rest[2], way[2]]);
+  const hueSpread = level(hue) * Number(isOneKind);
 
   // The spare patterns are stones and stains in the same shares.
   const [stoneSpread, markSpread] = [level(painted[1]), level(measured[1].marks)];
@@ -146,13 +176,15 @@ export function brushworkWithTones(surface: Surface, seed: number, look: Brushwo
     const stains = noiseField(SIZE, SIZE, deriveSeed(seed, `spare stains ${k}`), { cells: [4, 4], octaves: 3 });
     level(painted[k]);
     level(stains);
-    const pattern = painted[k].map((value, i) => value * stoneSpread + stains[i] * markSpread);
+    const pattern = sumOf([painted[k], stoneSpread], [stains, markSpread]);
     level(pattern);
     return pattern;
   });
 
   const patterns = new Uint8ClampedArray(count * 4);
-  [lightness, hue, ...spare].forEach((pattern, k) => pattern.forEach((value, i) => { patterns[i * 4 + k] = (value / MOST_TONE / 2 + 0.5) * 255; }));
+  [lightness, hue, ...spare].forEach((pattern, k) => {
+    for (let i = 0; i < count; i++) patterns[i * 4 + k] = (pattern[i] / MOST_TONE / 2 + 0.5) * 255;
+  });
   surface.tones = { size: SIZE, patterns, lightness: alongLightness as [number, number, number], hue: way.map((value) => value * hueSpread) as [number, number, number] };
   return surface;
 }
