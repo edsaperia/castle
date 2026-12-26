@@ -83,8 +83,10 @@ export function fitCarpet(floor: Floor, kind: CarpetKind = 'Large rug'): CarpetF
 
 export type TableKind = 'Trestle table' | 'Feasting table';
 export const TABLE_WIDTH: Record<TableKind, number> = { 'Trestle table': 0.4, 'Feasting table': 0.65 };
-/** The end units and the repeating middle unit of every table and bench. A middle unit seats two on each side. */
+/** The end units and the repeating middle unit of every table. A middle unit seats two on each side. */
 export const TABLE = { end: 0.3, middle: 0.6, /** To sit and to climb in, at each side. */ beside: 0.45, /** To walk round each end. */ beyond: 0.4 } as const;
+/** Benches have the same middle units as the table they stand at, and shorter ends. */
+export const BENCH = { end: 0.2, width: 0.15, /** From the table's edge to the bench's. */ gap: 0.04 } as const;
 export interface BanquetTableFit extends Floor { kind: TableKind; middles: number }
 
 /** The longest table that leaves room to sit along both sides and to walk round its ends. Its own size, without the benches. */

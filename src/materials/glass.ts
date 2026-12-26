@@ -7,7 +7,7 @@ import { createSurface, mix, pick, setPixel, type Colour, type Surface } from '.
 const STONE = 0;
 
 /** Which piece of glass is at a point. Pieces of the same number that touch are one pane. */
-type PaneAt = (x: number, y: number) => number;
+export type PaneAt = (x: number, y: number) => number;
 
 /** A pane's number: its job in the design (from 1), its place, and which side of the mirror line it is on. */
 const pane = (job: number, place: number, x: number): number => ((job * 4096 + place) * 2 + (x < 0 ? 1 : 0));
@@ -17,23 +17,29 @@ const twinOf = (id: number): number => Math.floor(id / 2);
 
 const JOB = { borderA: 1, borderB: 2, fillet: 3, ground: 4, ring: 5, figure: 6, heart: 7 } as const;
 
-interface GlassScheme { borderA: Colour; borderB: Colour; ground: readonly Colour[]; ring: Colour; figure: readonly Colour[] }
+export interface GlassScheme { borderA: Colour; borderB: Colour; ground: readonly Colour[]; ring: Colour; figure: readonly Colour[] }
 
-const PEARL: Colour = [244, 236, 204];
-const SCHEMES: readonly GlassScheme[] = [
+export const PEARL: Colour = [244, 236, 204];
+export const SCHEMES: readonly GlassScheme[] = [
   { borderA: [212, 28, 36], borderB: [36, 84, 214], ground: [[24, 62, 190], [30, 92, 220], [18, 44, 150]], ring: [214, 24, 34], figure: [[250, 190, 48], [54, 160, 86], [226, 60, 40]] },
   { borderA: [32, 140, 88], borderB: [246, 184, 44], ground: [[176, 20, 40], [206, 38, 44], [140, 14, 44]], ring: [30, 78, 200], figure: [[250, 200, 70], [66, 130, 230], [240, 232, 200]] },
   { borderA: [120, 50, 180], borderB: [250, 180, 50], ground: [[30, 120, 140], [24, 92, 150], [40, 146, 132]], ring: [150, 40, 160], figure: [[250, 170, 50], [220, 50, 80], [240, 226, 160]] },
 ];
 
+export const PALE_GLASS: readonly Colour[] = [[232, 236, 236], [214, 226, 236], [238, 232, 214], [220, 216, 236]];
+
 /** How many pixels away the nearest edge between two panes is. */
-function distanceToEdges(id: Int32Array, width: number, height: number): Float32Array {
+function distanceToEdges(id: Int32Array, width: number, height: number, isFramed: boolean): Float32Array {
   const distance = new Float32Array(width * height).fill(1e6);
   for (let i = 0; i < id.length; i++) {
     const right = i % width < width - 1 && id[i] !== id[i + 1];
     const up = i + width < id.length && id[i] !== id[i + width];
     if (right) distance[i] = distance[i + 1] = 0.5;
     if (up) distance[i] = distance[i + width] = 0.5;
+  }
+  if (isFramed) {
+    for (let x = 0; x < width; x++) distance[x] = distance[distance.length - 1 - x] = 0;
+    for (let y = 0; y < height; y++) distance[y * width] = distance[(y + 1) * width - 1] = 0;
   }
   const relax = (i: number, x: number, dx: number, dy: number) => {
     const j = i + dy * width + dx;
@@ -49,10 +55,12 @@ interface GlassLook {
   colourOf(id: number): Colour;
   /** Half the width of a lead line, in pixels. */
   lead: number;
+  /** Whether a lead runs round the whole picture, so that any other may stand beside it. */
+  isFramed?: boolean;
 }
 
 /** Paints the panes, the leads between them, and any stone tracery. x and y are in widths, from the middle of the bottom. */
-function glaze(seed: number, width: number, height: number, span: number, paneAt: PaneAt, { colourOf, lead }: GlassLook): Surface {
+export function glaze(seed: number, width: number, height: number, span: number, paneAt: PaneAt, { colourOf, lead, isFramed = false }: GlassLook): Surface {
   const surface = createSurface(width, height, span, { tiles: false, roughness: 0.35 });
   const glow = new Uint8ClampedArray(width * height * 4).fill(255);
   surface.glow = glow;
@@ -60,7 +68,7 @@ function glaze(seed: number, width: number, height: number, span: number, paneAt
   for (let i = 0; i < id.length; i++) {
     id[i] = paneAt(((i % width) + 0.5) / width - 0.5, (Math.floor(i / width) + 0.5) / width);
   }
-  const toEdge = distanceToEdges(id, width, height);
+  const toEdge = distanceToEdges(id, width, height, isFramed);
   const streaks = noiseField(width, height, deriveSeed(seed, 'streaks'), { cells: [10, 6], octaves: 4 });
   const grime = noiseField(width, height, deriveSeed(seed, 'grime'), { cells: [4, 4], octaves: 5 });
   const unlit: Colour = [0, 0, 0];
@@ -80,8 +88,10 @@ function glaze(seed: number, width: number, height: number, span: number, paneAt
     setPixel(surface.colour, i, mix([tint[0] * 0.3 + 14, tint[1] * 0.3 + 14, tint[2] * 0.3 + 14], [44, 44, 48], leaded));
     surface.relief[i] = leaded * 2.5 + (streaks[i] - 0.5) * 2;
   }
+  // A frame's lead takes no paint from the glass beside it, or light would show between two panels.
+  const regions = isFramed ? id.map((pane, i) => (Math.min(i % width, width - 1 - (i % width)) < 1 || i < width || i >= width * (height - 1) ? -1 : pane)) : id;
   // Lightly, so that the leads stay whole, and pane by pane, so that no light spills onto the stone.
-  return brushwork(surface, deriveSeed(seed, 'brushwork'), { stroke: 6, strength: 0.3, broken: 0.9 }, id);
+  return brushwork(surface, deriveSeed(seed, 'brushwork'), { stroke: 6, strength: 0.3, broken: 0.9 }, regions);
 }
 
 function schemeColours(seed: number, scheme: GlassScheme): (id: number) => Colour {
@@ -189,12 +199,11 @@ export function stainedGlassTraceriedWindow(seed: number, tall = 1.7, span = 1):
     return pane(JOB.ground, (lozenge(x, y, 0.062) + opening * 7) % 4096, x);
   };
   const colours = schemeColours(seed, scheme);
-  const paleGlass: readonly Colour[] = [[232, 236, 236], [214, 226, 236], [238, 232, 214], [220, 216, 236]];
   const colourOf = (id: number): Colour => {
     const chance = hash01(twinOf(id), seed + 2);
     if (jobOf(id) !== JOB.ground) return colours(id);
     // One pane in twelve is coloured.
-    return chance * 12 < 1 ? pick([...scheme.ground, ...scheme.figure], chance * 12) : pick(paleGlass, hash01(twinOf(id), seed + 3));
+    return chance * 12 < 1 ? pick([...scheme.ground, ...scheme.figure], chance * 12) : pick(PALE_GLASS, hash01(twinOf(id), seed + 3));
   };
   const width = 384;
   return glaze(seed, width, Math.round(width * tall), span, paneAt, { colourOf, lead: 1.1 });

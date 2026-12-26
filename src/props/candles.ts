@@ -38,7 +38,7 @@ const FLAME_SHAPE = (() => {
 })();
 
 /** A flame standing on a point, with a glow round it. */
-function flame(height: number, position: THREE.Vector3): THREE.Group {
+export function flame(height: number, position: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Flame';
   group.position.copy(position);
@@ -52,7 +52,7 @@ function flame(height: number, position: THREE.Vector3): THREE.Group {
 }
 
 /** The warm light of a prop's flames: one lamp for them all, to spare a phone. `reach` is how far it shows. */
-function flameLight(strength: number, reach: number, position: THREE.Vector3): THREE.PointLight {
+export function flameLight(strength: number, reach: number, position: THREE.Vector3): THREE.PointLight {
   const light = new THREE.PointLight(0xffa860, strength, reach, 1.6);
   light.name = 'Flame light';
   light.userData.strength = strength;
@@ -84,10 +84,10 @@ export function createFlicker(root: THREE.Object3D): (seconds: number) => void {
   };
 }
 
-const CANDLE = { radius: metres(0.018), height: metres(0.13), flame: metres(0.055), pan: metres(0.045) };
+export const CANDLE = { radius: metres(0.018), height: metres(0.13), flame: metres(0.055), pan: metres(0.045) };
 
 /** A candle in its drip pan. The pan's foot is at the point given. Returns where its flame stands. */
-function addCandle(parts: Parts, metal: 'Wrought iron' | 'Gilding', x: number, y: number, z: number, size: number, height: number): THREE.Vector3 {
+export function addCandle(parts: Parts, metal: 'Wrought iron' | 'Gilding', x: number, y: number, z: number, size: number, height: number): THREE.Vector3 {
   const { radius, pan } = CANDLE;
   const s = size;
   parts.add(metal, turned([[0, 0], [pan * 0.4 * s, 0], [pan * s, 0.02 * s], [pan * s, 0.026 * s], [radius * 1.5 * s, 0.014 * s], [radius * 1.4 * s, 0.04 * s], [0, 0.04 * s]], x, y, z, 12));
