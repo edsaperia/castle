@@ -87,7 +87,7 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
     expect(met).toBeGreaterThan(1000);
     // Through an open door, or bars, one may see a room.
     const { storeys } = castle.dressed;
-    const isSeenInto = (id: string) => [...castle.plan.openings, ...storeys.grilles].some(({ floor, between }) => {
+    const isSeenInto = (id: string) => [...storeys.plan.openings, ...storeys.grilles].some(({ floor, between }) => {
       const [one, other] = between.map((cell) => storeys.at(floor, cell));
       return [[one, other], [other, one]].some(([a, b]) => typeof a === 'object' && a.id === id && (b === undefined || (typeof b === 'object' && b.openToSky)));
     });
