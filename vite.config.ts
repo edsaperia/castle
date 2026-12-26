@@ -8,6 +8,8 @@ import { offlineSite } from './src/offline/offlineSite.ts';
 const pages = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.html')).sort();
 
 export default defineConfig({
+  // The commit that a build was made from, where GitHub makes it, for reports of what went wrong.
+  define: { 'import.meta.env.VITE_COMMIT': JSON.stringify((process.env.GITHUB_SHA ?? 'not deployed').slice(0, 12)) },
   // GitHub Pages serves the site at /castle/.
   base: '/castle/',
   plugins: [offlineSite()],
