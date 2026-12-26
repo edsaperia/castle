@@ -16,6 +16,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower |
+| `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
@@ -69,6 +70,16 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 - **High halls** of castles with large or grand rooms (two floors high or more, and 9 cells or more) have the same wide vaults and no columns, but for piers where they are over 3 cells broad both ways. Their windows are cut to fit under the arches, and their chandeliers hang low on long chains. Halls in other castles keep their columns.
 - **Open stairwells** are one room from floor to vault, however many the plan has (`withOpenWells`). Each storey's flight goes up along two walls with a level corner between. Balustrades run along the open sides, four slim columns stand round the middle, and one chandelier hangs down it.
 - **Magic.** Arches stand on nothing at their middles; a stairwell in a court has the same flights with nothing round them; and the stone under a tower on a tower spreads from its stem like a mushroom.
+
+## Over a river or a gorge
+
+With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
+
+- **The castle is turned** so that the two lie along each other. That leaves two ways round, and the front gate takes the bank with the easier way up.
+- **The land in the channel is left as it was.** Only the ground to either side is levelled.
+- **Everything over the channel stands on vaults** like a great arch's, from the banks to one row of piers in midstream. They stand in the river, or on the bed of the gorge 18 m down. The plan says where the piers of the great bridges stand. A corridor's narrow bridge gets piers here too, though the plan has none for it.
+- **Nobody falls in.** Courts end at a parapet along the water. Outside, deep water and a gorge's cliffs are out of bounds. Inside the castle there are no such bounds, for its own walls and floors are enough.
+- **Shade:** the sky's light reaches down into the channel, and gets less the deeper it goes.
 
 ## Furnishings
 
