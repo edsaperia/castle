@@ -34,6 +34,11 @@
         <button type="button" id="start-again">Start again</button>
         <button type="button" id="new-castle">New castle</button>
         <button type="button" id="choose">Choose a castle</button>
+        <fieldset id="view-kind">
+          <legend>View</legend>
+          <label class="tick"><input type="radio" name="view" value="first" /> First person</label>
+          <label class="tick"><input type="radio" name="view" value="third" /> Third person</label>
+        </fieldset>
         <fieldset id="sensitivities">
           <legend>Sensitivity</legend>
           <label for="look-sensitivity">Look <output id="look-percent"></output></label>
@@ -49,7 +54,7 @@
         <p id="version"></p>
       </div>
     </div>
-    <p id="help">Click to look around with the mouse, and Esc to stop. W A S D or the arrow keys walk; hold Shift to go faster.</p>
+    <p id="help">Click to look around with the mouse, and Esc to stop. W A S D or the arrow keys walk; hold Shift to go faster, and C crouches.</p>
     <p id="making" role="status">Building the castle…</p>
     <div id="copy-by-hand" hidden>
       <p>This browser would not copy it. Press and hold the text, then choose Copy.</p>
@@ -199,6 +204,7 @@
         <div class="field">
           <label for="site">Site</label>
           <select id="site">
+            <option value="any">Valley, river or gorge, by chance</option>
             <option value="valley">Valley</option>
             <option value="crag">Crag</option>
             <option value="coast">Coast</option>
@@ -224,6 +230,7 @@
         </div>
       </form>
     </dialog>
+    <button type="button" id="crouch" aria-label="Crouch" aria-pressed="false">Crouch</button>
     <div id="move-stick" class="stick" aria-hidden="true">
       <span>
         <svg viewBox="0 0 40 40">

@@ -2,7 +2,7 @@
 import type { OpenCastle } from '../castle/createCastle';
 import type { PrototypeMode } from '../prototypes/mode';
 import { STAND_STILL, type Wish } from '../player/movement';
-import type { Walk } from '../player/walk';
+import type { View, Walk } from '../player/walk';
 import { createAbilities, type Abilities } from './abilities';
 import { hits } from './hits';
 import { createPlayControls, type Action } from './playControls';
@@ -21,8 +21,19 @@ export interface Prototypes {
   readonly abilities: Abilities | undefined;
 }
 
-/** `surface` is the view. The cog's panel `panel` gets the switch, before `before`. `mode` is the page's one prototype mode. */
-export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel: HTMLElement, before: Element | null): Prototypes {
+/** Where the player's body is seen from, when it is not from its own eyes: in third person (docs/FOX.md). */
+export interface Eyes {
+  /** The eye to act from: at the body's own eye, turned to look at what the crosshair is on. Undefined in first person. */
+  aim(): View | undefined;
+  /** The body's own eye, turned the way the body faces, while the body is drawn: what it holds is before that. */
+  body(): View | undefined;
+}
+
+/**
+ * `surface` is the view. The cog's panel `panel` gets the switch, before `before`. `mode` is the page's one prototype mode.
+ * `eyes` says where the body is seen from in third person.
+ */
+export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel: HTMLElement, before: Element | null, eyes?: Eyes): Prototypes {
   let isOn = mode.isOn();
   let castle: OpenCastle | undefined;
   let abilities: Abilities | undefined;
@@ -42,7 +53,7 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
     act(action: Action) {
       const own = ensure();
       if (!own || !walk) return;
-      const eye = walk.view();
+      const eye = eyes?.aim() ?? walk.view();
       if (action === 'fire') own.fire(eye);
       if (action === 'grapple') own.grapple(eye, walk.player);
       if (action === 'use') own.use(eye);
@@ -72,7 +83,7 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
       view?.drawing.dispose();
       view = { stage, drawing: createPlayView(stage) };
     }
-    view.drawing.draw(abilities, walk.view(), seconds);
+    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body());
   });
 
   return {
