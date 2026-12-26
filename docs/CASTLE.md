@@ -20,6 +20,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
 | `daylight.ts` | Works out how much soft light reaches each corner of each room |
+| `skyShade.ts` | How much of the sky's light reaches each corner of the outside |
 | `lamps.ts`, `lampsView.ts` | Where the candles, torches and fires are, and their drawing |
 | `copies.ts` | Many copies of one shape drawn at once, each in its own room's light, and all flames |
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
@@ -74,6 +75,9 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **Lamps**: chandeliers in halls, torches in corridors and on stairs, candelabra in corners, and fireplaces. About half the rooms have one. Each stone is lit by the lamps of its own room only, at most 6, worked out for each pixel. They are looked up by the room's number, which each corner carries, so 100 lamps cost no more than 6, and none shines through a wall.
 - **Shafts** come from the nearest 6 windows that the light shines through, 3 on a phone, by `src/lighting/` with its pools left out.
 - **Eyes** get used to the dark: indoors, light from outside counts for more under a dim sky, so that moonlight shows.
+- **Outside, the sky's light is not even.** Each corner gets the share of the sky it can see, worked out when the castle is made: less at the foot of a wall, in a corner, under a ledge or an arch, low down, and in a narrow court. The faces are divided near the foot and the ledge for that to show.
+- **Under cloud the light still has a side:** a wall that faces the sun or moon gets up to 36% more than one side on to it, and one that faces away that much less. Under a clear sky it is 16%.
+- **The stone stands in its land:** under a covered sky a wall of the palest stone is held to 72% of the brightness of the sky behind it, or white stone would glow. Under a clear sky nothing is held back.
 - **From outside**, the glass is dark by day, and by night the candles show through it.
 
 **The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md). A castle has three of its designs, one to a room. All its pictures are on one sheet, so all its windows are one material.
