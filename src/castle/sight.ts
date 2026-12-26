@@ -6,7 +6,7 @@ import { EYE_HEIGHT } from '../player/measures';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
 import { ExtentMaker, type Extent } from './extents';
-import { distanceTo, LOOK_AGAIN, Outlook, type WayOut } from './outlook';
+import { distanceTo, LOOK_AGAIN, Outlook, type Facing, type WayOut } from './outlook';
 
 export interface Sight {
   /** The rooms with ceilings that may be seen into, by id. */
@@ -36,6 +36,10 @@ function glimpseThrough(right: Point, left: Point, low: number, high: number): G
 const STEEP = 0.6;
 /** Some to spare at the edges of the view, for the step the player may take before looking again. */
 const SPARE = 0.15;
+
+/** The part of all round that is in front of an eye that faces `yaw` (as the player's), and sees `half` as far to each side; or null for all of it. */
+export const facingOf = ({ yaw, pitch }: { yaw: number; pitch: number }, half: number): Facing | null =>
+  (Math.abs(pitch) > STEEP ? null : { middle: yaw + Math.PI / 2, half: half + SPARE });
 
 /** Whether any of the outside is in front of an eye that faces `yaw` (as the player's), and sees `half` as far to each side. */
 export function looksOut({ outside, waysOut }: Pick<Sight, 'outside' | 'waysOut'>, { yaw, pitch }: { yaw: number; pitch: number }, half: number): boolean {
@@ -75,6 +79,8 @@ interface Way { from: Point; to: Point; foot: number; top: number; room: string 
 
 /** From this far off, a door in the open is shown dark, not looked into. */
 const LOOK_IN = 18;
+/** Lamps and tables this near may be drawn in full. */
+const CLOSE = 6;
 /** Closer to a way than this, one looks from its other side too. */
 const ON_THE_WAY = 0.35;
 /** Enough for any castle; it only guards against a plan that goes round for ever. */
@@ -153,8 +159,8 @@ export class Sightlines {
     });
   }
 
-  /** From an eye at a place in plan, with its feet at a height, and itself at another. `outlook` then says what is seen outside. */
-  from(x: number, y: number, feet: number, eye = feet + EYE_HEIGHT): Sight {
+  /** From an eye at a place in plan, with its feet at a height, and itself at another. `outlook` then says what is seen outside, all round or only one way. */
+  from(x: number, y: number, feet: number, eye = feet + EYE_HEIGHT, facing: Facing | null = null): Sight {
     const { storeys } = this;
     const rooms = new Set<string>();
     /** How each room is seen: through some ways, or all round. */
@@ -208,7 +214,8 @@ export class Sightlines {
     else outside = isAllRound = true;
     if (outside) {
       const { outlook } = this;
-      outlook.standAt(x, y, eye);
+      const isAside = ([dx, dy]: Point) => facing !== null && Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - facing.middle), Math.cos(Math.atan2(dy, dx) - facing.middle))) > facing.half;
+      outlook.standAt(x, y, eye, facing);
       if (isAllRound) outlook.lookRound();
       // Out of the ways found so far and into the doors seen from there, and out again on the other side of those, and so on.
       let doors = this.doors.map((_, i) => i);
@@ -220,7 +227,8 @@ export class Sightlines {
           // Seen only from its outer side, or from on its threshold.
           if (Math.hypot(...a) < 1.2) lookFrom(room, id);
           else if (cross(a, b) <= 1e-9 || Math.hypot(...a) >= LOOK_IN) return false;
-          else if (!outlook.sees(this.doorsAt[i])) return true;
+          // Close by, those one does not face are looked into as well: which lamps are the nearest goes by all round.
+          else if (!outlook.sees(this.doorsAt[i]) && !(isAside(a) && isAside(b) && Math.hypot(...a) < CLOSE)) return true;
           else {
             const [low, high] = slopesOf(a, b, foot - eye - SLACK, top - eye + SLACK);
             look(room, id, a, b, low, high);

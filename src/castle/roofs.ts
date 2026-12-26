@@ -111,13 +111,38 @@ export function layOutRoofs(storeys: Storeys, isBroken: (cell: string) => boolea
   return roofs;
 }
 
+/** How far the upright end of a step in a roof stands back behind its own face, out of the plane of a wall's: 8 mm. */
+const END_BACK = 0.004;
+
 export function pitchedRoof(maker: MeshMaker, storeys: Storeys, { floor, cell, rim, middle }: RoofCell) {
   const { sides, centre } = storeys.cells.get(cell)!;
   const base = (floor - 1) * FLOOR + 0.02;
   const place = ([x, y]: Point, z: number): Place => [x, y, base + z];
   sides.forEach(({ from, to }, i) => {
-    maker.face('Roof slates', [place(centre, middle), place(from, rim[i]), place(to, rim[(i + 1) % rim.length])]);
+    const corners = [place(centre, middle), place(from, rim[i]), place(to, rim[(i + 1) % rim.length])];
+    // A side in line with the middle makes this share stand upright: the end of a step between the roofs to either side,
+    // which may lie in the outer face of the parapet along that side. It stands back a little, behind its own face.
+    const [ex, ey] = [to[0] - from[0], to[1] - from[1]];
+    const across = ex * (centre[1] - from[1]) - ey * (centre[0] - from[0]);
+    if (Math.abs(across) < 1e-6 * Math.hypot(ex, ey)) {
+      const [nx, ny] = facing(corners);
+      maker.face('Roof slates', corners.map(([x, y, z]): Place => [x - nx * END_BACK, y - ny * END_BACK, z]));
+      return;
+    }
+    maker.face('Roof slates', corners);
   });
+}
+
+/** Which way an upright face looks, in plan, as `MeshMaker.face` turns its corners. */
+function facing(corners: readonly Place[]): Point {
+  let [nx, ny] = [0, 0];
+  corners.forEach((p, i) => {
+    const q = corners[(i + 1) % corners.length];
+    nx += (p[1] - q[1]) * (p[2] + q[2]);
+    ny += (p[2] - q[2]) * (p[0] + q[0]);
+  });
+  const length = Math.hypot(nx, ny) || 1;
+  return [nx / length, ny / length];
 }
 
 /** A tower's roof: how high its spire is, how far in from the tower's edge it stands, and whether a pinnacle stands on each corner. */

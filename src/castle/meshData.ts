@@ -25,6 +25,47 @@ export interface MeshData {
   index: Uint32Array;
   /** Where it is, for what stands outside: so that it can be left out when the castle hides it. */
   extent?: Extent;
+  /** A ball round it: x, y up, z, and its radius. */
+  ball?: Ball;
+}
+
+export type Ball = readonly [x: number, y: number, z: number, radius: number];
+
+/** The ball round the box round some corners. */
+export function ballOf(positions: Float32Array): Ball {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i++) {
+    const axis = i % 3;
+    if (positions[i] < low[axis]) low[axis] = positions[i];
+    if (positions[i] > high[axis]) high[axis] = positions[i];
+  }
+  const [x, y, z] = low.map((v, axis) => (v + high[axis]) / 2);
+  return [x, y, z, Math.hypot(high[0] - x, high[1] - y, high[2] - z)];
+}
+
+/**
+ * The same meshes, with the corners of all those of one material in the same arrays, one after another, so that they can be
+ * drawn at once. Each still has its own part of them, and an index that counts from its own first corner.
+ */
+export function shareCorners(meshes: readonly MeshData[]): MeshData[] {
+  const corners = new Map<CastleMaterial, number>();
+  for (const { material, positions } of meshes) corners.set(material, (corners.get(material) ?? 0) + positions.length / 3);
+  const shared = new Map([...corners].map(([material, count]) => [material, {
+    count: 0, positions: new Float32Array(count * 3), normals: new Int8Array(count * 4), uvs: new Float32Array(count * 2), light: new Uint8Array(count * 4),
+  }]));
+  return meshes.map((mesh) => {
+    const all = shared.get(mesh.material)!;
+    const [first, last] = [all.count, all.count += mesh.positions.length / 3];
+    all.positions.set(mesh.positions, first * 3);
+    all.normals.set(mesh.normals, first * 4);
+    all.uvs.set(mesh.uvs, first * 2);
+    all.light.set(mesh.light, first * 4);
+    return {
+      ...mesh, ball: ballOf(mesh.positions), positions: all.positions.subarray(first * 3, last * 3), normals: all.normals.subarray(first * 4, last * 4),
+      uvs: all.uvs.subarray(first * 2, last * 2), light: all.light.subarray(first * 4, last * 4),
+    };
+  });
 }
 
 /** The same meshes, which now know where they are. */
