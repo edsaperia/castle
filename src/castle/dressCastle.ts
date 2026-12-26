@@ -48,6 +48,20 @@ export interface CastleWindow {
   tile: number;
 }
 
+/** What the castle's own walls and roofs tell of themselves, once they stand. */
+export interface Shell {
+  readonly windows: readonly CastleWindow[];
+  readonly roofs: ReadonlyMap<string, RoofCell>;
+  /** Where doors that lead nowhere are, by `blindKey`. */
+  readonly blind: ReadonlyMap<string, BlindWay>;
+  /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
+  readonly wideCeilings: ReadonlyMap<string, number>;
+  /** Where piers stand on the ground in the open. */
+  readonly standing: readonly Point[];
+  /** Where slits and ivy are on the outside walls, and whatever else keeps a banner off. */
+  readonly onWalls: readonly OnWall[];
+}
+
 export interface DressedCastle {
   plan: FloorPlan;
   storeys: Storeys;
