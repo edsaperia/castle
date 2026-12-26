@@ -5,9 +5,12 @@
 //   colours of the glass from a second small map, drawn once from where the sun is.
 // - Lamps, worked out for each pixel from the few in its own room. They are looked up in a small picture by the room's
 //   number, so that the number of lamps in the castle costs nothing, and no lamp shines through a wall.
+// - The player's own light (`carriedLight.ts`), where there is little other.
 import * as THREE from 'three';
 import { eyesUsedTo } from '../lighting/shaft';
+import type { View } from '../player/walk';
 import type { Sky } from '../sky/sky';
+import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
 import { MOST_LAMPS, MOST_LAMPS_OUTSIDE, type Lamp } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
@@ -41,12 +44,14 @@ function stoneUnder({ ambient, gradient, sun }: Sky): number {
 export const CARVED_STONE_RELIEF = 0.25;
 
 export interface CastleLight {
-  readonly uniforms: Record<string, { value: unknown }>;
+  readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
   setSky(sky: Sky): void;
   setLamps(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
-  /** Makes the lamps flicker: the time in seconds. */
+  /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
+  /** Puts the player's own light where they hold it, for a camera that is in its place already. */
+  carry(view: View, camera: THREE.Camera): void;
 }
 
 /** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
@@ -80,6 +85,9 @@ export function createCastleLight(): CastleLight {
     /** The level way to the bright side of the sky, as long as that counts for. In the drawing's coordinates. */
     brightWay: { value: new THREE.Vector3() },
     seconds: { value: 0 },
+    carriedAt: { value: new THREE.Vector3() },
+    carriedAhead: { value: new THREE.Vector3(0, 0, -1) },
+    carriedColour: { value: new THREE.Color() },
   };
   uniforms.lamps.value.needsUpdate = true;
   return {
@@ -100,7 +108,15 @@ export function createCastleLight(): CastleLight {
       uniforms.lamps.value = texture;
     },
     setSunThroughGlass(map) { uniforms.sunThroughGlass.value = map ?? BLANK; },
-    flicker(seconds) { uniforms.seconds.value = seconds % 1000; },
+    flicker(seconds) {
+      uniforms.seconds.value = seconds % 1000;
+      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * CARRIED_STRENGTH * carriedFlicker(seconds % 1000));
+    },
+    carry(view, { matrixWorldInverse }) {
+      const { at, ahead } = carriedBy(view);
+      uniforms.carriedAt.value.copy(at).applyMatrix4(matrixWorldInverse);
+      uniforms.carriedAhead.value.copy(ahead).transformDirection(matrixWorldInverse);
+    },
   };
 }
 
@@ -110,6 +126,8 @@ const PARS = `
   uniform vec3 lampColour;
   uniform float throughGlass, skyIndoors, stoneOutdoors, seconds;
   uniform vec3 brightWay;
+  ${CARRIED_UNIFORMS}
+  ${CARRIED_LIGHT}
   varying vec3 vPlace;
   /** The light that a room's lamps throw on a face there, before its own colour. Both are in the scene's coordinates. */
   vec3 lampsOn(int room, vec3 place, vec3 facing) {
@@ -154,6 +172,7 @@ const lightCorner = (room: string, spill: string, sky: string) => `
     #endif
     vec3 lamplight = lampsOn(ownRoom, vPlace, facing) + lampColour * ${spill};
     reflectedLight.indirectDiffuse += lamplight * BRDF_Lambert(diffuseColor.rgb);
+    ${ADD_CARRIED_LIGHT}
   }`;
 
 const FOG = `
