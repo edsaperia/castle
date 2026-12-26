@@ -36,6 +36,18 @@ describe('props', () => {
     for (const axis of ['x', 'y', 'z'] as const) if (size[axis] !== undefined) expect(measured[axis]).toBeCloseTo(size[axis], 3);
   });
 
+  it('fit a storey of 2 units and an octagon wall of 1 unit, at the sizes they come in', () => {
+    // Between the floor and the underside of the next, which is 0.1 thick, there is 1.9.
+    for (const make of [floorCandelabrum, tableCandelabrum, wallTorch, painting, banner, woodenDoor, lectern, pointedWindow, traceriedWindow, roseWindow]) {
+      const prop = make(library);
+      const size = propBounds(prop).getSize(new THREE.Vector3());
+      expect(size.y, `${prop.name}, height`).toBeLessThanOrEqual(1.9);
+      expect(size.x, `${prop.name}, width`).toBeLessThanOrEqual(1);
+    }
+    // Hung from the ceiling, the chandelier leaves room for someone 0.85 tall (1.7 m) with a hand's breadth over.
+    expect(1.9 + propBounds(chandelier(library)).min.y).toBeGreaterThan(1);
+  });
+
   it('stand on height 0, except the chandelier, which hangs from it', () => {
     for (const [name, make] of CASES) {
       const { min, max } = propBounds(make(library));

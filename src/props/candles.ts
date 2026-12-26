@@ -105,7 +105,7 @@ export interface ChandelierSize {
 
 /** An iron ring of candles hung on chains. Its top, at height 0, goes on the ceiling. */
 export function chandelier(library: MaterialLibrary, {
-  diameter = metres(1.6), height = metres(1.7), candles = 8,
+  diameter = metres(1.6), height = metres(1.5), candles = 8,
 }: Partial<ChandelierSize> = {}): THREE.Group {
   const parts = new Parts(library);
   const radius = diameter / 2;

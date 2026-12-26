@@ -162,8 +162,10 @@ export function ashlarWall(seed: number): Surface {
     });
   });
   return paintStones(seed, metres(2.4), mapSlabs(slabs, 3, wobble(seed, 8, 1)), {
-    stones: [[232, 228, 218], [226, 223, 216], [235, 229, 214], [221, 220, 216]],
-    mortar: [206, 201, 190], joint: 0.2, bevel: 2, mottle: 0.35, shadow: 0.2, rise: 1.4, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.04, moss: 0.08,
+    // The blocks are told apart by their tones, warm, cool and grey, and hardly at all by their edges
+    // (Ed, 2026-12-26).
+    stones: [[240, 237, 229], [236, 227, 208], [214, 216, 220], [225, 216, 202], [202, 201, 198], [233, 233, 231], [220, 213, 209]],
+    mortar: [216, 211, 201], joint: 0, bevel: 2.5, mottle: 0.3, shadow: 0.05, rise: 0.45, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.05, moss: 0.05,
   });
 }
 

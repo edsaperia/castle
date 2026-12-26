@@ -42,7 +42,7 @@ export function pointedWindow(library: MaterialLibrary, {
 
 /** A wide pointed window with branching stone bars. It stands on height 0. */
 export function traceriedWindow(library: MaterialLibrary, {
-  width = metres(2.6), height = metres(4.4), depth = metres(0.3), seed = library.seed,
+  width = metres(1.8), height = metres(3.2), depth = metres(0.3), seed = library.seed,
 }: Partial<WindowSize> = {}): THREE.Group {
   const surround = Math.min(width, height) * 0.08;
   const [w, h] = [width - surround * 2, height - surround * 2];
@@ -58,7 +58,7 @@ export interface RoseWindowSize {
 
 /** A round window. It stands on height 0. */
 export function roseWindow(library: MaterialLibrary, {
-  diameter = metres(2), depth = metres(0.25), seed = library.seed,
+  diameter = metres(1.8), depth = metres(0.25), seed = library.seed,
 }: Partial<RoseWindowSize> = {}): THREE.Group {
   const surround = diameter * 0.07;
   const outline = (inset: number) => circle(diameter / 2 - inset, diameter / 2);
