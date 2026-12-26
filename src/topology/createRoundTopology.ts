@@ -1,6 +1,7 @@
 import { middleRooms, type CastleRecipe } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { inTurn, isMirror, MOTIONS, sectorEdges, sectorPaths, type Symmetry } from '../symmetry/symmetry';
+import { chooseDescents, chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
 /** A place of the sector while the castle is being made. */
@@ -59,6 +60,8 @@ class RoundTopologyMaker {
   /** The gaps that already have something across them, as `gap/floor`, and the floors with a room in the middle. */
   private readonly bridged = new Set<string>();
   private readonly middleFloors = new Set<number>();
+  private readonly climbs: StairwellClimb[];
+  private readonly descents: { path: number; floor: number; upper: Draft[]; lower: Draft[] }[] = [];
 
   constructor(private readonly recipe: CastleRecipe, private readonly symmetry: Symmetry, seed: number) {
     this.rng = createRng(seed);
@@ -71,6 +74,7 @@ class RoundTopologyMaker {
     this.entrance = this.draft('entrance', 1, this.motions);
     this.topRoom = this.draft('topRoom', this.floors, this.motions);
     this.onPath = Array.from({ length: free + (onLine ? 1 : 0) }, () => Array.from({ length: this.floors }, () => []));
+    this.climbs = chooseStairwells(Math.ceil(recipe.stairwells / this.motions.length), range(free), recipe.floors, this.rng);
     const end = { first: 0, last: free - 1 };
     this.gaps = free === 0 ? [] : [
       ...range(free - 1).map((path) => ({ from: path, to: path + 1, by: 0, lowest: 1 })),
@@ -85,6 +89,10 @@ class RoundTopologyMaker {
     this.addRooms();
     this.addLinks();
     this.fillWithWaypoints();
+    for (const { path, floor } of chooseDescents(this.recipe.descents, range(this.free), this.motions.length, this.floors, this.climbs, this.rng)) {
+      const some = (on: number) => range(1 + this.below(2)).map(() => this.draft('waypoint', on));
+      this.descents.push({ path, floor, upper: some(floor + 1), lower: some(floor) });
+    }
     return this.write();
   }
 
@@ -119,13 +127,28 @@ class RoundTopologyMaker {
   /** A junction on a path with nothing on the given side yet: sometimes one already there, otherwise a new one. */
   private junctionFreeOn(side: 'left' | 'right', path: number, floor: number, not?: Draft): Draft {
     const free = this.onPath[path][floor - 1].filter((place) => place.kind === 'junction' && !place[side] && place !== not);
-    const junction = free.length > 0 && this.rng() < 0.5 ? this.pick(free) : this.addToPath('junction', path, floor);
+    const isFull = !this.hasSpace(path, floor, null) && this.onPath[path][floor - 1].length > 0;
+    const junction = free.length > 0 && (isFull || this.rng() < 0.5) ? this.pick(free) : this.addToPath('junction', path, floor);
     junction[side] = true;
     return junction;
   }
 
+  /** Whether something more can stand on a path here, or hang from it on a side. A stairwell's landing is one place. */
+  private hasSpace(path: number, floor: number, side: 'left' | 'right' | null): boolean {
+    if (!isLanding(this.climbs, path, floor)) return true;
+    const on = this.onPath[path][floor - 1];
+    return side !== null && (on.length === 0 || (on[0].kind === 'junction' && !on[0][side]));
+  }
+
+  private isOpen(gap: number, floor: number): boolean {
+    const { from, to, by } = this.gaps[gap];
+    if (isMirror(MOTIONS[this.symmetry][by])) return this.hasSpace(from, floor, 'left') && this.hasSpace(from, floor, 'right');
+    // A path that is joined to its own image needs two junctions of its own.
+    return from === to ? this.hasSpace(from, floor, null) : this.hasSpace(from, floor, 'right') && this.hasSpace(to, floor, 'left');
+  }
+
   private openGaps(floor: number): number[] {
-    return range(this.gaps.length).filter((gap) => floor >= this.gaps[gap].lowest && !this.middleFloors.has(floor) && !this.bridged.has(`${gap}/${floor}`));
+    return range(this.gaps.length).filter((gap) => this.isOpen(gap, floor) && floor >= this.gaps[gap].lowest && !this.middleFloors.has(floor) && !this.bridged.has(`${gap}/${floor}`));
   }
 
   /** The two places at the ends of whatever is to cross a gap. Across a mirror line they are images, so one is enough. */
@@ -166,7 +189,9 @@ class RoundTopologyMaker {
   private addMiddleRoom(floor: number) {
     this.middleFloors.add(floor);
     const room = this.addRoom(floor, this.motions);
-    const junction = this.addToPath('junction', this.below(this.onPath.length), floor);
+    const wide = range(this.onPath.length).filter((path) => this.hasSpace(path, floor, null));
+    const path = wide.length > 0 ? this.pick(wide) : this.below(this.onPath.length);
+    const junction = this.addToPath('junction', path, floor);
     junction.left = junction.right = true;
     this.joins.push({ from: junction, to: room, by: 0 });
   }
@@ -193,8 +218,8 @@ class RoundTopologyMaker {
     const floor = this.floorFor(path);
     const gaps = this.openGaps(floor).filter((gap) => !isMirror(MOTIONS[this.symmetry][this.gaps[gap].by]));
     const ways = [
-      () => this.addSideRoom(path, floor),
-      ...(this.isLine(path) ? [] : [() => this.addToPath('destinationRoom', path, floor)]),
+      () => this.addSideRoom(path, this.hasSpace(path, floor, 'left') && this.hasSpace(path, floor, 'right') ? floor : 1),
+      ...(this.isLine(path) || !this.hasSpace(path, floor, null) ? [] : [() => this.addToPath('destinationRoom', path, floor)]),
       ...(gaps.length > 0 ? [() => this.addJoiningRoom(this.pick(gaps), floor)] : []),
     ];
     this.pick(ways)();
@@ -234,14 +259,14 @@ class RoundTopologyMaker {
     this.onPath.forEach((stretches, path) => stretches.forEach((stretch, i) => {
       if (stretch.length > 0) return;
       this.addToPath('waypoint', path, i + 1);
-      if (i > 0 && i < this.floors - 1 && this.rng() < 0.5) this.addToPath('waypoint', path, i + 1);
+      if (i > 0 && i < this.floors - 1 && this.hasSpace(path, i + 1, null) && this.rng() < 0.5) this.addToPath('waypoint', path, i + 1);
     }));
   }
 
   private write(): Topology {
     const { motions, symmetry } = this;
     const drafts = [this.entrance, ...range(this.floors).flatMap((i) =>
-      [...this.onPath.flatMap((stretches) => stretches[i]), ...this.rooms.filter(({ floor }) => floor === i + 1)]), this.topRoom];
+      [...this.onPath.flatMap((stretches) => stretches[i]), ...this.descents.flatMap(({ upper, lower }) => [...upper, ...lower].filter(({ floor }) => floor === i + 1)), ...this.rooms.filter(({ floor }) => floor === i + 1)]), this.topRoom];
     /** A place's images are the same wherever a motion that keeps it comes first, so each is known by the lowest motion to it. */
     const imageOf = (place: Draft, by: number) => Math.min(...place.keptBy.map((kept) => inTurn(symmetry, kept, by)));
 
@@ -253,7 +278,9 @@ class RoundTopologyMaker {
     }))]));
     const id = (place: Draft, by: number) => ids.get(place)!.get(imageOf(place, by))!;
 
-    const stepsOf = this.onPath.map((stretches) => [this.entrance, ...stretches.flat(), this.topRoom]);
+    const stepsOf = this.onPath.map((stretches, path) => [this.entrance, ...stretches.flatMap((stretch, i) => [
+      ...stretch, ...this.descents.filter((one) => one.path === path && one.floor === i + 1).flatMap(({ upper, lower }) => [...upper, ...lower]),
+    ]), this.topRoom]);
     const steps = stepsOf.flatMap((path) => path.slice(1).map((to, i): Join => ({ from: path[i], to, by: 0 })));
     const connections: Connection[] = [];
     const seen = new Set<string>();
@@ -263,7 +290,8 @@ class RoundTopologyMaker {
         const [one, other] = [id(from, motion), id(to, inTurn(symmetry, by, motion))];
         if (seen.has(`${one} ${other}`)) continue;
         seen.add(`${one} ${other}`).add(`${other} ${one}`);
-        connections.push({ from: one, to: other, kind: from.floor === to.floor ? 'level' : 'climb' });
+        const isDown = from.floor > to.floor;
+        connections.push({ from: isDown ? other : one, to: isDown ? one : other, kind: from.floor === to.floor ? 'level' : 'climb' });
       }
     }
     return {
@@ -272,6 +300,8 @@ class RoundTopologyMaker {
         .sort((one, other) => one.floor - other.floor),
       connections,
       paths: motions.flatMap((motion) => stepsOf.filter((path) => imageOf(path[1], motion) === motion).map((path) => path.map((place) => id(place, motion)))),
+      ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
+      ...(this.descents.length > 0 ? { descents: this.descents.map(({ path, floor, upper, lower }) => ({ path, floor, upper: upper.map((place) => id(place, 0)), lower: lower.map((place) => id(place, 0)) })) } : {}),
       mirror: null,
       round: {
         images: motions.map((motion) => Object.fromEntries(drafts.flatMap((place) => [...ids.get(place)!].map(([by, name]) => [name, id(place, inTurn(symmetry, by, motion))])))),

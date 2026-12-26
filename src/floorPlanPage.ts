@@ -1,9 +1,10 @@
 import { createFloorPlan, NoFloorPlan } from './floorplan/createFloorPlan';
 import { findCrossings } from './floorplan/crossings';
 import type { FloorPlan, RoomKind } from './floorplan/floorPlan';
-import { DEFAULT_RECIPE, readRecipe, type CurtainWall, type RecipeRequest, type SiteKind, type Symmetry, type SymmetryDegree } from './recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type CurtainWall, type RecipeRequest, type RoomSizes, type SiteKind, type Symmetry, type SymmetryDegree } from './recipe/recipe';
 import { ROOM_COLOURS } from './render/floorPlanBlocks';
 import { siteEdge } from './floorplan/siteEdge';
+import { focusesOf } from './render/floorPlanFocus';
 import { createFloorPlanView, ROUTE_COLOURS } from './render/floorPlanView';
 import { generateTerrain } from './terrain/terrain';
 
@@ -15,7 +16,17 @@ const symmetry = find<HTMLSelectElement>('#symmetry');
 const degree = find<HTMLSelectElement>('#degree');
 const wall = find<HTMLSelectElement>('#wall');
 const site = find<HTMLSelectElement>('#site');
+const sizes = find<HTMLSelectElement>('#sizes');
+const arches = find<HTMLInputElement>('#arches');
+const towers = find<HTMLInputElement>('#towers');
+const rise = find<HTMLInputElement>('#rise');
+const wells = find<HTMLInputElement>('#wells');
+const descents = find<HTMLInputElement>('#descents');
+const scales = find<HTMLSelectElement>('#scales');
+const magic = find<HTMLSelectElement>('#magic');
 const seed = find<HTMLInputElement>('#seed');
+const look = find<HTMLSelectElement>('#look');
+let shownPlan: FloorPlan | null = null;
 const form = find<HTMLFormElement>('#recipe');
 const panel = find<HTMLDetailsElement>('#panel');
 const summary = find('#summary');
@@ -40,6 +51,7 @@ const KIND_NAMES: Partial<Record<RoomKind | 'solid', string>> = {
   bridge: 'Bridge',
   wallWalk: 'Wall-walk',
   stairTower: 'Stair',
+  stairwell: 'Open stairwell',
   courtyard: 'Courtyard',
   solid: 'Solid wall',
 };
@@ -60,7 +72,14 @@ function describe(plan: FloorPlan): string {
   const places = new Set(findCrossings(plan).map(({ floor, cell }) => `${floor}/${cell}`)).size;
   const routes = count === 1 ? '1 route from the gate to the crown.' : `${count} separate routes from the gate to the crown.`;
   const crossings = places === 0 ? '' : places === 1 ? ' They pass over each other in 1 place.' : ` They pass over each other in ${places} places.`;
-  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}`;
+  const down = plan.routes.flatMap((route) => route.filter(({ floor }, i) => i > 0 && floor < route[i - 1].floor)).length;
+  const descending = down === 0 ? '' : ` ${count === 1 ? 'It goes' : 'They go'} down a floor in ${down === 1 ? '1 place' : `${down} places`} on the way.`;
+  const several = (number: number, one: string, more: string) => (number === 0 ? [] : [number === 1 ? `1 ${one}` : `${number} ${more}`]);
+  const grand = [
+    ...several(plan.arches.length, 'great arch', 'great arches'), ...several(plan.towers.length, 'great tower', 'great towers'),
+    ...several(plan.stairwells.length, 'open stairwell', 'open stairwells'),
+  ];
+  return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
 }
 
 function showFloors() {
@@ -90,6 +109,14 @@ function show() {
     symmetryDegree: degree.value as SymmetryDegree,
     curtainWall: wall.value as CurtainWall,
     siteKind: site.value as SiteKind,
+    roomSizes: sizes.value as RoomSizes,
+    greatArches: arches.valueAsNumber,
+    greatTowers: towers.valueAsNumber,
+    towerRise: rise.valueAsNumber,
+    stairwells: wells.valueAsNumber,
+    descents: descents.valueAsNumber,
+    scales: Number(scales.value),
+    magic: Number(magic.value),
   };
   const reading = readRecipe(request);
   const refusals = reading.ok ? [] : reading.refusals;
@@ -112,7 +139,8 @@ function show() {
   }
   summary.textContent = describe(plan);
   const wasAll = shown.max === '' || shown.value === shown.max;
-  shown.max = String(plan.recipe.floors);
+  // Great towers go on over the castle's own floors.
+  shown.max = String(plan.floors.length);
   if (wasAll) shown.value = shown.max;
   const kinds = new Set<string>(plan.rooms.map(({ kind }) => (kind === 'straightStair' ? 'stairTower' : kind)));
   legend.replaceChildren(
@@ -121,7 +149,18 @@ function show() {
       .filter(([kind]) => kind === 'solid' || kinds.has(kind))
       .map(([kind, name]) => row(ROOM_COLOURS[kind], name)),
   );
-  view.show(plan);
+  shownPlan = plan;
+  const wasLooking = look.value;
+  look.replaceChildren(...['The whole castle', ...focusesOf(plan).map(({ name }) => name)].map((name) => new Option(name, name)));
+  // The same thing of the next castle, if it has one.
+  look.value = [...look.options].some(({ value }) => value === wasLooking) ? wasLooking : 'The whole castle';
+  find('#look-field').hidden = look.options.length < 2;
+  showLook();
+}
+
+function showLook() {
+  if (!shownPlan) return;
+  view.show(shownPlan, focusesOf(shownPlan).find(({ name }) => name === look.value) ?? null);
   showFloors();
 }
 
@@ -132,11 +171,20 @@ symmetry.value = DEFAULT_RECIPE.symmetry;
 degree.value = DEFAULT_RECIPE.symmetryDegree;
 wall.value = DEFAULT_RECIPE.curtainWall;
 site.value = DEFAULT_RECIPE.siteKind;
+sizes.value = DEFAULT_RECIPE.roomSizes;
+arches.valueAsNumber = DEFAULT_RECIPE.greatArches;
+towers.valueAsNumber = DEFAULT_RECIPE.greatTowers;
+rise.valueAsNumber = DEFAULT_RECIPE.towerRise;
+wells.valueAsNumber = DEFAULT_RECIPE.stairwells;
+descents.valueAsNumber = DEFAULT_RECIPE.descents;
+scales.value = String(DEFAULT_RECIPE.scales);
+magic.value = String(DEFAULT_RECIPE.magic);
 // `floorplan.html?seed=12` opens a given seed.
 const asked = Number(new URLSearchParams(location.search).get('seed') ?? 1);
 seed.valueAsNumber = Number.isInteger(asked) ? asked : 1;
 panel.open = window.innerWidth >= 900 && window.innerHeight >= 600;
 
+look.addEventListener('change', showLook);
 form.addEventListener('input', show);
 form.addEventListener('submit', (event) => event.preventDefault());
 // The buttons may step past what can be made, so that the page says why it cannot.

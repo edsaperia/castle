@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_HEIGHT } from '../architecture/measures';
 import type { FloorPlan, Route } from '../floorplan/floorPlan';
 import { completeCells, type Cell, type Point } from '../grid/grid';
+import type { Focus } from './floorPlanFocus';
 import { buildBlocks, landingSide, middleOf } from './floorPlanBlocks';
 
 /** The colours of the paths on `topology.html` (`.path-1` and on, in topology.css), so that each route keeps its own. */
@@ -14,7 +15,8 @@ const LINE_RADIUS = 0.13;
 const LINE_HEIGHT = 0.4;
 
 export interface FloorPlanView {
-  show(plan: FloorPlan): void;
+  /** Shows a castle, or with a focus, one grand thing of it by itself. */
+  show(plan: FloorPlan, focus?: Focus | null): void;
   /** Shows the floors up to this one, looking into it. */
   showFloors(highest: number): void;
 }
@@ -64,6 +66,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   let shown = Infinity;
   let radius = 24;
   let userMoved = false;
+  let focused: Focus | null = null;
   const render = () => renderer.render(scene, camera);
 
   function resize() {
@@ -76,10 +79,16 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
     const [clearWidth, clearHeight] = [Math.max(width - right, width / 3), Math.max(height - bottom, height / 3)];
     camera.aspect = clearWidth / clearHeight;
     camera.setViewOffset(clearWidth, clearHeight, 0, 0, width, height);
-    if (!userMoved) {
+    if (!userMoved && focused) {
+      const halfUp = THREE.MathUtils.degToRad(camera.fov / 2);
+      const away = focused.radius / Math.tan(halfUp) / Math.min(1, camera.aspect);
+      controls.target.set(focused.middle[0], (focused.height * FLOOR_HEIGHT) / 2, -focused.middle[1]);
+      camera.position.copy(controls.target).add(new THREE.Vector3(focused.from[0], 0.42, -focused.from[1]).normalize().multiplyScalar(away));
+      controls.update();
+    } else if (!userMoved) {
       const halfUp = THREE.MathUtils.degToRad(camera.fov / 2);
       const across = (radius * 0.97) / (Math.tan(halfUp) * camera.aspect);
-      const up = (radius * 0.86) / Math.tan(halfUp);
+      const up = (radius * (0.86 + 0.02 * Math.max(0, floors.length - 8))) / Math.tan(halfUp);
       // From before the gate, a little to one side, and high enough to look into the courts.
       const from = new THREE.Vector3(-0.42, 0.78, 0.8).normalize();
       controls.target.set(0, floors.length * 0.7, 0);
@@ -107,7 +116,9 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   new ResizeObserver(resize).observe(canvas);
 
   return {
-    show(plan) {
+    show(plan, focus = null) {
+      if (focus?.name !== focused?.name) userMoved = false;
+      focused = focus;
       for (const { under, highest, routes } of floors) {
         for (const mesh of [under, highest, ...(routes.children as THREE.Mesh[])]) mesh.geometry.dispose();
         model.remove(under, highest, routes);
@@ -121,8 +132,8 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
         block.castShadow = block.receiveShadow = true;
         return block;
       };
-      const routes = plan.routes.map((route) => routeLines(plan, route));
-      floors = buildBlocks(plan).map(({ under, highest }, i) => {
+      const routes = focus ? [] : plan.routes.map((route) => routeLines(plan, route));
+      floors = buildBlocks(plan, focus).map(({ under, highest }, i) => {
         const group = new THREE.Group();
         routes.forEach((byFloor, route) => {
           if (!byFloor[i]) return;
@@ -138,7 +149,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
 
       crown = makeCrown(gold);
       crown.position.set(plan.crown.at[0], plan.crown.at[1], (plan.crown.floor - 1) * FLOOR_HEIGHT);
-      model.add(crown);
+      if (!focus) model.add(crown);
 
       const size = radius * 1.05;
       Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 5 });
@@ -190,6 +201,7 @@ function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | unde
   /** How far up a straight flight has climbed at the middle of each of its two cells, as a share of a floor. */
   const climbed = new Map(plan.stairs.filter(({ kind }) => kind === 'straight').flatMap(({ room, bottom }) =>
     plan.rooms.find(({ id }) => id === room)!.cells.map((cell) => [`${bottom.floor} ${cell}`, cell === bottom.cell ? 0.75 : 0.25] as const)));
+  const flights = new Map(plan.stairs.flatMap(({ kind, bottom, over }) => (kind === 'flight' ? [[`${bottom.floor} ${bottom.cell}`, over!] as const] : [])));
   route.forEach(({ floor, cell: id }, i) => {
     const cell = cells.get(id)!;
     const base = (floor - 1) * FLOOR_HEIGHT;
@@ -198,6 +210,14 @@ function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | unde
     if (before && before.floor === floor) {
       const onFlight = share !== undefined && climbed.has(`${floor} ${before.cell}`);
       goTo(edges.get(`${floor} ${before.cell} ${id}`)!, base + (onFlight ? FLOOR_HEIGHT / 2 : 0), floor);
+    }
+    const over = next && next.floor > floor ? flights.get(`${floor} ${id}`) : undefined;
+    if (over) {
+      // Level across the landing, then up over the cells between it and the next.
+      goTo(middleOf(cell), base, floor);
+      over.forEach((step, k) => goTo(middleOf(cells.get(step)!), base + ((k + 1) / (over.length + 1)) * FLOOR_HEIGHT, floor));
+      goTo(middleOf(cells.get(next!.cell)!), base + FLOOR_HEIGHT, floor);
+      return;
     }
     // Where a stair comes out, the line is there already.
     if (before && before.floor < floor) return;
