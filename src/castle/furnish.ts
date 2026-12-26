@@ -6,6 +6,7 @@ import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, P
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import type { Room } from '../floorplan/floorPlan';
 import { HOUSES } from '../materials/flags';
+import { choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { furnishRoom, purposeOf, RoomFloor, tasteOf, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
@@ -22,13 +23,14 @@ import type { WorkRooms } from './workRooms';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
+  | 'Altarpiece'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
-  'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
+  'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
@@ -49,11 +51,15 @@ export interface Model {
   arms?: ArmsPart;
   /** For a chamber's furniture: its `length` is its height. */
   furniture?: { design: string; timber: Timber; depth: number };
+  /** For a tapestry of arms: whose. */
+  house?: { seed: number; house: number };
+  /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
+  painting?: PaintingChoice;
 }
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -108,7 +114,10 @@ const TABLE_BLOCK = 0.68;
 /** A bookshelf is this deep, and nothing on a wall is deeper but a suit of armour. */
 const DEEPEST = 0.15;
 
-const LEVELS = { landscape: { width: 0.65, height: 0.5 }, portrait: { width: 0.42, height: 0.54 }, banner: { width: 0.5, height: 1.05 } };
+const LEVELS = { banner: { width: 0.5, height: 1.05 } };
+/** Rooms large enough for a great canvas, on a wall this much wider than it. */
+const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
+const GREAT_ROOM = 0.2;
 
 export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn }: FurnishOptions): RoomFurnishings {
   const { plan } = storeys;
@@ -229,15 +238,55 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const design = designs[version(`tapestry ${name}`, 2)];
     const fit = fitTapestry(wall, design);
     if (!fit) return false;
-    add({ kind: 'Tapestry', width: fit.width, length: fit.height, version: version(`folds ${name}`, 3), design }, room, [...middle, baseOf(floor) + TAPESTRY_FOOT], facing);
+    add({ kind: 'Tapestry', width: fit.width, length: fit.height, version: version(`folds ${name}`, 3), design, ...(design === 'Arms and supporters' && { house: { seed: plan.seed, house: 0 } }) }, room, [...middle, baseOf(floor) + TAPESTRY_FOOT], facing);
     return true;
   }
-  function hangPainting(room: Room, { length, middle, facing, floor, name }: PlainWall): boolean {
-    const isPortrait = chance(`portrait ${name}`) < 0.4;
-    const { width, height } = isPortrait ? LEVELS.portrait : LEVELS.landscape;
-    if (width > length) return false;
-    add({ kind: isPortrait ? 'Portrait painting' : 'Landscape painting', width, length: height, version: version(`painting ${name}`, 4) }, room, [...middle, baseOf(floor) + EYE + 0.04 - height / 2], facing);
+  // Paintings (docs/PAINTINGS.md): the castle owns a few, each hung in several places, never twice in one room.
+  const collection = collectionOf(plan.seed);
+  const hungIn = new Map<string, Set<number>>();
+  const timesHung = collection.map(() => 0);
+  /** The painting least hung so far that this room has not got, from among `from`. */
+  function choosePainting(room: Room, name: string, from: readonly number[]): number | undefined {
+    const here = hungIn.get(room.id) ?? new Set<number>();
+    const open = from.filter((k) => !here.has(k));
+    if (!open.length) return undefined;
+    const least = Math.min(...open.map((k) => timesHung[k]));
+    const fewest = open.filter((k) => timesHung[k] === least);
+    return fewest[Math.floor(chance(`painting ${name}`) * fewest.length)];
+  }
+  function hangChosen(room: Room, { length, middle, facing, floor, hasStand, name }: PlainWall, from: readonly number[]): boolean {
+    // A great canvas only in a large room, on a wide wall with nothing before it.
+    const isGreatRoom = GREAT_ROOMS.has(uses.get(room.id) ?? 'plain') && !hasStand && !lowBefore.has(name);
+    const fits = from.filter((k) => {
+      const { width } = sizeOf(collection[k]);
+      return collection[k].size === 'Great canvas' ? isGreatRoom && length >= width + GREAT_ROOM : width <= length;
+    });
+    const k = choosePainting(room, name, fits);
+    if (k === undefined) return false;
+    const choice = collection[k];
+    const { width, height } = sizeOf(choice);
+    hungIn.set(room.id, (hungIn.get(room.id) ?? new Set()).add(k));
+    timesHung[k]++;
+    add({ kind: UPRIGHT.has(choice.subject) ? 'Portrait painting' : 'Landscape painting', width, length: height, version: 0, painting: choice }, room, [...middle, baseOf(floor) + EYE + 0.04 - height / 2], facing);
     return true;
+  }
+  const strangers = collection.flatMap((_, k) => (k < COLLECTION.portraits ? [] : [k]));
+  const family = collection.flatMap((_, k) => (k < COLLECTION.portraits ? [k] : []));
+  /** Anything of the collection but the family's portraits, which hang in the great hall and the galleries. */
+  function hangPainting(room: Room, wall: PlainWall): boolean {
+    return hangChosen(room, wall, uses.get(room.id) === 'gallery' ? [...family, ...strangers] : strangers);
+  }
+  /** Portraits of the castle's house, in its colours and under its arms, on the widest free walls of a hall's floor. */
+  function hangHouse(room: Room) {
+    const walls = plainWalls(room).filter(({ floor, name }) => floor === room.floor && !armed.has(name) && !lowBefore.has(name));
+    let hung = 0;
+    for (const wall of walls.sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1))) {
+      if (hung === 2) break;
+      if (hangChosen(room, wall, family)) {
+        armed.add(wall.name);
+        hung++;
+      }
+    }
   }
   function hangBanner(room: Room, { length, middle, facing, floor, name }: PlainWall): boolean {
     const { width, height } = LEVELS.banner;
@@ -514,6 +563,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       const taken = layTables(room, room.kind === 'greatHall' ? 3 : 2, 4);
       armHall(room, taken);
       if (room.kind === 'greatHall') standArmour(room, 2, taken);
+      hangHouse(room);
       dressWalls(room, [[hangTapestry, 0.55], [hangBanner, 0.15]], [[hangBanner, 0.6]]);
     } else if (use === 'library') {
       rug(0.7);
