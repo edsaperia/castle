@@ -1,0 +1,158 @@
+#summary {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(12px + env(safe-area-inset-top));
+  box-sizing: border-box;
+  max-width: min(calc(100% - 210px), 26em);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgb(250 247 240 / 85%);
+  line-height: 1.35;
+}
+
+#summary.refused {
+  border: 2px solid #b3261e;
+}
+
+#panel {
+  position: fixed;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  box-sizing: border-box;
+  width: 240px;
+  max-height: calc(100% - 24px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 12px;
+  background: rgb(250 247 240 / 92%);
+}
+
+#panel:not([open]) {
+  width: auto;
+}
+
+#panel summary {
+  min-height: 44px;
+  padding: 12px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+#recipe {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.stepper {
+  display: flex;
+  gap: 4px;
+}
+
+#recipe input,
+#recipe select,
+#recipe button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+#recipe button {
+  flex: 0 0 44px;
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stepper input {
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+
+#legend {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0 12px 14px;
+  list-style: none;
+  font-size: 14px;
+}
+
+#legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#legend i {
+  flex: none;
+  width: 20px;
+  height: 14px;
+  border: 1px solid rgb(47 43 38 / 45%);
+  border-radius: 3px;
+  background: var(--colour);
+}
+
+#legend i.line {
+  height: 5px;
+  border: 0;
+}
+
+#cut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#shown {
+  width: min(34vw, 260px);
+  height: 44px;
+  margin: 0;
+  accent-color: #4d463c;
+}
+
+/* Wide enough for its longest words, so the slider keeps its length as it moves. */
+#shown-floors {
+  width: 5.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 480px) {
+  #cut span {
+    display: none;
+  }
+}
+
+/* On a phone held sideways the words stand in a narrow column beside the castle. */
+@media (height < 500px) and (width >= 480px) {
+  #summary {
+    max-width: 180px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+}
+
+/* Where the open panel could reach the controls at the bottom, it stops above them. */
+@media (width < 900px) {
+  #panel {
+    max-height: calc(100% - 100px - env(safe-area-inset-bottom));
+  }
+}

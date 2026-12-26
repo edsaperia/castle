@@ -67,7 +67,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     fillIn(layout.building, layout.crown, topology.mirror !== null, rng);
     return new Writer(recipe, topology, seed, radius, lattice, extent, layout).write();
   } catch (error) {
-    if (error instanceof DeadEnd) { (globalThis as any).dead?.(error.message); return null; }
+    if (error instanceof DeadEnd) return null;
     throw error;
   }
 }

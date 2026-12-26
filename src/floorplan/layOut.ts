@@ -92,9 +92,11 @@ class LayoutMaker {
   private readonly floorOf: Map<string, number>;
   /** Cells beside the gate hall and the top room, which only corridors may take. */
   private readonly keepClear: Set<number>[];
-  /** Where each path's stairs come down and up: `ends[path][floor]`, as rooms. */
+  /** The corridor cells before the two doors of each path's stair up from a floor, as rooms, by `path/floor`. */
   private readonly stairsFor = new Map<string, { bottom: number; top: number }>();
+  /** The places on each path, floor by floor: `pathPlaces[path][floor]`. */
   private readonly pathPlaces: string[][][];
+  /** The cells rooms may stand on: everything inside the curtain wall, and the gatehouse's stretch of it. */
   private readonly region: number[] = [];
   private gateHall = -1;
   private topRoom = -1;
@@ -306,14 +308,13 @@ class LayoutMaker {
     return room;
   }
 
-  /** How many corridors a place needs beside it on its floor, besides its stairs. */
-  private corridorsAt(room: number, floor: number): number {
+  /** How many corridors a room needs beside it. */
+  private corridorsAt(room: number): number {
     const { place, kind } = this.building.rooms[room];
     if (kind === 'stairTower' || kind === 'straightStair' || place === 'entrance' || place === 'top-room') return 0;
     // The cell before a stair's door has one, unless it is a waypoint between two stairs, whose other end has it too.
     if (place === null || this.kindOf(place) === 'waypoint') return 1;
-    return this.topology.connections.filter(({ from, to, kind: way }) =>
-      (from === place || to === place) && (way === 'level' || kind !== 'corridor' || floor === this.floorOf.get(place))).length;
+    return this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
   }
 
   /** Whether these cells can be taken with space left for the corridors that they, and what stands beside them, need. */
@@ -323,7 +324,7 @@ class LayoutMaker {
       n >= 0 && building.isFree(floor, n) && !cells.includes(n) && !(building.curtain[n] && floor !== building.wallFloors + 1)))).size;
     if (spaces(cells) < corridors) return false;
     const beside = new Set(cells.flatMap((cell) => lattice.neighbours[cell].map((n) => (n >= 0 ? building.owner[floor][n] : -1))));
-    return [...beside].every((room) => room < 0 || spaces(building.rooms[room].cells) >= this.corridorsAt(room, floor));
+    return [...beside].every((room) => room < 0 || spaces(building.rooms[room].cells) >= this.corridorsAt(room));
   }
 
   /** How many other rooms' cells are right beside these. Corridors need the space between. */
@@ -348,7 +349,7 @@ class LayoutMaker {
         const [a, b] = [lattice.a(anchor), lattice.b(anchor)];
         const cells = this.fit(shape, a, b, floor, floorsHigh);
         if (!cells || (side === 'half' && !cells.every((cell) => building.onSide(cell, side)))) continue;
-                const raised = cells.filter((cell) => building.height[cell] < floor).length;
+        const raised = cells.filter((cell) => building.height[cell] < floor).length;
         const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
         if (walk === Infinity) continue;
         const score = Math.hypot(a - target[0], b - target[1]) + 0.7 * walk + 3 * this.crowding(cells, floor) + 2.5 * raised + 1.5 * this.rng();

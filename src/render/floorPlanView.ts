@@ -1,0 +1,229 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FLOOR_HEIGHT } from '../architecture/measures';
+import type { FloorPlan, Route } from '../floorplan/floorPlan';
+import { completeCells, type Cell, type Point } from '../grid/grid';
+import { buildBlocks, landingSide, middleOf } from './floorPlanBlocks';
+
+/** The colours of the paths on `topology.html` (`.path-1` and on, in topology.css), so that each route keeps its own. */
+export const ROUTE_COLOURS = [0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17];
+const SKY = 0xcfd6da;
+const LINE_RADIUS = 0.13;
+/** How far over the floor a route is drawn. */
+const LINE_HEIGHT = 0.4;
+
+export interface FloorPlanView {
+  show(plan: FloorPlan): void;
+  /** Shows the floors up to this one, looking into it. */
+  showFloors(highest: number): void;
+}
+
+/** `covered` says how many pixels of the canvas lie under the page's controls on each side. */
+export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { right: number; bottom: number }): FloorPlanView {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(SKY);
+  scene.fog = new THREE.Fog(SKY, 150, 420);
+  scene.add(new THREE.HemisphereLight(0xf6f8ff, 0x9a8f7e, 2));
+  const sun = new THREE.DirectionalLight(0xfff0d6, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.08;
+  scene.add(sun, sun.target);
+
+  // In plan coordinates, z upwards; three's y is up. Turning it keeps the plan unmirrored from above.
+  const model = new THREE.Group();
+  model.rotation.x = -Math.PI / 2;
+  scene.add(model);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 64), new THREE.MeshLambertMaterial({ color: 0xaeb8a0 }));
+  ground.position.z = -0.06;
+  ground.receiveShadow = true;
+  const site = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshLambertMaterial({ color: 0xbcc4ac }));
+  site.position.z = -0.03;
+  site.receiveShadow = true;
+  model.add(ground, site);
+
+  const blocks = new THREE.MeshLambertMaterial({ vertexColors: true });
+  /** Each route's line, and the same line faintly where something stands in front of it. */
+  const lines = ROUTE_COLOURS.map((color) => [
+    new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.3 }),
+    new THREE.MeshBasicMaterial({ color }),
+  ]);
+  const gold = new THREE.MeshLambertMaterial({ color: 0xffc928, emissive: 0x7a5a00 });
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 1, 900);
+  const controls = new OrbitControls(camera, canvas);
+  controls.maxPolarAngle = Math.PI / 2 - 0.03;
+  controls.minDistance = 8;
+  controls.maxDistance = 260;
+
+  let floors: { under: THREE.Mesh; highest: THREE.Mesh; routes: THREE.Group }[] = [];
+  let crown: THREE.Group | null = null;
+  let shown = Infinity;
+  let radius = 24;
+  let userMoved = false;
+  const render = () => renderer.render(scene, camera);
+
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height, false);
+    // The camera is centred on the clear part of the window, and the picture carries on under the controls.
+    const { right, bottom } = covered();
+    const [clearWidth, clearHeight] = [Math.max(width - right, width / 3), Math.max(height - bottom, height / 3)];
+    camera.aspect = clearWidth / clearHeight;
+    camera.setViewOffset(clearWidth, clearHeight, 0, 0, width, height);
+    if (!userMoved) {
+      const halfUp = THREE.MathUtils.degToRad(camera.fov / 2);
+      const across = (radius * 0.97) / (Math.tan(halfUp) * camera.aspect);
+      const up = (radius * 0.76) / Math.tan(halfUp);
+      // From before the gate, a little to one side, and high enough to look into the courts.
+      const from = new THREE.Vector3(-0.42, 0.78, 0.8).normalize();
+      controls.target.set(0, floors.length * 0.7, 0);
+      camera.position.copy(controls.target).addScaledVector(from, Math.max(across, up));
+      controls.update();
+    }
+    render();
+  }
+
+  function applyFloors() {
+    floors.forEach(({ under, highest, routes }, i) => {
+      const floor = i + 1;
+      const top = Math.min(shown, floors.length);
+      under.visible = floor < top;
+      highest.visible = floor === top;
+      routes.visible = floor <= top;
+    });
+    if (crown) crown.visible = shown >= floors.length;
+    render();
+  }
+
+  controls.addEventListener('start', () => { userMoved = true; });
+  // Drawn only when something changes, to spare a phone's battery.
+  controls.addEventListener('change', render);
+  new ResizeObserver(resize).observe(canvas);
+
+  return {
+    show(plan) {
+      for (const { under, highest, routes } of floors) {
+        for (const mesh of [under, highest, ...(routes.children as THREE.Mesh[])]) mesh.geometry.dispose();
+        model.remove(under, highest, routes);
+      }
+      if (crown) model.remove(crown);
+      radius = plan.footprint.radius;
+      site.scale.set(radius, radius, 1);
+
+      const mesh = (geometry: THREE.BufferGeometry) => {
+        const block = new THREE.Mesh(geometry, blocks);
+        block.castShadow = block.receiveShadow = true;
+        return block;
+      };
+      const routes = plan.routes.map((route) => routeLines(plan, route));
+      floors = buildBlocks(plan).map(({ under, highest }, i) => {
+        const group = new THREE.Group();
+        routes.forEach((byFloor, route) => {
+          if (!byFloor[i]) return;
+          for (const [layer, material] of lines[route].entries()) {
+            const line = new THREE.Mesh(byFloor[i]!, material);
+            line.renderOrder = 1 + layer;
+            group.add(line);
+          }
+        });
+        return { under: mesh(under), highest: mesh(highest), routes: group };
+      });
+      for (const floor of floors) model.add(floor.under, floor.highest, floor.routes);
+
+      crown = makeCrown(gold);
+      crown.position.set(plan.crown.at[0], plan.crown.at[1], (plan.crown.floor - 1) * FLOOR_HEIGHT);
+      model.add(crown);
+
+      const size = radius * 1.05;
+      Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 5 });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.position.set(-size * 1.3, size * 1.7, size * 0.5);
+      applyFloors();
+      resize();
+    },
+    showFloors(highest) {
+      shown = highest;
+      applyFloors();
+    },
+  };
+}
+
+/** A gold ring with eight points, standing over the floor of the top room. */
+function makeCrown(material: THREE.Material): THREE.Group {
+  const crown = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.3, 24, 1, true).rotateX(Math.PI / 2), material);
+  ring.position.z = 0.85;
+  (material as THREE.MeshLambertMaterial).side = THREE.DoubleSide;
+  crown.add(ring);
+  for (let i = 0; i < 8; i++) {
+    const point = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 6).rotateX(Math.PI / 2), material);
+    point.position.set(0.42 * Math.cos((i * Math.PI) / 4), 0.42 * Math.sin((i * Math.PI) / 4), 1.1);
+    crown.add(point);
+  }
+  return crown;
+}
+
+/** A route as a tube, in one piece for each floor. A climb belongs to the floor it starts from. */
+function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | undefined)[] {
+  const cells = new Map(completeCells(plan.floors[0].cuts).map((cell) => [cell.id, cell]));
+  const spirals = new Set(plan.stairs.filter(({ kind }) => kind === 'spiral').map(({ bottom }) => `${bottom.floor} ${bottom.cell}`));
+  const edges = new Map(plan.openings.flatMap(({ floor, between: [one, other], edge: [p, q] }) => {
+    const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    return [[`${floor} ${one} ${other}`, middle], [`${floor} ${other} ${one}`, middle]] as const;
+  }));
+  const pieces: THREE.BufferGeometry[][] = plan.floors.map(() => []);
+  let last: THREE.Vector3 | null = null;
+  const goTo = ([x, y]: Point, z: number, floor: number) => {
+    const next = new THREE.Vector3(x, y, z + LINE_HEIGHT);
+    if (last && last.distanceTo(next) > 1e-6) pieces[floor - 1].push(rod(last, next));
+    last = next;
+  };
+  const { edge: [p, q], inward } = plan.gate;
+  // From a few steps before the gate.
+  goTo([(p[0] + q[0]) / 2 - inward[0] * 2, (p[1] + q[1]) / 2 - inward[1] * 2], 0, 1);
+  /** How far up a straight flight has climbed at the middle of each of its two cells, as a share of a floor. */
+  const climbed = new Map(plan.stairs.filter(({ kind }) => kind === 'straight').flatMap(({ room, bottom }) =>
+    plan.rooms.find(({ id }) => id === room)!.cells.map((cell) => [`${bottom.floor} ${cell}`, cell === bottom.cell ? 0.75 : 0.25] as const)));
+  route.forEach(({ floor, cell: id }, i) => {
+    const cell = cells.get(id)!;
+    const base = (floor - 1) * FLOOR_HEIGHT;
+    const [before, next] = [route[i - 1], route[i + 1]];
+    const share = climbed.get(`${floor} ${id}`);
+    if (before && before.floor === floor) {
+      const onFlight = share !== undefined && climbed.has(`${floor} ${before.cell}`);
+      goTo(edges.get(`${floor} ${before.cell} ${id}`)!, base + (onFlight ? FLOOR_HEIGHT / 2 : 0), floor);
+    }
+    // Where a stair comes out, the line is there already.
+    if (before && before.floor < floor) return;
+    if (next && next.floor > floor && spirals.has(`${floor} ${id}`)) climb(cell, floor, base);
+    else goTo(middleOf(cell), base + (share ?? 0) * FLOOR_HEIGHT, floor);
+  });
+
+  /** Once round the stair, from its landing back to its landing. */
+  function climb(cell: Cell, floor: number, base: number) {
+    const [x, y] = middleOf(cell);
+    const side = landingSide(plan, cell, floor);
+    const [p, q] = [cell.outline[side], cell.outline[(side + 1) % cell.outline.length]];
+    const start = Math.atan2((p[1] + q[1]) / 2 - y, (p[0] + q[0]) / 2 - x);
+    for (let i = 0; i <= 14; i++) {
+      const angle = start + (i / 14) * 2 * Math.PI;
+      goTo([x + 0.62 * Math.cos(angle), y + 0.62 * Math.sin(angle)], base + (i / 14) * FLOOR_HEIGHT, floor);
+    }
+  }
+  return pieces.map((rods) => (rods.length > 0 ? mergeGeometries(rods) : undefined));
+}
+
+function rod(from: THREE.Vector3, to: THREE.Vector3): THREE.BufferGeometry {
+  const along = to.clone().sub(from);
+  // A little longer than the way, so that rods overlap where the route turns.
+  const geometry = new THREE.CylinderGeometry(LINE_RADIUS, LINE_RADIUS, along.length() + LINE_RADIUS, 6);
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.clone().normalize());
+  const middle = from.clone().add(to).multiplyScalar(0.5);
+  return geometry.applyQuaternion(turn).translate(middle.x, middle.y, middle.z);
+}
