@@ -1,3 +1,4 @@
+import type { RoomSizes } from '../recipe/recipe';
 import type { Rng } from '../rng';
 import { FREE, SOLID, type Building } from './building';
 import type { RoomKind } from './floorPlan';
@@ -13,11 +14,26 @@ const CHAMBERS = [[2, 2], [2, 2], [2, 3], [3, 2], [3, 3], [1, 2], [2, 1], [2, 4]
 const GREAT_HALLS = [[3, 5], [5, 3], [3, 4], [4, 3], [2, 4], [4, 2]] as const;
 const SMALLEST_COURT = 3;
 
+const rectangleOf = (deep: number, wide: number) => Array.from({ length: deep * wide }, (_, i) => [Math.floor(i / wide), i % wide] as const);
+const CROSS = [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1]] as const;
+const RING = rectangleOf(3, 3).filter(([a, b]) => a !== 1 || b !== 1);
+const L_SHAPE = rectangleOf(3, 3).filter(([a, b]) => a < 1 || b < 1);
+const WIDE_L = rectangleOf(4, 4).filter(([a, b]) => a < 2 || b < 2);
+const T_SHAPE = [...rectangleOf(1, 5), [1, 2], [2, 2]] as const;
+/** Larger rooms, each drawn as often as it stands here. */
+const LARGE_ROOMS: Record<RoomSizes, readonly (readonly (readonly [number, number])[])[]> = {
+  usual: [],
+  large: [rectangleOf(3, 3), rectangleOf(3, 4), rectangleOf(4, 3), rectangleOf(2, 4), rectangleOf(4, 2), rectangleOf(2, 5), rectangleOf(3, 3), CROSS, L_SHAPE, RING],
+  grand: [rectangleOf(4, 4), rectangleOf(3, 5), rectangleOf(5, 3), rectangleOf(3, 4), rectangleOf(4, 3), rectangleOf(2, 6), rectangleOf(6, 2), rectangleOf(3, 3), CROSS, RING, WIDE_L, L_SHAPE, T_SHAPE],
+};
+
 export interface Filling {
   /** The cells the top room stands on. */
   topRoom: readonly number[];
   /** Whether the building holds only one half of a mirrored castle. */
   isHalf?: boolean;
+  /** How large the castle's own rooms are. */
+  sizes?: RoomSizes;
   /** Fills only these cells, and leaves the rest, and whatever can't be reached yet, for another time. */
   within?: ReadonlySet<number>;
 }
@@ -27,20 +43,45 @@ export interface Filling {
  * reached and no new way round is made. Ground that is not built on becomes courtyards. In a building with a symmetry
  * each is done together with its images.
  */
-export function fillIn(building: Building, { topRoom, isHalf = false, within }: Filling, rng: Rng): void {
+export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual' }: Filling, rng: Rng): void {
+  building.endReserve();
   const { lattice, floors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell] && (!within || within.has(cell)));
   const isOurs = new Uint8Array(lattice.count);
   for (const cell of cells) isOurs[cell] = 1;
+  const spanned = new Set(building.arches.flatMap(({ cells: own }) => own));
   /** Rooms from here on are the castle's own. */
   const first = building.rooms.length;
 
+  const arrivals = new Set<number>();
+  if (!within) buildTowerStairs();
+
+  /** Gives each great tower its own stairs, from its foot to its top. */
+  function buildTowerStairs() {
+    for (const { from, to, stem, climb: { landing, stairs } } of building.towers) {
+      if (building.owner[to][landing] >= 0) continue;
+      // One that stands on another goes on from that one's highest landing.
+      const lowest = stem ? from - 2 : from;
+      for (let floor = stem ? from - 1 : from; floor <= to; floor++) {
+        building.addRoom('corridor', floor, [landing]);
+        if (floor > 1) for (const cell of building.withImages([landing])) arrivals.add(building.owner[floor][cell]);
+      }
+      for (let floor = lowest; floor < to; floor++) {
+        const cell = stairs[floor % 2];
+        const room = building.addRoom('stairTower', floor, [cell], { floorsHigh: 2 });
+        building.addStair({ kind: 'spiral', room, floor, cell });
+        building.open(floor, landing, cell);
+        building.open(floor + 1, cell, landing);
+      }
+    }
+  }
+
   /** Whether a cell on a floor still waits for a room: built, or a place on the wall-walk. */
   const waits = (floor: number, cell: number) => isOurs[cell] === 1 && building.isFree(floor, cell)
-    && (building.curtain[cell] ? building.isWallWalk(floor, cell) : building.height[cell] >= floor);
+    && (building.curtain[cell] ? building.isWallWalk(floor, cell) : building.isRoomy(floor, cell));
   const canHang = (floor: number, cell: number) => {
     const owner = building.owner[floor][cell];
-    return owner >= 0 && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
+    return owner >= 0 && !building.unhung.has(owner) && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
   };
 
   /** Cells joined to each other, over those for which `belongs` holds. */
@@ -100,7 +141,6 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
   if (!within && !building.rooms.some(({ kind }) => kind === 'courtyard')) throw new DeadEnd('no ground is left for a courtyard');
 
   // Parts of a floor that no corridor reaches get a stair of their own from the floor below, or are not built.
-  const arrivals = new Set<number>();
   for (let floor = 2; floor <= floors; floor++) {
     for (const part of groups((cell) => waits(floor, cell) || canHang(floor, cell))) {
       if (part.some((cell) => canHang(floor, cell))) continue;
@@ -123,7 +163,8 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
       } else if (!within) {
         for (const cell of part) {
           if (building.curtain[cell]) building.inside[cell] = 0;
-          else if (building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
+          else if (floor <= building.support[cell] || building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
+          else if (building.spanFrom[cell] > 0 && floor >= building.spanFrom[cell]) building.spanTo[cell] = Math.min(building.spanTo[cell], floor - 1);
           else building.height[cell] = Math.min(building.height[cell], floor - 1);
         }
       }
@@ -154,6 +195,51 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
 
   const pick = <T>(choices: readonly T[]): T => choices[Math.floor(rng() * choices.length)];
 
+  /** Large rooms, and some of odd shapes, from a corner on. */
+  const LARGE = LARGE_ROOMS[sizes];
+
+  /**
+   * The cells for a large room: the first of a few shapes that fits from here, and then any cell beside it that would be
+   * left alone. And how many floors high it is.
+   */
+  function largeRoom(floor: number, corner: number): { group: number[]; floorsHigh: number } | null {
+    const onAll = (group: readonly number[], high: number) => group.every((cell) => cell >= 0 && !building.curtain[cell]
+      && Array.from({ length: high }, (_, i) => floor + i).every((on) => on <= floors && waits(on, cell)));
+    for (let attempt = 0; attempt < (sizes === 'grand' ? 10 : 6); attempt++) {
+      const shape = pick(LARGE);
+      const [first] = shape;
+      const group = shape.map(([a, b]) => lattice.at(lattice.a(corner) + a - first[0], lattice.b(corner) + b - first[1]));
+      if (!onAll(group, 1) || group.some((cell) => spanned.has(cell)) || !building.keptBy(group)) continue;
+      const wanted = rng() < (sizes === 'grand' ? 0.45 : 0.2) ? 2 + Math.floor(rng() * (sizes === 'grand' ? 2 : 1)) : 1;
+      let floorsHigh = 1;
+      // Not the top floor of a great tower or a block on arches: those keep all their storeys.
+      while (floorsHigh < wanted && onAll(group, floorsHigh + 1) && !group.some((cell) => building.spanFrom[cell] > 0 || building.height[cell] > building.mainFloors)) floorsHigh++;
+      if (floorsHigh > 1) return { group, floorsHigh };
+      const own = new Set(group);
+      for (const cell of group) {
+        for (const n of lattice.neighbours[cell]) {
+          if (n < 0 || own.has(n) || spanned.has(n) || building.curtain[n] || !waits(floor, n) || !lattice.neighbours[n].every((beyond) => beyond < 0 || own.has(beyond) || !waits(floor, beyond))) continue;
+          if (!building.keptBy([...own, n])) continue;
+          own.add(n);
+          group.push(n);
+        }
+      }
+      return { group, floorsHigh };
+    }
+    return null;
+  }
+
+  /** Up to this many waiting cells that hang together, the nearest to a corner first. */
+  function leftOver(floor: number, corner: number, most: number): number[] {
+    const group = [corner];
+    for (const cell of group) {
+      for (const n of lattice.neighbours[cell]) {
+        if (group.length < most && n >= 0 && !group.includes(n) && !building.curtain[n] && !spanned.has(n) && waits(floor, n)) group.push(n);
+      }
+    }
+    return group;
+  }
+
   // One great hall, two floors high, as low as it fits.
   for (const [deep, wide] of floors > 2 && !building.rooms.some(({ kind, cells: own }) => kind === 'greatHall' && own.length > 0) ? GREAT_HALLS : []) {
     const places = cells.map((corner) => rectangle(corner, deep, wide, [1, 2])).filter((group) => group !== null);
@@ -170,6 +256,18 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
     }
     for (const cell of cells) if (building.octagons.has(cell) && waits(floor, cell)) add('towerRoom', floor, [cell]);
     const order = cells.map((cell) => [rng(), cell]).sort((x, y) => x[0] - y[0]).map(([, cell]) => cell);
+    if (sizes !== 'usual') {
+      // The large rooms first, wherever one fits, and then what is left over between them in as few pieces as will do.
+      for (const corner of order) {
+        const large = waits(floor, corner) && !spanned.has(corner) ? largeRoom(floor, corner) : null;
+        if (large) add(large.floorsHigh > 1 && large.group.length >= 6 ? 'greatHall' : 'chamber', floor, large.group, large.floorsHigh);
+      }
+      for (const corner of order) {
+        if (!waits(floor, corner) || spanned.has(corner)) continue;
+        const group = leftOver(floor, corner, sizes === 'grand' ? 7 : 5);
+        if (building.keptBy(group)) add('chamber', floor, group);
+      }
+    }
     for (const corner of order) {
       if (!waits(floor, corner)) continue;
       const [deep, wide] = pick(CHAMBERS);
@@ -181,7 +279,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
   /** Gives each room of the castle's own on this floor one way in, working outwards from the rooms already reached. */
   function hangRooms(floor: number) {
     const here = building.rooms.flatMap((room, index) => (room.floor === floor ? [index] : []));
-    const waiting = new Set(here.filter((index) => index >= first && !arrivals.has(index) && building.rooms[index].kind !== 'stairTower'));
+    const waiting = new Set(here.filter((index) => (index >= first || building.unhung.has(index)) && !arrivals.has(index) && building.rooms[index].kind !== 'stairTower'));
     const ways: { score: number; from: number; to: number }[] = [];
     const lookFrom = (index: number) => {
       const rank = HANGS_FROM[building.rooms[index].kind];
@@ -202,12 +300,17 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within }: 
       building.openInside(building.rooms[index].cells, floor);
       for (const image of new Set(building.withImages([to]).map((cell) => building.owner[floor][cell]))) {
         waiting.delete(image);
+        building.unhung.delete(image);
         lookFrom(image);
       }
     }
     // A corner that touches only stairs or the top room stays masonry.
     for (const index of waiting) {
       const room = building.rooms[index];
+      if (building.unhung.has(index)) {
+        if (within) continue;
+        throw new DeadEnd('a great hall cannot be reached');
+      }
       if (room.kind === 'corridor' || (room.kind === 'courtyard' && !within)) throw new DeadEnd(`a ${room.kind} cannot be reached`);
       for (let f = floor; f < floor + room.floorsHigh; f++) for (const cell of room.cells) building.owner[f][cell] = within ? FREE : SOLID;
       room.cells = [];

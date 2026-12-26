@@ -2,6 +2,7 @@ import type { Symmetry } from '../recipe/recipe';
 import { isMirror, MOTIONS } from '../symmetry/symmetry';
 import type { Connection } from '../topology/topology';
 import { Building, type Side } from './building';
+import { storeysAbove } from './grand';
 import { OutOfEffort } from './corridors';
 import {
   CROWDED_PATHS, DeadEnd, LayoutMaker, MANY_PATHS, OCTAGON_HALL, range, rect, ROOM_SHAPES, SMALL_SHAPES,
@@ -47,7 +48,7 @@ class RoundLayoutMaker extends LayoutMaker {
   private readonly centre: number;
 
   constructor(request: LayoutRequest, private readonly symmetry: Symmetry) {
-    super(request, new Building(request.lattice, request.topology.floors, MOTIONS[symmetry]));
+    super(request, new Building(request.lattice, request.topology.floors + storeysAbove(request.grand), request.topology.floors, MOTIONS[symmetry]));
     const { images, sector } = request.topology.round!;
     this.building.namePlaces(images);
     this.centre = request.lattice.at(0, 0);
@@ -72,8 +73,13 @@ class RoundLayoutMaker extends LayoutMaker {
     if (this.ray !== null) this.layOutRay(this.ray);
     this.buildGateHall();
     this.buildUp();
+    this.placeGrandThings();
     this.layOutFrom(1);
-    return { building: this.building, gateHall: this.gateHall, topRoom: this.topRoom, crown: this.crown, core: this.core };
+    return { building: this.building, gateHall: this.gateHall, topRoom: this.topRoom, crown: this.crown, core: this.core, scaledKeep: this.scaledKeep };
+  }
+
+  protected override get copies(): number {
+    return this.building.motionCount;
   }
 
   // Which side things are on, and what they are images of.
@@ -185,7 +191,9 @@ class RoundLayoutMaker extends LayoutMaker {
     const { floors, walls: { deep, back, wide }, ringInset } = this;
     const roomsAtTop = this.topology.places.filter(({ kind, floor }) => kind === 'destinationRoom' && floor === floors).length;
     const paths = this.topology.paths.length;
-    const area = 26 + (paths >= CROWDED_PATHS ? 16 : 9) * paths + 9 * roomsAtTop;
+    // Arches need open ground to span.
+    const hasArches = this.request.grand.greatArches > 0;
+    const area = 26 + (paths >= CROWDED_PATHS && !hasArches ? 16 : 9) * paths + 9 * roomsAtTop;
     // The keep leaves at least two cells between itself and the wall.
     const [mostA, mostB] = [Math.min(deep, back), wide].map((reach) => reach - ringInset - 3);
     const swaps = MOTIONS[this.symmetry].some(({ aa }) => aa === 0);
@@ -196,6 +204,11 @@ class RoundLayoutMaker extends LayoutMaker {
       if (!growA || swaps) halfB = Math.min(halfB + 1, mostB);
     }
     const keep = { a0: -halfA, a1: halfA, b0: -halfB, b1: halfB };
+    if (this.request.grand.scales > 1) {
+      this.buildScaledKeep();
+      this.buildRanges([mostA - this.scaledKeep, mostB - this.scaledKeep]);
+      return;
+    }
     if (this.symmetry === 'eightfold') {
       // The keep has eight sides too, and so has the step round it.
       const half = Math.min(halfA + 1, mostA - 1);
@@ -234,7 +247,7 @@ class RoundLayoutMaker extends LayoutMaker {
     ranges.forEach((one, i) => {
       if (one.first !== i) return;
       const space = i < 2 ? spaceA : spaceB;
-      one.depth = space >= 2 ? this.between(1, Math.min(2, space - 1)) + 0 : this.request.rng() < 0.3 ? 1 : 0;
+      one.depth = this.request.grand.greatArches > 0 ? 0 : space >= 2 ? this.between(1, Math.min(2, space - 1)) + 0 : this.request.rng() < 0.3 ? 1 : 0;
       one.height = Math.min(floors, this.request.hasFreeWings ? walk : Math.max(walk, Math.round(floors * (0.35 + 0.3 * this.request.rng()))));
     });
     for (const cell of this.region) {
@@ -329,10 +342,13 @@ class RoundLayoutMaker extends LayoutMaker {
   protected override dealStairs(floor: number, sites: Map<number, StairSite>) {
     const { building } = this;
     const paths = [...sites.keys()].sort((x, y) => x - y);
+    if (paths.length === 0 && this.topology.stairwells) return;
     const stairs = paths.map((path) => sites.get(path)!);
     const turns = this.mirrors.length === 0 ? range(0, building.motionCount - 1) : [0];
-    const linked = this.linksOn(floor);
-    const linkedAbove = floor + 1 === this.floors ? this.linksOn(floor + 1) : [];
+    // A path that climbs by a stairwell has its place already.
+    const isDealt = ({ one, other }: { one: number; other: number }) => sites.has(one) && sites.has(other);
+    const linked = this.linksOn(floor).filter(isDealt);
+    const linkedAbove = floor + 1 === this.floors ? this.linksOn(floor + 1).filter(isDealt) : [];
     let best: { score: number; order: StairSite[] } | null = null;
     const all = orders(stairs);
     // This is work too, and counts as some of the searching a castle may have.
