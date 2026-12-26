@@ -48,6 +48,7 @@ it('fails all that waits for a thread that cannot start, and gives the next orde
   expect(Thread.all.map(({ isStopped }) => isStopped)).toEqual([true, false]);
   Thread.all[1].tell('message', { data: { id: Thread.all[1].orders[0].id, result: 'land' } });
   expect(await soFar(again)).toEqual({ result: 'land' });
+  expect(workshop.took.map(({ task }) => task)).toEqual(['land']);
 });
 
 it('leaves the other threads at work when one fails', async () => {

@@ -8,11 +8,14 @@ const THREAD: Record<TaskName, number> = { blueprint: 0, stone: 0, materials: 1,
 export interface Workshop {
   /** Does one of the tasks. It fails with the reason as the task gives it. */
   make<N extends TaskName>(task: N, order: OrderFor<N>): Promise<ResultOf<N>>;
+  /** The tasks done so far and the seconds each took on its thread, in the order they were finished. */
+  readonly took: readonly { task: TaskName; seconds: number }[];
 }
 
 export function createWorkshop(): Workshop {
   const threads: Worker[] = [];
-  const waiting = new Map<number, { which: number; resolve(result: never): void; reject(error: Error): void }>();
+  const took: { task: TaskName; seconds: number }[] = [];
+  const waiting = new Map<number, { task: TaskName; which: number; resolve(result: never): void; reject(error: Error): void }>();
   let last = 0;
 
   /** Tells everyone who waits for a thread that it has failed, and lets it go: the next order starts another. */
@@ -31,10 +34,13 @@ export function createWorkshop(): Workshop {
     if (!threads[which]) {
       const worker = threads[which] = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
-        const { resolve, reject } = waiting.get(data.id)!;
+        const { task, resolve, reject } = waiting.get(data.id)!;
         waiting.delete(data.id);
         if ('refusal' in data) reject(new Error(data.refusal));
-        else resolve(data.result as never);
+        else {
+          took.push({ task, seconds: data.seconds });
+          resolve(data.result as never);
+        }
       });
       // An error with no message is a script that could not be loaded or read.
       worker.addEventListener('error', ({ message }) => giveUp(which, worker, message || 'The browser stopped the work.'));
@@ -44,12 +50,13 @@ export function createWorkshop(): Workshop {
   }
 
   return {
+    took,
     make: (task, order) => new Promise((resolve, reject) => {
       // If the browser refuses the thread or the order, that is the reason this fails.
       const which = THREAD[task];
       const worker = thread(which);
       worker.postMessage({ id: ++last, task, order } satisfies Order);
-      waiting.set(last, { which, resolve, reject });
+      waiting.set(last, { task, which, resolve, reject });
     }),
   };
 }

@@ -45,7 +45,14 @@ const isDrawing = () => document.body.classList.contains('drawing');
 
 /** What the making has got to, since when. */
 let stage = { name: 'starting', since: performance.now() };
-const reach = (name: string) => { stage = { name, since: performance.now() }; };
+/** The stages of this castle so far, and how long each took. */
+let stages: { name: string; seconds: number }[] = [];
+/** Where in the list of all tasks this castle's begin. */
+let firstTask = 0;
+const reach = (name: string) => {
+  stages.push({ name: stage.name, seconds: (performance.now() - stage.since) / 1000 });
+  stage = { name, since: performance.now() };
+};
 /** A castle that takes longer than this, in milliseconds, is said to: it takes a phone some seconds. */
 const LONG = 30_000;
 
@@ -66,6 +73,7 @@ async function build(seed: number) {
   sheet.begin();
   lastFailure = '';
   reach('making the stone');
+  [stages, firstTask] = [[], latest === 1 ? 0 : workshop.took.length];
   setTimeout(() => {
     if (own === latest && isDrawing()) making.textContent = `This is taking longer than usual. Still ${stage.name}.`;
   }, LONG);
@@ -246,6 +254,7 @@ if (new URLSearchParams(location.search).has('debug')) {
   };
   showDiagnostic((errors) => ({
     stage: stage.name, seconds: (performance.now() - stage.since) / 1000, errors,
+    stages, tasks: workshop.took.slice(firstTask).map(({ task, seconds }) => ({ name: task, seconds })),
     hasWalk: walk !== undefined, isDrawing: isDrawing(), isMaking: document.body.classList.contains('making'), pictures,
     player: walk?.player, stick: controls.moveStick, wish: controls.wish(),
     graphics: graphics(), code: new URL(import.meta.url).pathname.split('/').at(-1)!, userAgent: navigator.userAgent,
