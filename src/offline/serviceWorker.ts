@@ -1,0 +1,106 @@
+// Keeps the whole site on the device, so that it opens with no connection. `offlineSite.ts` puts SITE in
+// front of this when the site is built, and compiles it alone, so it can import nothing. It has a
+// tsconfig of its own, because a worker's globals are not a page's.
+// What it does and why: docs/OFFLINE.md.
+
+/** The build this worker belongs to: its version, and each file of the site with its SHA-256. */
+declare const SITE: { version: string; files: Record<string, string> };
+
+const worker = self as unknown as ServiceWorkerGlobalScope;
+/** The origin is shared with Ed's other sites, so only caches with this name are the castle's. */
+const cachePrefix = 'castle ';
+const cacheName = cachePrefix + SITE.version;
+const seenNewer = 'newer-version-seen';
+const daysBehind = 3;
+
+const addressOf = (file: string) => new URL(file, worker.registration.scope).href;
+
+async function hashOf(bytes: ArrayBuffer) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** One file of this version: from the version before if it has not changed, or else from the site. */
+async function getFile(file: string, hash: string) {
+  const address = addressOf(file);
+  const remade = (bytes: ArrayBuffer, from: Response) =>
+    new Response(bytes, { headers: { 'content-type': from.headers.get('content-type') ?? '' } });
+
+  const kept = await caches.match(address);
+  if (kept) {
+    const bytes = await kept.arrayBuffer();
+    if (await hashOf(bytes) === hash) return remade(bytes, kept);
+  }
+  const fetched = await fetch(address, { cache: 'no-cache' });
+  if (!fetched.ok) throw new Error(`${file} could not be fetched: ${fetched.status}`);
+  const bytes = await fetched.arrayBuffer();
+  // Just after a deploy the site can still serve an old file. A mixture must never be kept.
+  if (await hashOf(bytes) !== hash) throw new Error(`${file} is not the one of version ${SITE.version}`);
+  return remade(bytes, fetched);
+}
+
+/** All of this version or none of it. The browser tries again at the next visit. */
+async function keepSite() {
+  const files = await Promise.all(Object.entries(SITE.files).map(
+    async ([file, hash]) => [addressOf(file), await getFile(file, hash)] as const));
+  await caches.delete(cacheName);
+  try {
+    const cache = await caches.open(cacheName);
+    await Promise.all(files.map(([address, response]) => cache.put(address, response)));
+  } catch (error) {
+    await caches.delete(cacheName);
+    throw error;
+  }
+}
+
+/** Keeps the version before this one too, for a page that was opened with it and still asks for its files. */
+async function dropOldVersions() {
+  const others = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && name !== cacheName);
+  await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
+}
+
+async function answer(request: Request) {
+  try {
+    const path = new URL(request.url).pathname.slice(new URL(worker.registration.scope).pathname.length);
+    const file = [path || 'index.html', `${path}.html`].find((name) => name in SITE.files) ?? path;
+    const kept = await caches.match(addressOf(file), { cacheName }) ?? await caches.match(addressOf(file));
+    if (kept) return kept;
+  } catch {
+    // Whatever is wrong with what was kept, the site itself may still answer.
+  }
+  return fetch(request);
+}
+
+/**
+ * The way out, so that nobody is left on an old version for good. If the site no longer has a service
+ * worker, or this one has known of a newer version for days without the browser managing to keep it, it
+ * removes itself, and the next visit comes from the site. The open page keeps its files until it closes.
+ */
+async function leaveIfStuck() {
+  const served = await fetch(addressOf('service-worker.js'), { cache: 'no-store' }).catch(() => undefined);
+  if (served?.status === 404) {
+    await worker.registration.unregister();
+    return;
+  }
+  // Anything else that is not a service worker, such as a hotel's sign-in page, says nothing.
+  const version = served?.ok && /^const SITE = {"version":"(\w+)"/m.exec(await served.text())?.[1];
+  if (!version || version === SITE.version) return;
+  const cache = await caches.open(cacheName);
+  const seen = await cache.match(addressOf(seenNewer));
+  if (!seen) await cache.put(addressOf(seenNewer), new Response(String(Date.now())));
+  else if (Date.now() - Number(await seen.text()) > daysBehind * 24 * 60 * 60 * 1000) await worker.registration.unregister();
+}
+
+worker.addEventListener('install', (event) => {
+  // Without skipWaiting, a refresh would never bring the new version while a page is open.
+  event.waitUntil(keepSite().then(() => worker.skipWaiting()));
+});
+
+worker.addEventListener('activate', (event) => event.waitUntil(dropOldVersions()));
+
+worker.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET' || !request.url.startsWith(worker.registration.scope)) return;
+  if (request.mode === 'navigate') event.waitUntil(leaveIfStuck());
+  event.respondWith(answer(request));
+});
