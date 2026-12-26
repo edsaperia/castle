@@ -1,5 +1,6 @@
 import type { SiteKind } from '../recipe/recipe';
 import { createRng } from '../rng';
+import { makeChannelSite } from './channel';
 import { basinRoom, edgeRise, layBeaches, layOutCoast, SEA_LEVEL, type Coast } from './coast';
 import { findMoisture, layOutSnow } from './cover';
 import { layOutDistantHills, type DistantHills } from './distantHills';
@@ -77,8 +78,11 @@ function shapeLand(field: Heightfield, seed: number, mountainHeight: number, coa
   }
 }
 
-/** Digs smooth basins into the low land, for lakes to lie in, and gives the flat valley floors a gentle roll. */
-function digBasins(field: Heightfield, seed: number, lakeDepth: number, coast?: Coast): void {
+/**
+ * Digs smooth basins into the low land, for lakes to lie in, and gives the flat valley floors a gentle roll. A site by
+ * a river has none near the middle, where the river would be lost in a lake.
+ */
+function digBasins(field: Heightfield, seed: number, lakeDepth: number, coast?: Coast, isByRiver = false): void {
   const rng = createRng(seed);
   const [noise, ripples] = [createNoise(rng), createNoise(rng)];
   const { size, heights } = field;
@@ -87,7 +91,7 @@ function digBasins(field: Heightfield, seed: number, lakeDepth: number, coast?: 
     for (let column = 0; column < size; column++) {
       const x = positionOf(field, column);
       const i = row * size + column;
-      const room = coast ? basinRoom(field, coast, x, y) : 1;
+      const room = coast ? basinRoom(field, coast, x, y) : isByRiver ? smoothstep(80, 130, Math.hypot(x, y)) : 1;
       const basin = Math.max(0, layered(noise, x / 58, y / 58, 3) - 0.08) * room;
       const low = 1 - smoothstep(18, 50, heights[i]);
       heights[i] += layered(ripples, x / 24, y / 24, 3) * 2.2 - basin * 34 * low * lakeDepth;
@@ -111,14 +115,23 @@ export function generateTerrain({ seed, siteKind = 'valley', mountainHeight = 1,
   erodeByWater(field, 8, 0.075, createRng(waterSeed));
   crumble(field, 5, 1.1);
   trimEdges(field);
-  digBasins(field, basinSeed, lakeDepth, coast);
+  const channelKind = siteKind === 'river' || siteKind === 'gorge' ? siteKind : undefined;
+  digBasins(field, basinSeed, lakeDepth, coast, channelKind !== undefined);
   if (coast) layBeaches(field);
-  const site = coast ? makeCoastSite(field, coast, createNoise(createRng(rockSeed)))
+  const channelled = channelKind && makeChannelSite(field, channelKind);
+  const site = channelled ? channelled.site : coast ? makeCoastSite(field, coast, createNoise(createRng(rockSeed)))
     : siteKind === 'crag' ? makeCragSite(field, createNoise(createRng(rockSeed)))
     : makeValleySite(field);
-  const rivers = cutRivers(field, site, siteKind === 'valley' ? 0 : ROCK_REACH);
+  const rivers = cutRivers(field, site, siteKind === 'crag' || siteKind === 'coast' ? ROCK_REACH : 0, channelled?.cut);
   const { lakes, lakeOf } = findLakes(field, { smallest: SMALLEST_LAKE });
-  Object.assign(site, measureSite(field, site.x, site.y));
+  Object.assign(site, measureSite(field, site.x, site.y, site.channel));
+
+  if (site.channel) {
+    // Where the river has no fall it stands as a long lake, a little higher or lower than it would run.
+    const row = Math.round(site.y / field.spacing + (field.size - 1) / 2);
+    const lake = lakeOf[row * field.size + Math.round(site.x / field.spacing + (field.size - 1) / 2)];
+    if (lake >= 0) site.channel.water = lakes[lake].level;
+  }
 
   const riverDepth = rivers.depth.map((depth, i) => (lakeOf[i] >= 0 ? 0 : depth));
   const isWater = (i: number) => lakeOf[i] >= 0 || riverDepth[i] > 0;

@@ -113,6 +113,10 @@ export class Building {
   readonly curtain: Uint8Array;
   /** Cells to keep off: those that are not there, or not the same, on every side of a castle with free wings. */
   readonly blocked: Uint8Array;
+  /** The cells over a river or a gorge, where there is no ground: what is built there stands on piers. */
+  readonly channel: Uint8Array;
+  /** The lowest floor that may be built over the channel. */
+  lowest: 1 | 2 = 1;
   /** The cells that are octagons on every floor, and those that must stay whole tilted squares. */
   octagons = new Set<number>();
   squares = new Set<number>();
@@ -132,6 +136,7 @@ export class Building {
     this.inside = new Uint8Array(lattice.count);
     this.curtain = new Uint8Array(lattice.count);
     this.blocked = new Uint8Array(lattice.count);
+    this.channel = new Uint8Array(lattice.count);
   }
 
   /** Says what each motion calls the topology's places. */
@@ -318,8 +323,13 @@ export class Building {
   buildUnder(cells: readonly number[], floor: number): void {
     for (const cell of this.withImages(cells)) {
       // What stands on a span stands on its arch, and the air under it stays.
-      if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
-      else this.height[cell] = Math.max(this.height[cell], floor);
+      if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) {
+        this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
+        continue;
+      }
+      this.height[cell] = Math.max(this.height[cell], floor);
+      // Over a gorge it stands on its piers from the ground floor up.
+      if (this.channel[cell] && this.lowest === 1 && this.owner[1][cell] === AIR) this.owner[1][cell] = FREE;
     }
   }
 
@@ -414,6 +424,8 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
   whole.namePlaces([Object.fromEntries(Object.keys(mirror).map((id) => [id, id])), mirror]);
   whole.inside.set(walls.inside);
   whole.curtain.set(walls.curtain);
+  whole.channel.set(half.channel);
+  whole.lowest = half.lowest;
   /** A cell of the half that was laid out: itself, or its image. */
   const inHalf = (cell: number) => (lattice.b(cell) > 0 ? lattice.mirror(cell) : cell);
   const rooms = half.rooms.map(({ cells, place, connection, ...rest }): [number, number] => {
@@ -473,7 +485,7 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
     }
     for (let floor = 1; floor <= floors; floor++) {
       const owner = half.owner[floor][from];
-      whole.owner[floor][cell] = !isShared ? (floor <= walls.curtain[cell] ? SOLID : FREE)
+      whole.owner[floor][cell] = !isShared ? (floor === 1 && half.owner[1][from] === AIR && half.channel[from] ? AIR : floor <= walls.curtain[cell] ? SOLID : FREE)
         : owner < 0 ? owner : rooms[owner][cell === from ? 0 : 1];
     }
   }

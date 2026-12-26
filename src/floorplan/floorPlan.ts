@@ -74,10 +74,10 @@ export interface Stair {
  *
  * - `overRoom`: the upper storeys of a room several floors high. `stairwell`: those of an open stairwell.
  * - `underArch`: under a block of rooms that is carried on arches, over whatever is below. `underTower`: beside the stem
- *   of a tower that stands on another by magic.
+ *   of a tower that stands on another by magic. `overChannel`: the ground floor over a river or a gorge.
  */
 export interface Air extends Spot {
-  kind: 'overRoom' | 'stairwell' | 'underArch' | 'underTower';
+  kind: 'overRoom' | 'stairwell' | 'underArch' | 'underTower' | 'overChannel';
 }
 
 /** A pier that carries an arch: where it is in plan, the floor it stands on, and the floor it carries. */
@@ -142,6 +142,39 @@ export interface ScaledShape {
   corners: string[];
 }
 
+/** A part of the castle that stands over its channel, on arches: rooms, the curtain wall, or both. */
+export interface Bridge {
+  id: string;
+  /** The lowest floor it carries, and the cells of it. */
+  floor: number;
+  cells: string[];
+  /** The rooms and corridors on it, on that floor and all those above. */
+  rooms: string[];
+  /** Whether it goes all the way across. Otherwise it stands out from one bank. */
+  isAcross: boolean;
+  /** Where its piers stand, on the channel's bed. Its ends stand on the banks. No arch between is over 3 cells (10 m) long. */
+  piers: Point[];
+}
+
+/**
+ * The river or the gorge that runs through the castle, only on a site with one. It is a straight band of cells through
+ * the castle's middle, level with the front gate's wall. Nobody can walk there on the ground.
+ */
+export interface Channel {
+  kind: 'river' | 'gorge';
+  /** The lowest floor with anything over the channel: 2 over a river, whose water has the ground floor, and 1 over a gorge. */
+  lowest: 1 | 2;
+  /** Whether the keep stands over the channel on a great bridge. Otherwise it is on the far bank, and the gate on the near one. */
+  keepOnBridge: boolean;
+  /** The way it runs in plan, in radians: a line through (0, 0). It is the same the other way. */
+  angle: number;
+  /** Half its width. The land's own channel is no wider. */
+  halfWidth: number;
+  /** Its cells inside the curtain wall. */
+  cells: string[];
+  bridges: Bridge[];
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -183,6 +216,8 @@ export interface FloorPlan {
   stairwells: Stairwell[];
   /** With more than one of the recipe's `scales`, each size of the shape that repeats. Otherwise empty. */
   scales: ScaledShape[];
+  /** On a site with a river or a gorge, what runs through the castle. */
+  channel?: Channel;
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */

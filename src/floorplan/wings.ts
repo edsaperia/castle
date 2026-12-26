@@ -1,5 +1,5 @@
 import type { Rng } from '../rng';
-import type { Building } from './building';
+import { AIR, FREE, type Building } from './building';
 import { wallSide } from './layOutRound';
 import type { Walls } from './walls';
 
@@ -23,6 +23,9 @@ export function raiseWings(building: Building, walls: Walls, core: ReadonlySet<n
       const owner = building.owner[floor][cell];
       if (owner >= 0 && building.rooms[owner].kind === 'bridge') top = Math.min(top, floor - 2);
     }
-    if (top > building.height[cell]) building.height[cell] = top;
+    if (top <= building.height[cell]) continue;
+    building.height[cell] = top;
+    // A wing over a gorge stands on piers from the ground floor up.
+    if (building.channel[cell] && building.lowest === 1 && building.owner[1][cell] === AIR) building.owner[1][cell] = FREE;
   }
 }

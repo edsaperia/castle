@@ -73,6 +73,7 @@ class RoundLayoutMaker extends LayoutMaker {
     if (this.ray !== null) this.layOutRay(this.ray);
     this.buildGateHall();
     this.buildUp();
+    this.openGorge();
     this.placeGrandThings();
     this.layOutFrom(1);
     return { building: this.building, gateHall: this.gateHall, topRoom: this.topRoom, crown: this.crown, core: this.core, scaledKeep: this.scaledKeep };

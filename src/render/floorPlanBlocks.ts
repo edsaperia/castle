@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FLOOR_HEIGHT } from '../architecture/measures';
 import { along, direction, distance, leftOf, sidesOf, type CellSides } from '../architecture/plan';
 import { spiralSteps } from '../architecture/stairs';
-import type { FloorPlan, Opening, Room, RoomKind } from '../floorplan/floorPlan';
+import type { Bridge, Channel, FloorPlan, Opening, Room, RoomKind } from '../floorplan/floorPlan';
 import type { Focus } from './floorPlanFocus';
 import { completeCells, H, type Cell, type Point } from '../grid/grid';
 
@@ -40,6 +40,8 @@ const ARCH_COLOUR = 0xd9d2c0;
 /** Held by magic. */
 const MAGIC_COLOUR = 0x9fd8d2;
 const FLIGHT_STEPS = 15;
+/** How far the bed of a river or a gorge lies under the ground here, as on the land's own sites. */
+export const CHANNEL_DEPTH = { river: 2, gorge: 9 } as const;
 
 /** Collects flat-shaded faces with a colour each, as one geometry. */
 class Faces {
@@ -167,6 +169,9 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
         if (floor < pier.from || floor >= pier.to || (focus && distance(pier.at, focus.middle) > focus.radius)) continue;
         faces.prism(octagonRound(pier.at, PIER_RADIUS), base, base + (isHighest ? CUT_HEIGHT : FLOOR_HEIGHT), colours.arch);
       }
+      for (const bridge of floor === 1 && plan.channel ? plan.channel.bridges : []) {
+        if (!focus || bridge.cells.some((id) => focus.cells.has(id))) drawBridge(faces, plan.channel!, bridge, isHighest, colours.arch);
+      }
       return faces.geometry();
     };
     return { under: build(false), highest: build(true) };
@@ -275,6 +280,39 @@ function drawArch(faces: Faces, plan: FloorPlan, cells: Map<string, Cell>, arch:
         const outline = isAlongA ? [point(p, side), point(q, side), point(q, side + inward), point(p, side + inward)]
           : [point(side, p), point(side, q), point(side + inward, q), point(side + inward, p)];
         faces.prism(outline, Math.min(height((s + t) / 2), top - 0.05), top, colour);
+      }
+    }
+  }
+}
+
+/** What a part of the castle over a river or a gorge stands on: its piers, and arches between them and to the banks. */
+function drawBridge(faces: Faces, { kind, lowest }: Channel, { cells, piers }: Bridge, isHighest: boolean, colour: THREE.Color) {
+  const top = (lowest - 1) * FLOOR_HEIGHT - SLAB;
+  const limit = lowest > 1 && isHighest ? CUT_HEIGHT : top;
+  for (const pier of piers) faces.prism(octagonRound(pier, PIER_RADIUS * 1.4), -CHANNEL_DEPTH[kind], limit, colour);
+  if (limit < top) return;
+  const carried = new Set(cells);
+  const at = (a: number, b: number): Point => [(a - b) * H, (a + b) * H];
+  /** Whether a row of cells is carried on either side of a line across the channel. */
+  const isCarried = (a: number, line: number) => [Math.floor(line), Math.ceil(line)].some((b) => carried.has(`${(a - b) % 2 === 0 ? 'main' : 'gap'}:${a - b},${a + b}`));
+  const lines = new Map<string, number[]>();
+  for (const [x, y] of piers) {
+    const [a, b] = [(x + y) / 2 / H, (y - x) / 2 / H];
+    lines.set(b.toFixed(3), [...(lines.get(b.toFixed(3)) ?? []), a]);
+  }
+  for (const [text, along] of lines) {
+    const b = Number(text);
+    const stops = [...along, ...[-2, 2].flatMap((a) => (isCarried(a, b) ? [a * 1.25] : []))].sort((one, other) => one - other);
+    for (const [i, to] of stops.slice(1).entries()) {
+      const from = stops[i];
+      if (!isCarried(Math.round((from + to) / 2), b)) continue;
+      const rise = Math.min(1.7, ((to - from) * 1.707) / 2);
+      const pieces = 16;
+      for (let k = 0; k < pieces; k++) {
+        const [s, t] = [k / pieces, (k + 1) / pieces];
+        const low = top - ARCH_STONE - rise * (1 - Math.sqrt(1 - (s + t - 1) ** 2));
+        const [p, q] = [from + s * (to - from), from + t * (to - from)];
+        faces.prism([at(p, b - 0.07), at(q, b - 0.07), at(q, b + 0.07), at(p, b + 0.07)], low, top, colour);
       }
     }
   }

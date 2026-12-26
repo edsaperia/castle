@@ -21,7 +21,7 @@ const placeOf = (cell: string): [number, number] => {
 };
 const planOf = ([a, b]: readonly [number, number]): Point => [(a - b) * H, (a + b) * H];
 
-/** Every great arch, tower and stairwell of a castle, each with a name and what to show of it. */
+/** Every bridge, great arch, tower and stairwell of a castle, each with a name and what to show of it. */
 export function focusesOf(plan: FloorPlan): Focus[] {
   const places = new Map([...new Set([...plan.rooms.flatMap(({ cells }) => cells), ...plan.floors.flatMap(({ solid }) => solid)])].map((cell) => [cell, placeOf(cell)] as const));
   const make = (name: string, own: readonly string[], height: number, reach: readonly [number, number], alongA: boolean, extra = 0): Focus => {
@@ -39,6 +39,7 @@ export function focusesOf(plan: FloorPlan): Focus[] {
     };
   };
   return [
+    ...(plan.channel?.bridges ?? []).filter(({ isAcross }) => isAcross).map(({ cells }, i) => make(`Bridge ${i + 1}`, cells, 2, [2, 0], true, 3)),
     ...plan.arches.map(({ cells, floor, over, length }, i) => {
       const bs = cells.map((cell) => placeOf(cell)[1]);
       const alongA = Math.max(...bs) - Math.min(...bs) + 1 !== length;

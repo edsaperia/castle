@@ -122,7 +122,7 @@ function placeTower(site: GrandSite) {
     const shape = shapes[(first + i) % shapes.length];
     for (const anchor of region) {
       const cells = at(site, anchor, shape.cells);
-      if (!cells.every((cell) => inside.has(cell)) || !areClear(site, cells, range(1, building.mainFloors))) continue;
+      if (!cells.every((cell) => inside.has(cell) && !building.channel[cell]) || !areClear(site, cells, range(1, building.mainFloors))) continue;
       if (cells.some((cell) => range(1, building.mainFloors).some((floor) => site.isKeptClear(floor, cell)))) continue;
       if (cells.some((cell) => lattice.neighbours[cell].some((n) => hall.has(n))) || !site.mayHold(cells)) continue;
       if (!at(site, anchor, shape.octagons).every((cell) => building.canBeOctagon(cell))) continue;

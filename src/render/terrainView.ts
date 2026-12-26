@@ -18,6 +18,8 @@ const FIRST_VIEW: Record<SiteKind, { distance: number; above: number }> = {
   valley: { distance: 135, above: 44 },
   crag: { distance: 150, above: 16 },
   coast: { distance: 145, above: 36 },
+  river: { distance: 120, above: 44 },
+  gorge: { distance: 115, above: 48 },
 };
 /** The camera never comes closer than this to the ground under it. */
 const CLEARANCE = 4;
@@ -203,19 +205,26 @@ export function treeGeometry(): THREE.BufferGeometry {
 function siteMarker({ field, site }: Terrain): THREE.Group {
   const group = new THREE.Group();
   const stone = new THREE.MeshLambertMaterial({ color: STONE });
-  const block = (dx: number, dy: number, width: number, depth: number, height: number) => {
+  // Beside a channel they stand square to it.
+  const turn = site.channel?.angle ?? 0;
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const block = (across: number, along: number, width: number, depth: number, height: number) => {
+    const [dx, dy] = [across * cos - along * sin, across * sin + along * cos];
     const ground = heightAt(field, site.x + dx, site.y + dy) - 1;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height + 1, depth), stone);
     mesh.position.copy(place(site.x + dx, site.y + dy, ground + (height + 1) / 2));
+    mesh.rotation.y = turn;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   };
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) block(side * 13, end * 13, 5, 5, 10);
-    block(side * 13, 0, 2, 22, 5);
+    // No wall stands in the water.
+    if (!site.channel) block(side * 13, 0, 2, 22, 5);
     block(0, side * 13, 22, 2, 5);
   }
-  block(0, 1, 9, 9, 17);
+  if (site.channel) block(0, 13, 9, 9, 17);
+  else block(0, 1, 9, 9, 17);
 
   const ring = new THREE.RingGeometry(site.radius - 0.5, site.radius, 96, 1);
   const points = ring.attributes.position;

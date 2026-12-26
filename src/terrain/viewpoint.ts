@@ -12,7 +12,7 @@ const DIRECTIONS = 24;
 
 /**
  * Finds a place to look at the castle site from: `distance` away, `above` over the site, with nothing in the way,
- * and preferring high land behind the site, water in front of it, and the sun (which lies towards `sun`) at the
+ * along the channel if the site has one, and preferring high land behind the site, water in front of it, and the sun (which lies towards `sun`) at the
  * viewer's back or side.
  */
 export function chooseViewpoint({ field, site, lakeOf }: Terrain, distance: number, above: number, sun: { x: number; y: number }): Viewpoint {
@@ -36,7 +36,9 @@ export function chooseViewpoint({ field, site, lakeOf }: Terrain, distance: numb
       if (Math.abs(x) > edge || Math.abs(y) > edge) break;
       behind = Math.max(behind, heightAt(field, x, y) - site.height);
     }
-    const score = Math.min(0, clearance - 3) * 10 + behind + water * 1.2 + 35 * (ax * sun.x + ay * sun.y);
+    let score = Math.min(0, clearance - 3) * 10 + behind + water * 1.2 + 35 * (ax * sun.x + ay * sun.y);
+    // A river or a gorge is best seen along its length.
+    if (site.channel) score += 120 * Math.abs(Math.cos(angle - site.channel.angle));
     if (score > best.score) best = { x: site.x + ax * distance, y: site.y + ay * distance, height, score };
   }
   return { x: best.x, y: best.y, height: best.height };

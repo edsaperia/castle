@@ -52,7 +52,7 @@ describe('the castle recipe', () => {
     [{ symmetry: 'threefold' }, 'The symmetry must be "none", "mirror", "axisMirror", "halfTurn", "quarterTurn", "twoMirrors", "fourMirrors" or "eightfold". This recipe asks for "threefold".'],
     [{ symmetryDegree: 'half' }, 'The degree of symmetry must be "outline", "routes", "core", "nearly" or "full". This recipe asks for "half".'],
     [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
-    [{ siteKind: 'island' }, 'The site kind must be "valley", "crag" or "coast". This recipe asks for "island".'],
+    [{ siteKind: 'island' }, 'The site kind must be "valley", "crag", "coast", "river" or "gorge". This recipe asks for "island".'],
     [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
   ])('refuses %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);
@@ -123,6 +123,10 @@ describe('the castle recipe', () => {
     [{ descents: 1, pathsToTopRoom: 1, symmetry: 'mirror' }, 'A path along a mirror line cannot turn aside to go down, and this recipe has no other.'],
     [{ descents: 1, stairwells: 2, pathsToTopRoom: 2 }, 'A path that climbs by an open stairwell does not go down again, so at least one path must be left without. This recipe gives a stairwell to all of them.'],
     [{ magic: 1 }, 'Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.'],
+    [{ siteKind: 'river', floors: 2 }, 'A castle crosses a river on its second floor or higher, and has its top room above that, so it needs at least 3 floors. This recipe has 2.'],
+    [{ siteKind: 'gorge', curtainWall: 'concentric' }, 'A gorge would cut the bailey between two rings in half, with no way across, so the curtain wall must be a single one. This recipe asks for "concentric".'],
+    [{ siteKind: 'river', symmetry: 'halfTurn', pathsToTopRoom: 2 }, 'A castle with this symmetry has a hall at ground level from gate to gate, right where the river runs. It can stand over a gorge, or have a symmetric outline only.'],
+    [{ siteKind: 'gorge', symmetry: 'quarterTurn', pathsToTopRoom: 4 }, 'A gorge runs straight through the castle, which no quarter turn or slanting mirror leaves where it is. With this symmetry, only the outline can be symmetric there.'],
   ])('refuses the grand thing in %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);
   });

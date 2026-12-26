@@ -26,8 +26,8 @@ export type CurtainWall = 'square' | 'octagonal' | 'irregular' | 'concentric';
 /** How large the castle's own rooms are: `large` and `grand` castles have fewer, larger and odder ones, and halls several floors high. */
 export type RoomSizes = 'usual' | 'large' | 'grand';
 
-/** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, or on a headland over the sea. */
-export type SiteKind = 'valley' | 'crag' | 'coast';
+/** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, on a headland over the sea, across a river or across a gorge. */
+export type SiteKind = 'valley' | 'crag' | 'coast' | 'river' | 'gorge';
 
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
@@ -134,7 +134,7 @@ const CHOICES = {
   symmetryDegree: { name: 'degree of symmetry', values: ['outline', 'routes', 'core', 'nearly', 'full'] },
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
-  siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast'] },
+  siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {
@@ -224,6 +224,22 @@ function grandRefusals(recipe: CastleRecipe): string[] {
   return refusals;
 }
 
+/** Why a castle like this can't stand across a river or a gorge. */
+function channelRefusals(recipe: CastleRecipe): string[] {
+  const { siteKind, floors, curtainWall } = recipe;
+  if (siteKind !== 'river' && siteKind !== 'gorge') return [];
+  const refusals: string[] = [];
+  const symmetry = routeSymmetry(recipe);
+  if (symmetry === 'halfTurn' || symmetry === 'twoMirrors') {
+    if (siteKind === 'river') refusals.push('A castle with this symmetry has a hall at ground level from gate to gate, right where the river runs. It can stand over a gorge, or have a symmetric outline only.');
+  } else if (symmetry !== 'none' && symmetry !== 'mirror') {
+    refusals.push(`A ${siteKind} runs straight through the castle, which no quarter turn or slanting mirror leaves where it is. With this symmetry, only the outline can be symmetric there.`);
+  }
+  if (curtainWall === 'concentric') refusals.push(`A ${siteKind} would cut the bailey between two rings in half, with no way across, so the curtain wall must be a single one. This recipe asks for "concentric".`);
+  if (siteKind === 'river' && floors < 3) refusals.push(`A castle crosses a river on its second floor or higher, and has its top room above that, so it needs at least 3 floors. This recipe has ${floors}.`);
+  return refusals;
+}
+
 /** Fills in a recipe's defaults, or refuses it with every reason it cannot be made. */
 export function readRecipe(request: RecipeRequest): RecipeReading {
   const recipe: CastleRecipe = { ...DEFAULT_RECIPE, ...request };
@@ -237,7 +253,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
     if (refusal) refusals.push(refusal);
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
-  if (refusals.length === 0) refusals.push(...grandRefusals(recipe));
+  if (refusals.length === 0) refusals.push(...grandRefusals(recipe), ...channelRefusals(recipe));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {
     if (!(property in DEFAULT_RECIPE)) refusals.push(`A castle recipe has no property called "${property}".`);

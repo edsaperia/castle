@@ -1,6 +1,7 @@
+import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
 import type { Topology } from '../topology/topology';
 import type { Rng } from '../rng';
-import { Building, FREE, SOLID, TAKEN, type Side } from './building';
+import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
 import { findCorridors, type Effort, type Net } from './corridors';
 import { DIRECTIONS, type Lattice } from './lattice';
 import { eightCorners, FREE_STAIRWELLS, isInEightSided, nextScale, placeGrandThings, storeysAbove, type GrandRecipe } from './grand';
@@ -44,6 +45,8 @@ const SMALL_LINE_SHAPES = [rect(1, 2, -1), rect(1, 1)];
 const STAIRWELL_RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const;
 
 /** How often a floor is tried with other stairs, its corridors with the same stairs, and what hangs on the same corridors. */
+/** How much dearer than a corridor indoors a cell of a narrow bridge over a river or a gorge is: the great bridge is there to be used. */
+const NARROW_CROSSING = 6;
 const STEP_ATTEMPTS = 4;
 const FLOOR_ATTEMPTS = 3;
 const HANGING_ATTEMPTS = 8;
@@ -97,6 +100,8 @@ export interface LayoutRequest {
   lattice: Lattice;
   walls: Walls;
   grand: GrandRecipe;
+  /** What the castle has to cross, if anything. */
+  channel: ChannelPlan | null;
   /** Whether what stands along the walls is left low, to be built up afterwards. */
   hasFreeWings: boolean;
   /** Keeps the rooms small. */
@@ -168,6 +173,7 @@ export class LayoutMaker {
     if (line === null) this.placeTopRoom();
     else this.layOutLinePath(line);
     this.buildUp();
+    this.openGorge();
     this.placeGrandThings();
     this.layOutFrom(1);
     return { building: this.building, gateHall: this.gateHall, topRoom: this.topRoom, crown: this.crown, core: this.core, scaledKeep: this.scaledKeep };
@@ -261,8 +267,36 @@ export class LayoutMaker {
       for (let floor = 1; floor <= walls.curtain[cell]; floor++) building.owner[floor][cell] = SOLID;
       if (!walls.curtain[cell] && !walls.bailey[cell] && !building.blocked[cell]) this.region.push(cell);
     }
+    this.openRiver();
     for (const cell of walls.towers) if (!this.mirrored || lattice.b(cell) <= 0) building.octagons.add(cell);
     for (const pair of walls.leanTos) if (!this.mirrored || pair.every((cell) => lattice.b(cell) <= 0)) building.buildUnder(pair, walls.curtain[lattice.at(-walls.deep, this.hallHalfWidth + 1)] + 1);
+  }
+
+  /** Notes where the channel is. Over a river the whole ground floor is open, under the walls too. */
+  private openRiver() {
+    const { building, lattice, request: { channel } } = this;
+    if (!channel) return;
+    building.lowest = channel.lowest;
+    for (let cell = 0; cell < lattice.count; cell++) {
+      if (!isInChannel(lattice, cell)) continue;
+      building.channel[cell] = 1;
+      if (channel.lowest > 1 && building.inside[cell]) building.owner[1][cell] = AIR;
+    }
+  }
+
+  /** Over a gorge the ground floor is open wherever nothing is built across it. */
+  protected openGorge() {
+    const { building, lattice, request: { channel } } = this;
+    if (channel?.lowest !== 1) return;
+    for (let cell = 0; cell < lattice.count; cell++) {
+      if (building.channel[cell] && building.isFree(1, cell) && !building.isRoomy(1, cell)) building.owner[1][cell] = AIR;
+    }
+  }
+
+  /** The rows, along a, where the middle of a top room that reaches so far can be: on the far bank, or over the channel. */
+  protected mayBeCrown(a: number): boolean {
+    const { channel } = this.request;
+    return !channel || (channel.keepOnBridge ? Math.abs(a) <= 1 : a >= CHANNEL_REACH + 2);
   }
 
   /** How high the inner side of the walls stands: up to its wall-walk. */
@@ -273,7 +307,9 @@ export class LayoutMaker {
   protected buildGateHall() {
     const { building, lattice, walls: { deep, hall } } = this;
     const cells = hall.filter((cell) => !this.mirrored || lattice.b(cell) <= 0);
-    const floorsHigh = this.floors >= 3 ? 2 : 1;
+    // The middle path can't go forward over a river at ground level, and needs the space over the hall to climb in.
+    const isLow = this.floors < 3 || (this.request.channel?.lowest === 2 && this.linePath() !== null);
+    const floorsHigh = isLow ? 1 : 2;
     this.gateHall = building.addRoom('gateHall', 1, cells, { floorsHigh, place: 'entrance' });
     building.openInside(cells, 1);
     this.placeRooms.set('entrance', this.gateHall);
@@ -328,7 +364,10 @@ export class LayoutMaker {
       return;
     }
     const across = this.mirrored ? 0 : this.between(-Math.floor(wide / 3), Math.floor(wide / 3));
-    this.setTopRoom(this.lattice.at(this.between(this.topReach - 1, back - 3 - this.topReach - this.ringInset), across));
+    const [first, last] = [this.topReach - 1, back - 3 - this.topReach - this.ringInset];
+    const rows = range(this.request.channel ? -1 : first, last).filter((a) => this.mayBeCrown(a));
+    if (rows.length === 0) throw new DeadEnd('no space for the keep across the channel');
+    this.setTopRoom(this.lattice.at(this.request.channel ? this.pick(rows) : this.between(first, last), across));
   }
 
   /** Where the middle of an eight-sided keep can be: all of it inside the walls, and clear of the hall and the ground before it. */
@@ -340,7 +379,7 @@ export class LayoutMaker {
       .filter(([a, b]) => isInEightSided(reach, a, b) && (!this.mirrored || b <= 0));
     const places = region.filter((cell) => {
       const [a, b] = [lattice.a(cell), lattice.b(cell)];
-      return (!this.mirrored || b === 0) && a - reach > -deep + this.hallDeep && cells.every(([da, db]) => inside.has(lattice.at(a + da, b + db)));
+      return (!this.mirrored || b === 0) && a - reach > -deep + this.hallDeep && (!this.request.channel || a <= reach - CHANNEL_REACH) && cells.every(([da, db]) => inside.has(lattice.at(a + da, b + db)));
     });
     if (places.length === 0) throw new DeadEnd('no space for the keep');
     return places;
@@ -383,8 +422,12 @@ export class LayoutMaker {
     const sideDepths = [left, this.mirrored ? left : depth()];
     // The keep leaves a court at least one cell wide between itself and the ranges, and two before the gate hall.
     const limits: Rect = { a0: -deep + this.hallDeep + 2, a1: back - 1 - inset, b0: -wide + inset + sideDepths[0] + 2, b1: wide - inset - sideDepths[1] - 2 };
+    const { channel } = this.request;
+    if (channel && !channel.keepOnBridge) limits.a0 = Math.max(limits.a0, CHANNEL_REACH + 1);
+    // A keep on a bridge stands with a foot on each bank.
+    if (channel?.keepOnBridge) [keep.a0, keep.a1] = [Math.min(keep.a0, -CHANNEL_REACH - 1), Math.max(keep.a1, CHANNEL_REACH + 1)];
     // A crowded keep may grow over the ranges on either side, and leaves only the courts before it.
-    if (isCrowded) [limits.a0, limits.b0, limits.b1] = [limits.a0 + 1, 1 + inset - wide, wide - inset - 1];
+    if (isCrowded) [limits.a0, limits.b0, limits.b1] = [limits.a0 + (channel ? 0 : 1), 1 + inset - wide, wide - inset - 1];
     const grow = [
       () => { keep.a0 = Math.max(keep.a0 - 1, limits.a0); },
       () => { keep.a1 = Math.min(keep.a1 + 1, limits.a1); },
@@ -405,6 +448,17 @@ export class LayoutMaker {
     }
 
     this.buildRanges(sideDepths);
+    if (channel && !channel.keepOnBridge) this.buildGreatBridge(keep);
+  }
+
+  /** The great bridge from the gatehouse to a keep on the far bank: several rooms wide, and as many floors high as will do. */
+  private buildGreatBridge(keep: Rect) {
+    const { floors, walls: { deep, wide }, request: { channel }, topology: { paths } } = this;
+    const lowest = channel!.lowest;
+    const halfWidth = Math.min(paths.length >= CROWDED_PATHS ? 3 : this.between(1, 2), Math.floor(wide / 2));
+    const middle = this.mirrored ? 0 : Math.min(keep.b1 - halfWidth, Math.max(keep.b0 + halfWidth, this.between(-3, 3)));
+    const height = this.between(Math.min(floors, Math.max(lowest + 1, Math.ceil(floors / 2))), Math.max(lowest + 1, floors - 1));
+    this.buildUpTo({ a0: -deep + this.hallDeep, a1: keep.a0, b0: middle - halfWidth, b1: middle + halfWidth }, Math.min(floors, height));
   }
 
   /** Great towers, halls and arches. */
@@ -574,8 +628,11 @@ export class LayoutMaker {
     });
     const hallFloors = building.rooms[this.gateHall].floorsHigh;
     const keepPlaces = this.request.grand.scales > 1 ? new Set(this.keepPlaces()) : null;
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const generous = 1 - attempt / 200;
+    const { channel } = this.request;
+    /** With a channel most random rows run into it, so more are tried. */
+    const tries = channel ? 1500 : 200;
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const generous = 1 - attempt / tries;
       const items = rows(() => (this.request.rng() < generous ? this.between(1, 3) : 1));
       const stairs: number[] = [];
       const placed: { id: string | null; from: number; to: number; floor: number }[] = [];
@@ -593,6 +650,7 @@ export class LayoutMaker {
           const end = at + ahead * (length + spare + 1 + (isTop ? topReach : 0));
           const reach = isTop ? topReach : 0;
           if (end - reach < front || end + reach > last) return false;
+          if (channel && floor < channel.lowest && end >= -CHANNEL_REACH) return false;
           if (!isTop) return !clash(end);
           // The top room's octagons on the line are every other cell of it, its last ones among them.
           return stairs.every((stair) => Math.abs(stair - end) > topReach + 1 || (stair - end - topReach) % 2 === 0);
@@ -616,7 +674,7 @@ export class LayoutMaker {
       }
       if (!fits) continue;
       const top = stairs.pop()!;
-      if (keepPlaces && !keepPlaces.has(lattice.at(top, 0))) continue;
+      if (keepPlaces ? !keepPlaces.has(lattice.at(top, 0)) : !this.mayBeCrown(top)) continue;
       this.setTopRoom(lattice.at(top, 0));
       stairs.forEach((a, i) => {
         const floor = i + 1;
@@ -1271,7 +1329,7 @@ export class LayoutMaker {
   protected corridors(floor: number, nets: Net[]): number[][] {
     const { building, lattice } = this;
     // Outside what is built a corridor is dearer: across a court on the ground, on a roof, or a bridge.
-    const cost = (cell: number) => (building.isBuilt(floor, cell) || building.curtain[cell] ? 1 : building.isBuilt(floor - 1, cell) ? 1.6 : 2.2);
+    const cost = (cell: number) => (building.isBuilt(floor, cell) || building.curtain[cell] ? 1 : building.isBuilt(floor - 1, cell) ? 1.6 : building.channel[cell] ? NARROW_CROSSING : 2.2);
     const found = findCorridors(lattice, nets, cost, this.request.effort, this.request.rng, building.orbits);
     if (!found) throw new DeadEnd(`the corridors of floor ${floor} do not fit`);
     return found;
