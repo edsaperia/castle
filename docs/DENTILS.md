@@ -1,4 +1,4 @@
-# Dentils
+# Dentils and carved mouldings
 
 Dentils are the small square blocks in a row under a ledge (Ed, 2026-12-26: "dentils"). They are carved from the castle's white stone, by code, and they mark its grander parts: plain ranges have none.
 
@@ -8,6 +8,7 @@ Dentils are the small square blocks in a row under a ledge (Ed, 2026-12-26: "den
 | `src/materials/dentils.ts` | The picture of a course, for those far off |
 | `src/castle/dentils.ts` | Which walls have them, as plain data, and those inside as stone |
 | `src/castle/dentilsView.ts` | Drawing those outside: the picture, and blocks near the player |
+| `src/castle/mouldings.ts` | String courses, and the mouldings over windows and doorways |
 | `src/castle/wallEnds.ts` | Where a floor's walls meet and have piers, shared with `dressCastle.ts` |
 
 ## Where they are
@@ -41,6 +42,13 @@ A wall outside goes by the room behind it, or the highest room under it. Each ca
 
 Each length has a whole number of blocks with half a gap at each end, so a course goes on without a break where a wall goes straight on. It stops at the piers. Outside, the ledge over it stands out 10 cm. The narrow band under the blocks ends 3 cm above where a banner may begin (`UNDER_LEDGE` in `cloths.ts`).
 
+## String courses and hoods
+
+The walls of the same kinds of room have two more carved lines, all part of the walls' own stone, at no more draws:
+
+- **String courses**: a line 14 cm high that stands out 6 cm, with a sloping top, between one storey and the next of an outside wall. It stops at piers, windows, slits, banners, and what grows or hangs on the wall. It is made after those (`features.ts`), so nothing has to make way for it. It is left out where a roof or a walk meets the wall there.
+- **Hoods**: a second moulding round the point of a window outside, past its flat one, down to 20 cm below the foot of the arch. It stands out 10 cm. Tall rooms have them inside over their doorways too, where they stop higher up, clear of the doors that stand open beside them.
+
 ## Near and far
 
 - **Every course outside is one flat picture**, a hair in front of the wall, and all of a castle's are drawn at once.
@@ -49,5 +57,6 @@ Each length has a whole number of blocks with half a gap at each end, so a cours
 
 ## Known limits
 
+- String courses and hoods are drawn in full, near and far.
 - Outside blocks throw no shadows. The dark under and between them is painted.
 - Broken wall-tops keep theirs, as they keep their ledge.

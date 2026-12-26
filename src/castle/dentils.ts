@@ -42,6 +42,16 @@ export const hasDentils = (kind: RoomKind, chance: Building['chance']): boolean 
 
 /** Inside, where the light comes from all round, blocks stand out further to be seen as well. */
 const INNER_PROUD = metres(0.1);
+/** What kind of room a wall is the wall of: the one in it, or the highest one under it. */
+export function roomBehind(storeys: Storeys, floor: number, cell: string): RoomKind | undefined {
+  for (let at = floor; at > 0; at--) {
+    const filling = storeys.at(at, cell);
+    if (isRoom(filling)) return filling.kind;
+    if (filling === undefined) return undefined;
+  }
+  return undefined;
+}
+
 /** The picture lies this far out from the wall, for the two not to flicker. */
 const PICTURE_OUT = 0.012;
 /** A pier covers this much of a wall's end, and a little more is left beside it. */
@@ -53,7 +63,7 @@ const HOOD = { past: 0.12, deep: 0.06, proud: 0.075 } as const;
  * How much of a wall's length its two ends take. Where the cell's next wall leans in over it, that is as far as the two
  * courses would touch. Elsewhere it is what the pier there covers, unless the wall goes straight on.
  */
-function clearOf(storeys: Storeys, floor: number, { id, sides }: PlanCell, i: number, walls: WallsAt, hasShafts: boolean): readonly [number, number] {
+export function clearOf(storeys: Storeys, floor: number, { id, sides }: PlanCell, i: number, walls: WallsAt, hasShafts: boolean): readonly [number, number] {
   const n = sides.length;
   const isWall = (k: number) => storeys.standing(floor, id, sides[k % n]).kind === 'wall';
   const at = (k: number) => {
@@ -102,15 +112,6 @@ export function layDentils({ storeys, chance, hasVault, roofs, undersideAt, wind
     courses.push({ from: [fx, fy], to: [tx, ty], foot: base + foot, count: fit.count });
   }
 
-  /** What a wall is the wall of: the room in it, or the highest one under it. */
-  function behind(floor: number, cell: string): RoomKind | undefined {
-    for (let at = floor; at > 0; at--) {
-      const filling = storeys.at(at, cell);
-      if (isRoom(filling)) return filling.kind;
-      if (filling === undefined) return undefined;
-    }
-    return undefined;
-  }
   const isGrand = (kind: RoomKind | undefined) => kind !== undefined && hasDentils(kind, chance);
 
   function outside(floor: number, cell: PlanCell, walls: WallsAt) {
@@ -121,7 +122,7 @@ export function layDentils({ storeys, chance, hasVault, roofs, undersideAt, wind
     sides.forEach((side, i) => {
       const there = storeys.at(floor, side.beyond);
       const stand = storeys.standing(floor, id, side);
-      if (stand.kind !== 'wall' || !isBuilt(there) || !isGrand(behind(floor, side.beyond!))) return;
+      if (stand.kind !== 'wall' || !isBuilt(there) || !isGrand(roomBehind(storeys, floor, side.beyond!))) return;
       const isTop = !isBuilt(storeys.at(floor + 1, side.beyond));
       const way = stand.opening && wayThrough(stand.opening, side.length);
       const holeTop = way ? way.top + SURROUND.width : 0;
@@ -193,4 +194,4 @@ export function layDentils({ storeys, chance, hasVault, roofs, undersideAt, wind
 
 /** The rooms whose doorways have a cornice of their own outside. */
 const isGrandest = (kind: RoomKind) => kind === 'greatHall' || kind === 'topRoom' || kind === 'destinationRoom';
-const TALL: ReadonlySet<RoomKind> = new Set<RoomKind>(['topRoom', 'greatHall', 'destinationRoom', 'gateHall']);
+export const TALL: ReadonlySet<RoomKind> = new Set<RoomKind>(['topRoom', 'greatHall', 'destinationRoom', 'gateHall']);
