@@ -1,6 +1,6 @@
 import { DEFAULT_RECIPE, readRecipe, type RecipeRequest } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
-import { DEMO_RECIPE } from './createCastle';
+import { DEMO_RECIPE, withSite } from './createCastle';
 
 /** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`. */
 export interface Address {
@@ -23,8 +23,8 @@ export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegre
 const GIVEN_UP = ['descents', 'stairwells', 'greatArches', 'greatTowers'] as const;
 
 /**
- * Anything left out is as the demo has it, but for grand things that what is asked for has no place for. A wrong value is
- * passed on, for the recipe to refuse and say why.
+ * Anything left out is as the demo has it, but for grand things that what is asked for has no place for. A site left out
+ * is left to the seed (`withSite`). A wrong value is passed on, for the recipe to refuse and say why.
  */
 export function readAddress(search: string): Address {
   const address = new URLSearchParams(search);
@@ -51,9 +51,14 @@ export function readAddress(search: string): Address {
 export function writeAddress(search: string, recipe: RecipeRequest, seed: number): string {
   const address = new URLSearchParams(search);
   for (const [name, property] of [...COUNT_NAMES, ...CHOICE_NAMES]) {
+    if (property === 'siteKind') continue;
     if (recipe[property] === undefined || recipe[property] === (DEMO_RECIPE[property] ?? DEFAULT_RECIPE[property])) address.delete(name);
     else address.set(name, String(recipe[property]));
   }
+  // Where the seed would choose another site, it has to be said. One that the page's own address named is kept there.
+  const { siteKind, ...rest } = recipe;
+  if (siteKind !== undefined && siteKind !== withSite(rest, seed).siteKind) address.set('site', siteKind);
+  else if (address.get('site') !== siteKind) address.delete('site');
   address.set('seed', String(seed));
   return String(address);
 }
