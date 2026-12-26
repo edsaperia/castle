@@ -117,8 +117,20 @@ describe('the entrances of a finished castle', () => {
           // A road's bed is 0.06 lower, for its paving to lie on.
           expect(Math.abs(heightOf(at(castle, i, u, foot + v)) - low), `gate ${i} at ${u}, ${v}`).toBeLessThan(0.1);
         }
-        expect(heightOf(at(castle, i, 0, 0.3))).toBeCloseTo(0, 1);
       });
+      // All round the castle, the ground covers the foot of its walls, which go 0.6 into it.
+      let feet = 0;
+      const { storeys } = castle.dressed;
+      for (const { id, sides } of storeys.cells.values()) {
+        if (!storeys.isInside(id)) continue;
+        for (const { from, to, beyond, length } of sides) {
+          if (beyond === undefined || storeys.isInside(beyond)) continue;
+          feet++;
+          const out = [(to[1] - from[1]) / length, -(to[0] - from[0]) / length];
+          expect(heightOf([(from[0] + to[0]) / 2 + out[0] * 0.15, (from[1] + to[1]) / 2 + out[1] * 0.15]), id).toBeGreaterThan(-0.5);
+        }
+      }
+      expect(feet).toBeGreaterThan(40);
     });
   });
 

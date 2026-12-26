@@ -92,7 +92,7 @@ describe('the approach', () => {
 
   it('knows how near a place is to it, and its height there', () => {
     const road = { halfWidth: 1, isStep: [false], path: [{ at: [0, 0] as const, height: 0 }, { at: [4, 0] as const, height: -2 }] };
-    expect(onRoad(road, 1, 3)).toEqual({ away: 3, height: -0.5 });
-    expect(onRoad(road, 7, 4)).toEqual({ away: 5, height: -2 });
+    expect(onRoad(road, 1, 3)).toEqual({ away: 3, height: -0.5, along: 0.25 });
+    expect(onRoad(road, 7, 4)).toEqual({ away: 5, height: -2, along: 1 });
   });
 });

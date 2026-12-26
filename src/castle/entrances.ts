@@ -183,6 +183,8 @@ export function isUnderEntrance(plan: FloorPlan, x: number, y: number, spare: nu
       if (u < body.halfWidth + spare && v > entrance.back && v < passage.length + spare || Math.hypot(u - drums.aside, v - drums.out) < drums.foot + spare) return true;
       const { bridge, barbican } = entrance;
       if (bridge && u < bridge.halfWidth + 0.3 + spare && v > bridge.from && v < bridge.to + spare) return true;
+      // Its towers stand out from its corners, and over the moat's bank.
+      if (barbican && [barbican.from, barbican.to].some((at) => Math.hypot(u - barbican.halfWidth, v - at) < barbican.turrets.foot + 0.05 + spare)) return true;
       return barbican !== undefined && u < barbican.halfWidth + 1 + spare && v > barbican.from - spare && v < barbican.to + 1 + spare && !isBareCourt(barbican, along, v, spare);
     }
     const { landing, steps } = entrance.porch!;

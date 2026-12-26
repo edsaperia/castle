@@ -1,6 +1,6 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start at the foot of the road up to the front gate, and the crown is in the top room.
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 
@@ -18,7 +18,8 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
-| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
+| `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
+| `approach.ts` | The road up to the front gate, over the land as it lies |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -33,7 +34,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `shafts.ts` | Light shafts from the windows near the player |
 | `cloths.ts`, `clothsView.ts` | Its flags, pennants and banners, and their drawing ([FLAGS.md](FLAGS.md)) |
 | `sight.ts` | Which rooms can be seen from a place |
-| `ground.ts` | Turns the land so that the front gate faces the easiest way up, and levels it under the walls and before each gate |
+| `ground.ts` | Turns the land so that the front gate faces the easiest way up, levels it under the walls and before each gate, cuts the moat, and shapes it to the road |
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
 | `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
 | `createCastle.ts` | All of that together, with the player's level and starting place |

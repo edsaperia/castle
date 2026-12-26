@@ -69,8 +69,9 @@ export const turnFor = (terrain: Terrain): number => easiestWay(terrain) - GATE_
 const PAST_MOAT = 0.8;
 /** From a cell's middle to about where its walls stand. */
 const CELL_REACH = 1.1;
-/** The road's bed is this wide either side of its middle, and runs out to the land's own height by the second distance. */
-const BED = { flat: 2.4, out: 5.5, sunk: 0.06 };
+/** The road's bed is this wide either side of its middle, and runs out to the land's own height by the second distance.
+ * It is sunk a little under the paving, but not at the gate's end, where the land is level: that comes over so many treads. */
+const BED = { flat: 2.4, out: 5.5, sunk: 0.06, over: 5 };
 /** The grass beside a road is worn away, from here to here. */
 const WORN = [1.3, 2.5] as const;
 /** No tree stands nearer than this to the road, the castle's stone or its moat. */
@@ -151,7 +152,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
       bare[i] = 1 - smoothstep(WORN[0], WORN[1], road.away);
       const cut = moat ? moatDepth(plan, moat, awayFrom.get(i) ?? Infinity, px, py) : 0;
       const share = (1 - smoothstep(BED.flat, BED.out, road.away)) * Math.max(0, 1 - cut / 0.25);
-      heights[i] = height * (1 - share) + (level + road.height - BED.sunk) * share;
+      heights[i] = height * (1 - share) + (level + road.height - BED.sunk * Math.min(1, road.along / BED.over)) * share;
     });
   }
   const isPlain = !approach;

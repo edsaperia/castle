@@ -115,15 +115,15 @@ export function layApproach(plan: FloorPlan, land: Lie): Approach | null {
   return { halfWidth: 0.95, path: best!.path.map(({ at }, i) => ({ at, height: heights[i] })), isStep };
 }
 
-/** How near a place is to the middle of the road, and how high the road is there. */
-export function onRoad({ path }: Approach, x: number, y: number): { away: number; height: number } {
-  let best = { away: Infinity, height: 0 };
+/** How near a place is to the middle of the road, how high the road is there, and how many treads that is from the gate's end. */
+export function onRoad({ path }: Approach, x: number, y: number): { away: number; height: number; along: number } {
+  let best = { away: Infinity, height: 0, along: 0 };
   for (let i = 1; i < path.length; i++) {
     const [{ at: p, height: low }, { at: q, height: high }] = [path[i - 1], path[i]];
     const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
     const share = Math.min(1, Math.max(0, ((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey)));
     const away = Math.hypot(x - p[0] - ex * share, y - p[1] - ey * share);
-    if (away < best.away) best = { away, height: low + (high - low) * share };
+    if (away < best.away) best = { away, height: low + (high - low) * share, along: i - 1 + share };
   }
   return best;
 }
