@@ -8,6 +8,7 @@ import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
 import type { Place } from './meshData';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { PlanCell, Side, Storeys } from './storeys';
+import type { WorkRooms } from './workRooms';
 
 export type LampKind = 'Chandelier' | 'Floor candelabrum' | 'Wall torch' | 'Fireplace';
 
@@ -63,9 +64,10 @@ export interface LampOptions {
   ceilingOver(room: Room, floor: number, cell: string): number | undefined;
   /** Whether a wall has a window in it on a floor. */
   hasWindow(floor: number, cell: string, side: number): boolean;
+  workRooms: WorkRooms;
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -153,6 +155,14 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow }
 
   const lampsOf = (room: Room): Lamp[] => {
     const isLit = (share: number) => chance(`lit ${room.id}`) < share;
+    switch (workRooms.get(room.id)?.use) {
+      // A kitchen has the light of its own hearth besides (`furnish.ts`), and its walls are all wanted.
+      case 'kitchen': return chandeliers(room, 2);
+      // Its walls are for its stalls.
+      case 'stable': return chandeliers(room, 2);
+      // Dim.
+      case 'store room': return [];
+    }
     switch (room.kind) {
       case 'topRoom':
         return [...chandeliers(room, 2, room.cells.filter((id) => id !== plan.crown.cell)), ...candelabra(room, 4)];

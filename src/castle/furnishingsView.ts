@@ -5,7 +5,7 @@ import type { MaterialName } from '../materials/library';
 import { contactShadows, type Contact } from '../props/contactShadow';
 import { lightByCorner } from './castleLight';
 import type { CastleMaterials } from './castleMaterials';
-import { createCopies, createFlames, flameMaterial, type Copies, type CornerLight, type Flame, type Piece } from './copies';
+import { createCopies, createFlames, flameMaterial, GLOW, type Copies, type CornerLight, type Flame, type Piece } from './copies';
 import type { DressedCastle } from './dressCastle';
 import { modelKey, type Furnishings, type Model } from './furnish';
 import type { PackedModels, PropPicture } from './models';
@@ -82,12 +82,15 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
 
 export interface FurnishingsView {
   readonly object: THREE.Object3D;
-  showFor(rooms: ReadonlySet<string>, eye: { x: number; y: number; z: number }): void;
+  /** Shows what is in some rooms, and of that only what `sees` says, by the ball round each piece. */
+  showFor(rooms: ReadonlySet<string>, eye: { x: number; y: number; z: number }, sees?: (room: string, ball: THREE.Sphere) => boolean): void;
   burn(seconds: number): void;
   dispose(): void;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+const isSame = <T>(some: readonly T[], others: readonly T[]) => some.length === others.length && some.every((one, i) => one === others[i]);
 
 export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore): FurnishingsView {
   const object = new THREE.Group();
@@ -101,11 +104,19 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
   const byRoom = new Map<string, Placed[]>();
   for (const piece of placed) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), piece]);
 
-  const kinds = models.map((model, i): { open: OpenModel; always: Copies; small: Copies | null; far: Copies | null; nearBefore: string } => {
+  const kinds = models.map((model, i): { open: OpenModel; always: Copies; small: Copies | null; far: Copies | null; shown: { all: Placed[]; near: Placed[] } } => {
     const open = store.get(model);
     const own = placed.filter((piece) => piece.model === i).length;
-    return { open, always: createCopies(object, open.always, own), small: open.small.length ? createCopies(object, open.small, MOST_IN_FULL) : null, far: open.far.length ? createCopies(object, open.far, own) : null, nearBefore: '' };
+    return { open, always: createCopies(object, open.always, own), small: open.small.length ? createCopies(object, open.small, MOST_IN_FULL) : null, far: open.far.length ? createCopies(object, open.far, own) : null, shown: { all: [], near: [] } };
   });
+  /** Round each piece where it stands, with its flames and their glow. */
+  const balls = new Map(placed.map((piece) => {
+    const { always, small, open } = kinds[piece.model];
+    const ball = always.ball.clone();
+    if (small) ball.union(small.ball);
+    for (const { at, height } of open.flames) ball.union(new THREE.Sphere(at, height * GLOW));
+    return [piece, ball.applyMatrix4(piece.matrix)] as const;
+  }));
   const flames = createFlames(object, placed.reduce((sum, { model }) => sum + kinds[model].open.flames.length, 0), store.flames);
   /** The shadows that flat pieces press on what is behind them: one shape for each room. */
   const shadows = new Map([...byRoom].flatMap(([room, own]) => {
@@ -116,35 +127,49 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
     mesh.visible = false;
     object.add(mesh);
   }
-  let inSight = '';
+  let inSight: readonly Placed[] = [];
 
   return {
     object,
-    showFor(rooms, { x, y, z }) {
-      const seen = [...rooms].flatMap((room) => byRoom.get(room) ?? []);
+    showFor(rooms, { x, y, z }, sees = () => true) {
+      const all = [...rooms].flatMap((room) => byRoom.get(room) ?? []);
+      const seen = all.filter((piece) => sees(piece.room, balls.get(piece)!));
+      const isSeen = new Set(seen);
       const eye = new THREE.Vector3(x, y, z);
       const groups = new Map<number, Placed[]>();
-      for (const piece of seen) groups.set(piece.model, [...(groups.get(piece.model) ?? []), piece]);
+      const add = (to: Map<number, Placed[]>, piece: Placed) => {
+        const own = to.get(piece.model);
+        if (own) own.push(piece);
+        else to.set(piece.model, [piece]);
+      };
+      for (const piece of all) add(groups, piece);
       kinds.forEach(({ small }, i) => {
         const near = small && (groups.get(i) ?? []).filter(({ place }) => place.distanceTo(eye) < NEAR).sort((a, b) => a.place.distanceTo(eye) - b.place.distanceTo(eye)).slice(0, MOST_IN_FULL);
-        if (near) small.show(near);
+        // The nearest are chosen from all round, so that turning changes nothing.
+        if (near) small.show(near.filter((piece) => isSeen.has(piece)));
       });
-      const now = [...rooms].join();
-      kinds.forEach((kind, i) => {
-        if (!kind.far) return;
-        const [near, far]: [Placed[], Placed[]] = [[], []];
-        for (const piece of groups.get(i) ?? []) (piece.place.distanceTo(eye) < AFAR ? near : far).push(piece);
-        const nearNow = `${now} ${near.map(({ place }) => `${place.x} ${place.z}`).join()}`;
-        if (nearNow === kind.nearBefore) return;
-        kind.nearBefore = nearNow;
+      for (const kind of kinds) {
+        if (!kind.far) continue;
+        const own = seen.filter((piece) => kinds[piece.model] === kind);
+        const near = own.filter(({ place }) => place.distanceTo(eye) < AFAR);
+        // They are handed over again only when they are not the same.
+        if (isSame(near, kind.shown.near) && isSame(own, kind.shown.all)) continue;
+        const far = own.filter(({ place }) => place.distanceTo(eye) >= AFAR);
+        kind.shown = { all: own, near };
         kind.always.show(near);
         kind.far.show(far);
-      });
-      // The rest changes only with the rooms in sight.
-      if (now === inSight) return;
-      inSight = now;
-      kinds.forEach(({ always, far }, i) => { if (!far) always.show(groups.get(i) ?? []); });
+      }
       for (const [room, mesh] of shadows) mesh.visible = rooms.has(room);
+      // The rest is handed to the graphics chip again only when it is not the same.
+      if (isSame(seen, inSight)) return;
+      const [before, now] = [new Map<number, Placed[]>(), new Map<number, Placed[]>()];
+      for (const piece of inSight) add(before, piece);
+      for (const piece of seen) add(now, piece);
+      inSight = seen;
+      kinds.forEach(({ always, far }, i) => {
+        const [was, own] = [before.get(i) ?? [], now.get(i) ?? []];
+        if (!far && !isSame(was, own)) always.show(own);
+      });
       const spot = new THREE.Vector3();
       flames.show(seen.flatMap(({ model, matrix }) => kinds[model].open.flames.map(({ at, height }): Flame => {
         spot.copy(at).applyMatrix4(matrix);

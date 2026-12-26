@@ -7,6 +7,8 @@ export interface Piece { geometry: THREE.BufferGeometry; material: THREE.Materia
 export interface Copy { matrix: THREE.Matrix4; light: CornerLight }
 
 export interface Copies {
+  /** Round one copy, before it is put in its place. */
+  readonly ball: THREE.Sphere;
   show(which: readonly Copy[]): void;
   dispose(): void;
 }
@@ -41,6 +43,7 @@ export function createCopies(object: THREE.Object3D, pieces: readonly Piece[], m
     return mesh;
   });
   return {
+    ball: reach,
     show(which) {
       box.makeEmpty();
       for (const { matrix } of which) box.expandByPoint(place.copy(reach.center).applyMatrix4(matrix));
@@ -58,6 +61,9 @@ export function createCopies(object: THREE.Object3D, pieces: readonly Piece[], m
     dispose() { for (const mesh of meshes) { mesh.dispose(); mesh.geometry.dispose(); } },
   };
 }
+
+/** A flame's glow reaches so many times its height from its foot. */
+export const GLOW = 4;
 
 /** Where a flame stands, in the drawing's coordinates, and how high it is. */
 export type Flame = readonly [x: number, y: number, z: number, height: number];
