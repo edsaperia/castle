@@ -3,6 +3,7 @@ import {
   fitBanner, fitBanquetTable, fitBookshelf, fitBrazier, fitCarpet, fitFireplace, fitFirePit, fitFlag, fitGreatWindow, fitHighTable, fitLancetRow, fitLongHearth, fitPennant, fitRoseWindow, fitStreamers, fitTapestry,
   TAPESTRY_DESIGNS, type CarpetKind, type TableKind, type TapestryDesign,
 } from '../fitting';
+import { archedWay, fitIronGate, fitLeaves, fitPortcullis, fitWicket } from '../doorFitting';
 import { BOOKSHELF_KINDS, type BookshelfKind } from '../materials/bookshelves';
 import { CARPET_DESIGNS, type CarpetDesign } from '../materials/carpets';
 import { GLAZING_DESIGNS, type GlazingDesign } from '../materials/glazing';
@@ -10,6 +11,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
+import { DOOR_KINDS, doorIn, leavesOf, type DoorKind } from '../props/doors';
 import { brazier, fireplace, firePit, longHearth } from '../props/fires';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
@@ -21,7 +23,7 @@ import { TRACERIES, type Tracery } from '../props/windowPlans';
 export interface Kind {
   name: string;
   /** What it fills, and so where the page puts it. */
-  place: 'window' | 'wall' | 'floor' | 'floor by the wall' | 'open ground';
+  place: 'window' | 'doorway' | 'wall' | 'floor' | 'floor by the wall' | 'open ground';
   designs: readonly string[];
   /** Shown in a dim room, for its fire to light. */
   isFire?: boolean;
@@ -72,6 +74,25 @@ const flown = (kind: 'Flag' | 'Pennant', fitOne: typeof fitFlag, first: readonly
     return found && { counts: `a ${(found.pole * METRES_PER_UNIT).toFixed(1)} m pole`, size: [found.width, found.height] };
   },
   make: (library, width, height, design) => flagOnPole(library, { width, height }, { kind, wind: windOf(design) }),
+});
+
+/** A door in an arched way as large as the space. */
+const doorOf = (kind: DoorKind): Kind => ({
+  name: kind, place: 'doorway', designs: kind === 'Portcullis' ? ['Raised', 'Lowered'] : ['Open', 'Closed'],
+  first: kind === 'Door' || kind === 'Iron gate' ? [0.56, 1.3] : kind === 'Double doors' ? [0.9, 1.6] : [1.25, 1.75], most: [2, 3],
+  fit(width, height) {
+    const way = archedWay({ width, height });
+    const size = [width, height] as const;
+    if (kind === 'Portcullis') {
+      const found = fitPortcullis(way);
+      return found && { counts: `${count(found.uprights, 'upright')}, ${count(found.crossbars, 'crossbar')}`, size };
+    }
+    const { leaves, isIron, hasWicket } = leavesOf(kind, way);
+    const found = fitLeaves(way, leaves);
+    if (!found || (hasWicket && !fitWicket(way, found))) return undefined;
+    return { counts: `${count(leaves, 'leaf', 'leaves')} of ${isIron ? count(fitIronGate(way, leaves)!.bars, 'bar') : count(found.planks, 'plank')}`, size };
+  },
+  make: (library, width, height, design) => doorIn(library, { width, height }, { kind, isOpen: design === 'Open' || design === 'Raised' }),
 });
 
 export const KINDS: readonly Kind[] = [
@@ -167,6 +188,7 @@ export const KINDS: readonly Kind[] = [
     },
     make: (library, width, height, design) => bannerOnWall(library, { width, height }, { wind: windOf(design) }),
   },
+  ...DOOR_KINDS.map(doorOf),
   flown('Flag', fitFlag, [2, 3]),
   flown('Pennant', fitPennant, [2.2, 3]),
   {

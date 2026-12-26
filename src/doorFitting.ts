@@ -79,3 +79,21 @@ export function fitPortcullis({ width, top }: ArchedWay): PortcullisFit | undefi
   const uprights = Math.round(width / PORTCULLIS.apart);
   return { uprights, crossbars: Math.floor((top - PORTCULLIS.spike) / (width / uprights)), raised };
 }
+
+/** What a leaf takes up, out from the line of its hinges: its ironwork in front, the timbers across its back, and the pins it turns on. */
+export const LEAF = { front: DOOR.thick + metres(0.05), back: metres(0.05), pin: metres(0.022) } as const;
+
+/** Where the hinges of an open leaf are, and the way it runs from them. `away` is along the wall from the side of the way. */
+export interface OpenLeaf { hinge: { away: number; into: number }; run: { away: number; into: number } }
+
+/**
+ * A leaf that stands open, wholly beside its way: in the room, past the wall's `face`, and swung `lean` further than
+ * straight in (in radians). `face` is how far in that is, from wherever `into` is counted.
+ */
+export function openLeaf(face: number, lean: number): OpenLeaf {
+  const [sin, cos] = [Math.sin(lean), Math.cos(lean)];
+  return {
+    hinge: { away: DOOR.gap + LEAF.front * cos + LEAF.pin * sin, into: face + DOOR.gap + LEAF.back * sin + LEAF.pin * cos },
+    run: { away: sin, into: cos },
+  };
+}
