@@ -203,7 +203,7 @@ export function carryOn(first: Approach, { heightAt, isWet, isOpen, trees }: Cou
     const worth = near >= WOOD.trees ? cost[i] - DEEPER * near : 1000 + cost[i] - 2 * way[i] - 4 * near;
     if (worth < least) [best, least] = [i, worth];
   }
-  if (best === start) return first;
+  if (best === start) return withDryStart(first, isWet);
   const net: Point[] = [];
   for (let i = best; i !== start; i = cameFrom[i]) net.push(placeOf(i));
   net.push(from);
@@ -212,6 +212,20 @@ export function carryOn(first: Approach, { heightAt, isWet, isOpen, trees }: Cou
   // As far on again as it was steep: heights are evened over the whole road at once.
   const heights = grade(places.map(([x, y]) => heightAt(x, y)), first.path[0].height);
   return finished(places, heights, first.path.length - 1, Math.max(first.path.length, places.length - 1 - BEHIND_START));
+}
+
+/** Water is kept this far from where the player starts, on every side. */
+const DRY_START = 0.8;
+
+/**
+ * The road as it is, but with the player starting at the last place on it that is dry all round: a first bend with no way
+ * on from it may run down into a lake, where the player would start in the water and be shut in by it.
+ */
+function withDryStart(road: Approach, isWet: Lie['isWet']): Approach {
+  const isDry = ([x, y]: Point) => !isWet(x, y) && AROUND.every(([dx, dy]) => !isWet(x + (dx * DRY_START) / 2, y + (dy * DRY_START) / 2));
+  let start = road.start;
+  while (start > 0 && !isDry(road.path[start].at)) start--;
+  return { ...road, start };
 }
 
 /** Places one tread apart along a net's corners, rounded off, that leave the first along `heading`. */
