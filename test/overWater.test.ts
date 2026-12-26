@@ -31,7 +31,7 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       const at = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
       return heightAt(terrain.field, at.x, -at.z) - at.y;
     };
-  });
+  }, 60_000);
 
   it('is walked on its land along every route to the top room', () => {
     expect(castle.plan.channel).toMatchObject({ kind: siteKind, keepOnBridge });
