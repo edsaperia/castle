@@ -61,7 +61,7 @@ const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('mat
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null)])
   .then(([pictures, plants, flowers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers));
-const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
+const drawing = materials.then((ready) => (view = createCastleView(canvas, ready, { painterly: paintStyle() === 'painterly' })));
 // Whoever waits for it is told why it failed.
 drawing.catch(() => {});
 

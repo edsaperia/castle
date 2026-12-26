@@ -51,7 +51,7 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
   const share = new Float32Array(width * height);
   /** Where across its stroke each pixel is, in pixels from the stroke's middle line. */
   const aside = new Float32Array(width * height);
-  const [near, nearX, nearY, movedX, movedY] = [new Int32Array(9), new Float64Array(9), new Float64Array(9), new Float64Array(9), new Float64Array(9)];
+  const [near, nearX, nearY, movedX, movedY] = [new Int32Array(25), new Float64Array(25), new Float64Array(25), new Float64Array(25), new Float64Array(25)];
   for (let row = 0, fromY = 0; fromY < height; row++) {
     let toY = fromY;
     while (toY < height && Math.floor(toY / cellY) === row) toY++;
@@ -59,12 +59,13 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
       let toX = fromX;
       while (toX < width && Math.floor(toX / cellX) === column) toX++;
       let found = 0;
-      for (let r = row - 1; r <= row + 1; r++) {
+      // A stroke reaches further than its own cell's neighbours, so two cells round are looked at.
+      for (let r = row - 2; r <= row + 2; r++) {
         if (!tiles && (r < 0 || r >= up)) continue;
-        const wrappedRow = r < 0 ? r + up : r >= up ? r - up : r;
-        for (let c = column - 1; c <= column + 1; c++) {
+        const wrappedRow = (r + up) % up;
+        for (let c = column - 2; c <= column + 2; c++) {
           if (!tiles && (c < 0 || c >= across)) continue;
-          const wrappedColumn = c < 0 ? c + across : c >= across ? c - across : c;
+          const wrappedColumn = (c + across) % across;
           const k = wrappedRow * across + wrappedColumn;
           near[found] = k;
           nearX[found] = middleX[k];
@@ -76,11 +77,12 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
       for (let y = fromY; y < toY; y++) {
         for (let x = fromX; x < toX; x++) {
           const block = (y >> 2) * coarse + (x >> 2);
-          const [turnX, turnY] = [cos[block], sin[block]];
-          // The two latest strokes that cover the pixel; failing those, the nearest.
-          let [top, topOrder, topEdge, topSide] = [-1, -1, 0, 0];
-          let [under, underOrder] = [-1, -1];
-          let [closest, closestReach, closestSide] = [0, Infinity, 0];
+          const turnX = cos[block];
+          const turnY = sin[block];
+          // The two latest strokes that cover the pixel; failing those, the nearest. (Plain lets: this is the slow part.)
+          let top = -1, topOrder = -1, topEdge = 0, topSide = 0;
+          let under = -1, underOrder = -1;
+          let closest = 0, closestReach = Infinity, closestSide = 0;
           for (let n = 0; n < found; n++) {
             const dx = x - nearX[n] - movedX[n];
             const dy = y - nearY[n] - movedY[n];
@@ -88,16 +90,27 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
             const sideways = dy * turnX - dx * turnY;
             // A flat brush's stroke: square-ish, with ends ragged where some bristles ran out of paint before others.
             const across = sideways / wide;
+            const square = lengthwise * lengthwise * lengthwise * lengthwise + across * across * across * across;
+            if (square < closestReach) {
+              closest = n;
+              closestReach = square;
+              closestSide = sideways;
+            }
+            if (square >= 1) continue;
             const ragged = 0.22 * (0.5 + 0.5 * Math.sin((sideways / BRISTLES) * Math.PI * 2 + phase[near[n]])) * Math.abs(lengthwise);
-            const reach = Math.sqrt(Math.sqrt(lengthwise ** 4 + across ** 4)) + ragged;
-            if (reach < closestReach) [closest, closestReach, closestSide] = [n, reach, sideways];
+            const reach = Math.sqrt(Math.sqrt(square)) + ragged;
             if (reach >= 1) continue;
             const laid = order[near[n]];
             if (laid > topOrder) {
-              [under, underOrder] = [top, topOrder];
-              [top, topOrder, topEdge, topSide] = [n, laid, (1 - reach) * wide, sideways];
+              under = top;
+              underOrder = topOrder;
+              top = n;
+              topOrder = laid;
+              topEdge = (1 - reach) * wide;
+              topSide = sideways;
             } else if (laid > underOrder) {
-              [under, underOrder] = [n, laid];
+              under = n;
+              underOrder = laid;
             }
           }
           const i = y * width + x;
@@ -119,7 +132,7 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
   }
   const under = Int32Array.from({ length: count }, (_, k) =>
     wrap(Math.floor(middleY[k]), height) * width + wrap(Math.floor(middleX[k]), width));
-  const bristle = (i: number) => Math.sin((aside[i] / BRISTLES) * Math.PI * 2 + phase[nearest[i]]) * (1 - 2 * share[i]);
+  const bristles = Float32Array.from(aside, (side, i) => Math.sin((side / BRISTLES) * Math.PI * 2 + phase[nearest[i]]) * (1 - 2 * share[i]));
   // Each stroke's colour is that of a patch round its middle, not of one pixel, so the small marks are lost; but only
   // of its own stone or pane, so that each stone keeps its tone.
   const reach = Math.max(1, Math.floor(stroke / 4));
@@ -162,7 +175,7 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
       }
       const shared = share[i];
       // The bristles' marks, and a little shade where a stroke's edge lies on the paint under it.
-      const marks = 1 + bristle(i) * 0.045 * broken - shared * 0.04 * broken;
+      const marks = 1 + bristles[i] * 0.045 * broken - shared * 0.04 * broken;
       for (let c = 0; c < 3; c++) {
         const painted = (paint[a + c] + (paint[b + c] - paint[a + c]) * shared) * marks;
         pixels[i * 4 + c] = before[i * 4 + c] + (painted - before[i * 4 + c]) * strength;
@@ -172,7 +185,7 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
   // The paint stands a little proud along its bristles and at its edges, so that it catches the light.
   for (let i = 0; i < nearest.length; i++) {
     if (regions && regions[under[nearest[i]]] !== regions[i]) continue;
-    surface.relief[i] += bristle(i) * 0.2 + share[i] * 0.6;
+    surface.relief[i] += bristles[i] * 0.2 + share[i] * 0.6;
   }
   onPainted?.({ first: (i) => under[nearest[i]], second: (i) => under[second[i]], share });
   return surface;
