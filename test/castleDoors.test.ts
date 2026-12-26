@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { entrancesOf } from '../src/castle/entrances';
 import type { Furnishing } from '../src/castle/furnish';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { each, facesOf } from './helpers/castleChecks';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 // Sizes in grid units of 2 m, worked out by hand in doorFitting.test.ts.
 const CASTLES = [
-  firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 5, symmetry: 'quarterTurn' }, 3),
+  firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan({ ...USUAL_RECIPE, floors: 5, symmetry: 'quarterTurn' }, 3),
 ].map(dressCastle);
 
 const baseOf = (floor: number) => (floor - 1) * 2;
@@ -40,6 +42,12 @@ function* spotsOn(castle: DressedCastle, piece: Furnishing): Generator<Spot> {
   for (const share of [-0.5, -0.25, 0, 0.25, 0.5]) for (const out of [-0.025, 0.0175, 0.06]) for (const up of [0.1, 0.4, 0.75]) yield onLeaf(piece, share * width, out, Math.min(up, length));
 }
 const solid = (geometries: readonly THREE.BufferGeometry[]) => createMeshLevel(geometries);
+/** The portcullis in a gatehouse's front arch, with its passage of 3 units between it and the gate: 2.4 at the lesser gates. */
+const isInFront = ({ plan, doors }: DressedCastle, { at: [x, y], model }: Furnishing) => doors.models[model].door!.kind === 'portcullis' && plan.gates.some(({ edge: [p, q], inward }, i) => {
+  const [dx, dy] = [(p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y];
+  const out = (i === 0 ? 3 : 2.4) - 0.38;
+  return entrancesOf(plan)[i].kind === 'gatehouse' && Math.hypot(dx - inward[0] * out, dy - inward[1] * out) < 1e-6;
+});
 const blockOf = ({ at: [x, y, z], facing, block }: Furnishing) => {
   const { width, from, to, height } = block!;
   return new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y);
@@ -65,7 +73,9 @@ describe('the castle’s doors', () => {
       for (const { edge: [p, q] } of plan.gates) {
         const [x, y] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         const near = doors.pieces.filter((piece) => piece.at[2] === 0 && Math.hypot(piece.at[0] - x, piece.at[1] - y) < 1).map((piece) => doorOf(castle, piece));
-        expect(near.filter(({ kind, isRaised }) => kind === 'portcullis' && isRaised)).toHaveLength(1);
+        // A palace's porch has none.
+        const isPorch = entrancesOf(plan)[0].kind === 'porch';
+        expect(near.filter(({ kind, isRaised }) => kind === 'portcullis' && isRaised)).toHaveLength(isPorch ? 0 : 1);
         expect(near.filter(({ kind, isGrand, leaves }) => kind === 'door' && isGrand && leaves === 2)).toHaveLength(2);
         expect(near.filter(({ hasWicket }) => hasWicket)).toHaveLength(1);
       }
@@ -201,7 +211,7 @@ describe('open doors', () => {
     });
   });
 
-  it('are never between parts of one room, and a raised portcullis is only at a gate or an arcade, over the player’s head', () => {
+  it('are never between parts of one room, and a raised portcullis is only at a gate, a gatehouse’s front arch or an arcade, over the player’s head', () => {
     each(CASTLES, (castle) => {
       const { plan, storeys, doors } = castle;
       for (const piece of doors.pieces.filter((one) => doorOf(castle, one).isRaised)) {
@@ -212,7 +222,7 @@ describe('open doors', () => {
         if (arcade) {
           expect(arcade.kind).toBe('arcade');
           expect(storeys.at(arcade.floor, arcade.between[0])).not.toBe(storeys.at(arcade.floor, arcade.between[1]));
-        } else expect(plan.gates.some(({ edge }) => z === 0 && isAt(edge))).toBe(true);
+        } else expect(isInFront(castle, piece) || plan.gates.some(({ edge }) => z === 0 && isAt(edge))).toBe(true);
         // Its points hang at 0.6 of the arch's height, or 1.95 m if that is more.
         expect(Math.max(0.975, top * 0.6)).toBeGreaterThan(0.875);
         expect(width).toBeGreaterThan(1);
@@ -277,8 +287,8 @@ describe('closed doors of wood', () => {
         expect([low, high, lamp]).toEqual([0, 0, 0]);
         expect(sky / 255).toBeGreaterThanOrEqual(0.139);
         expect(sky / 255).toBeLessThan(0.89);
-        // A grille is a way like any other, which `castleCloths.test.ts` keeps banners off.
-        if (!isShut(castle, piece)) expect(onWalls.some(({ from, to, low, high }) => low === 0 && high > 1.7 && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 1)).toBe(true);
+        // A grille is a way like any other, which `castleCloths.test.ts` keeps banners off, and a gatehouse's front arch is no wall of the castle's.
+        if (!isShut(castle, piece) && !isInFront(castle, piece)) expect(onWalls.some(({ from, to, low, high }) => low === 0 && high > 1.7 && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 1)).toBe(true);
       }
     });
   });

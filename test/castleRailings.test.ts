@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chanceOf } from '../src/castle/chance';
-import { buildLand, castleSolids, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
+import { buildLand, castleSolids, firstPlan, startBefore } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { forecourtCells, type Bay } from '../src/castle/railings';
 import { Storeys } from '../src/castle/storeys';
@@ -14,12 +14,16 @@ import { propBounds } from '../src/props/parts';
 import { railingPost, railings, stoneBay } from '../src/props/railings';
 import { each } from './helpers/castleChecks';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
-/** In grid units of 2 m. One castle for each style of forecourt, and one that is its own mirror image. */
+/** Castles with a gatehouse, for a porch has no forecourt. */
+const WITH_GATEHOUSE = { ...USUAL_RECIPE, entrance: 'gatehouse' } as const;
+
+/** In grid units of 2 m. One castle for each style of forecourt, and one that is its own mirror image: before a plain gate. */
 interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; start: Player }
 let castles: Walked[] = [];
 beforeAll(() => {
-  castles = [firstPlan(DEMO_RECIPE, 2), firstPlan(DEMO_RECIPE, 12), firstPlan(DEMO_RECIPE, 77), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
+  castles = [firstPlan(WITH_GATEHOUSE, 2), firstPlan(WITH_GATEHOUSE, 12), firstPlan(WITH_GATEHOUSE, 77), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
     const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
@@ -67,6 +71,13 @@ describe('the pieces', () => {
 });
 
 describe('a forecourt', () => {
+  it('is not before a porch, whose steps go down there', () => {
+    const plan = firstPlan(WITH_GATEHOUSE, 2);
+    expect(forecourtCells(new Storeys(plan), chanceOf(plan.seed)).length).toBeGreaterThan(0);
+    const same = { ...plan, recipe: { ...plan.recipe, entrance: 'porch' as const } };
+    expect(forecourtCells(new Storeys(same), chanceOf(same.seed))).toEqual([]);
+  });
+
   it('is there for each of these castles, in each of the three styles', () => {
     expect(new Set(castles.flatMap(({ dressed }) => dressed.railings.forecourts.map(({ style }) => style)))).toEqual(new Set(['iron', 'on a base', 'alternate']));
     each(castles, ({ plan, dressed }) => { expect(dressed.railings.forecourts).toHaveLength(plan.gates.length); });
@@ -130,7 +141,7 @@ describe('a forecourt', () => {
       expect(forecourtCells(new Storeys(plan), chanceOf(plan.seed))).toEqual(forecourts.flatMap(({ cells }) => cells));
     });
     const [{ plan, dressed: { railings: { forecourts } } }] = castles;
-    const level = openMeshLevel(buildLand(DEMO_RECIPE, plan.seed, { plan }).level);
+    const level = openMeshLevel(buildLand(WITH_GATEHOUSE, plan.seed, { plan }).level);
     for (const { bays } of forecourts) {
       for (const { side: { from } } of bays) expect(level.surfaceBelow(from[0], -from[1], 2, -2)).toBeCloseTo(-0.02, 1);
     }
@@ -170,7 +181,7 @@ describe('railings round a court', () => {
 });
 
 it('a castle’s railings are the same each time', () => {
-  const again = dressCastle(firstPlan(DEMO_RECIPE, 2));
+  const again = dressCastle(firstPlan(WITH_GATEHOUSE, 2));
   expect(again.railings).toEqual(castles[0].dressed.railings);
   expect(again.railingLight).toEqual(castles[0].dressed.railingLight);
 });

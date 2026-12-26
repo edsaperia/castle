@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect } from 'vitest';
-import { castleSolids, DEMO_RECIPE, firstPlan, startBefore } from '../../src/castle/createCastle';
+import { castleSolids, firstPlan, startBefore } from '../../src/castle/createCastle';
 import { dressCastle } from '../../src/castle/dressCastle';
 import { Sightlines } from '../../src/castle/sight';
 import type { Point } from '../../src/grid/grid';
@@ -8,10 +8,11 @@ import { createMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
 import { facesOf, look } from './castleChecks';
 import { waypointsOf, walkTo } from './walkRoutes';
+import { USUAL_RECIPE } from './usualRecipe';
 
 /** A dressed castle on flat ground, to walk in and to look at. */
 export function standCastle(request: RecipeRequest, seed: number) {
-  const plan = firstPlan({ ...DEMO_RECIPE, ...request }, seed);
+  const plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed);
   const dressed = dressCastle(plan);
   const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
   return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };

@@ -262,7 +262,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       await pause();
 
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed.storeys, toPlan, seen.season, blades.material, grassLook);
+      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook);
       const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);
