@@ -14,9 +14,10 @@ import type { PlayStage } from './stage';
 export interface PlayView {
   /**
    * Puts everything where the abilities have it, seen from `eye`. With `body`, the eye of a body that is drawn (in third
-   * person), the rope and what is held are before that instead, and the crossbow is the body's own.
+   * person), the rope and what is held are before that instead, and the crossbow is the body's own. `paws`, if given,
+   * is where the body holds what it carries. Aiming in first person, the bow is raised to the middle of the view.
    */
-  draw(abilities: Abilities, eye: View, seconds: number, body?: View): void;
+  draw(abilities: Abilities, eye: View, seconds: number, body?: View, how?: { paws?: { x: number; y: number; z: number }; isAiming?: boolean }): void;
   dispose(): void;
 }
 
@@ -49,6 +50,8 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
   const beforeEye = (eye: View, right: number, up: number, ahead: number) =>
     place.set(right, up, -ahead).applyQuaternion(eyeTurn).add(new THREE.Vector3(eye.x, eye.y, eye.z));
   let kick = 0;
+  /** How far the bow is raised to aim, 0 to 1. */
+  let aimed = 0;
   let lastLoosed = 0;
 
   /** The drawing of a kind of thing, with room for at least `most` of them. */
@@ -70,7 +73,7 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
   }
 
   return {
-    draw(abilities, seen, seconds, body) {
+    draw(abilities, seen, seconds, body, { paws, isAiming = false } = {}) {
       const eye = body ?? seen;
       euler.set(eye.pitch, eye.yaw, 0);
       eyeTurn.setFromEuler(euler);
@@ -121,7 +124,8 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
         all.forEach((thing, i) => {
           if (thing === held) {
             const { height } = THING_SIZES[thing.kind];
-            place.copy(beforeEye(eye, metres(0.2), metres(-0.24) - height / 2, metres(0.6)));
+            if (paws) place.set(paws.x, paws.y - height / 2, paws.z);
+            else place.copy(beforeEye(eye, metres(0.2), metres(-0.24) - height / 2, metres(0.6)));
             turn.setFromAxisAngle(Y, eye.yaw);
           } else {
             place.set(thing.at.x, thing.at.y, thing.at.z);
@@ -138,7 +142,9 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
       lastLoosed = abilities.reloading;
       kick = Math.max(0, kick - seconds * 8);
       const spanning = abilities.reloading > 0 ? Math.sin((Math.PI * abilities.reloading) / RELOAD) : 0;
-      bow.position.copy(beforeEye(eye, metres(0.17), metres(-0.2) - spanning * metres(0.1), metres(0.5) - kick * metres(0.05)));
+      // Aiming down the sights it comes up to the middle, under the eye, and closer.
+      aimed += ((isAiming ? 1 : 0) - aimed) * (1 - Math.exp(-12 * seconds));
+      bow.position.copy(beforeEye(eye, metres(0.17) * (1 - aimed), metres(-0.2) + aimed * metres(0.11) - spanning * metres(0.1), metres(0.5) - aimed * metres(0.12) - kick * metres(0.05)));
       bow.quaternion.copy(eyeTurn);
       bow.scale.setScalar(BOW_SCALE);
 

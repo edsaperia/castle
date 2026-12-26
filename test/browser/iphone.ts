@@ -272,21 +272,33 @@ async function prototypes() {
   await page.waitForFunction(() => /"quiver":11/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
   step('a swipe beside the buttons looks round; a press on Fire shoots, and a drag from it does not look');
 
-  const [x, , z] = await place();
+  // Aim: pressed on, the fox raises the crossbow and the camera closes in; pressed again, it goes back.
+  const cameraDistance = async () => Number((await page.getAttribute('#view', 'data-camera'))!.split(' ').at(-1));
+  const fox = () => page.evaluate(() => (window as unknown as { castleChecks: { fox(): { pose: { bow: number } } } }).castleChecks.fox().pose.bow);
+  await page.tap('.play-aim');
+  assert.ok(await page.locator('.play-aim').evaluate((one: Element) => one.classList.contains('held')));
+  await page.waitForFunction(() => Number(document.querySelector('#view')!.getAttribute('data-camera')!.split(' ').at(-1)) < 0.8, null, limit);
+  assert.ok(await fox() > 0.9);
+  await phone.picture('aiming-down-the-sights');
+  await page.tap('.play-aim');
+  await page.waitForFunction(() => Number(document.querySelector('#view')!.getAttribute('data-camera')!.split(' ').at(-1)) > 1.2, null, limit);
+  assert.ok(await cameraDistance() > 1.2);
+  step('Aim, pressed on, raises the crossbow and brings the camera in over the shoulder; pressed again, it goes back');
+
+  // Jump, with one thumb walking: the feet leave the ground and come down again.
+  const [x, y0, z] = await place();
   await touch('touchStart', { x: 100, y: 250 });
   await touch('touchMove', { x: 100, y: 190 });
-  const grab = (await page.locator('.play-grab').boundingBox())!;
-  await touch('touchStart', { x: 100, y: 190 }, { x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 });
+  const jump = (await page.locator('#jump').boundingBox())!;
+  await touch('touchStart', { x: 100, y: 190 }, { x: jump.x + jump.width / 2, y: jump.y + jump.height / 2 });
   await touch('touchEnd', { x: 100, y: 190 });
-  assert.ok(await page.locator('.play-grab').evaluate((one: Element) => one.classList.contains('held')));
+  await page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, y0, limit);
   await page.waitForFunction(([fromX, fromZ]: number[]) => {
     const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
     return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
   }, [x, z], { timeout: 20_000 });
   await touch('touchEnd');
-  await page.tap('.play-grab');
-  assert.equal(await page.locator('.play-grab').evaluate((one: Element) => one.classList.contains('held')), false);
-  step('one thumb walks while the other presses Grab, which holds on until it is pressed again');
+  step('one thumb walks while the other presses Jump, and the fox leaves the ground');
 
   await page.tap('#cog');
   await page.locator('#prototypes').scrollIntoViewIfNeeded();

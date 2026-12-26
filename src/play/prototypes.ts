@@ -31,6 +31,8 @@ export interface Eyes {
   aim(): View | undefined;
   /** The body's own eye, turned the way the body faces, while the body is drawn: what it holds is before that. */
   body(): View | undefined;
+  /** Where the body holds what it carries, while it is drawn. */
+  paws(): { x: number; y: number; z: number } | undefined;
 }
 
 /**
@@ -87,7 +89,7 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
       view?.drawing.dispose();
       view = { stage, drawing: createPlayView(stage) };
     }
-    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body());
+    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body(), { paws: eyes?.paws(), isAiming: controls.isAiming });
   });
 
   return {
