@@ -47,7 +47,7 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
   if (made) return furniture(library, kind as FurnitureKind, { width: w, depth: made.depth + 1e-3, height: l }, { ...made, isLamp: false });
@@ -72,10 +72,10 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1 });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1 });
-    case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1 });
+    case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1, ...(house && { house }) });
     case 'Bookshelf': return bookshelf(library, { width: w, height: l }, { kind: 'Leather books', seed: version + 1 });
-    case 'Landscape painting': return painting(library, { subject: 'landscape', width, height: length, seed: version + 1 });
-    case 'Portrait painting': return painting(library, { subject: 'portrait', width, height: length, seed: version + 1 });
+    case 'Landscape painting': return painting(library, { subject: 'landscape', width, height: length, seed: version + 1, ...(choice && { choice }) });
+    case 'Portrait painting': return painting(library, { subject: 'portrait', width, height: length, seed: version + 1, ...(choice && { choice }) });
     case 'Banner': return banner(library, { width, height: length, seed: version + 1 });
     case 'Lectern': return lectern(library);
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });

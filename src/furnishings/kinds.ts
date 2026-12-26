@@ -23,6 +23,8 @@ import { furniture } from '../props/furniture';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
 import { wallTapestry } from '../props/wallTapestry';
+import { painting } from '../props/furnishings';
+import { CANVAS_SIZES, PAINTING_SUBJECTS, sizeOf, type PaintingChoice, type PaintingFrame, type PaintingSubject } from '../paintingFitting';
 import { METRES_PER_UNIT } from '../scale';
 import { TRACERIES, type Tracery } from '../props/windowPlans';
 
@@ -58,6 +60,18 @@ const rug = (kind: CarpetKind, first: readonly [number, number], most: readonly 
 });
 
 const LAID = ['Laid', 'Bare'];
+
+/** Each subject in the frame it is shown in here; the castle puts any in any. A house's portrait wears the arms of this page's seed. */
+const PAINTING_DESIGNS = [...PAINTING_SUBJECTS, 'House portrait'] as const;
+const FRAME_SHOWN: Record<(typeof PAINTING_DESIGNS)[number], PaintingFrame> = {
+  Portrait: 'Dark wood', Landscape: 'Carved', Seascape: 'Gilt', 'Still life': 'Dark wood', Hunt: 'Gilt', Battle: 'Carved', Devotional: 'Gilt', 'Castle view': 'Gilt', 'House portrait': 'Carved',
+};
+/** The largest size of painting that fits a wall. */
+function paintingFor(design: string, width: number, height: number, seed: number): PaintingChoice | undefined {
+  const subject: PaintingSubject = design === 'House portrait' ? 'Portrait' : (design as PaintingSubject);
+  const size = [...CANVAS_SIZES].reverse().find((one) => sizeOf({ subject, size: one }).width <= width && sizeOf({ subject, size: one }).height <= height);
+  return size && { subject, size, seed, frame: FRAME_SHOWN[design as keyof typeof FRAME_SHOWN], ...((design === 'House portrait' || design === 'Battle' || design === 'Castle view') && { house: { seed, house: 0 } }) };
+}
 const table = (kind: TableKind): Kind => ({
   name: kind, place: 'floor', designs: LAID, first: [2.2, 6.6], most: [6, 16],
   fit(width, length) {
@@ -209,6 +223,17 @@ export const KINDS: readonly Kind[] = [
       return found && { counts: `two ends and ${count(found.middles, 'middle unit')}, on a dais`, size: [found.width, found.length] };
     },
     make: (library, width, length, design) => highTable(library, { width, length }, { isDressed: design === 'Laid' }),
+  },
+  {
+    name: 'Painting', place: 'wall', isAtEyeLevel: true, designs: PAINTING_DESIGNS, first: [1.5, 1.2], most: [4, 3],
+    fit(width, height, design) {
+      const found = paintingFor(design, width, height, 1);
+      return found && { counts: `a ${found.size.toLowerCase()} in a ${found.frame.toLowerCase()} frame`, size: [sizeOf(found).width, sizeOf(found).height] };
+    },
+    make(library, width, height, design) {
+      const choice = paintingFor(design, width, height, library.seed);
+      return choice && painting(library, { ...sizeOf(choice), choice });
+    },
   },
   {
     name: 'Tapestry', place: 'wall', isHung: true, designs: TAPESTRY_DESIGNS, first: [3, 1.9], most: [12, 6],
