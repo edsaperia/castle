@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Castle: walking</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/walkPage.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="A cathedral and two stair towers among hills, seen by someone walking there"></canvas>
+    <div id="controls">
+      <button type="button" id="full-screen" hidden>Full screen</button>
+      <button type="button" id="start-again">Start again</button>
+      <button type="button" id="new-seed">New seed</button>
+      <output id="seed">Seed 1</output>
+    </div>
+    <p id="help">Click to look around with the mouse, and Esc to stop. W A S D or the arrow keys walk; hold Shift to go faster.</p>
+    <p id="making">Making the land…</p>
+    <div id="move-stick" class="stick" aria-hidden="true"><span>Move</span></div>
+    <div id="look-stick" class="stick" aria-hidden="true"><span>Look</span></div>
+    <div id="turn-phone">Turn your phone on its side to walk.</div>
+    <script type="module" src="/src/walkPage.ts"></script>
+  </body>
+</html>
