@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CastleRecipe, Symmetry } from '../src/recipe/recipe';
-import { createTopology, type Topology } from '../src/topology/topology';
+import { createTopology } from '../src/topology/createTopology';
+import type { Topology } from '../src/topology/topology';
 import { countSeparatePaths, reachable, type Edges } from './helpers/separatePaths';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);

@@ -1,5 +1,3 @@
-import type { RecipeRequest } from '../recipe/recipe';
-
 /**
  * - `entrance`: where every path starts, on floor 1.
  * - `topRoom`: the special destination room on the top floor, where every path ends.
@@ -33,8 +31,4 @@ export interface Topology {
   paths: string[][];
   /** Each place's id and the id of its mirror image (its own, on the mirror line); null without mirror symmetry. */
   mirror: Record<string, string> | null;
-}
-
-export function createTopology(_request: RecipeRequest, _seed: number): Topology {
-  return { floors: 0, places: [], connections: [], paths: [], mirror: null };
 }
