@@ -3,6 +3,7 @@
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
+import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { vaultOver } from './ceilings';
@@ -330,7 +331,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
   }
 
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, fixed?: readonly [lean: number, off: number]): boolean {
     const room = storeys.at(floor, id);
     const found = sideOf(floor, id, edge);
     if (!found) return false;
@@ -362,6 +363,14 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
     });
     const first = chance(`hand ${name}`) < 0.5 ? 'left' : 'right';
     const choices = style.leaves === 2 ? [['left', 'right'] as const] : [[first] as const, [first === 'left' ? 'right' : 'left'] as const];
+    if (fixed) {
+      for (const hand of ['left', 'right'] as const) {
+        const { middle, front, leaf } = stand(hand, ...fixed);
+        add(partOf(style, way, hand), idOf(room), middle, floor, Math.atan2(front[1], front[0]), true);
+        taken.set(floor, [...(taken.get(floor) ?? []), leaf]);
+      }
+      return true;
+    }
     const hasQuiet = [id, ...cell.sides.map(({ beyond }) => beyond)].some((one) => quietSides.has(`${floor} ${one}`));
     for (const [isWide, lean, off] of (hasQuiet ? [true, false] : [true]).flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
       for (const hands of choices) {
@@ -387,10 +396,16 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
   }
 
   for (const [i, { floor, cell, edge }] of plan.gates.entries()) {
-    raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
+    const { gatehouse, kind, out, ...frame } = entrancesOf(plan)[i];
+    // A palace has none.
+    if (kind !== 'porch') raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
     // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
     const { beyond } = sideOf(floor, cell, edge)!.side;
-    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`);
+    // In a passage they stand straight out along its walls, and another portcullis hangs in its front arch.
+    if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? [0, BACK_FACE - HALF_WALL - SURROUND.proud] : undefined);
+    if (!gatehouse) continue;
+    const { passage, arch } = gatehouse;
+    add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
   }
 
   /** Which of a way's two cells its door opens into: a room rather than a corridor, and the grander of two rooms. */

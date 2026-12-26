@@ -2,7 +2,7 @@
 import { DEFAULT_RECIPE, readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 
 const COUNTS = [['floors', 'floors'], ['paths', 'pathsToTopRoom'], ['rooms', 'otherDestinationRooms']] as const;
-const CHOICES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['site', 'siteKind']] as const;
+const CHOICES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 
 export interface Chooser {
   /** Opens it, filled in with the recipe of the castle there is. */
