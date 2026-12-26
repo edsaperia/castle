@@ -18,6 +18,24 @@ const LAMP_GAIN = 1.35;
 const LET_THROUGH = 1.7;
 /** Fog indoors is this much of the fog outside. */
 const INDOOR_FOG = 0.12;
+/** How much brighter a wall that faces the bright side of the sky is than one side on to it, under a clear sky and under cloud. */
+const FROM_BRIGHT_SIDE = { clear: 0.16, cloud: 0.36 };
+/** The palest stone reflects this much. Under cloud, a wall of it is no brighter than this share of the sky behind it. */
+const PALEST_STONE = 0.8;
+const UNDER_THE_SKY = 0.72;
+
+const brightnessOf = (hex: number) => {
+  const { r, g, b } = new THREE.Color(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** How much of the sky's soft light the stone outside is given, so that it stands in its land and does not shine out of it. */
+function stoneUnder({ ambient, gradient, sun }: Sky): number {
+  const wall = (PALEST_STONE * ambient.strength * (brightnessOf(ambient.sky) + brightnessOf(ambient.ground))) / 2 / Math.PI;
+  const share = Math.min(1, (brightnessOf(gradient.middle) * UNDER_THE_SKY) / wall);
+  // Only as far as the sky is covered.
+  return 1 - (1 - share) * (1 - sun.visibility);
+}
 
 /** The carved stone's chisel marks are kept faint: a candle close by throws them into relief like the grain of wood. */
 export const CARVED_STONE_RELIEF = 0.25;
@@ -58,6 +76,9 @@ export function createCastleLight(): CastleLight {
     sunThroughGlass: { value: BLANK as THREE.Texture },
     throughGlass: { value: 1 },
     skyIndoors: { value: 1 },
+    stoneOutdoors: { value: 1 },
+    /** The level way to the bright side of the sky, as long as that counts for. In the drawing's coordinates. */
+    brightWay: { value: new THREE.Vector3() },
     seconds: { value: 0 },
   };
   uniforms.lamps.value.needsUpdate = true;
@@ -66,6 +87,10 @@ export function createCastleLight(): CastleLight {
     setSky(sky) {
       uniforms.throughGlass.value = LET_THROUGH * eyesUsedTo(sky);
       uniforms.skyIndoors.value = eyesUsedTo(sky);
+      uniforms.stoneOutdoors.value = stoneUnder(sky);
+      const { x, y } = sky.direct.direction;
+      const { clear, cloud } = FROM_BRIGHT_SIDE;
+      uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
     },
     setLamps(lamps, roomNumbers) {
       const { width, height, data } = lampPixels(lamps, roomNumbers);
@@ -83,7 +108,8 @@ const PARS = `
   uniform highp sampler2D lamps;
   uniform sampler2D sunThroughGlass;
   uniform vec3 lampColour;
-  uniform float throughGlass, skyIndoors, seconds;
+  uniform float throughGlass, skyIndoors, stoneOutdoors, seconds;
+  uniform vec3 brightWay;
   varying vec3 vPlace;
   /** The light that a room's lamps throw on a face there, before its own colour. Both are in the scene's coordinates. */
   vec3 lampsOn(int room, vec3 place, vec3 facing) {
@@ -108,6 +134,7 @@ const lightCorner = (room: string, spill: string, sky: string) => `
     int ownRoom = ${room};
     float skyShare = ${sky};
     float indoors = ownRoom > 0 ? 1.0 : 0.0;
+    vec3 facing = inverseTransformDirection(normal, viewMatrix);
     #if NUM_HEMI_LIGHTS > 0
       // Indoors the sky's light has come off walls all round, so the ground's colour does not fill the vaults, and white
       // stone takes most of the blue out of it.
@@ -115,7 +142,7 @@ const lightCorner = (room: string, spill: string, sky: string) => `
       roomLight = 1.25 * skyIndoors * mix(roomLight, vec3((roomLight.r + roomLight.g + roomLight.b) / 3.0), 0.45);
       reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, roomLight * BRDF_Lambert(diffuseColor.rgb), indoors);
     #endif
-    reflectedLight.indirectDiffuse *= skyShare;
+    reflectedLight.indirectDiffuse *= skyShare * mix(stoneOutdoors * (1.0 + dot(facing, brightWay)), 1.0, indoors);
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       if (ownRoom > 0) {
         vec4 fromSun = vDirectionalShadowCoord[0];
@@ -125,7 +152,6 @@ const lightCorner = (room: string, spill: string, sky: string) => `
         reflectedLight.directDiffuse *= throughGlass * glass;
       }
     #endif
-    vec3 facing = inverseTransformDirection(normal, viewMatrix);
     vec3 lamplight = lampsOn(ownRoom, vPlace, facing) + lampColour * ${spill};
     reflectedLight.indirectDiffuse += lamplight * BRDF_Lambert(diffuseColor.rgb);
   }`;
@@ -197,11 +223,14 @@ export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMate
   }]);
   uniforms.sheet = { value: sheet };
   const vertexShader = `
+    attribute vec4 cornerLight;
+    varying float skyShare;
     varying vec2 onSheet;
     varying vec3 out3;
     #include <fog_pars_vertex>
     void main() {
       onSheet = uv;
+      skyShare = cornerLight.a;
       out3 = normalize(mat3(modelMatrix) * normal);
       vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mvPosition;
@@ -212,6 +241,7 @@ export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMate
     fragmentShader: `
       uniform sampler2D sheet;
       uniform vec3 skyGlow, sunGlow, sunWay, lampGlow, sheen;
+      varying float skyShare;
       varying vec2 onSheet;
       varying vec3 out3;
       #include <common>
@@ -227,13 +257,13 @@ export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMate
     // The inside sheet faces into the room, so the sun is behind it when it faces away.
     inside: make('gl_FragColor = vec4(glass * (skyGlow + sunGlow * smoothstep(0.0, 0.35, -dot(out3, sunWay))), 1.0);', String(INDOOR_FOG)),
     // From outside the glass is dark by day, with the sky faintly in it, and by night the candles show through.
-    outside: make('gl_FragColor = vec4(glass * (lampGlow + skyGlow * 0.06) + sheen, 1.0);', '1.0'),
+    outside: make('gl_FragColor = vec4(glass * (lampGlow + skyGlow * 0.06 * skyShare) + sheen * skyShare, 1.0);', '1.0'),
     setSky(sky, sunWay) {
       const eyes = eyesUsedTo(sky);
       uniforms.skyGlow.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.42 * eyes);
       uniforms.sunGlow.value.setHex(sky.direct.colour).multiplyScalar(sky.direct.strength * 0.4 * eyes);
       uniforms.sunWay.value.copy(sunWay);
-      uniforms.sheen.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.035);
+      uniforms.sheen.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.035 * stoneUnder(sky));
       uniforms.lampGlow.value.copy(FLAME_LIGHT).multiplyScalar(0.55 * Math.min(1, Math.max(0, eyes - 1)) + 0.04);
     },
   };

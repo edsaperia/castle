@@ -13,6 +13,7 @@ import { furnish, type Furnishings } from './furnish';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
+import { shadeOutside } from './skyShade';
 import { spiralFlight, straightFlight } from './stairs';
 import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
@@ -155,11 +156,13 @@ class Dresser {
     const lamps = placeLamps(about);
     const furnishings = furnish({ ...about, lamps });
     const { lit, light: furnishingLight } = litPieces(furnishings);
+    const outside = [...this.patches.values()].map((maker) => maker.finish());
+    shadeOutside(outside, storeys);
     bakeLight(new Map([...rooms, ...lit].map(([id]) => [id, [...(rooms.get(id) ?? []), ...(lit.get(id) ?? [])]])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
       plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
-      outside: [...this.patches.values()].map((maker) => maker.finish()),
+      outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
     };
   }
@@ -320,7 +323,7 @@ class Dresser {
       };
       const mitres = [mitre(i, stands[(i + n - 1) % n].kind === 'wall'), mitre(i + 1, stands[(i + 1) % n].kind === 'wall')] as const;
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
       if (indoors && stand.opening === 'gate' && hole) portcullis(maker, frame, hole);
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides.
@@ -365,6 +368,12 @@ class Dresser {
     const sides = this.storeys.cells.get(beyond)!.sides;
     const i = sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
     return this.windowHoles.get(`${floor} ${beyond} ${i}`);
+  }
+
+  /** Where the light on an outside wall changes fast: at its foot, and under the ledge at its top. */
+  private lightBands(floor: number, id: string, { beyond }: Side): number[] {
+    const hasFoot = floor === 1 || isBuilt(this.storeys.at(floor - 1, id));
+    return [...(hasFoot ? [0, 0.3, 0.8] : []), ...(isBuilt(this.storeys.at(floor + 1, beyond)) ? [] : [FLOOR - LEDGE.deep - 0.45, FLOOR - LEDGE.deep])];
   }
 
   /** A narrow slit for archers, in some of the curtain wall's bare stretches. */

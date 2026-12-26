@@ -16,6 +16,12 @@ const KINDS = [
   createCastle({ ...DEMO_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core' }, 1),
 ];
 
+/** Here a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall. */
+const BRIDGE_AT_A_TOWER = (() => {
+  const plan = firstPlan({ ...DEMO_RECIPE, curtainWall: 'irregular' }, 1);
+  return { plan, dressed: dressCastle(plan) };
+})();
+
 describe('castles of every kind', () => {
   it('have the wall, the symmetry and the gates they are asked for', () => {
     expect(KINDS.map(({ plan: { recipe, gates } }) => [recipe.curtainWall, recipe.symmetry, gates.length])).toEqual([
@@ -54,14 +60,10 @@ describe('castles of every kind', () => {
     });
   });
 
-  // In the first, a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall.
   it.each([
-    ['an irregular wall', { ...DEMO_RECIPE, curtainWall: 'irregular' }],
-    ['a half turn', { ...DEMO_RECIPE, curtainWall: 'octagonal', symmetry: 'halfTurn' }],
-    ['two rings, eightfold', { ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' }],
-  ] as const)('have no holes, and draw all that is seen: %s', (_, recipe) => {
-    const plan = firstPlan(recipe, 1);
-    each([{ plan, dressed: dressCastle(plan) }], (castle) => {
+    ['an irregular wall', BRIDGE_AT_A_TOWER], ['a half turn', KINDS[1]], ['two rings, eightfold', KINDS[2]],
+  ] as const)('have no holes, and draw all that is seen: %s', (_, one) => {
+    each([one], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       const wrong = new Set<string>();
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
