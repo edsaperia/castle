@@ -172,6 +172,14 @@ class Dresser {
     const lamps = placeLamps(about);
     const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance) });
     const railings = standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed);
+    // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
+    for (const { cell, side } of doors.crossed) {
+      for (const id of [cell, side.beyond!]) {
+        const { sides } = storeys.cells.get(id)!;
+        const i = sides.findIndex(({ beyond }) => beyond === (id === cell ? side.beyond : cell));
+        for (const { from, to } of [sides[(i + 1) % sides.length], sides[(i + sides.length - 1) % sides.length]]) this.onWalls.push({ from, to, low: 0, high: 1.9 });
+      }
+    }
     const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
     const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }, { open: openRailings, light: railingLight }] = [litPieces(furnishings), litPieces(doors), litPieces(railings)];
     const outside = [...this.patches.values()].map((maker) => maker.finish());

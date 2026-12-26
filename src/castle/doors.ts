@@ -446,7 +446,10 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   for (const one of narrows) {
     const at = middleOf([one.side.from, one.side.to]);
     if (crossed.some(({ side }) => distance(middleOf([side.from, side.to]), at) < APART)) continue;
-    if (hang(IRON_DOUBLE, 1, one.cell, [one.side.from, one.side.to], `across ${one.cell}`, { side: one.side, way: COURT_WAY })) crossed.push(one);
+    // They open to whichever side has room beside its walls' own doors.
+    const beyond = storeys.cells.get(one.side.beyond!)!.sides.find((side) => side.beyond === one.cell)!;
+    const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
+    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { side, way: COURT_WAY }))) crossed.push(one);
   }
   return { models, pieces, blind, crossed };
 }

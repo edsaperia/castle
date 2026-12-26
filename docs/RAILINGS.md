@@ -26,7 +26,7 @@ In grid units, 2 m each.
 
 - **Forecourts.** Two castles in three have the land before each gate railed in: five cells wide and three deep, about 17 by 10 m, with a post at every corner of the grid and tall gates on the paved way. The player starts just outside them. The rails meet the castle's own wall at both ends.
 - **Round courts.** Three courts in five have railings in arches where a corridor runs beside them, in place of the wall. They are openings of `Storeys` (`railing` and `railingOnBase`), like the grilles in [DOORS.md](DOORS.md), so `sight.ts` sees through them both ways and light comes in by them. Such a court has no lowered portcullis besides.
-- **Across courts.** Where a court is one cell wide between two walls, tall gates may stand open across it, at least 12 m from any others.
+- **Across courts.** Where a court is one cell wide between two walls, tall gates may stand open across it, at least 12 m from any others. They open to whichever side leaves the doors in its walls free; where neither does, there are none, so only about one castle in three has them.
 
 Each forecourt and each court has one of three **styles**: *iron* from the ground, *on a base*, a low stone wall, or *alternate*, with every other bay of stone.
 
