@@ -11,7 +11,7 @@ import { facesOf } from './helpers/castleChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** Ed's castle of 2026-12-26, "Vaulting that doesn't connect properly", and others with octagons among their cells. */
-const CASES: [string, RecipeRequest, number][] = [['Ed’s', DEMO_RECIPE, 427942], ['the demo’s', DEMO_RECIPE, 2], ['a usual one', USUAL_RECIPE, 7], ['a mirrored one', { ...USUAL_RECIPE, symmetry: 'mirror' }, 11]];
+const CASES: [string, RecipeRequest, number][] = [['Ed’s', DEMO_RECIPE, 427942], ['the one the fault hunter first found it in', DEMO_RECIPE, 1], ['the demo’s', DEMO_RECIPE, 2], ['a usual one', USUAL_RECIPE, 7], ['a mirrored one', { ...USUAL_RECIPE, symmetry: 'mirror' }, 11]];
 
 /** A place where the side of an octagon is split between two cells, with one or both open to it. */
 interface Junction { room: string; floor: number; middle: Point; way: Point; from: Point[] }
@@ -43,10 +43,10 @@ describe.each(CASES)('the vaults between an octagon and the cells beside it: %s'
   let level: ReturnType<typeof createMeshLevel>;
   beforeAll(() => {
     castle = dressCastle(firstPlan(recipe, seed));
-    // Enough of them, and all where Ed stood.
+    // Enough of them, and all where Ed stood and where the hunter looked.
     const all = junctionsOf(castle);
     const every = Math.ceil(all.length / 24);
-    junctions = all.filter(({ room }, i) => i % every === 0 || seed === 427942 && room === 'corridor-64');
+    junctions = all.filter(({ room }, i) => i % every === 0 || seed === 427942 && room === 'corridor-64' || seed === 1 && room === 'chamber-44');
     level = createMeshLevel(castleSolids(castle));
   });
 
