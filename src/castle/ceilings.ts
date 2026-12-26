@@ -8,6 +8,8 @@ import { vaultHeights } from './measures';
 import type { MeshMaker, Place } from './meshData';
 
 const RIB = { half: 0.045, deep: 0.075 };
+/** What is there to be seen from behind lies this far over the web itself. */
+const BACK = 0.004;
 
 /** Whether p, q and r lie on one line. */
 const inLine = (p: Point, q: Point, r: Point) => Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) < 1e-6;
@@ -145,10 +147,20 @@ export function vault(maker: MeshMaker, outline: readonly Point[], centre: Point
         base + edgeAt(corner, 1 - course) * (1 - t) + corner.rib(1 - course) * t,
       ];
     };
-    maker.sheetThrough('Carved stone', rows.map((inward) => [
+    const sheet = rows.map((inward) => [
       ...stops.map((k) => web(b, 1 - k, 1 - inward)),
       ...stops.slice(0, -1).reverse().map((k) => web(a, 1 - k, 1 - inward)),
-    ]));
+    ]);
+    maker.sheetThrough('Carved stone', sheet);
+    // From a pushed-in corner the web rises faster than the rib beside it, and so the first bit of it is seen from behind
+    // by whoever stands in the octagon there.
+    const isPushedIn = [i + corners.length - 1, i + 1].some((k) => inLine(corners[k % corners.length].at, corners[(k + 1) % corners.length].at, centre));
+    if (isPushedIn) {
+      for (const k of [0, sheet[0].length - 2]) {
+        const lifted = [sheet[1][k + 1], sheet[0][k + 1], sheet[0][k]].map(([x, y, z]): Place => [x, y, z + BACK]);
+        maker.face('Carved stone', lifted);
+      }
+    }
     if (!isOpen(i)) return;
     // The agreed arch over an open edge springs from the same height in both cells. Where this cell's web is higher,
     // stone fills the space between.

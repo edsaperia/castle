@@ -10,7 +10,7 @@ import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import type { Timber } from '../props/furnitureWork';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
-import type { Lamp } from './lamps';
+import { FIREPLACE_BLOCK, type Lamp } from './lamps';
 import { COLUMN, HALF_WALL, PIER, wayThrough } from './measures';
 import type { Side, Storeys } from './storeys';
 
@@ -132,7 +132,11 @@ export class RoomFloor {
     this.bodies.push(...leaves);
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
       if (own !== room.id) continue;
-      if (kind === 'Fireplace') this.kept.push(standing([x, y], facing, FIRE.width, FIRE.depth));
+      if (kind === 'Fireplace') {
+        this.kept.push(standing([x, y], facing, FIRE.width, FIRE.depth));
+        // It stands out from its wall, and nobody walks through it.
+        this.bodies.push(standing([x, y], facing, FIREPLACE_BLOCK.width, FIREPLACE_BLOCK.depth));
+      }
       if (kind === 'Floor candelabrum') this.bodies.push({ at: [x, y], run: [1, 0], long: CANDELABRUM, wide: CANDELABRUM });
     }
     // Along every route, from the middle of each cell to the ways on.

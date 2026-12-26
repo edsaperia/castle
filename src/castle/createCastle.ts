@@ -16,7 +16,7 @@ import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
 import { groundOf, type GardenPiece } from './garden';
-import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
+import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, type Lamp } from './lamps';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
@@ -48,8 +48,6 @@ export interface Castle {
   start: Player;
 }
 
-/** A fireplace as the player meets it, with its hearth stone. */
-const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
 
 /** Beside a river or a gorge, what keeps the player out of it ends under the castle's upper floors: 3 m. */
 const LOW_BARRIER = 1.5;
@@ -128,11 +126,12 @@ function startOn(plan: FloorPlan, approach: Approach | null): Player {
 /** So low down, the open sky counts for this much on level paving (`skyShade.ts`). */
 const OPEN_SKY = 0.87;
 
-/** The road's stone, as plain data. */
-function approachStone(approach: Approach | null): MeshData[] {
+/** The stone of the road, and of what stands in the plots beside it, as plain data. */
+function approachStone(approach: Approach | null, pieces: readonly GardenPiece[] = []): MeshData[] {
   if (!approach) return [];
   const maker = new MeshMaker();
   buildApproach(maker, approach);
+  buildGarden(pieces, () => maker, maker);
   const made = maker.finish();
   for (const { light } of made) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return made;

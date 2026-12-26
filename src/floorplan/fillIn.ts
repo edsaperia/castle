@@ -13,6 +13,12 @@ const HANGS_FROM: Partial<Record<RoomKind, number>> = {
 const CHAMBERS = [[2, 2], [2, 2], [2, 3], [3, 2], [3, 3], [1, 2], [2, 1], [2, 4], [4, 2]] as const;
 const GREAT_HALLS = [[3, 5], [5, 3], [3, 4], [4, 3], [2, 4], [4, 2]] as const;
 const SMALLEST_COURT = 3;
+/** A room of so few cells would be a closet: 4 to 23 m². */
+export const CLOSET = 2;
+/** Rooms of this many cells are large enough, and take in a closet only if no other can. */
+const ROOMY: Record<RoomSizes, number> = { usual: 0, large: 9, grand: 14 };
+/** What a closet can be a bay of, if there is no room beside it that is still to get its way in. */
+const BAYS_OF: ReadonlySet<RoomKind> = new Set(['corridor', 'destinationRoom', 'chamber']);
 
 const rectangleOf = (deep: number, wide: number) => Array.from({ length: deep * wide }, (_, i) => [Math.floor(i / wide), i % wide] as const);
 const CROSS = [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1]] as const;
@@ -302,6 +308,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       const [deep, wide] = pick(CHAMBERS);
       add('chamber', floor, rectangle(corner, deep, wide, [floor]) ?? rectangle(corner, 1, 2, [floor]) ?? rectangle(corner, 2, 1, [floor]) ?? [corner]);
     }
+    if (sizes !== 'usual') joinClosets(floor);
     hangRooms(floor);
   }
   if (building.lowest > 1 && !within) checkReached();
@@ -319,6 +326,74 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     for (const here of seen) for (const there of next.get(here) ?? []) seen.add(there);
     if (building.rooms.some(({ kind, floor, cells: own }) => own.length > 0 && kind !== 'stairwell' && !own.some((cell) => seen.has(`${floor}/${cell}`)))) {
       throw new DeadEnd('part of the far bank cannot be reached');
+    }
+  }
+
+  /**
+   * Leaves no closets: a room of one or two cells joins the smallest room of the castle's own beside it, or else is a bay
+   * of a corridor or of another room beside it. A tower room joins only a room of the castle's own, and stays a room by
+   * itself where there is none. And a destination room so small takes in a room of the castle's own beside it.
+   */
+  function joinClosets(floor: number) {
+    const isOwn = (index: number) => index >= first && (building.rooms[index].kind === 'chamber' || building.rooms[index].kind === 'towerRoom');
+    const isLow = (index: number) => building.rooms[index].floorsHigh === 1 && !building.unhung.has(index);
+    /** The rooms beside one. None that is off a block on arches for one that is on it, which would leave the block with a room fewer. */
+    const beside = (index: number) => {
+      const { cells: own } = building.rooms[index];
+      return [...new Set(own.flatMap((cell) => lattice.neighbours[cell].flatMap((n) => {
+        const other = n < 0 || building.curtain[n] ? -1 : building.owner[floor][n];
+        return other >= 0 && other !== index && building.rooms[other].floor === floor && (spanned.has(n) || !spanned.has(own[0])) ? [other] : [];
+      })))];
+    };
+    const small = building.rooms.flatMap((room, index) => (index >= first && room.floor === floor && isOwn(index) && isLow(index)
+      && room.cells.length > 0 && room.cells.length <= CLOSET && !building.curtain[room.cells[0]] ? [index] : []));
+    const size = (index: number) => building.rooms[index].cells.length;
+    /** How well a room would do to join: a small one best, and one that is large enough already only if there is no other. */
+    const byFit = (rooms: number[]) => rooms.map((index) => ({ index, score: size(index) + (size(index) >= ROOMY[sizes] ? 50 : 0) + rng() })).sort((x, y) => x.score - y.score).map(({ index }) => index);
+    /** On the mirror line of a half, a bay would tie a corridor to its own image, and so one route to another. */
+    const keepsApart = (cells: readonly number[], host: number) => !isHalf || !cells.some((cell) => lattice.b(cell) === 0) || building.rooms[host].cells.some((cell) => lattice.b(cell) === 0);
+    building.rooms.forEach((room, index) => {
+      if (room.floor !== floor || room.kind !== 'destinationRoom' || !isLow(index) || size(index) === 0) return;
+      // Another closet may not be enough.
+      while (size(index) <= CLOSET) {
+        const own = byFit(beside(index).filter((other) => isOwn(other) && isLow(other) && keepsApart(building.rooms[other].cells, index)));
+        const cellsOf = new Map(own.map((other) => [other, building.withImages(building.rooms[other].cells)]));
+        const joined = own.find((other) => building.joinRoom(other, index));
+        if (joined === undefined) return;
+        openBay(floor, cellsOf.get(joined)!);
+      }
+    });
+    for (const index of small) {
+      if (size(index) === 0 || size(index) > CLOSET) continue;
+      const isTower = building.rooms[index].kind === 'towerRoom';
+      const [corner] = building.rooms[index].cells;
+      const to = byFit(beside(index).filter((other) => isOwn(other) && isLow(other))).find((other) => building.joinRoom(index, other, true));
+      if (to === undefined) continue;
+      if (isTower || building.rooms[to].kind === 'towerRoom') for (const cell of building.withImages([corner])) building.rooms[building.owner[floor][cell]].kind = 'chamber';
+    }
+    for (const index of small) {
+      const { kind, cells: own } = building.rooms[index];
+      if (own.length === 0 || own.length > CLOSET || kind === 'towerRoom') continue;
+      const bay = building.withImages(own);
+      const hosts = beside(index).filter((other) => keepsApart(own, other) && !isOwn(other) && isLow(other) && BAYS_OF.has(building.rooms[other].kind));
+      // Better a stretch of corridor than the one cell of a junction.
+      hosts.sort((x, y) => Number(building.rooms[x].kind === 'corridor' && building.rooms[x].place !== null) - Number(building.rooms[y].kind === 'corridor' && building.rooms[y].place !== null));
+      const host = hosts.find((other) => building.joinRoom(index, other));
+      // One that still waits for its way in is opened inside when it gets that.
+      if (host !== undefined && (host < first || arrivals.has(host))) openBay(floor, bay);
+    }
+  }
+
+  /** Opens cells that have joined a room with ways of its own to the rest of it. */
+  function openBay(floor: number, bay: readonly number[]) {
+    const isNew = new Set(bay);
+    const owners = building.owner[floor];
+    for (const one of bay) {
+      const [a, b] = [lattice.a(one), lattice.b(one)];
+      const across = building.octagons.has(one) ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([da, db]) => lattice.at(a + da, b + db)).filter((n) => building.octagons.has(n)) : [];
+      for (const other of [...lattice.neighbours[one], ...across]) {
+        if (other >= 0 && owners[other] === owners[one] && (!isNew.has(other) || other > one)) building.openings.push({ floor, one, other });
+      }
     }
   }
 
