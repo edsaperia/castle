@@ -15,12 +15,14 @@ import { chanceOf } from './chance';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
+import { groundOf, type GardenPiece } from './garden';
 import { CANDELABRUM_RADIUS, type Lamp } from './lamps';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { buildApproach, ROAD } from './entranceStone';
+import { buildGarden } from './gardenStone';
 import { groundsMap, type Grounds } from './grounds';
-import { layGround, turnFor, type CastleGround } from './ground';
+import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { MeshMaker, type MeshData } from './meshData';
 import { forecourtCells } from './railings';
@@ -45,6 +47,9 @@ export interface Castle {
 
 /** A fireplace as the player meets it, with its hearth stone. */
 const FIREPLACE_BLOCK = { width: 0.86, depth: 0.4, height: 1.2 };
+
+/** Beside a river or a gorge, what keeps the player out of it ends under the castle's upper floors: 3 m. */
+const LOW_BARRIER = 1.5;
 
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
@@ -72,8 +77,19 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 }
 
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
-export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings }: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid)];
+export const castleSolids = ({ rooms, outside, crown, lamps, furnishings, doors, railings, garden }: DressedCastle): THREE.BufferGeometry[] =>
+  [...[...rooms.values(), ...outside].flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map(geometryOf), crownStand(crown), ...lamps.flatMap(lampSolid), ...[...furnishings.pieces, ...doors.pieces, ...railings.pieces].flatMap(furnishingSolid), ...garden.pieces.flatMap(gardenSolid)];
+
+/** A piece in the garden is met as a plain block round it, so that nobody is caught in a fountain's rim. Paths are walked on. */
+function gardenSolid(piece: GardenPiece): THREE.BufferGeometry[] {
+  const { model: { kind, width, height }, at: [x, y], facing, fall = 0 } = piece;
+  if (kind === 'Garden path') return [];
+  const { from, to, radius } = groundOf(piece);
+  const isLong = kind === 'Hedge' || kind === 'Stone bench';
+  const block = isLong ? new THREE.BoxGeometry(Math.hypot(to[0] - from[0], to[1] - from[1]) + radius * 2, height, radius * 2)
+    : kind === 'Statue' || kind === 'Pillar' || kind === 'Urn' || kind === 'Planter' ? new THREE.BoxGeometry(width, height, width) : new THREE.CylinderGeometry(width / 2, width / 2, height, 16);
+  return [block.translate(0, height / 2, 0).rotateY(facing + Math.PI / 2).translate(x, -fall, -y)];
+}
 
 function furnishingSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
   if (!block) return [];
@@ -103,11 +119,12 @@ function startOn(plan: FloorPlan, approach: Approach | null): Player {
 /** So low down, the open sky counts for this much on level paving (`skyShade.ts`). */
 const OPEN_SKY = 0.87;
 
-/** The road's stone, as plain data. */
-function approachStone(approach: Approach | null): MeshData[] {
+/** The stone of the road, and of what stands in the plots beside it, as plain data. */
+function approachStone(approach: Approach | null, pieces: readonly GardenPiece[] = []): MeshData[] {
   if (!approach) return [];
   const maker = new MeshMaker();
   buildApproach(maker, approach);
+  buildGarden(pieces, () => maker, maker);
   const made = maker.finish();
   for (const { light } of made) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return made;
@@ -142,9 +159,10 @@ export function buildStone(recipe: RecipeRequest, seed: number, { plan }: Planne
 export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }: Planned = planFor(recipe, seed)): Outdoors {
   const storeys = new Storeys(plan);
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, forecourtCells(storeys, chanceOf(plan.seed)));
-  const outdoors = [groundGeometry(ground.terrain), barriers(ground.terrain), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  const approach = approachStone(ground.approach);
-  return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...approach.map(geometryOf)]) };
+  const outdoors = [groundGeometry(ground.terrain), barriers(boundsOf(ground, storeys), ground.terrain.site.channel && LOW_BARRIER), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
+  // The player meets the pieces as plain blocks.
+  const [approach, road] = [approachStone(ground.approach, ground.plotPieces), approachStone(ground.approach)];
+  return { ground, approach, start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...road.map(geometryOf), ...ground.plotPieces.flatMap(gardenSolid)]) };
 }
 
 /** What is met in either of two levels. */

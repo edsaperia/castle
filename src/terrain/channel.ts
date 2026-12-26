@@ -20,7 +20,7 @@ export interface Channel {
 /** Half the width at the top. Both are a little under five of the castle's cells across. */
 const HALF_WIDTH = 4.2;
 /** How far the ground stands above the water. */
-const BANK: Record<ChannelKind, number> = { river: 1, gorge: 8 };
+export const BANK: Record<ChannelKind, number> = { river: 1, gorge: 8 };
 /** The rise over run of the sides. */
 const STEEPNESS: Record<ChannelKind, number> = { river: 1.6, gorge: 4 };
 /** How far below the land's own water level the water runs, and its bed: as `cutRivers` makes them for a large river. */

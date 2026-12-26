@@ -28,7 +28,7 @@ const IN_CASTLE = MATERIAL_NAMES.filter((name) => name !== 'Rubble wall');
 export const FOR_FURNISHINGS: readonly MaterialName[] = ['Rough timber', 'Wrought iron', 'Gilding', 'Tapestry'];
 /** The materials in two shares of about the same work: the first with all that the furnishings need. */
 export const MATERIAL_SHARES: readonly (readonly MaterialName[])[] = (() => {
-  const second: readonly MaterialName[] = ['Ashlar wall', 'Carved stone', 'Meadow grass'];
+  const second: readonly MaterialName[] = ['Ashlar wall', 'Carved stone', 'Meadow grass', 'Gravel', 'Box hedge'];
   return [IN_CASTLE.filter((name) => !second.includes(name)), second];
 })();
 /** Pieces that share pictures are made on one thread, so that each picture is painted once: the first for all the rest. */

@@ -7,7 +7,7 @@ import type { Point } from '../src/grid/grid';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { look, placePlayer, STAND_STILL, tick, type Player, type Wish } from '../src/player/movement';
-import { lookFromStick, stickPush, wishFromStick } from '../src/player/sticks';
+import { lookFromSwipe, stickPush, wishFromStick } from '../src/player/sticks';
 import { createWalk } from '../src/player/walk';
 import { createRng } from '../src/rng';
 
@@ -327,9 +327,25 @@ describe('the touch sticks', () => {
     expect(wishFromStick(stickPush(0, -45)).fast).toBe(false);
   });
 
-  it('looks right and up, slowly for a small push and 150° a second for a full one', () => {
-    expect(lookFromStick(stickPush(56, 0)).left).toBeCloseTo(-2.618, 3);
-    expect(lookFromStick(stickPush(32.2, 0)).left).toBeCloseTo(-0.6545, 3); // a quarter of that at half a push
-    expect(lookFromStick(stickPush(0, -56)).up).toBeGreaterThan(1);
+  it('needs a shorter or a longer push for the same pace at another reach', () => {
+    expect(wishFromStick(stickPush(0, -28, 28))).toEqual({ right: 0, forward: 1, fast: true });
+    expect(stickPush(16.1, 0, 28).right).toBeCloseTo(0.5, 5); // half way from 4.2 to 28
+    expect(wishFromStick(stickPush(0, -56, 80)).fast).toBe(false);
+  });
+});
+
+describe('a swipe to look', () => {
+  it('turns half way round for 422 px, half the width of a common phone held sideways', () => {
+    expect(lookFromSwipe(422, 0).left).toBeCloseTo(-Math.PI, 9);
+    expect(lookFromSwipe(-105.5, 0).left).toBeCloseTo(Math.PI / 4, 9);
+  });
+
+  it('looks up for a swipe up, by as much for each pixel', () => {
+    expect(lookFromSwipe(0, -105.5)).toEqual({ left: expect.closeTo(0, 9), up: expect.closeTo(Math.PI / 4, 9) });
+  });
+
+  it('is the same whether it comes in one piece or in many', () => {
+    const pieces = [3, 40, -7, 64].map((right) => lookFromSwipe(right, 0).left);
+    expect(pieces.reduce((sum, left) => sum + left, 0)).toBeCloseTo(lookFromSwipe(100, 0).left, 9);
   });
 });
