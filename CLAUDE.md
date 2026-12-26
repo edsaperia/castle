@@ -36,6 +36,7 @@ When this file describes the code differently from how it is, follow the code, s
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
   - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
+  - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
   - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/` and `src/player/meshLevel.ts`.
 - **The pages:** `npm run dev` serves eleven:

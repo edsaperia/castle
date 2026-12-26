@@ -22,7 +22,8 @@ export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
-  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay';
+  | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay'
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -80,6 +81,8 @@ export interface FurnishOptions {
   lamps: readonly Lamp[];
   /** What the door leaves of a room take up, standing open. */
   leavesIn(room: string): readonly Footprint[];
+  /** Rooms furnished by something else, such as the chapel: left alone here. */
+  apart?: ReadonlySet<string>;
 }
 
 /** Clear floor left round a carpet, and between a run's walls and a table's space. */
@@ -99,7 +102,7 @@ const DEEPEST = 0.15;
 
 const LEVELS = { landscape: { width: 0.65, height: 0.5 }, portrait: { width: 0.42, height: 0.54 }, banner: { width: 0.5, height: 1.05 } };
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
   const { plan } = storeys;
   const models: Model[] = [];
   const numbers = new Map<string, number>();
@@ -427,11 +430,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn 
 
   // Bedchambers come first, for the rooms beside them to go with them.
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
-  for (const room of plan.rooms) if (uses.get(room.id) === 'solar') furnishChamber(room, 'bedchamber');
+  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell') continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

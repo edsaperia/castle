@@ -11,8 +11,8 @@ declare module '../feature' {
 export const furnishings = feature({
   name: 'furnishings',
 
-  make({ storeys, chance, hasVault, hasWindow, made: { lamps, doors } }) {
-    const { candles, ...own } = furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn: leavesOf(doors) });
+  make({ storeys, chance, hasVault, hasWindow, made: { lamps, doors, chapel } }) {
+    const { candles, ...own } = furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn: leavesOf(doors), apart: new Set(chapel.chapels.map(({ room }) => room)) });
     return { ...clearOfDoors(own, doors), candles };
   },
   props: (own) => own,
