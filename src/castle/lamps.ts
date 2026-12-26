@@ -6,6 +6,7 @@ import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
 import type { Place } from './meshData';
+import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { PlanCell, Side, Storeys } from './storeys';
 
 export type LampKind = 'Chandelier' | 'Floor candelabrum' | 'Wall torch' | 'Fireplace';
@@ -155,7 +156,12 @@ export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions
 
   /** A torch either side of each gate. */
   function gateLamps(): Lamp[] {
-    return plan.gates.flatMap(({ edge: [p, q], inward }) => {
+    return plan.gates.flatMap(({ edge: [p, q], inward }, i) => {
+      const entrance = entrancesOf(plan)[i];
+      const { gatehouse, porch, along: [ax, ay], out } = entrance;
+      // In a gatehouse they light its passage, between the doors and the front arch; in a porch they are beside the door.
+      if (gatehouse) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * gatehouse.passage.halfWidth, gatehouse.passage.length / 2), TORCH_HEIGHT], Math.atan2(-side * ay, -side * ax)));
+      if (porch) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * 1.08, BACK_FACE), TORCH_HEIGHT], Math.atan2(out[1], out[0])));
       const along = direction(p, q);
       const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       return [-1, 1].map((side) => lamp('Wall torch', null,

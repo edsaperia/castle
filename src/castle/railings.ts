@@ -5,6 +5,7 @@ import { fitLeaves, LEAF, openLeaf, RAILINGS, type ArchedWay } from '../doorFitt
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { OUTDOORS, type DoorPart } from './doors';
+import { entrancesOf } from './entrances';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { wayThrough } from './measures';
 import { isIndoors, isRoom, type Grille, type Side, type Storeys } from './storeys';
@@ -44,6 +45,8 @@ export function forecourtsOf(storeys: Storeys, chance: Chance): Forecourt[] {
   if (chance('forecourt') >= HAS_FORECOURT) return [];
   const style = STYLES[Math.floor(chance('forecourt style') * STYLES.length)];
   return plan.gates.flatMap(({ edge, inward }, gate): Forecourt[] => {
+    // A porch's steps go down where it would be.
+    if (entrancesOf(plan)[gate].kind === 'porch') return [];
     const [mx, my] = middleOf(edge);
     const across: Point = [-inward[1], inward[0]];
     const step = distance(...edge);

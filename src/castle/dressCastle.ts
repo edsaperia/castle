@@ -17,6 +17,8 @@ import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './mes
 import { forecourtsOf, narrowsOf, railedWalls, standRailings, type Railings } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
 import { shadeOutside } from './skyShade';
+import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
+import { buildEntrance } from './entranceStone';
 import { spiralFlight, straightFlight } from './stairs';
 import { brokenWall, fallenStone, growIvy, growTuft } from './ruins';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
@@ -88,7 +90,9 @@ const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 10
 export function isPaved(storeys: Storeys, id: string): boolean {
   const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
   if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
-  return storeys.plan.gates.some(({ edge: [p, q], inward }) => {
+  return storeys.plan.gates.some(({ edge: [p, q], inward }, i) => {
+    // Before a porch the ground is lower, and it has paving of its own.
+    if (entrancesOf(storeys.plan)[i].kind === 'porch') return false;
     const [dx, dy] = [centre[0] - (p[0] + q[0]) / 2, centre[1] - (p[1] + q[1]) / 2];
     const out = -(dx * inward[0] + dy * inward[1]);
     return out > 0 && out < PAVED_BEFORE_GATE * 1.707 && Math.abs(dx * inward[1] - dy * inward[0]) < 0.5;
@@ -163,6 +167,7 @@ class Dresser {
     }
     for (const stair of plan.stairs) this.buildStair(stair);
     this.buildPiersUnderBridges();
+    for (const entrance of entrancesOf(plan)) buildEntrance(this.outsideMaker(entrance.at), entrance);
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
     const about = {
@@ -225,8 +230,10 @@ class Dresser {
    * How high over its floor a storey's wall is covered by a roof standing against its outside: 0 where it is clear, and
    * Infinity where the other side is not open air or a walk at all.
    */
-  private coveredTo(floor: number, { beyond }: Side, from: string): number {
+  private coveredTo(floor: number, { beyond, from: p, to: q }: Side, from: string): number {
     if (beyond === undefined || isBuilt(this.storeys.at(floor, beyond))) return Infinity;
+    // Not behind a gatehouse or a porch, either.
+    if (!this.storeys.isInside(beyond) && wallCoveredTo(this.plan, p, q) > (floor - 1) * FLOOR + 0.5) return Infinity;
     const roof = this.roofs.get(`${floor} ${beyond}`);
     if (!roof) return 0;
     if (roof.kind !== 'pitched') return Infinity;
@@ -362,6 +369,9 @@ class Dresser {
       }
       if (!indoors && foot === 0 && floor === 1) panel(maker, 'Ashlar wall', frame, 0, side.length, HALF_WALL, -FOOTING, 0);
       if (!indoors) {
+        // No banner hangs behind what stands before a gate.
+        const hidden = storeys.isInside(id) ? 0 : wallCoveredTo(this.plan, side.from, side.to, true);
+        if (hidden > base) this.takeWall(frame, side.length, base, hidden);
         this.ledge(maker, frame, floor, side, mitres);
         this.plantsOnWall(maker, frame, floor, cell, i, hole !== undefined, stand.opening !== null);
       }
@@ -436,8 +446,10 @@ class Dresser {
 
   /** What grows on an outside wall: grass along its foot and on its ledge, and ivy that hangs or climbs. */
   private plantsOnWall(maker: MeshMaker, frame: ReturnType<typeof frameOf>, floor: number, { id, sides }: PlanCell, i: number, hasHole: boolean, isWay: boolean) {
-    const { length, beyond } = sides[i];
-    if (length < 0.99) return;
+    const { length, beyond, from, to } = sides[i];
+    if (length < 0.99 || !this.storeys.isInside(id) && wallCoveredTo(this.plan, from, to) > (floor - 1) * FLOOR) return;
+    // Nor on a porch's landing.
+    if (floor === 1 && isUnderEntrance(this.plan, ...frame.at(length / 2, 0.4, 0).slice(0, 2) as [number, number], 0)) return;
     const roll = (what: string) => this.chance(`${what} ${floor} ${id} ${i}`);
     const isTop = !isBuilt(this.storeys.at(floor + 1, beyond));
     if (isTop && roll('ledge') < 0.2) {
@@ -478,7 +490,7 @@ class Dresser {
         const own = (what: string) => roll(`fallen ${what} ${i} ${k}`);
         if (own('there') > 0.65) continue;
         const [fx, fy] = at(length * own('along'), 0.4 + 1.6 * own('out') ** 2, 0);
-        if (this.plan.gates.some(({ edge: [p, q] }) => Math.hypot(fx - (p[0] + q[0]) / 2, fy - (p[1] + q[1]) / 2) < 3)) continue;
+        if (entrancesOf(this.plan).some(({ kind, at: [gx, gy] }) => Math.hypot(fx - gx, fy - gy) < (kind === 'plain' ? 3 : 6))) continue;
         fallenStone(this.outsideMaker([fx, fy]), [fx, fy], -0.05, 0.22 + 0.3 * own('size'), own('turn') * Math.PI, (own('tip') - 0.5) * 0.9);
       }
     }
