@@ -121,7 +121,7 @@ A phone has no console, so the page says it itself.
 
 ## Known limits
 
-- The first castle of a visit takes about 3.5 s to make on the build machine, and the next ones about 2 s, which has four processor cores and draws without a graphics chip. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
+- On the build machine, which has four processor cores and draws without a graphics chip, the first castle of a visit takes about 3.5 s to make, and the next ones about 2 s. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
 - Fireplaces have no chimneys.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows.
