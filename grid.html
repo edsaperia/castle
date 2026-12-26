@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: the sketch grid</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="A patch of the sketch grid in 3D"></canvas>
+    <nav id="pages"><a href="topology.html">Topology</a> <a href="floorplan.html">Floor plan</a></nav>
+    <div id="controls">
+      <button type="button" data-pattern="classic">Classic</button>
+      <button type="button" data-pattern="tiltedSquares">Tilted squares</button>
+      <button type="button" data-pattern="island">Island</button>
+      <button type="button" data-pattern="random">Random</button>
+      <button type="button" id="new-seed">New seed</button>
+      <output id="seed">Seed 1</output>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
