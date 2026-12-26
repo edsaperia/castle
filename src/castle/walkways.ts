@@ -1,15 +1,17 @@
 // The stone of the walkways at height (docs/WALKWAYS.md): decks on brackets along walls, stairs up them, and where the
 // balustrades at their edges stand. All the balusters are copies of one prop, so that however many there are, they are
 // drawn at once.
+import { PARAPET_THICKNESS } from '../architecture/battlements';
 import { direction, leftOf } from '../architecture/plan';
-import type { Walkway } from '../floorplan/floorPlan';
+import type { FloorPlan, Walkway } from '../floorplan/floorPlan';
 import { stairDeck, WALKWAY_REACH, type DeckPiece } from '../floorplan/walkways';
 import type { Point } from '../grid/grid';
+import { OUTDOORS } from './doors';
 import type { Furnishing, Furnishings } from './furnish';
 import { frameOf, pier } from './halfWall';
 import { FLOOR, HALF_WALL, PARAPET } from './measures';
 import type { MeshMaker, Place } from './meshData';
-import type { Storeys } from './storeys';
+import { isRoom, pointKey, type Filling, type Side, type Storeys } from './storeys';
 
 /** The stone of a deck, and the moulding at its edge. */
 const DEEP = 0.14;
@@ -227,10 +229,9 @@ export function buildBalustrades({ bays, posts }: Rails, makerFor: (room: string
   }
 }
 
-/** Adds the balusters to what stands free in a castle. All are the same one. */
-export function standBalusters<T extends Furnishings>(into: T, { bays }: Rails): T {
-  if (bays.length === 0) return into;
-  const model = into.models.length;
+/** The balusters of all balustrades, for them to be drawn at once. All are the same one. */
+export function balustersOf({ bays }: Rails): Furnishings {
+  if (bays.length === 0) return { models: [], pieces: [] };
   const length = RAIL.from - PLINTH.to;
   const pieces = bays.flatMap(({ room, from, to }): Furnishing[] => {
     const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / APART));
@@ -239,11 +240,51 @@ export function standBalusters<T extends Furnishings>(into: T, { bays }: Rails):
       const share = (k + 0.5) / count;
       const [x, y, z] = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * share);
       // The rail over it is what the player meets.
-      return { model, room, at: [x, y, z + PLINTH.to], facing: Math.atan2(n[1], n[0]), block: null };
+      return { model: 0, room, at: [x, y, z + PLINTH.to], facing: Math.atan2(n[1], n[0]), block: null };
     });
   });
+  return { models: [{ kind: 'Baluster', width: 0.056 * 2, length, version: 0, railing: { kind: 'baluster', hasBase: false, way: null } }], pieces };
+}
+
+/** The share of bridges with a balustrade. */
+const BALUSTRADES = 0.6;
+
+/** In a castle with walkways, some of the bridges within its walls have a balustrade in place of battlements. The walls keep theirs. */
+export const hasBalustrade = ({ recipe }: FloorPlan, chance: (name: string) => number, here: Filling): boolean =>
+  isRoom(here) && here.kind === 'bridge' && recipe.walkways !== 'none' && chance(`balustrade ${here.id}`) < BALUSTRADES;
+
+/** Those balustrades. Their posts are the round ones that stand wherever low walls end or turn. */
+export const bridgeRails = (storeys: Storeys, chance: (name: string) => number): RailBay[] => storeys.plan.rooms.filter((room) => hasBalustrade(storeys.plan, chance, room)).flatMap(({ floor, cells }) =>
+  cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side): RailBay[] => {
+    if (['clear', 'wall'].includes(storeys.standing(floor, id, side).kind)) return [];
+    const { at } = frameOf(side.from, side.to, (floor - 1) * FLOOR);
+    return [{ room: OUTDOORS, from: at(0.01, PARAPET_THICKNESS / 2, 0), to: at(side.length - 0.01, PARAPET_THICKNESS / 2, 0) }];
+  })));
+
+/** What tells one side of a cell on a floor from another, whichever of the two cells beside it is asked. */
+const alongKey = (floor: number, [px, py]: Point, [qx, qy]: Point) => `${floor} ${pointKey([(px + qx) / 2, (py + qy) / 2])}`;
+
+/** The walls that walkways run along, where nothing else may be. */
+export function alongWalkways({ walkways }: FloorPlan) {
+  const stairs = walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides);
+  const stairCells = new Set(stairs.map(({ cell }) => cell));
+  const stairSides = new Set(stairs.map(({ edge: [p, q] }) => alongKey(0, p, q)));
+  // A stair stands against its wall from the ground up.
+  const taken = new Set(walkways.flatMap(({ kind, floor, sides }) => sides.flatMap(({ edge: [p, q] }) =>
+    Array.from({ length: kind === 'outsideStair' ? floor : 1 }, (_, i) => alongKey(floor - i, p, q)))));
+  const isTaken = (floor: number, from: Point, to: Point) => taken.has(alongKey(floor, from, to));
+  const sideOf = (storeys: Storeys, cell: string, side: number) => storeys.cells.get(cell)!.sides[side];
+  const isAlong = (storeys: Storeys, floor: number, cell: string, side: number) => { const { from, to } = sideOf(storeys, cell, side); return isTaken(floor, from, to); };
   return {
-    ...into, pieces: [...into.pieces, ...pieces],
-    models: [...into.models, { kind: 'Baluster', width: 0.056 * 2, length, version: 0, railing: { kind: 'baluster', hasBase: false, way: null } }],
+    /** Whether a walkway runs along a side on a floor, or a stair stands against it. */
+    isTaken,
+    isAlong,
+    /** The same, and for a wall in the lowest storey, whether a stair stands close before it. */
+    isBehind: (storeys: Storeys, floor: number, cell: string, side: number) =>
+      isAlong(storeys, floor, cell, side) || floor === 1 && [cell, sideOf(storeys, cell, side).beyond].some((id) => id !== undefined && stairCells.has(id)),
+    /** Whether an outside stair stands against the other face of a wall. */
+    isBehindStair: (floor: number, { from, to }: Side) => isTaken(floor, from, to) && stairSides.has(alongKey(0, from, to)),
+    /** Whether an outside stair stands in a cell, or in one next to it. */
+    isByStair: (storeys: Storeys, cell: string) => [cell, ...storeys.cells.get(cell)!.sides.map(({ beyond }) => beyond)].some((id) => id !== undefined && stairCells.has(id)),
   };
 }

@@ -14,6 +14,8 @@ export const COLUMN = 0.125;
 export const VAULT_TOP = 1.9;
 export const TIMBER_CEILING = 1.86;
 export const PARAPET = 0.5;
+/** How far outside walls go into the ground, which is not quite level. */
+export const FOOTING = 0.6;
 
 /**
  * A way or a window through a wall: an arch over upright sides. Both halves of a wall take it from its edge's length

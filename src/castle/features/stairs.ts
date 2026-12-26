@@ -1,0 +1,86 @@
+// The castle's stairs: spirals, straight flights between two walls, and open stairwells with their landings.
+import { direction, facesTowards } from '../../architecture/plan';
+import type { FloorPlan, Room, Stairwell } from '../../floorplan/floorPlan';
+import type { Point } from '../../grid/grid';
+import { feature, type Building } from '../feature';
+import { guardSide, openFlight, slab } from '../flights';
+import { FLOOR } from '../measures';
+import type { MeshMaker } from '../meshData';
+import { spiralFlight, straightFlight } from '../stairs';
+import { guardBay, type Rails } from '../walkways';
+import { OUTDOORS } from '../doors';
+
+declare module '../feature' {
+  interface Made {
+    /** Where the balustrades of the open stairwells stand. The walkways' feature builds them with its own. */
+    stairs: Rails;
+  }
+}
+
+export const stairs = feature({
+  name: 'stairs',
+
+  make(castle) {
+    const rails: Rails = { bays: [], posts: [] };
+    for (const stair of castle.storeys.plan.stairs) buildStair(castle, rails, stair);
+    buildLandings(castle, rails);
+    return rails;
+  },
+});
+
+/** Which room a stairwell's balustrades are in. */
+const wellRoom = ({ storeys }: Building, { isMagic, cells, from }: Stairwell) => (isMagic ? OUTDOORS : (storeys.at(from, cells[4]) as Room).id);
+
+function wellMaker(castle: Building, well: Stairwell): MeshMaker {
+  return well.isMagic ? castle.outsideAt(castle.storeys.cells.get(well.cells[4])!.centre) : castle.inRoom(wellRoom(castle, well));
+}
+
+/** The landings of the open stairwells, but for the lowest, which is on the floor. Where no flight goes on there is a balustrade. */
+function buildLandings(castle: Building, rails: Rails) {
+  const { storeys } = castle;
+  const { plan } = storeys;
+  for (const well of plan.stairwells) {
+    const maker = wellMaker(castle, well);
+    well.landings.forEach((id, i) => {
+      const floor = well.from + i;
+      const { centre, sides } = storeys.cells.get(id)!;
+      const height = (floor - 1) * FLOOR;
+      const flights = plan.stairs.flatMap(({ kind, bottom, top, over }) => (kind !== 'flight' ? []
+        : [...(bottom.floor === floor && bottom.cell === id ? [over![0]] : []), ...(top.floor === floor && top.cell === id ? [over!.at(-1)!] : [])]));
+      const inner = sides.filter(({ beyond }) => beyond !== undefined && well.cells.includes(beyond));
+      const wayTo = (beyond: string) => direction(centre, storeys.cells.get(beyond)!.centre);
+      if (i > 0) slab(maker, centre, wayTo(inner[0].beyond!), height);
+      // In the open it has a walk's own battlements instead.
+      if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!)) guardSide((from, to) => guardBay(rails, wellRoom(castle, well), from, to), centre, wayTo(beyond!), height);
+    });
+  }
+}
+
+function buildStair(castle: Building, rails: Rails, { kind, room: roomId, bottom, top, over }: FloorPlan['stairs'][number]) {
+  const { storeys } = castle;
+  const { plan } = storeys;
+  const base = (bottom.floor - 1) * FLOOR;
+  if (kind === 'flight') {
+    const [first, corner, last] = over!.map((id) => storeys.cells.get(id)!.centre);
+    const well = plan.stairwells.find(({ cells }) => cells.includes(bottom.cell))!;
+    openFlight(wellMaker(castle, well), (from, to) => guardBay(rails, wellRoom(castle, well), from, to), [first, corner, last], storeys.cells.get(well.cells[4])!.centre, base, well.isMagic);
+    return;
+  }
+  const maker = castle.inRoom(roomId);
+  const cell = storeys.cells.get(bottom.cell)!;
+  if (kind === 'spiral') {
+    const { edge: [p, q] } = plan.openings.find((opening) => opening.floor === bottom.floor && opening.between.includes(bottom.cell))!;
+    const out: Point = [(p[0] + q[0]) / 2 - cell.centre[0], (p[1] + q[1]) / 2 - cell.centre[1]];
+    const size = Math.hypot(...out);
+    const landing = cell.cell.outline.findIndex((_, i) => facesTowards(cell.cell.outline, i, [out[0] / size, out[1] / size]));
+    spiralFlight(maker, cell.cell.outline, cell.centre, landing, base);
+    return;
+  }
+  const middleOf = (floor: number, id: string): { middle: Point; width: number } => {
+    const { edge: [p, q] } = plan.openings.find((opening) => opening.floor === floor && opening.between.includes(id) && opening.kind !== 'open')!;
+    return { middle: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], width: Math.hypot(q[0] - p[0], q[1] - p[1]) };
+  };
+  const lower = plan.rooms.find(({ id }) => id === roomId)!.cells.find((id) => id !== top.cell)!;
+  const [foot, head] = [middleOf(bottom.floor, lower), middleOf(top.floor, top.cell)];
+  straightFlight(maker, foot.middle, head.middle, head.width, base);
+}

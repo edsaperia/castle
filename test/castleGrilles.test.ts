@@ -179,6 +179,6 @@ describe('gates and portcullises shut with bars', () => {
     });
     const again = dressCastle(firstPlan(DEMO_RECIPE, 1));
     expect(again.storeys.grilles).toEqual(castles[0].dressed.storeys.grilles);
-    expect(again.doorLight).toEqual(castles[0].dressed.doorLight);
+    expect(again.propLight.doors).toEqual(castles[0].dressed.propLight.doors);
   });
 });

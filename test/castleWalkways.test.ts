@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE } from '../src/castle/createCastle';
 import { placeCloths } from '../src/castle/cloths';
-import { isPaved } from '../src/castle/dressCastle';
+import { isPaved } from '../src/castle/paving';
 import { createModelMaker } from '../src/castle/models';
 import { placeOn, stairDeck, WALKWAY_REACH } from '../src/floorplan/walkways';
 import type { Walkway } from '../src/floorplan/floorPlan';
@@ -93,7 +93,7 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
   });
 
   it('have the same baluster all over the castle, and few faces to draw', () => {
-    const { models, pieces } = castle.dressed.railings;
+    const { models, pieces } = castle.dressed.walkways;
     const balusters = models.filter(({ kind }) => kind === 'Baluster');
     expect(balusters).toHaveLength(1);
     const count = pieces.filter(({ model }) => models[model] === balusters[0]).length;
@@ -144,7 +144,7 @@ describe('a cloister', () => {
   it('is there with no walkways at height, and has no balustrades', () => {
     expect(castle.plan.walkways).toEqual([]);
     expect(castle.plan.cloisters).toHaveLength(1);
-    expect(castle.dressed.railings.models.some(({ kind }) => kind === 'Baluster')).toBe(false);
+    expect(castle.dressed.walkways.models.some(({ kind }) => kind === 'Baluster')).toBe(false);
   });
 
   it('is open to its garden on every side: by a way in the middle, and by arches with a low wall that one sees over and cannot cross', () => {

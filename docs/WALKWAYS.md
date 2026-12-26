@@ -6,6 +6,8 @@ Narrow ways high along the castle's walls, each with a stone balustrade at its e
 |---|---|
 | `src/floorplan/walkways.ts` | Where they go, as plain data on the finished plan (`plan.walkways`, `plan.cloisters`), and how a stair's deck lies |
 | `src/castle/walkways.ts` | Their stone: decks, brackets, steps, rails and posts, and where the balusters stand |
+| `src/castle/cloisters.ts` | The arches round a cloister's garden |
+| `src/castle/features/walkways.ts` | All of that as a feature of the castle: it builds the balustrades of bridges and open stairwells too |
 | `src/props/balusters.ts` | The one baluster, and the plainer one that stands in for it from afar |
 | `src/castle/wells.ts` | Adds their doors to the plan's openings, for everything that dresses the castle |
 

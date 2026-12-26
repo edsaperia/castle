@@ -49,6 +49,9 @@ export const isIndoors = (filling: Filling): filling is Room => isRoom(filling) 
 /** Stone, or a room inside stone: what has walls and carries a roof. */
 export const isBuilt = (filling: Filling): boolean => filling === 'solid' || isIndoors(filling);
 
+/** A corner of the plan as text, for places that are worked out in more ways than one. */
+export const pointKey = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+
 const samePoint = (p: Point, q: Point) => distance(p, q) < 1e-6;
 const isEdge = ([p, q]: readonly [Point, Point], { from, to }: Side) =>
   (samePoint(p, from) && samePoint(q, to)) || (samePoint(p, to) && samePoint(q, from));

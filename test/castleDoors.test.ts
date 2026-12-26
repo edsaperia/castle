@@ -96,7 +96,7 @@ describe('the castle’s doors', () => {
   it('are the same for the same castle, and others for another', () => {
     const again = dressCastle(firstPlan(DEMO_RECIPE, 1));
     expect(again.doors).toEqual(CASTLES[0].doors);
-    expect(again.doorLight).toEqual(CASTLES[0].doorLight);
+    expect(again.propLight.doors).toEqual(CASTLES[0].propLight.doors);
     expect(CASTLES[1].doors.pieces).not.toEqual(CASTLES[0].doors.pieces);
   });
 });
@@ -277,7 +277,7 @@ describe('closed doors of wood', () => {
 
   it('and open ones are off every banner, and are shaded as the stone is when they are outside', () => {
     each(CASTLES, (castle) => {
-      const { doors, doorLight, onWalls } = castle;
+      const { doors, propLight: { doors: doorLight }, onWalls } = castle;
       const outside = doors.pieces.flatMap((piece, i) => (piece.room === OUTDOORS ? [{ piece, i }] : []));
       expect(outside.length).toBeGreaterThan(0);
       for (const { piece, i } of outside) {

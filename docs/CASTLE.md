@@ -13,12 +13,14 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | File | What it does |
 |---|---|
 | `storeys.ts` | Reads the floor plan: what is at each cell of each floor, and what stands on each of its sides |
-| `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
+| `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof, and then has each feature made |
+| `feature.ts`, `features.ts`, `features/` | What a feature of the castle is, the list of them all, and one file for each ([Adding a feature](#adding-a-feature)) |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
-| `greatVaults.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower |
+| `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `walkways.ts` | Galleries, balconies, stairs up the walls of courts, and all stone balustrades ([WALKWAYS.md](WALKWAYS.md)) |
+| `cloisters.ts` | The arches of cloisters, with a low wall and a slender column in each |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
@@ -42,7 +44,9 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `sight.ts` | Which rooms can be seen from a place |
 | `ground.ts` | Turns the land so that the front gate faces the easiest way up, levels it under the walls and before each gate, cuts the moat, and shapes it to the road |
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
-| `garden.ts` | What stands in the courts and before the gates ([GARDENS.md](GARDENS.md)) |
+| `garden.ts`, `gardenStone.ts` | What stands in the courts and before the gates, and its shapes ([GARDENS.md](GARDENS.md)) |
+| `paving.ts` | Which ground in the open is paved |
+| `litProps.ts` | The light on each door, railing and furnishing |
 | `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
 | `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
@@ -52,6 +56,48 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `castleView.ts`, `castleMaterials.ts` | The drawing |
 
 It reads the floor plan only through what `FloorPlan` promises.
+
+## Adding a feature
+
+A feature is one thing that a castle has, such as its doors, its lamps or its garden. To add one:
+
+1. **Its files.** Put what it is and where it goes in `src/castle/<name>.ts`, as plain data, and its shapes and pictures in `src/props/` and `src/materials/`, as for any other piece.
+2. **`src/castle/features/<name>.ts`**, which says how the castle uses it. Fill in only the parts it needs (`src/castle/feature.ts` has them all):
+
+   | Part | Where it runs | What it gives |
+   |---|---|---|
+   | `vaults` | the stone's thread, before the walls | the undersides of what it carries over open space |
+   | `make` | the stone's thread, once the walls stand | its plain data, and any stone, through `outsideAt(place)`, `inRoom(room)` or `addOutside(name, maker)` |
+   | `props` | the stone's thread | many copies of a few models. They are lit, solid and drawn with no more work |
+   | `lights` | the stone's thread and the page | its lamps |
+   | `solids` | the stone's thread | what else the player meets of it, besides its stone and its props |
+   | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, what is only seen there, and what is solid |
+   | `paint` | another thread | one picture for the castle's seed |
+   | `view` | the page | what to draw, what to do when the player sees something else, and what moves |
+
+3. **One line in `src/castle/features.ts`**, at its place in the order they are made: it can read what those before it made, as `made.lamps`.
+
+```ts
+// src/castle/features/beehives.ts
+declare module '../feature' {
+  interface Made { beehives: Beehives }
+}
+
+export const beehives = feature({
+  name: 'beehives',
+  make: ({ storeys, chance, made: { garden } }) => placeBeehives(storeys, chance, garden),
+  props: (own) => own,
+});
+```
+
+`declare module` gives what it makes its type: the castle then has it as `dressed.beehives`, for tests and for its own `view`. What `make` gives goes from one thread to another, so it is plain data. A model that is a new kind of prop also goes in `furnish.ts` (its kind) and `models.ts` (how it is made).
+
+These parts are not features, and stay in files of their own:
+
+- **Walls, floors, roofs, windows and the plants on ledges** (`dressCastle.ts`): each is cut to fit the others, cell by cell.
+- **The shape of the land** (`ground.ts`): the moat, the road's bed and the level ground change the same heights, and each depends on the others. A feature can ask for level ground with `land.level`.
+- **The land, its lawns and grass, the glass and the light through it** (`castleView.ts`): they are drawn for the whole castle at once.
+- **Closed gates between two spaces** (`grilles.ts`) and **ways that lead nowhere**: they decide what the walls are, so they are chosen first.
 
 ## Rules it follows
 
@@ -128,7 +174,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Speed
 
-- **Other threads** do the slow work, four of them (`workshop.ts`). Everything waits for the stone, so its thread makes the plan and the stone and nothing else. The second paints textures; the third the glass, then textures; the fourth grows the land, paints the flags, lays the land and works out how the player meets the stone. The land is grown before there is a plan, and the plan is made once and handed on.
+- **Other threads** do the slow work, four of them (`workshop.ts`). Everything waits for the stone, so its thread makes the plan and the stone and nothing else. The second paints textures; the third the glass, then textures; the fourth grows the land, paints what the features `paint` (the flags), lays the land and works out how the player meets the stone. The land is grown before there is a plan, and the plan is made once and handed on.
 - **The furnishings** are asked for once the castle is shown: started sooner, they take the few cores a phone has from the castle itself. Three threads make them, sorted so that no picture is painted twice.
 - **The painting is quick but plain at heart:** `brushwork`, `noiseField` and `normalMap` must give the very numbers of their plain versions, kept in `test/helpers/plainPainting.ts`, or every texture would change.
 - **`?debug`** says how long each stage and each thread's task took.

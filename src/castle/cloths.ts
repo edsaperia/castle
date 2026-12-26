@@ -85,7 +85,10 @@ const MOST_OVERHEAD = 5;
 
 type Chance = (name: string) => number;
 
-export function placeCloths(dressed: DressedCastle): CastleCloths {
+/** What it needs of a castle: its walls and roofs, and the lamps in its halls. */
+type Hangable = Pick<DressedCastle, 'plan' | 'storeys' | 'roofs' | 'windows' | 'onWalls' | 'wideCeilings' | 'lamps'>;
+
+export function placeCloths(dressed: Hangable): CastleCloths {
   const chance = chanceOf(dressed.plan.seed);
   return {
     flown: flyFromTops(dressed, chance),
@@ -187,7 +190,7 @@ export function couldTouch(a: FlownCloth, b: FlownCloth): boolean {
   return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < Math.max(a.width, b.width) + SPARE;
 }
 
-function flyFromTops({ plan, storeys, roofs }: DressedCastle, chance: Chance): FlownCloth[] {
+function flyFromTops({ plan, storeys, roofs }: Hangable, chance: Chance): FlownCloth[] {
   const shapeOf = (cell: string) => spireShape(cell, cell === plan.crown.cell, chance);
   const tops = new Tops(storeys, roofs, shapeOf);
   const flown: FlownCloth[] = [];
@@ -259,7 +262,7 @@ const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
 /** Every outside wall, as flat faces, with what is on them. */
-function facesOf({ onWalls, storeys, roofs, windows, lamps }: DressedCastle): Face[] {
+function facesOf({ onWalls, storeys, roofs, windows, lamps }: Hangable): Face[] {
   const faces = new Map<string, Face>();
   /** The face that a side is on, seen from the open cell on its left. */
   const faceOf = ({ from, to }: Pick<Side, 'from' | 'to'>): { face: Face; start: number; end: number } => {
@@ -425,7 +428,7 @@ function overlap(a: readonly Point[], b: readonly Point[]): boolean {
   }));
 }
 
-function hangOutside(dressed: DressedCastle, chance: Chance): HungCloth[] {
+function hangOutside(dressed: Hangable, chance: Chance): HungCloth[] {
   const { plan } = dressed;
   const hung: HungCloth[] = [];
   const canHang = (next: HungCloth) => hung.every((other) => other.at[2] < next.at[2] - next.height - SPARE || next.at[2] < other.at[2] - other.height - SPARE || !overlap(spaceOf(other), spaceOf(next)));
@@ -489,7 +492,7 @@ function hangOutside(dressed: DressedCastle, chance: Chance): HungCloth[] {
 // What hangs overhead, indoors.
 
 /** Banners down the middle of rooms two storeys high or more, their feet well over anyone's head. */
-function hangOverhead({ plan, storeys, lamps, wideCeilings }: DressedCastle, chance: Chance): HungCloth[] {
+function hangOverhead({ plan, storeys, lamps, wideCeilings }: Hangable, chance: Chance): HungCloth[] {
   return plan.rooms.flatMap((room) => {
     if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.cells.length < 2) return [];
     const own = lamps.filter((lamp) => lamp.room === room.id && lamp.kind === 'Chandelier');

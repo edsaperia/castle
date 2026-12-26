@@ -32,3 +32,8 @@ export function withOpenWells(plan: FloorPlan): FloorPlan {
   known.set(joined, joined);
   return joined;
 }
+
+/** Whether a cell is a landing of a stairwell in the open, which stands on nothing. */
+export function isLanding(plan: FloorPlan, floor: number, cell: string): boolean {
+  return plan.stairwells.some(({ isMagic, landings, from }) => isMagic && landings[floor - from] === cell);
+}
