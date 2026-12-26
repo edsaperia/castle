@@ -57,7 +57,8 @@ export interface HalfWall {
   /** How much shorter the face is at each end for each unit of thickness, where it meets this cell's next wall. */
   mitres: readonly [number, number];
   hole?: Hole;
-  glazed?: boolean;
+  /** Its glass: the picture's place for each place on the wall, as [along, height]. */
+  glass?: { material: CastleMaterial; pictureAt(along: number, height: number): readonly [number, number] };
   /** The moulding round the hole. */
   surround?: boolean;
   /** Below 0 for walls that go into the ground. */
@@ -70,7 +71,7 @@ export interface HalfWall {
 const GLASS = 0.006;
 const SURROUND = { width: 0.065, proud: 0.03 };
 
-export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glazed = false, surround = true, foot = 0, thickness = HALF_WALL, onlyOver = false }: HalfWall) {
+export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hole, glass, surround = true, foot = 0, thickness = HALF_WALL, onlyOver = false }: HalfWall) {
   const { length, at } = frame;
   const [start, end] = [mitres[0] * thickness, length - mitres[1] * thickness];
   if (!hole) {
@@ -101,12 +102,13 @@ export function halfWall(maker: MeshMaker, frame: Frame, { material, mitres, hol
     const [r, y] = round[i];
     if (front > 0) maker.face(dressed, [at(r, front, y), at(s, front, z), at(s, 0, z), at(r, 0, y)]);
   });
-  if (glazed) {
+  if (glass) {
     const middle = length / 2;
     line.slice(1).forEach(([s, z], i) => {
       const [r, y] = line[i];
+      const corners = [[middle, hole.sill], [r, y], [s, z]] as const;
       // Each half has its own sheet, a hair apart.
-      maker.face('Window glass', [at(middle, GLASS, hole.sill), at(r, GLASS, y), at(s, GLASS, z)]);
+      maker.picture(glass.material, corners.map(([along, height]) => at(along, GLASS, height)), (k) => glass.pictureAt(...corners[k]));
     });
   }
   if (front === thickness) return;

@@ -10,6 +10,31 @@ export interface Sight {
   rooms: ReadonlySet<string>;
   /** Whether any of the outside may be seen. */
   outside: boolean;
+  /** Which ways it is seen, each from a direction round to another, anticlockwise in plan; null where it is all round. */
+  waysOut: readonly (readonly [Point, Point])[] | null;
+}
+
+/** Looking up or down further than this, a wide view takes in what is behind. */
+const STEEP = 0.6;
+/** Some to spare at the edges of the view, for the step the player may take before looking again. */
+const SPARE = 0.15;
+
+/** Whether any of the outside is in front of an eye that faces `yaw` (as the player's), and sees `half` as far to each side. */
+export function looksOut({ outside, waysOut }: Sight, { yaw, pitch }: { yaw: number; pitch: number }, half: number): boolean {
+  if (!outside) return false;
+  if (!waysOut || Math.abs(pitch) > STEEP) return true;
+  const facing = yaw + Math.PI / 2;
+  // How far round from straight ahead a direction is, from -π to π.
+  const turned = ([x, y]: Point) => {
+    const angle = Math.atan2(y, x) - facing;
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  };
+  const reach = half + SPARE;
+  return waysOut.some(([right, left]) => {
+    const [from, to] = [turned(right), turned(left)];
+    // One that goes past straight behind has its left end counted from the other side.
+    return from <= to ? from <= reach && to >= -reach : from <= reach || to >= -reach;
+  });
 }
 
 /** A way from a room into the open. */
@@ -94,6 +119,8 @@ export class Sightlines {
     const { storeys } = this;
     const rooms = new Set<string>();
     let outside = false;
+    let isAllRound = false;
+    const waysOut: [Point, Point][] = [];
     let steps = 0;
     const behind = new Set<string>();
     const floor = Math.floor(feet / FLOOR + 0.2) + 1;
@@ -111,8 +138,10 @@ export class Sightlines {
         const seen = clip([way.from[0] - x, way.from[1] - y], [way.to[0] - x, way.to[1] - y], right, left);
         if (!seen) continue;
         const [a, b] = seen;
-        if (way.room === null) outside = true;
-        else look(way.room, way.cell, a, b);
+        if (way.room === null) {
+          outside = true;
+          waysOut.push([a, b]);
+        } else look(way.room, way.cell, a, b);
       }
       behind.delete(key);
     };
@@ -121,13 +150,13 @@ export class Sightlines {
       for (const { from, to, room: next, cell: beyond } of this.ways.get(`${room} ${id}`)!) {
         const { length } = frameOf(from, to, 0);
         if (cross([(to[0] - from[0]) / length, (to[1] - from[1]) / length], [x - from[0], y - from[1]]) > ON_THE_WAY) continue;
-        if (next === null) outside = true;
+        if (next === null) outside = isAllRound = true;
         else look(next, beyond, null, null);
       }
     };
 
     if (isIndoors(here)) lookFrom(here.id, cell!);
-    else outside = true;
+    else outside = isAllRound = true;
     if (outside) {
       for (const { room, cell: id, from, to } of this.doors) {
         const [a, b]: Point[] = [[to[0] - x, to[1] - y], [from[0] - x, from[1] - y]];
@@ -136,6 +165,6 @@ export class Sightlines {
         else if (cross(a, b) > 1e-9 && Math.hypot(...a) < LOOK_IN) look(room, id, a, b);
       }
     }
-    return { rooms, outside };
+    return { rooms, outside, waysOut: isAllRound ? null : waysOut };
   }
 }

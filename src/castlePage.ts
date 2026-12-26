@@ -1,6 +1,6 @@
 import { createCastleView } from './castle/castleView';
 import { createCastle, type Castle } from './castle/createCastle';
-import { readAddress } from './castle/address';
+import { readAddress, skyOver } from './castle/address';
 import { createControls } from './player/controls';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
@@ -26,14 +26,16 @@ function build(seed: number) {
   document.body.classList.add('making');
   // Two frames, so that the notice is on the screen before the work holds the page up.
   requestAnimationFrame(() => requestAnimationFrame(() => {
+    const began = performance.now();
     try {
       castle = createCastle(asked.recipe, seed);
     } catch (error) {
       making.textContent = `This castle cannot be made. ${(error as Error).message}`;
       return;
     }
-    view.show(castle, createSky({ hour: 9.5, season: 'summer', weather: 'clear' }));
+    view.show(castle, createSky(skyOver(castle.plan.seed, asked.sky)));
     walk = createWalk(castle.level, castle.start);
+    canvas.dataset.made = String(Math.round(performance.now() - began));
     const address = new URLSearchParams(location.search);
     address.set('seed', String(castle.plan.seed));
     link.href = `?${address}`;

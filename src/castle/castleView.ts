@@ -3,18 +3,22 @@
 import * as THREE from 'three';
 import type { View } from '../player/walk';
 import { distantHillsGeometry, distantSeaGeometry } from '../render/distantHillsView';
-import { createSkyDome } from '../render/skyDome';
 import { createSkyLight } from '../render/skyLight';
+import { createSkyDome, skyward } from '../render/skyDome';
 import { createGroundMaterial, groundGeometry, treeGeometry, waterGeometry } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
 import type { Terrain } from '../terrain/terrain';
-import { castleGeometry, createCastleMaterials, dimProp } from './castleMaterials';
+import { glassMaterials, lightInRoom } from './castleLight';
+import { castleGeometry, createCastleMaterials } from './castleMaterials';
 import type { Castle } from './createCastle';
 import { standingCrown } from './crown';
 import { turnSky } from './ground';
+import { designsFor, glassSheetTexture, paintTile, tileTexture } from './glassSheet';
 import { holeLine } from './halfWall';
+import { createLampShapes, createLampsView, type LampShapes, type LampsView } from './lampsView';
 import type { MeshData } from './meshData';
-import { Sightlines, type OuterDoor, type Sight } from './sight';
+import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
+import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
 /** Upright angle of view. On a phone held sideways this shows about 100° across. */
 const FIELD_OF_VIEW = 60;
@@ -32,6 +36,9 @@ const COARSEST = 0.75;
 const SLOW_PICTURE = 1 / 45;
 /** A gap longer than this is a pause (loading, or a hidden page), not a slow picture. */
 const PAUSE = 0.25;
+
+/** Seconds between pictures while the player stands still. */
+const STILL_PICTURE = 1 / 24;
 
 /** What the last picture took. */
 export interface Effort { triangles: number; draws: number; rooms: number; outside: boolean }
@@ -90,6 +97,7 @@ function darkDoor({ from, to, width, foot, springing, top }: OuterDoor, material
 }
 
 export function createCastleView(canvas: HTMLCanvasElement): CastleView {
+  const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
@@ -100,7 +108,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   const { direct } = light;
   direct.castShadow = true;
   // Fine enough for a window's bars on a computer; a phone's chip gets a quarter of it.
-  direct.shadow.mapSize.setScalar(window.matchMedia('(pointer: coarse)').matches ? 2048 : 4096);
+  direct.shadow.mapSize.setScalar(isPhone ? 2048 : 4096);
   direct.shadow.bias = -0.0006;
   direct.shadow.normalBias = 0.035;
   Object.assign(direct.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 5, far: 150 });
@@ -120,6 +128,14 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   let outside: THREE.Object3D | undefined;
   let doors: { room: string; sheet: THREE.Mesh }[] = [];
   let sightlines: Sightlines | undefined;
+  let lampShapes: LampShapes | undefined;
+  let lamps: LampsView | undefined;
+  let shafts: Shafts | undefined;
+  /** What to free when the next castle comes: the glass and its pictures. */
+  let glassToFree: { dispose(): void }[] = [];
+  /** The colours of the glass that sunlight has come through, as seen from the sun. */
+  const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
+  let [time, drawnAt] = [0, 0];
   let stoodAt = '';
   let changed = true;
   let last: View | undefined;
@@ -129,12 +145,27 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   let canCut = true;
   const effort: Effort = { triangles: 0, draws: 0, rooms: 0, outside: true };
 
+  const isGlass = ({ material }: MeshData) => material === 'Stained glass' || material === 'Stained glass from outside';
   const meshesOf = (all: readonly MeshData[]) => all.map((data) => {
     const mesh = new THREE.Mesh(castleGeometry(data), materials.get(data.material));
-    mesh.castShadow = true;
-    mesh.receiveShadow = data.material !== 'Window glass';
+    // Glass lets the light through.
+    mesh.castShadow = mesh.receiveShadow = !isGlass(data);
+    mesh.name = data.material;
     return mesh;
   });
+
+  /** Draws the glass from where the sun is, on white: what light has come through it takes its colours from this. */
+  function mapSunThroughGlass(sheet: THREE.Texture, panes: THREE.Mesh[]) {
+    const plain = new THREE.MeshBasicMaterial({ map: sheet, side: THREE.DoubleSide, fog: false });
+    const glass = new THREE.Scene();
+    glass.background = new THREE.Color(0xffffff);
+    for (const { geometry } of panes) glass.add(new THREE.Mesh(geometry, plain));
+    renderer.setRenderTarget(sunThroughGlass);
+    renderer.render(glass, direct.shadow.camera);
+    renderer.setRenderTarget(null);
+    plain.dispose();
+    materials.light.setSunThroughGlass(sunThroughGlass.texture);
+  }
   const groupOf = (children: THREE.Object3D[]) => {
     const group = new THREE.Group();
     group.add(...children);
@@ -164,16 +195,22 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
     renderer.setSize(clientWidth, clientHeight, false);
     camera.aspect = clientWidth / clientHeight;
     camera.updateProjectionMatrix();
+    // For the size of the dust.
+    camera.userData.pixelsHigh = clientHeight * renderer.getPixelRatio();
     changed = true;
   }
   new ResizeObserver(resize).observe(canvas);
 
-  function showWhatIsSeen(sight: Sight) {
+  let sight: Sight | undefined;
+
+  function showWhatIsSeen() {
+    if (!sight) return;
     for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
-    outside!.visible = dome.object.visible = sight.outside;
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
+    const eye = { x: last!.x, y: last!.y, z: last!.z };
+    lamps!.showFor(sight.rooms, sight.outside, eye);
+    shafts!.showFor(sight.rooms, eye);
     effort.rooms = sight.rooms.size;
-    effort.outside = sight.outside;
   }
 
   return {
@@ -185,17 +222,41 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
         if (object instanceof THREE.InstancedMesh) object.dispose();
         if (object instanceof THREE.Mesh) object.geometry.dispose();
       });
+      lamps?.dispose();
+      shafts?.dispose();
+      for (const one of glassToFree) one.dispose();
       const seen = turnSky(sky, ground.turn);
       dome.show(seen);
       light.show(seen);
-      materials.setGlass(new THREE.Color(seen.gradient.horizon).lerp(new THREE.Color(0xffffff), 0.25));
+      materials.light.setSky(seen);
+      materials.light.setLamps(dressed.lamps, dressed.roomNumbers);
+
+      const designs = designsFor(plan.seed);
+      const pictures = dressed.glass.map((tile) => paintTile(tile, designs, 1));
+      const sheet = glassSheetTexture(pictures);
+      const glass = glassMaterials(sheet);
+      glass.setSky(seen, skyward(seen.direct.direction));
+      materials.setGlass(glass.inside, glass.outside);
+      const tiles = new Map<number, THREE.DataTexture>();
+      const pictureOf = (tile: number) => {
+        if (!tiles.has(tile)) {
+          tiles.set(tile, tileTexture(pictures[tile]));
+          glassToFree.push(tiles.get(tile)!);
+        }
+        return tiles.get(tile)!;
+      };
+      glassToFree = [sheet, glass.inside, glass.outside];
 
       sightlines = new Sightlines(dressed.storeys);
       rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
+      const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
       const crown = standingCrown(materials.library, dressed.crown);
-      dimProp(crown, 0.55);
-      rooms.get(plan.rooms.find(({ kind }) => kind === 'topRoom')!.id)!.add(crown);
+      lightInRoom(crown, materials.light, dressed.roomNumbers.get(topRoom)!, 0.2);
+      rooms.get(topRoom)!.add(crown);
       doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
+      lampShapes ??= createLampShapes(materials.library, materials.light);
+      lamps = createLampsView(dressed.lamps, dressed.roomNumbers, lampShapes, materials.library, materials.light, rooms);
+      shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
 
       const { terrain } = ground;
       const patches = landPatches(terrain).map((geometry) => {
@@ -208,11 +269,16 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
         new THREE.Mesh(distantHillsGeometry(terrain), groundMaterial), new THREE.Mesh(distantSeaGeometry(terrain), waterMaterial),
       ]);
       land.applyMatrix4(ground.toPlan);
-      outside = groupOf([...dressed.outside.flatMap(meshesOf), ...doors.map(({ sheet }) => sheet), land]);
-      shown = groupOf([...rooms.values(), outside]);
+      const stone = dressed.outside.flatMap(meshesOf);
+      outside = groupOf([...stone, ...doors.map(({ sheet }) => sheet), land]);
+      shown = groupOf([...rooms.values(), outside, lamps.object]);
       scene.add(shown);
+      light.direct.updateMatrixWorld();
       shown.updateMatrixWorld(true);
       shown.traverse((object) => { object.matrixAutoUpdate = object.matrixWorldAutoUpdate = false; });
+      // These come and go, and set their own places.
+      shafts.object.matrixWorldAutoUpdate = true;
+      shown.add(shafts.object);
 
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.
       for (const { sheet } of doors) sheet.visible = false;
@@ -220,17 +286,20 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       camera.position.set(0, 500, 0);
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
+      mapSunThroughGlass(sheet, stone.filter(({ name }) => name === 'Stained glass from outside'));
       stoodAt = '';
       changed = true;
     },
 
     draw(view, seconds) {
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
-      if (!sightlines || (same && !changed)) {
-        [slow, counted] = [0, 0];
-        return;
-      }
-      if (seconds < PAUSE) {
+      if (!sightlines) return;
+      time += Math.min(seconds, PAUSE);
+      // Standing still, only the flames and the dust move, which needs fewer pictures. It spares a phone's battery.
+      if (same && !changed && time - drawnAt < STILL_PICTURE) return;
+      const isStill = same && !changed;
+      drawnAt = time;
+      if (seconds < PAUSE && !isStill) {
         slow += seconds;
         counted++;
       }
@@ -244,10 +313,18 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
       if (place !== stoodAt) {
         stoodAt = place;
-        showWhatIsSeen(sightlines.from(view.x, -view.z, view.y - 0.8));
+        sight = sightlines.from(view.x, -view.z, view.y - 0.8);
+        showWhatIsSeen();
       }
+      // The outside is most of what there is to draw, so it is left out when no way out is in front of the player.
+      effort.outside = looksOut(sight!, view, Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect));
+      outside!.visible = dome.object.visible = effort.outside;
       camera.position.set(view.x, view.y, view.z);
       camera.rotation.set(view.pitch, view.yaw, 0);
+      camera.updateMatrixWorld();
+      materials.light.flicker(time);
+      lamps!.burn(time);
+      shafts!.draw(time, camera);
       renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;
       effort.draws = renderer.info.render.calls;

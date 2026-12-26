@@ -30,4 +30,5 @@ lights.draw(seconds, camera);        // before each picture
 
 - A hero window's lamp is worked out for every pixel of every lit material, in every room. Use one or two, and only for the room in sight. A change in the number of lamps rebuilds all the materials, which can stall for a moment, so change it out of sight.
 - `pictureLight.ts` changes one line of Three.js's own shader, which would light the rest of the lamp's cone in white. A test fails if a new version of Three.js no longer has that line.
+- `hasPools: false` leaves the pools out, for a scene whose own light falls through its windows, and `haze` thins the air where many shafts meet. The castle uses both (docs/CASTLE.md, *Light*).
 - Nothing outside is known: a tower or hill that should shade a window does not.

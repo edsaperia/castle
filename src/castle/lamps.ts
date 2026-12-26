@@ -1,0 +1,165 @@
+// Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
+// large the castle, what lights a stone is always a short list.
+import { direction, leftOf } from '../architecture/plan';
+import type { Room } from '../floorplan/floorPlan';
+import type { Point } from '../grid/grid';
+import { cornerOf } from './halfWall';
+import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
+import type { Place } from './meshData';
+import type { PlanCell, Side, Storeys } from './storeys';
+
+export type LampKind = 'Chandelier' | 'Floor candelabrum' | 'Wall torch' | 'Fireplace';
+
+export interface Lamp {
+  kind: LampKind;
+  /** The room it lights, or null for one in the open. */
+  room: string | null;
+  /** What it stands on, hangs from or is fixed to, in plan coordinates. */
+  at: Place;
+  /** The length of plain chain it hangs on, above its own. */
+  chain: number;
+  /** The way it faces, in radians anticlockwise from the plan's x. */
+  facing: number;
+  /** Where its light comes from. */
+  light: Place;
+  strength: number;
+  /** Its light is gone at this distance. */
+  reach: number;
+}
+
+/** The most lamps that light any one room, or the open ground before the gate. */
+export const MOST_LAMPS = 6;
+
+/** How high its light is over the foot of each kind (below its hook, for a chandelier), and how far out it stands. */
+const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach: number }> = {
+  Chandelier: { up: -0.5, out: 0, strength: 1.15, reach: 5.5 },
+  'Floor candelabrum': { up: 0.85, out: 0.05, strength: 0.8, reach: 4.5 },
+  'Wall torch': { up: 0.34, out: 0.3, strength: 0.75, reach: 5 },
+  Fireplace: { up: 0.3, out: 0.45, strength: 1.3, reach: 6 },
+};
+
+/** Torches are fixed this high over the floor: over the player's head where they stand out. */
+const TORCH_HEIGHT = 0.9;
+/** From a corner's two walls to the middle of a candelabrum. */
+const FROM_WALLS = 0.24;
+/** Candelabra on a stand are met as a post this thick. */
+export const CANDELABRUM_RADIUS = 0.09;
+
+const lamp = (kind: LampKind, room: string | null, at: Place, facing: number, chain = 0): Lamp => {
+  const { up, out, strength, reach } = LIGHT[kind];
+  return { kind, room, at, chain, facing, light: [at[0] + Math.cos(facing) * out, at[1] + Math.sin(facing) * out, at[2] + up], strength, reach };
+};
+
+export interface LampOptions {
+  storeys: Storeys;
+  chance(name: string): number;
+  hasVault(room: Room): boolean;
+  /** Whether a wall has a window in it on a floor. */
+  hasWindow(floor: number, cell: string, side: number): boolean;
+}
+
+export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions): Lamp[] {
+  const { plan } = storeys;
+
+  /** The plain walls of a cell on a floor, long enough to fix something to. */
+  const plainWalls = (floor: number, cell: PlanCell) => cell.sides.flatMap((side, i) => {
+    const stand = storeys.standing(floor, cell.id, side);
+    return stand.kind === 'wall' && !stand.opening && side.length > 0.99 && !hasWindow(floor, cell.id, i) ? [side] : [];
+  });
+  const inwardOf = ({ from, to }: Side): Point => leftOf(direction(from, to));
+  const onWall = (kind: LampKind, room: string | null, side: Side, height: number): Lamp => {
+    const n = inwardOf(side);
+    return lamp(kind, room, [(side.from[0] + side.to[0]) / 2 + n[0] * HALF_WALL, (side.from[1] + side.to[1]) / 2 + n[1] * HALF_WALL, height], Math.atan2(n[1], n[0]));
+  };
+  const pick = <T>(items: readonly T[], name: string): T | undefined => items[Math.floor(chance(name) * items.length)];
+
+  /** A torch every so many cells of a room, on its plain walls. */
+  function torches(room: Room, every: number, floor: number): Lamp[] {
+    const first = Math.floor(chance(`first torch ${room.id}`) * every);
+    return room.cells.flatMap((id, i) => {
+      if (i % every !== first % Math.min(every, room.cells.length)) return [];
+      const wall = pick(plainWalls(floor, storeys.cells.get(id)!), `torch ${room.id} ${id}`);
+      return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT)] : [];
+    });
+  }
+
+  /** Candelabra in the corners of a room between two plain walls. */
+  function candelabra(room: Room, most: number): Lamp[] {
+    const corners = room.cells.flatMap((id) => {
+      const cell = storeys.cells.get(id)!;
+      const plain = new Set(plainWalls(room.floor, cell));
+      return cell.sides.flatMap((side, i) => {
+        const before = cell.sides[(i + cell.sides.length - 1) % cell.sides.length];
+        if (!plain.has(side) || !plain.has(before)) return [];
+        const { at, from, to } = cornerOf(before.from, side.from, side.to);
+        const half = (to - from) / 2;
+        // Not in a corner too sharp to stand in, nor round the outside of one.
+        if (half < 0.7 || half > 1.3) return [];
+        const out = (HALF_WALL + FROM_WALLS) / Math.sin(half);
+        const facing = from + half;
+        return [lamp('Floor candelabrum', room.id, [at[0] + Math.cos(facing) * out, at[1] + Math.sin(facing) * out, (room.floor - 1) * FLOOR], facing)];
+      });
+    });
+    const order = corners.map((one, i) => ({ one, by: chance(`candelabrum ${room.id} ${i}`) })).sort((a, b) => a.by - b.by);
+    return order.slice(0, most).map(({ one }) => one);
+  }
+
+  /** Chandeliers under the middles of some cells, well apart. */
+  function chandeliers(room: Room, most: number, candidates = room.cells): Lamp[] {
+    const chosen: Lamp[] = [];
+    for (const id of candidates) {
+      const cell = storeys.cells.get(id)!;
+      const top = storeys.topFloorOf(room, id);
+      const ceiling = (top - 1) * FLOOR + (hasVault(room) ? VAULT_TOP - 0.13 : TIMBER_CEILING);
+      // In a high hall they hang low enough to light its floor.
+      const chain = top > room.floor ? 1.1 : 0;
+      const at: Place = [...cell.centre, ceiling - chain];
+      if (cell.cell.shape === 'joining' || chosen.length >= most || chosen.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < 3)) continue;
+      chosen.push(lamp('Chandelier', room.id, at, chance(`chandelier ${room.id} ${id}`) * Math.PI, chain));
+    }
+    return chosen;
+  }
+
+  function fire(room: Room): Lamp[] {
+    const walls = room.cells.flatMap((id) => plainWalls(room.floor, storeys.cells.get(id)!)).filter(({ length }) => length > 1.5);
+    const wall = pick(walls, `fire wall ${room.id}`);
+    return wall ? [onWall('Fireplace', room.id, wall, (room.floor - 1) * FLOOR)] : [];
+  }
+
+  const lampsOf = (room: Room): Lamp[] => {
+    const isLit = (share: number) => chance(`lit ${room.id}`) < share;
+    switch (room.kind) {
+      case 'topRoom':
+        return [...chandeliers(room, 2, room.cells.filter((id) => id !== plan.crown.cell)), ...candelabra(room, 4)];
+      case 'greatHall':
+        return [...chandeliers(room, 4), ...fire(room), ...candelabra(room, 1)];
+      case 'gateHall':
+        return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
+      case 'destinationRoom':
+        return [...(room.cells.length >= 4 ? chandeliers(room, 2) : []), ...(!hasVault(room) || room.cells.length >= 6 ? fire(room) : []), ...candelabra(room, 2)];
+      case 'corridor':
+        return room.cells.length > 1 || isLit(0.4) ? torches(room, 3, room.floor) : [];
+      case 'stairTower': case 'straightStair':
+        return isLit(0.75) ? torches(room, room.cells.length, room.floor + 1) : [];
+      case 'chamber':
+        if (room.cells.length >= 4 && !hasVault(room) && isLit(0.4)) return [...fire(room), ...candelabra(room, 1)];
+        return isLit(0.6) ? candelabra(room, room.cells.length >= 4 ? 2 : 1) : [];
+      case 'towerRoom':
+        return isLit(0.5) ? candelabra(room, 1) : [];
+      default:
+        return [];
+    }
+  };
+
+  /** A torch either side of the front gate. */
+  function gateLamps(): Lamp[] {
+    const { gate: { edge: [p, q], inward } } = plan;
+    const along = direction(p, q);
+    const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    return [-1, 1].map((side) => lamp('Wall torch', null,
+      [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
+      Math.atan2(-inward[1], -inward[0])));
+  }
+
+  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS)), ...gateLamps()];
+}

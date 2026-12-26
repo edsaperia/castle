@@ -4,8 +4,8 @@ import type { MaterialName } from '../materials/library';
 
 export type Place = readonly [x: number, y: number, z: number];
 
-/** What a face is made of: one of the castle's materials, or window glass. */
-export type CastleMaterial = MaterialName | 'Window glass';
+/** What a face is made of: one of the castle's materials, or stained glass, which looks one way from inside and another from outside. */
+export type CastleMaterial = MaterialName | 'Stained glass' | 'Stained glass from outside';
 
 export interface MeshData {
   material: CastleMaterial;
@@ -15,7 +15,10 @@ export interface MeshData {
   normals: Int8Array;
   /** Two for each corner, in grid units along the face, so that a material's repeat can be set when it is drawn. */
   uvs: Float32Array;
-  /** Four for each corner: red, green and blue lamplight, and the share of the sky's light that gets here, each out of 255. */
+  /**
+   * Four for each corner: its room's number (low byte, then high; 0 in the open), lamplight from other rooms, and the
+   * share of the sky's light that gets here, the last two out of 255.
+   */
   light: Uint8Array;
   index: Uint32Array;
 }
@@ -74,6 +77,15 @@ export class MeshMaker {
     const n = unit(normal);
     const at = corners.map((corner) => sheet.corner(corner, n));
     for (let i = 2; i < at.length; i++) sheet.index.push(at[0], at[i - 1], at[i]);
+  }
+
+  /** A flat face with a picture on it: `pictureAt` gives the texture coordinates of each corner. */
+  picture(material: CastleMaterial, corners: readonly Place[], pictureAt: (corner: number) => readonly [number, number]): void {
+    const sheet = this.sheet(material);
+    const first = sheet.positions.length / 3;
+    this.face(material, corners);
+    if (sheet.positions.length / 3 === first) return;
+    corners.forEach((_, i) => { [sheet.uvs[(first + i) * 2], sheet.uvs[(first + i) * 2 + 1]] = pictureAt(i); });
   }
 
   /** A level face over an outline that can all be seen from `centre`, facing up, or down if `isUnderside`. */

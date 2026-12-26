@@ -31,6 +31,10 @@ export interface WindowLightsOptions {
   reach?: number;
   /** Motes of dust in each shaft. */
   motes?: number;
+  /** Whether to draw the light where it lands. Leave it out where the scene's own light does that. */
+  hasPools?: boolean;
+  /** How much of the light the dusty air throws aside in one grid unit: 0.13, unless there are many shafts in one place. */
+  haze?: number;
 }
 
 export interface WindowLights {
@@ -268,10 +272,22 @@ function dustGeometry(count: number, seed: number): THREE.BufferGeometry {
   return geometry;
 }
 
-function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach = 12, motes = 260 }: WindowLightsOptions) {
+/** A picture's average colours along its lines, worked out once for all the windows that show it, and freed with it. */
+const chordTextures = new WeakMap<THREE.DataTexture, THREE.DataTexture>();
+function chordsOf(picture: THREE.DataTexture): THREE.DataTexture {
+  let chords = chordTextures.get(picture);
+  if (!chords) {
+    chords = colourTexture(chordPicture(picture.image as Pixels));
+    chordTextures.set(picture, chords);
+    picture.addEventListener('dispose', chords.dispose.bind(chords));
+  }
+  return chords;
+}
+
+function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach = 12, motes = 260, hasPools = true, haze = 0.13 }: WindowLightsOptions) {
   const { pane, glass } = window;
   const group = new THREE.Group();
-  const chords = colourTexture(chordPicture(window.picture.image as Pixels));
+  const chords = chordsOf(window.picture);
   const shared = {
     picture: uniform(window.picture),
     chords: uniform(chords),
@@ -281,8 +297,7 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
     sides: uniform(Array.from({ length: MOST_SIDES }, () => new THREE.Vector4())),
     sideCount: uniform(0),
     reach: uniform(1),
-    /** How much of the light the dusty air throws aside in one grid unit. */
-    haze: uniform(0.13),
+    haze: uniform(haze),
     /** How far a shaft goes before it is about a third as bright. */
     fade: uniform(9),
     paneSize: uniform(new THREE.Vector2(pane.width, pane.height)),
@@ -353,6 +368,7 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
         lamp.show({ matrix, travel: skyward(shaft.travel), length, colour: shaft.colour, strength, pane });
         return;
       }
+      if (!hasPools) return;
       poolMeshes = pools.map((pool) => {
         const stone = stoneOf?.(pool.side);
         const mesh = new THREE.Mesh(poolGeometry(pool), additive({
@@ -384,7 +400,6 @@ function createWindowLight(window: LightWindow, seed: number, { stoneOf, reach =
     dispose() {
       clearPools();
       lamp?.dispose();
-      chords.dispose();
       shaftMesh.material.dispose();
       dust.geometry.dispose();
       dust.material.dispose();
