@@ -358,7 +358,8 @@ try {
   } else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
-    await Promise.all([copies(), saysWhatFails(), views()]);
+    await Promise.all([copies(), saysWhatFails()]);
+    await views();
   }
   if (process.argv[3] !== 'views') await swipes();
 } finally {
