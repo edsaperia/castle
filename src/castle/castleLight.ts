@@ -1,0 +1,233 @@
+// How the castle's stone is lit, as numbers that all its materials share, and the shader that uses them.
+//
+// - The sky's soft light, by the share that gets to each corner (`daylight.ts`).
+// - The sun or moon itself, through the scene's one shadow map. Indoors it has come through a window, and takes the
+//   colours of the glass from a second small map, drawn once from where the sun is.
+// - Lamps, worked out for each pixel from the few in its own room. They are looked up in a small picture by the room's
+//   number, so that the number of lamps in the castle costs nothing, and no lamp shines through a wall.
+import * as THREE from 'three';
+import { eyesUsedTo } from '../lighting/shaft';
+import type { Sky } from '../sky/sky';
+import { MOST_LAMPS, type Lamp } from './lamps';
+
+/** Candlelight, as the props' own lamps have it. */
+const FLAME_LIGHT = new THREE.Color(0xffa860);
+/** The props' lamps are given for Three.js; this much brighter reads well on white stone. */
+const LAMP_GAIN = 1.35;
+/** The glass pictures are painted to look right shining; the light through them has to outshine the candles. */
+const LET_THROUGH = 1.25;
+/** Fog indoors is this much of the fog outside. */
+const INDOOR_FOG = 0.12;
+
+export interface CastleLight {
+  readonly uniforms: Record<string, { value: unknown }>;
+  setSky(sky: Sky): void;
+  setLamps(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): void;
+  setSunThroughGlass(map: THREE.Texture | null): void;
+  /** Makes the lamps flicker: the time in seconds. */
+  flicker(seconds: number): void;
+}
+
+/** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
+export function lampPixels(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer> } {
+  const [width, height] = [MOST_LAMPS * 2, roomNumbers.size + 1];
+  const data = new Float32Array(width * height * 4);
+  const counts = new Uint8Array(height);
+  lamps.forEach(({ room, light: [x, y, z], strength, reach }, i) => {
+    const row = room === null ? 0 : roomNumbers.get(room);
+    if (row === undefined || counts[row] >= MOST_LAMPS) return;
+    const at = (row * width + counts[row]++ * 2) * 4;
+    data.set([x, z, -y, strength, reach, (i * 0.618034) % 1, 0, 0], at);
+  });
+  return { width, height, data };
+}
+
+const BLANK = (() => {
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
+})();
+
+export function createCastleLight(): CastleLight {
+  const uniforms = {
+    lamps: { value: new THREE.DataTexture(new Float32Array(MOST_LAMPS * 8), MOST_LAMPS * 2, 1, THREE.RGBAFormat, THREE.FloatType) },
+    lampColour: { value: FLAME_LIGHT.clone().multiplyScalar(LAMP_GAIN) },
+    sunThroughGlass: { value: BLANK as THREE.Texture },
+    throughGlass: { value: 1 },
+    skyIndoors: { value: 1 },
+    seconds: { value: 0 },
+  };
+  uniforms.lamps.value.needsUpdate = true;
+  return {
+    uniforms,
+    setSky(sky) {
+      uniforms.throughGlass.value = LET_THROUGH * eyesUsedTo(sky);
+      uniforms.skyIndoors.value = eyesUsedTo(sky);
+    },
+    setLamps(lamps, roomNumbers) {
+      const { width, height, data } = lampPixels(lamps, roomNumbers);
+      uniforms.lamps.value.dispose();
+      const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+      texture.needsUpdate = true;
+      uniforms.lamps.value = texture;
+    },
+    setSunThroughGlass(map) { uniforms.sunThroughGlass.value = map ?? BLANK; },
+    flicker(seconds) { uniforms.seconds.value = seconds % 1000; },
+  };
+}
+
+const PARS = `
+  uniform highp sampler2D lamps;
+  uniform sampler2D sunThroughGlass;
+  uniform vec3 lampColour;
+  uniform float throughGlass, skyIndoors, seconds;
+  varying vec3 vPlace;
+  /** The light that a room's lamps throw on a face there, before its own colour. Both are in the scene's coordinates. */
+  vec3 lampsOn(int room, vec3 place, vec3 facing) {
+    float sum = 0.0;
+    for (int i = 0; i < ${MOST_LAMPS}; i++) {
+      vec4 lamp = texelFetch(lamps, ivec2(i * 2, room), 0);
+      if (lamp.w <= 0.0) break;
+      vec2 more = texelFetch(lamps, ivec2(i * 2 + 1, room), 0).xy;
+      vec3 way = lamp.xyz - place;
+      float square = dot(way, way);
+      float near = clamp(1.0 - pow(square / (more.x * more.x), 2.0), 0.0, 1.0);
+      float t = seconds + more.y * 100.0;
+      float flicker = 0.93 + 0.035 * sin(t * 7.3) + 0.025 * sin(t * 12.7) + 0.02 * sin(t * 23.9);
+      sum += lamp.w * flicker * near * near * (0.75 * max(dot(facing, way) * inversesqrt(square), 0.0) + 0.25) / (square + 0.12);
+    }
+    return lampColour * sum;
+  }`;
+
+/** What the stone does once Three.js has added up its own lights. `room`, `spill` and `sky` are this corner's numbers. */
+const lightCorner = (room: string, spill: string, sky: string) => `
+  {
+    int ownRoom = ${room};
+    float skyShare = ${sky};
+    float indoors = ownRoom > 0 ? 1.0 : 0.0;
+    #if NUM_HEMI_LIGHTS > 0
+      // Indoors the sky's light has come off walls all round, so the ground's colour does not fill the vaults, and white
+      // stone takes most of the blue out of it.
+      vec3 roomLight = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.72 + 0.16 * dot(normal, hemisphereLights[0].direction));
+      roomLight = 1.25 * skyIndoors * mix(roomLight, vec3((roomLight.r + roomLight.g + roomLight.b) / 3.0), 0.45);
+      reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, roomLight * BRDF_Lambert(diffuseColor.rgb), indoors);
+    #endif
+    reflectedLight.indirectDiffuse *= skyShare;
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      if (ownRoom > 0) {
+        vec4 fromSun = vDirectionalShadowCoord[0];
+        reflectedLight.directDiffuse *= throughGlass * texture2D(sunThroughGlass, fromSun.xy / fromSun.w).rgb;
+      }
+    #endif
+    vec3 facing = inverseTransformDirection(normal, viewMatrix);
+    vec3 lamplight = lampsOn(ownRoom, vPlace, facing) + lampColour * ${spill};
+    reflectedLight.indirectDiffuse += lamplight * BRDF_Lambert(diffuseColor.rgb);
+  }`;
+
+const FOG = `
+  #ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #else
+      float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * FOG_SHARE);
+  #endif`;
+
+/** Lights a material by each corner's own numbers, as `MeshData.light` has them. */
+export function lightByCorner<T extends THREE.Material>(material: T, { uniforms }: CastleLight): T {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 cornerLight;\nvarying vec4 vCornerLight;\nvarying vec3 vPlace;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vCornerLight = cornerLight;
+        #ifdef USE_INSTANCING
+          vPlace = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+        #else
+          vPlace = (modelMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vCornerLight;')
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lightCorner('int(vCornerLight.r * 255.0 + 0.5) + 256 * int(vCornerLight.g * 255.0 + 0.5)', 'vCornerLight.b', 'vCornerLight.a')}`)
+      .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', `(vCornerLight.r + vCornerLight.g > 0.0 ? ${INDOOR_FOG} : 1.0)`));
+  };
+  material.customProgramCacheKey = () => 'light by corner';
+  return material;
+}
+
+/** Lights a prop as a thing in one room, which gets one share of the sky's light all over. */
+export function lightInRoom(prop: THREE.Object3D, { uniforms }: CastleLight, room: number, skyShare: number): void {
+  const made = new Map<THREE.Material, THREE.Material>();
+  prop.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+    if (!made.has(object.material)) {
+      const material = object.material.clone();
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms, { ownRoomNumber: { value: room }, ownSkyShare: { value: skyShare } });
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform int ownRoomNumber;\nuniform float ownSkyShare;')
+          .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+          .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= ownSkyShare;\n${lightCorner('ownRoomNumber', '0.0', 'ownSkyShare')}`)
+          .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', String(INDOOR_FOG)));
+      };
+      material.customProgramCacheKey = () => 'light in room';
+      made.set(object.material, material);
+    }
+    object.material = made.get(object.material)!;
+  });
+}
+
+/** The stained glass from inside: as bright as the sky behind it, and the sun or moon if it shines through. */
+export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMaterial; outside: THREE.ShaderMaterial; setSky(sky: Sky, sunWay: THREE.Vector3): void } {
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+    skyGlow: { value: new THREE.Color() }, sunGlow: { value: new THREE.Color() }, sunWay: { value: new THREE.Vector3() },
+    lampGlow: { value: new THREE.Color() }, sheen: { value: new THREE.Color() },
+  }]);
+  uniforms.sheet = { value: sheet };
+  const vertexShader = `
+    varying vec2 onSheet;
+    varying vec3 out3;
+    #include <fog_pars_vertex>
+    void main() {
+      onSheet = uv;
+      out3 = normalize(mat3(modelMatrix) * normal);
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`;
+  const make = (light: string, fogShare: string) => new THREE.ShaderMaterial({
+    uniforms, vertexShader, fog: true,
+    fragmentShader: `
+      uniform sampler2D sheet;
+      uniform vec3 skyGlow, sunGlow, sunWay, lampGlow, sheen;
+      varying vec2 onSheet;
+      varying vec3 out3;
+      #include <common>
+      #include <fog_pars_fragment>
+      void main() {
+        vec3 glass = texture2D(sheet, onSheet).rgb;
+        ${light}
+        #include <colorspace_fragment>
+        ${FOG.replace('FOG_SHARE', fogShare)}
+      }`,
+  });
+  return {
+    // The inside sheet faces into the room, so the sun is behind it when it faces away.
+    inside: make('gl_FragColor = vec4(glass * (skyGlow + sunGlow * smoothstep(0.0, 0.35, -dot(out3, sunWay))), 1.0);', String(INDOOR_FOG)),
+    // From outside the glass is dark by day, with the sky faintly in it, and by night the candles show through.
+    outside: make('gl_FragColor = vec4(glass * (lampGlow + skyGlow * 0.06) + sheen, 1.0);', '1.0'),
+    setSky(sky, sunWay) {
+      const eyes = eyesUsedTo(sky);
+      uniforms.skyGlow.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.42 * eyes);
+      uniforms.sunGlow.value.setHex(sky.direct.colour).multiplyScalar(sky.direct.strength * 0.4 * eyes);
+      uniforms.sunWay.value.copy(sunWay);
+      uniforms.sheen.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.035);
+      uniforms.lampGlow.value.copy(FLAME_LIGHT).multiplyScalar(0.55 * Math.min(1, Math.max(0, eyes - 1)) + 0.04);
+    },
+  };
+}

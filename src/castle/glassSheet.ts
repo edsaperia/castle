@@ -1,0 +1,69 @@
+// Paints a castle's stained glass on to its one sheet, from the glazing and tracery of src/props/ (docs/FURNISHINGS.md).
+import * as THREE from 'three';
+import { GLAZING_DESIGNS, glazingSheet, type GlazingDesign } from '../materials/glazing';
+import { deriveSeed } from '../materials/noise';
+import type { Sheet } from '../materials/sheet';
+import { glazeCells, lightPicture, type LightPicture } from '../props/glazedCells';
+import { greatWindowPlan, lancetRowPlan, type WindowPlan } from '../props/windowPlans';
+import { chanceOf } from './chance';
+import { DESIGNS_IN_A_CASTLE, SHEET, TILE, tilePlace, type GlassTile } from './glassTiles';
+
+/** Drawn once and kept, for a sheet of glazing takes about a third of a second to paint. */
+const glazings = new Map<string, Sheet>();
+function glazing(design: GlazingDesign, seed: number): Sheet {
+  const key = `${design} ${seed}`;
+  if (!glazings.has(key)) glazings.set(key, glazingSheet(design, seed));
+  return glazings.get(key)!;
+}
+
+/** The designs a castle has, the same for the same seed. */
+export function designsFor(castleSeed: number): GlazingDesign[] {
+  const chance = chanceOf(castleSeed);
+  return [...GLAZING_DESIGNS].sort((a, b) => chance(`design ${a}`) - chance(`design ${b}`)).slice(0, DESIGNS_IN_A_CASTLE);
+}
+
+/** A tile's glass as light comes through it: black for stone and lead. Row 0 is its bottom row. */
+export function paintTile({ shape, panels, design, version }: GlassTile, designs: readonly GlazingDesign[], librarySeed: number): LightPicture {
+  const plan: WindowPlan = shape === 'great'
+    ? greatWindowPlan({ lights: 2, panels, width: 0, height: 0 }, 'Branching bars')
+    : lancetRowPlan({ lights: 1, panels: Math.max(1, panels), width: 0.48, height: 0.16 + panels * 0.48 });
+  const sheet = glazing(designs[design], librarySeed);
+  const cells = glazeCells(plan, designs[design], deriveSeed(version * 7 + 1, `${shape} ${panels}`), sheet);
+  // The hole in the wall is the edge of the glass, so the window's own surround is left out.
+  const bounds = new THREE.Box2();
+  if (shape === 'great') bounds.setFromPoints(plan.outline(plan.surround));
+  else for (const { outline } of plan.openings) for (const p of outline(0)) bounds.expandByPoint(p);
+  return lightPicture(cells, sheet, bounds, TILE.height);
+}
+
+/** One tile's picture by itself, for a light shaft. */
+export function tileTexture({ width, height, pixels }: LightPicture): THREE.DataTexture {
+  return finished(new THREE.DataTexture(new Uint8Array(pixels), width, height));
+}
+
+function finished(texture: THREE.DataTexture): THREE.DataTexture {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** All the pictures on one sheet, each drawn out to fill its tile. */
+export function glassSheetTexture(pictures: readonly LightPicture[]): THREE.DataTexture {
+  const pixels = new Uint8Array(SHEET.width * SHEET.height * 4);
+  const words = new Uint32Array(pixels.buffer);
+  pictures.forEach((picture, index) => {
+    const [x0, y0] = tilePlace(index);
+    const from = new Uint32Array(picture.pixels.buffer, picture.pixels.byteOffset, picture.width * picture.height);
+    for (let y = 0; y < TILE.height; y++) {
+      const row = Math.min(picture.height - 1, Math.floor(((y + 0.5) / TILE.height) * picture.height)) * picture.width;
+      for (let x = 0; x < TILE.width; x++) {
+        words[(y0 + y) * SHEET.width + x0 + x] = from[row + Math.min(picture.width - 1, Math.floor(((x + 0.5) / TILE.width) * picture.width))];
+      }
+    }
+  });
+  return finished(new THREE.DataTexture(pixels, SHEET.width, SHEET.height));
+}

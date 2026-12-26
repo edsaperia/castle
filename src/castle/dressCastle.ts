@@ -5,9 +5,11 @@ import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
-import { bakeDaylight, type DaylightSource } from './daylight';
-import { bar, cornerOf, frameOf, halfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
+import { bakeLight, type LightSource, type LightWay } from './daylight';
+import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
+import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
+import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, pinnacle, pitchedRoof, raiseTowers, spire, type RoofCell } from './roofs';
 import { spiralFlight, straightFlight } from './stairs';
@@ -26,6 +28,8 @@ export interface CastleWindow {
   /** The heights of its foot and of its point, over the plan's ground. */
   foot: number;
   top: number;
+  /** Its glass, as a number in the castle's `glass`. */
+  tile: number;
 }
 
 export interface DressedCastle {
@@ -36,6 +40,11 @@ export interface DressedCastle {
   /** Everything seen from outside, and all that is open to the sky, in square patches of the plan. */
   outside: readonly (readonly MeshData[])[];
   windows: readonly CastleWindow[];
+  /** The pictures its windows need. */
+  glass: readonly GlassTile[];
+  lamps: readonly Lamp[];
+  /** Each room's number in its corners' light, from 1. */
+  roomNumbers: ReadonlyMap<string, number>;
   /** The crown's middle, on its floor, in plan coordinates. */
   crown: Place;
   roofs: ReadonlyMap<string, RoofCell>;
@@ -66,7 +75,8 @@ class Dresser {
   private readonly patches = new Map<string, MeshMaker>();
   private readonly windows: CastleWindow[] = [];
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
-  private readonly windowHoles = new Map<string, Hole>();
+  private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
+  private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly gateOutward: Point;
 
   constructor(private readonly plan: FloorPlan) {
@@ -90,9 +100,15 @@ class Dresser {
     for (const stair of plan.stairs) this.buildStair(stair);
     this.buildPiersUnderBridges();
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
-    bakeDaylight(rooms, this.daylight());
+    const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
+    const lamps = placeLamps({
+      storeys, chance: this.chance, hasVault: (room) => this.hasVault(room),
+      hasWindow: (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`),
+    });
+    bakeLight(rooms, (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
-      plan, storeys, rooms, roofs: this.roofs, windows: this.windows,
+      plan, storeys, rooms, roomNumbers, lamps, roofs: this.roofs, windows: this.windows,
+      glass: [...this.glass.values()].map(({ tile }) => tile),
       outside: [...this.patches.values()].map((maker) => maker.finish()),
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
     };
@@ -139,6 +155,18 @@ class Dresser {
     return Math.max(0, ...sides.map((side, i) => (side.beyond === from ? Math.max(roof.rim[i], roof.rim[(i + 1) % sides.length]) : 0)));
   }
 
+  /** The glass for a window: one design to a room, in one of its versions. */
+  private glassOf(room: Room, name: string, width: number, height: number): number {
+    const design = Math.floor(this.chance(`glass ${room.id}`) * DESIGNS_IN_A_CASTLE);
+    const tile = glassFor(width, height, design, Math.floor(this.chance(`glass ${name}`) * VERSIONS));
+    const key = tileKey(tile);
+    if (!this.glass.has(key)) {
+      if (this.glass.size >= MOST_TILES) return 0;
+      this.glass.set(key, { index: this.glass.size, tile });
+    }
+    return this.glass.get(key)!.index;
+  }
+
   private chooseWindows() {
     const { storeys, plan } = this;
     for (const room of plan.rooms) {
@@ -154,12 +182,13 @@ class Dresser {
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, point: number) => {
             const [low, high] = [(floor - 1) * FLOOR + foot, (floor + count - 2) * FLOOR + point];
-            this.windows.push({ room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high });
+            const window = { room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high, tile: this.glassOf(room, `${id} ${i} ${floor}`, width, high - low) };
+            this.windows.push(window);
             const springing = point - (width * Math.sqrt(3)) / 2;
             const holes: Hole[] = count === 1 ? [{ width, springing, top: point, sill: foot }] : [
               { width, springing: FLOOR, top: FLOOR, sill: foot, opensAbove: true }, { width, springing, top: point, sill: 0, opensBelow: true },
             ];
-            holes.forEach((hole, k) => this.windowHoles.set(`${floor + k} ${id} ${i}`, hole));
+            holes.forEach((hole, k) => this.windowHoles.set(`${floor + k} ${id} ${i}`, { hole, window }));
           };
           for (let floor = room.floor; floor <= top; floor++) {
             // A window stands clear of any roof below it, if that leaves it enough height.
@@ -224,7 +253,7 @@ class Dresser {
         return;
       }
       const window = indoors ? this.windowHoles.get(`${floor} ${id} ${i}`) : this.windowFromOutside(floor, id, side);
-      const hole = stand.opening ? wayThrough(stand.opening, side.length) : window;
+      const hole = stand.opening ? wayThrough(stand.opening, side.length) : window?.hole;
       const mitre = (k: number, isWalled: boolean) => {
         if (!isWalled) return 0;
         const { from, to } = cornerOf(sides[(k + n - 1) % n].from, sides[k % n].from, sides[k % n].to);
@@ -232,7 +261,7 @@ class Dresser {
       };
       const mitres = [mitre(i, stands[(i + n - 1) % n].kind === 'wall'), mitre(i + 1, stands[(i + 1) % n].kind === 'wall')] as const;
       const foot = !indoors && floor === 1 && !hole ? -FOOTING : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, glazed: window !== undefined && !stand.opening, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening !== 'arcade' && stand.opening !== 'narrowArcade' });
       if (indoors && stand.opening && hole && floor > here.floor) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];
@@ -242,7 +271,7 @@ class Dresser {
       if (!indoors && foot === 0 && floor === 1) panel(maker, 'Ashlar wall', frame, 0, side.length, HALF_WALL, -FOOTING, 0);
       if (!indoors) this.ledge(maker, frame, floor, side, mitres);
       // A ledge at the foot of a hall's upper storey, broken by its tall windows.
-      if (indoors && floor === here.floor && floor < top && here.kind !== 'stairTower' && here.kind !== 'straightStair' && !window?.opensAbove && !stand.opening) {
+      if (indoors && floor === here.floor && floor < top && here.kind !== 'stairTower' && here.kind !== 'straightStair' && !window?.hole.opensAbove && !stand.opening) {
         bar(maker, 'Carved stone', frame, [mitres[0] * HALF_WALL, side.length - mitres[1] * HALF_WALL], [HALF_WALL, HALF_WALL + 0.06], [FLOOR - 0.1, FLOOR], { under: true });
       }
     });
@@ -256,7 +285,19 @@ class Dresser {
     if (floor === 1 && !here) this.pave(cell);
   }
 
-  private windowFromOutside(floor: number, id: string, { from, beyond }: Side): Hole | undefined {
+  /** The picture of a window's glass on either half of its wall. Both show each pane in the same place. */
+  private glassIn({ width, foot, top, tile }: CastleWindow, length: number, base: number, indoors: boolean): NonNullable<HalfWall['glass']> {
+    return {
+      material: indoors ? 'Stained glass' : 'Stained glass from outside',
+      pictureAt: (along, height) => {
+        const across = (along - (length - width) / 2) / width;
+        // A side runs from right to left, as seen from its own cell.
+        return onSheet(tile, indoors ? 1 - across : across, (base + height - foot) / (top - foot));
+      },
+    };
+  }
+
+  private windowFromOutside(floor: number, id: string, { from, beyond }: Side): { hole: Hole; window: CastleWindow } | undefined {
     if (beyond === undefined) return undefined;
     const sides = this.storeys.cells.get(beyond)!.sides;
     const i = sides.findIndex((side) => side.beyond === id && pointKey(side.to) === pointKey(from));
@@ -444,8 +485,8 @@ class Dresser {
   // Light.
 
   /** Where the sky's light comes into each room: its windows, and its ways out into the open. */
-  private daylight(): Map<string, DaylightSource[]> {
-    const sources = new Map<string, DaylightSource[]>();
+  private daylight(): Map<string, LightSource[]> {
+    const sources = new Map<string, LightSource[]>();
     const add = (room: string, side: Side, foot: number, top: number, width: number) => {
       const { at } = frameOf(side.from, side.to, 0);
       const [middle, inside] = [at(side.length / 2, 0, (foot + top) / 2), at(side.length / 2, 1, (foot + top) / 2)];
@@ -466,5 +507,20 @@ class Dresser {
     const gateSide = this.storeys.cells.get(gate.cell)!.sides.find((side) => this.storeys.isGate(1, side))!;
     add((this.storeys.at(1, gate.cell) as Room).id, gateSide, 0, 1.7, 1.24);
     return sources;
+  }
+
+  /** The ways from room to room indoors, for light to spill through. */
+  private waysBetweenRooms(): LightWay[] {
+    return this.plan.openings.flatMap(({ floor, kind, between: [one, other], edge: [p, q] }): LightWay[] => {
+      const [a, b] = [this.storeys.at(floor, one), this.storeys.at(floor, other)];
+      if (kind === 'open' || !isIndoors(a) || !isIndoors(b)) return [];
+      const [size, base] = [Math.hypot(q[0] - p[0], q[1] - p[1]), (floor - 1) * FLOOR];
+      const { width, top } = wayThrough(kind, size);
+      const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const [cx, cy] = this.storeys.cells.get(one)!.centre;
+      const n: Point = [-(q[1] - p[1]) / size, (q[0] - p[0]) / size];
+      const isInto = (cx - middle[0]) * n[0] + (cy - middle[1]) * n[1] > 0;
+      return [{ at: [...middle, base + top / 2], inward: isInto ? n : [-n[0], -n[1]], area: width * top * 0.85, rooms: [a.id, b.id] }];
+    });
   }
 }

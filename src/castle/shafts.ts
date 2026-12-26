@@ -1,0 +1,133 @@
+// Shafts of light from the windows near the player that the sun or moon shines through (docs/LIGHT.md). The patches where
+// they land are not drawn by these: all the castle's stone takes the real light through the glass (`castleLight.ts`).
+import * as THREE from 'three';
+import { frameOf } from './halfWall';
+import { FLOOR, HALF_WALL } from './measures';
+import type { CastleWindow, DressedCastle } from './dressCastle';
+import { sideOf, type Side as LandingSide } from '../lighting/pools';
+import { shaftThrough, type WindowPane } from '../lighting/shaft';
+import { createWindowLights, type WindowLights } from '../lighting/windowLights';
+import type { Sky } from '../sky/sky';
+import type { Point } from '../grid/grid';
+import type { Storeys } from './storeys';
+
+/** The most shafts there are at once, and made ones kept for when the player comes back. */
+export const MOST_SHAFTS = 6;
+const MOST_KEPT = 24;
+const FURTHEST = 9;
+const MOTES = 90;
+/** Thinner air than a single hall's, for there may be six shafts across one room. */
+const HAZE = 0.04;
+
+/** A window's glass as the lighting needs it. */
+export function paneOf({ cell, side, foot, top, width }: CastleWindow, storeys: Storeys): WindowPane {
+  const { from, to } = storeys.cells.get(cell)!.sides[side];
+  const { at, length } = frameOf(from, to, 0);
+  const [[x, y], [ix, iy]] = [at(length / 2, 0, 0), at(length / 2, 1, 0)];
+  return { foot: { x, y, z: foot }, inward: { x: ix - x, y: iy - y }, width, height: top - foot, reveal: HALF_WALL };
+}
+
+/**
+ * What a window's light lands on: the room's floor, and each wall that the light meets, found by following it in plan from
+ * the window's sides and middle. The lighting wants a convex room, and this gives it the part the light goes through.
+ */
+export function landingSides(window: CastleWindow, storeys: Storeys, travel: { x: number; y: number; z: number }): LandingSide[] {
+  const room = storeys.plan.rooms.find(({ id }) => id === window.room)!;
+  const floor = (room.floor - 1) * FLOOR;
+  const ceiling = storeys.topFloorOf(room, window.cell) * FLOOR;
+  const [sx, sy] = storeys.cells.get(window.cell)!.centre;
+  const reach = 20;
+  const sides = [sideOf([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: sx + x * reach, y: sy + y * reach, z: floor })))];
+  const level = Math.hypot(travel.x, travel.y);
+  if (level < 1e-3) return sides;
+  const way: Point = [travel.x / level, travel.y / level];
+  const pane = paneOf(window, storeys);
+  const right: Point = [-pane.inward.y, pane.inward.x];
+  const met = new Set<string>();
+  for (const across of [-0.4, 0, 0.4]) {
+    let [x, y] = [pane.foot.x + right[0] * across * pane.width + pane.inward.x * 0.2, pane.foot.y + right[1] * across * pane.width + pane.inward.y * 0.2];
+    let cell = storeys.cellAt(x, y);
+    for (let steps = 0; steps < 12 && cell; steps++) {
+      // The side of this cell that the light leaves by.
+      let leaves: { distance: number; side: number } | null = null;
+      storeys.cells.get(cell)!.sides.forEach(({ from, to }, side) => {
+        const [ex, ey] = [to[0] - from[0], to[1] - from[1]];
+        const cross = way[0] * ey - way[1] * ex;
+        if (cross <= 1e-9) return;
+        const distance = ((from[0] - x) * ey - (from[1] - y) * ex) / cross;
+        const along = ((from[0] - x) * way[1] - (from[1] - y) * way[0]) / cross;
+        if (distance > 1e-6 && along >= -1e-6 && along <= 1 + 1e-6 && (!leaves || distance < leaves.distance)) leaves = { distance, side };
+      });
+      if (!leaves) break;
+      const { distance, side: index } = leaves as { distance: number; side: number };
+      const side = storeys.cells.get(cell)!.sides[index];
+      if (storeys.standing(room.floor, cell, side).kind !== 'clear') {
+        const key = `${cell} ${index}`;
+        if (!met.has(key)) {
+          met.add(key);
+          const { at, length } = frameOf(side.from, side.to, 0);
+          const corner = (s: number, z: number) => { const [px, py] = at(s, HALF_WALL, z); return { x: px, y: py, z }; };
+          sides.push(sideOf([corner(length + 0.4, floor), corner(-0.4, floor), corner(-0.4, ceiling), corner(length + 0.4, ceiling)]));
+        }
+        break;
+      }
+      [x, y] = [x + way[0] * (distance + 1e-4), y + way[1] * (distance + 1e-4)];
+      cell = side.beyond;
+    }
+  }
+  return sides;
+}
+
+export interface Shafts {
+  readonly object: THREE.Object3D;
+  /** Chooses the windows to have shafts: the nearest in the rooms in sight that the light comes through. */
+  showFor(rooms: ReadonlySet<string>, eye: { x: number; y: number; z: number }): void;
+  draw(seconds: number, camera: THREE.Camera): void;
+  dispose(): void;
+}
+
+export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pictureOf: (tile: number) => THREE.DataTexture): Shafts {
+  const object = new THREE.Group();
+  object.name = 'Light shafts';
+  const lit = windows.flatMap((window) => {
+    const pane = paneOf(window, storeys);
+    const shaft = shaftThrough(pane, sky.direct);
+    return shaft ? [{ window, pane, shaft, middle: new THREE.Vector3(pane.foot.x, pane.foot.z + pane.height / 2, -pane.foot.y) }] : [];
+  });
+  type Lit = (typeof lit)[number];
+  const made = new Map<Lit, WindowLights>();
+  let shown: Lit[] = [];
+
+  function make(one: Lit): WindowLights {
+    const lights = createWindowLights([{ pane: one.pane, picture: pictureOf(one.window.tile), sides: landingSides(one.window, storeys, one.shaft.travel) }], { motes: MOTES, hasPools: false, haze: HAZE });
+    lights.show(sky);
+    return lights;
+  }
+
+  return {
+    object,
+    showFor(rooms, eye) {
+      const place = new THREE.Vector3(eye.x, eye.y, eye.z);
+      const next = lit.filter(({ window }) => rooms.has(window.room))
+        .map((one) => ({ one, away: one.middle.distanceTo(place) })).filter(({ away }) => away < FURTHEST)
+        .sort((a, b) => a.away - b.away).slice(0, MOST_SHAFTS).map(({ one }) => one);
+      for (const one of shown) if (!next.includes(one)) object.remove(made.get(one)!.object);
+      for (const one of next) {
+        const own = made.get(one) ?? make(one);
+        // The last used are at the end, so that those put away longest ago go first.
+        made.delete(one);
+        made.set(one, own);
+        object.add(own.object);
+      }
+      shown = next;
+      for (const [one, lights] of made) {
+        if (made.size <= MOST_KEPT) break;
+        if (shown.includes(one)) continue;
+        lights.dispose();
+        made.delete(one);
+      }
+    },
+    draw(seconds, camera) { for (const one of shown) made.get(one)!.draw(seconds, camera); },
+    dispose() { for (const lights of made.values()) lights.dispose(); },
+  };
+}
