@@ -66,10 +66,10 @@ describe('the light on the player', () => {
   });
 
   it('comes from the sun, or from the sky at large under cloud', () => {
-    expect(daylightOf({ direct: { source: 'moon', direction: [0, 1, 0], colour: 0, strength: 0.6 }, ambient: { sky: 0, ground: 0, strength: 0.9 } })).toBe(0);
-    expect(daylightOf({ direct: { source: 'sun', direction: [0, 1, 0], colour: 0, strength: 3.2 }, ambient: { sky: 0, ground: 0, strength: 2.3 } })).toBe(1);
+    expect(daylightOf({ direct: { source: 'moon', direction: { x: 0, y: 1, z: 0 }, colour: 0, strength: 0.6 }, ambient: { sky: 0, ground: 0, strength: 0.9 } })).toBe(0);
+    expect(daylightOf({ direct: { source: 'sun', direction: { x: 0, y: 1, z: 0 }, colour: 0, strength: 3.2 }, ambient: { sky: 0, ground: 0, strength: 2.3 } })).toBe(1);
     // A dull day: the sun at 0.4, the sky at 1.6: (1.6 − 0.9) / 1.4 = 0.5.
-    expect(daylightOf({ direct: { source: 'sun', direction: [0, 1, 0], colour: 0, strength: 0.4 }, ambient: { sky: 0, ground: 0, strength: 1.6 } })).toBeCloseTo(0.5, 9);
+    expect(daylightOf({ direct: { source: 'sun', direction: { x: 0, y: 1, z: 0 }, colour: 0, strength: 0.4 }, ambient: { sky: 0, ground: 0, strength: 1.6 } })).toBeCloseTo(0.5, 9);
   });
 });
 

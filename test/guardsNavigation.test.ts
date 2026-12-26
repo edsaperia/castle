@@ -71,7 +71,7 @@ describe('the guards’ graph of a castle', () => {
       expect(gate).toBeGreaterThanOrEqual(0);
       const inside = reachable(graph, gate);
       // The crown stands in the middle of its cell, but the top room's other cells can be got to.
-      const top = graph.room.findIndex((room, id) => graph.roomKind[id] === 'topRoom' && inside.has(id));
+      const top = graph.room.findIndex((_, id) => graph.roomKind[id] === 'topRoom' && inside.has(id));
       expect(top).toBeGreaterThanOrEqual(0);
       // Every cell a route stands in that is not on a stair, but for the crown's, is a place in the graph, and can be got to.
       for (const route of plan.routes) {

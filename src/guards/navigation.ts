@@ -175,8 +175,15 @@ export const stepLength = (graph: NavGraph, a: number, b: number): number => Mat
 
 /** The shortest walk between two places, both ends included, or undefined if there is none. A* on plan distance. */
 export function findPath(graph: NavGraph, from: number, to: number): number[] | undefined {
-  if (from === to) return [from];
-  const guess = (id: number) => Math.hypot(graph.x[id] - graph.x[to], graph.y[id] - graph.y[to]);
+  return search(graph, from, (id) => id === to, (id) => Math.hypot(graph.x[id] - graph.x[to], graph.y[id] - graph.y[to]));
+}
+
+/** The shortest walk from a place to the nearest of some others. */
+export function findPathToAny(graph: NavGraph, from: number, to: ReadonlySet<number>): number[] | undefined {
+  return search(graph, from, (id) => to.has(id), () => 0);
+}
+
+function search(graph: NavGraph, from: number, isGoal: (id: number) => boolean, guess: (id: number) => number): number[] | undefined {
   const cost = new Map([[from, 0]]);
   const cameFrom = new Map<number, number>();
   // A binary heap of [estimate, place].
@@ -210,8 +217,8 @@ export function findPath(graph: NavGraph, from: number, to: number): number[] | 
   const done = new Set<number>();
   while (heap.length) {
     const [, at] = pop();
-    if (at === to) {
-      const path = [to];
+    if (isGoal(at)) {
+      const path = [at];
       while (path[0] !== from) path.unshift(cameFrom.get(path[0])!);
       return path;
     }
