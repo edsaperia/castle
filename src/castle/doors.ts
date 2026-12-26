@@ -6,7 +6,7 @@ import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } 
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
-import { vaultOver } from './ceilings';
+import { openEdges, vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
@@ -290,8 +290,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const key = `${floor} ${id}`;
     if (!vaults.has(key)) {
       const { cell: { outline }, centre, sides } = storeys.cells.get(id)!;
-      const isOpen = (edge: number) => sides.some(({ from, beyond }) => distance(from, outline[edge]) < 1e-6 && storeys.at(floor, beyond) === room);
-      vaults.set(key, vaultOver(outline, centre, 1, isOpen));
+      vaults.set(key, vaultOver(outline, centre, 1, openEdges(outline, sides, (beyond) => storeys.at(floor, beyond) === room)));
     }
     return vaults.get(key)!(spot);
   }
