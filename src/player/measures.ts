@@ -11,6 +11,8 @@ export const WALK_SPEED = metres(1.4);
 export const FAST_SPEED = metres(3.5);
 /** Crouched: slow and quiet. */
 export const CROUCH_SPEED = metres(0.9);
+/** A jump leaves the ground this fast: 3.13 m/s, which rises half a metre. */
+export const JUMP_SPEED = metres(Math.sqrt(2 * 9.81 * 0.5));
 /** How far the eye comes down when crouched. */
 export const CROUCH_DROP = metres(0.3);
 /** How quickly the player gets up to speed and stops. */

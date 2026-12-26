@@ -19,6 +19,10 @@ export interface Prototypes {
   advance(walk: Walk, seconds: number, wish: Wish): void;
   /** For the browser checks and the debug report. */
   readonly abilities: Abilities | undefined;
+  /** A press of the jump button: true if it is a jump, false if it let go of a hold instead. */
+  jump(): boolean;
+  /** Whether the crossbow is raised to aim down its sights. */
+  readonly isAiming: boolean;
 }
 
 /** Where the player's body is seen from, when it is not from its own eyes: in third person (docs/FOX.md). */
@@ -89,6 +93,8 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
   return {
     get isOn() { return isOn; },
     get abilities() { return abilities; },
+    get isAiming() { return controls.isAiming; },
+    jump: () => controls.jump(),
     enter(next) {
       castle = next;
       abilities = undefined;

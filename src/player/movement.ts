@@ -5,7 +5,7 @@
 // it and is stepped on to; whatever is higher pushes it away, level, which is what makes it slide along walls.
 import type { Level } from './level';
 import {
-  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
+  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, JUMP_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
 } from './measures';
 
 export interface Player {
@@ -36,6 +36,8 @@ export interface Wish {
   readonly fast: boolean;
   /** Crouched, at the crouching pace. */
   readonly crouch?: boolean;
+  /** A jump, for the tick in which it is pressed: taken only from the ground. */
+  readonly jump?: boolean;
 }
 
 export const STAND_STILL: Wish = { right: 0, forward: 0, fast: false };
@@ -91,18 +93,18 @@ function groundUnder(level: Level, x: number, y: number, z: number, reach: numbe
 
 /**
  * The place reached by a level move, and the ground there if there is any; undefined if the body can't fit. `reach` is
- * how far down the feet may go this tick.
+ * how far down the feet may go this tick (less than 0 on the way up a jump, which finds no ground).
  */
-function tryMove(level: Level, player: Player, dx: number, dz: number, reach: number) {
+function tryMove(level: Level, player: Player, dx: number, dz: number, reach: number, isStanding: boolean) {
   let [x, y, z] = [player.x + dx, player.y, player.z + dz];
   // A step up can bring the head against something, and a step down the feet: go round it at the new height.
   for (let tries = 0; tries < 3; tries++) {
     const free = pushOut(level, x, y, z);
     if (!free) return undefined;
     ({ x, z } = free);
-    const ground = groundUnder(level, x, player.y, z, reach);
+    const ground = reach < 0 ? undefined : groundUnder(level, x, player.y, z, reach);
     // Past the edge of a drop, the feet stay at their height for this tick and start to fall in the next.
-    y = ground ?? (player.standing ? player.y : player.y - reach);
+    y = ground ?? (isStanding ? player.y : player.y - reach);
     if (!touching(level, x, y, z)) return { x, y, z, standing: ground !== undefined };
   }
   return undefined;
@@ -123,14 +125,17 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   const vx = player.vx + (wantX - player.vx) * share;
   const vz = player.vz + (wantZ - player.vz) * share;
 
-  // On the ground the feet follow it down a step; in the air they fall.
-  const vy = player.standing ? 0 : towards(player.vy, -FASTEST_FALL, GRAVITY * TICK);
-  const reach = player.standing ? STEP_HEIGHT : -vy * TICK;
-  const attempt = (dx: number, dz: number) => {
-    const moved = tryMove(level, player, dx, dz, reach);
-    return moved && { ...player, ...moved, vx, vz, vy: moved.standing ? 0 : vy, crouching };
+  // On the ground the feet follow it down a step; in the air they fall. A jump leaves the ground.
+  const jumps = wish.jump === true && player.standing;
+  const standing = player.standing && !jumps;
+  const vy = jumps ? JUMP_SPEED : standing ? 0 : towards(player.vy, -FASTEST_FALL, GRAVITY * TICK);
+  const attempt = (dx: number, dz: number, up: number) => {
+    const moved = tryMove(level, player, dx, dz, standing ? STEP_HEIGHT : -up * TICK, standing);
+    return moved && { ...player, ...moved, vx, vz, vy: moved.standing ? 0 : up, crouching };
   };
   const crouching = wish.crouch === true;
+  // On the way up, a head against something stops rising there, and falls from the next tick.
+  const rise = vy > 0 ? (attempt(vx * TICK, vz * TICK, vy) ?? attempt(vx * TICK, vz * TICK, 0) ?? attempt(0, 0, 0)) : undefined;
   // Where the body can't fit at all it stays put, wedged if it was falling, and is free to walk back out.
-  return attempt(vx * TICK, vz * TICK) ?? attempt(0, 0) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
+  return rise ?? attempt(vx * TICK, vz * TICK, vy) ?? attempt(0, 0, vy) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
 }

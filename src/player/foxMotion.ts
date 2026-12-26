@@ -4,6 +4,7 @@
 //
 // It turns to face the way it goes, strides at the walk and the jog, breathes and sways its tail and flicks an ear when
 // still, throws its arms out when it falls and crouches when it lands.
+import { aimPose, carryPose, ceilingPose, ledgePose, mixPoses, ropePose, throwPose, wallPose, type Doing } from './foxActs';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { FAST_SPEED, WALK_SPEED } from './measures';
@@ -34,6 +35,9 @@ export interface FoxPose {
   readonly ears: readonly [Ear, Ear];
   /** Radians the cloak lifts out behind. */
   readonly cloak: number;
+  /** Where the crossbow is: 0 on the back, 1 in the paws; and in the paws, radians it is raised from level. */
+  readonly bow: number;
+  readonly bowPitch: number;
 }
 
 export interface FoxMotion {
@@ -41,9 +45,10 @@ export interface FoxMotion {
   readonly facing: number;
   /**
    * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where the fox must face (in first
-   * person, where the player looks); otherwise it turns to the way it goes.
+   * person, where the player looks); otherwise it turns to the way it goes, or to the wall it climbs or what it aims at.
+   * `doing` is what the prototypes have its paws doing (`foxActs.ts`).
    */
-  advance(player: Player, seconds: number, facing?: number): void;
+  advance(player: Player, seconds: number, facing?: number, doing?: Doing): void;
   /** The pose now, with any joints given in place of the motion's own. */
   pose(overrides?: Partial<FoxPose>): FoxPose;
 }
@@ -74,6 +79,13 @@ const TWITCH_WAIT = [2.2, 5.5] as const;
 /** How far the head turns towards where the camera looks, and the neck's own limit. */
 const HEAD_FOLLOWS = 0.6;
 const NECK = 0.7;
+/** Climbing, the way covered for a reach of each paw; and how fast a hold or an act comes and goes, a share a second. */
+const CLIMB_CYCLE = metres(0.9);
+const BLEND = 5;
+/** How long pulling up over a ledge, a throw and the kick of a shot take. */
+const LEDGE = 0.55;
+const THROW = 0.45;
+const KICK = 0.25;
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -101,22 +113,61 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
   let headYaw = 0;
   /** How far down into a crouch, 0 to 1, eased. */
   let low = 0;
+  /** What the paws do now, and how much of each hold and act is in the pose, 0 to 1, eased. */
+  let doing: Doing = {};
+  const weight = { wall: 0, ceiling: 0, rope: 0, aim: 0, carry: 0 };
+  /** Climbing: how far through a reach, and how fast it goes in any direction, smoothed. */
+  let [climb, climbing] = [0, 0];
+  let lastY: number | undefined;
+  /** Seconds since pulling up over a ledge, a throw and a shot began. */
+  let [sinceLedge, sinceThrow, sinceShot] = [LEDGE, THROW, KICK];
+  let ropeUp: readonly [number, number, number] = [0, 1, 0];
+  /** How much of a jump's rise is in the pose, 0 to 1, eased. */
+  let rising = 0;
 
   return {
     get facing() { return facing; },
 
-    advance(player, seconds, fixed) {
+    advance(player, seconds, fixed, now = {}) {
       time += seconds;
       const pace = Math.hypot(player.vx, player.vz);
-      if (last && seconds > 0) gone += (Math.hypot(player.x - last.x, player.z - last.z) / seconds - gone) * (1 - Math.exp(-15 * seconds));
-      else if (!last) gone = pace;
+      const ease = 1 - Math.exp(-15 * seconds);
+      const rose = lastY === undefined ? 0 : player.y - lastY;
+      if (last && seconds > 0) {
+        const level = Math.hypot(player.x - last.x, player.z - last.z);
+        gone += (level / seconds - gone) * ease;
+        climbing += (Math.hypot(level, rose) / seconds - climbing) * ease;
+      } else if (!last) gone = pace;
       last = { x: player.x, z: player.z };
+      lastY = player.y;
+      // Off the wall and up on to its top in one go: pulling up over the ledge.
+      if (doing.hold?.on === 'wall' && !now.hold && player.standing && rose > metres(0.15)) sinceLedge = 0;
+      if (now.threw) sinceThrow = 0;
+      if (now.shot) sinceShot = 0;
+      [sinceLedge, sinceThrow, sinceShot] = [sinceLedge + seconds, sinceThrow + seconds, sinceShot + seconds];
+      doing = now;
+      const toward = (now: number, want: boolean) => now + ((want ? 1 : 0) - now) * (1 - Math.exp(-BLEND * seconds));
+      weight.wall = toward(weight.wall, doing.hold?.on === 'wall');
+      weight.ceiling = toward(weight.ceiling, doing.hold?.on === 'ceiling');
+      weight.rope = toward(weight.rope, doing.hold?.on === 'rope');
+      weight.aim = toward(weight.aim, doing.aim !== undefined);
+      weight.carry = toward(weight.carry, doing.isCarrying === true && !doing.aim);
+      if (doing.hold) climb = (climb + (climbing * seconds) / CLIMB_CYCLE) % 1;
       // The stride goes with the ground, never faster than the pace: a place given anew is not a stride.
       speed = Math.min(pace, gone);
       lookYaw = player.yaw;
       const before = facing;
+      const hold = doing.hold;
       if (fixed !== undefined) facing = wrap(fixed);
+      // To the wall it climbs, and to what it aims at, quickly.
+      else if (hold?.on === 'wall') facing = wrap(facing + wrap(Math.atan2(hold.out[0], hold.out[1]) - facing) * (1 - (TURNING ** 2) ** seconds));
+      else if (doing.aim) facing = wrap(facing + wrap(doing.aim.yaw - facing) * (1 - (TURNING ** 2) ** seconds));
       else if (pace > STILL) facing = wrap(facing + wrap(Math.atan2(-player.vx, -player.vz) - facing) * (1 - TURNING ** seconds));
+      if (hold?.on === 'rope') {
+        const [ux, uy, uz] = hold.up;
+        const [sin, cos] = [Math.sin(facing), Math.cos(facing)];
+        ropeUp = [ux * cos - uz * sin, uy, -ux * sin - uz * cos];
+      }
       if (seconds > 0) turning += (wrap(facing - before) / seconds - turning) * (1 - Math.exp(-12 * seconds));
 
       const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
@@ -124,15 +175,18 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const stride = WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog;
       phase = (phase + (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low)) % 1;
 
-      if (player.standing) {
-        if (air > FALL_AFTER) [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
+      // Holding on is not falling, and letting go is the start of a fall.
+      if (player.standing || hold) {
+        if (air > FALL_AFTER && !hold) [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
         air = 0;
       } else {
         air += seconds;
         fallSpeed = player.vy;
       }
       sinceLanding += seconds;
-      falling += ((air > FALL_AFTER ? 1 : 0) - falling) * (1 - Math.exp(-10 * seconds));
+      // Going up from a jump, it tucks; coming down, the arms go out as in any fall.
+      rising += ((!player.standing && !hold && player.vy > 0 ? 1 : 0) - rising) * (1 - Math.exp(-14 * seconds));
+      falling += ((air > FALL_AFTER && player.vy <= 0 ? 1 : 0) - falling) * (1 - Math.exp(-10 * seconds));
 
       // An ear now and then, only while it stands; the other one sometimes.
       if (time >= twitch.next) {
@@ -173,6 +227,28 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
 
       const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });
       const fall = falling;
+      /** The walk's pose with the jump's tuck, then each hold and act blended in by how much of it there is now. */
+      const acting = (walking: FoxPose): FoxPose => {
+        let pose = walking;
+        if (rising > 0.001) {
+          pose = mixPoses(pose, {
+            ...pose, lean: 0.15, bob: 0,
+            arms: [limb(0.9, 0.3, 0.9), limb(0.9, 0.3, 0.9)],
+            legs: [limb(1.0, 0.05, 1.5), limb(0.6, 0.05, 1.1)],
+            tail: { ...pose.tail, lift: 0.9 }, ears: [{ back: 0.5, turn: 0.1 }, { back: 0.5, turn: 0.1 }],
+          }, rising);
+        }
+        const moving = clamp(climbing / metres(0.4), 0, 1);
+        if (weight.wall > 0.001) pose = mixPoses(pose, wallPose(pose, climb), smooth(weight.wall));
+        if (weight.ceiling > 0.001) pose = mixPoses(pose, ceilingPose(pose, climb, moving), smooth(weight.ceiling));
+        const rope = doing.hold?.on === 'rope' ? doing.hold : undefined;
+        if (weight.rope > 0.001) pose = mixPoses(pose, ropePose(pose, climb, moving, ropeUp, rope?.isPulled ?? false), smooth(weight.rope));
+        if (sinceLedge < LEDGE) pose = mixPoses(pose, ledgePose(pose, sinceLedge / LEDGE), Math.min(1, (LEDGE - sinceLedge) / 0.12));
+        if (weight.carry > 0.001) pose = mixPoses(pose, carryPose(pose), smooth(weight.carry));
+        if (weight.aim > 0.001) pose = mixPoses(pose, aimPose(pose, doing.aim?.pitch ?? 0, Math.max(0, 1 - sinceShot / KICK)), smooth(weight.aim));
+        if (sinceThrow < THROW) pose = mixPoses(pose, throwPose(pose, sinceThrow / THROW), Math.min(1, (THROW - sinceThrow) / 0.1));
+        return pose;
+      };
       const own: FoxPose = {
         bob: move * (metres(0.025) + metres(0.04) * jog) * (Math.abs(cos) * 2 - 1) * (1 - fall) - drop + rest * metres(0.004) * breath,
         lean: move * (0.05 + 0.22 * jog) + crouch * 0.35 + 0.45 * low - fall * 0.1,
@@ -194,9 +270,11 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
           curl: 0.25 + rest * 0.08 * Math.sin(time * 1.1) - 0.15 * jog,
         },
         ears: [ear(0), ear(1)],
-        cloak: 0.06 + 0.2 * move + 0.5 * jog + 0.9 * fall + move * 0.06 * Math.sin(angle * 2),
+        cloak: 0.06 + 0.2 * move + 0.5 * jog + 0.9 * fall + move * 0.06 * Math.sin(angle * 2) + 0.5 * rising,
+        bow: 0,
+        bowPitch: 0,
       };
-      return { ...own, ...overrides };
+      return { ...acting(own), ...overrides };
     },
   };
 }

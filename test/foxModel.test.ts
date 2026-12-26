@@ -5,6 +5,19 @@ import { createFoxMotion } from '../src/player/foxMotion';
 
 // In grid units, 2 m each: the player's body is 0.875 tall (1.75 m) and 0.25 across its middle (0.5 m).
 
+/** The box round the fox's skinned mesh as posed, in metres. */
+function drawnBox(object: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  object.traverse((one) => {
+    if (!(one instanceof THREE.SkinnedMesh)) return;
+    one.skeleton.update();
+    const count = one.geometry.getAttribute('position').count;
+    for (let i = 0; i < count; i++) box.expandByPoint(one.getVertexPosition(i, corner).applyMatrix4(one.matrixWorld).multiplyScalar(2));
+  });
+  return box;
+}
+
 describe('the fox model', () => {
   it('is drawn in one go, with its shadow in another', () => {
     const fox = createFoxModel();
@@ -21,8 +34,13 @@ describe('the fox model', () => {
   });
 
   it('stands on its feet, about as tall as the player with its ears up, and its body within the player\'s', () => {
-    const box = new THREE.Box3().setFromBufferAttribute(foxGeometry().getAttribute('position') as THREE.BufferAttribute);
-    // In metres, before the model scales it to grid units: the soles at 0, the ear tips at 1.75 m to 1.95 m.
+    // As it is drawn, standing at rest: the skinned corners, with the crossbow in the paws hidden. In metres (grid units × 2).
+    const fox = createFoxModel();
+    fox.place(0, 0, 0, 0);
+    fox.apply(createFoxMotion(0).pose());
+    fox.object.updateMatrixWorld(true);
+    const box = drawnBox(fox.object);
+    // The soles at 0, the ear tips at 1.75 m to 1.95 m.
     expect(box.min.y).toBeCloseTo(0, 1);
     expect(box.min.y).toBeGreaterThanOrEqual(-0.01);
     expect(box.max.y).toBeGreaterThan(1.75);
