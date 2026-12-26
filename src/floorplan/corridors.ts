@@ -7,6 +7,8 @@ export interface Net {
   /** Its other end; or null to stop at any cell of the mirror line, where it meets its own mirror image. */
   to: readonly number[] | null;
   allowed: (cell: number) => boolean;
+  /** Where it stops, if `to` is null and that is not the mirror line of a castle laid out in half. */
+  isEnd?: (cell: number) => boolean;
   /** Whether it needs cells of its own even between groups that are side by side. */
   ownCells?: boolean;
 }
@@ -31,8 +33,12 @@ const BESIDE = 0.7;
  * The corridors first go where they like, and may overlap. Then those that overlap are found again, round after
  * round, with shared cells dearer each time, until each cell is left to the corridor that needs it most. (This is how
  * circuit boards are routed: "negotiated congestion".) Two groups already side by side need no corridor: an empty list.
+ *
+ * With a symmetry about the middle, `imagesOf` lists each cell with its images. A corridor then takes the images of its
+ * cells too, so that it keeps clear of its own images and the others'.
  */
-export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (cell: number) => number, effort: Effort, rng: Rng): number[][] | null {
+export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (cell: number) => number, effort: Effort, rng: Rng,
+  imagesOf?: readonly (readonly number[])[]): number[][] | null {
   const { neighbours, count } = lattice;
   const own = new Float64Array(count);
   for (let cell = 0; cell < count; cell++) own[cell] = costOf(cell) + rng() * 0.5;
@@ -41,9 +47,11 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
   /** How many corridor cells are right beside each cell. */
   const beside = new Uint8Array(count);
   const mark = (path: readonly number[], change: 1 | -1) => {
-    for (const cell of path) {
-      users[cell] += change;
-      for (const n of neighbours[cell]) if (n >= 0) beside[n] += change;
+    for (const one of path) {
+      for (const cell of imagesOf ? imagesOf[one] : [one]) {
+        users[cell] += change;
+        for (const n of neighbours[cell]) if (n >= 0) beside[n] += change;
+      }
     }
   };
   const search = makeSearch(lattice);
@@ -83,7 +91,7 @@ function makeSearch(lattice: Lattice) {
     best.fill(Infinity);
     goal.fill(0);
     if (net.to) for (const cell of net.to) for (const n of neighbours[cell]) if (n >= 0) goal[n] = 1;
-    const isGoal = (cell: number) => (net.to ? goal[cell] === 1 : lattice.b(cell) === 0);
+    const isGoal = (cell: number) => (net.to ? goal[cell] === 1 : net.isEnd ? net.isEnd(cell) : lattice.b(cell) === 0);
     const heap = makeHeap();
     const reach = (cell: number, way: number, sum: number, from: number) => {
       const state = cell * 4 + way;

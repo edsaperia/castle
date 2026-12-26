@@ -1,3 +1,4 @@
+import type { Motion } from '../symmetry/symmetry';
 import { H, makeCutMap, squarePieces, type Cut, type CutMap, type Point } from '../grid/grid';
 
 /**
@@ -32,6 +33,11 @@ export function makeLattice(reach: number): Lattice {
   const count = size * size;
   const neighbours = Array.from({ length: count }, (_, cell) => DIRECTIONS.map(([da, db]) => at(a(cell) + da, b(cell) + db)));
   return { reach, count, at, a, b, neighbours, mirror: (cell) => at(a(cell), -b(cell)) };
+}
+
+/** Where a motion takes each cell. */
+export function imagesOf({ count, at, a, b }: Lattice, { aa, ab, ba, bb }: Motion): Int32Array {
+  return Int32Array.from({ length: count }, (_, cell) => at(aa * a(cell) + ab * b(cell), ba * a(cell) + bb * b(cell)));
 }
 
 const corner = (lattice: Lattice, cell: number): Point => [lattice.a(cell) - lattice.b(cell), lattice.a(cell) + lattice.b(cell)];
