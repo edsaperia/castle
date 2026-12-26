@@ -14,14 +14,14 @@ import { chanceOf } from './chance';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
-import type { Furnishing } from './furnish';
+import type { Block, Furnishing } from './furnish';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { ROAD } from './entranceStone';
 import { groundsMap, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
-import { MeshMaker, type MeshData } from './meshData';
+import { MeshMaker, placed, type MeshData } from './meshData';
 import { Storeys, type Grille } from './storeys';
 
 /**
@@ -70,11 +70,9 @@ const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Wate
 export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
   [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
 
-/** A prop is met as a plain block. */
-function propSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
-  if (!block) return [];
-  const { width, from, to, height } = block;
-  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+/** A prop is met as a plain block, or as a few. */
+function propSolid({ at: [x, y, z], facing, block, more = [] }: Furnishing): THREE.BufferGeometry[] {
+  return (block ? [block, ...more] : more).map(({ width, from, to, height, aside = 0 }: Block) => new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, -aside).rotateY(facing).translate(x, z, -y));
 }
 
 /** In front of the gate, facing it. */
@@ -106,7 +104,7 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
     one.land?.stone?.(maker, madeBy(made, one));
     if (isAll) one.land?.shapes?.(maker, madeBy(made, one));
   }
-  const stone = maker.finish();
+  const stone = placed(maker.finish());
   for (const { light } of stone) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
   return stone;
 }
@@ -159,6 +157,10 @@ export function bothLevels(one: Level, other: Level): Level {
       const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
       return !a || (b && b.distance < a.distance) ? b : a;
     },
+    cast(x, y, z, dx, dy, dz, far) {
+      const [a, b] = [one.cast?.(x, y, z, dx, dy, dz, far), other.cast?.(x, y, z, dx, dy, dz, far)];
+      return !a || (b && b.distance < a.distance) ? b : a;
+    },
   };
 }
 
@@ -187,7 +189,7 @@ export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedS
   ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers, grilles: storeys.grilles } });
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, onLand, stone, start, level }: Outdoors): PackedLand => ({
-  land: makeLand(terrain), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
+  land: makeLand(terrain, toPlan.elements), turn, toPlan: toPlan.toArray(), onLand, stone, start, level,
   grounds: grounds && { ...grounds, map: groundsMap(grounds) },
 });
 

@@ -1,0 +1,160 @@
+// The drawing of the prototypes on the castle's stage: the bolts, many at once; the rope and its hook; the things that
+// can be carried; and the crossbow, or the thing in the hands, before the eye.
+import * as THREE from 'three';
+import { lightByCarried } from '../castle/carriedLight';
+import type { View } from '../player/walk';
+import { boltShape, crossbowShape, hookShape, ropeShape, thingShape } from '../props/playThings';
+import { metres } from '../scale';
+import type { Abilities } from './abilities';
+import { THING_SIZES, type Thing, type ThingKind } from './carry';
+import { chestOf } from './grapple';
+import { MOST_BOLTS, RELOAD } from './measures';
+import type { PlayStage } from './stage';
+
+export interface PlayView {
+  /**
+   * Puts everything where the abilities have it, seen from `eye`. With `body`, the eye of a body that is drawn (in third
+   * person), the rope and what is held are before that instead, and the crossbow is the body's own.
+   */
+  draw(abilities: Abilities, eye: View, seconds: number, body?: View): void;
+  dispose(): void;
+}
+
+const Y = new THREE.Vector3(0, 1, 0);
+/** The crossbow is drawn smaller than it is, held as it would be, or it would fill the view. */
+const BOW_SCALE = 0.55;
+/** Things further than this from the eye, 30 m, are not drawn. */
+const THINGS_SEEN = metres(30);
+const Z = new THREE.Vector3(0, 0, 1);
+
+export function createPlayView({ group, carried }: PlayStage): PlayView {
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), carried);
+  const bolts = new THREE.InstancedMesh(boltShape(), material, MOST_BOLTS);
+  bolts.count = 0;
+  // They move about: what is drawn is not to be judged by where they first were.
+  bolts.frustumCulled = false;
+  const rope = new THREE.Mesh(ropeShape(), material);
+  const hook = new THREE.Mesh(hookShape(), material);
+  const bow = new THREE.Mesh(crossbowShape(), material);
+  /** The things, each kind drawn at once. */
+  const kinds = new Map<ThingKind, THREE.InstancedMesh>();
+  for (const one of [bolts, rope, hook, bow]) one.frustumCulled = false;
+  group.add(bolts, rope, hook, bow);
+
+  const matrix = new THREE.Matrix4();
+  const [place, turn, size, way] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3()];
+  const eyeTurn = new THREE.Quaternion();
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** A place before the eye, by how far to the right, up and ahead of it. */
+  const beforeEye = (eye: View, right: number, up: number, ahead: number) =>
+    place.set(right, up, -ahead).applyQuaternion(eyeTurn).add(new THREE.Vector3(eye.x, eye.y, eye.z));
+  let kick = 0;
+  let lastLoosed = 0;
+
+  /** The drawing of a kind of thing, with room for at least `most` of them. */
+  function kindOf(kind: ThingKind, most: number): THREE.InstancedMesh {
+    let mesh = kinds.get(kind);
+    if (!mesh || mesh.instanceMatrix.count < most) {
+      const shape = mesh?.geometry ?? thingShape(kind);
+      if (mesh) {
+        mesh.removeFromParent();
+        mesh.dispose();
+      }
+      mesh = new THREE.InstancedMesh(shape, material, Math.max(8, most * 2));
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      kinds.set(kind, mesh);
+      group.add(mesh);
+    }
+    return mesh;
+  }
+
+  return {
+    draw(abilities, seen, seconds, body) {
+      const eye = body ?? seen;
+      euler.set(eye.pitch, eye.yaw, 0);
+      eyeTurn.setFromEuler(euler);
+
+      // The bolts.
+      const { bolts: all } = abilities.quarrels;
+      bolts.count = all.length;
+      all.forEach((bolt, i) => {
+        // Flying, it points along its flight; still, its velocity is the way it points.
+        const pointing = way.set(bolt.velocity.x, bolt.velocity.y, bolt.velocity.z);
+        if (pointing.lengthSq() < 1e-12) pointing.set(0, 0, -1);
+        turn.setFromUnitVectors(Z, pointing.normalize().negate());
+        matrix.compose(place.set(bolt.at.x, bolt.at.y, bolt.at.z), turn, size.set(1, 1, 1));
+        bolts.setMatrixAt(i, matrix);
+      });
+      bolts.instanceMatrix.needsUpdate = true;
+
+      // The rope, from the hands to the hook.
+      const { rope: line } = abilities;
+      rope.visible = hook.visible = line !== undefined;
+      if (line) {
+        const from = new THREE.Vector3(eye.x, eye.y - metres(0.35), eye.z);
+        if (line.phase === 'hang') {
+          const chest = chestOf({ x: eye.x, y: eye.y - metres(1.6), z: eye.z });
+          from.set(chest.x, chest.y + metres(0.35), chest.z);
+        }
+        const to = new THREE.Vector3(line.hold.anchor.x, line.hold.anchor.y, line.hold.anchor.z);
+        const along = to.clone().sub(from);
+        rope.position.copy(from);
+        rope.quaternion.setFromUnitVectors(Y, along.clone().normalize());
+        rope.scale.set(1, along.length(), 1);
+        hook.position.copy(to);
+        hook.quaternion.setFromUnitVectors(Y, along.clone().normalize().negate());
+      }
+
+      // The things, and the one held before the eye.
+      const held = abilities.things.held;
+      const byKind = new Map<ThingKind, Thing[]>();
+      for (const thing of abilities.things.all) {
+        // Far off, they are too small to see.
+        if (thing !== held && Math.hypot(thing.at.x - seen.x, thing.at.y - seen.y, thing.at.z - seen.z) > THINGS_SEEN) continue;
+        byKind.set(thing.kind, [...(byKind.get(thing.kind) ?? []), thing]);
+      }
+      for (const [kind, mesh] of kinds) if (!byKind.has(kind)) mesh.count = 0;
+      for (const [kind, all] of byKind) {
+        const mesh = kindOf(kind, all.length);
+        mesh.count = all.length;
+        all.forEach((thing, i) => {
+          if (thing === held) {
+            const { height } = THING_SIZES[thing.kind];
+            place.copy(beforeEye(eye, metres(0.2), metres(-0.24) - height / 2, metres(0.6)));
+            turn.setFromAxisAngle(Y, eye.yaw);
+          } else {
+            place.set(thing.at.x, thing.at.y, thing.at.z);
+            turn.setFromAxisAngle(Y, thing.yaw);
+          }
+          mesh.setMatrixAt(i, matrix.compose(place, turn, size.set(1, 1, 1)));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // The crossbow, unless the hands are full: it kicks when loosed, and sinks while it is spanned again.
+      bow.visible = !held && !abilities.grip && !body;
+      if (abilities.reloading > 0 && lastLoosed === 0) kick = 1;
+      lastLoosed = abilities.reloading;
+      kick = Math.max(0, kick - seconds * 8);
+      const spanning = abilities.reloading > 0 ? Math.sin((Math.PI * abilities.reloading) / RELOAD) : 0;
+      bow.position.copy(beforeEye(eye, metres(0.17), metres(-0.2) - spanning * metres(0.1), metres(0.5) - kick * metres(0.05)));
+      bow.quaternion.copy(eyeTurn);
+      bow.scale.setScalar(BOW_SCALE);
+
+      group.updateMatrixWorld(true);
+    },
+
+    dispose() {
+      for (const mesh of kinds.values()) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      group.remove(bolts, rope, hook, bow);
+      bolts.dispose();
+      for (const one of [bolts, rope, hook, bow]) one.geometry.dispose();
+      material.dispose();
+    },
+  };
+}

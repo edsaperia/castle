@@ -14,14 +14,14 @@ import { FIREPLACE_BLOCK, type Lamp } from './lamps';
 import { COLUMN, HALF_WALL, PIER, wayThrough } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
 export interface OpenWall { name: string; side: Side }
 
 export interface PlacedFurniture {
-  kind: FurnitureKind | 'Bookshelf';
+  kind: FurnitureKind | 'Bookshelf' | 'Lectern';
   design: string;
   width: number;
   depth: number;
@@ -51,6 +51,8 @@ const LOW = 0.6;
 /** The floor's free places are looked at this far apart. */
 const STEP = 0.09;
 const HAIR = 0.004;
+/** Two floors no further apart than this may have a gap between them that the player goes through: twice what is kept clear on each side. */
+const GAP = 0.45;
 
 /** A rectangle by the middle of its back, how far it goes to each side and out from there, and the way it faces. */
 const standing = ([x, y]: Point, facing: number, width: number, depth: number, from = 0): Footprint => {
@@ -91,8 +93,10 @@ export class RoomFloor {
   private readonly seen: Int32Array;
   private readonly queue: Int32Array;
   private search = 0;
-  /** The places just inside its ways, but for those shut off from the first from the start. */
+  /** The places just inside its ways that are to be walked between. */
   private readonly doors: number[] = [];
+  /** The same for the floor beyond a gap too narrow to be sure of here, as beside an open door's leaf: from a way to the gap. */
+  private readonly beyond: { door: number; gap: number }[] = [];
   /** For each stretch of floor in `used`, the places on it. */
   private readonly uses: number[][] = [];
   /** Round each of its cells. */
@@ -170,9 +174,26 @@ export class RoomFloor {
       const door = this.near(way, 0.25);
       if (door === undefined || this.doors.includes(door)) continue;
       if (this.doors.length) this.reach(this.doors[0]);
-      // A way shut off from the start, as by its own door's leaf, is no worse for what stands there.
       if (!this.doors.length || this.seen[door] === this.search) this.doors.push(door);
+      else this.keepGap(door);
     }
+  }
+
+  /** Keeps clear the nearest that a way's own floor comes to the rest, which the last search has seen. If it is not near, there is no way through. */
+  private keepGap(door: number): void {
+    const { search } = this;
+    const main = [...this.seen.keys()].filter((i) => this.seen[i] === search).map((i) => ({ i, at: this.placeOf(i) }));
+    this.reach(door);
+    const own = [...this.seen.keys()].filter((i) => this.seen[i] === this.search).map((i) => ({ i, at: this.placeOf(i) }));
+    let best = { far: GAP, from: -1, gap: -1 };
+    for (const one of main) for (const other of own) {
+      const far = Math.hypot(one.at[0] - other.at[0], one.at[1] - other.at[1]);
+      if (far < best.far) best = { far, from: one.i, gap: other.i };
+    }
+    if (best.gap < 0) return;
+    this.kept.push(strip(this.placeOf(best.from), this.placeOf(best.gap), ROUTE));
+    this.doors.push(best.from);
+    this.beyond.push({ door, gap: best.gap });
   }
 
   private placeOf(i: number): Point {
@@ -239,10 +260,14 @@ export class RoomFloor {
     const taken = this.around(body, WALK);
     for (const i of taken) this.free[i] = 0;
     const isOpen = this.free[this.doors[0]] === 1;
+    const isWhole = isOpen && this.beyond.every(({ door, gap }) => {
+      this.reach(door);
+      return this.free[door] === 1 && this.seen[gap] === this.search;
+    });
     if (isOpen) this.reach(this.doors[0]);
     for (const i of taken) this.free[i] = 1;
     const isSeen = (i: number) => this.seen[i] === this.search;
-    return isOpen && this.doors.every(isSeen) && this.uses.every((places) => places.some(isSeen)) && uses.every((use) => this.around(use, HAIR).some(isSeen));
+    return isWhole && this.doors.every(isSeen) && this.uses.every((places) => places.some(isSeen)) && uses.every((use) => this.around(use, HAIR).some(isSeen));
   }
 
   /** Whether a piece can stand somewhere, with the floor it is used from. */
@@ -273,12 +298,6 @@ export class RoomFloor {
 
   /** The share of the floor that furniture stands on. */
   get fullness(): number { return this.taken / this.area; }
-
-  /** Whether something could stand here, on no floor that is kept or used: for what else furnishes the room. */
-  isFree(at: Point, facing: number, width: number, depth: number): boolean {
-    const body = standing(at, facing, width, depth);
-    return ![...this.bodies, ...this.used].some((one) => overlaps(one, body));
-  }
 
   /** Stands a piece against a wall, in its middle or as near one end as it goes. */
   against({ side: { from, to, length } }: OpenWall, size: { width: number; depth: number; height: number; front: number; sides: number; isOneSided?: boolean }, isMiddle: boolean): { at: Point; facing: number } | undefined {
@@ -327,7 +346,7 @@ export interface CastleTaste { timber: Timber; dyes: readonly string[]; /** One 
 export function tasteOf(chance: (name: string) => number): CastleTaste {
   const dyes = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
   /** Of these a castle has every design, for they are small or in different rooms. */
-  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table']);
+  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Sacks', 'Crates', 'Tall bookcase']);
   return {
     timber: chance('furniture timber') < 0.6 ? 'oak' : 'walnut',
     dyes,
@@ -356,10 +375,10 @@ export function purposeOf(room: Room, area: number, neighbours: ReadonlySet<Purp
 }
 
 /** One thing a room would have: a kind, or whichever of several fits first. */
-type Want = FurnitureKind | 'Bookshelf' | readonly FurnitureKind[];
+type Want = PlacedFurniture['kind'] | readonly FurnitureKind[];
 
 /** What a room of a purpose has. Without the first of them it is no such room; the rest come in order, while there is floor. */
-function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number): Want[] {
+function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number, isByCourt: boolean): Want[] {
   const isLarge = area > LARGE;
   switch (purpose) {
     case 'bedchamber': {
@@ -374,7 +393,15 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];
     case 'games room': return [chance('game') < 0.5 ? ['Card table', 'Chess table'] : ['Chess table', 'Card table'], 'Console table', ...(area > 4.5 ? ['Chess table'] as const : []), 'Day bed', 'Globe', 'Dresser'];
     case 'parlour': return ['Day bed', 'Console table', 'Dresser', 'Chess table', 'Globe', 'Day bed'];
-    case 'store room': return ['Chest', 'Chest', 'Dresser', 'Chest', 'Wardrobe', 'Chest'];
+    case 'store room': {
+      const goods = (['Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood', 'Chest'] as const).map((want, i) => ({ want, by: chance(`goods ${i}`) })).sort((a, b) => a.by - b.by).map(({ want }) => want);
+      return [goods, ...goods.slice(1), ...goods, ...goods];
+    }
+    case 'kitchen': return ['Kitchen hearth', 'Work table', 'Bread oven', 'Pan rack', 'Dresser', ...(isByCourt ? ['Water butt'] as const : []), 'Barrels', 'Pan rack', 'Sacks',
+      ...(isLarge ? ['Work table', 'Crates', 'Firewood', 'Bottle rack', 'Sacks', 'Dresser', 'Work table', 'Barrels'] as const : [])];
+    case 'library': return ['Tall bookcase', 'Reading table', 'Bookcase and ladder', 'Tall bookcase', 'Globe', 'Tall bookcase', 'Lectern', ...(isLarge ? ['Reading table', 'Desk'] as const : []),
+      ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
+    case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
 }
 
@@ -382,13 +409,19 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
 const BESIDES: Partial<Record<Purpose, Purpose>> = { bedchamber: 'parlour', 'dressing room': 'parlour', study: 'games room', 'bath room': 'dressing room', 'games room': 'parlour', parlour: 'games room' };
 const VAST = 8;
 
-/** Furniture stops when it stands on this share of the floor. */
+/** Furniture stops when it stands on this share of the floor, or on more of it where there is work to do. */
 const FULL = 0.34;
+const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
+/** Of a lectern, which `furnishings.ts` makes in one size. */
+const LECTERN = { width: 0.31, depth: 0.25, height: 0.65, front: 0.2 };
+const ROUND = 0.03;
 
 export interface RoomOrder {
   floor: RoomFloor;
   walls: readonly OpenWall[];
   purpose: Purpose;
+  /** Whether a court is beside it. */
+  isByCourt: boolean;
   taste: CastleTaste;
   /** Under its vault or ceiling, by its walls. */
   tallest: number;
@@ -400,13 +433,20 @@ export interface RoomOrder {
 }
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, taste, tallest, room, isLit, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, isLit, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
   const most = 2 + Math.round(floor.area * 0.9);
 
-  function stand(kind: FurnitureKind | 'Bookshelf', index: number): boolean {
+  function stand(kind: PlacedFurniture['kind'], index: number): boolean {
+    if (kind === 'Lectern') {
+      // With a hand's breadth round it, clear of any column's foot.
+      const found = floor.amid({ ...LECTERN, width: LECTERN.width + ROUND * 2, depth: LECTERN.depth + ROUND * 2 }, facings);
+      if (!found) return false;
+      const { at: [x, y], facing } = found;
+      return !!placed.push({ kind, design: '', ...LECTERN, at: [x + Math.cos(facing) * ROUND, y + Math.sin(facing) * ROUND], facing, wall: null });
+    }
     if (kind === 'Bookshelf') {
       for (const wall of ordered) {
         const fit = fitBookshelf({ width: Math.min(1.25, wall.side.length - 0.4), height: Math.min(1.45, tallest) });
@@ -416,7 +456,7 @@ export function furnishRoom({ floor, walls, purpose, taste, tallest, room, isLit
       }
       return false;
     }
-    const design = kind === 'Console table' && !isLit ? 'Candlesticks' : taste.designOf(kind, room, index);
+    const design = kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : taste.designOf(kind, room, index);
     for (const size of sizesOf(kind, design)) {
       const { width, depth, height } = size;
       if (height > tallest) continue;
@@ -434,11 +474,12 @@ export function furnishRoom({ floor, walls, purpose, taste, tallest, room, isLit
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  const first = wantsOf(purpose, floor.area, chance);
-  [...first, ...(second ? wantsOf(second, floor.area, chance) : [])].forEach((want, i) => {
+  const first = wantsOf(purpose, floor.area, chance, isByCourt);
+  const full = FULLER[purpose] ?? FULL;
+  [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt) : [])].forEach((want, i) => {
     // Its second purpose brings only what is not there yet.
     if (i >= first.length && placed.some(({ kind }) => (typeof want === 'string' ? want === kind : want.some((one) => one === kind)))) return;
-    if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > FULL)) return;
+    if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > full)) return;
     for (const kind of typeof want === 'string' ? [want] : want) if (stand(kind, i)) return;
   });
   return placed;
