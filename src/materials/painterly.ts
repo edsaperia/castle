@@ -33,6 +33,8 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
   const [cellX, cellY] = [width / across, height / up];
   const size = Math.min(cellX, cellY);
   const [long, wide] = [HALF_LONG * size, HALF_WIDE * size];
+  /** No stroke covers a pixel further than this from its middle, squared. */
+  const outOfReach = long * long + wide * wide;
   const count = across * up;
   const middleX = Float32Array.from({ length: count }, (_, k) => ((k % across) + hash01(k, seed)) * cellX);
   const middleY = Float32Array.from({ length: count }, (_, k) => (Math.floor(k / across) + hash01(k, seed + 1)) * cellY);
@@ -67,6 +69,10 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
           if (!tiles && (c < 0 || c >= across)) continue;
           const wrappedColumn = (c + across) % across;
           const k = wrappedRow * across + wrappedColumn;
+          const [x, y] = [middleX[k] + (c - wrappedColumn) * cellX, middleY[k] + (r - wrappedRow) * cellY];
+          // Only strokes that reach some pixel of this cell. Its own stroke always does.
+          const [outX, outY] = [Math.max(fromX - x, 0, x - toX + 1), Math.max(fromY - y, 0, y - toY + 1)];
+          if (outX * outX + outY * outY >= outOfReach) continue;
           near[found] = k;
           nearX[found] = middleX[k];
           nearY[found] = middleY[k];
@@ -86,16 +92,19 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
           for (let n = 0; n < found; n++) {
             const dx = x - nearX[n] - movedX[n];
             const dy = y - nearY[n] - movedY[n];
+            // Most strokes are too far off to cover the pixel; the nearest is kept, for where none does.
+            const apart = dx * dx + dy * dy;
+            if (apart < closestReach) {
+              closest = n;
+              closestReach = apart;
+              closestSide = dy * turnX - dx * turnY;
+            }
+            if (apart >= outOfReach) continue;
             const lengthwise = (dx * turnX + dy * turnY) / long;
             const sideways = dy * turnX - dx * turnY;
             // A flat brush's stroke: square-ish, with ends ragged where some bristles ran out of paint before others.
             const across = sideways / wide;
             const square = lengthwise * lengthwise * lengthwise * lengthwise + across * across * across * across;
-            if (square < closestReach) {
-              closest = n;
-              closestReach = square;
-              closestSide = sideways;
-            }
             if (square >= 1) continue;
             const ragged = 0.22 * (0.5 + 0.5 * Math.sin((sideways / BRISTLES) * Math.PI * 2 + phase[near[n]])) * Math.abs(lengthwise);
             const reach = Math.sqrt(Math.sqrt(square)) + ragged;
@@ -132,7 +141,8 @@ export function painterlyBrushwork(surface: Surface, seed: number, asked: Brushw
   }
   const under = Int32Array.from({ length: count }, (_, k) =>
     wrap(Math.floor(middleY[k]), height) * width + wrap(Math.floor(middleX[k]), width));
-  const bristles = Float32Array.from(aside, (side, i) => Math.sin((side / BRISTLES) * Math.PI * 2 + phase[nearest[i]]) * (1 - 2 * share[i]));
+  const bristles = new Float32Array(width * height);
+  for (let i = 0; i < bristles.length; i++) bristles[i] = Math.sin((aside[i] / BRISTLES) * Math.PI * 2 + phase[nearest[i]]) * (1 - 2 * share[i]);
   // Each stroke's colour is that of a patch round its middle, not of one pixel, so the small marks are lost; but only
   // of its own stone or pane, so that each stone keeps its tone.
   const reach = Math.max(1, Math.floor(stroke / 4));

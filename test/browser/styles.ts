@@ -1,6 +1,10 @@
 // The castle in both styles, the same views side by side, for Ed to compare, and what each picture took:
 //   node test/browser/styles.ts <folder for pictures> [phone]
-// An instrument: it asserts nothing but that the page draws. Not run by CI; it needs a global Playwright, as `iphone.ts` does.
+// An instrument: it asserts nothing but that the page draws. With `switch` in place of `phone`, it is a check instead:
+// that the cog's Style choice changes the style and the device remembers it.
+//   node test/browser/styles.ts - switch
+// Not run by CI; it needs a global Playwright, as `iphone.ts` does. `VIEWS`, `SEEDS` and `SKIES` choose what is drawn.
+import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -14,6 +18,38 @@ await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4396, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const isPhone = device === 'phone';
+
+if (device === 'switch') {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 600 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const chosen = () => page.evaluate(() => document.querySelector<HTMLInputElement>('#style-choice input:checked')?.value);
+  const drawn = () => page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player, null, { timeout: 600_000 });
+  await page.goto('http://localhost:4396/castle/?seed=12&floors=2&paths=1&rooms=1');
+  await drawn();
+  assert.equal(await chosen(), 'before');
+  for (const [style, words] of [['painterly', 'Painterly'], ['before', 'As before']]) {
+    await page.click('#cog');
+    await Promise.all([page.waitForURL(/./, { waitUntil: 'load' }), page.getByLabel(words).click()]);
+    await drawn();
+    assert.equal(await chosen(), style);
+    assert.equal(await page.evaluate(() => localStorage.getItem('castle style')), style);
+    // The same castle, and no style in its address, which would outrank the device's choice.
+    assert.match(page.url(), /seed=12/);
+    assert.doesNotMatch(page.url(), /style=/);
+    await page.reload();
+    await drawn();
+    assert.equal(await chosen(), style, 'remembered after a reload');
+    console.log(`ok  the cog chooses ${style}, and it is remembered`);
+  }
+  // The address outranks the device's choice.
+  await page.goto('http://localhost:4396/castle/?seed=12&floors=2&paths=1&rooms=1&style=painterly');
+  await drawn();
+  assert.equal(await chosen(), 'painterly');
+  console.log('ok  ?style=painterly outranks the device');
+  await browser.close();
+  server.httpServer.close();
+  process.exit(0);
+}
 const SEEDS = (process.env.SEEDS ?? '12').split(',');
 const SKIES = (process.env.SKIES ?? '').split(',');
 
