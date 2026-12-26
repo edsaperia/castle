@@ -304,3 +304,21 @@ body:has(#diagnostic) #making {
   color: inherit;
   font: inherit;
 }
+
+/* Which version this is, and what came of looking for a newer one. */
+#version,
+#update-says {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#version {
+  padding-bottom: 4px;
+  font-size: 12px;
+}
+
+#update-says:empty {
+  display: none;
+}

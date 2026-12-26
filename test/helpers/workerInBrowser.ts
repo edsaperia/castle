@@ -80,6 +80,12 @@ export function createBrowser(folder: string) {
         await send('install');
         if (skipped) await send('activate');
       },
+      /** What the worker says to a message from a page. */
+      async ask(question: string) {
+        let answer: unknown;
+        await send('message', { data: question, ports: [{ postMessage(said: unknown) { answer = said; } }] });
+        return answer;
+      },
       /** What the worker answers, or undefined where it leaves the request to the browser. */
       visit: (path: string, mode = 'navigate') => send('fetch', { request: { url: scope + path, method: 'GET', mode } }),
     };

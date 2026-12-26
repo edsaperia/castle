@@ -12,7 +12,8 @@ import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
-import { keptVersions } from './offline/keptVersions';
+import { keptVersions, rememberPageVersion } from './offline/keptVersions';
+import { checkForUpdate, type Found } from './offline/updates';
 import { createControls } from './player/controls';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
@@ -20,6 +21,7 @@ import { createSky } from './sky/sky';
 /** Every error from here on, for a report. */
 const errors = hearErrors();
 const walkRecord = createWalkRecord();
+const pageVersion = rememberPageVersion(import.meta.url);
 
 const element = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = element<HTMLCanvasElement>('#view');
@@ -306,16 +308,28 @@ if (new URLSearchParams(location.search).has('debug')) showDiagnostic(condition)
 
 // The text is ready before the button is pressed, for an iPhone copies only at once. This part of it takes a moment.
 let offline = 'not known yet';
-const askOffline = () => void keptVersions(import.meta.url).then((words) => { offline = words; }, (error: Error) => { offline = `could not be read: ${error.message}`; });
-askOffline();
-cog.addEventListener('click', askOffline);
+/** The commit it was built from. A build by hand may have none. */
+const commit = String(import.meta.env.VITE_COMMIT ?? 'not deployed');
+const buildName = commit.slice(0, commit === 'not deployed' ? undefined : 7);
+async function askOffline() {
+  try {
+    const version = await pageVersion();
+    element('#version').textContent = `Version ${version ?? 'not kept yet'}, build ${buildName}`;
+    offline = await keptVersions(version);
+  } catch (error) {
+    element('#version').textContent = `Build ${buildName}`;
+    offline = `could not be read: ${(error as Error).message}`;
+  }
+}
+void askOffline();
+cog.addEventListener('click', () => void askOffline());
 function report(): string {
   const now = performance.now();
   const sky = castle && skyOver(castle.plan.seed, asked.sky);
   const isOnHomeScreen = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   return reportText({
     ...condition(), told: errors.told, offline,
-    when: new Date().toISOString(), commit: import.meta.env.VITE_COMMIT as string,
+    when: new Date().toISOString(), commit,
     address: location.href,
     castle: castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`,
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
@@ -339,6 +353,37 @@ copyButton.addEventListener('click', async () => {
     copyButton.textContent = words;
     copyButton.disabled = false;
   }, 2000);
+});
+
+const FOUND: Record<Found, string> = {
+  ready: 'A new version is ready.',
+  'up to date': 'Up to date.',
+  offline: 'Offline: can’t check.',
+  'not fetched': 'There is a new version, but it could not all be fetched. Try again.',
+  'not kept': 'Can’t check here. Refresh the page for the newest version.',
+};
+const [updateButton, updateSays] = [element<HTMLButtonElement>('#update'), element('#update-says')];
+let isReady = false;
+updateButton.addEventListener('click', async () => {
+  updateButton.blur();
+  // Only ever on to a version that is all on the device.
+  if (isReady) {
+    location.reload();
+    return;
+  }
+  updateButton.disabled = true;
+  updateSays.textContent = 'Checking…';
+  try {
+    const found = await checkForUpdate(`${import.meta.env.BASE_URL}service-worker.js`, pageVersion, () => { updateSays.textContent = 'Fetching the new version…'; });
+    updateSays.textContent = FOUND[found];
+    isReady = found === 'ready';
+    if (isReady) updateButton.textContent = 'Update now';
+  } catch (error) {
+    console.error(error);
+    updateSays.textContent = `Can’t check. ${(error as Error).message}`;
+  }
+  updateButton.disabled = false;
+  void askOffline();
 });
 
 build(seedAsked);

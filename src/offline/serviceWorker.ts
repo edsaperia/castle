@@ -98,6 +98,9 @@ worker.addEventListener('install', (event) => {
 
 worker.addEventListener('activate', (event) => event.waitUntil(dropOldVersions()));
 
+// A page asks which version is keeping it (`updates.ts`).
+worker.addEventListener('message', ({ data, ports: [port] }) => { if (data === 'version') port?.postMessage(SITE.version); });
+
 worker.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(worker.registration.scope)) return;
