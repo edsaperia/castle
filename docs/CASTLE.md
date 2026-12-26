@@ -127,6 +127,8 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 
 ## Over a river or a gorge
 
+One castle in eight stands across a river and one in eight across a gorge, by its seed, where neither the address nor the form names a site (`withSite` in `createCastle.ts`; Ed, 2026-12-26: one in four). The rest stand in a valley, as does any whose recipe has no way for water through it.
+
 With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
 
 - **The castle is turned** so that the two lie along each other. That leaves two ways round, and the front gate takes the bank with the easier way up.
