@@ -80,7 +80,7 @@ describe('props', () => {
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.05);
   });
 
-  it('are all built in under 3 seconds, once their materials are made', () => {
+  it('are all built in under 3 seconds, once their materials are made [timed]', () => {
     const start = performance.now();
     for (const [, make] of CASES) make(library);
     const taken = performance.now() - start;

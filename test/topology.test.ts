@@ -260,7 +260,7 @@ describe('small topologies written out by hand', () => {
 });
 
 describe('the largest castle', () => {
-  it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 20 ms to make, with symmetry %s', (symmetry) => {
+  it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 20 ms to make, with symmetry %s [timed]', (symmetry) => {
     const recipe: CastleRecipe = { ...DEFAULT_RECIPE, floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry };
     const times = range(1, 101).map((seed) => {
       const start = performance.now();
