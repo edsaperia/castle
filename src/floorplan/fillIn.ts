@@ -353,13 +353,14 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     /** On the mirror line of a half, a bay would tie a corridor to its own image, and so one route to another. */
     const keepsApart = (cells: readonly number[], host: number) => !isHalf || !cells.some((cell) => lattice.b(cell) === 0) || building.rooms[host].cells.some((cell) => lattice.b(cell) === 0);
     building.rooms.forEach((room, index) => {
-      if (room.floor !== floor || room.kind !== 'destinationRoom' || !isLow(index) || size(index) === 0 || size(index) > CLOSET) return;
-      const own = byFit(beside(index).filter((other) => isOwn(other) && isLow(other) && keepsApart(building.rooms[other].cells, index)));
-      for (const other of own) {
-        const more = building.withImages(building.rooms[other].cells);
-        if (!building.joinRoom(other, index)) continue;
-        openBay(floor, more);
-        return;
+      if (room.floor !== floor || room.kind !== 'destinationRoom' || !isLow(index) || size(index) === 0) return;
+      // Another closet may not be enough.
+      while (size(index) <= CLOSET) {
+        const own = byFit(beside(index).filter((other) => isOwn(other) && isLow(other) && keepsApart(building.rooms[other].cells, index)));
+        const cellsOf = new Map(own.map((other) => [other, building.withImages(building.rooms[other].cells)]));
+        const joined = own.find((other) => building.joinRoom(other, index));
+        if (joined === undefined) return;
+        openBay(floor, cellsOf.get(joined)!);
       }
     });
     for (const index of small) {
