@@ -27,12 +27,14 @@ The movement asks a level only two questions: what surface is below a place, and
 
 To put the player in another level: `createWalk(createMeshLevel(geometries), placePlayer(x, y, z, yaw))`, then `look`, `advance` and `view` for each picture.
 
-## Controls (`controls.ts`, `sticks.ts`)
+## Controls (`controls.ts`, `sticks.ts`, `settings.ts`, `controlsOnPage.ts`)
 
 - **Computer:** W A S D or the arrow keys, Shift for the faster pace, and the mouse once the page has been clicked. Esc lets the mouse go.
-- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half the **look stick**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The look stick turns faster the further it is pushed, up to 150° a second.
+- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half it **looks round**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace.
+- **Looking round is a trackpad's** (Ed: "Distance from center as absolute movement rather than turning speed, with multiple swipes to turn around"). The view turns as far as the finger goes, wherever it began, and rests when it rests. A swipe to the right looks right, and one up looks up. 422 px is half a turn: half the width of a common phone held sideways. It is the same for each pixel on every phone, and so for each centimetre. A hint, "Swipe to look", shows until the first swipe.
+- **Sensitivities** are in the castle's cog, and kept on the device (`settings.ts`). *Look*, 25% to 300%, is how far a swipe turns, and the mouse too. *Move*, 70% to 200%, is how soon the move stick is at a full push: 80 px to 28 px. The paces never change. *Invert up and down* holds for swipes and the mouse. `walk.html` heeds them too, but has no sliders.
 - **Touches are numbered by the browser,** and Safari's numbers on an iPhone are often below 0. A number says only which touch it is: none of them means "no touch".
-- **A browser may never say that a touch has ended.** So a stick whose finger is not on the glass any more, by the browser's own count of fingers, is let go. `controls.touches` keeps the last of what was heard, for the debug info.
+- **A browser may never say that a touch has ended.** So a side of the screen whose finger is not on the glass any more, by the browser's own count of fingers, is let go. `controls.touches` keeps the last of what was heard, for the debug info.
 
 ## The practice ground (`src/walk/`)
 

@@ -1,5 +1,6 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots]
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes]
+// With `swipes`, only looking round is tried.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const pictures = process.argv[2];
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
 const outDir = mkdtempSync(join(tmpdir(), 'castle-iphone-'));
 const limit = { timeout: 60_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
@@ -120,6 +121,100 @@ async function dragUp({ page, touch, place }: Awaited<ReturnType<typeof openPhon
   }, [x, z], { timeout: 20_000 });
 }
 
+/** Half a turn is 422 px. */
+const turnOf = (pixels: number) => (-pixels / 422) * Math.PI;
+
+async function swipes() {
+  const phone = await openPhone(true);
+  const { page, touch, place, context } = phone;
+  await phone.open();
+  await phone.made();
+  /** Waits for a picture that was begun after now, so that all that was done shows in it. */
+  const drawn = () => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))); }));
+  const yaw = async () => {
+    await drawn();
+    return (await place())[3];
+  };
+  /** From -half a turn to half a turn. */
+  const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const isNear = (value: number, expected: number, what: string) => assert.ok(Math.abs(value - expected) < 0.01, `${what}: turned ${value.toFixed(3)}, not ${expected.toFixed(3)}`);
+  const swipe = async (from: number, to: number) => {
+    await touch('touchStart', { x: from, y: 150 });
+    await touch('touchMove', { x: (from + to) / 2, y: 150 });
+    await touch('touchMove', { x: to, y: 150 });
+  };
+
+  await phone.picture('look-hint');
+  assert.ok(await page.isVisible('#look-hint'));
+  const start = await yaw();
+  await swipe(600, 700);
+  const after = await yaw();
+  isNear(turned(start, after), turnOf(100), 'a swipe of 100 px');
+  // The finger rests on the glass, far from where it came down.
+  for (let i = 0; i < 5; i++) await drawn();
+  assert.equal(await yaw(), after);
+  await touch('touchEnd');
+  assert.equal(await yaw(), after);
+  assert.equal(await page.isVisible('#look-hint'), false);
+  step('a swipe on the right turns as far as it goes, and a still finger does not turn');
+
+  for (let i = 0; i < 4; i++) {
+    await swipe(500, 711);
+    await touch('touchEnd');
+  }
+  isNear(turned(after, await yaw()), 0, 'four swipes of a quarter turn');
+  await swipe(700, 600);
+  await touch('touchEnd');
+  isNear(turned(start, await yaw()), 0, 'and one back');
+  step('swipes add up: four of a quarter turn come right round');
+
+  const [x, , z, facing] = await place();
+  await touch('touchStart', { x: 100, y: 250 });
+  await touch('touchMove', { x: 100, y: 190 });
+  await touch('touchStart', { x: 100, y: 190 }, { x: 600, y: 150 });
+  await touch('touchMove', { x: 100, y: 190 }, { x: 640, y: 150 });
+  await page.waitForFunction(([fromX, fromZ]: number[]) => {
+    const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+    return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
+  }, [x, z], { timeout: 20_000 });
+  isNear(turned(facing, await yaw()), turnOf(40), 'walking, a swipe of 40 px');
+  await touch('touchEnd');
+  step('one thumb walks while the other looks');
+
+  await page.evaluate(() => { Object.assign(window, { losesLifts: true }); });
+  await swipe(600, 620);
+  await touch('touchEnd');
+  await page.evaluate(() => { delete (window as { losesLifts?: boolean }).losesLifts; });
+  const lost = await yaw();
+  await swipe(500, 600);
+  isNear(turned(lost, await yaw()), turnOf(100), 'after a lost lift, a swipe of 100 px');
+  await touch('touchEnd');
+  step('after a lift that is never told of, the next swipe looks');
+
+  await page.tap('#cog');
+  assert.equal(await page.textContent('#look-percent'), '100%');
+  await page.locator('#look-sensitivity').fill('200');
+  await page.locator('#move-sensitivity').fill('70');
+  assert.deepEqual([await page.textContent('#look-percent'), await page.textContent('#move-percent')], ['200%', '70%']);
+  await page.locator('#sensitivities').scrollIntoViewIfNeeded();
+  await phone.picture('sensitivities');
+  await page.reload();
+  await phone.made();
+  assert.equal(await page.textContent('#look-percent'), '200%');
+  assert.equal(await page.isVisible('#look-hint'), false);
+  const again = await yaw();
+  await swipe(600, 650);
+  isNear(turned(again, await yaw()), turnOf(100), 'at 200%, a swipe of 50 px');
+  await touch('touchEnd');
+  // 80 px is a full push now, so 60 is not.
+  await touch('touchStart', { x: 120, y: 250 });
+  await touch('touchMove', { x: 120, y: 190 });
+  assert.equal(await page.evaluate(() => document.querySelector('#move-stick')!.getBoundingClientRect().width), 160);
+  await touch('touchEnd');
+  step('the sensitivities hold at once, and are kept for the next visit, as is the hint that has been of use');
+  await context.close();
+}
+
 async function copies() {
   const phone = await openPhone(true);
   const { page, context, touch } = phone;
@@ -152,9 +247,11 @@ async function copies() {
   await phone.picture('copied');
   const text = await page.evaluate(() => navigator.clipboard.readText()) as string;
   assert.match(text, /^Castle debug info, 20/);
-  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1$/m);
+  // A castle this small gives up the demo's great arches, stairwell and descent, and its address says so.
+  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&arches=0&wells=0&descents=0$/m);
   assert.match(text, /^Errors: none$/m);
   assert.match(text, /^Last walk: told for \d+\.\d s, until \d+\.\d s ago, went (?!0\.00)\d+\.\d\d$/m);
+  assert.match(text, /^Look: by swiping, free\nSensitivity: look 100%, move 100%, up and down not inverted$/m);
   assert.match(text, /move let go of touch -\d+, never lifted/);
   assert.match(text, /in the browser$/);
   step(`the debug info is copied: ${text.split('\n').length} lines, ${text.length} letters`);
@@ -217,9 +314,12 @@ async function saysWhatFails() {
 }
 
 try {
-  // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
-  await Promise.all([walks(false), walks(true), hintsOnce()]);
-  await Promise.all([copies(), saysWhatFails()]);
+  if (process.argv[3] !== 'swipes') {
+    // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
+    await Promise.all([walks(false), walks(true), hintsOnce()]);
+    await Promise.all([copies(), saysWhatFails()]);
+  }
+  await swipes();
 } finally {
   await browser.close();
   await server.close();

@@ -4,7 +4,7 @@ The whole pipeline in one castle you can walk through: `index.html`, the site's 
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 
-The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, copy debug info, check for updates ([OFFLINE.md](OFFLINE.md)), the seed and the version. It closes by the cog, a press anywhere else, or Esc.
+The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, the sensitivity of the controls ([PLAYER.md](PLAYER.md)), copy debug info, check for updates ([OFFLINE.md](OFFLINE.md)), the seed and the version. It closes by the cog, a press anywhere else, or Esc.
 
 Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
@@ -16,6 +16,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower |
+| `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
@@ -73,6 +74,16 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 - **High halls** of castles with large or grand rooms (two floors high or more, and 9 cells or more) have the same wide vaults and no columns, but for piers where they are over 3 cells broad both ways. Their windows are cut to fit under the arches, and their chandeliers hang low on long chains. Halls in other castles keep their columns.
 - **Open stairwells** are one room from floor to vault, however many the plan has (`withOpenWells`). Each storey's flight goes up along two walls with a level corner between. Balustrades run along the open sides, four slim columns stand round the middle, and one chandelier hangs down it.
 - **Magic.** Arches stand on nothing at their middles; a stairwell in a court has the same flights with nothing round them; and the stone under a tower on a tower spreads from its stem like a mushroom.
+
+## Over a river or a gorge
+
+With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
+
+- **The castle is turned** so that the two lie along each other. That leaves two ways round, and the front gate takes the bank with the easier way up.
+- **The land in the channel is left as it was.** Only the ground to either side is levelled.
+- **Everything over the channel stands on vaults** like a great arch's, from the banks to one row of piers in midstream. They stand in the river, or on the bed of the gorge 18 m down. The plan says where the piers of the great bridges stand. A corridor's narrow bridge gets piers here too, though the plan has none for it.
+- **Nobody falls in.** Courts end at a parapet along the water. Outside, deep water and a gorge's cliffs are out of bounds. Inside the castle there are no such bounds, for its own walls and floors are enough.
+- **Shade:** the sky's light reaches down into the channel, and gets less the deeper it goes.
 
 ## Furnishings
 
@@ -137,8 +148,8 @@ A phone has no console, so the page says it itself.
 - **A castle that cannot be made** is told with the reason, also when a thread cannot start, dies, or hands over something that cannot be read. The next castle gets a new thread in place of the failed one. After 30 seconds the page says what it still waits for.
 - **After that**, a notice over the view tells of a picture that cannot be drawn, of graphics that the browser has taken away, and, for 10 seconds, of furnishings that cannot be made. One failed picture does not stop the walk.
 - **`?debug` in the address** (`&debug` after other things) shows a panel in the top-left corner: how far the making has got, the first errors, where the player is, what the move stick does and what the walk is told, the graphics chip, and the browser. It is made to be screenshot.
-- **Copy debug info**, in the cog, copies all of that as text to paste, with the version, the address and the castle, the sky, the last walk (and whether it got anywhere), the last touches, and which kept version the page is ([OFFLINE.md](OFFLINE.md)). Where the browser will not copy, the text is shown to be copied by hand. Nothing is sent anywhere.
-- **`node test/browser/iphone.ts [folder for screenshots]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes one to three minutes, so CI does not run it. Run it after a change to the controls or to these messages.
+- **Copy debug info**, in the cog, copies all of that as text to paste, with the version, the address and the castle, the sky, the last walk (and whether it got anywhere), the last touches, the sensitivities, and which kept version the page is ([OFFLINE.md](OFFLINE.md)). Where the browser will not copy, the text is shown to be copied by hand. Nothing is sent anywhere.
+- **`node test/browser/iphone.ts [folder for screenshots, or -] [swipes]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes three to five minutes (`swipes` tries only looking round), so CI does not run it. Run it after a change to the controls or to these messages.
 
 ## Known limits
 
