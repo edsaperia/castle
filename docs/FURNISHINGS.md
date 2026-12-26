@@ -42,6 +42,15 @@ Ed, 2026-12-26: "we'll be seeing a lot of these textures as we navigate the cast
 - **Which goes where** (`pickVersions`). No two alike touch, and those alike are kept as far apart as the number of versions allows.
 - **Slow tone** (`slowTone`). A carpet, tapestry or bookshelf is a little darker in some places than others, over several repeats.
 
+## Thickness
+
+Ed, 2026-12-26: "Carpets and tapestries and other flat decorations look very flat; is there a way we can cheat to give them a bit of thickness against the surfaces they sit on?" The cheats:
+
+- **Contact shadows** (`src/props/contactShadow.ts`): a soft dark rim on the floor or wall just round a carpet, tapestry, painting or banner. On a wall it lies a little lower than the thing, as if lit from above. Each of these props says where it touches in `userData.contact`, and `contactShadowsIn(room)` makes the shadows of everything in a room as one shape, in one draw. A prop does not bring its own shadow: whoever places it asks for them.
+- **Carpets** are 2 cm thick, with a rolled binding from the floor up over the pile. A fringe lies 8 cm past each end where the floor has room for it. `fitCarpet` does not count the fringe, so for a floor of exactly the carpet's size, ask with `isFringed`.
+- **Tapestries** have a hem 2.2 cm deep, folds with darker hollows, and a sag of 3 cm between their loops.
+- **The weave** is cut lower and a little darker where two colours meet, so that light picks out the pattern.
+
 ## Fires
 
 - **A fireplace is in proportion to its wall**, not as large as fits: within 0.6 of its width. On an octagon's wall it is 0.84 wide with an opening of 0.4 by 0.43. On a wall of 3.4 it is 2.04, and its opening, 1.6 by 0.97, is high enough to walk into. It stands against the wall, so it needs no hole; its back is at z = 0.
@@ -67,7 +76,7 @@ A hall two tilted squares wide (3.174 clear) takes two rows of trestle tables, o
 
 - **Windows and the light.** The glass is a repeating picture, so each window also carries a small picture of its whole self, `userData.lightPicture` on its glass, which `windowOfProp` in `src/lighting/` uses. Its shafts and pools then have the right colours in the right places. Its longer side is at most 512 pixels.
 - **Cutting the wall.** `userData.outline` on a window is its edge, for the hole.
-- **Carpets and the light.** A carpet's top is 0.0025 above the floor, and pools of light are laid at 0.004, so they fall on the carpet. A pool still shows the floor's stone in its light, faintly. A hero window's lamp lights the carpet itself.
+- **Carpets and the light.** A carpet's top is 0.01 above the floor and its binding 0.012, and pools of light are laid at 0.014 (`POOL_LIFT`), so they fall on the carpet. A pool still shows the floor's stone in its light, faintly. A hero window's lamp lights the carpet itself.
 - **Lamps.** A laid table has a flame on each candle but only one lamp for all of them, and `isLamp: false` leaves that out, for a hall already lit.
 - **Bookshelves** are a flat picture on a plain case. Seen from the side, the books have no depth.
 - **Sharing.** `disposeProp` frees the shared pictures too. That does no harm, as they are loaded again if another piece still shows them, but it costs a moment.
