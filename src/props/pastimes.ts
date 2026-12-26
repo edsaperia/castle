@@ -41,7 +41,7 @@ export function cardTable({ depth, design, timber }: Order): Joinery {
   const work = new Joinery();
   const [z, top] = [depth / 2, 0.74];
   const isRound = design === 'Round';
-  const half = 0.5;
+  const half = 0.41;
   if (isRound) {
     work.add(timber, lathe([[0.2, 0], [0.2, 0.05], [0.07, 0.1], [0.05, 0.3], [0.09, 0.42], [0.05, 0.6], [0.16, 0.7]], 0, 0, z, 12));
     work.solid(timber, new THREE.CylinderGeometry(half, half - 0.02, 0.05, 24).translate(0, top - 0.025, z)).solid('felt', new THREE.CylinderGeometry(half - 0.05, half - 0.05, 0.008, 24).translate(0, top + 0.002, z));
@@ -60,9 +60,9 @@ export function cardTable({ depth, design, timber }: Order): Joinery {
   lay(-0.12, up + 0.001, -0.12, 0, 'spades');
   for (let k = 0; k < 4; k++) {
     const own = new Joinery();
-    for (const card of [-1, 0, 1]) own.level('card back', new THREE.PlaneGeometry(0.085, 0.13).rotateX(-Math.PI / 2).translate(card * 0.045, 0.0004 * (card + 2), 0.33 + Math.abs(card) * 0.008));
+    for (const card of [-1, 0, 1]) own.level('card back', new THREE.PlaneGeometry(0.085, 0.13).rotateX(-Math.PI / 2).translate(card * 0.045, 0.0004 * (card + 2), 0.255 + Math.abs(card) * 0.008));
     // A few coins to play for.
-    for (const coin of [0, 1, 2]) own.add('gilding', rod(0.016, 0, 0.008 * (1 + (coin % 2)), { sides: 8, x: 0.15 + coin * 0.026, z: 0.27 + (coin % 2) * 0.03 })).level('gilding', new THREE.CircleGeometry(0.016, 8).rotateX(-Math.PI / 2).translate(0.15 + coin * 0.026, 0.008 * (1 + (coin % 2)), 0.27 + (coin % 2) * 0.03));
+    for (const coin of [0, 1, 2]) own.add('gilding', rod(0.016, 0, 0.008 * (1 + (coin % 2)), { sides: 8, x: 0.15 + coin * 0.026, z: 0.2 + (coin % 2) * 0.03 })).level('gilding', new THREE.CircleGeometry(0.016, 8).rotateX(-Math.PI / 2).translate(0.15 + coin * 0.026, 0.008 * (1 + (coin % 2)), 0.2 + (coin % 2) * 0.03));
     work.take(own, new THREE.Matrix4().makeRotationY((k * Math.PI) / 2).setPosition(0, up, z));
     const [x, along] = [[0, 1], [1, 0], [0, -1], [-1, 0]][k];
     work.stool(x * (depth / 2 - 0.19), z + along * (depth / 2 - 0.19), k % 2 ? 'blue' : 'green', timber);

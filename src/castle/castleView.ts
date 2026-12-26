@@ -304,7 +304,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
-      materials.light.setLamps(dressed.lamps, dressed.roomNumbers);
+      materials.light.setLamps([...dressed.lamps, ...dressed.candles], dressed.roomNumbers);
       scene.add(object);
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.

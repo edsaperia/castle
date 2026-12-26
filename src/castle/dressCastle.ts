@@ -3,10 +3,10 @@
 import { facesTowards } from '../architecture/plan';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
-import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, OUTDOORS, type BlindWay, type Doors } from './doors';
+import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, leavesOf, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
-import { bakeLight, type LightSource, type LightWay } from './daylight';
+import { bakeLight, type LightSource, type LightWay, type RoomLamp } from './daylight';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
@@ -51,6 +51,8 @@ export interface DressedCastle {
   /** The pictures its windows need. */
   glass: readonly GlassTile[];
   lamps: readonly Lamp[];
+  /** The light of the candles on its tables, which are drawn with those. */
+  candles: readonly RoomLamp[];
   furnishings: Furnishings;
   /** Each piece's own light, as `MeshData.light` has it. */
   furnishingLight: Uint8Array;
@@ -186,13 +188,14 @@ class Dresser {
         for (const { from, to } of [sides[(i + 1) % sides.length], sides[(i + sides.length - 1) % sides.length]]) this.onWalls.push({ from, to, low: 0, high: 1.9 });
       }
     }
-    const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
+    const { candles, ...furnished } = furnish({ ...about, lamps, leavesIn: leavesOf(doors) });
+    const furnishings = clearOfDoors(furnished, doors);
     const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }, { open: openRailings, light: railingLight }] = [litPieces(furnishings), litPieces(doors), litPieces(railings)];
     const outside = [...this.patches.values()].map((maker) => maker.finish());
     shadeOutside([...outside, openDoors, openRailings], storeys);
-    bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
+    bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), [...lamps, ...candles]);
     return {
-      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
+      plan, storeys, rooms, roomNumbers, lamps, candles, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), railings, railingLight: railingLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],

@@ -35,7 +35,7 @@ export function fourPoster({ width, depth, height, design, timber }: Order): Joi
   for (const x of [-halfWay, halfWay]) {
     for (const z of [back, front]) {
       work.solid(timber, box(post, 0.62, post, x, 0.31, z));
-      work.add(timber, lathe([[0.042, 0.62], [0.05, 0.68], [0.026, 0.74], [0.04, 0.95], [0.046, 1.15], [0.024, 1.3], [0.036, 1.36], [0.024, 1.42], [0.03, top - 0.08], [0.044, top]], x, 0, z, 8));
+      work.add(timber, lathe([[0.042, 0.62], [0.045, 0.68], [0.026, 0.74], [0.038, 0.95], [0.044, 1.15], [0.024, 1.3], [0.036, 1.36], [0.024, 1.42], [0.03, top - 0.08], [0.044, top]], x, 0, z, 8));
       if (z === front) work.add('gilding', ball(0.045, x, height - 0.045, z, 8));
     }
   }
@@ -54,7 +54,7 @@ export function fourPoster({ width, depth, height, design, timber }: Order): Joi
   for (const x of pillows) work.pillow(x, 0.78, 0.34, 0.62, 0.42, 'linen', 0.35);
   // Curtains at its four posts, tied back; those at the head hang straight.
   for (const side of [-1, 1]) {
-    const x = side * (width / 2 - 0.035);
+    const x = side * (width / 2 - 0.041);
     work.curtain(`${dye} velvet`, { width: 0.42, foot: 0.1, top: top - 0.03, x, z: 0.32, isSide: true, folds: 4, deep: 0.03 });
     work.curtain(`${dye} velvet`, { width: 0.36, foot: 0.1, top: top - 0.03, x, z: depth - 0.27, isSide: true, folds: 3, deep: 0.03, tie: { up: 0.42, narrow: 0.35, to: -0.6 } });
   }
@@ -93,7 +93,7 @@ export function singleBed({ width, depth, height, design, timber }: Order): Join
   for (const side of [-1, 1]) {
     for (const [z, high] of [[0.035, height - 0.09], [depth - 0.035, 0.66]] as const) {
       work.solid(timber, box(0.07, high, 0.07, side * (width / 2 - 0.035), high / 2, z));
-      work.add(timber, ball(0.045, side * (width / 2 - 0.045), high + 0.045, z, 8));
+      work.add(timber, ball(0.045, side * (width / 2 - 0.045), high + 0.045, z < 1 ? 0.045 : depth - 0.045, 8));
     }
   }
   sides(work, timber, width, 0.07, depth - 0.07, 0.34, 0.16);

@@ -58,7 +58,7 @@ export function bath({ width, depth, height, design }: Order): Joinery {
   });
   const flat = (y: number) => () => y;
   const wall = isCopper ? 'copper' : 'oak';
-  const foot = isCopper ? 0.1 : 0.03;
+  const foot = isCopper ? 0.1 : 0;
   work.cloth(wall, band([isCopper ? 0.8 : 0.9, flat(foot)], [isCopper ? 0.94 : 0.97, lip]), false, [1, 1]);
   work.cloth(wall, band([isCopper ? 0.94 : 0.97, lip], [isCopper ? 1 : 0.97, (x) => lip(x) + (isCopper ? 0.03 : 0)]), false, [1, 0.1]);
   work.cloth(wall, band([isCopper ? 1 : 0.97, (x) => lip(x) + (isCopper ? 0.03 : 0)], [0.9, lip]), false, [1, 0.1]);
