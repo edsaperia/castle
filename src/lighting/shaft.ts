@@ -78,7 +78,7 @@ export function placeInShaft(pane: WindowPane, { travel }: Shaft, point: Point):
 /** How brightly a window's glass shines, seen from the room: the sky behind it, and the sun or moon if it shines through. */
 export function glassGlow(pane: WindowPane, { ambient, direct }: Sky): { colour: Colour; strength: number } {
   const shaft = shaftThrough(pane, direct);
-  const through = shaft ? shaft.strength * 0.3 : 0;
+  const through = shaft ? shaft.strength * 0.22 : 0;
   const strength = ambient.strength * 0.35 + through;
   return { colour: through > ambient.strength * 0.35 ? direct.colour : ambient.sky, strength };
 }

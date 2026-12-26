@@ -215,6 +215,11 @@ describe('the average colour along lines across a picture', () => {
     expect(at(32, 48)).toEqual([255, 255, 255]);
   });
 
+  it('is the picture\'s own colour when it has only one', () => {
+    const plain = chordPicture({ width: 2, height: 2, data: [200, 100, 30, 255, 200, 100, 30, 255, 200, 100, 30, 255, 200, 100, 30, 255] });
+    expect([...plain.data.slice(64 * 4, 64 * 4 + 4)]).toEqual([200, 100, 30, 255]);
+  });
+
   it('is black where a line misses the picture', () => {
     expect(at(0, 2)).toEqual([0, 0, 0]);
     expect(at(0, 125)).toEqual([0, 0, 0]);
