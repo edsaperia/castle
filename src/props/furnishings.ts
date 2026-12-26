@@ -4,7 +4,7 @@ import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { landscapePicture, portraitPicture } from '../materials/pictures';
 import { metres } from '../scale';
 import { archHeightAt, pictureFace, pointedArch, slab } from './arches';
-import { at, ball, bar, box, Parts, post, projectUVs, turned } from './parts';
+import { at, ball, bar, box, Parts, post, turned } from './parts';
 
 export interface PaintingSize {
   /** Overall, with the frame. */
@@ -68,7 +68,8 @@ export function banner(library: MaterialLibrary, {
   const knob = Math.min(width * 0.035, depth * 0.4);
   const poleY = height - knob;
   const poleZ = depth / 2;
-  parts.add('Rough timber', new THREE.CylinderGeometry(knob * 0.55, knob * 0.55, width - knob * 2, 10).rotateZ(Math.PI / 2).translate(0, poleY, poleZ));
+  parts.add('Rough timber', new THREE.CylinderGeometry(knob * 0.55, knob * 0.55, width - knob * 2, 10),
+    new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, poleY, poleZ));
   // Knobs with an upright axis, so that they reach exactly to the ends and the top.
   for (const side of [-1, 1]) parts.add('Gilding', new THREE.SphereGeometry(knob, 12, 8).translate(side * (width / 2 - knob), poleY, poleZ));
   for (const side of [-1, 1]) parts.add('Wrought iron', box(knob * 0.5, knob * 0.5, poleZ, side * width * 0.42, poleY, poleZ / 2));
@@ -128,7 +129,7 @@ export function woodenDoor(library: MaterialLibrary, {
     // Each plank is cut from its own stretch of timber.
     const shift = k * 0.37;
     const board = slab(outline, thick * (0.88 + 0.12 * ((k * 5) % 3) / 2)).translate(shift, 0, leafZ);
-    parts.addWith(library.get('Rough timber'), projectUVs(board, library.span('Rough timber')).translate(-shift, 0, 0));
+    parts.add('Rough timber', board, new THREE.Matrix4().makeTranslation(-shift, 0, 0));
   }
   // A dark back, so that no light comes through between the planks.
   parts.add('Wrought iron', pictureFace(pointedArch(leafWidth, leafHeight), leafZ + thick * 0.4));
@@ -200,8 +201,9 @@ export function lectern(library: MaterialLibrary, {
     geometry.computeBoundingBox();
     bounds.union(geometry.boundingBox!);
   }
+  const fit = depth / (bounds.max.z - bounds.min.z);
   for (const [geometry, kind] of pieces) {
-    geometry.translate(0, height - bounds.max.y, -(bounds.max.z + bounds.min.z) / 2);
+    geometry.translate(0, height - bounds.max.y, -(bounds.max.z + bounds.min.z) / 2).scale(1, 1, fit);
     if (kind === 'parchment') parts.addWith(PARCHMENT, geometry);
     else parts.add(kind === 'timber' ? 'Rough timber' : 'Gilding', geometry);
   }

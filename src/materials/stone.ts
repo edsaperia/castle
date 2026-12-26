@@ -63,6 +63,10 @@ interface StoneLook {
   chips: number;
   /** How much stones differ in brightness, from 0 to 1. */
   variety: number;
+  /** How uneven the colour of each face is, from 0 to 1. */
+  mottle: number;
+  /** How dark the joints are, from 0 to 1. */
+  shadow: number;
   /** How much moss grows in the joints and hollows, from 0 to 1. */
   moss: number;
 }
@@ -86,9 +90,9 @@ function paintStones(seed: number, span: number, { stone, inside }: StoneMap, lo
 
     const base = pick(look.stones, hash01(id, seed + 1));
     const bright = 1 + (hash01(id, seed + 2) - 0.5) * 2 * look.variety;
-    const weather = 0.72 + 0.28 * lumps[i] + 0.3 * grain[i] + 0.3 * (stains[i] - 0.5);
+    const weather = 1 + look.mottle * (0.28 * (lumps[i] - 1) + 0.3 * (grain[i] - 0.5) + 0.3 * (stains[i] - 0.5));
     // Joints and the feet of the stones lie in shadow, even where no light is drawn.
-    const shade = lerp(0.62, 1, smoothstep(-2, look.bevel + 5, depth));
+    const shade = lerp(1 - look.shadow, 1, smoothstep(-2, look.bevel + 5, depth));
     const colour = mix(look.mortar, [base[0] * bright, base[1] * bright, base[2] * bright], face);
     const damp = look.moss * smoothstep(0.52, 0.72, stains[i]) * (1 - 0.65 * face);
     setPixel(surface.colour, i, mix(colour, MOSS, clamp01(damp)), weather * shade);
@@ -135,9 +139,9 @@ export function flagstoneFloor(seed: number): Surface {
       slabs.push({ x: xs[c] + shiftX, y: ys[r] + shiftY, width: sum(widths, c, across), height: sum(heights, r, up) });
     }
   }
-  return paintStones(seed, metres(4), mapSlabs(slabs, 7, wobble(seed, 10, 5)), {
+  return paintStones(seed, metres(4), mapSlabs(slabs, 7, wobble(seed, 10, 3)), {
     stones: [[196, 191, 180], [182, 180, 174], [204, 196, 178], [172, 171, 168]],
-    mortar: [112, 105, 94], joint: 2, bevel: 6, rise: 4, roughness: 1.6, grain: 0.4, chips: 2, variety: 0.1, moss: 0.3,
+    mortar: [142, 135, 122], joint: 1, bevel: 4, mottle: 0.8, shadow: 0.3, rise: 2.5, roughness: 1.6, grain: 0.4, chips: 2, variety: 0.1, moss: 0.3,
   });
 }
 
@@ -159,7 +163,7 @@ export function ashlarWall(seed: number): Surface {
   });
   return paintStones(seed, metres(2.4), mapSlabs(slabs, 3, wobble(seed, 8, 1)), {
     stones: [[232, 228, 218], [226, 223, 216], [235, 229, 214], [221, 220, 216]],
-    mortar: [186, 180, 168], joint: 0.4, bevel: 2.5, rise: 2, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.04, moss: 0.08,
+    mortar: [206, 201, 190], joint: 0.2, bevel: 2, mottle: 0.35, shadow: 0.2, rise: 1.4, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.04, moss: 0.08,
   });
 }
 
@@ -199,8 +203,11 @@ export function rubbleWall(seed: number): Surface {
       let crowding = 0;
       for (const other of near) {
         if (other === nearest) continue;
-        const gap = Math.hypot(other.dx - nearest.dx, other.dy - nearest.dy);
-        crowding += Math.exp(-0.22 * (other.distance - nearest.distance) / (2 * gap));
+        const further = other.distance - nearest.distance;
+        // Too far off to make a difference.
+        if (further > 40000) continue;
+        const gap = Math.sqrt((other.dx - nearest.dx) ** 2 + (other.dy - nearest.dy) ** 2);
+        crowding += Math.exp(-0.22 * further / (2 * gap));
       }
       stone[i] = nearest.id;
       inside[i] = -Math.log(crowding) / 0.22;
@@ -208,7 +215,7 @@ export function rubbleWall(seed: number): Surface {
   }
   return paintStones(seed, metres(2), { stone, inside }, {
     stones: [[150, 142, 128], [128, 124, 118], [166, 150, 122], [140, 126, 108], [116, 118, 116]],
-    mortar: [158, 146, 122], joint: 1.6, bevel: 9, rise: 8, roughness: 3.5, grain: 0.6, chips: 2.5, variety: 0.18, moss: 0.4,
+    mortar: [158, 146, 122], joint: 1.6, bevel: 9, mottle: 1, shadow: 0.38, rise: 8, roughness: 3.5, grain: 0.6, chips: 2.5, variety: 0.18, moss: 0.4,
   });
 }
 

@@ -42,7 +42,7 @@ function paintInOils(seed: number, width: number, height: number, scene: Scene):
       }
       const exact = scene((x + 0.5) / width, (y + 0.5) / height);
       const crack = 1 - smoothstep(0, 0.012, Math.abs(cracks[i] - 0.5));
-      const corner = 1 - 0.5 * smoothstep(0.42, 0.75, Math.hypot(x / width - 0.5, y / height - 0.5));
+      const corner = 1.2 - 0.45 * smoothstep(0.42, 0.75, Math.hypot(x / width - 0.5, y / height - 0.5));
       const [red, green, blue] = mix(nearest.colour, exact, 0.35);
       surface.relief[i] = (bristles[i] - 0.5) * 0.7 + Math.min(best, 9) * 0.03 - crack * 0.5;
       setPixel(surface.colour, i, [red * 1.02, green * 0.97, blue * 0.86], corner * (0.92 + 0.16 * bristles[i]) * (1 - 0.18 * crack));
@@ -87,7 +87,6 @@ export function landscapePicture(seed: number, shape = 1.4): Surface {
     return mix(base, [255, 236, 186], glow * 0.75);
   };
   const isCastle = (x: number, y: number) => {
-    if (y < castleFoot - 0.03) return false;
     if (Math.abs(x - castleX) < 0.1 && y < castleFoot + 0.055 + (Math.floor(x * 160) % 2) * 0.01) return true;
     return towers.some(({ x: tx, half, top, spire }) => {
       const ax = Math.abs(x - tx);
@@ -150,7 +149,7 @@ export function portraitPicture(seed: number, shape = 0.78): Surface {
     if (headwear === 'cap' && (x / 0.15) ** 2 + ((y - 0.13) / 0.065) ** 2 < 1) return lit(robe, 0.6 + 2.5 * Math.max(0, x + 0.1));
     if (face < 1) {
       const round = Math.sqrt(1 - face);
-      let light = clamp01(0.18 + 0.72 * (x / 0.115) * 0.75 + 0.5 * round + 0.12 * (y / 0.155));
+      let light = clamp01(0.34 + 0.72 * (x / 0.115) * 0.75 + 0.5 * round + 0.12 * (y / 0.155));
       // Eyes in shade, the side of the nose, the mouth and the beard line.
       const eye = Math.exp(-(((Math.abs(x - 0.008) - 0.042) / 0.021) ** 2 + ((y - 0.022) / 0.011) ** 2));
       const brow = Math.exp(-(((Math.abs(x - 0.008) - 0.042) / 0.028) ** 2 + ((y - 0.046) / 0.007) ** 2));
@@ -172,7 +171,7 @@ export function portraitPicture(seed: number, shape = 0.78): Surface {
     if (headwear === 'hood' && headCover < 1.25) return lit(robe, 0.45 + 2 * Math.max(0, x + 0.06));
     if (headCover < 0.86 && (y > -0.1 || headwear !== 'cap')) return lit(hair, 0.4 + 2 * Math.max(0, x + 0.08));
     if (Math.abs(x) < 0.062 && y < 0) return lit(skin, clamp01(0.3 + 3.4 * x));
-    const behind = lerp(0.35, 1.25, Math.exp(-((x + 0.22) ** 2 + (y + 0.05) ** 2) * 9));
+    const behind = lerp(0.55, 1.6, Math.exp(-((x + 0.22) ** 2 + (y + 0.05) ** 2) * 9));
     return lit([78, 60, 40], behind * (0.8 + 0.4 * fold(py, px)));
   };
   const [width, height] = pixelsFor(shape);

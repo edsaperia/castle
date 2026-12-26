@@ -34,7 +34,7 @@ export function roughTimber(seed: number): Surface {
   const cracks = noiseField(SIZE, SIZE, deriveSeed(seed, 'cracks'), { cells: [18, 1], octaves: 2 });
   for (let i = 0; i < lines.length; i++) {
     const crack = 1 - smoothstep(0, 0.018, Math.abs(cracks[i] - 0.27));
-    surface.relief[i] = (adze[i] - 0.5) * 9 + (fibres[i] - 0.5) * 2.5 - lines[i] * 1.2 - crack * 4;
+    surface.relief[i] = (adze[i] - 0.5) * 5 + (fibres[i] - 0.5) * 2.5 - lines[i] * 1.2 - crack * 4;
     const colour = mix([138, 100, 64], [88, 58, 36], lines[i] * 0.75);
     setPixel(surface.colour, i, colour, (0.72 + 0.4 * fibres[i] + 0.2 * adze[i]) * (1 - 0.6 * crack));
   }

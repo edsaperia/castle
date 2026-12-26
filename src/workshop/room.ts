@@ -52,7 +52,8 @@ function buildRoom(library: MaterialLibrary) {
   const door = { width: metres(1.6), height: metres(2.9) };
 
   const shell = new Parts(library);
-  shell.add('Flagstone floor', box(WIDTH, WALL, DEPTH, 0, -WALL / 2, 0));
+  shell.add('Flagstone floor', box(WIDTH, 0.01, DEPTH, 0, -0.005, 0));
+  shell.add('Carved stone', box(WIDTH, WALL, DEPTH, 0, -WALL / 2 - 0.01, 0));
   shell.add('Ashlar wall', wall(WIDTH + WALL * 2, [{ x: 0, y: great.sill, outline: pointedArch(great.width, great.height) }]).translate(0, 0, back));
   // Along the left wall, x runs from the front of the room to the back.
   shell.add('Ashlar wall', wall(DEPTH, [
@@ -69,10 +70,9 @@ function buildRoom(library: MaterialLibrary) {
     shell.add('Rubble wall', box(WALL * 0.9, tall + metres(0.16), length * 0.97, right + WALL * 0.84, (tall + metres(0.16)) / 2, z));
   }
   for (const x of [left + metres(1.4), 0, right - metres(1.4)]) {
-    shell.add('Rough timber', box(DEPTH, metres(0.26), metres(0.22)).rotateY(Math.PI / 2).translate(x, HEIGHT - metres(0.2), 0));
+    shell.add('Rough timber', box(metres(0.22), DEPTH, metres(0.26)), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(x, HEIGHT - metres(0.2), 0));
   }
   shell.add('Carved stone', box(WIDTH, metres(0.12), metres(0.1), 0, metres(0.95), back + metres(0.05)));
-  shell.add('Carved stone', box(metres(1.8), metres(0.18), metres(1.3), 0, metres(0.09), back + metres(1.7)));
   const table = { x: right - metres(1.5), z: back + metres(0.75), width: metres(1.5), height: metres(0.85), depth: metres(0.7) };
   shell.add('Tapestry', box(table.width, metres(0.03), table.depth, table.x, table.height, table.z));
   shell.add('Tapestry', box(table.width, metres(0.42), metres(0.012), table.x, table.height - metres(0.2), table.z + table.depth / 2));
@@ -97,12 +97,12 @@ function buildRoom(library: MaterialLibrary) {
   place(painting(library, { subject: 'portrait', seed: seed('portrait') }), left + metres(0.75), metres(1.7), back);
   place(banner(library, { seed: seed('banner') }), -metres(2.1), metres(2.6), back);
   place(banner(library, { seed: seed('second banner') }), metres(2.1), metres(3.2), back);
-  place(lectern(library), 0, metres(0.18), back + metres(1.7));
+  place(lectern(library), metres(0.3), 0, back + metres(1.5));
 
-  // The great window's own picture, laid where its light would fall: cheap, and in the right colours.
+  // Glass stops the sun here, and the great window's own picture is laid where its light would fall:
+  // cheap, and in the right colours.
   window.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || !(object.material as THREE.MeshStandardMaterial).emissiveMap) return;
-    object.castShadow = false;
     const glass = object.material as THREE.MeshStandardMaterial;
     const pool = object.geometry.clone() as THREE.BufferGeometry;
     const position = pool.getAttribute('position');
@@ -111,30 +111,27 @@ function buildRoom(library: MaterialLibrary) {
       position.setXYZ(i, position.getX(i) + SLANT.across * y, 0.006, back + SLANT.into * y);
     }
     room.add(new THREE.Mesh(pool, new THREE.MeshBasicMaterial({
-      map: glass.emissiveMap, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
+      map: glass.emissiveMap, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide,
     })));
   });
-  for (const name of ['Pointed window', 'Rose window'] as const) {
-    props.get(name)!.traverse((object) => {
-      if (object instanceof THREE.Mesh && (object.material as THREE.MeshStandardMaterial).emissiveMap) object.castShadow = false;
-    });
-  }
   return { room, props };
 }
+
+const HORIZON = 0xc4b8d2;
 
 /** A dusk sky, violet above and pale at the horizon. */
 function sky(): THREE.Mesh {
   const geometry = new THREE.SphereGeometry(40, 24, 24);
   const position = geometry.getAttribute('position');
-  const [high, low, ground] = [new THREE.Color(0x4b4a68), new THREE.Color(0xd9cfe0), new THREE.Color(0x2b2838)];
+  const [high, low] = [new THREE.Color(0x33324e), new THREE.Color(HORIZON)];
   const colours = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i) / 40;
-    const colour = y < 0 ? low.clone().lerp(ground, Math.min(1, -y * 5)) : low.clone().lerp(high, Math.min(1, y * 1.7));
+    const up = Math.min(1, Math.max(0, position.getY(i) / 40) * 1.9);
+    const colour = low.clone().lerp(high, Math.sqrt(up));
     colours.set([colour.r, colour.g, colour.b], i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }));
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
 }
 
 export interface RoomView {
@@ -144,7 +141,11 @@ export interface RoomView {
 
 export function createRoomView(canvas: HTMLCanvasElement, buttons: HTMLElement, stage: Stage): RoomView {
   const scene = new THREE.Scene();
-  scene.add(sky(), new THREE.HemisphereLight(0xb9b6e6, 0x4c4458, 1.15));
+  scene.add(sky(), new THREE.HemisphereLight(0xd4d4f0, 0x5c5660, 1.5));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(39, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x55565a }));
+  ground.position.y = -WALL - 0.02;
+  scene.add(ground);
+  scene.fog = new THREE.Fog(HORIZON, 6, 34);
   // The low sun beyond the great window.
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
   sun.position.set(-SLANT.across * 9, 9, -SLANT.into * 9).add(new THREE.Vector3(0, 0, -DEPTH / 2));
@@ -154,7 +155,7 @@ export function createRoomView(canvas: HTMLCanvasElement, buttons: HTMLElement, 
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 });
   sun.shadow.normalBias = 0.02;
   // Soft light from the open side, so that faces turned from the window still show.
-  const fill = new THREE.DirectionalLight(0xc9c4f2, 0.9);
+  const fill = new THREE.DirectionalLight(0xd8d8f8, 0.9);
   fill.position.set(4, 3, 6);
   scene.add(sun, sun.target, fill);
 
@@ -185,7 +186,7 @@ export function createRoomView(canvas: HTMLCanvasElement, buttons: HTMLElement, 
       camera.position.copy(controls.target).addScaledVector(front, distance);
     } else {
       controls.target.set(-metres(0.3), metres(2.6), -metres(0.8));
-      camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0.42, 0.16, 1).normalize(), metres(4.4) / Math.sin(narrow));
+      camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(0.42, 0.16, 1).normalize(), metres(narrow < halfUp ? 5 : 4.4) / Math.sin(narrow));
     }
     controls.update();
   }

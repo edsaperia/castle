@@ -34,9 +34,13 @@ export class Parts {
 
   constructor(private readonly library: MaterialLibrary) {}
 
-  /** Adds a piece made of one of the library's materials. */
-  add(name: MaterialName, geometry: THREE.BufferGeometry): this {
-    return this.addWith(this.library.get(name), projectUVs(geometry, this.library.span(name)));
+  /**
+   * Adds a piece made of one of the library's materials. `move` turns or shifts it after the material is laid
+   * on, so that a beam can lie on its side with its grain still running along it.
+   */
+  add(name: MaterialName, geometry: THREE.BufferGeometry, move?: THREE.Matrix4): this {
+    const laid = projectUVs(geometry, this.library.span(name));
+    return this.addWith(this.library.get(name), move ? laid.applyMatrix4(move) : laid);
   }
 
   /** Adds a piece that has its own material, and its own texture coordinates if it needs any. */

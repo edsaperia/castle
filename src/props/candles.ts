@@ -28,7 +28,7 @@ const FLAME_SHAPE = (() => {
   const geometry = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), 10);
   const position = geometry.getAttribute('position');
   const colours = new Float32Array(position.count * 3);
-  const [foot, middle, tip] = [new THREE.Color(0xff6a1c), new THREE.Color(0xfff0b8), new THREE.Color(0xffa030)];
+  const [foot, middle, tip] = [new THREE.Color(0xff6a1c), new THREE.Color(0xffe08a), new THREE.Color(0xff8c1e)];
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
     const colour = foot.clone().lerp(middle, smoothstep(0, 0.3, y)).lerp(tip, smoothstep(0.45, 1, y));
@@ -45,7 +45,7 @@ function flame(height: number, position: THREE.Vector3): THREE.Group {
   const body = new THREE.Mesh(FLAME_SHAPE, FLAME);
   body.scale.setScalar(height);
   const glow = new THREE.Sprite(GLOW);
-  glow.scale.setScalar(height * 5);
+  glow.scale.setScalar(Math.min(height * 4.5, height * 1.5 + metres(0.3)));
   glow.position.y = height * 0.4;
   group.add(body, glow);
   return group;
@@ -53,7 +53,7 @@ function flame(height: number, position: THREE.Vector3): THREE.Group {
 
 /** The warm light of a prop's flames: one lamp for them all, to spare a phone. `reach` is how far it shows. */
 function flameLight(strength: number, reach: number, position: THREE.Vector3): THREE.PointLight {
-  const light = new THREE.PointLight(0xff9d4a, strength, reach, 1.6);
+  const light = new THREE.PointLight(0xffa860, strength, reach, 1.6);
   light.name = 'Flame light';
   light.userData.strength = strength;
   light.position.copy(position);
@@ -157,7 +157,7 @@ export function chandelier(library: MaterialLibrary, {
   });
   const group = parts.build('Chandelier');
   for (const position of flames) group.add(flame(CANDLE.flame * scale, position));
-  group.add(flameLight(2.6, metres(12), at(0, ringY + metres(0.35), 0)));
+  group.add(flameLight(1.7, metres(12), at(0, ringY + metres(0.35), 0)));
   return group;
 }
 
@@ -255,6 +255,6 @@ export function wallTorch(library: MaterialLibrary, {
   }
   const group = parts.build('Wall torch');
   group.add(flame(flameHeight, at(0, top, z)));
-  group.add(flameLight(1.5, metres(8), at(0, top + flameHeight * 0.6, z + metres(0.15))));
+  group.add(flameLight(0.6, metres(8), at(0, top + flameHeight * 0.6, z + metres(0.45))));
   return group;
 }
