@@ -1,5 +1,5 @@
 // What the player sees of the castle. Only the rooms in sight are drawn, and the outside and the land only when some of
-// the outside is in sight; nothing in the castle moves, so its shadows are drawn once. It has to run on a phone.
+// the outside is in sight; only its cloths and flames move, so its shadows are drawn once. It has to run on a phone.
 import * as THREE from 'three';
 import type { View } from '../player/walk';
 import { createSkyLight } from '../render/skyLight';
@@ -9,6 +9,7 @@ import type { Sky } from '../sky/sky';
 import { glassMaterials, lightInRoom } from './castleLight';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
+import { createClothsView, type ClothsView } from './clothsView';
 import type { OpenCastle } from './createCastle';
 import { standingCrown } from './crown';
 import { turnSky } from './ground';
@@ -68,6 +69,7 @@ interface Shown {
   lamps: LampsView;
   shafts: Shafts;
   land: LandView;
+  cloths: ClothsView;
   furnishings?: FurnishingsView;
   dispose(): void;
 }
@@ -189,7 +191,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, land: made, turn, toPlan }, { sheet: pixels, pictures }, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan }, { sheet: pixels, pictures }, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(pixels);
@@ -232,8 +234,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
       await pause();
 
+      const cloths = createClothsView(dressed, placed, seen.wind, materials.light);
+      for (const [id, banners] of cloths.inRooms) rooms.get(id)!.add(banners);
+      await pause();
+
       const land = createLandView(made, toPlan, landMaterials);
-      const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), land.object]);
+      const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);
       object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
@@ -241,13 +247,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, lamps, shafts, land,
+        object, rooms, outside, doors, sightlines, lamps, shafts, land, cloths,
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
             if (one instanceof THREE.Mesh) one.geometry.dispose();
           });
-          for (const one of [lamps, shafts, land, ...toFree]) one.dispose();
+          for (const one of [lamps, shafts, land, cloths, ...toFree]) one.dispose();
           next.furnishings?.dispose();
         },
       };
@@ -304,7 +310,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!shown) return;
       time += Math.min(seconds, PAUSE);
-      // Standing still, only the flames and the dust move, which needs fewer pictures. It spares a phone's battery.
+      // Standing still, only the flames, the cloths and the dust move, which needs fewer pictures. It spares a phone's battery.
       if (same && !changed && time - drawnAt < STILL_PICTURE) return;
       const isStill = same && !changed;
       drawnAt = time;
@@ -333,6 +339,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.updateMatrixWorld();
       materials.light.flicker(time);
       shown.lamps.burn(time);
+      shown.cloths.blow(time);
       shown.furnishings?.burn(time);
       shown.shafts.draw(time, camera);
       renderer.render(scene, camera);

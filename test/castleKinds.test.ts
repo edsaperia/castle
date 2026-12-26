@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
+import { placeCloths } from '../src/castle/cloths';
 import { createCastle, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
@@ -110,6 +111,30 @@ describe('the castle’s age', () => {
     });
     expect(broken).toBeGreaterThan(0);
     expect(broken / (broken + spires)).toBeLessThan(0.3);
+  });
+});
+
+describe('banners on the outside walls', () => {
+  it('leave the arrow slits and the ivy bare', () => {
+    let [banners, taken] = [0, 0];
+    each(KINDS, ({ dressed }) => {
+      const { hung } = placeCloths(dressed);
+      taken += dressed.onWalls.length;
+      for (const { room, at: [x, y, top], facing, width, height } of hung) {
+        if (room !== null) continue;
+        banners++;
+        const [out, along] = [[Math.cos(facing), Math.sin(facing)], [-Math.sin(facing), Math.cos(facing)]];
+        for (const { from, to, low, high } of dressed.onWalls) {
+          const shares = [from, to].map(([px, py]) => (px - x) * along[0] + (py - y) * along[1]);
+          // On the same face of the same wall: their places are in the wall's middle, 0.12 behind the banner.
+          const isSameFace = [from, to].every(([px, py]) => Math.abs((px - x) * out[0] + (py - y) * out[1] + 0.12) < 0.02);
+          const isBeside = Math.min(...shares) >= width / 2 || Math.max(...shares) <= -width / 2;
+          expect(!isSameFace || isBeside || low >= top || high <= top - height).toBe(true);
+        }
+      }
+    });
+    expect(banners).toBeGreaterThan(20);
+    expect(taken).toBeGreaterThan(20);
   });
 });
 

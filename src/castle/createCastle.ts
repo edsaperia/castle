@@ -10,6 +10,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
+import { placeCloths, type CastleCloths } from './cloths';
 import { crownStand } from './crown';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { Furnishing } from './furnish';
@@ -129,14 +130,17 @@ export function createCastle(recipe: RecipeRequest, seed: number): Castle {
 export interface PackedStone {
   plan: FloorPlan;
   dressed: Omit<DressedCastle, 'plan' | 'storeys'>;
+  cloths: CastleCloths;
   /** What its storeys were made with, besides the plan. They are quick to make again. */
   storeys: { raised: ReadonlyMap<string, number>; towers: readonly (readonly [number, string])[] };
   level: PackedLevel;
 }
 export interface PackedLand { land: Land; turn: number; toPlan: number[]; level: PackedLevel }
 
-export const packStone = ({ plan, dressed: { plan: _, storeys, ...dressed }, level }: Stone): PackedStone =>
-  ({ plan, dressed, storeys: { raised: storeys.raised, towers: storeys.towers }, level });
+export const packStone = ({ plan, dressed: whole, level }: Stone): PackedStone => {
+  const { plan: _, storeys, ...dressed } = whole;
+  return { plan, dressed, cloths: placeCloths(whole), storeys: { raised: storeys.raised, towers: storeys.towers }, level };
+};
 export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnType<typeof buildLand>): PackedLand =>
   ({ land: makeLand(terrain), turn, toPlan: toPlan.toArray(), level });
 
@@ -144,6 +148,7 @@ export const packLand = ({ ground: { terrain, turn, toPlan }, level }: ReturnTyp
 export interface OpenCastle {
   plan: FloorPlan;
   dressed: DressedCastle;
+  cloths: CastleCloths;
   land: Land;
   turn: number;
   toPlan: THREE.Matrix4;
@@ -151,9 +156,9 @@ export interface OpenCastle {
   start: Player;
 }
 
-export function openCastle({ plan, dressed, storeys: { raised, towers }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
+export function openCastle({ plan, dressed, cloths, storeys: { raised, towers }, level }: PackedStone, { land, turn, toPlan, level: outdoors }: PackedLand): OpenCastle {
   return {
-    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, land,
+    plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers) }, cloths, land,
     turn, toPlan: new THREE.Matrix4().fromArray(toPlan), level: bothLevels(openMeshLevel(level), openMeshLevel(outdoors)), start: startBefore(plan),
   };
 }
