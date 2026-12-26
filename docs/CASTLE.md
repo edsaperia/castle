@@ -21,12 +21,14 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
 | `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
 | `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
+| `workRooms.ts` | Which rooms are the kitchen, the stable and the store rooms ([FURNITURE.md](FURNITURE.md)) |
 | `chambers.ts`, `footprint.ts` | What each chamber is for, and where its furniture stands, measured on its floor ([FURNITURE.md](FURNITURE.md)) |
 | `doors.ts` | Its doors, gates and portcullises, open and closed, as plain data ([DOORS.md](DOORS.md)) |
 | `entrances.ts`, `entranceStone.ts` | What stands before each gate, as plain data, and its stone: gatehouses, drawbridges, barbicans, and porches with their steps ([ENTRANCES.md](ENTRANCES.md)) |
 | `approach.ts` | The road up to the front gate, over the land as it lies, from the nearest wood |
 | `grounds.ts` | The lawns and garden plots on the flat land round the castle ([GROUNDS.md](GROUNDS.md)) |
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in those plots ([PLANTING.md](PLANTING.md)) |
+| `weathering.ts`, `outerWalls.ts`, `rainStreaks.ts`, `wallPlants.ts`, `onWallsView.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
@@ -69,6 +71,7 @@ A feature is one thing that a castle has, such as its doors, its lamps or its ga
    | `make` | the stone's thread, once the walls stand | its plain data, and any stone, through `outsideAt(place)`, `inRoom(room)` or `addOutside(name, maker)` |
    | `props` | the stone's thread | many copies of a few models. They are lit, solid and drawn with no more work |
    | `lights` | the stone's thread and the page | its lamps |
+   | `meshes` | the stone's thread | what its `view` draws outside by itself, to be shaded as the stone is |
    | `solids` | the stone's thread | what else the player meets of it, besides its stone and its props |
    | `land` | the land's thread | cells to make level, its data once the land is laid, stone in the open, what is only seen there, and what is solid |
    | `paint` | another thread | one picture for the castle's seed |
@@ -103,7 +106,7 @@ These parts are not features, and stay in files of their own:
 - **Half a wall to each cell** (Ed's ruling A3). Each cell draws its own half, 0.12 thick, of every wall round it. Open air has cells too, and they draw the outer halves. So the same code makes the inside and the outside, and every wall is 0.24 (48 cm) thick.
 - **A pier at every corner where walls meet.** It covers the walls' ends, and carries the vault's ribs. Where a wall just runs straight on there is none, unless it carries a rib.
 - **One agreed arch for each shared edge.** Its size comes only from the edge's length and what kind of way it is (`wayThrough` in `measures.ts`), so both halves always match. Vaults that are open to each other meet along the same arch.
-- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower.
+- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower. The octagon's side is then split between two such cells. Over each half that is open to it, the octagon's arch and the cell's own rib cross, with stone between them, and a rib along the arch goes only as far as that. A wall that ends half way along the side goes right up into the octagon's vault, and a solid block stands under the foot of the cell's rib there.
 - **The top room is two floors high.** Nothing stands over it. Roofs beside it stay low, so it has windows all round.
 - **Towers:** an octagon that stands out from what is beside it rises a bare storey or two over the roofs, to a battlement and a spire. Tower and turret roofs flare at the foot, as in the Holyrood painting.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
@@ -124,6 +127,8 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 
 ## Over a river or a gorge
 
+One castle in eight stands across a river and one in eight across a gorge, by its seed, where neither the address nor the form names a site (`withSite` in `createCastle.ts`; Ed, 2026-12-26: one in four). The rest stand in a valley, as does any whose recipe has no way for water through it.
+
 With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
 
 - **The castle is turned** so that the two lie along each other. That leaves two ways round, and the front gate takes the bank with the easier way up.
@@ -134,7 +139,7 @@ With the site `river` or `gorge` the plan has a channel through its middle ([FLO
 
 ## Furnishings
 
-Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), its shields, weapons and armour ([ARMS.md](ARMS.md)), and the furniture of its chambers, which are bedchambers, studies, bath rooms and more ([FURNITURE.md](FURNITURE.md)).
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, a kitchen, a stable, a store room, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md), its shields, weapons and armour ([ARMS.md](ARMS.md)), and the furniture of its chambers, which are bedchambers, studies, bath rooms and more ([FURNITURE.md](FURNITURE.md)).
 
 - **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
 - **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.
@@ -144,7 +149,7 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 ## Age
 
-Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
+Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
 
 ## Grass
 
@@ -169,7 +174,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The stone stands in its land:** under a covered sky a wall of the palest stone is held to 72% of the brightness of the sky behind it, or white stone would glow. Under a clear sky nothing is held back.
 - **From outside**, the glass is dark by day, and by night the candles show through it.
 
-**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md). A castle has three of its designs, one to a room. All its pictures are on one sheet, so all its windows are one material.
+**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md, *Stained glass*). A castle has three of its designs, one of each tier: its richest in the great hall, the top room and the destination rooms, its middle one in chambers, tower rooms and the gate hall, and its plainest in passages and stairs (`GLASS_TIER` in `glassTiles.ts`). All its pictures are on one sheet, so all its windows are one material.
 
 ## Speed
 
@@ -182,7 +187,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **Trees** more than 22 units off are four-sided cones.
 - Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, between its two sides and between its foot and its top, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
 - What the castle's own walls hide outside is left out too: patches of its stone, the ground, trees, water and hills, and doors with the rooms behind them. `outlook.ts` sends level rays from the eye over the plan, 2,048 to a full turn, the way the player faces and a little to each side, in the open or out through the ways, and keeps for each how high the solid stone it has passed hides what is behind. What stands outside knows from its thread how low and high it is in each square of the plan (`extents.ts`). It errs one way only: something hidden may be drawn, but nothing in sight is left out. It is worked out again after every 12 cm of the way, or a turn of 6°. Whoever adds stone outside with `outsideAt` or `addOutside` gets this for nothing. `test/outlook.test.ts` checks it against looks that really meet the stone.
-- Of the furniture, doors, railings, garden pieces, planted plots and lamps, only those are drawn that can be seen through the ways into their room, or past the castle outside, and that are in front of the player or a little to either side. A picture in which all of this is worked out again takes about 3 ms of the page's time on the build machine, against 1 ms for any other. The nearest lamps and tables are still the ones drawn in full, whichever way the player looks.
+- Of the furniture, doors, railings, garden pieces, planted plots, plants on the walls and lamps, only those are drawn that can be seen through the ways into their room, or past the castle outside, and that are in front of the player or a little to either side. A picture in which all of this is worked out again takes about 3 ms of the page's time on the build machine, against 1 ms for any other. The nearest lamps and tables are still the ones drawn in full, whichever way the player looks.
 - All the stone, glass and iron of one material is one draw, indoors and out (`stoneView.ts`). Its corners lie in one array, put together on the stone's thread (`shareCorners`), and each room's part and each patch of 3.6 units outside is a stretch of one list of corners. `batch.ts` draws just the stretches in sight, the nearest first, without sending anything new to the graphics chip. The ground, the water, the hills and the dark doors are drawn in the same way.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.

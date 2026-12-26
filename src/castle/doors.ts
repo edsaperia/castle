@@ -6,12 +6,13 @@ import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } 
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
-import { vaultOver } from './ceilings';
+import { openEdges, vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
 import { COURT_WAY, type Narrows } from './railings';
+import type { WorkRooms } from './workRooms';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
 import { isIndoors, isRoom, type Filling, type PlanCell, type Side, type Storeys } from './storeys';
 
@@ -136,9 +137,10 @@ export function doorFootprint({ at, facing, block }: Furnishing): Footprint | nu
 export interface HangOptions extends BlindOptions { hasVault(room: Room): boolean; hasWindow(floor: number, cell: string, side: number): boolean; lamps: readonly Lamp[]; blind: ReadonlyMap<string, BlindWay>;
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
+  workRooms: WorkRooms;
 }
 
-export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows }: HangOptions): Doors {
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms }: HangOptions): Doors {
   const { plan } = storeys;
   const models: Model[] = [];
   const numbers = new Map<string, number>();
@@ -290,8 +292,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const key = `${floor} ${id}`;
     if (!vaults.has(key)) {
       const { cell: { outline }, centre, sides } = storeys.cells.get(id)!;
-      const isOpen = (edge: number) => sides.some(({ from, beyond }) => distance(from, outline[edge]) < 1e-6 && storeys.at(floor, beyond) === room);
-      vaults.set(key, vaultOver(outline, centre, 1, isOpen));
+      vaults.set(key, vaultOver(outline, centre, 1, openEdges(outline, sides, (beyond) => storeys.at(floor, beyond) === room)));
     }
     return vaults.get(key)!(spot);
   }
@@ -423,6 +424,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     }
     const [isWide, roll] = [hole.width > 0.7, chance(`door ${name}`)];
     const isOutside = !isIndoors(a) || !isIndoors(b);
+    // A stable is open to its court.
+    if (isOutside && [a, b].some(({ id }) => workRooms.get(id)?.use === 'stable')) continue;
     const grand = isGrand(a) || isGrand(b);
     const isPlain = (room: Room) => !isGrand(room) && !isStair(room) && room.kind !== 'corridor';
     // Between two plain chambers, and at a stair, about a third are only an arch.
@@ -471,7 +474,7 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
   }
   const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
-    if (kind === 'Large rug' || kind === 'Runner') return true;
+    if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw') return true;
     const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
     const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
     /** How far what is on a wall stands out from it. */

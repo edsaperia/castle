@@ -1,14 +1,17 @@
 // The form that says what kind of castle to build next.
-import { DEFAULT_RECIPE, readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type RecipeRequest } from '../recipe/recipe';
 import { CHOICE_NAMES, COUNT_NAMES } from './address';
 
 export interface Chooser {
-  /** Opens it, filled in with the recipe of the castle there is. */
+  /** Opens it, filled in with the recipe of the castle there is. One that names no site leaves it to chance. */
   open(recipe: RecipeRequest): void;
 }
 
+/** The site to choose for the castle's seed to choose it. */
+const BY_CHANCE = 'any';
+
 /** `build` is given a recipe that can be read; one that cannot is refused in the form, with the reasons. */
-export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleRecipe) => void): Chooser {
+export function createChooser(dialog: HTMLDialogElement, build: (recipe: RecipeRequest) => void): Chooser {
   const find = <T extends HTMLElement>(id: string) => dialog.querySelector<T>(`#${id}`)!;
   /** A number is typed, or chosen from a list. */
   const count = (id: string) => find<HTMLInputElement | HTMLSelectElement>(id);
@@ -19,8 +22,9 @@ export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleR
   function read() {
     const request: Record<string, unknown> = {};
     for (const [id, property] of COUNT_NAMES) request[property] = numberIn(count(id));
-    for (const [id, property] of CHOICE_NAMES) request[property] = choice(id).value;
-    return readRecipe(request as RecipeRequest);
+    for (const [id, property] of CHOICE_NAMES) if (choice(id).value !== BY_CHANCE || property !== 'siteKind') request[property] = choice(id).value;
+    const reading = readRecipe(request as RecipeRequest);
+    return reading.ok ? { ok: true as const, recipe: request as RecipeRequest } : reading;
   }
 
   function check() {
@@ -54,6 +58,7 @@ export function createChooser(dialog: HTMLDialogElement, build: (recipe: CastleR
       const full = { ...DEFAULT_RECIPE, ...recipe };
       for (const [id, property] of COUNT_NAMES) count(id).value = String(full[property]);
       for (const [id, property] of CHOICE_NAMES) choice(id).value = full[property];
+      if (!recipe.siteKind) choice('site').value = BY_CHANCE;
       check();
       dialog.showModal();
     },

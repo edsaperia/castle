@@ -1,3 +1,4 @@
+import { housesOf } from '../materials/flags';
 import * as THREE from 'three';
 import { fitGreatWindow, fitLancetRow, fitRoseWindow, type Wall } from '../fitting';
 import { GLAZING_DESIGNS, glazingSheet, type GlazingDesign } from '../materials/glazing';
@@ -65,7 +66,8 @@ function buildWindow(library: MaterialLibrary, plan: WindowPlan, { depth, seed, 
 
   // The seed of the sheet is the library's, so that all of a castle's windows of one design share it.
   const { sheet, master } = shared(library, `glazing ${glazing}`, () => {
-    const made = glazingSheet(glazing, library.seed);
+    // A window of arms carries those of the library's own first house.
+    const made = glazingSheet(glazing, library.seed, glazing === 'House arms' ? housesOf(library.seed)[0] : undefined);
     return { sheet: made, master: surfaceMaterial(made.surface) };
   });
   const cells = glazeCells(plan, glazing, seed, sheet);

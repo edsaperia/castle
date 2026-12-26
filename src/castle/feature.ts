@@ -18,7 +18,7 @@ import type { OnWall, Shell } from './dressCastle';
 import type { Furnishings } from './furnish';
 import type { Facet } from './greatVaults';
 import type { CastleGround } from './ground';
-import type { MeshMaker } from './meshData';
+import type { MeshData, MeshMaker } from './meshData';
 import type { Storeys } from './storeys';
 
 /** What the features have made, by name. Each feature that makes something adds it here, in its own file. */
@@ -122,6 +122,8 @@ export interface CastleFeature<Name extends string = string> {
   lights?(made: MadeAs<Name>): readonly RoomLamp[];
   /** What else of it the player meets, besides its stone and its props. */
   solids?(made: MadeAs<Name>): THREE.BufferGeometry[];
+  /** Meshes outside that its `view` draws by itself, to be given the sky's light as the stone round them is. Nobody bumps into them. */
+  meshes?(made: MadeAs<Name>): readonly MeshData[];
 
   readonly land?: {
     /** Cells beyond the castle's own whose ground is to be as level as its own. */

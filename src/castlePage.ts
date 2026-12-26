@@ -4,7 +4,7 @@ import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, withSite, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
@@ -16,8 +16,15 @@ import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
-import { LIMITS } from './player/settings';
+import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
+import { createFoxModel } from './player/foxModel';
+import { createFoxMotion, type FoxMotion } from './player/foxMotion';
+import { EYE_HEIGHT } from './player/measures';
+import { placePlayer } from './player/movement';
+import { LIMITS, type ViewKind } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
+import { setUpPrototypes } from './play/prototypes';
+import { createPrototypeMode } from './prototypes/mode';
 import { createSky } from './sky/sky';
 
 /** Every error from here on, for a report. */
@@ -34,14 +41,46 @@ const link = element<HTMLAnchorElement>('#this-castle');
 const { controls, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
+/** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
+const prototypes = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })());
+const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), element('#copy-debug'), {
+  aim: () => aimFromBody(),
+  body: () => (fox.object.visible ? bodyEye : undefined),
+});
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
 let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
+/** The fox, which follows the walk, and the camera behind it. */
+const fox = createFoxModel();
+let motion: FoxMotion | undefined;
+let follow: FollowCamera | undefined;
+/** Nearer the head than this, the camera would be inside the fox, which is not drawn. */
+const INSIDE_FOX = 0.3;
+/** Where the camera was at the last picture, and the fox's own eye, turned the way it faces. */
+let seenFrom: FollowView | undefined;
+let bodyEye: View | undefined;
+/** Further than this, 400 m, the crosshair is on nothing. */
+const FURTHEST_AIM = 200;
+
+/**
+ * In third person the crosshair is the camera's: what it is on is found along the camera's look, and the fox's own eye is
+ * turned to look at that, so that what the player aims at is what a bolt or a hook goes to.
+ */
+function aimFromBody(): View | undefined {
+  if (!walk || !castle || !seenFrom || seenFrom.isFirstPerson) return undefined;
+  const own = walk.view();
+  const { x, y, z, yaw, pitch } = seenFrom;
+  const way = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+  const far = castle.level.cast?.(x, y, z, way[0], way[1], way[2], FURTHEST_AIM)?.distance ?? FURTHEST_AIM;
+  const [dx, dy, dz] = [x + way[0] * far - own.x, y + way[1] * far - own.y, z + way[2] * far - own.z];
+  return { ...own, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
 let store: ModelStore | undefined;
-let recipe = asked.recipe;
+/** What is asked for of this castle, and of the next. */
+let wanted = asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -55,9 +94,13 @@ void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
-const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null)])
-  .then(([pictures, plants, flowers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers));
-const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
+const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', null)])
+  .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
+const drawing = materials.then((ready) => {
+  view = createCastleView(canvas, ready);
+  view.addFigure(fox.object, fox.material);
+  return view;
+});
 // Whoever waits for it is told why it failed.
 drawing.catch(() => {});
 
@@ -87,8 +130,18 @@ function untell(words: string) {
   if (making.textContent === words) document.body.classList.remove('making');
 }
 
+/** Puts the player at the castle's start, or anywhere in it, with the fox facing the way the player looks. */
+function startWalk(start = castle?.start) {
+  if (!castle || !start) return;
+  walk = createWalk(castle.level, start);
+  motion = createFoxMotion(start.yaw);
+  follow = createFollowCamera(castle.level);
+}
+
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
+  // What is asked for can leave the site to the seed.
+  const recipe = withSite(wanted, seed);
   const own = ++latest;
   const began = performance.now();
   sheet.begin();
@@ -130,7 +183,8 @@ async function build(seed: number) {
     const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
     castle = next;
-    walk = createWalk(castle.level, castle.start);
+    startWalk();
+    abilities.enter(castle);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -206,13 +260,13 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   openPanel(false);
   act();
 });
-onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
+onPress(element('#start-again'), () => startWalk());
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
-  recipe = chosen;
+  wanted = chosen;
   void build(anySeed());
 });
-onPress(element('#choose'), () => chooser.open(recipe));
+onPress(element('#choose'), () => chooser.open(wanted));
 
 // The sensitivities. A slider moves by hundredths, as it says.
 for (const name of ['look', 'move'] as const) {
@@ -229,6 +283,15 @@ for (const name of ['look', 'move'] as const) {
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
+// First person or third, as kept on the device.
+for (const choice of document.querySelectorAll<HTMLInputElement>('#view-kind input')) {
+  choice.checked = choice.value === settings.view;
+  choice.addEventListener('change', () => {
+    if (!choice.checked) return;
+    set({ view: choice.value as ViewKind });
+    choice.blur();
+  });
+}
 // The keys walk again once a slider has been let go.
 for (const input of document.querySelectorAll<HTMLInputElement>('#sensitivities input')) input.addEventListener('change', () => input.blur());
 
@@ -296,9 +359,25 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
-    walk.advance(seconds, wish);
+    abilities.advance(walk, seconds, wish);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
-    view.draw(eye ?? walk.view(), seconds);
+    const own = walk.view();
+    const isThird = settings.view === 'third';
+    // In first person the fox faces where the player looks; in third it turns to the way it goes.
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw);
+    const seen = isThird ? follow!.follow(own, seconds) : { ...own, distance: 0, isFirstPerson: true };
+    seenFrom = seen;
+    bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
+    const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
+    fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
+    if (fox.object.visible) {
+      const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
+      fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
+      fox.apply(motion!.pose());
+    }
+    // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
+    view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined);
+    canvas.dataset.camera = `${settings.view} ${seen.isFirstPerson ? 'at the eye' : 'behind'} ${[seen.x, seen.y, seen.z, seen.distance].map((value) => value.toFixed(3)).join(' ')}`;
     // Where the player is and what the picture took, for the browser checks.
     const { x, y, z, yaw } = walk.player;
     canvas.dataset.player = [x, y, z, yaw].map((value) => value.toFixed(3)).join(' ');
@@ -417,5 +496,13 @@ Object.assign(window, {
   castleChecks: {
     castle: () => castle,
     lookFrom(x: number, y: number, z: number, yaw: number, pitch: number) { eye = { x, y: z, z: -y, yaw, pitch }; },
+    /** Puts the player anywhere, in the drawing's coordinates (y up), and lets the view follow it again. */
+    placePlayer(x: number, y: number, z: number, yaw = 0) {
+      eye = undefined;
+      startWalk(placePlayer(x, y, z, yaw));
+    },
+    fox: () => motion && { facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    /** Turns the player to look along a yaw, so that a check can steer it. */
+    face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
   },
 });

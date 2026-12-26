@@ -6,7 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Level } from '../player/level';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
-import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type SiteKind } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
@@ -14,7 +14,7 @@ import { chanceOf } from './chance';
 import { dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
-import type { Furnishing } from './furnish';
+import type { Block, Furnishing } from './furnish';
 import type { Approach } from './approach';
 import { groundFall, startOut } from './entrances';
 import { ROAD } from './entranceStone';
@@ -32,6 +32,20 @@ export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
   roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
 };
+
+/** The shares of castles across a river and across a gorge, where nothing says what site to have (Ed, 2026-12-26: one in four). */
+const ACROSS = { river: 1 / 8, gorge: 1 / 8 };
+
+/**
+ * A recipe with the site it is to have for a seed: its own, or, if it names none, one that depends on the seed alone. A
+ * recipe that cannot stand across water stands in a valley.
+ */
+export function withSite(recipe: RecipeRequest, seed: number): RecipeRequest & { siteKind: SiteKind } {
+  if (recipe.siteKind) return { ...recipe, siteKind: recipe.siteKind };
+  const roll = chanceOf(seed)('site');
+  const siteKind = roll < ACROSS.river ? 'river' : roll < ACROSS.river + ACROSS.gorge ? 'gorge' : 'valley';
+  return { ...recipe, siteKind: readRecipe({ ...recipe, siteKind }).ok ? siteKind : 'valley' };
+}
 
 export interface Castle {
   plan: FloorPlan;
@@ -70,11 +84,9 @@ const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Wate
 export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
   [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
 
-/** A prop is met as a plain block. */
-function propSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
-  if (!block) return [];
-  const { width, from, to, height } = block;
-  return [new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, 0).rotateY(facing).translate(x, z, -y)];
+/** A prop is met as a plain block, or as a few. */
+function propSolid({ at: [x, y, z], facing, block, more = [] }: Furnishing): THREE.BufferGeometry[] {
+  return (block ? [block, ...more] : more).map(({ width, from, to, height, aside = 0 }: Block) => new THREE.BoxGeometry(to - from, height, width).translate((from + to) / 2, height / 2, -aside).rotateY(facing).translate(x, z, -y));
 }
 
 /** In front of the gate, facing it. */
@@ -157,6 +169,10 @@ export function bothLevels(one: Level, other: Level): Level {
     },
     nearest(x, z, bottom, top, radius) {
       const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
+      return !a || (b && b.distance < a.distance) ? b : a;
+    },
+    cast(x, y, z, dx, dy, dz, far) {
+      const [a, b] = [one.cast?.(x, y, z, dx, dy, dz, far), other.cast?.(x, y, z, dx, dy, dz, far)];
       return !a || (b && b.distance < a.distance) ? b : a;
     },
   };
