@@ -198,6 +198,15 @@ describe('the dentils of a castle', () => {
 
   it('leave a little bare wall before the highest banner', () => expect(LEDGE.deep + DENTIL.high + DENTIL.band).toBeLessThan(UNDER_LEDGE - 0.01));
 
+  it('are at the eaves of a porch too', () => {
+    const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => hasDentils('gateHall', chanceOf(k)))!;
+    const { plan, dressed: { dentils: { courses } } } = createCastle({ ...DEMO_RECIPE, entrance: 'porch' }, seed);
+    const entrance = entrancesOf(plan)[0];
+    expect(entrance.kind).toBe('porch');
+    const own = courses.filter((course) => { const [u, v] = inFrame(entrance, ...middleOf(course)); return Math.abs(u) < 0.01 && Math.abs(v - entrance.porch!.depth) < 0.01; });
+    expect(own.map(({ foot }) => foot + DENTIL.high)).toEqual([expect.closeTo(entrance.porch!.eaves - 0.12)]);
+  });
+
   it('hang clear of windows, of banners and of each other', () => {
     each(castles, (castle) => {
       const { storeys, windows, cloths, dentils: { courses } } = castle.dressed;
