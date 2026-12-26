@@ -26,8 +26,8 @@ export type CurtainWall = 'square' | 'octagonal' | 'irregular' | 'concentric';
 /** How large the castle's own rooms are: `large` and `grand` castles have fewer, larger and odder ones, and halls several floors high. */
 export type RoomSizes = 'usual' | 'large' | 'grand';
 
-/** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, or on a headland over the sea. */
-export type SiteKind = 'valley' | 'crag' | 'coast';
+/** Where the castle stands: on a low rise in a valley, on a high rocky outcrop, on a headland over the sea, across a river or across a gorge. */
+export type SiteKind = 'valley' | 'crag' | 'coast' | 'river' | 'gorge';
 
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
@@ -134,7 +134,7 @@ const CHOICES = {
   symmetryDegree: { name: 'degree of symmetry', values: ['outline', 'routes', 'core', 'nearly', 'full'] },
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
-  siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast'] },
+  siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

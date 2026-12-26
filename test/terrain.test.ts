@@ -123,7 +123,7 @@ describe('the sea, on heightfields built by hand', () => {
 });
 
 const SEEDS = [1, 2, 3, 77, 4242];
-const SITE_KINDS: SiteKind[] = ['valley', 'crag', 'coast'];
+const SITE_KINDS: SiteKind[] = ['valley', 'crag', 'coast', 'river', 'gorge'];
 const CASES = SITE_KINDS.flatMap((siteKind) => SEEDS.map((seed) => [siteKind, seed] as const));
 const terrains = new Map<string, Terrain>();
 function terrain(seed: number, siteKind: SiteKind = 'valley'): Terrain {
@@ -131,6 +131,40 @@ function terrain(seed: number, siteKind: SiteKind = 'valley'): Terrain {
   if (!terrains.has(name)) terrains.set(name, generateTerrain({ seed, siteKind }));
   return terrains.get(name)!;
 }
+
+/** How far a place is outside the site's channel; less than 0 inside it, and Infinity where there is none. */
+function besideChannel({ x, y, channel }: Terrain['site'], px: number, py: number): number {
+  if (!channel) return Infinity;
+  const [dx, dy] = [Math.cos(channel.angle), Math.sin(channel.angle)];
+  return Math.abs((px - x) * dy - (py - y) * dx) - channel.halfWidth;
+}
+
+describe('the site kinds from before there were rivers and gorges', () => {
+  // Recorded from the generator as it was then (commit e18ebd1, PR #29): the heights, lakes, rivers, trees and site.
+  it.each([
+    ['valley', 1, '5e5785b36e397e94'],
+    ['valley', 2, 'f9370568d67fc001'],
+    ['valley', 3, '70a454cba724e939'],
+    ['valley', 77, '55f49e297f33c9b4'],
+    ['valley', 4242, 'c8ac5185d459a75a'],
+    ['crag', 1, '2acab136811bcec6'],
+    ['crag', 2, '0c332fb2c09ec6c8'],
+    ['crag', 3, '6049330a270add43'],
+    ['crag', 77, 'a7ba92fb153ddc62'],
+    ['crag', 4242, '9020a1c7c6774910'],
+    ['coast', 1, 'b0d5287310621c23'],
+    ['coast', 2, '6d92fdd4e04b6672'],
+    ['coast', 3, '9bf63c8d0d095a0c'],
+    ['coast', 77, 'ce74b61c3a08d7dc'],
+    ['coast', 4242, 'edeceb487603c569'],
+  ] as const)('still give the same land: %s, seed %i', async (siteKind, seed, expected) => {
+    const { field: { heights }, lakeOf, riverDepth, trees, site } = terrain(seed, siteKind);
+    const parts = [heights, lakeOf, riverDepth].map((values) => new Uint8Array(values.buffer as ArrayBuffer));
+    const all = new Uint8Array(await new Blob([...parts, JSON.stringify([trees, site])]).arrayBuffer());
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', all));
+    expect([...bytes.slice(0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('')).toBe(expected);
+  });
+});
 
 describe('the same seed', () => {
   it('gives the same terrain', () => {
@@ -141,7 +175,7 @@ describe('the same seed', () => {
     expect(again.site).toEqual(terrain(1).site);
   });
 
-  it.each(['crag', 'coast'] as const)('gives the same terrain for the same site kind: %s', (siteKind) => {
+  it.each(['crag', 'coast', 'river', 'gorge'] as const)('gives the same terrain for the same site kind: %s', (siteKind) => {
     const [once, again] = [terrain(1, siteKind), generateTerrain({ seed: 1, siteKind })];
     expect(again.field.heights).toEqual(once.field.heights);
     expect(again.lakeOf).toEqual(once.lakeOf);
@@ -329,6 +363,8 @@ describe.each(CASES)('%s, seed %i', (siteKind, seed) => {
         const x = (column - (size - 1) / 2) * spacing;
         const y = (row - (size - 1) / 2) * spacing;
         if (Math.hypot(x - site.x, y - site.y) > site.radius) continue;
+        // What runs through the middle of a site is measured below.
+        if (besideChannel(site, x, y) < 1.25) continue;
         const i = row * size + column;
         lowest = Math.min(lowest, heights[i]);
         highest = Math.max(highest, heights[i]);
@@ -347,7 +383,7 @@ describe.each(CASES)('%s, seed %i', (siteKind, seed) => {
 
   it('has a first view of the site with no ground in the way', () => {
     const { field: ground, site } = terrain(seed, siteKind);
-    const [distance, above] = { valley: [135, 44], crag: [150, 16], coast: [145, 36] }[siteKind];
+    const [distance, above] = { valley: [135, 44], crag: [150, 16], coast: [145, 36], river: [120, 44], gorge: [115, 48] }[siteKind];
     const from = chooseViewpoint(terrain(seed, siteKind), distance, above, { x: -1, y: 0 });
     expect(Math.hypot(from.x - site.x, from.y - site.y)).toBeCloseTo(distance, 6);
     let lowestGap = Infinity;
@@ -494,6 +530,59 @@ describe.each(SEEDS)('a site on the coast, seed %i', (seed) => {
     }
     expect(gentle).toBeGreaterThan(20);
     expect(steep).toBeGreaterThan(20);
+  });
+});
+
+describe.each((['river', 'gorge'] as const).flatMap((kind) => SEEDS.map((seed) => [kind, seed] as const)))('a site with a %s, seed %i', (siteKind, seed) => {
+  const { field: ground, site, lakes, lakeOf, riverDepth } = terrain(seed, siteKind);
+  const channel = site.channel!;
+  const [ux, uy] = [Math.cos(channel.angle), Math.sin(channel.angle)];
+  /** The point of the map nearest to a place so far down the river from the middle, and so far to its side. */
+  const pointAt = (along: number, aside: number) =>
+    (Math.round((site.y + along * uy + aside * ux) / 1.25) + 160) * 321 + Math.round((site.x + along * ux - aside * uy) / 1.25) + 160;
+  const surfaceAt = (i: number) => (lakeOf[i] >= 0 ? lakes[lakeOf[i]].level : riverDepth[i] > 0 ? ground.heights[i] + riverDepth[i] : null);
+
+  it('has water the whole way across the site, at the height it says, and level ground on both banks', () => {
+    for (let along = -24; along <= 24; along++) {
+      expect(Math.abs(surfaceAt(pointAt(along, 0))! - channel.water)).toBeLessThan(0.01);
+      expect(ground.heights[pointAt(along, 0)]).toBeCloseTo(channel.bed, 2);
+    }
+    for (const side of [-1, 1]) {
+      for (let aside = channel.halfWidth + 1.3; aside < 20; aside++) {
+        expect(Math.abs(ground.heights[pointAt(0, side * aside)] - site.height)).toBeLessThan(0.6);
+        expect(surfaceAt(pointAt(0, side * aside))).toBeNull();
+      }
+    }
+  });
+
+  it('is under 10 units across, and as deep as its kind', () => {
+    expect(channel.halfWidth * 2).toBeGreaterThan(5);
+    expect(channel.halfWidth * 2).toBeLessThan(10);
+    const above = site.height - channel.water;
+    if (siteKind === 'river') expect(above > 0.2 && above < 2).toBe(true);
+    else expect(above > 7 && above < 9).toBe(true);
+  });
+
+  it('is part of a river that comes in from the land on one side and runs on out of the site on the other', () => {
+    const wet = (i: number) => lakeOf[i] >= 0 || riverDepth[i] > 0;
+    const seen = new Set([pointAt(0, 0)]);
+    let [furthestUp, furthestDown] = [0, 0];
+    for (const i of seen) {
+      const [column, row] = [i % 321, Math.floor(i / 321)];
+      const along = ((column - 160) * 1.25 - site.x) * ux + ((row - 160) * 1.25 - site.y) * uy;
+      [furthestUp, furthestDown] = [Math.min(furthestUp, along), Math.max(furthestDown, along)];
+      for (let r = Math.max(0, row - 1); r <= Math.min(320, row + 1); r++) {
+        for (let c = Math.max(0, column - 1); c <= Math.min(320, column + 1); c++) if (wet(r * 321 + c)) seen.add(r * 321 + c);
+      }
+    }
+    expect(furthestUp).toBeLessThan(-60);
+    expect(furthestDown).toBeGreaterThan(60);
+  });
+
+  it('is not first seen from straight across', () => {
+    const from = chooseViewpoint(terrain(seed, siteKind), 120, 44, { x: -1, y: 0 });
+    const cosine = Math.abs((from.x - site.x) * ux + (from.y - site.y) * uy) / 120;
+    expect(cosine).toBeGreaterThan(0.5);
   });
 });
 

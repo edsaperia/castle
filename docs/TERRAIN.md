@@ -16,6 +16,9 @@ Where the castle stands is `siteKind` in the [castle recipe](TOPOLOGY.md) (Ed, 2
 - **crag**: a rock with a level top, 24 above the low land around it, and steep sides. On one side its **tail**, a ridge, runs down to the land as a way up (about 1 in 3). It comes down where the ground is gentlest and driest. No sea.
 - **coast**: a headland 18 above the sea, with cliffs on three sides and its tail leading back to the land (Ed, 2026-12-26: "add a sea, so castles can stand on a coast"). The sea takes about 35% to 50% of the map.
 
+- **river**: the map's own river runs straight through the middle of the site, 8.4 (17 m) wide, 1 below level ground on both banks. No sea.
+- **gorge**: the same river 8 (16 m) down between cliffs, through land raised on both sides. No sea.
+
 The same seed has the same hills and mountains for *valley* and *crag*; for *coast* they are bent to the shore.
 
 ## The stages, in order (`terrain.ts`)
@@ -25,7 +28,8 @@ The same seed has the same hills and mountains for *valley* and *crag*; for *coa
 3. **Crumbling** (thermal erosion), 5 rounds: ground that is too steep slides down.
 4. **Basins** are dug into the low land, for lakes to lie in. The *Lakes* setting is how deep they are dug. With a sea, none is dug near the shore or the map's edge, and waves wear the ground near sea level almost flat, which makes the beaches and the shallows.
 5. **The castle site** (`site.ts`). In a valley: the best place within 60 of the middle, which stands above its surroundings and is fairly level already. A disc of radius 24 is levelled there, keeping 6% of its own bumps. Its **relief** (highest ground less lowest) is reported and is under 1. It is set above any water that stood there, so it is always dry. For a crag, the lowest land within 60 of the middle is taken instead, and for a coast the headland's place is picked with the shoreline, about 40 from the middle. The rock is then raised there (`outcrop.ts`) with ragged edges, ledges and loose rock at its foot, and the disc is levelled on top.
-6. **Rivers** (`rivers.ts`): wherever at least 1,500 square units of land drain through a point, a bed is cut, deeper as the river grows. No river springs from the top of a crag or headland.
+   For a river or a gorge (`channel.ts`), the straightest stretch of a large river within 60 of the middle is chosen, on fairly level ground where the water runs and doesn't stand. It is made straight and wide for 28 on both sides of the site's middle, and joins its own bed again 50 out. So water always comes in at one end and runs out at the other. `site.channel` says which way it runs, how wide it is, and how high its water and its bed are; the site's height and relief leave it out. No lake basins are dug within about 80 of the middle.
+6. **Rivers** (`rivers.ts`): wherever at least 1,500 square units of land drain through a point, a bed is cut, deeper as the river grows. No river springs from the top of a crag or headland. The river through a site is a large one all the way from its spring, and brooks that would cross the site are left out.
 7. **Lakes** (`lakes.ts`): **priority-flood** fills every closed hollow. It starts from the map's edge, where water runs away (or, with a sea, from the sea, so that every river inland runs to a lake or to the sea), and always goes on from the lowest point reached so far, so each point is reached over the lowest pass there is. That pass is the level at which the hollow would spill, and so the lake's level. A hollow that reaches the edge drains. One under 40 points is filled with soil, so there are no puddles. The sea is kept among the lakes, marked `isSea`.
 8. **Cover** (`cover.ts`, `trees.ts`). Snow starts at the snow line (45), and 10 higher for each 1 of rise over run, so cliffs show rock. Moisture is high beside water, in valleys and where much land drains through. Trees stand on dry, damp-enough ground, on slopes up to 0.8, below the tree line (85% of the snow line), and thin out as they near it. None stands within 1.5 of sea level.
 9. **Distant hills** (`distantHills.ts`), below.
@@ -42,6 +46,7 @@ Sea level is height 0; the low land lies about 15 above it, and the open sea is 
 
 ## Known limits
 
+- Where a river site's river has no fall, it stands as a long lake, and can come within 0.3 of the ground's height (1 site in 100).
 - The *Lakes* setting is how deep basins are dug, not how much water there is, and it has no effect on the sea. More usually means more, but a deeper basin can also cut through its rim and drain.
 - The terrain is made on the page's own thread, so the page stands still while it works (about 0.5 s on the build machine). A web worker would cure that.
 - One level of detail on the map itself.

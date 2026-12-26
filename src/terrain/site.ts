@@ -1,3 +1,4 @@
+import type { Channel } from './channel';
 import { SEA_LEVEL, type Coast } from './coast';
 import { drain } from './drainage';
 import { heightAt, positionOf, valueAt, type Heightfield } from './heightfield';
@@ -9,15 +10,17 @@ export interface CastleSite {
   x: number;
   y: number;
   radius: number;
-  /** The mean height of its ground. */
+  /** The mean height of its ground, but for its channel. */
   height: number;
-  /** Its highest ground less its lowest. */
+  /** Its highest ground less its lowest, but for its channel. */
   relief: number;
+  /** Only on a `river` or `gorge` site: what runs through its middle. */
+  channel?: Channel;
 }
 
 export const SITE_RADIUS = 24;
 /** The site's middle is never further than this from the map's. */
-const FURTHEST = 60;
+export const FURTHEST = 60;
 /** How far the levelled ground takes to run out into the land around: far on open land, and hardly at all on a rock. */
 const APRON = 26;
 const ROCK_APRON = 4;
@@ -145,7 +148,7 @@ function makeRockSite(field: Heightfield, noise: Noise, rock: Omit<Outcrop, 'rad
 }
 
 /** Levels a disc to `target`, but for a little of its own bumps above and below `mean`. */
-function levelSite(field: Heightfield, { x, y }: Place, mean: number, target: number, apron: number): CastleSite {
+export function levelSite(field: Heightfield, { x, y }: Place, mean: number, target: number, apron: number): CastleSite {
   const { heights } = field;
   forDisc(field, x, y, SITE_RADIUS + apron, (i, distance) => {
     const bump = Math.min(TALLEST_BUMP, Math.max(-TALLEST_BUMP, (heights[i] - mean) * BUMPS));
@@ -158,10 +161,12 @@ function levelSite(field: Heightfield, { x, y }: Place, mean: number, target: nu
   return { x, y, radius: SITE_RADIUS, ...measureSite(field, x, y) };
 }
 
-/** The mean height and the relief of the site's ground as it is now. */
-export function measureSite(field: Heightfield, x: number, y: number): { height: number; relief: number } {
+/** The mean height and the relief of the site's ground as it is now, outside its channel. */
+export function measureSite(field: Heightfield, x: number, y: number, channel?: Channel): { height: number; relief: number } {
   let [sum, count, lowest, highest] = [0, 0, Infinity, -Infinity];
   forDisc(field, x, y, SITE_RADIUS, (i) => {
+    // The edges of a channel run a little way into the ground beside it.
+    if (channel && fromChannel({ x, y, channel }, positionOf(field, i % field.size), positionOf(field, Math.floor(i / field.size))) < channel.halfWidth + field.spacing) return;
     const height = field.heights[i];
     sum += height;
     count++;
@@ -169,4 +174,9 @@ export function measureSite(field: Heightfield, x: number, y: number): { height:
     highest = Math.max(highest, height);
   });
   return { height: sum / count, relief: highest - lowest };
+}
+
+/** How far a place is from the middle line of a site's channel; Infinity where there is none. */
+export function fromChannel({ x, y, channel }: Pick<CastleSite, 'x' | 'y' | 'channel'>, px: number, py: number): number {
+  return channel ? Math.abs((py - y) * Math.cos(channel.angle) - (px - x) * Math.sin(channel.angle)) : Infinity;
 }
