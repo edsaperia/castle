@@ -11,14 +11,104 @@
   </head>
   <body>
     <canvas id="view" aria-label="A castle among hills, seen by someone walking in it"></canvas>
-    <div id="controls">
-      <button type="button" id="full-screen" hidden>Full screen</button>
-      <button type="button" id="start-again">Start again</button>
-      <button type="button" id="new-castle">New castle</button>
-      <a id="this-castle" title="A link to this castle"></a>
+    <div id="blueprint"><canvas id="sheet" aria-hidden="true"></canvas></div>
+    <div id="options">
+      <button type="button" id="cog" aria-label="Options" aria-expanded="false" aria-controls="controls">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="9" fill="none" stroke="currentColor" stroke-width="6" />
+          <g id="teeth">
+            <path id="tooth" d="M17 3H23V10H17Z" />
+            <use href="#tooth" transform="rotate(45 20 20)" />
+            <use href="#tooth" transform="rotate(90 20 20)" />
+            <use href="#tooth" transform="rotate(135 20 20)" />
+          </g>
+          <use href="#teeth" transform="rotate(180 20 20)" />
+        </svg>
+      </button>
+      <div id="controls" hidden>
+        <button type="button" id="full-screen" hidden>Full screen</button>
+        <button type="button" id="start-again">Start again</button>
+        <button type="button" id="new-castle">New castle</button>
+        <button type="button" id="choose">Choose a castle</button>
+        <a id="this-castle" title="A link to this castle"></a>
+      </div>
     </div>
     <p id="help">Click to look around with the mouse, and Esc to stop. W A S D or the arrow keys walk; hold Shift to go faster.</p>
-    <p id="making">Building the castle…</p>
+    <p id="making" role="status">Building the castle…</p>
+    <dialog id="chooser" aria-labelledby="chooser-title">
+      <form method="dialog" id="recipe">
+        <h1 id="chooser-title">What kind of castle?</h1>
+        <div class="field">
+          <label for="floors">Floors</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One floor fewer">−</button>
+            <input id="floors" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One floor more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="paths">Paths to the top room</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One path fewer">−</button>
+            <input id="paths" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One path more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rooms">Other destination rooms</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One room fewer">−</button>
+            <input id="rooms" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One room more">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="symmetry">Symmetry</label>
+          <select id="symmetry">
+            <option value="none">None</option>
+            <option value="mirror">Mirror, through the gate</option>
+            <option value="axisMirror">Mirror, corner to corner</option>
+            <option value="halfTurn">Half turn</option>
+            <option value="quarterTurn">Quarter turn</option>
+            <option value="twoMirrors">Two mirrors</option>
+            <option value="fourMirrors">Four mirrors</option>
+            <option value="eightfold">Eightfold, nearly</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="degree">What is symmetric</label>
+          <select id="degree">
+            <option value="full">Everything</option>
+            <option value="nearly">Nearly everything</option>
+            <option value="core">The core, not the wings</option>
+            <option value="routes">Outline and routes</option>
+            <option value="outline">Outline only</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wall">Curtain wall</label>
+          <select id="wall">
+            <option value="square">Square</option>
+            <option value="octagonal">Octagonal</option>
+            <option value="irregular">Along the site’s edge</option>
+            <option value="concentric">Two rings</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="site">Site</label>
+          <select id="site">
+            <option value="valley">Valley</option>
+            <option value="crag">Crag</option>
+            <option value="coast">Coast</option>
+          </select>
+        </div>
+        <p id="refusal" role="alert"></p>
+        <div id="chooser-ends">
+          <button type="button" id="close-chooser">Close</button>
+          <button type="submit" id="build">Build it</button>
+        </div>
+      </form>
+    </dialog>
     <div id="move-stick" class="stick" aria-hidden="true">
       <span>
         <svg viewBox="0 0 40 40">

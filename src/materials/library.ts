@@ -54,7 +54,14 @@ export function tilingSurface(name: MaterialName, seed: number): Surface {
   return brushwork(surface, strokes, BRUSHWORK[name]);
 }
 
-export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Surface, isColour: boolean): THREE.DataTexture {
+/** A surface as a material needs it: with the way each pixel faces worked out from its relief. */
+export interface SurfacePicture extends Omit<Surface, 'relief' | 'pieces'> { facing: Uint8ClampedArray }
+
+export function surfacePicture({ relief, pieces: _, ...surface }: Surface): SurfacePicture {
+  return { ...surface, facing: normalMap({ ...surface, relief }) };
+}
+
+export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Pick<Surface, 'width' | 'height' | 'tiles'>, isColour: boolean): THREE.DataTexture {
   const result = new THREE.DataTexture(new Uint8Array(pixels.buffer as ArrayBuffer), width, height);
   result.colorSpace = isColour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   result.wrapS = result.wrapT = tiles ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -67,10 +74,12 @@ export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Sur
 }
 
 /** A Three.js material that shows a surface, with its normal map, and its glow if it has one. */
-export function surfaceMaterial(surface: Surface): THREE.MeshStandardMaterial {
+export const surfaceMaterial = (surface: Surface): THREE.MeshStandardMaterial => pictureMaterial(surfacePicture(surface));
+
+export function pictureMaterial(surface: SurfacePicture): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     map: texture(surface.colour, surface, true),
-    normalMap: texture(normalMap(surface), surface, false),
+    normalMap: texture(surface.facing, surface, false),
     roughness: surface.roughness,
     metalness: surface.metalness,
   });
@@ -98,13 +107,14 @@ export interface MaterialLibrary {
   dispose(): void;
 }
 
-export function createMaterialLibrary(seed: number): MaterialLibrary {
+/** `ready` gives any of its pictures that have been drawn already, perhaps on another thread. They must be of the same seed. */
+export function createMaterialLibrary(seed: number, ready: ReadonlyMap<MaterialName, SurfacePicture> = new Map()): MaterialLibrary {
   const made = new Map<MaterialName, { material: THREE.MeshStandardMaterial; span: number }>();
   const make = (name: MaterialName) => {
     let entry = made.get(name);
     if (!entry) {
-      const surface = tilingSurface(name, seed);
-      entry = { material: surfaceMaterial(surface), span: surface.span };
+      const surface = ready.get(name) ?? surfacePicture(tilingSurface(name, seed));
+      entry = { material: pictureMaterial(surface), span: surface.span };
       entry.material.name = name;
       made.set(name, entry);
     }

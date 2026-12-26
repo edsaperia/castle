@@ -27,8 +27,10 @@ export interface Lamp {
   reach: number;
 }
 
-/** The most lamps that light any one room, or the open ground before the gate. */
+/** The most lamps that light any one room. */
 export const MOST_LAMPS = 6;
+/** The most in the open: two torches at each of a castle's four gates. */
+export const MOST_LAMPS_OUTSIDE = 8;
 
 /** How high its light is over the foot of each kind (below its hook, for a chandelier), and how far out it stands. */
 const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach: number }> = {
@@ -151,14 +153,15 @@ export function placeLamps({ storeys, chance, hasVault, hasWindow }: LampOptions
     }
   };
 
-  /** A torch either side of the front gate. */
+  /** A torch either side of each gate. */
   function gateLamps(): Lamp[] {
-    const { gate: { edge: [p, q], inward } } = plan;
-    const along = direction(p, q);
-    const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    return [-1, 1].map((side) => lamp('Wall torch', null,
-      [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
-      Math.atan2(-inward[1], -inward[0])));
+    return plan.gates.flatMap(({ edge: [p, q], inward }) => {
+      const along = direction(p, q);
+      const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      return [-1, 1].map((side) => lamp('Wall torch', null,
+        [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
+        Math.atan2(-inward[1], -inward[0])));
+    });
   }
 
   return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS)), ...gateLamps()];

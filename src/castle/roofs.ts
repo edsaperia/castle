@@ -43,7 +43,8 @@ export interface RoofCell {
   /** The floor the roof is on: it stands in that floor's space, over the floor below. */
   floor: number;
   cell: string;
-  kind: 'spire' | 'pitched';
+  /** A `broken` one is a tower that has lost its spire. */
+  kind: 'spire' | 'pitched' | 'broken';
   /** The sides at the roof's edge, where a battlement stands. */
   edges: readonly boolean[];
   /** For a pitched roof, its height at the start of each side and at the middle. */
@@ -52,7 +53,7 @@ export interface RoofCell {
 }
 
 /** Every roof there is to build, by `floor cell`. */
-export function layOutRoofs(storeys: Storeys): Map<string, RoofCell> {
+export function layOutRoofs(storeys: Storeys, isBroken: (cell: string) => boolean = () => false): Map<string, RoofCell> {
   const roofs = new Map<string, RoofCell>();
   const bare: { floor: number; id: string }[] = [];
   for (const id of storeys.cells.keys()) {
@@ -100,7 +101,7 @@ export function layOutRoofs(storeys: Storeys): Map<string, RoofCell> {
     const isLow = hasSomethingAbove(floor, id);
     const spire = isOctagonTop(floor, id);
     roofs.set(`${floor} ${id}`, {
-      floor, cell: id, kind: spire ? 'spire' : 'pitched',
+      floor, cell: id, kind: spire ? (isBroken(id) ? 'broken' : 'spire') : 'pitched',
       // No battlement beside a walk, which has its own, or beside another roof on the same level.
       edges: sides.map(({ beyond }) => storeys.at(floor, beyond) === undefined && !isBare.has(`${floor} ${beyond}`)),
       rim: sides.map(({ from }) => (isLow || spire ? 0 : heightAt(floor, from))),

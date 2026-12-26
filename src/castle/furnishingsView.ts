@@ -1,0 +1,135 @@
+// The rooms' furnishings, drawn. Pieces that are the same are drawn at once, and only those in the rooms in sight; what is
+// small on them only when it is close by.
+import * as THREE from 'three';
+import type { MaterialName } from '../materials/library';
+import { lightByCorner } from './castleLight';
+import type { CastleMaterials } from './castleMaterials';
+import { createCopies, createFlames, flameMaterial, type Copies, type CornerLight, type Flame, type Piece } from './copies';
+import type { DressedCastle } from './dressCastle';
+import { modelKey, type Model } from './furnish';
+import type { PackedModels, PropPicture } from './models';
+import { openGeometry } from './packed';
+
+/** What is on a table is drawn this near, on no more than this many tables of a kind. */
+const NEAR = 5;
+const MOST_IN_FULL = 2;
+
+interface OpenModel { always: Piece[]; small: Piece[]; flames: { at: THREE.Vector3; height: number }[] }
+
+/** Every model made so far, for all castles. */
+export interface ModelStore {
+  /** Those of a castle's that have not been made yet. */
+  missing(models: readonly Model[]): Model[];
+  add(models: readonly Model[], made: PackedModels): void;
+  get(model: Model): OpenModel;
+  readonly flames: THREE.ShaderMaterial;
+}
+
+export function createModelStore({ library, light }: CastleMaterials): ModelStore {
+  const models = new Map<string, OpenModel>();
+  const materials = new Map<string, THREE.Material>();
+  const small = lightByCorner(new THREE.MeshLambertMaterial({ vertexColors: true }), light);
+
+  const textureOf = (pixels: Uint8Array<ArrayBuffer>, { width, height, wraps }: PropPicture, isColour: boolean) => {
+    const texture = new THREE.DataTexture(pixels, width, height);
+    texture.colorSpace = isColour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    [texture.wrapS, texture.wrapT] = [wraps[0] ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping, wraps[1] ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping];
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+  };
+
+  return {
+    flames: flameMaterial(),
+    missing: (wanted) => wanted.filter((model) => !models.has(modelKey(model))),
+    add(wanted, made) {
+      for (const [key, picture] of made.pictures) {
+        if (materials.has(key)) continue;
+        const material = new THREE.MeshLambertMaterial({ map: textureOf(picture.pixels, picture, true), side: picture.isTwoSided ? THREE.DoubleSide : THREE.FrontSide });
+        if (picture.facing) material.normalMap = textureOf(picture.facing, picture, false);
+        materials.set(key, lightByCorner(material, light));
+      }
+      made.models.forEach(({ pieces, flames }, i) => {
+        const open: OpenModel = { always: [], small: [], flames: flames.map(({ at, height }) => ({ at: new THREE.Vector3(...at), height })) };
+        for (const { material: name, geometry: packed, isSmall } of pieces) {
+          const geometry = openGeometry(packed);
+          const isTinted = geometry.hasAttribute('color');
+          if (name !== null && !materials.has(name)) {
+            // One of the library's: the props carry shares of a repeat, unlike the castle's own stone.
+            materials.set(name, lightByCorner(new THREE.MeshLambertMaterial({ map: library.get(name as MaterialName).map }), light));
+          }
+          const material = name === null ? small : materials.get(name)!;
+          if (name !== null && isTinted) (material as THREE.MeshLambertMaterial).vertexColors = true;
+          (isSmall ? open.small : open.always).push({ geometry, material });
+        }
+        models.set(modelKey(wanted[i]), open);
+      });
+    },
+    get: (model) => models.get(modelKey(model))!,
+  };
+}
+
+export interface FurnishingsView {
+  readonly object: THREE.Object3D;
+  showFor(rooms: ReadonlySet<string>, eye: { x: number; y: number; z: number }): void;
+  burn(seconds: number): void;
+  dispose(): void;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function createFurnishingsView({ furnishings: { models, pieces }, furnishingLight, roomNumbers }: DressedCastle, store: ModelStore): FurnishingsView {
+  const object = new THREE.Group();
+  object.name = 'Furnishings';
+  const placed = pieces.map(({ at: [x, y, z], facing, room, model }, i) => ({
+    room, model, place: new THREE.Vector3(x, z, -y),
+    matrix: new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y),
+    light: [(roomNumbers.get(room)! & 255) / 255, (roomNumbers.get(room)! >> 8) / 255, furnishingLight[i * 4 + 2] / 255, furnishingLight[i * 4 + 3] / 255] satisfies CornerLight,
+  }));
+  type Placed = (typeof placed)[number];
+  const byRoom = new Map<string, Placed[]>();
+  for (const piece of placed) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), piece]);
+
+  const kinds = models.map((model, i): { open: OpenModel; always: Copies; small: Copies | null } => {
+    const open = store.get(model);
+    const own = placed.filter((piece) => piece.model === i).length;
+    return { open, always: createCopies(object, open.always, own), small: open.small.length ? createCopies(object, open.small, MOST_IN_FULL) : null };
+  });
+  const flames = createFlames(object, placed.reduce((sum, { model }) => sum + kinds[model].open.flames.length, 0), store.flames);
+  let inSight = '';
+
+  return {
+    object,
+    showFor(rooms, { x, y, z }) {
+      const seen = [...rooms].flatMap((room) => byRoom.get(room) ?? []);
+      const eye = new THREE.Vector3(x, y, z);
+      const groups = new Map<number, Placed[]>();
+      for (const piece of seen) groups.set(piece.model, [...(groups.get(piece.model) ?? []), piece]);
+      kinds.forEach(({ small }, i) => {
+        const near = small && (groups.get(i) ?? []).filter(({ place }) => place.distanceTo(eye) < NEAR).sort((a, b) => a.place.distanceTo(eye) - b.place.distanceTo(eye)).slice(0, MOST_IN_FULL);
+        if (near) small.show(near);
+      });
+      // The rest changes only with the rooms in sight.
+      const now = [...rooms].join();
+      if (now === inSight) return;
+      inSight = now;
+      kinds.forEach(({ always }, i) => always.show(groups.get(i) ?? []));
+      const spot = new THREE.Vector3();
+      flames.show(seen.flatMap(({ model, matrix }) => kinds[model].open.flames.map(({ at, height }): Flame => {
+        spot.copy(at).applyMatrix4(matrix);
+        return [spot.x, spot.y, spot.z, height];
+      })));
+    },
+    burn(seconds) { store.flames.uniforms.seconds.value = seconds % 1000; },
+    dispose() {
+      for (const { always, small } of kinds) {
+        always.dispose();
+        small?.dispose();
+      }
+      flames.dispose();
+    },
+  };
+}

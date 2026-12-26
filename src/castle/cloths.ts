@@ -64,6 +64,8 @@ const ROUND_HOLE = metres(0.22);
 const WALLS_OUT = 0.22;
 /** The highest thing at the edge of a roof or a walk is the capped post where its battlements turn. */
 const EDGE_TOP = 0.85;
+/** What is left of a tower that has lost its spire is no higher than this. */
+const BROKEN_TOP = 2.7;
 /** Streamers along a battlement are at least this far apart, and fly over the heads of those who walk there. */
 const STREAMERS_APART = 2.1;
 const STREAMER_POLE = metres(2.9);
@@ -112,7 +114,7 @@ class Tops {
         continue;
       }
       const roof = roofs.get(`${floor + 1} ${id}`);
-      const low = Math.max(EDGE_TOP, roof ? Math.max(...roof.rim, roof.middle) : 0);
+      const low = roof?.kind === 'broken' ? BROKEN_TOP : Math.max(EDGE_TOP, roof ? Math.max(...roof.rim, roof.middle) : 0);
       const spire = roof?.kind === 'spire' ? this.spireOn(cell, floor * FLOOR, shapeOf(id)) : undefined;
       this.cells.set(id, { roof: floor * FLOOR + low, highest: floor * FLOOR + (spire ? spire.height + FINIAL_TOP : low), centre: cell.centre, spire });
     }
@@ -257,7 +259,7 @@ const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
 /** Every outside wall, as flat faces, with what is on them. */
-function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
+function facesOf({ onWalls, storeys, roofs, windows, lamps }: DressedCastle): Face[] {
   const faces = new Map<string, Face>();
   /** The face that a side is on, seen from the open cell on its left. */
   const faceOf = ({ from, to }: Pick<Side, 'from' | 'to'>): { face: Face; start: number; end: number } => {
@@ -306,7 +308,7 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
       let low = 0;
       if (floor === 1 || isRoom(here)) low = OVERHEAD;
       // Over a roof that stands against the wall, and the ends of its battlements.
-      if (roof) low = roof.kind === 'spire' ? Infinity : Math.max(EDGE_TOP, ...roof.rim, roof.middle) + SPARE;
+      if (roof) low = roof.kind !== 'pitched' ? Infinity : Math.max(EDGE_TOP, ...roof.rim, roof.middle) + SPARE;
       // A bridge's arches fill the storey under it.
       if (isRoom(over) && !isBuilt(over)) low = Infinity;
       if (isBuilt(over)) low = Infinity;
@@ -341,6 +343,10 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
     const { face, start, end } = faceOf({ from: to, to: from });
     const middle = (start + end) / 2;
     face.taken.push({ from: middle - width / 2 - ROUND_HOLE, to: middle + width / 2 + ROUND_HOLE, low: foot - ROUND_HOLE, high: top + ROUND_HOLE });
+  }
+  for (const { from, to, low, high } of onWalls) {
+    const { face, start, end } = faceOf({ from, to });
+    face.taken.push({ from: start - SPARE, to: end + SPARE, low: low - SPARE, high: high + SPARE });
   }
   for (const { room, at: [x, y, z] } of lamps) {
     if (room !== null) continue;

@@ -108,7 +108,7 @@ describe('a wall, floor or roof that goes on for many repeats', () => {
 });
 
 it('the castle draws its stone the same way', () => {
-  const materials = createCastleMaterials(1);
+  const materials = createCastleMaterials(libraryOf(1));
   for (const name of ['Ashlar wall', 'Carved stone'] as const) {
     const material = materials.get(name) as THREE.MeshLambertMaterial;
     expect(Math.max(...alike(name, material, FAR_OFF, REPEATS, materials.library.span(name)))).toBeLessThan(0.5);
