@@ -56,6 +56,16 @@ export function noiseField(width: number, height: number, seed: number, { cells,
       slopeX[i] = Math.cos(angle) * strength;
       slopeY[i] = Math.sin(angle) * strength;
     }
+    // Where each pixel of a row is in the lattice, which is the same for all rows.
+    const column = new Int32Array(width);
+    const right = new Float64Array(width);
+    const blends = new Float64Array(width);
+    for (let x = 0; x < width; x++) {
+      const fx = ((x + 0.5) / width) * across;
+      column[x] = Math.floor(fx);
+      right[x] = fx - column[x];
+      blends[x] = fade(right[x]);
+    }
     // Along one row of pixels, each lattice column's value and its slope to the right.
     const value = new Float32Array(across + 1);
     const slope = new Float32Array(across + 1);
@@ -71,13 +81,13 @@ export function noiseField(width: number, height: number, seed: number, { cells,
         value[i] = lerp(slopeY[below + c] * ty, slopeY[above + c] * (ty - 1), blend);
         slope[i] = lerp(slopeX[below + c], slopeX[above + c], blend);
       }
+      const row = y * width;
       for (let x = 0; x < width; x++) {
-        const fx = ((x + 0.5) / width) * across;
-        const x0 = Math.floor(fx);
-        const tx = fx - x0;
-        const left = value[x0] + slope[x0] * tx;
-        const right = value[x0 + 1] + slope[x0 + 1] * (tx - 1);
-        field[y * width + x] += left + (right - left) * fade(tx);
+        const x0 = column[x];
+        const tx = right[x];
+        const from = value[x0] + slope[x0] * tx;
+        const to = value[x0 + 1] + slope[x0 + 1] * (tx - 1);
+        field[row + x] += from + (to - from) * blends[x];
       }
     }
   }

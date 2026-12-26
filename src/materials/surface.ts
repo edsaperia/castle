@@ -67,12 +67,13 @@ export const pick = <T>(items: readonly T[], random: number): T => items[Math.fl
 export function normalMap({ width, height, relief, tiles }: Surface): Uint8ClampedArray {
   const pixels = new Uint8ClampedArray(width * height * 4);
   const beside = (i: number, size: number) => (tiles ? wrap(i, size) : Math.min(Math.max(i, 0), size - 1));
+  const [lefts, rights] = [-1, 1].map((step) => Int32Array.from({ length: width }, (_, x) => beside(x + step, width)));
   for (let y = 0; y < height; y++) {
     const row = y * width;
     const below = beside(y - 1, height) * width;
     const above = beside(y + 1, height) * width;
     for (let x = 0; x < width; x++) {
-      const dx = (relief[row + beside(x + 1, width)] - relief[row + beside(x - 1, width)]) / 2;
+      const dx = (relief[row + rights[x]] - relief[row + lefts[x]]) / 2;
       const dy = (relief[above + x] - relief[below + x]) / 2;
       const scale = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
       const i = (row + x) * 4;

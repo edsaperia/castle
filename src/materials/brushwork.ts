@@ -39,15 +39,15 @@ export function brushwork(surface: Surface, seed: number, { stroke, strength, br
   // Where two strokes meet they blend over a pixel or two, so that their edges are soft.
   const second = new Int32Array(width * height);
   const share = new Float32Array(width * height);
-  for (let y = 0; y < height; y++) {
-    const row = Math.floor(y / cellY);
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      const column = Math.floor(x / cellX);
-      const block = (y >> 2) * coarse + (x >> 2);
-      const [turnX, turnY] = [cos[block], sin[block]];
-      let best = Infinity;
-      let next = Infinity;
+  // All that the pixels of one cell share is worked out once for each cell: this is most of the time a texture takes.
+  const [near, nearX, nearY, movedX, movedY] = [new Int32Array(9), new Float64Array(9), new Float64Array(9), new Float64Array(9), new Float64Array(9)];
+  for (let row = 0, fromY = 0; fromY < height; row++) {
+    let toY = fromY;
+    while (toY < height && Math.floor(toY / cellY) === row) toY++;
+    for (let column = 0, fromX = 0; fromX < width; column++) {
+      let toX = fromX;
+      while (toX < width && Math.floor(toX / cellX) === column) toX++;
+      let count = 0;
       for (let r = row - 1; r <= row + 1; r++) {
         if (!tiles && (r < 0 || r >= up)) continue;
         const wrappedRow = r < 0 ? r + up : r >= up ? r - up : r;
@@ -55,24 +55,49 @@ export function brushwork(surface: Surface, seed: number, { stroke, strength, br
           if (!tiles && (c < 0 || c >= across)) continue;
           const wrappedColumn = c < 0 ? c + across : c >= across ? c - across : c;
           const k = wrappedRow * across + wrappedColumn;
-          const dx = x - middleX[k] - (c - wrappedColumn) * cellX;
-          const dy = y - middleY[k] - (r - wrappedRow) * cellY;
-          const along = (dx * turnX + dy * turnY) * 0.5;
-          const aside = dy * turnX - dx * turnY;
-          const distance = along * along + aside * aside;
-          if (distance < best) {
-            next = best;
-            second[i] = nearest[i];
-            best = distance;
-            nearest[i] = k;
-          } else if (distance < next) {
-            next = distance;
-            second[i] = k;
-          }
+          near[count] = k;
+          nearX[count] = middleX[k];
+          nearY[count] = middleY[k];
+          movedX[count] = (c - wrappedColumn) * cellX;
+          movedY[count++] = (r - wrappedRow) * cellY;
         }
       }
-      share[i] = 0.5 * (1 - smoothstep(0, 2.5, Math.sqrt(next) - Math.sqrt(best)));
+      for (let y = fromY; y < toY; y++) {
+        for (let x = fromX; x < toX; x++) {
+          const block = (y >> 2) * coarse + (x >> 2);
+          const turnX = cos[block];
+          const turnY = sin[block];
+          let best = Infinity;
+          let next = Infinity;
+          let first = 0;
+          let other = 0;
+          for (let n = 0; n < count; n++) {
+            const dx = x - nearX[n] - movedX[n];
+            const dy = y - nearY[n] - movedY[n];
+            const along = (dx * turnX + dy * turnY) * 0.5;
+            const aside = dy * turnX - dx * turnY;
+            const distance = along * along + aside * aside;
+            if (distance < best) {
+              next = best;
+              other = first;
+              best = distance;
+              first = n;
+            } else if (distance < next) {
+              next = distance;
+              other = n;
+            }
+          }
+          const i = y * width + x;
+          nearest[i] = near[first];
+          second[i] = near[other];
+          const apart = Math.sqrt(next) - Math.sqrt(best);
+          // Most pixels are well inside a stroke.
+          share[i] = apart >= 2.5 ? 0 : 0.5 * (1 - smoothstep(0, 2.5, apart));
+        }
+      }
+      fromX = toX;
     }
+    fromY = toY;
   }
   const under = Int32Array.from({ length: count }, (_, k) =>
     wrap(Math.floor(middleY[k]), height) * width + wrap(Math.floor(middleX[k]), width));
@@ -92,8 +117,9 @@ export function brushwork(surface: Surface, seed: number, { stroke, strength, br
         if (regions[under[nearest[i]]] !== regions[i]) continue;
         if (regions[under[second[i]]] !== regions[i]) b = a;
       }
+      const shared = share[i];
       for (let c = 0; c < 3; c++) {
-        const painted = paint[a + c] + (paint[b + c] - paint[a + c]) * share[i];
+        const painted = paint[a + c] + (paint[b + c] - paint[a + c]) * shared;
         pixels[i * 4 + c] = before[i * 4 + c] + (painted - before[i * 4 + c]) * strength;
       }
     }

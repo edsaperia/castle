@@ -1,8 +1,9 @@
 // The drawing of the castle's flags, pennants and banners: those outside are two shapes however many they are, and each
 // room's own are one more.
 import * as THREE from 'three';
-import { clothSheet, housesOf } from '../materials/flags';
+import { housesOf } from '../materials/flags';
 import { texture } from '../materials/library';
+import type { Surface } from '../materials/surface';
 import { blowInWind, ClothMaker, createWind, type ClothLight } from '../props/cloths';
 import { lightByCorner, type CastleLight } from './castleLight';
 import type { CastleCloths, HungCloth } from './cloths';
@@ -33,10 +34,10 @@ function lightRound({ rooms, roomNumbers }: DressedCastle, room: string, { at: [
   return [number % 256, Math.floor(number / 256), count ? spill / count : 0, count ? sky / count : 60];
 }
 
-export function createClothsView(dressed: DressedCastle, { flown, hung, windWay }: CastleCloths, strength: number, light: CastleLight): ClothsView {
+/** `sheet` is the `clothSheet` of the castle's seed. */
+export function createClothsView(dressed: DressedCastle, { flown, hung, windWay }: CastleCloths, sheet: Surface, strength: number, light: CastleLight): ClothsView {
   const { seed } = dressed.plan;
   const houses = housesOf(seed);
-  const sheet = clothSheet(seed, houses);
   const map = texture(sheet.colour, sheet, true);
   const wind = createWind();
   wind.set(strength, windWay);

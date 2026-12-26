@@ -2,11 +2,16 @@
 import type { Wish } from '../player/movement';
 import type { Push } from '../player/sticks';
 
+export interface Took { name: string; seconds: number }
+
 /** How the page is doing at one moment. */
 export interface Condition {
   /** What the making of the castle has got to, and for how many seconds it has been there. */
   stage: string;
   seconds: number;
+  /** How long each stage before it took, and each task on the other threads, in seconds. */
+  stages: readonly Took[];
+  tasks: readonly Took[];
   errors: readonly string[];
   hasWalk: boolean;
   isDrawing: boolean;
@@ -25,11 +30,14 @@ export interface Condition {
 }
 
 const yes = (is: boolean) => (is ? 'yes' : 'no');
+const listed = (all: readonly Took[]) => all.map(({ name, seconds }) => `${name} ${seconds.toFixed(1)}`).join(', ') || 'none yet';
 const two = (value: number) => value.toFixed(2);
 
-export function diagnosticText({ stage, seconds, errors, hasWalk, isDrawing, isMaking, pictures, player, stick, wish, graphics, code, userAgent }: Condition): string {
+export function diagnosticText({ stage, seconds, stages, tasks, errors, hasWalk, isDrawing, isMaking, pictures, player, stick, wish, graphics, code, userAgent }: Condition): string {
   return [
     `Stage: ${stage}, ${Math.floor(seconds)} s`,
+    `Took: ${listed(stages)}`,
+    `Threads: ${listed(tasks)}`,
     `Errors: ${errors.length ? '' : 'none'}`,
     ...errors.map((error) => `  ${error}`),
     `Walk: ${yes(hasWalk)}  drawing: ${yes(isDrawing)}  making: ${yes(isMaking)}  pictures: ${pictures}`,
