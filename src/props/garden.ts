@@ -39,8 +39,9 @@ class Shapes {
 }
 
 /** Every face flat, as cut stone is. */
+const loosen = (geometry: THREE.BufferGeometry) => (geometry.index ? geometry.toNonIndexed() : geometry);
 const cut = (geometry: THREE.BufferGeometry) => {
-  const loose = geometry.toNonIndexed();
+  const loose = loosen(geometry);
   loose.computeVertexNormals();
   return loose;
 };
@@ -95,7 +96,7 @@ function limb(...joints: readonly (readonly [...Spot, number])[]): THREE.BufferG
       .translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2));
     pieces.push(egg([bx, by, bz], to, to, to));
   }
-  return mergeGeometries(pieces.map((piece) => piece.toNonIndexed()));
+  return mergeGeometries(pieces.map(loosen));
 }
 
 /** A face of broken stone: a low cap whose middle and rim are uneven. */
@@ -342,7 +343,9 @@ function well({ width: w, height: h }: GardenModel): GardenShapes {
   return shapes.finish();
 }
 
-function sundial({ width: w, height: h }: GardenModel): GardenShapes {
+function sundial({ width: w, height }: GardenModel): GardenShapes {
+  // The blade stands on its dial, and is part of its height.
+  const h = (height - w * 0.3) / 0.93;
   const shapes = new Shapes();
   shapes.stone(prism([[w * 0.5, 0], [w * 0.5, h * 0.08], [w * 0.38, h * 0.08], [w * 0.38, h * 0.16], [0, h * 0.16]], 8), stem(w * 0.1, h * 0.16, h * 0.84));
   shapes.stone(prism([[w * 0.2, h * 0.82], [w * 0.4, h * 0.88], [w * 0.4, h * 0.93], [0, h * 0.93]], 8));

@@ -100,7 +100,7 @@ export function layGardens({ storeys, chance, isPaved, doors }: GardenOptions): 
     const sides = cells.flatMap(({ id, sides: all }) => all.filter(({ beyond }) => beyond === undefined || !own.has(beyond)).map((side) => ({ ...side, cell: id })));
     const ways = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'clear' || (stand.kind === 'wall' && stand.opening !== null); }).map(middleOf);
     // Under a bridge there are piers, and no sky.
-    const bridged = cells.filter(({ id }) => storeys.at(2, id) !== undefined);
+    const bridged = cells.filter(({ id }) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined));
     const fromWalls = (at: Point) => Math.min(...sides.map((side) => fromLine(at, side))) - HALF_WALL;
     const isUnderSky = (at: Point, reach: number) => bridged.every(({ centre }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) > 1.25 + reach);
     const inCourt = ([x, y]: Point) => own.has(storeys.cellAt(x, y) ?? '');

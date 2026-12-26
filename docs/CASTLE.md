@@ -31,6 +31,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `sight.ts` | Which rooms can be seen from a place |
 | `ground.ts` | Turns the land so that the front gate faces the easiest way up, and levels it under the walls and before each gate |
 | `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
+| `garden.ts` | What stands in the courts and before the gates ([GARDENS.md](GARDENS.md)) |
 | `grass.ts`, `grassView.ts` | Where blades of grass stand round the player, and the drawing of them and of the turf |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
 | `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
@@ -103,7 +104,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.
 - Lamps of one kind are drawn all at once: the nearest 3 in full, and the rest in a far simpler shape.
-- While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths, the grass and the dust.
+- While the player stands still, only 24 pictures a second are drawn, for the flames, the cloths, the grass, the water and the dust.
 - If pictures come slowly, they are drawn with fewer pixels, as on `walk.html`.
 
 ## Known limits

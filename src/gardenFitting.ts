@@ -67,13 +67,17 @@ export function fitPath({ width, length }: { width: number; length: number }, de
 }
 
 /** How far a round thing reaches from its middle, all told. */
-export const reachOf = ({ kind, width, height }: GardenModel): number => {
+export const reachOf = ({ kind, width, height, design }: GardenModel): number => {
   switch (kind) {
     case 'Stone bench': return Math.hypot(width, BENCH.depth) / 2;
     case 'Hedge': return Math.hypot(width, HEDGE.depth) / 2;
     case 'Garden path': return Math.hypot(width, height) / 2;
+    // What fell from a broken one lies beside it.
+    case 'Pillar': return width * (design === 'Broken' || design === 'Stump' ? 1.3 : Math.SQRT1_2);
     // Square at the foot.
-    case 'Statue': case 'Pillar': case 'Planter': case 'Urn': case 'Sundial': return width * Math.SQRT1_2;
+    case 'Statue': case 'Planter': case 'Urn': case 'Sundial': return width * Math.SQRT1_2;
+    // Eight-sided, and so wide from side to side.
+    case 'Tiered fountain': case 'Basin fountain': return width / 2 / Math.cos(Math.PI / 8);
     default: return width / 2;
   }
 };
