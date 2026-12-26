@@ -349,7 +349,7 @@ export interface CastleTaste { timber: Timber; dyes: readonly string[]; /** One 
 export function tasteOf(chance: (name: string) => number): CastleTaste {
   const dyes = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
   /** Of these a castle has every design, for they are small or in different rooms. */
-  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Sacks', 'Crates', 'Tall bookcase']);
+  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Crates', 'Tall bookcase']);
   return {
     timber: chance('furniture timber') < 0.6 ? 'oak' : 'walnut',
     dyes,
@@ -365,13 +365,17 @@ export function tasteOf(chance: (name: string) => number): CastleTaste {
 const SMALL = 3.2;
 const LARGE = 5;
 
+/** The lowest floor with bedchambers, and the dressing rooms and bath rooms that go with them (Ed: "No bedrooms below the first floor"): the one over the ground, which is floor 1. */
+export const LOWEST_BEDCHAMBER = 2;
+
 /** A room's purpose, from its floor's area, its place in the castle, and its neighbours' purposes. */
 export function purposeOf(room: Room, area: number, neighbours: ReadonlySet<Purpose>, roll: number): Purpose {
   const shares: [Purpose, number][] = area < 1.6 ? [['store room', 1]]
+    : room.floor < LOWEST_BEDCHAMBER ? room.kind === 'towerRoom' || area < SMALL ? [['store room', 0.4], ['study', 0.35], ['games room', 0.25]]
+      : [['study', 0.34], ['games room', 0.28], ['parlour', 0.22], ['store room', 0.16]]
     : room.kind === 'towerRoom' ? [['study', 0.32], ['bedchamber', 0.26], ['games room', 0.16], ['bath room', 0.14], ['dressing room', 0.12]]
       : neighbours.has('bedchamber') ? [['dressing room', 0.34], ['bath room', 0.34], ['study', 0.14], ['parlour', 0.1], ['games room', 0.08]]
-        : room.floor === 1 && area < SMALL ? [['store room', 0.4], ['bath room', 0.2], ['study', 0.2], ['bedchamber', 0.2]]
-          : [['bedchamber', 0.24], ['study', 0.2], ['games room', 0.18], ['parlour', 0.14], ['bath room', 0.14], ['dressing room', 0.1]];
+        : [['bedchamber', 0.24], ['study', 0.2], ['games room', 0.18], ['parlour', 0.14], ['bath room', 0.14], ['dressing room', 0.1]];
   let left = roll;
   for (const [purpose, share] of shares) if ((left -= share) < 0) return purpose;
   return shares[0][0];
