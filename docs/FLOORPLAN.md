@@ -58,6 +58,14 @@ With a symmetry about the middle, or a mirror, grand things come in sets, so the
 
 Grand things are put down after the walls and the keep and before the routes, which go round, along and under them.
 
+## Bridges over a river or a gorge (being built)
+
+The aim: large parts of the castle stand on a bridge, several rooms wide and several floors high, with the gate on one bank and the keep on the other.
+
+- A **channel** is a straight band of cells right across the castle, level with the gate wall, that nobody can walk on. `plan.channel` will say which cells they are.
+- Blocks of rooms cross it on arches and piers, built as great arches are, so no arch is longer than 3 cells (10 m) without magic. All routes to the top room go over it.
+- Over a river the ground floor is left open for the water, and rooms start on the second floor. Over a gorge they can start on the ground floor, since the piers go down below the ground.
+
 ## When no castle is found
 
 The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms, and with anything grand, or less of it. This is rare, and only with many paths: see the pull request for the measured rates.
