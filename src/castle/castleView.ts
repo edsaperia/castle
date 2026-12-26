@@ -9,13 +9,13 @@ import { PLANT_TINTS } from '../render/grassColours';
 import { createGroundMaterial } from '../render/terrainView';
 import type { Sky } from '../sky/sky';
 import { lightByCarried } from './carriedLight';
-import { glassMaterials, lightInRoom } from './castleLight';
+import { glassMaterials } from './castleLight';
 import { OUTDOORS } from './doors';
+import type { FeatureView, InSight } from './feature';
+import { FEATURES, lightsOf, propsOf } from './features';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
-import { createClothsView, type ClothsView } from './clothsView';
 import type { CastleShape } from './createCastle';
-import { standingCrown } from './crown';
 import { turnSky } from './ground';
 import { glassSheetTexture, tileTexture } from './glassSheet';
 import { SHEET } from './glassTiles';
@@ -24,11 +24,9 @@ import { holeLine } from './halfWall';
 import { entrancesOf, inFrame } from './entrances';
 import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
-import { createLampShapes, createLampsView, type LampsView } from './lampsView';
 import type { Surface } from '../materials/surface';
 import type { CastleMaterial, MeshData } from './meshData';
 import type { Glass } from './tasks';
-import { createPlantingView, type PlantingView } from './plantingView';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
@@ -52,8 +50,8 @@ const STILL_PICTURE = 1 / 24;
 /** What the last picture took. */
 export interface Effort { triangles: number; draws: number; rooms: number; outside: boolean }
 
-/** What is painted for one castle: its glass, and its flags and banners. */
-export interface CastlePictures { glass: Promise<Glass>; cloths: Promise<Surface> }
+/** What is painted for one castle: its glass, and what its features `paint`, by their names. */
+export interface CastlePictures { glass: Promise<Glass>; features: ReadonlyMap<string, Promise<Surface>> }
 
 export interface CastleView {
   /**
@@ -80,14 +78,12 @@ interface Shown {
   /** The dark sheets in the doors that lead out of rooms. */
   doors: { room: string; sheet: THREE.Mesh }[];
   sightlines: Sightlines;
-  lamps: LampsView;
   shafts: Shafts;
   land: LandView;
   tufts: TuftsView;
-  plants: PlantingView | null;
-  cloths: ClothsView;
-  /** The furnishings, and the doors. */
-  furnishings: FurnishingsView[];
+  features: FeatureView[];
+  /** The props of each feature that has some. */
+  props: FurnishingsView[];
   dispose(): void;
 }
 
@@ -136,7 +132,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
-  const lampShapes = createLampShapes(materials.library, materials.light);
+  const views = FEATURES.flatMap(({ name, view }) => (view ? [{ name, stage: view({ materials, isPhone, camera }) }] : []));
   /** The colours of the glass that sunlight has come through, as seen from the sun. */
   const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
   let [time, drawnAt] = [0, 0];
@@ -198,15 +194,16 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
 
   let sight: Sight | undefined;
 
-  function showWhatIsSeen({ rooms, doors, lamps, shafts, land, tufts, furnishings }: Shown) {
+  function showWhatIsSeen({ rooms, doors, shafts, land, tufts, features, props }: Shown) {
     if (!sight) return;
     for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
     const eye = { x: last!.x, y: last!.y, z: last!.z };
-    lamps.showFor(sight.rooms, sight.outside, eye);
+    const seen: InSight = { rooms: sight.rooms, outside: sight.outside, eye };
+    for (const one of features) one.showFor?.(seen);
     // Doors in the open are in no room.
     const places = sight.outside ? new Set([...sight.rooms, OUTDOORS]) : sight.rooms;
-    for (const one of furnishings) one.showFor(places, eye);
+    for (const one of props) one.showFor(places, eye);
     shafts.showFor(sight.rooms, eye);
     land.showFor(eye);
     tufts.showFor(eye);
@@ -216,7 +213,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan, approach, planting, grounds }, painted, sky, isWanted = () => true) {
+    async show(castle, painted, sky, isWanted = () => true) {
+      const { plan, dressed, land: made, turn, toPlan, stoneOnLand, grounds } = castle;
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -239,7 +237,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const sightlines = new Sightlines(dressed.storeys);
       const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
       const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
-      const stone = [...dressed.outside, approach].flatMap(meshesOf);
+      const stone = [...dressed.outside, stoneOnLand].flatMap(meshesOf);
       await pause();
 
       const { sheet: pixels, pictures } = await painted.glass;
@@ -255,38 +253,34 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       renderer.initTexture(sheet);
       await pause();
 
-      const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
-      const crown = standingCrown(materials.library, dressed.crown);
-      lightInRoom(crown, materials.light, dressed.roomNumbers.get(topRoom)!, 0.2);
-      rooms.get(topRoom)!.add(crown);
-      const lamps = createLampsView(dressed.lamps, dressed.roomNumbers, lampShapes, materials.library, materials.light, rooms);
       const shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
       await pause();
 
-      const cloths = createClothsView(dressed, placed, await painted.cloths, seen.wind, materials.light);
-      for (const [id, banners] of cloths.inRooms) rooms.get(id)!.add(banners);
-      await pause();
+      const features: FeatureView[] = [];
+      for (const { name, stage } of views) {
+        features.push(stage({ castle, sky: seen, rooms, picture: await painted.features.get(name) }));
+        await pause();
+      }
 
       const [front] = entrancesOf(plan);
       const land = createLandView(made, toPlan, landMaterials);
       const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
-      const plants = planting && createPlantingView(planting, materials);
-      const outside = groupOf([...stone, ...(plants ? [plants.object] : []), ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
-      const object = groupOf([...rooms.values(), outside, lamps.object]);
+      const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), ...features.flatMap(({ outside: own }) => own ?? []), land.object, tufts.object]);
+      const object = groupOf([...rooms.values(), outside, ...features.flatMap(({ object: own }) => own ?? [])]);
       object.updateMatrixWorld(true);
       object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       // These come and go, and set their own places.
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, lamps, shafts, land, tufts, plants, cloths, furnishings: [],
+        object, rooms, outside, doors, sightlines, shafts, land, tufts, features, props: [],
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
             if (one instanceof THREE.Mesh) one.geometry.dispose();
           });
-          for (const one of [lamps, shafts, land, tufts, cloths, ...(plants ? [plants] : []), ...toFree]) one.dispose();
-          for (const one of next.furnishings) one.dispose();
+          for (const one of [shafts, land, tufts, ...next.props, ...toFree]) one.dispose();
+          for (const one of features) one.dispose?.();
         },
       };
       // The graphics chip's own programs, which take the longest the first time. Browsers that can, make them on the side.
@@ -310,11 +304,11 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       blades.setSeason(seen.season);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
-      grassWind.set(seen.wind, placed.windWay);
+      grassWind.set(seen.wind, dressed.cloths.windWay);
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
-      materials.light.setLamps([...dressed.lamps, ...dressed.candles], dressed.roomNumbers);
+      materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers);
       scene.add(object);
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.
@@ -331,15 +325,15 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     async furnish({ dressed }, store) {
       const into = shown;
       if (!into) return;
-      const furnishings = [dressed, { ...dressed, furnishings: dressed.doors, furnishingLight: dressed.doorLight }, { ...dressed, furnishings: dressed.railings, furnishingLight: dressed.railingLight }].map((pieces) => createFurnishingsView(pieces, store));
-      const all = groupOf(furnishings.map(({ object }) => object));
+      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store));
+      const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       await renderer.compileAsync(all, camera, scene);
       if (into !== shown) {
-        for (const one of furnishings) one.dispose();
+        for (const one of props) one.dispose();
         return;
       }
-      into.furnishings = furnishings;
+      into.props = props;
       into.object.add(all);
       stoodAt = '';
       changed = true;
@@ -376,14 +370,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(view.x, view.y, view.z);
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
-      shown.plants?.showFor(camera);
       materials.light.flicker(time);
       materials.light.carry(view, camera);
-      shown.lamps.burn(time);
-      shown.cloths.blow(time);
+      for (const one of shown.features) one.move?.(time);
       grassWind.blow(time);
       materials.flow(time);
-      for (const one of shown.furnishings) one.burn(time);
+      for (const one of shown.props) one.burn(time);
       shown.shafts.draw(time, camera);
       renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;

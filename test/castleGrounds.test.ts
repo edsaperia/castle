@@ -111,7 +111,7 @@ describe('the grounds of a finished castle', () => {
     const { height } = landOf(castle);
     const { grounds, approach } = castle.ground;
     // What lies on the ground, follows it (planting.test.ts); arbours stand over the paths; and the maze has a middle of its own.
-    const { pieces: all, maze } = castle.planted!;
+    const { pieces: all, maze } = castle.onLand.planting!;
     const isLoose = ({ at, model: { kind } }: (typeof all)[number]) => !['Flower bed', 'Knot garden', 'Rose arbour'].includes(kind) && !(maze && grounds!.plots.some((plot) => plot.kind === 'maze' && inside(plot, ...(inFrame(front, ...(at as [number, number])) as [number, number])) > 0));
     const pieces = all.filter(isLoose);
     for (const { model, at, fall, facing } of all) {

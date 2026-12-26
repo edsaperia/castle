@@ -9,6 +9,7 @@ Ed, 2026-12-26: "Flower beds, rose bushes, hedge maze, topiary, etc?" They are p
 | `src/castle/maze.ts` | A hedge maze as plain data: which hedges stand between the cells of a net |
 | `src/castle/planting.ts` | What goes in each plot, laid on the land where the land is made |
 | `src/castle/plantingView.ts` | Draws it |
+| `src/castle/features/planting.ts` | Adds it to the castle, as a feature ([CASTLE.md](CASTLE.md#adding-a-feature)) |
 
 `furnishings.html` shows each plant by itself, at any size and in every season.
 

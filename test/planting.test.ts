@@ -72,8 +72,8 @@ const landAt = ({ ground: { terrain, toPlan } }: Castle, x: number, y: number) =
 };
 
 describe('the maze of a castle', () => {
-  const withMaze = () => castles.filter(({ planted }) => planted?.maze);
-  const placeIn = ({ planted }: Castle, i: number, j: number): Point => {
+  const withMaze = () => castles.filter(({ onLand }) => onLand.planting?.maze);
+  const placeIn = ({ onLand: { planting: planted } }: Castle, i: number, j: number): Point => {
     const { corner, right, up } = planted!.maze!;
     return [corner[0] + right[0] * i + up[0] * j, corner[1] + right[1] * i + up[1] * j];
   };
@@ -81,7 +81,7 @@ describe('the maze of a castle', () => {
   it('is walked from before its entry to its middle and out again, by the player’s own movement', () => {
     expect(withMaze().length).toBeGreaterThanOrEqual(2);
     for (const castle of withMaze()) {
-      const { maze } = castle.planted!.maze!;
+      const { maze } = castle.onLand.planting!.maze!;
       const [low] = maze.room;
       // As far as the room's own first cell: what is in the middle stands in the middle one.
       const cells = [[maze.entry, -1], ...[...Array(9)].map((_, k) => [low + (k % 3), low + Math.floor(k / 3)] as Point).filter(([x, y]) => x !== 4 || y !== 4)
@@ -95,7 +95,7 @@ describe('the maze of a castle', () => {
   it('has hedges that nobody walks through, and that the player cannot see over', () => {
     let tried = 0;
     for (const castle of withMaze()) {
-      const { maze } = castle.planted!.maze!;
+      const { maze } = castle.onLand.planting!.maze!;
       for (const [[ax, ay], [bx]] of maze.hedges) {
         // Beside the middle of a cell, where no other hedge meets it.
         const [mx, my] = ax === bx ? [ax, ay + 0.5] : [ax + 0.5, ay];
@@ -110,7 +110,7 @@ describe('the maze of a castle', () => {
           tried++;
         }
       }
-      const hedge = castle.planted!.hedges[0].getAttribute('position');
+      const hedge = new THREE.BufferAttribute(castle.onLand.planting!.hedges[0], 3);
       let highest = 0;
       for (let i = 0; i < hedge.count; i++) highest = Math.max(highest, hedge.getY(i) - landAt(castle, hedge.getX(i), -hedge.getZ(i)));
       // The player's eyes are 0.8 up.
@@ -128,7 +128,7 @@ describe('what is planted in the grounds', () => {
   });
 
   it.each(EACH)('stands in its plots, or over the paths beside them, clear of the road and none on a plot it crosses: %s', (_, i) => {
-    const { plan, ground: { grounds, approach }, planted } = castles[i];
+    const { plan, ground: { grounds, approach }, onLand: { planting: planted } } = castles[i];
     const [front] = entrancesOf(plan);
     expect(planted!.pieces.length).toBeGreaterThan(5);
     for (const { model, at } of planted!.pieces) {
@@ -142,7 +142,7 @@ describe('what is planted in the grounds', () => {
 
   it.each(EACH)('lies on the land, however that leans: %s', (_, i) => {
     const castle = castles[i];
-    const { planted } = castle;
+    const { planting: planted } = castle.onLand;
     let [flowers, lowest, highest] = [0, Infinity, -Infinity];
     for (const { material, positions } of planted!.meshes) {
       if (material !== 'Flowers') continue;
@@ -163,7 +163,7 @@ describe('what is planted in the grounds', () => {
   });
 
   it.each(EACH)('is one mesh for each of its few materials, and its plots know which triangles are theirs: %s', (_, i) => {
-    const { meshes, plots } = castles[i].planted!;
+    const { meshes, plots } = castles[i].onLand.planting!;
     expect(new Set(meshes.map(({ material }) => material)).size).toBe(meshes.length);
     expect(meshes.length).toBeLessThanOrEqual(7);
     for (const { material, index } of meshes) {
@@ -178,7 +178,7 @@ describe('what is planted in the grounds', () => {
   });
 
   it('is the same each time, and more formal before a palace', () => {
-    const { plan, ground: { grounds, approach }, planted } = castles[0];
+    const { plan, ground: { grounds, approach }, onLand: { planting: planted } } = castles[0];
     const plant = (kind: 'gatehouse' | 'porch') => plantGrounds({ plan: { ...plan, recipe: { ...plan.recipe, entrance: kind } }, grounds: grounds!, approach, heightAt: () => 0, chance: chanceOf(plan.seed) }).pieces;
     expect(plant('gatehouse').map(({ model }) => model)).toEqual(planted!.pieces.map(({ model }) => model));
     const topiary = (kind: 'gatehouse' | 'porch') => plant(kind).filter(({ model }) => model.kind === 'Topiary').length;

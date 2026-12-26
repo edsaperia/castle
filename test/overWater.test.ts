@@ -32,8 +32,8 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
   });
   beforeAll(() => {
     const { plan, dressed, level } = stone!;
-    const { ground, planted, start, level: land } = buildLand(recipe, seed, planned);
-    castle = { plan, dressed, ground, planted, start, level: bothLevels(openMeshLevel(level), openMeshLevel(land)) };
+    const { ground, onLand, start, level: land } = buildLand(recipe, seed, planned);
+    castle = { plan, dressed, ground, onLand, start, level: bothLevels(openMeshLevel(level), openMeshLevel(land)) };
     const { terrain, toPlan } = castle.ground;
     const toMap = toPlan.clone().invert();
     landAt = ([x, y]) => {
