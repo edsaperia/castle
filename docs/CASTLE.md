@@ -44,3 +44,7 @@ It reads the floor plan only through what `FloorPlan` promises.
 - The page stands still while a castle is made: about 1.5 s on the build machine.
 - `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
 - Doors in the open that are more than 18 units off, or on another side, look dark inside.
+
+## Light
+
+In progress: stained glass, light shafts and pools, candles, and a random sky at each visit.
