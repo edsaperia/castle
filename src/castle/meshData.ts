@@ -1,0 +1,129 @@
+// The castle's shapes as plain arrays, ready for the graphics chip. No Three.js: the drawing and the player's level both
+// wrap these. Places go in as plan coordinates (x, y on the ground, z up) and are kept in the drawing's (y up).
+import type { MaterialName } from '../materials/library';
+
+export type Place = readonly [x: number, y: number, z: number];
+
+/** What a face is made of: one of the castle's materials, or window glass. */
+export type CastleMaterial = MaterialName | 'Window glass';
+
+export interface MeshData {
+  material: CastleMaterial;
+  /** Three for each corner: x, y up, z. */
+  positions: Float32Array;
+  /** Four for each corner (the last unused), as shares of 127. */
+  normals: Int8Array;
+  /** Two for each corner, in grid units along the face, so that a material's repeat can be set when it is drawn. */
+  uvs: Float32Array;
+  /** Four for each corner: red, green and blue lamplight, and the share of the sky's light that gets here, each out of 255. */
+  light: Uint8Array;
+  index: Uint32Array;
+}
+
+const DIAGONAL = Math.SQRT1_2;
+
+class Sheet {
+  readonly positions: number[] = [];
+  readonly normals: number[] = [];
+  readonly uvs: number[] = [];
+  readonly index: number[] = [];
+
+  corner([x, y, z]: Place, [nx, ny, nz]: Place): number {
+    this.positions.push(x, z, -y);
+    this.normals.push(Math.round(nx * 127), Math.round(nz * 127), Math.round(-ny * 127), 0);
+    if (Math.abs(nz) > 0.7) {
+      // Along the diagonals, as the castle's long walls run.
+      this.uvs.push((x + y) * DIAGONAL, (y - x) * DIAGONAL);
+    } else {
+      const level = Math.hypot(nx, ny);
+      const [ax, ay] = [-ny / level, nx / level];
+      // Up the face: the normal turned a quarter up. On an upright wall this is just the height.
+      this.uvs.push(x * ax + y * ay, z / Math.max(level, 0.2));
+    }
+    return this.positions.length / 3 - 1;
+  }
+}
+
+const minus = (a: Place, b: Place): Place => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Place, b: Place): Place => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Place): Place => {
+  const size = Math.hypot(...a) || 1;
+  return [a[0] / size, a[1] / size, a[2] / size];
+};
+
+/** Collects faces by material. Every face is given anticlockwise as seen from its front. */
+export class MeshMaker {
+  private readonly sheets = new Map<CastleMaterial, Sheet>();
+
+  private sheet(material: CastleMaterial): Sheet {
+    let sheet = this.sheets.get(material);
+    if (!sheet) this.sheets.set(material, (sheet = new Sheet()));
+    return sheet;
+  }
+
+  /** A flat convex face. */
+  face(material: CastleMaterial, corners: readonly Place[]): void {
+    // Newell's sum, which does not mind two corners in one place or three in a line.
+    let normal: Place = [0, 0, 0];
+    corners.forEach((p, i) => {
+      const q = corners[(i + 1) % corners.length];
+      normal = [normal[0] + (p[1] - q[1]) * (p[2] + q[2]), normal[1] + (p[2] - q[2]) * (p[0] + q[0]), normal[2] + (p[0] - q[0]) * (p[1] + q[1])];
+    });
+    if (Math.hypot(...normal) < 1e-9) return;
+    const sheet = this.sheet(material);
+    const n = unit(normal);
+    const at = corners.map((corner) => sheet.corner(corner, n));
+    for (let i = 2; i < at.length; i++) sheet.index.push(at[0], at[i - 1], at[i]);
+  }
+
+  /** A level face over an outline that can all be seen from `centre`, facing up, or down if `isUnderside`. */
+  level(material: CastleMaterial, centre: readonly [number, number], outline: readonly (readonly [number, number])[], z: number, isUnderside = false): void {
+    const sheet = this.sheet(material);
+    const n: Place = [0, 0, isUnderside ? -1 : 1];
+    const middle = sheet.corner([...centre, z], n);
+    const rim = outline.map((p) => sheet.corner([...p, z], n));
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length];
+      if (isUnderside) sheet.index.push(middle, b, a);
+      else sheet.index.push(middle, a, b);
+    });
+  }
+
+  /**
+   * A curved sheet through rows of places, all of one length, shaded smoothly. Its front is on the side from which the
+   * rows run upwards when each row runs to the right.
+   */
+  sheetThrough(material: CastleMaterial, rows: readonly (readonly Place[])[]): void {
+    const sheet = this.sheet(material);
+    const at = rows.map((row, j) => row.map((place, i) => {
+      const [left, right] = [row[Math.max(0, i - 1)], row[Math.min(row.length - 1, i + 1)]];
+      const [below, above] = [rows[Math.max(0, j - 1)][i], rows[Math.min(rows.length - 1, j + 1)][i]];
+      let normal = cross(minus(right, left), minus(above, below));
+      if (Math.hypot(...normal) < 1e-9) {
+        // Where a row has shrunk to a point: take the way it widens.
+        const other = rows[j > 0 ? j - 1 : j + 1];
+        normal = cross(minus(other[Math.min(row.length - 1, i + 1)], other[Math.max(0, i - 1)]), minus(above, below));
+      }
+      return sheet.corner(place, unit(normal));
+    }));
+    for (let j = 1; j < at.length; j++) {
+      for (let i = 1; i < at[j].length; i++) {
+        const [a, b, c, d] = [at[j - 1][i - 1], at[j - 1][i], at[j][i], at[j][i - 1]];
+        const same = (p: Place, q: Place) => Math.hypot(...minus(p, q)) < 1e-9;
+        if (!same(rows[j - 1][i - 1], rows[j - 1][i])) sheet.index.push(a, b, c);
+        if (!same(rows[j][i], rows[j][i - 1])) sheet.index.push(a, c, d);
+      }
+    }
+  }
+
+  finish(): MeshData[] {
+    return [...this.sheets].filter(([, { index }]) => index.length > 0).map(([material, { positions, normals, uvs, index }]) => ({
+      material,
+      positions: Float32Array.from(positions),
+      normals: Int8Array.from(normals),
+      uvs: Float32Array.from(uvs),
+      light: new Uint8Array((positions.length / 3) * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)),
+      index: Uint32Array.from(index),
+    }));
+  }
+}

@@ -98,7 +98,7 @@ export function barriers({ field, lakes, lakeOf, riverDepth }: Pick<Terrain, 'fi
 }
 
 /** Three-sided posts where the trees are, all in one geometry. */
-function trunks({ trees }: Terrain): THREE.BufferGeometry {
+export function trunks({ trees }: Pick<Terrain, 'trees'>): THREE.BufferGeometry {
   const corners = [0, 1, 2].map((k) => [Math.cos((k * 2 * Math.PI) / 3), Math.sin((k * 2 * Math.PI) / 3)].map((d) => d * TRUNK_RADIUS));
   const positions = trees.flatMap(({ x, y, ground, height }) => corners.flatMap(([px, py], k) => {
     const [qx, qy] = corners[(k + 1) % 3];
