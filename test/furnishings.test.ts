@@ -273,7 +273,7 @@ describe('the largest of each', () => {
     for (const name of ['Carved stone', 'Flagstone floor', 'Rough timber', 'Tapestry', 'Gilding', 'Wrought iron'] as const) fresh.get(name);
   });
 
-  it('is made in under 4 seconds in all, its pictures included', () => {
+  it('is made in under 4 seconds in all, its pictures included [timed]', () => {
     const start = performance.now();
     const times = ([
       ['great window', () => greatWindow(fresh, { width: 40, height: 40 }, { tracery: 'Quatrefoils' })],
