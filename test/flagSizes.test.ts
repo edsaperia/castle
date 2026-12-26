@@ -41,7 +41,7 @@ describe('a flag', () => {
 });
 
 describe('a pennant', () => {
-  it('is 0.16 as high as it is long, and hangs clear of its pole's foot when limp', () => {
+  it('is 0.16 as high as it is long, and hangs clear of the foot of its pole when limp', () => {
     expect(fitPennant({ width: 2, height: 5 })).toEqual({ width: 2, height: near(0.32), pole: 5 });
     // A pole of 1.1 carries 1.
     expect(fitPennant({ width: 2, height: 1.1 })).toEqual({ width: near(1), height: near(0.16), pole: 1.1 });
