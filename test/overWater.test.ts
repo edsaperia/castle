@@ -7,7 +7,7 @@ import { tick } from '../src/player/movement';
 import { groundGeometry } from '../src/render/terrainView';
 import { heightAt } from '../src/terrain/heightfield';
 import { facesOf } from './helpers/castleChecks';
-import { lookRound, walkEveryRoute } from './helpers/grandChecks';
+import { looker, lookRound, standCastle, walkEveryRoute } from './helpers/grandChecks';
 
 /** One of each kind of site, with the keep on the far bank in the first and on a great bridge in the second. The bed is this far down. */
 const CASES = [['river', 150, false, 2.05], ['gorge', 1, true, 9.05]] as const;
@@ -115,5 +115,25 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       }
     }
     expect(tried).toBeGreaterThan(8);
+  });
+});
+
+describe('stones fallen from a broken tower', () => {
+  it('do not hang over the water', () => {
+    // Here the tower over the river has lost its spire.
+    const castle = standCastle({ siteKind: 'river' }, 1);
+    const { storeys } = castle.dressed;
+    const see = looker(castle);
+    let looks = 0;
+    for (const { id, centre: [x, y] } of storeys.cells.values()) {
+      if (!storeys.isOverChannel(id) || storeys.isInside(id) || castle.plan.channel!.cells.includes(id)) continue;
+      for (let dx = -0.6; dx <= 0.6; dx += 0.15) for (let dy = -0.6; dy <= 0.6; dy += 0.15) {
+        // Clear of the walls themselves.
+        if ([0, 1, 2, 3, 4, 5, 6, 7].some((i) => storeys.isInside(storeys.cellAt(x + dx + Math.cos((i * Math.PI) / 4) * 0.4, y + dy + Math.sin((i * Math.PI) / 4) * 0.4)))) continue;
+        looks++;
+        expect(see([x + dx, y + dy, 1.5], [0, 0, -1]), `over ${id}`).toBeNull();
+      }
+    }
+    expect(looks).toBeGreaterThan(500);
   });
 });
