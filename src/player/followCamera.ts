@@ -6,17 +6,19 @@
 // as on a spiral stair or in a narrow passage, it is at the fox's eye instead, which is the first-person view.
 import { metres } from '../scale';
 import type { Level } from './level';
-import { EYE_HEIGHT } from './measures';
+import { EYE_HEIGHT, STEEPEST_LOOK } from './measures';
 import type { View } from './walk';
 
 export const FOLLOW = {
   /** The point turned about, over the feet: about the shoulders. */
   pivot: metres(1.55),
   /** How far behind it the camera wants to be, along the way the player looks. */
-  behind: metres(2.4),
+  behind: metres(2.8),
   /** And to the right, so that the fox stands off the middle of the picture, and above. */
   right: metres(0.4),
-  above: metres(0.3),
+  above: metres(0.45),
+  /** It looks a little further down than the player does, so that the fox's feet are in the picture. */
+  tilt: 0.12,
   /** How near the camera may come to anything. Far more than the corners of its nearest picture plane. */
   clearance: metres(0.2),
   /** With less room than this on the line it is at the eye; it comes back out only with `roomy`. */
@@ -95,7 +97,7 @@ export function createFollowCamera(level: Level): FollowCamera {
         x: pivot[0] + way[0] * shown,
         y: pivot[1] + way[1] * shown,
         z: pivot[2] + way[2] * shown,
-        yaw, pitch, distance: shown * length, isFirstPerson,
+        yaw, pitch: Math.max(-STEEPEST_LOOK, pitch - FOLLOW.tilt), distance: shown * length, isFirstPerson,
       };
     },
   };

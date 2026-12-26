@@ -323,6 +323,7 @@ body:has(#diagnostic) #making {
   display: none;
 }
 
+#view-kind,
 #sensitivities {
   display: grid;
   grid-template-columns: 1fr;
@@ -335,6 +336,7 @@ body:has(#diagnostic) #making {
   font-size: 14px;
 }
 
+#view-kind label,
 #sensitivities label {
   display: flex;
   justify-content: space-between;
@@ -353,6 +355,7 @@ body:has(#diagnostic) #making {
   touch-action: pan-y;
 }
 
+#view-kind .tick,
 #sensitivities .tick {
   justify-content: flex-start;
   align-items: center;
@@ -360,6 +363,7 @@ body:has(#diagnostic) #making {
   min-height: 36px;
 }
 
+#view-kind .tick input,
 #sensitivities .tick input {
   width: 20px;
   height: 20px;

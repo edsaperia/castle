@@ -156,6 +156,7 @@ export function reportText(report: Report): string {
     `Pitch: ${two(pitch)}`,
     `Look: by swiping, ${lookTouch === undefined ? 'free' : `touch ${lookTouch}`}`,
     `Sensitivity: look ${percent(settings.look)}, move ${percent(settings.move)}, up and down ${settings.isUpInverted ? 'inverted' : 'not inverted'}`,
+    `View: ${settings.view} person`,
     lastWalk ? `Last walk: told for ${lastWalk.seconds.toFixed(1)} s, until ${lastWalk.ago.toFixed(1)} s ago, went ${two(lastWalk.distance)}${lastWalk.seconds > 0.5 && lastWalk.distance < 0.05 ? ' (STUCK)' : ''}` : 'Last walk: never told to',
     `Touches: ${touches.length ? '' : 'none'}`,
     ...touches.map(({ words, ago }) => `  ${ago.toFixed(1)} s ago: ${words}`),

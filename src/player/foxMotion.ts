@@ -1,0 +1,185 @@
+// How the fox moves its body: plain numbers in, a pose out, with no drawing. The pose is a handful of joint angles that
+// the model (`foxModel.ts`) only applies, so anything else (an ability that aims, climbs or carries) can set some of
+// them in place of these with `pose(overrides)`.
+//
+// It turns to face the way it goes, strides at the walk and the jog, breathes and sways its tail and flicks an ear when
+// still, throws its arms out when it falls and crouches when it lands.
+import { createRng } from '../rng';
+import { metres } from '../scale';
+import { FAST_SPEED, WALK_SPEED } from './measures';
+import type { Player } from './movement';
+
+/** Radians. Swing is forward, spread is out to the side, bend is at the elbow or the knee. */
+export interface Limb { readonly swing: number; readonly spread: number; readonly bend: number }
+/** Radians: laid back, and turned outwards. */
+export interface Ear { readonly back: number; readonly turn: number }
+
+export interface FoxPose {
+  /** How far the hips are above where they rest, in grid units. */
+  readonly bob: number;
+  /** Radians the body leans forward from the hips, and to the left into a turn. */
+  readonly lean: number;
+  readonly roll: number;
+  /** Radians the chest is turned to the left against the hips, as it is in a stride. */
+  readonly twist: number;
+  /** From -1, breathed out, to 1, breathed in. */
+  readonly breath: number;
+  /** Radians: up, to the left, and tipped to the left. */
+  readonly head: { readonly pitch: number; readonly yaw: number; readonly roll: number };
+  /** Left, then right. */
+  readonly arms: readonly [Limb, Limb];
+  readonly legs: readonly [Limb, Limb];
+  /** Radians: to the left, up from hanging, and how much more each joint curls up than the one before. */
+  readonly tail: { readonly sway: number; readonly lift: number; readonly curl: number };
+  readonly ears: readonly [Ear, Ear];
+  /** Radians the cloak lifts out behind. */
+  readonly cloak: number;
+}
+
+export interface FoxMotion {
+  /** The way the fox faces, in radians as a yaw: 0 is along -z, and it grows to the left. */
+  readonly facing: number;
+  /**
+   * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where the fox must face (in first
+   * person, where the player looks); otherwise it turns to the way it goes.
+   */
+  advance(player: Player, seconds: number, facing?: number): void;
+  /** The pose now, with any joints given in place of the motion's own. */
+  pose(overrides?: Partial<FoxPose>): FoxPose;
+}
+
+/** A full stride, left foot to left foot, at the walk and at the faster pace: 1.3 m and 2.2 m. */
+const WALK_STRIDE = metres(1.3);
+const JOG_STRIDE = metres(2.2);
+/** The lengths of thigh and shin, for how far the hips drop when the knees bend. Kept with the model's. */
+export const THIGH = metres(0.4);
+export const SHIN = metres(0.42);
+/** Slower than this, it is standing. */
+const STILL = metres(0.1);
+/** How quickly it turns to its way: the share of the turn left after a second. */
+const TURNING = Math.exp(-10);
+/** Longer than this off the ground is a fall, not the top of a step. */
+const FALL_AFTER = 0.15;
+/** How long a landing takes to stand up from. */
+const LANDING = 0.45;
+/** Seconds of a breath, and of a sway of the tail. */
+const BREATH = 3.6;
+const TAIL_SWAY = 4.3;
+/** How long an ear is laid back for in a twitch, and the shortest and longest waits between twitches. */
+const TWITCH = 0.2;
+const TWITCH_WAIT = [2.2, 5.5] as const;
+/** How far the head turns towards where the camera looks, and the neck's own limit. */
+const HEAD_FOLLOWS = 0.6;
+const NECK = 0.7;
+
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const smooth = (value: number) => value * value * (3 - 2 * value);
+
+export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
+  let facing = startFacing;
+  let lookYaw = startFacing;
+  /** Seconds since it began: for breathing and swaying. */
+  let time = 0;
+  /** How far through a stride, from 0 to 1, and how fast it is going over the ground. */
+  let [phase, speed] = [0, 0];
+  /** How fast it is turning, smoothed, in radians a second to the left. */
+  let turning = 0;
+  /** Seconds off the ground, how fast it was last falling, and how much of a fall it is, 0 to 1, eased. */
+  let [air, fallSpeed, falling] = [0, 0, 0];
+  /** How hard the last landing was, 0 to 1, and how long ago. */
+  let [impact, sinceLanding] = [0, LANDING];
+  /** The ear twitches: which, from when, and when the next. */
+  const rng = createRng(seed);
+  let twitch: { ear: number; at: number; next: number } = { ear: 0, at: -1, next: TWITCH_WAIT[0] };
+  let headYaw = 0;
+
+  return {
+    get facing() { return facing; },
+
+    advance(player, seconds, fixed) {
+      time += seconds;
+      speed = Math.hypot(player.vx, player.vz);
+      lookYaw = player.yaw;
+      const before = facing;
+      if (fixed !== undefined) facing = wrap(fixed);
+      else if (speed > STILL) facing = wrap(facing + wrap(Math.atan2(-player.vx, -player.vz) - facing) * (1 - TURNING ** seconds));
+      if (seconds > 0) turning += (wrap(facing - before) / seconds - turning) * (1 - Math.exp(-12 * seconds));
+
+      const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
+      phase = (phase + (speed * seconds) / (WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog)) % 1;
+
+      if (player.standing) {
+        if (air > FALL_AFTER) [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
+        air = 0;
+      } else {
+        air += seconds;
+        fallSpeed = player.vy;
+      }
+      sinceLanding += seconds;
+      falling += ((air > FALL_AFTER ? 1 : 0) - falling) * (1 - Math.exp(-10 * seconds));
+
+      // An ear now and then, only while it stands; the other one sometimes.
+      if (time >= twitch.next) {
+        twitch = { ear: rng() < 0.5 ? 0 : 1, at: time, next: time + TWITCH_WAIT[0] + rng() * (TWITCH_WAIT[1] - TWITCH_WAIT[0]) };
+      }
+      const wantHead = speed > STILL ? 0 : clamp(wrap(lookYaw - facing), -NECK, NECK) * HEAD_FOLLOWS;
+      headYaw += (wantHead - headYaw) * (1 - Math.exp(-6 * seconds));
+    },
+
+    pose(overrides = {}) {
+      const move = clamp(speed / WALK_SPEED, 0, 1);
+      const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
+      const rest = 1 - move;
+      const angle = phase * 2 * Math.PI;
+      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+
+      // The stride: legs swing opposite, the knee bends as the leg comes through, arms swing against the legs.
+      const legSwing = move * (0.42 + 0.3 * jog) * sin;
+      const knee = (s: number) => move * (0.12 + (0.45 + 0.65 * jog) * Math.max(0, s));
+      const armSwing = move * (0.32 + 0.35 * jog);
+      const elbow = 0.12 + move * (0.15 + 1.1 * jog);
+      const breath = Math.sin((time / BREATH) * 2 * Math.PI);
+
+      // The landing: down fast, up again more slowly. Hips, knees and ankles bend together.
+      const crouch = sinceLanding < LANDING
+        ? impact * (sinceLanding < 0.08 ? smooth(sinceLanding / 0.08) : 1 - smooth((sinceLanding - 0.08) / (LANDING - 0.08)))
+        : 0;
+      const squat = crouch * 0.75;
+      const drop = (THIGH + SHIN) * (1 - Math.cos(squat));
+
+      const flick = (ear: number) => (twitch.ear === ear && time - twitch.at < TWITCH ? Math.sin(((time - twitch.at) / TWITCH) * Math.PI) : 0);
+      const ear = (side: number): Ear => ({
+        back: 0.1 + 0.25 * move + 0.25 * jog + 0.5 * falling + 0.75 * rest * flick(side),
+        turn: 0.12 + 0.05 * Math.sin(time * 0.9 + side * 2),
+      });
+
+      const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });
+      const fall = falling;
+      const own: FoxPose = {
+        bob: move * (metres(0.025) + metres(0.04) * jog) * (Math.abs(cos) * 2 - 1) * (1 - fall) - drop + rest * metres(0.004) * breath,
+        lean: move * (0.05 + 0.22 * jog) + crouch * 0.35 - fall * 0.1,
+        roll: clamp(turning * 0.05 * (0.3 + move + jog), -0.3, 0.3) + rest * 0.02 * Math.sin((time / 7) * 2 * Math.PI),
+        twist: move * 0.14 * sin,
+        breath,
+        head: { pitch: -move * 0.05 + crouch * 0.2 + fall * 0.2, yaw: headYaw, roll: 0 },
+        arms: [
+          limb(-armSwing * sin * (1 - fall) + fall * 0.5 + crouch * 0.3, 0.08 + fall * 1.1, elbow + fall * 0.3),
+          limb(armSwing * sin * (1 - fall) + fall * 0.4 + crouch * 0.3, 0.08 + fall * 1.0, elbow + fall * 0.2),
+        ],
+        legs: [
+          limb(legSwing * (1 - fall) + fall * 0.4 + squat, 0.02, knee(cos) * (1 - fall) + fall * 0.7 + squat * 2),
+          limb(-legSwing * (1 - fall) - fall * 0.1 + squat, 0.02, knee(-cos) * (1 - fall) + fall * 0.2 + squat * 2),
+        ],
+        tail: {
+          sway: rest * (0.3 * Math.sin((time / TAIL_SWAY) * 2 * Math.PI) + 0.08 * Math.sin(time * 1.7)) + move * 0.22 * Math.sin(angle + 0.8),
+          lift: 0.45 + 0.15 * move + 0.45 * jog + 0.7 * fall - crouch * 0.2,
+          curl: 0.25 + rest * 0.08 * Math.sin(time * 1.1) - 0.15 * jog,
+        },
+        ears: [ear(0), ear(1)],
+        cloak: 0.06 + 0.2 * move + 0.5 * jog + 0.9 * fall + move * 0.06 * Math.sin(angle * 2),
+      };
+      return { ...own, ...overrides };
+    },
+  };
+}

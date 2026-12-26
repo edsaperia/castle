@@ -11,8 +11,9 @@ import { createWalk, type View } from '../src/player/walk';
 import { createRng } from '../src/rng';
 
 // Expected numbers are worked out by hand, in grid units (2 m each). The camera turns about a point 1.55 m over the feet
-// (0.775), and wants to be 2.4 m (1.2) behind it, 0.4 m (0.2) to the right and 0.3 m (0.15) above, so 1.2258 from it. It
-// keeps 0.2 m (0.1) from anything; nearer to the head than 0.7 m (0.35) it is at the eye instead, 1.6 m (0.8) over the feet.
+// (0.775), and wants to be 2.8 m (1.4) behind it, 0.4 m (0.2) to the right and 0.45 m (0.225) above, so 1.4320 from it,
+// looking 0.12 lower than the player. It keeps 0.2 m (0.1) from anything; with less room than 0.7 m (0.35) on the line it
+// is at the eye instead, 1.6 m (0.8) over the feet, and it comes back out only with 1 m (0.5).
 
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
   new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -56,25 +57,26 @@ describe('the camera behind the fox', () => {
     const seen = settle([floor], eyeOf(0, 0, 0));
     expect(seen.isFirstPerson).toBe(false);
     expect(seen.x).toBeCloseTo(0.2, 3);
-    expect(seen.y).toBeCloseTo(0.925, 3);
-    expect(seen.z).toBeCloseTo(1.2, 3);
-    expect(seen.distance).toBeCloseTo(1.2258, 3);
-    // It looks the way the player does.
-    expect([seen.yaw, seen.pitch]).toEqual([0, 0]);
+    expect(seen.y).toBeCloseTo(1, 3);
+    expect(seen.z).toBeCloseTo(1.4, 3);
+    expect(seen.distance).toBeCloseTo(1.432, 3);
+    // It looks the way the player does, a little lower.
+    expect(seen.yaw).toBe(0);
+    expect(seen.pitch).toBeCloseTo(-0.12, 9);
   });
 
   it('turns round the head with the player: facing east, it is to the west', () => {
     const seen = settle([floor], eyeOf(0, 0, 0, -Math.PI / 2));
     // Facing +x, behind is -x and the right hand is +z.
-    expect(seen.x).toBeCloseTo(-1.2, 3);
+    expect(seen.x).toBeCloseTo(-1.4, 3);
     expect(seen.z).toBeCloseTo(0.2, 3);
   });
 
   it('rises behind as the player looks down', () => {
-    // Looking 30° down, the camera is back along the view: up by sin 30° of the 1.2.
+    // Looking 30° down, the camera is back along the view: up by sin 30° of the 1.4.
     const seen = settle([floor], eyeOf(0, 0, 0, 0, -Math.PI / 6));
-    expect(seen.y).toBeCloseTo(0.925 + 0.6, 3);
-    expect(seen.z).toBeCloseTo(1.2 * Math.cos(Math.PI / 6), 3);
+    expect(seen.y).toBeCloseTo(1 + 0.7, 3);
+    expect(seen.z).toBeCloseTo(1.4 * Math.cos(Math.PI / 6), 3);
   });
 
   it('is pulled in by a wall behind, and keeps off it', () => {
@@ -82,9 +84,9 @@ describe('the camera behind the fox', () => {
     const eye = eyeOf(0, 0, 0);
     const seen = settle([floor, wall], eye);
     expect(seen.isFirstPerson).toBe(false);
-    // 0.1 short of the wall's face at 0.6, along the line out to (0.2, 0.15, 1.2): the line is at 0.5 a share 0.4167 of the way.
+    // 0.1 short of the wall's face at 0.6, along the line out to (0.2, 0.225, 1.4): the line is at 0.5 a share 0.3571 of the way.
     expect(seen.z).toBeCloseTo(0.5, 2);
-    expect(seen.distance).toBeCloseTo(0.4167 * 1.2258, 2);
+    expect(seen.distance).toBeCloseTo(0.3571 * 1.432, 2);
     const solids = solidsOf([floor, wall]);
     expect(solids.blocks(pivotOf(eye), placeOf(seen))).toBe(false);
     expect(solids.clearance(placeOf(seen))).toBeGreaterThan(0.09);
@@ -110,7 +112,7 @@ describe('the camera behind the fox', () => {
     const level = createMeshLevel([floor, wall]);
     const camera = createFollowCamera(level);
     for (let i = 0; i < 120; i++) camera.follow(eyeOf(0, 0, -3), 1 / 60);
-    expect(camera.follow(eyeOf(0, 0, -3), 1 / 60).distance).toBeCloseTo(1.2258, 3);
+    expect(camera.follow(eyeOf(0, 0, -3), 1 / 60).distance).toBeCloseTo(1.432, 3);
     // Stepped back to the wall: in the same picture.
     expect(camera.follow(eyeOf(0, 0, 0), 1 / 60).distance).toBeLessThan(0.52);
     // Away again: a little in the next picture, all the way within two seconds.
@@ -119,7 +121,7 @@ describe('the camera behind the fox', () => {
     expect(next.distance).toBeLessThan(0.65);
     let seen = next;
     for (let i = 0; i < 120; i++) seen = camera.follow(eyeOf(0, 0, -3), 1 / 60);
-    expect(seen.distance).toBeCloseTo(1.2258, 2);
+    expect(seen.distance).toBeCloseTo(1.432, 2);
   });
 
   it('goes to the eye where there is no room: a narrow passage with a door shut behind', () => {
@@ -132,8 +134,8 @@ describe('the camera behind the fox', () => {
   });
 
   it('comes back out of first person only with room to spare, so it does not flicker at the edge', () => {
-    // With the end 0.3 behind, there is 0.2 of the line clear: under 0.35, the eye. At 0.45 behind, 0.35 is clear: on the
-    // edge, which keeps the eye. With 0.6 behind there is plenty.
+    // With the end 0.3 behind, 0.2 of the 1.4 back is clear, so 0.205 of the line: under 0.35, the eye. At 0.45 behind, 0.358
+    // is clear: over 0.35 but under 0.5, which keeps the eye. With 0.7 behind, 0.614: out again.
     const passage = (end: number) => createMeshLevel([floor, box(-3, 0, end, 3, 2, end + 0.2)]);
     const near = createFollowCamera(passage(0.3));
     for (let i = 0; i < 60; i++) near.follow(eyeOf(0, 0, 0), 1 / 60);
@@ -180,7 +182,7 @@ describe('the camera on a spiral stair', () => {
     }
     expect(player.y).toBeGreaterThan(1.9);
     // The line out behind leaves the circle about 1.05 along it when the fox is half way across the stair: 1.0 or less of
-    // the 1.2258 is clear, less the 0.1 kept from the wall.
+    // the 1.432 is clear, less the 0.1 kept from the wall.
     expect(near / pictures).toBeGreaterThan(0.9);
   });
 });

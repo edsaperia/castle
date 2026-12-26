@@ -63,8 +63,13 @@ export interface CastleView {
   show(castle: CastleShape, pictures: CastlePictures, sky: Sky, isWanted?: () => boolean): Promise<void>;
   /** Puts the furnishings in the rooms of the castle shown. All its models must be in the store. */
   furnish(castle: CastleShape, store: ModelStore): Promise<void>;
-  /** Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. */
-  draw(view: View, seconds: number): void;
+  /**
+   * Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. `carrier`
+   * is the eye of whoever holds the player's light, if that is not where the picture is drawn from (in third person).
+   */
+  draw(view: View, seconds: number, carrier?: View): void;
+  /** Puts something that moves in the scene, the player's own body, lit as the land is. It moves itself. */
+  addFigure(object: THREE.Object3D, material: THREE.Material): void;
   readonly effort: Effort;
 }
 
@@ -339,7 +344,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       changed = true;
     },
 
-    draw(view, seconds) {
+    addFigure(object, material) {
+      lightByCarried(material, materials.light.uniforms);
+      scene.add(object);
+    },
+
+    draw(view, seconds, carrier = view) {
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!shown) return;
       time += Math.min(seconds, PAUSE);
@@ -371,7 +381,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
       materials.light.flicker(time);
-      materials.light.carry(view, camera);
+      materials.light.carry(carrier, camera);
       for (const one of shown.features) one.move?.(time);
       grassWind.blow(time);
       materials.flow(time);
