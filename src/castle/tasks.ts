@@ -43,7 +43,7 @@ export const TASKS = {
   materials: (_: null): Map<MaterialName, SurfacePicture> => {
     const pictures = paintMaterials();
     // The furnishings are made with the same ones on this thread, and what is handed over is gone from here.
-    library ??= createMaterialLibrary(LIBRARY_SEED, new Map([...pictures].map(([name, picture]) => [name, { ...picture, colour: picture.colour.slice(), facing: picture.facing.slice() }])));
+    library ??= createMaterialLibrary(LIBRARY_SEED, structuredClone(pictures));
     return pictures;
   },
 

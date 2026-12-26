@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
 import { buildLand, buildStone, DEMO_RECIPE, openCastle, packLand, packStone } from '../src/castle/createCastle';
 import { layTile, makeLand, MOST_IN_TILE, type Land } from '../src/castle/land';
+import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { buffersIn } from '../src/castle/packed';
+import { LIBRARY_SEED, TASKS } from '../src/castle/tasks';
+import { createMaterialLibrary } from '../src/materials/library';
+import { varietyOf } from '../src/materials/variedMaterial';
 import { heightAt } from '../src/terrain/heightfield';
 import { generateTerrain } from '../src/terrain/terrain';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
@@ -78,6 +82,19 @@ describe('a castle handed from one thread to another', () => {
     expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(4, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(4, cell) === 'solid'));
     expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(4, 2);
     expect(packed.dressed.rooms.get(plan.rooms[0].id)![0].positions).toHaveLength(0);
+  });
+});
+
+describe('the materials handed from one thread to another', () => {
+  it('still vary from repeat to repeat, and the furnishings can still be made where they came from', () => {
+    const made = TASKS.materials(null);
+    const handed = structuredClone(made, { transfer: [...buffersIn(made)] });
+    const library = createMaterialLibrary(LIBRARY_SEED, handed);
+    expect(varietyOf(library.get('Ashlar wall')).tones!.patterns.length).toBeGreaterThan(0);
+    expect(varietyOf(createCastleMaterials(library).get('Ashlar wall')).tones).toBe(varietyOf(library.get('Ashlar wall')).tones);
+    expect(varietyOf(library.get('Rough timber')).isInPatches).toBe(true);
+    const { models: [table] } = TASKS.furnishings([{ kind: 'Trestle table', width: 0.4, length: 0.6, version: 0 }]);
+    expect(table.pieces.length).toBeGreaterThan(1);
   });
 });
 

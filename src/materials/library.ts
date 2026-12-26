@@ -4,6 +4,8 @@ import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
 import { gilding, plankFloor, roughTimber, tapestry, wroughtIron } from './timberMetalCloth';
+import { brushworkWithTones } from './tones';
+import { lessRepeated } from './variedMaterial';
 
 /** Every material that repeats, by name. Each is a function from a seed to its surface. */
 export const TILING_MATERIALS = {
@@ -38,15 +40,24 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
 };
 
+/** How the surfaces that are seen over large areas are kept from looking repeated (`variedMaterial.ts`). The rest are small, or figured cloth. */
+const VARIED: Partial<Record<MaterialName, 'tones' | 'patches'>> = {
+  'Ashlar wall': 'tones', 'Carved stone': 'tones', 'Rubble wall': 'tones', 'Flagstone floor': 'tones',
+  'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Rough timber': 'patches',
+};
+
 export function tilingSurface(name: MaterialName, seed: number): Surface {
   const own = deriveSeed(seed, name);
-  return brushwork(TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork'), BRUSHWORK[name]);
+  const [surface, strokes] = [TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork')];
+  if (VARIED[name] === 'tones') return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
+  surface.isInPatches = VARIED[name] === 'patches';
+  return brushwork(surface, strokes, BRUSHWORK[name]);
 }
 
 /** A surface as a material needs it: with the way each pixel faces worked out from its relief. */
-export interface SurfacePicture extends Omit<Surface, 'relief'> { facing: Uint8ClampedArray }
+export interface SurfacePicture extends Omit<Surface, 'relief' | 'pieces'> { facing: Uint8ClampedArray }
 
-export function surfacePicture({ relief, ...surface }: Surface): SurfacePicture {
+export function surfacePicture({ relief, pieces: _, ...surface }: Surface): SurfacePicture {
   return { ...surface, facing: normalMap({ ...surface, relief }) };
 }
 
@@ -76,7 +87,7 @@ export function pictureMaterial(surface: SurfacePicture): THREE.MeshStandardMate
     material.emissiveMap = texture(surface.glow, surface, true);
     material.emissive.set(0xffffff);
   }
-  return material;
+  return lessRepeated(material, surface);
 }
 
 /** Frees a material and its textures. */
