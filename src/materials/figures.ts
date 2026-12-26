@@ -16,7 +16,8 @@ function outside([x1, y1, x2, y2, r1, r2]: Limb, x: number, y: number): number {
 export function figureAt(parts: readonly Part[], x: number, y: number, line: number, dark: Colour): Colour | undefined {
   let isEdge = false;
   for (const { colour, limbs } of parts) {
-    const far = Math.min(...limbs.map((limb) => outside(limb, x, y)));
+    let far = Infinity;
+    for (const limb of limbs) far = Math.min(far, outside(limb, x, y));
     if (far < 0) return colour;
     if (far < line) isEdge = true;
   }

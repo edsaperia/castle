@@ -25,8 +25,8 @@ export const GLAZING_HEART: Record<GlazingDesign, { up: number; radius: number }
   'Pale quarries': { up: 0.75, radius: 0.3 },
 };
 
-/** Names a piece of glass and says its colour. The two sides of a panel mirror each other, in shape and colour. */
-type Glass = (name: string, colour: Colour) => number;
+/** Names a piece of glass and says its colour, or how to choose it, which is then done once. The two sides of a panel mirror each other, in shape and colour. */
+type Glass = (name: string, colour: Colour | (() => Colour)) => number;
 /** Draws one version of a panel: `x` is from -0.5 to 0.5 and `y` from 0 to `PANEL_TALL`, both in panel widths. */
 type Painter = (glass: Glass, scheme: GlassScheme, rng: Rng, salt: number) => (x: number, y: number) => number;
 
@@ -74,7 +74,7 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
       const end = Math.hypot(x, Math.min(y, PANEL_TALL - y));
       if (end < 0.15) return end < 0.06 ? glass(`boss ${y < 1}`, scheme.figure[0]) : glass(`rosette ${y < 1} ${Math.floor(Math.atan2(Math.min(y, PANEL_TALL - y), Math.abs(x)) * 1.9)}`, scheme.ring);
       const name = quarry(x, y, 8);
-      return glass(name, pick(scheme.ground, chanceOf(name, salt)));
+      return glass(name, () => pick(scheme.ground, chanceOf(name, salt)));
     };
   },
 
@@ -119,7 +119,7 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
         return glass(`cloak ${Math.floor((y + ax * 0.6) / 0.22)}`, cloak);
       }
       const name = quarry(x, y, 9);
-      return glass(name, pick(scheme.ground, chanceOf(name, salt)));
+      return glass(name, () => pick(scheme.ground, chanceOf(name, salt)));
     };
   },
 
@@ -144,7 +144,7 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
       if (r < 0.4 && r > 0.36) return glass(`hoop ${Math.floor((Math.atan2(y - 0.7, ax) / Math.PI + 0.5) * 6)}`, [250, 206, 92]);
       if (r < 0.36) return glass(`behind ${y > 0.7}`, scheme.ground[1]);
       const name = quarry(x, y, 7);
-      return glass(name, pick(PALE_GLASS, chanceOf(name, salt)));
+      return glass(name, () => pick(PALE_GLASS, chanceOf(name, salt)));
     };
   },
 
@@ -168,7 +168,7 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
         if (flower < 1) return glass(`flower ${sector}`, eye);
       }
       const name = quarry(x, y, 9);
-      return glass(`${name} ${r < 0.3} ${ax / 0.39 + Math.abs(dy) / 0.75 < 1}`, pick(GREY_GREEN, chanceOf(name, salt)));
+      return glass(`${name} ${r < 0.3} ${ax / 0.39 + Math.abs(dy) / 0.75 < 1}`, () => pick(GREY_GREEN, chanceOf(name, salt)));
     };
   },
 
@@ -179,13 +179,15 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
     const bright = [...scheme.ground, ...scheme.figure];
     return (x, y) => {
       const ax = Math.abs(x);
-      if (ax > 0.45) return glass(`edge ${Math.floor(y / 0.25)}`, pick(PALE_GLASS, chanceOf(`edge ${Math.floor(y / 0.25)}`, salt)));
+      if (ax > 0.45) return glass(`edge ${Math.floor(y / 0.25)}`, () => pick(PALE_GLASS, chanceOf(`edge ${Math.floor(y / 0.25)}`, salt)));
       const r = Math.hypot(x, y - 0.75);
       if (roundel && r < 0.2) return r > 0.175 ? glass('rim', PEARL) : roundel(x / 0.13, (y - 0.75) / 0.13) ? glass('charge', paint) : glass(`roundel ${y > 0.75}`, ground);
       const name = quarry(x, y, 7);
-      const chance = chanceOf(name, salt + 1);
-      // One pane in twelve is coloured.
-      return glass(name, chance * 12 < 1 ? pick(bright, chance * 12) : pick(PALE_GLASS, chanceOf(name, salt)));
+      return glass(name, () => {
+        const chance = chanceOf(name, salt + 1);
+        // One pane in twelve is coloured.
+        return chance * 12 < 1 ? pick(bright, chance * 12) : pick(PALE_GLASS, chanceOf(name, salt));
+      });
     };
   },
 };
@@ -203,7 +205,7 @@ export function glazingSheet(design: GlazingDesign, seed: number): Sheet {
       if (at === undefined) {
         at = colours.length;
         names.set(name, at);
-        colours.push(colour);
+        colours.push(typeof colour === 'function' ? colour() : colour);
       }
       // From 2, since 0 is stone, and a pane and its mirror image are a pair.
       return at * 2 + (isRight ? 3 : 2);

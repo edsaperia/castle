@@ -24,8 +24,17 @@ const TRUNK: Colour = [92, 66, 44];
 const LINE = 0.011;
 
 /** A figure put at a place in a scene, at a size, facing right or left. */
-const placed = (parts: readonly Part[], at: readonly [number, number], size: number, dark: Colour, flip = false) => (x: number, y: number) =>
-  figureAt(parts, ((x - at[0]) / size) * (flip ? -1 : 1), (y - at[1]) / size, LINE / size, dark);
+function placed(parts: readonly Part[], at: readonly [number, number], size: number, dark: Colour, flip = false) {
+  // Most of a scene is beside it, so its box is looked at first.
+  const limbs = parts.flatMap((part) => part.limbs);
+  const line = LINE / size;
+  const reach = (k: 0 | 1) => limbs.flatMap((limb) => [limb[k] - limb[4], limb[k] + limb[4], limb[k + 2] - limb[5], limb[k + 2] + limb[5]]);
+  const [left, right, low, high] = [Math.min(...reach(0)) - line, Math.max(...reach(0)) + line, Math.min(...reach(1)) - line, Math.max(...reach(1)) + line];
+  return (px: number, py: number): Colour | undefined => {
+    const [x, y] = [((px - at[0]) / size) * (flip ? -1 : 1), (py - at[1]) / size];
+    return x < left || x > right || y < low || y > high ? undefined : figureAt(parts, x, y, line, dark);
+  };
+}
 
 /** Small flowers scattered on a ground: none nearer the edge than `margin`, nor on top of each other. */
 function scatter(rng: Rng, count: number, margin: number, apart: number, dyes: Dyes, low = 0, high = 1) {
