@@ -42,15 +42,11 @@ const expectSeamless = (pairs: readonly (readonly [Picture, Picture])[], most = 
 const allPairs = (versions: readonly Picture[]) => versions.flatMap((a) => versions.map((b) => [a, b] as const));
 const each = (count: number) => Array.from({ length: count }, (_, k) => k);
 
-/** The colours along the edges of a version, `deep` pixels in. */
-function edgesOf({ width, height, pixels }: Picture, deep: number): number[] {
-  const found: number[] = [];
-  for (let i = 0; i < width * height; i++) {
-    const [x, y] = [i % width, Math.floor(i / width)];
-    if (Math.min(x, y, width - 1 - x, height - 1 - y) < deep) found.push(...pixels.subarray(i * 4, i * 4 + 3));
-  }
-  return found;
-}
+/** Whether two versions are the same all round their edges, `deep` pixels in. */
+const sameEdges = (one: Picture, other: Picture, deep: number): boolean => one.pixels.every((value, i) => {
+  const [x, y] = [Math.floor(i / 4) % one.width, Math.floor(i / 4 / one.width)];
+  return Math.min(x, y, one.width - 1 - x, one.height - 1 - y) >= deep || value === other.pixels[i];
+});
 
 describe.each(CARPET_DESIGNS)('a %s carpet', (design) => {
   it.each([1, 2])('has a field whose every version carries on into every other, across and along (seed %i)', (seed) => {
@@ -74,7 +70,7 @@ describe.each(CARPET_DESIGNS)('a %s carpet', (design) => {
     const sheet = carpetField(design, 1);
     const [first, ...others] = each(6).map((k) => versionOf(sheet, k));
     for (const version of others) {
-      expect(edgesOf(version, 10)).toEqual(edgesOf(first, 10));
+      expect(sameEdges(version, first, 10)).toBe(true);
       expect(version.pixels.every((value, i) => value === first.pixels[i])).toBe(false);
     }
   });
@@ -96,7 +92,7 @@ describe.each(BOOKSHELF_KINDS)('bookshelves of %s', (kind) => {
   it('have the same wood at the edges of every version, and carry on from bay to bay', () => {
     const versions = each(12).map((k) => versionOf(bookshelves, k));
     const [first] = versions;
-    for (const version of versions) expect(edgesOf(version, 3)).toEqual(edgesOf(first, 3));
+    for (const version of versions) expect(sameEdges(version, first, 3)).toBe(true);
     expectSeamless(versions.map((version, k) => [version, versions[(k + 1) % 12]] as const));
     // Yet no two hold the same books.
     for (const version of versions.slice(1)) expect(version.pixels.every((value, i) => value === first.pixels[i])).toBe(false);
