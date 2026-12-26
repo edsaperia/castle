@@ -32,18 +32,18 @@ export const MATERIAL_NAMES = Object.keys(TILING_MATERIALS) as MaterialName[];
 
 /** How each material takes the brush. The white stone is painted lightly, so that it still looks smooth. */
 const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
-  'Ashlar wall': { stroke: 13, strength: 0.6, broken: 0.35 },
-  'Carved stone': { stroke: 13, strength: 0.6, broken: 0.35 },
-  'Rubble wall': { stroke: 11, strength: 0.65, broken: 0.7 },
-  'Flagstone floor': { stroke: 11, strength: 0.65, broken: 0.55 },
+  'Ashlar wall': { stroke: 13, strength: 0.6, broken: 0.35, form: 'along' },
+  'Carved stone': { stroke: 13, strength: 0.6, broken: 0.35, form: 'along' },
+  'Rubble wall': { stroke: 11, strength: 0.65, broken: 0.7, form: 'along' },
+  'Flagstone floor': { stroke: 11, strength: 0.65, broken: 0.55, form: 'along' },
   'Chequered tile floor': { stroke: 9, strength: 0.5, broken: 0.6 },
   'Plank floor': { stroke: 8, strength: 0.55, broken: 0.6, upright: true },
-  'Roof slates': { stroke: 11, strength: 0.65, broken: 0.7 },
+  'Roof slates': { stroke: 11, strength: 0.65, broken: 0.7, form: 'up' },
   'Rough timber': { stroke: 9, strength: 0.55, broken: 0.6, upright: true },
   'Wrought iron': { stroke: 11, strength: 0.6, broken: 0.8 },
   Gilding: { stroke: 11, strength: 0.6, broken: 0.8 },
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
-  'Meadow grass': { stroke: 9, strength: 0.35, broken: 0.6 },
+  'Meadow grass': { stroke: 9, strength: 0.35, broken: 0.6, form: 'up' },
   Gravel: { stroke: 7, strength: 0.4, broken: 0.6 },
   'Box hedge': { stroke: 7, strength: 0.35, broken: 0.6 },
 };

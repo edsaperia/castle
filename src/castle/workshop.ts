@@ -1,4 +1,5 @@
 // Other threads that make the slow parts of a castle, so that the page never stands still while they do.
+import { paintStyle } from '../style';
 import { buffersIn } from './packed';
 import type { OrderFor, ResultOf, TaskName } from './tasks';
 import type { Answer, Order } from './worker';
@@ -66,7 +67,8 @@ export function createWorkshop(): Workshop {
     make: (task, order, { thread: which = THREAD[task], isGiven = false } = {}) => new Promise((resolve, reject) => {
       // If the browser refuses the thread or the order, that is the reason this fails.
       const worker = thread(which);
-      worker.postMessage({ id: ++last, task, order } satisfies Order, isGiven ? [...buffersIn(order)] : []);
+      // Each thread paints in the page's style.
+      worker.postMessage({ id: ++last, task, order, style: paintStyle() } satisfies Order, isGiven ? [...buffersIn(order)] : []);
       waiting.set(last, { task, which, resolve, reject });
     }),
   };
