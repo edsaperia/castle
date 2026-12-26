@@ -26,6 +26,7 @@ function build(seed: number) {
   document.body.classList.add('making');
   // Two frames, so that the notice is on the screen before the work holds the page up.
   requestAnimationFrame(() => requestAnimationFrame(() => {
+    const began = performance.now();
     try {
       castle = createCastle(asked.recipe, seed);
     } catch (error) {
@@ -34,6 +35,7 @@ function build(seed: number) {
     }
     view.show(castle, createSky(skyOver(castle.plan.seed, asked.sky)));
     walk = createWalk(castle.level, castle.start);
+    canvas.dataset.made = String(Math.round(performance.now() - began));
     const address = new URLSearchParams(location.search);
     address.set('seed', String(castle.plan.seed));
     link.href = `?${address}`;

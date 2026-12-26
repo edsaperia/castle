@@ -17,8 +17,8 @@ import { designsFor, glassSheetTexture, paintTile, tileTexture } from './glassSh
 import { holeLine } from './halfWall';
 import { createLampShapes, createLampsView, type LampShapes, type LampsView } from './lampsView';
 import type { MeshData } from './meshData';
-import { createShafts, type Shafts } from './shafts';
-import { Sightlines, type OuterDoor, type Sight } from './sight';
+import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
+import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
 /** Upright angle of view. On a phone held sideways this shows about 100° across. */
 const FIELD_OF_VIEW = 60;
@@ -97,6 +97,7 @@ function darkDoor({ from, to, width, foot, springing, top }: OuterDoor, material
 }
 
 export function createCastleView(canvas: HTMLCanvasElement): CastleView {
+  const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
@@ -107,7 +108,7 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   const { direct } = light;
   direct.castShadow = true;
   // Fine enough for a window's bars on a computer; a phone's chip gets a quarter of it.
-  direct.shadow.mapSize.setScalar(window.matchMedia('(pointer: coarse)').matches ? 2048 : 4096);
+  direct.shadow.mapSize.setScalar(isPhone ? 2048 : 4096);
   direct.shadow.bias = -0.0006;
   direct.shadow.normalBias = 0.035;
   Object.assign(direct.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 5, far: 150 });
@@ -200,15 +201,16 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
   }
   new ResizeObserver(resize).observe(canvas);
 
-  function showWhatIsSeen(sight: Sight) {
+  let sight: Sight | undefined;
+
+  function showWhatIsSeen() {
+    if (!sight) return;
     for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
-    outside!.visible = dome.object.visible = sight.outside;
     for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
     const eye = { x: last!.x, y: last!.y, z: last!.z };
     lamps!.showFor(sight.rooms, sight.outside, eye);
     shafts!.showFor(sight.rooms, eye);
     effort.rooms = sight.rooms.size;
-    effort.outside = sight.outside;
   }
 
   return {
@@ -249,12 +251,12 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
       const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
       const crown = standingCrown(materials.library, dressed.crown);
-      lightInRoom(crown, materials.light, dressed.roomNumbers.get(topRoom)!, 0.4);
+      lightInRoom(crown, materials.light, dressed.roomNumbers.get(topRoom)!, 0.2);
       rooms.get(topRoom)!.add(crown);
       doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
       lampShapes ??= createLampShapes(materials.library, materials.light);
       lamps = createLampsView(dressed.lamps, dressed.roomNumbers, lampShapes, materials.library, materials.light, rooms);
-      shafts = createShafts(dressed, seen, pictureOf);
+      shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
 
       const { terrain } = ground;
       const patches = landPatches(terrain).map((geometry) => {
@@ -311,8 +313,12 @@ export function createCastleView(canvas: HTMLCanvasElement): CastleView {
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
       if (place !== stoodAt) {
         stoodAt = place;
-        showWhatIsSeen(sightlines.from(view.x, -view.z, view.y - 0.8));
+        sight = sightlines.from(view.x, -view.z, view.y - 0.8);
+        showWhatIsSeen();
       }
+      // The outside is most of what there is to draw, so it is left out when no way out is in front of the player.
+      effort.outside = looksOut(sight!, view, Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect));
+      outside!.visible = dome.object.visible = effort.outside;
       camera.position.set(view.x, view.y, view.z);
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();

@@ -11,8 +11,10 @@ import type { Sky } from '../sky/sky';
 import type { Point } from '../grid/grid';
 import type { Storeys } from './storeys';
 
-/** The most shafts there are at once, and made ones kept for when the player comes back. */
+/** The most shafts there are at once, on a computer and on a phone. */
 export const MOST_SHAFTS = 6;
+export const FEWER_SHAFTS = 3;
+/** Made ones kept for when the player comes back. */
 const MOST_KEPT = 24;
 const FURTHEST = 9;
 const MOTES = 90;
@@ -86,7 +88,7 @@ export interface Shafts {
   dispose(): void;
 }
 
-export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pictureOf: (tile: number) => THREE.DataTexture): Shafts {
+export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pictureOf: (tile: number) => THREE.DataTexture, most: number): Shafts {
   const object = new THREE.Group();
   object.name = 'Light shafts';
   const lit = windows.flatMap((window) => {
@@ -110,7 +112,7 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
       const place = new THREE.Vector3(eye.x, eye.y, eye.z);
       const next = lit.filter(({ window }) => rooms.has(window.room))
         .map((one) => ({ one, away: one.middle.distanceTo(place) })).filter(({ away }) => away < FURTHEST)
-        .sort((a, b) => a.away - b.away).slice(0, MOST_SHAFTS).map(({ one }) => one);
+        .sort((a, b) => a.away - b.away).slice(0, most).map(({ one }) => one);
       for (const one of shown) if (!next.includes(one)) object.remove(made.get(one)!.object);
       for (const one of next) {
         const own = made.get(one) ?? make(one);

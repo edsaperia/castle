@@ -215,7 +215,8 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
     prop.traverse((part) => {
       if (part instanceof THREE.PointLight) lights.push(part);
       if (part.name === 'Fire') fires.push({ room: lamp.room!, burn: part.userData.burn as (seconds: number) => void });
-      part.castShadow = part.receiveShadow = false;
+      part.castShadow = false;
+      part.receiveShadow = true;
     });
     for (const part of lights) part.removeFromParent();
     lightInRoom(prop, light, roomNumbers.get(lamp.room)!, SKY_SHARE);

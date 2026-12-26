@@ -11,13 +11,16 @@ import type { Sky } from '../sky/sky';
 import { MOST_LAMPS, type Lamp } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
-const FLAME_LIGHT = new THREE.Color(0xffa860);
+const FLAME_LIGHT = new THREE.Color(0xffae6a);
 /** The props' lamps are given for Three.js; this much brighter reads well on white stone. */
 const LAMP_GAIN = 1.35;
 /** The glass pictures are painted to look right shining; the light through them has to outshine the candles. */
-const LET_THROUGH = 1.25;
+const LET_THROUGH = 1.7;
 /** Fog indoors is this much of the fog outside. */
 const INDOOR_FOG = 0.12;
+
+/** The carved stone's chisel marks are kept faint: a candle close by throws them into relief like the grain of wood. */
+export const CARVED_STONE_RELIEF = 0.25;
 
 export interface CastleLight {
   readonly uniforms: Record<string, { value: unknown }>;
@@ -94,7 +97,7 @@ const PARS = `
       float near = clamp(1.0 - pow(square / (more.x * more.x), 2.0), 0.0, 1.0);
       float t = seconds + more.y * 100.0;
       float flicker = 0.93 + 0.035 * sin(t * 7.3) + 0.025 * sin(t * 12.7) + 0.02 * sin(t * 23.9);
-      sum += lamp.w * flicker * near * near * (0.75 * max(dot(facing, way) * inversesqrt(square), 0.0) + 0.25) / (square + 0.12);
+      sum += lamp.w * flicker * near * near * (0.85 * max(dot(facing, way) * inversesqrt(square), 0.0) + 0.15) / (square + 0.3);
     }
     return lampColour * sum;
   }`;
@@ -116,7 +119,10 @@ const lightCorner = (room: string, spill: string, sky: string) => `
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       if (ownRoom > 0) {
         vec4 fromSun = vDirectionalShadowCoord[0];
-        reflectedLight.directDiffuse *= throughGlass * texture2D(sunThroughGlass, fromSun.xy / fromSun.w).rgb;
+        vec3 glass = texture2D(sunThroughGlass, fromSun.xy / fromSun.w).rgb;
+        // The map is coarse, and mixes neighbouring panes to a grey: this brings their colours back.
+        glass = max(mix(vec3(dot(glass, vec3(0.3, 0.6, 0.1))), glass, 2.2), 0.0);
+        reflectedLight.directDiffuse *= throughGlass * glass;
       }
     #endif
     vec3 facing = inverseTransformDirection(normal, viewMatrix);
@@ -164,6 +170,7 @@ export function lightInRoom(prop: THREE.Object3D, { uniforms }: CastleLight, roo
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
     if (!made.has(object.material)) {
       const material = object.material.clone();
+      if (material.name === 'Carved stone') material.normalScale.setScalar(CARVED_STONE_RELIEF);
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms, { ownRoomNumber: { value: room }, ownSkyShare: { value: skyShare } });
         shader.vertexShader = shader.vertexShader

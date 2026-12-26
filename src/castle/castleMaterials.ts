@@ -2,7 +2,7 @@
 // the light that was worked out beforehand for each corner.
 import * as THREE from 'three';
 import { createMaterialLibrary, type MaterialLibrary, type MaterialName } from '../materials/library';
-import { createCastleLight, lightByCorner, type CastleLight } from './castleLight';
+import { CARVED_STONE_RELIEF, createCastleLight, lightByCorner, type CastleLight } from './castleLight';
 import type { CastleMaterial, MeshData } from './meshData';
 
 export interface CastleMaterials {
@@ -28,7 +28,9 @@ export function createCastleMaterials(seed: number): CastleMaterials {
         const [own, bumps] = [map!.clone(), normalMap!.clone()];
         // The castle's shapes carry lengths, not shares of a repeat.
         for (const texture of [own, bumps]) texture.repeat.setScalar(1 / library.span(stone));
-        material = lightByCorner(new THREE.MeshLambertMaterial({ map: own, normalMap: bumps }), light);
+        const lambert = new THREE.MeshLambertMaterial({ map: own, normalMap: bumps });
+        if (stone === 'Carved stone') lambert.normalScale.setScalar(CARVED_STONE_RELIEF);
+        material = lightByCorner(lambert, light);
         material.name = name;
         // Thin walls keep the light out better if their backs cast the shadow too.
         material.shadowSide = THREE.DoubleSide;

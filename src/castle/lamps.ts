@@ -32,10 +32,10 @@ export const MOST_LAMPS = 6;
 
 /** How high its light is over the foot of each kind (below its hook, for a chandelier), and how far out it stands. */
 const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach: number }> = {
-  Chandelier: { up: -0.5, out: 0, strength: 2.1, reach: 7 },
+  Chandelier: { up: -0.5, out: 0, strength: 1.15, reach: 5.5 },
   'Floor candelabrum': { up: 0.85, out: 0.05, strength: 0.8, reach: 4.5 },
   'Wall torch': { up: 0.34, out: 0.3, strength: 0.75, reach: 5 },
-  Fireplace: { up: 0.3, out: 0.45, strength: 1.9, reach: 6 },
+  Fireplace: { up: 0.3, out: 0.45, strength: 1.3, reach: 6 },
 };
 
 /** Torches are fixed this high over the floor: over the player's head where they stand out. */
