@@ -1,0 +1,214 @@
+:root {
+  --ink: #2f2b26;
+  --quiet: #6b6458;
+  --paper: #faf7f0;
+  --accent: #b3261e;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  font: 16px/1.3 system-ui, sans-serif;
+  color: var(--ink);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 12px 20px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+#summary {
+  max-width: 34em;
+  margin: 4px auto 10px;
+}
+
+#summary.refused {
+  padding: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+}
+
+#diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+#legend {
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  margin: 12px auto;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  text-align: left;
+}
+
+#legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#legend svg {
+  flex: none;
+}
+
+/* The diagram */
+
+.band {
+  fill: #efe9dc;
+}
+
+.band.other {
+  fill: #e4dccb;
+}
+
+svg text {
+  fill: var(--ink);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+svg text.floor {
+  fill: var(--quiet);
+  font-size: 11px;
+  text-anchor: start;
+}
+
+svg text.name,
+svg text.path-number {
+  font-weight: 600;
+}
+
+svg text.room-number {
+  fill: #fff;
+  font-weight: 600;
+  dominant-baseline: central;
+}
+
+polyline {
+  fill: none;
+  stroke: var(--path, #857c6d);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+polyline.link {
+  stroke-width: 2;
+}
+
+/* The rungs of a stair. */
+polyline.climb {
+  stroke-width: 12;
+  stroke-dasharray: 3 3;
+}
+
+.path-1 { --path: #257de0; }
+.path-2 { --path: #f47230; }
+.path-3 { --path: #00b894; }
+.path-4 { --path: #f2a600; }
+.path-5 { --path: #ee7fac; }
+.path-6 { --path: #008a17; }
+
+circle {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+circle.entrance,
+circle.waypoint {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+circle.topRoom {
+  fill: var(--accent);
+}
+
+polyline.mirror-line {
+  stroke: var(--quiet);
+  stroke-width: 1;
+  stroke-dasharray: 6 5;
+}
+
+/* The controls */
+
+#recipe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px 12px;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #cfc6b4;
+  background: #fffdf8;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.stepper {
+  display: flex;
+  gap: 4px;
+}
+
+#recipe input,
+#recipe select,
+#recipe button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+#recipe button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#recipe .stepper button {
+  flex: 0 0 44px;
+  font-size: 20px;
+}
+
+.stepper input {
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  #recipe {
+    grid-template-columns: repeat(5, 170px) 110px;
+    justify-content: center;
+  }
+}

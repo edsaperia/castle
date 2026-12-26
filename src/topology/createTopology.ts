@@ -1,0 +1,279 @@
+import { readRecipe, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
+import { createRng } from '../rng';
+import type { Connection, Place, PlaceKind, Topology } from './topology';
+
+type Side = 'left' | 'right';
+const opposite = { left: 'right', right: 'left' } as const;
+
+/** A place while the castle is being made. */
+interface Draft {
+  kind: PlaceKind;
+  floor: number;
+  /** Its mirror image: itself on the mirror line, and also itself when there is no symmetry. */
+  twin: Draft;
+  /** What a place on a path is joined to beside it: a side room, a joining room, or the next path. */
+  left: Draft | null;
+  right: Draft | null;
+}
+
+/**
+ * Makes the topology a recipe asks for. The same recipe and seed always give the same one.
+ *
+ * The paths run side by side, each with places of its own on every floor. Rooms and links are then hung on
+ * them, and nothing hung on a path ever joins the entrance or the top room. So the top room has exactly one
+ * way in per path, and there can never be more separate paths than were asked for.
+ *
+ * With mirror symmetry the first path is the mirror image of the last, and so on inwards. Whatever is done
+ * to one path is done to its mirror image in the same step.
+ */
+export function createTopology(request: RecipeRequest, seed: number): Topology {
+  const reading = readRecipe(request);
+  if (!reading.ok) throw new Error(reading.refusals.join(' '));
+  return new TopologyMaker(reading.recipe, seed).make();
+}
+
+class TopologyMaker {
+  private readonly rng;
+  private readonly mirrored: boolean;
+  private readonly pathCount: number;
+  private readonly entrance: Draft;
+  private readonly topRoom: Draft;
+  /** The places on each path, floor by floor in walking order: `onPath[path][floor - 1]`. */
+  private readonly onPath: Draft[][][];
+  /** The gaps between neighbouring paths that already have something across them, as `gapKey` names them. */
+  private readonly bridged = new Set<string>();
+
+  constructor(private readonly recipe: CastleRecipe, seed: number) {
+    this.rng = createRng(seed);
+    this.mirrored = recipe.symmetry === 'mirror';
+    this.pathCount = recipe.pathsToTopRoom;
+    this.entrance = draft('entrance', 1);
+    this.topRoom = draft('topRoom', recipe.floors);
+    this.onPath = Array.from({ length: this.pathCount }, () => Array.from({ length: recipe.floors }, () => []));
+  }
+
+  make(): Topology {
+    this.addRooms();
+    this.addLinks();
+    this.fillWithWaypoints();
+    return this.write();
+  }
+
+  // Choosing at random.
+
+  private below(count: number): number {
+    return Math.floor(this.rng() * count);
+  }
+
+  private pick<T>(choices: readonly T[]): T {
+    return choices[this.below(choices.length)];
+  }
+
+  private anyFloor(): number {
+    return 1 + this.below(this.recipe.floors);
+  }
+
+  // Paths, gaps and their mirror images. Gap g lies between paths g and g + 1.
+
+  private twinPath(path: number): number {
+    return this.mirrored ? this.pathCount - 1 - path : path;
+  }
+
+  private twinGap(gap: number): number {
+    return this.mirrored ? this.pathCount - 2 - gap : gap;
+  }
+
+  private onMirrorLine(path: number): boolean {
+    return this.mirrored && this.twinPath(path) === path;
+  }
+
+  private isMiddleGap(gap: number): boolean {
+    return this.mirrored && this.twinGap(gap) === gap;
+  }
+
+  private openGaps(floor: number): number[] {
+    return range(this.pathCount - 1).filter((gap) => !this.bridged.has(gapKey(gap, floor)));
+  }
+
+  // Rooms.
+
+  private addRooms() {
+    const { otherDestinationRooms: rooms, floors } = this.recipe;
+    if (!this.mirrored) {
+      for (let i = 0; i < rooms; i++) this.addRoomAnywhere();
+      return;
+    }
+    // Rooms come in mirrored pairs, except those on the mirror line. An odd number needs an odd number there.
+    // The middle path has space for any number; between two middle paths there is space for one on each floor.
+    const middlePath = this.pathCount % 2 === 1;
+    const space = middlePath ? rooms : floors;
+    let onTheLine = rooms % 2;
+    for (let pair = 0; pair < Math.floor(rooms / 2); pair++) {
+      if (onTheLine + 2 <= space && this.rng() < 0.25) onTheLine += 2;
+    }
+    for (let i = 0; i < onTheLine; i++) {
+      const middle = Math.floor((this.pathCount - 1) / 2);
+      if (middlePath) {
+        this.addToPath('destinationRoom', middle, this.anyFloor());
+      } else {
+        const open = range(floors).map((below) => below + 1).filter((floor) => this.openGaps(floor).includes(middle));
+        this.addJoiningRoom(middle, this.pick(open));
+      }
+    }
+    for (let i = onTheLine; i < rooms; i += 2) this.addRoomAnywhere();
+  }
+
+  /** Adds a room off the mirror line, and its mirror image with it: on a path, beside one, or joining two. */
+  private addRoomAnywhere() {
+    const floor = this.anyFloor();
+    const paths = range(this.pathCount).filter((path) => !this.onMirrorLine(path));
+    const gaps = this.openGaps(floor).filter((gap) => !this.isMiddleGap(gap));
+    const ways = [
+      () => this.addSideRoom(this.below(this.pathCount), floor, this.pick(['left', 'right'])),
+      ...(paths.length > 0 ? [() => this.addToPath('destinationRoom', this.pick(paths), floor)] : []),
+      ...(gaps.length > 0 ? [() => this.addJoiningRoom(this.pick(gaps), floor)] : []),
+    ];
+    this.pick(ways)();
+  }
+
+  /** Puts a new place somewhere along a path's stretch of one floor, and its mirror image along the twin path. */
+  private addToPath(kind: PlaceKind, path: number, floor: number): Draft {
+    const stretch = this.onPath[path][floor - 1];
+    const position = this.below(stretch.length + 1);
+    const place = draft(kind, floor);
+    stretch.splice(position, 0, place);
+    const twinPath = this.twinPath(path);
+    if (twinPath !== path) {
+      const twin = pairWithNew(place);
+      this.onPath[twinPath][floor - 1].splice(position, 0, twin);
+    }
+    return place;
+  }
+
+  /** A junction on a path with nothing on the given side yet: sometimes one already there, otherwise a new one. */
+  private junctionFreeOn(side: Side, path: number, floor: number): Draft {
+    const free = this.onPath[path][floor - 1].filter((place) => place.kind === 'junction' && place[side] === null);
+    return free.length > 0 && this.rng() < 0.5 ? this.pick(free) : this.addToPath('junction', path, floor);
+  }
+
+  private addSideRoom(path: number, floor: number, side: Side) {
+    const junction = this.junctionFreeOn(side, path, floor);
+    const room = draft('destinationRoom', floor);
+    junction[side] = room;
+    if (this.mirrored) junction.twin[opposite[side]] = pairWithNew(room);
+  }
+
+  /** A room between two neighbouring paths, with a way in from each. */
+  private addJoiningRoom(gap: number, floor: number) {
+    const [left, right] = this.bridge(gap, floor);
+    const room = draft('destinationRoom', floor);
+    left.right = room;
+    right.left = room;
+    if (this.mirrored && !this.isMiddleGap(gap)) {
+      const twin = pairWithNew(room);
+      left.twin.left = twin;
+      right.twin.right = twin;
+    }
+  }
+
+  // Links between neighbouring paths.
+
+  private addLinks() {
+    for (const floor of range(this.recipe.floors).map((i) => i + 1)) {
+      for (const gap of range(this.pathCount - 1)) {
+        if (this.twinGap(gap) < gap || this.bridged.has(gapKey(gap, floor)) || this.rng() >= 1 / 3) continue;
+        const [left, right] = this.bridge(gap, floor);
+        left.right = right;
+        right.left = left;
+        if (this.mirrored) {
+          left.twin.left = right.twin;
+          right.twin.right = left.twin;
+        }
+      }
+    }
+  }
+
+  /**
+   * The two junctions, one on each side of a gap, for something to go across it. A gap is crossed at most once
+   * on each floor, so what crosses it never has to cross another connection on that floor.
+   */
+  private bridge(gap: number, floor: number): [Draft, Draft] {
+    this.bridged.add(gapKey(gap, floor)).add(gapKey(this.twinGap(gap), floor));
+    const left = this.junctionFreeOn('right', gap, floor);
+    return [left, this.isMiddleGap(gap) ? left.twin : this.junctionFreeOn('left', gap + 1, floor)];
+  }
+
+  // Finishing.
+
+  /** Gives every path a place on every floor. On a floor between the ground and the top it may cross to another stair. */
+  private fillWithWaypoints() {
+    for (const path of range(this.pathCount)) {
+      if (this.twinPath(path) < path) continue;
+      for (const [i, stretch] of this.onPath[path].entries()) {
+        if (stretch.length > 0) continue;
+        const between = i > 0 && i < this.recipe.floors - 1;
+        this.addToPath('waypoint', path, i + 1);
+        if (between && this.rng() < 0.5) this.addToPath('waypoint', path, i + 1);
+      }
+    }
+  }
+
+  private write(): Topology {
+    // In reading order: floor by floor from the ground, and path by path from the left.
+    const drafts = new Set([this.entrance]);
+    for (const i of range(this.recipe.floors)) {
+      for (const place of this.onPath.flatMap((stretches) => stretches[i])) {
+        if (place.left?.kind === 'destinationRoom') drafts.add(place.left);
+        drafts.add(place);
+        if (place.right?.kind === 'destinationRoom') drafts.add(place.right);
+      }
+    }
+    drafts.add(this.topRoom);
+
+    const ids = new Map<Draft, string>();
+    const counts = { destinationRoom: 0, junction: 0, waypoint: 0 };
+    const words = { destinationRoom: 'room', junction: 'junction', waypoint: 'waypoint' };
+    for (const place of drafts) {
+      if (place.kind === 'entrance') ids.set(place, 'entrance');
+      else if (place.kind === 'topRoom') ids.set(place, 'top-room');
+      else ids.set(place, `${words[place.kind]}-${++counts[place.kind]}`);
+    }
+    const id = (place: Draft) => ids.get(place)!;
+
+    const connections: Connection[] = [];
+    const connect = (from: Draft, to: Draft) =>
+      connections.push({ from: id(from), to: id(to), kind: from.floor === to.floor ? 'level' : 'climb' });
+    const paths = this.onPath.map((stretches) => [this.entrance, ...stretches.flat(), this.topRoom]);
+    for (const path of paths) path.slice(1).forEach((place, i) => connect(path[i], place));
+    // Everything beside a path is joined once from its left end. A room at the left end belongs to the place on its right.
+    for (const place of paths.flatMap((path) => path.slice(1, -1))) {
+      if (place.left?.kind === 'destinationRoom') connect(place.left, place);
+      if (place.right) connect(place, place.right);
+    }
+
+    return {
+      floors: this.recipe.floors,
+      places: [...drafts].map((place): Place => ({ id: id(place), kind: place.kind, floor: place.floor })),
+      connections,
+      paths: paths.map((path) => path.map(id)),
+      mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,
+    };
+  }
+}
+
+function draft(kind: PlaceKind, floor: number): Draft {
+  const place = { kind, floor, left: null, right: null } as Omit<Draft, 'twin'> as Draft;
+  place.twin = place;
+  return place;
+}
+
+/** Makes a place's mirror image, a place of its own. */
+function pairWithNew(place: Draft): Draft {
+  const twin = draft(place.kind, place.floor);
+  twin.twin = place;
+  place.twin = twin;
+  return twin;
+}
+
+const range = (count: number) => Array.from({ length: Math.max(count, 0) }, (_, i) => i);
+const gapKey = (gap: number, floor: number) => `${gap}/${floor}`;
