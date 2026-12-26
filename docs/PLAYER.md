@@ -25,6 +25,8 @@ The step is two stairs high because, near the middle of a spiral stair, the body
 
 The movement asks a level only two questions: what surface is below a place, and what is the nearest thing to the body. `createMeshLevel(geometries)` answers them for any Three.js geometries, given in the drawing's coordinates (y up). It keeps their triangles in a bounding volume hierarchy, from the library three-mesh-bvh. Anything that must be solid goes in, drawn or not.
 
+It can also say where a line first meets a surface (`cast`), which only the prototypes ask ([PROTOTYPES.md](PROTOTYPES.md)).
+
 To put the player in another level: `createWalk(createMeshLevel(geometries), placePlayer(x, y, z, yaw))`, then `look`, `advance` and `view` for each picture.
 
 ## Controls (`controls.ts`, `sticks.ts`, `settings.ts`, `controlsOnPage.ts`)
@@ -39,6 +41,10 @@ To put the player in another level: `createWalk(createMeshLevel(geometries), pla
 ## The practice ground (`src/walk/`)
 
 The cathedral sketch stands on the castle site, which is levelled for it. It has no stair, so two towers with spiral stairs, joined by a high bridge, stand to its north. Invisible barriers keep the player out of water deeper than 1 m and on the map. Trees stop the player at the trunk; the branches do not.
+
+## Prototypes
+
+`walk.advance(seconds, wish, own)` takes, in each tick, `own(player)` in place of walking: that is how a climb or a rope moves the player ([PROTOTYPES.md](PROTOTYPES.md)).
 
 ## Known limits
 

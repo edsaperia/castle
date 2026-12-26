@@ -1,6 +1,7 @@
 // What the player sees of the castle. Only the rooms in sight are drawn, and the outside and the land only when some of
 // the outside is in sight; only its cloths and flames move, so its shadows are drawn once. It has to run on a phone.
 import * as THREE from 'three';
+import { EYE_HEIGHT } from '../player/measures';
 import type { View } from '../player/walk';
 import { createWind } from '../props/cloths';
 import { createSkyLight } from '../render/skyLight';
@@ -11,7 +12,8 @@ import type { Sky } from '../sky/sky';
 import { lightByCarried } from './carriedLight';
 import { glassMaterials } from './castleLight';
 import { OUTDOORS } from './doors';
-import type { FeatureView, InSight } from './feature';
+import type { Extent } from './extents';
+import type { FeatureView } from './feature';
 import { FEATURES, lightsOf, propsOf } from './features';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
@@ -27,6 +29,7 @@ import { createLandView, type LandView } from './landView';
 import type { Surface } from '../materials/surface';
 import type { CastleMaterial, MeshData } from './meshData';
 import type { Glass } from './tasks';
+import { LOOK_AGAIN } from './outlook';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
@@ -46,6 +49,9 @@ const PAUSE = 0.25;
 
 /** Seconds between pictures while the player stands still. */
 const STILL_PICTURE = 1 / 24;
+
+/** Small things are shown this much further round than the camera sees, and chosen again when it has turned half as far, in radians. */
+const TURN_AGAIN = 0.2;
 
 /** What the last picture took. */
 export interface Effort { triangles: number; draws: number; rooms: number; outside: boolean }
@@ -78,6 +84,8 @@ interface Shown {
   /** The dark sheets in the doors that lead out of rooms. */
   doors: { room: string; sheet: THREE.Mesh }[];
   sightlines: Sightlines;
+  /** What stands outside and can be hidden by the castle, with where it is. */
+  hideable: { mesh: THREE.Object3D; extent: Extent }[];
   shafts: Shafts;
   land: LandView;
   tufts: TuftsView;
@@ -137,7 +145,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
   let [time, drawnAt] = [0, 0];
   let stoodAt = '';
+  const lookedFrom = new THREE.Vector3();
   let changed = true;
+  let isResized = true;
   let last: View | undefined;
   let sharpness = SHARPEST;
   let [slow, counted] = [0, 0];
@@ -188,22 +198,60 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     camera.updateProjectionMatrix();
     // For the size of the dust.
     camera.userData.pixelsHigh = clientHeight * renderer.getPixelRatio();
-    changed = true;
+    changed = isResized = true;
   }
   new ResizeObserver(resize).observe(canvas);
 
   let sight: Sight | undefined;
 
-  function showWhatIsSeen({ rooms, doors, shafts, land, tufts, features, props }: Shown) {
-    if (!sight) return;
-    for (const [id, room] of rooms) room.visible = sight.rooms.has(id);
-    for (const { room, sheet } of doors) sheet.visible = sight.outside && !sight.rooms.has(room);
-    const eye = { x: last!.x, y: last!.y, z: last!.z };
-    const seen: InSight = { rooms: sight.rooms, outside: sight.outside, eye };
-    for (const one of features) one.showFor?.(seen);
+  /** Leaves out what the castle hides from where the player stands. */
+  function hideWhatIsHidden({ rooms, doors, land, hideable, sightlines }: Shown) {
+    const { rooms: inSight, outside } = sight!;
+    for (const [id, room] of rooms) room.visible = inSight.has(id);
+    if (!outside) return;
+    const sees = (extent: Extent) => sightlines.outlook.sees(extent);
+    doors.forEach(({ room, sheet }, i) => { sheet.visible = !inSight.has(room) && sees(sightlines.doorsAt[i]); });
+    for (const { mesh, extent } of hideable) mesh.visible = sees(extent);
+    land.hide(sees);
+  }
+
+  /** What the camera sees and a little more, for the turn the player may make before it is worked out again. */
+  const wide = new THREE.PerspectiveCamera();
+  const inFront = new THREE.Frustum();
+  const lookedAlong = { yaw: 0, pitch: 0 };
+
+  /** Shows the pieces, the lamps and what else is small, of what is in sight and in front of the player. */
+  function showPieces({ sightlines, features, props }: Shown, { x, y, z, yaw, pitch }: View) {
+    const { rooms, outside, seesInRoom } = sight!;
+    Object.assign(lookedAlong, { yaw, pitch });
+    const upright = THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2);
+    wide.fov = FIELD_OF_VIEW + 2 * THREE.MathUtils.radToDeg(TURN_AGAIN);
+    // Wider by the same angle to each side.
+    wide.aspect = Math.tan(Math.min(1.5, Math.atan(Math.tan(upright) * camera.aspect) + TURN_AGAIN)) / Math.tan(upright + TURN_AGAIN);
+    wide.near = NEAREST;
+    wide.far = FURTHEST;
+    wide.updateProjectionMatrix();
+    wide.position.set(x, y, z);
+    wide.rotation.set(pitch, yaw, 0, 'YXZ');
+    wide.updateMatrixWorld();
+    inFront.setFromProjectionMatrix(wide.projectionMatrix.clone().multiply(wide.matrixWorldInverse));
+    const near = new THREE.Sphere();
+    const sees = (room: string | null, ball: THREE.Sphere) => {
+      const { center: { x: px, y: height, z: pz }, radius } = ball;
+      near.copy(ball).radius += LOOK_AGAIN;
+      if (!inFront.intersectsSphere(near)) return false;
+      return room === null || room === OUTDOORS ? outside && sightlines.outlook.seesBall(px, -pz, height, radius) : seesInRoom(room, px, -pz, height, radius);
+    };
+    const eye = { x, y, z };
+    for (const one of features) one.showFor?.({ rooms, outside, eye, sees });
     // Doors in the open are in no room.
-    const places = sight.outside ? new Set([...sight.rooms, OUTDOORS]) : sight.rooms;
-    for (const one of props) one.showFor(places, eye);
+    const places = outside ? new Set([...rooms, OUTDOORS]) : rooms;
+    for (const one of props) one.showFor(places, eye, sees);
+  }
+
+  function showWhatIsSeen({ shafts, land, tufts }: Shown) {
+    if (!sight) return;
+    const eye = { x: last!.x, y: last!.y, z: last!.z };
     shafts.showFor(sight.rooms, eye);
     land.showFor(eye);
     tufts.showFor(eye);
@@ -237,7 +285,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const sightlines = new Sightlines(dressed.storeys);
       const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
       const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
-      const stone = [...dressed.outside, stoneOnLand].flatMap(meshesOf);
+      const outdoors = [...dressed.outside, stoneOnLand].flat();
+      const stone = meshesOf(outdoors);
+      const hideable = stone.map((mesh, i) => ({ mesh, extent: outdoors[i].extent! }));
       await pause();
 
       const { sheet: pixels, pictures } = await painted.glass;
@@ -273,7 +323,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, shafts, land, tufts, features, props: [],
+        object, rooms, outside, doors, sightlines, hideable, shafts, land, tufts, features, props: [],
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
@@ -357,11 +407,20 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       }
       last = view;
       changed = false;
-      // A step of a hand's breadth is worth looking again.
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
+      let hasMoved = false;
+      if (stoodAt === '' || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN) {
+        hasMoved = true;
+        lookedFrom.set(view.x, view.y, view.z);
+        sight = shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y);
+        hideWhatIsHidden(shown);
+      }
+      const turned = Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw)));
+      if (hasMoved || isResized || Math.max(turned, Math.abs(view.pitch - lookedAlong.pitch)) > TURN_AGAIN / 2) showPieces(shown, view);
+      isResized = false;
+      // A step of a hand's breadth is worth choosing again how finely to draw what is near.
       if (place !== stoodAt) {
         stoodAt = place;
-        sight = shown.sightlines.from(view.x, -view.z, view.y - 0.8);
         showWhatIsSeen(shown);
       }
       // The outside is most of what there is to draw, so it is left out when no way out is in front of the player.

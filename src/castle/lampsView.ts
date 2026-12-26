@@ -5,9 +5,10 @@ import type { MaterialLibrary, MaterialName } from '../materials/library';
 import { chandelier, floorCandelabrum, wallTorch } from '../props/candles';
 import { fireplace } from '../props/fires';
 import { Parts, post, box } from '../props/parts';
-import { createCopies, createFlames, flameMaterial, type CornerLight, type Flame } from './copies';
+import { createCopies, createFlames, flameMaterial, GLOW, type CornerLight, type Flame } from './copies';
 import { metres } from '../scale';
 import { lightByCorner, lightInRoom, type CastleLight } from './castleLight';
+import type { InSight } from './feature';
 import type { Lamp, LampKind } from './lamps';
 
 type SharedKind = Exclude<LampKind, 'Fireplace'>;
@@ -91,8 +92,8 @@ function simpleShape(kind: SharedKind, library: MaterialLibrary, { flames }: Sha
 
 export interface LampsView {
   readonly object: THREE.Object3D;
-  /** Shows the lamps of the rooms in sight, those nearest the eye in full. */
-  showFor(rooms: ReadonlySet<string>, outside: boolean, eye: { x: number; y: number; z: number }): void;
+  /** Shows the lamps in sight, those nearest the eye in full. */
+  showFor(seen: InSight): void;
   burn(seconds: number): void;
   dispose(): void;
 }
@@ -131,6 +132,15 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   const hanging = shared.filter(({ chain }) => chain > 0);
   const chains = createCopies(object, [{ geometry: shapes.chain, material: shapes.iron }], hanging.length);
 
+  /** Round each lamp where it hangs or stands, with the glow of its flames and its chain. */
+  const balls = new Map(shared.map((lamp) => {
+    const { full, simple } = drawn.get(lamp.kind)!;
+    const ball = full.ball.clone().union(simple.ball);
+    for (const { at, height } of shapes.full.get(lamp.kind)!.flames) ball.union(new THREE.Sphere(at, height * GLOW));
+    if (lamp.chain > 0) ball.union(new THREE.Sphere(new THREE.Vector3(0, lamp.chain / 2, 0), lamp.chain / 2));
+    return [lamp, ball.applyMatrix4(matrices.get(lamp)!)] as const;
+  }));
+
   const flameCount = shared.reduce((sum, { kind }) => sum + shapes.full.get(kind)!.flames.length, 0);
   const flames = createFlames(object, flameCount, shapes.flames);
 
@@ -161,18 +171,21 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   const spot = new THREE.Vector3();
   return {
     object,
-    showFor(rooms, outside, eye) {
+    showFor({ rooms, outside, eye, sees }) {
       inSight = rooms;
       const seen = shared.filter(({ room }) => (room === null ? outside : rooms.has(room)));
       const away = ({ at: [x, y, z] }: Lamp) => Math.hypot(x - eye.x, -y - eye.z, z - eye.y);
       const at = (lamp: Lamp) => ({ matrix: matrices.get(lamp)!, light: lightOf(lamp) });
+      const inView = new Set(seen.filter((lamp) => sees(lamp.room, balls.get(lamp)!)));
       const burning: Flame[] = [];
       for (const kind of KINDS) {
         const own = seen.filter((lamp) => lamp.kind === kind).sort((a, b) => away(a) - away(b));
         const close = own.filter((lamp, i) => i < MOST_IN_FULL && away(lamp) < NEAR);
-        drawn.get(kind)!.full.show(close.map(at));
-        drawn.get(kind)!.simple.show(own.slice(close.length).map(at));
+        // The nearest are chosen from all round, so that turning changes nothing.
+        drawn.get(kind)!.full.show(close.filter((lamp) => inView.has(lamp)).map(at));
+        drawn.get(kind)!.simple.show(own.slice(close.length).filter((lamp) => inView.has(lamp)).map(at));
         for (const lamp of own) {
+          if (!inView.has(lamp)) continue;
           for (const flame of shapes.full.get(kind)!.flames) {
             spot.copy(flame.at).applyMatrix4(matrices.get(lamp)!);
             burning.push([spot.x, spot.y, spot.z, flame.height]);
@@ -180,7 +193,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
         }
       }
       flames.show(burning);
-      chains.show(hanging.filter((lamp) => seen.includes(lamp)).map((lamp) => ({
+      chains.show(hanging.filter((lamp) => inView.has(lamp)).map((lamp) => ({
         matrix: matrices.get(lamp)!.clone().multiply(new THREE.Matrix4().makeScale(1, lamp.chain, 1)), light: lightOf(lamp),
       })));
     },

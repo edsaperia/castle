@@ -1,14 +1,14 @@
-// Paints the plants that grow on the castle's ledges, as one plain picture of eight: two tufts of grass, a shrub, stems in
-// flower, two lengths of hanging ivy and two of ivy climbing from the ground. Row 0 is the bottom.
+// Paints the plants that grow on the castle's ledges, as one plain picture of six: two tufts of grass, a shrub, stems in
+// flower and two lengths of hanging ivy. Row 0 is the bottom.
 import { createRng, type Rng } from '../rng';
 import type { Colour } from '../materials/surface';
 
-export type Plant = 'grass' | 'shrub' | 'flowers' | 'hanging ivy' | 'climbing ivy';
+export type Plant = 'grass' | 'shrub' | 'flowers' | 'hanging ivy';
 
 const TILE = 192;
 export const PLANT_SHEET = { width: TILE * 4, height: TILE * 2 };
 /** The tiles of each plant, counted from the bottom left along each row. */
-export const PLANT_TILES: Record<Plant, readonly number[]> = { grass: [0, 1], shrub: [2], flowers: [3], 'hanging ivy': [4, 5], 'climbing ivy': [6, 7] };
+export const PLANT_TILES: Record<Plant, readonly number[]> = { grass: [0, 1], shrub: [2], flowers: [3], 'hanging ivy': [4, 5] };
 
 /** A tile's left, bottom, width and height as texture coordinates, a little inside its edges. */
 export function plantBox(tile: number): readonly [number, number, number, number] {
@@ -85,19 +85,6 @@ function hangingIvy(tile: Tile, rng: Rng) {
   }
 }
 
-function climbingIvy(tile: Tile, rng: Rng) {
-  // From one old stem at the foot, out like a fan and up, each branch as far as it has got.
-  for (let k = 0; k < 19; k++) {
-    const side = (k / 18 - 0.5) * 2;
-    const lean = side * 0.95 + (rng() - 0.5) * 0.3;
-    const length = (0.4 + 0.58 * rng()) * (1 - Math.abs(side) * 0.25);
-    tile.stroke(0.5 + side * 0.07, 0, Math.PI / 2 - lean, length, lean * 1.1, 0.014, BARK, 0.75, (px, py, _, share) => {
-      const spread = 0.05 + 0.1 * Math.sin(share * Math.PI);
-      for (let n = 0; n < 3; n++) if (rng() < 0.85) ivyLeaf(tile, rng, px + (rng() - 0.5) * spread, Math.max(0.03, py + (rng() - 0.5) * 0.07), 0.62 + rng() * 0.5);
-    });
-  }
-}
-
 function shrub(tile: Tile, rng: Rng) {
   for (let k = 0; k < 11; k++) {
     const lean = (k / 10 - 0.5) * 2 + (rng() - 0.5) * 0.3;
@@ -124,7 +111,7 @@ export function paintPlants(seed: number): Uint8Array<ArrayBuffer> {
   const pixels = new Uint8Array(PLANT_SHEET.width * PLANT_SHEET.height * 4);
   // Clear pixels are green too, or a pale rim would show round every leaf from afar.
   for (let i = 0; i < pixels.length; i += 4) pixels.set([112, 128, 74, 0], i);
-  const painters = [(t: Tile, r: Rng) => grass(t, r, 0.95), (t: Tile, r: Rng) => grass(t, r, 0.7), shrub, flowers, hangingIvy, hangingIvy, climbingIvy, climbingIvy];
+  const painters = [(t: Tile, r: Rng) => grass(t, r, 0.95), (t: Tile, r: Rng) => grass(t, r, 0.7), shrub, flowers, hangingIvy, hangingIvy];
   painters.forEach((paint, tile) => paint(new Tile(pixels, tile), createRng(seed * 31 + tile)));
   return pixels;
 }
