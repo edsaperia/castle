@@ -12,16 +12,17 @@ When this file describes the code differently from how it is, follow the code, s
 - **Screenshots never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.
 - **The generator**, agreed by Ed and the coordinator on 2026-12-25/26 in [issue #5](https://github.com/edsaperia/castle/issues/5): castle recipe → topology (destination rooms and paths) → floor plan on the sketch grid, with symmetry → cells filled by piece rules. In full, with the grid's geometry: [docs/GENERATOR.md](docs/GENERATOR.md).
 - **First build** (Ed, 2026-12-26, question 12): a thin slice through the whole pipeline, as three PRs in turn: (1) the project's scaffold and the sketch grid in 3D; (2) recipe → topology, with tests, drawn as a diagram; (3) a crude floor plan of that topology on the grid, with mirror symmetry, as plain 3D blocks.
-- **GitHub Pages must be switched on by Ed** (repository Settings, Pages, Source: GitHub Actions) before the first deploy, or that deploy fails with a 404, as Night Factor's first one did (2026-12-05).
+- **Scale** (Ed, 2026-12-26, from PR #9's calls): one grid unit, an octagon's edge, is **2 m**, and the **floor height is 2 units** (a 4 m storey). GitHub Pages is switched on (Ed, 2026-12-26); `main` deploys to https://edsaperia.github.io/castle/.
 - **Deploys:** every push to `main` deploys (`.github/workflows/deploy.yml`), so every change reaches `main` by pull request and merging is Ed's decision (dev-ops CONVENTIONS, *Branches and merging*). A documents-only change rides the next real pull request or waits for Ed's word.
 - **How the project is run:** by the Castle Coordinator, under the shared rules in `edsaperia/dev-ops` (AGENTS.md, then owner/PROFILE.md, which is Ed; CONVENTIONS.md). Ed works with the coordinator directly in its session. It asks him one decision at a time, multiple choice with the recommended option first, and records each ask on GitHub the same turn: during a design discussion as a comment on that discussion's issue (Ed, 2026-12-25: one issue rather than a PR per answer), otherwise under *Waiting on Ed* here. Each builder brief carries the coordinator's session id, so a finished builder can wake it.
+- **Deferred work:** the register is [issue #12](https://github.com/edsaperia/castle/issues/12) (item, why deferred, condition to act, where). The coordinator re-reads it at the end of each task.
 - **This repository is public:** no keys, tokens or private material are committed here.
 
 ## Waiting on Ed
 
 Every open ask of Ed, recorded the turn it is made; an item is removed when he answers. Design questions are on their discussion issue (#5 for the generator).
 
-- **Switch on GitHub Pages** (repository Settings, Pages, Source: GitHub Actions) before the first build's PR merges; the coordinator asks when that PR is ready.
+- (none open)
 
 ## Glossary
 
@@ -40,4 +41,15 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **octagon**, **diamond**, **tilted square**: the pure cell shapes (edge 1, edge 1, edge ≈ 1.707).
 - **joining cell**: a cell that mixes shapes; Ed's sketch is a **half octagon** (half tilted square, half octagon).
 - **pattern**: a way the page fills a patch of the grid with cuts: **Classic** (all octagon cuts), **Tilted squares** (all even), **Island** (octagon cuts in a middle block, even outside) or **Random** (from the seed).
-- **floor**: one storey of the columns the cells rise into.
+- **floor**: one storey of the columns the cells rise into; **floor height** 2 units.
+- **room**: one or more joined cells, open to each other, with a height in floors or open to the sky.
+- **arcade** / **doorway**: an arch that fills its edge but for half a pier at each end / a narrower arch in a wall.
+- **rib vault**: a ceiling of ribs from a cell's corners to its middle, with curved **webs** between.
+- **landing**: the level side of a spiral stair, where its doors are.
+- **merlon** / **crenel** / **wall-walk**: the upright and the gap of a battlement / the path behind it.
+- **gallery**: an arcaded upper walkway open to a taller room or a court.
+- **buttress** / **flying buttress**: a pier against an outside wall / a half arch over a lower roof to a pier beyond it.
+- **broach spire**: a spire square at the foot and octagonal above.
+- **pinnacle**: a small spired pier on a tower's corner.
+- **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
+- **high bridge**: a walkway on one arch between two towers.
