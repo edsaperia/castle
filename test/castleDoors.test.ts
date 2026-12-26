@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -93,8 +93,10 @@ describe('the castle’s doors', () => {
     expect(halls).toBeGreaterThan(1);
   });
 
+  let again: ReturnType<typeof dressCastle>;
+  beforeAll(() => { again = dressCastle(firstPlan(DEMO_RECIPE, 1)); });
+
   it('are the same for the same castle, and others for another', () => {
-    const again = dressCastle(firstPlan(DEMO_RECIPE, 1));
     expect(again.doors).toEqual(CASTLES[0].doors);
     expect(again.propLight.doors).toEqual(CASTLES[0].propLight.doors);
     expect(CASTLES[1].doors.pieces).not.toEqual(CASTLES[0].doors.pieces);

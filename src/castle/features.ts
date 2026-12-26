@@ -15,6 +15,7 @@ import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
 import { greatArches } from './features/greatArches';
+import { guards } from './features/guards';
 import { lamps } from './features/lamps';
 import { mouldings } from './features/mouldings';
 import { overChannel } from './features/overChannel';
@@ -51,6 +52,7 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   wallParts,
+  guards,
 ];
 
 /** What one feature has made. */

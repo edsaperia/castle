@@ -71,8 +71,10 @@ describe('magic', () => {
 });
 
 describe('the corners of a castle’s buildings', () => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle({}, 1); });
+
   it('are closed, seen from the open air on any side', () => {
-    const castle = standCastle({}, 1);
     const { storeys } = castle.dressed;
     const see = looker(castle);
     let looks = 0;
@@ -95,8 +97,10 @@ describe('the corners of a castle’s buildings', () => {
 });
 
 describe('a room that hangs out over open air', () => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle({}, 3); });
+
   it('is closed underneath, right to the outside of its walls', () => {
-    const castle = standCastle({}, 3);
     const { storeys } = castle.dressed;
     const see = looker(castle);
     const isIndoors = (floor: number, cell: string | undefined) => { const here = storeys.at(floor, cell); return here === 'solid' || (here !== undefined && !here.openToSky); };

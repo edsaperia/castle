@@ -166,6 +166,9 @@ describe('gates and portcullises shut with bars', () => {
     expect(tried).toBeGreaterThan(50);
   });
 
+  let again: ReturnType<typeof dressCastle>;
+  beforeAll(() => { again = dressCastle(firstPlan(DEMO_RECIPE, 1)); });
+
   it('are, with railings, the only closed ones with bars, and their light and place are the same each time', () => {
     each(castles, ({ dressed: { doors, storeys } }) => {
       expect([...doors.blind.values()].map(({ style }) => style.kind).filter((kind) => kind !== 'door')).toEqual([]);
@@ -177,7 +180,6 @@ describe('gates and portcullises shut with bars', () => {
         expect(isGate || storeys.grilles.some(({ between }) => between.some((cell) => (storeys.at(1, cell) as Room)?.openToSky)), room).toBe(true);
       }
     });
-    const again = dressCastle(firstPlan(DEMO_RECIPE, 1));
     expect(again.storeys.grilles).toEqual(castles[0].dressed.storeys.grilles);
     expect(again.propLight.doors).toEqual(castles[0].dressed.propLight.doors);
   });
