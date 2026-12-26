@@ -12,13 +12,17 @@ export interface BrushworkLook {
   upright?: boolean;
 }
 
+/** The two pixels that a pixel's paint was taken from, and how much of it is the second's. */
+export type PaintAt = (pixel: number) => { first: number; second: number; share: number };
+
 /**
  * Goes over a surface's colours with a brush: short strokes that follow a slowly turning direction, each one
  * colour, taken from the picture under its middle (Ed, 2026-12-26: "a bit of a painterly look"). A picture that
  * repeats still does. The relief is left alone, so smooth stone stays smooth. If `regions` numbers each pixel's
- * region, such as a pane of glass, no stroke carries paint out of the region under its middle.
+ * region, such as a pane of glass, no stroke carries paint out of the region under its middle. `onPainted` is
+ * told where each pixel's paint came from, so that other values can be spread the same way.
  */
-export function brushwork(surface: Surface, seed: number, { stroke, strength, broken, upright = false }: BrushworkLook, regions?: Int32Array): Surface {
+export function brushwork(surface: Surface, seed: number, { stroke, strength, broken, upright = false }: BrushworkLook, regions?: Int32Array, onPainted?: (paintAt: PaintAt) => void): Surface {
   const { width, height, tiles } = surface;
   const across = Math.max(3, Math.round(width / stroke));
   const up = Math.max(3, Math.round(height / stroke));
@@ -94,5 +98,6 @@ export function brushwork(surface: Surface, seed: number, { stroke, strength, br
       }
     }
   }
+  onPainted?.((i) => ({ first: under[nearest[i]], second: under[second[i]], share: share[i] }));
   return surface;
 }

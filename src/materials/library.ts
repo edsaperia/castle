@@ -4,6 +4,8 @@ import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
 import { gilding, plankFloor, roughTimber, tapestry, wroughtIron } from './timberMetalCloth';
+import { brushworkWithTones } from './tones';
+import { lessRepeated } from './variedMaterial';
 
 /** Every material that repeats, by name. Each is a function from a seed to its surface. */
 export const TILING_MATERIALS = {
@@ -38,9 +40,15 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
 };
 
+/** Seen over large areas and without joints, so that one part of the picture can fade into another. */
+const WITHOUT_JOINTS: ReadonlySet<MaterialName> = new Set(['Carved stone', 'Rough timber']);
+
 export function tilingSurface(name: MaterialName, seed: number): Surface {
   const own = deriveSeed(seed, name);
-  return brushwork(TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork'), BRUSHWORK[name]);
+  const [surface, strokes] = [TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork')];
+  if (surface.pieces) return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
+  if (WITHOUT_JOINTS.has(name)) surface.isInPatches = true;
+  return brushwork(surface, strokes, BRUSHWORK[name]);
 }
 
 export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Surface, isColour: boolean): THREE.DataTexture {
@@ -67,7 +75,7 @@ export function surfaceMaterial(surface: Surface): THREE.MeshStandardMaterial {
     material.emissiveMap = texture(surface.glow, surface, true);
     material.emissive.set(0xffffff);
   }
-  return material;
+  return lessRepeated(material, surface);
 }
 
 /** Frees a material and its textures. */

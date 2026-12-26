@@ -1,7 +1,16 @@
 import { wrap } from './noise';
+import type { Tones } from './tones';
 
 /** A colour as red, green and blue, 0 to 255, in sRGB. */
 export type Colour = readonly [number, number, number];
+
+/** The separate stones, tiles or boards of a surface. */
+export interface Pieces {
+  /** Which piece each pixel belongs to. */
+  of: Int32Array;
+  /** The kind of each piece, where two kinds are meant to look different, such as dark and light tiles. */
+  kinds?: Uint8Array;
+}
 
 /** A picture of a material as plain data. Row 0 is the bottom row and x runs to the right. */
 export interface Surface {
@@ -17,6 +26,12 @@ export interface Surface {
   relief: Float32Array;
   /** The light each pixel gives off, as red, green, blue and alpha, for glass lit from behind. */
   glow?: Uint8ClampedArray;
+  /** The stones, tiles or boards it is made of, if it has any. */
+  pieces?: Pieces;
+  /** What lets its tones change from one repeat to the next (`tones.ts`). */
+  tones?: Tones;
+  /** Whether it has no joints, so that it can be laid on in patches from here and there in its picture. */
+  isInPatches?: boolean;
   /** 0 is a mirror, 1 is chalk. */
   roughness: number;
   /** 0 for everything but metal. */
