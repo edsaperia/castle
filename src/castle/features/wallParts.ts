@@ -2,6 +2,7 @@
 // (docs/WEATHERING.md). The stone's own weathering is in its shader, which this tells where north is.
 import type { Point } from '../../grid/grid';
 import { entrancesOf } from '../entrances';
+import { FLOOR } from '../measures';
 import { feature, type Building } from '../feature';
 import { createOnWallsView } from '../onWallsView';
 import { isOnGround, outerWalls, type OuterWall } from '../outerWalls';
@@ -16,6 +17,10 @@ declare module '../feature' {
 /** The smallest court that the sun gets down into. */
 const SUNNY_COURT = 4;
 
+/** Under the decks of balconies there are brackets, and nothing grows up among them. */
+const underBalconies = ({ plan }: Building) => plan.walkways.filter(({ kind }) => kind === 'balcony').flatMap(({ floor, sides }) => sides.flatMap(({ edge: [[px, py], [qx, qy]] }) =>
+  [0, 0.25, 0.5, 0.75, 1].map((share) => ({ at: [px + (qx - px) * share, py + (qy - py) * share, (floor - 1) * FLOOR - 0.2] as const, radius: 0.65 }))));
+
 function grow(castle: Building): OnWalls {
   const { storeys, plan, roofs, chance, onWalls, made: { lamps, cloths } } = castle;
   const walls = outerWalls(castle);
@@ -25,6 +30,7 @@ function grow(castle: Building): OnWalls {
     walls, chance, isOverBanner: overBanner(cloths.hung),
     mayStart: (wall: OuterWall) => wall.holes.every(({ low }) => low > 0.5) && isOnGround(wall, { storeys }),
     clear: [
+      ...underBalconies(castle),
       ...lamps.filter(({ room }) => room === null).map(({ at }) => ({ at, radius: 0.55 })),
       // The slits for archers.
       ...onWalls.filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.5).map(({ from, to, low, high }) => ({ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (low + high) / 2] as const, radius: (high - low) / 2 + 0.2 })),

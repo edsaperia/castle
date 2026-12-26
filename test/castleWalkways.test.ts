@@ -110,12 +110,12 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
   it('have nothing hanging or standing in them, and no window behind a stair', () => {
     const { plan, dressed } = castle;
     /** How far a place is along a walkway's side and out from it, and over its deck. */
-    const isIn = (walkway: Walkway, [x, y, z]: readonly number[], spare: number) => walkway.sides.some(({ edge: [[px, py], [qx, qy]] }) => {
+    const isIn = (walkway: Walkway, [x, y, z]: readonly number[], spare: number, ends = 0.02) => walkway.sides.some(({ edge: [[px, py], [qx, qy]] }) => {
       const length = Math.hypot(qx - px, qy - py);
       const [dx, dy] = [(qx - px) / length, (qy - py) / length];
       const [along, out] = [(x - px) * dx + (y - py) * dy, (y - py) * dx - (x - px) * dy];
       const deck = (walkway.floor - 1) * 2;
-      return along > 0.02 && along < length - 0.02 && out > 0.05 && out < WALKWAY_REACH + spare && z > deck - 0.1 && z < deck + 1;
+      return along > ends && along < length - ends && out > 0.05 && out < WALKWAY_REACH + spare && z > deck - 0.1 && z < deck + 1;
     });
     const { hung } = placeCloths(dressed);
     for (const walkway of plan.walkways) {
@@ -123,6 +123,16 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
       for (const { at, model } of dressed.furnishings.pieces) expect(isIn(walkway, at, 0), `${dressed.furnishings.models[model].kind} in ${walkway.id}`).toBe(false);
       for (const { at, model } of dressed.doors.pieces) expect(isIn(walkway, at, 0), `${dressed.doors.models[model].kind} in ${walkway.id}`).toBe(false);
       for (const { at: [x, y, top], height, width, room } of hung) for (let z = top; z > top - height; z -= 0.4) expect(isIn(walkway, [x, y, z], room ? width / 2 : 0), `a banner in ${walkway.id}`).toBe(false);
+      // Nor does anything grow up through it, nor on the wall over it as high as a player's head, nor through its brackets. At its ends
+      // it can come up to a wall that has its own.
+      const through = dressed.wallParts.meshes.reduce((sum, { positions }) => {
+        for (let i = 0; i < positions.length; i += 3) {
+          const at = [positions[i], -positions[i + 2], positions[i + 1]];
+          if (isIn(walkway, at, 0, 0.25) || walkway.kind === 'balcony' && isIn(walkway, [at[0], at[1], at[2] + 0.4], 0, 0.25)) sum++;
+        }
+        return sum;
+      }, 0);
+      expect(through, `corners of what grows, in ${walkway.id}, ${walkway.kind}`).toBe(0);
       if (walkway.kind !== 'outsideStair') continue;
       for (const { cell, side, floor } of dressed.windows) {
         const { from, to } = dressed.storeys.cells.get(cell)!.sides[side];
