@@ -96,6 +96,8 @@ export class Storeys {
   private readonly fillings = new Map<string, Filling>();
   private readonly openings = new Map<string, Opening>();
   private readonly cuts: CutMap;
+  /** The cells over a river or a gorge, inside the walls and out, where there is no ground. */
+  private readonly channel: ReadonlySet<string>;
   /** Where a flight in the open leaves or reaches a landing, as `floor landing cell`. */
   private readonly flightEnds = new Set<string>();
   /** What has been found to stand on each side, by floor. */
@@ -106,6 +108,8 @@ export class Storeys {
     const plan = this.plan = withOpenWells(whole);
     this.cuts = plan.floors[0].cuts;
     this.cells = cellsOf(this.cuts);
+    const { angle, halfWidth } = plan.channel ?? { angle: 0, halfWidth: 0 };
+    this.channel = new Set([...this.cells.values()].filter(({ centre: [x, y] }) => Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) < halfWidth).map(({ id }) => id));
     for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
     for (const [floor, cell] of towers) this.fillings.set(`${floor} ${cell}`, 'solid');
     let highest = Math.max(plan.floors.length, ...towers.map(([floor]) => floor));
@@ -170,10 +174,16 @@ export class Storeys {
       if (opening.kind !== 'arcade') return { kind: 'wall', opening: 'doorway' };
       return { kind: 'wall', opening: [cell, side.beyond!].some((id) => this.hasSharpEnd(id, side)) ? 'narrowArcade' : 'arcade' };
     }
+    // The ground ends at the edge of a river or a gorge.
+    if (floor === 1 && isRoom(here) && there === undefined && this.isOverChannel(side.beyond)) return { kind: 'parapet' };
     if (!isRoom(here) || here.kind === 'courtyard' || isWay || this.flightEnds.has(`${floor} ${cell} ${side.beyond}`)) return CLEAR;
     // Now a wall-walk or a bridge, beside open air or another walk.
     if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
     return { kind: 'battlements' };
+  }
+
+  isOverChannel(cell: string | undefined): boolean {
+    return cell !== undefined && this.channel.has(cell);
   }
 
   /** Whether a cell has a corner sharper than a right angle at either end of one of its sides, as beside an octagon. */

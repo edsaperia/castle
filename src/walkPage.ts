@@ -1,4 +1,4 @@
-import { createControls } from './player/controls';
+import { setUpControls } from './player/controlsOnPage';
 import { createWalk, type Walk } from './player/walk';
 import { createPracticeGround } from './walk/practiceGround';
 import { createWalkView } from './walk/walkView';
@@ -9,7 +9,7 @@ const seedLabel = element<HTMLOutputElement>('#seed');
 const fullScreen = element<HTMLButtonElement>('#full-screen');
 
 const view = createWalkView(canvas);
-const controls = createControls(canvas, element('#move-stick'), element('#look-stick'));
+const { controls } = setUpControls(canvas);
 
 /** The seed is kept in the address (`walk.html?seed=12`), as on the terrain page. */
 const asked = Number.parseInt(new URLSearchParams(location.search).get('seed') ?? '', 10);
@@ -66,7 +66,7 @@ function frame(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
   if (walk) {
-    const { left, up } = controls.takeLook(Math.min(seconds, 0.1));
+    const { left, up } = controls.takeLook();
     walk.look(left, up);
     walk.advance(seconds, controls.wish());
     view.draw(walk.view(), seconds);

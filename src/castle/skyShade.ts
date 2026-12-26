@@ -42,7 +42,14 @@ class Blocks {
   /** Nothing is over this. */
   readonly highest: number;
 
+  /** The way across the channel, if there is one, and how far its banks are from its middle. */
+  private readonly across0: number;
+  private readonly across1: number;
+  private readonly halfWidth: number;
+
   constructor(storeys: Storeys) {
+    const { angle, halfWidth } = storeys.plan.channel ?? { angle: 0, halfWidth: 0 };
+    [this.across0, this.across1, this.halfWidth] = [-Math.sin(angle), Math.cos(angle), halfWidth];
     this.half = storeys.plan.footprint.radius + 3;
     this.across = Math.ceil((this.half * 2) / FINE);
     this.storeysHigh = storeys.highest + 1;
@@ -62,8 +69,13 @@ class Blocks {
     }
   }
 
+  /** Whether a place is over a river or a gorge, whose sides are taken as upright. */
+  private isInChannel(x: number, y: number): boolean {
+    return Math.abs(x * this.across0 + y * this.across1) < this.halfWidth;
+  }
+
   isFilled(x: number, y: number, z: number): boolean {
-    if (z < 0) return true;
+    if (z < 0) return !this.isInChannel(x, y);
     // This runs millions of times for a castle, so it makes no lists.
     const column = Math.floor((x + this.half) / FINE);
     const row = Math.floor((y + this.half) / FINE);
@@ -141,7 +153,7 @@ export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys:
       // From a little in front of the face, clear of its own block, whose edges are only as fine as the blocks are.
       const px = x + nx * 0.36;
       const py = y + ny * 0.36;
-      const pz = Math.max(0.05, z + nz * 0.1);
+      const pz = z > -0.7 ? Math.max(0.05, z + nz * 0.1) : z + nz * 0.1;
       // Up, down, or the nearest of eight ways round.
       const facing = nz > 0.6 ? 8 : nz < -0.6 ? 9 : (Math.round(Math.atan2(ny, nx) / (Math.PI / 4)) + 8) % 8;
       const column = Math.round(px * 2) + 128;
@@ -152,7 +164,7 @@ export function shadeOutside(outside: readonly (readonly MeshData[])[], storeys:
       if (seen === undefined) known.set(key, (seen = skySeen(blocks, px, py, pz, ...FACINGS[facing])));
       let share = THROWN_BACK + (1 - THROWN_BACK) * seen;
       if (Math.abs(nz) < 0.5) {
-        share *= near(z - blocks.floorUnder(px, py, z), FOOT);
+        if (z > -0.7) share *= near(z - blocks.floorUnder(px, py, z), FOOT);
         const under = blocks.topOver(x - nx * 0.36, y - ny * 0.36, z) - LEDGE_DEEP - z;
         if (under > -0.01) share *= near(under, LEDGE);
       }
