@@ -23,6 +23,7 @@ import { glassSheetTexture, tileTexture } from './glassSheet';
 import { SHEET } from './glassTiles';
 import { createBladeMaterial, createTuftsView, GRASS, GRASS_ON_PHONE, layTurf, type TuftsView } from './grassView';
 import { holeLine } from './halfWall';
+import { isIndoors, type Storeys } from './storeys';
 import { entrancesOf, inFrame } from './entrances';
 import { isKept, toGroundsMap } from './grounds';
 import { createLandView, type LandView } from './landView';
@@ -69,12 +70,22 @@ export interface CastleView {
   show(castle: CastleShape, pictures: CastlePictures, sky: Sky, isWanted?: () => boolean): Promise<void>;
   /** Puts the furnishings in the rooms of the castle shown. All its models must be in the store. */
   furnish(castle: CastleShape, store: ModelStore): Promise<void>;
-  /** Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. */
-  draw(view: View, seconds: number): void;
+  /**
+   * Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. `carrier`
+   * is the eye of whoever holds the player's light, if that is not where the picture is drawn from (in third person).
+   */
+  draw(view: View, seconds: number, carrier?: View): void;
+  /**
+   * Puts something that moves in the scene, the player's own body, lit as the land is and shaded indoors, where the sky
+   * does not reach it. It moves itself, and is where `carrier` is.
+   */
+  addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   readonly effort: Effort;
 }
 
 const CANDLELIT = new THREE.Color(0xffae6a).multiplyScalar(0.012);
+/** How much of the sky's light a figure has under a roof, where the stone has only what comes in at the windows. */
+const FIGURE_INDOORS = 0.55;
 
 /** One castle, as it is drawn. */
 interface Shown {
@@ -84,6 +95,7 @@ interface Shown {
   /** The dark sheets in the doors that lead out of rooms. */
   doors: { room: string; sheet: THREE.Mesh }[];
   sightlines: Sightlines;
+  storeys: Storeys;
   /** What stands outside and can be hidden by the castle, with where it is. */
   hideable: { mesh: THREE.Object3D; extent: Extent }[];
   shafts: Shafts;
@@ -140,6 +152,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
+  /** The materials of the figures, and how much of the sky they have now. */
+  const figures: THREE.MeshLambertMaterial[] = [];
+  let figureShade = 1;
   const views = FEATURES.flatMap(({ name, view }) => (view ? [{ name, stage: view({ materials, isPhone, camera }) }] : []));
   /** The colours of the glass that sunlight has come through, as seen from the sun. */
   const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
@@ -323,7 +338,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shafts.object.matrixWorldAutoUpdate = true;
       object.add(shafts.object);
       const next: Shown = {
-        object, rooms, outside, doors, sightlines, hideable, shafts, land, tufts, features, props: [],
+        object, rooms, outside, doors, sightlines, storeys: dressed.storeys, hideable, shafts, land, tufts, features, props: [],
         dispose() {
           object.traverse((one) => {
             if (one instanceof THREE.InstancedMesh) one.dispose();
@@ -389,7 +404,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       changed = true;
     },
 
-    draw(view, seconds) {
+    addFigure(object, material) {
+      lightByCarried(material, materials.light.uniforms);
+      figures.push(material);
+      scene.add(object);
+    },
+
+    draw(view, seconds, carrier = view) {
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!shown) return;
       time += Math.min(seconds, PAUSE);
@@ -430,7 +451,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.rotation.set(view.pitch, view.yaw, 0);
       camera.updateMatrixWorld();
       materials.light.flicker(time);
-      materials.light.carry(view, camera);
+      materials.light.carry(carrier, camera);
+      // Into the shade of a roof over a few steps, as eyes would take it.
+      const feet = carrier.y - 0.8;
+      const isUnderRoof = isIndoors(shown.storeys.at(Math.floor(feet / 2 + 0.2) + 1, shown.storeys.cellAt(carrier.x, -carrier.z)));
+      figureShade += ((isUnderRoof ? FIGURE_INDOORS : 1) - figureShade) * (1 - Math.exp(-4 * Math.min(seconds, PAUSE)));
+      for (const material of figures) material.color.setScalar(figureShade);
       for (const one of shown.features) one.move?.(time);
       grassWind.blow(time);
       materials.flow(time);
