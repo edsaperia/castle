@@ -23,8 +23,8 @@ export const wideHalls = feature({
     const found: Vault[] = [];
     for (const room of plan.rooms) {
       if (!isWideHall(plan, room)) continue;
-      const { rows, bays, springing, top } = shapeOfHall(plan, storeys, room);
-      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top));
+      const { rows, bays, springing, top, widest } = shapeOfHall(plan, storeys, room);
+      const facets = bays.flatMap(({ a, b, isEnd }) => vaultFacets(rows, a, b, isEnd, springing, top, widest));
       found.push({ floor: room.floor + room.floorsHigh - 1, cells: room.cells, facets });
     }
     return found;

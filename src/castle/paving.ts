@@ -8,7 +8,10 @@ const PAVED_BEFORE_GATE = 4;
 /** Whether a cell in the open has paving on the ground: round the rim of a court, and on the way to each gate. The rest is grass. */
 export function isPaved(storeys: Storeys, id: string): boolean {
   const [court, { centre, sides }] = [storeys.at(1, id), storeys.cells.get(id)!];
-  if (isRoom(court)) return sides.some(({ beyond }) => storeys.at(1, beyond) !== court);
+  if (isRoom(court)) {
+    // A cloister's garden is grass right up to its arches.
+    return sides.some(({ beyond }) => { const there = storeys.at(1, beyond); return there !== court && !(isRoom(there) && there.kind === 'cloister'); });
+  }
   return storeys.plan.gates.some(({ edge: [p, q], inward }, i) => {
     // A porch and a bridge have paving of their own, and the ground before them is lower.
     const { porch, bridge } = entrancesOf(storeys.plan)[i];

@@ -271,8 +271,10 @@ describe('the castle’s courts and forecourts', () => {
     each(castles, ({ outside }) => {
       const own = outside.filter((meshes) => meshes.some(({ material }) => material === 'Box hedge' || material === 'Water' || material === 'Gravel'));
       expect(own).toHaveLength(1);
-      expect(own[0].length).toBeLessThanOrEqual(5);
-      expect(own[0].some(({ material }) => material === 'Carved stone' || material === 'Flagstone floor')).toBe(false);
+      // Each of these once, whichever of them its pieces have.
+      const others = own[0].map(({ material }) => material);
+      expect(['Box hedge', 'Flowers', 'Gravel', 'Rough timber', 'Water', 'Wrought iron']).toEqual(expect.arrayContaining(others));
+      expect(new Set(others).size).toBe(others.length);
       expect(own[0].reduce((sum, { index }) => sum + index.length / 3, 0)).toBeLessThan(12_000);
     });
   });
