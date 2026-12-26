@@ -82,7 +82,8 @@ function skin(rings: readonly Radii[], { sides = 18, folds = 0, deep = 0, from =
   return geometry;
 }
 
-const egg = ([x, y, z]: Spot, across: number, high: number, deep: number) => new THREE.SphereGeometry(1, 12, 9).scale(across, high, deep).translate(x, y, z);
+/** Seen from a few metres off, few sides are enough: the light on them is smooth. */
+const egg = ([x, y, z]: Spot, across: number, high: number, deep: number, sides = 8) => new THREE.SphereGeometry(1, sides, Math.max(4, Math.round(sides * 0.7))).scale(across, high, deep).translate(x, y, z);
 
 /** A limb through a few places, thick at each as it says. */
 function limb(...joints: readonly (readonly [...Spot, number])[]): THREE.BufferGeometry {
@@ -91,10 +92,10 @@ function limb(...joints: readonly (readonly [...Spot, number])[]): THREE.BufferG
     const [[ax, ay, az, from], [bx, by, bz, to]] = [joints[k - 1], joints[k]];
     const [a, b] = [new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz)];
     const way = b.clone().sub(a);
-    pieces.push(new THREE.CylinderGeometry(to, from, way.length(), 9, 1, true)
+    pieces.push(new THREE.CylinderGeometry(to, from, way.length(), 7, 1, true)
       .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()))
       .translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2));
-    pieces.push(egg([bx, by, bz], to, to, to));
+    pieces.push(egg([bx, by, bz], to, to, to, 6));
   }
   return mergeGeometries(pieces.map(loosen));
 }
@@ -123,7 +124,7 @@ function figure(shapes: Shapes, kind: StatueFigure, isWorn: boolean) {
   const [noHead, noArm] = [isWorn && (kind === 'Queen' || kind === 'Angel'), isWorn && !(kind === 'Queen' || kind === 'Angel')];
   const head = (...extra: THREE.BufferGeometry[]) => {
     if (noHead) shapes.stone(broken(0.885, 0.036, 3));
-    else shapes.stone(egg(HEAD, 0.043, 0.062, 0.05), new THREE.ConeGeometry(0.009, 0.026, 4).rotateX(-0.35).translate(0, 0.925, 0.063), ...extra);
+    else shapes.stone(egg(HEAD, 0.043, 0.062, 0.05, 12), new THREE.ConeGeometry(0.009, 0.026, 4).rotateX(-0.35).translate(0, 0.925, 0.063), ...extra);
   };
   /** An arm from the shoulder; the hand is where it ends. */
   const arm = (side: number, elbow: Spot, hand: Spot, sleeve = 0.034) => {
@@ -151,7 +152,7 @@ function figure(shapes: Shapes, kind: StatueFigure, isWorn: boolean) {
     shapes.stone(cut(new THREE.CylinderGeometry(0.02, 0.012, 0.47, 4).scale(1, 1, 0.45).translate(0, 0.245, 0.12)), box(0.13, 0.018, 0.018, 0, 0.485, 0.12), bar([new THREE.Vector3(0, 0.485, 0.12), new THREE.Vector3(0, 0.58, 0.12)], 0.009, 2), ball(0.016, 0, 0.59, 0.12));
     return;
   }
-  shapes.stone(skin(ROBE, { folds: 11, deep: 0.1, from: 0.62, phase: kind.length, sides: 22 }));
+  shapes.stone(skin(ROBE, { folds: 11, deep: 0.1, from: 0.62, phase: kind.length, sides: 20 }));
   for (const side of [-1, 1]) shapes.stone(egg([side * 0.05, 0.012, 0.125], 0.028, 0.02, 0.04));
   // A girdle.
   shapes.stone(turned([[0, 0.6], [0.09, 0.6], [0.093, 0.61], [0.09, 0.62], [0, 0.62]], 0, 0, 0, 18).scale(1, 1, 0.82));
@@ -231,15 +232,15 @@ function pillar({ width, height, design = 'Whole', version = 0 }: GardenModel): 
   const shapes = new Shapes();
   const [r, state] = [width * 0.3, design as PillarState];
   shapes.stone(block(width, r * 0.55, 0));
-  shapes.stone(turned([[0, 0], [1.55, 0], [1.6, 0.12], [1.5, 0.26], [1.28, 0.32], [1.24, 0.42], [1.36, 0.52], [1.3, 0.64], [1.04, 0.72]].map(([x, y]) => [x * r, y * r + r * 0.55] as const), 0, 0, 0, 18));
+  shapes.stone(turned([[0, 0], [1.55, 0], [1.6, 0.12], [1.5, 0.26], [1.28, 0.32], [1.24, 0.42], [1.36, 0.52], [1.3, 0.64], [1.04, 0.72]].map(([x, y]) => [x * r, y * r + r * 0.55] as const), 0, 0, 0, 14));
   const foot = r * 1.2;
   const share = state === 'Whole' ? 1 : state === 'Broken' ? 0.62 + 0.09 * (version % 3) : 0.26 + 0.05 * (version % 3);
   const head = height - r * 2.1;
   const top = foot + (head - foot) * share;
   // Eight shallow flutes, and a waist that swells and draws in.
-  const sides = 32;
-  const rings = Array.from({ length: 7 }, (_, j): Radii => {
-    const y = foot + ((top - foot) * j) / 6;
+  const sides = 24;
+  const rings = Array.from({ length: 5 }, (_, j): Radii => {
+    const y = foot + ((top - foot) * j) / 4;
     const wide = r * (1 - 0.16 * ((y - foot) / (head - foot)) ** 1.6);
     return [y, wide, wide];
   });
@@ -255,14 +256,15 @@ function pillar({ width, height, design = 'Whole', version = 0 }: GardenModel): 
   shaft.computeVertexNormals();
   shapes.stone(shaft);
   if (state === 'Whole') {
-    shapes.stone(turned([[0.86, 0], [1.02, 0.08], [0.9, 0.18], [0.92, 0.5], [1.06, 0.95], [1.42, 1.3], [1.42, 1.42], [0, 1.42]].map(([x, y]) => [x * r, y * r + head] as const), 0, 0, 0, 18));
+    shapes.stone(turned([[0.86, 0], [1.02, 0.08], [0.9, 0.18], [0.92, 0.5], [1.06, 0.95], [1.42, 1.3], [1.42, 1.42], [0, 1.42]].map(([x, y]) => [x * r, y * r + head] as const), 0, 0, 0, 14));
     // Curled leaves under the corners of its slab.
     for (let k = 0; k < 8; k++) {
       const angle = (k * Math.PI) / 4 + Math.PI / 8;
       const at = (out: number, y: number) => new THREE.Vector3(Math.sin(angle) * out * r, head + y * r, Math.cos(angle) * out * r);
-      shapes.stone(limb([...at(0.94, 0.25).toArray(), r * 0.17], [...at(1.12, 0.85).toArray(), r * 0.2], [...at(1.5, 1.12).toArray(), r * 0.13]));
+      // Only the curl at the end is round: the rest runs into the bell.
+      shapes.stone(new THREE.CylinderGeometry(r * 0.2, r * 0.14, r * 0.9, 5, 1, true).rotateX(0.32).translate(0, head + r * 0.72, r * 1.08).rotateY(angle), egg([...at(1.42, 1.14).toArray()], r * 0.15, r * 0.13, r * 0.15, 5));
     }
-    shapes.stone(block(width * 0.94, r * 0.4, head + r * 1.4), ball(r * 0.42, 0, head + r * 2.05, 0));
+    shapes.stone(block(width * 0.94, r * 0.4, head + r * 1.4), egg([0, head + r * 2.05, 0], r * 0.42, r * 0.42, r * 0.42));
   } else {
     // What fell from it lies at its foot.
     const drum = new THREE.CylinderGeometry(r * 0.88, r * 0.94, r * 1.7, 14).rotateZ(Math.PI / 2).rotateX(0.4).rotateY(0.5 + version * 1.3);
@@ -282,10 +284,10 @@ function basin(shapes: Shapes, radius: number, height: number, thick: number, si
 /** A bowl on a stem, with a lip: its rim is at `y`. */
 const bowl = (radius: number, y: number, stem: number): THREE.BufferGeometry => turned([
   [stem, y - radius * 0.62], [stem * 1.25, y - radius * 0.56], [radius * 0.45, y - radius * 0.44], [radius * 0.82, y - radius * 0.22], [radius * 0.98, y - radius * 0.03], [radius, y], [radius * 0.93, y], [radius * 0.86, y - radius * 0.07], [0, y - radius * 0.16],
-], 0, 0, 0, 24);
+], 0, 0, 0, 20);
 const stem = (radius: number, from: number, to: number): THREE.BufferGeometry => {
   const tall = to - from;
-  return turned(([[1.9, 0], [1.9, 0.08], [1.35, 0.13], [1.05, 0.22], [1.3, 0.42], [1.55, 0.55], [1.15, 0.72], [0.95, 0.84], [1.2, 0.93], [1.3, 1]] as const).map(([x, y]) => [x * radius, from + y * tall] as const), 0, 0, 0, 16);
+  return turned(([[1.9, 0], [1.9, 0.08], [1.35, 0.13], [1.05, 0.22], [1.3, 0.42], [1.55, 0.55], [1.15, 0.72], [0.95, 0.84], [1.2, 0.93], [1.3, 1]] as const).map(([x, y]) => [x * radius, from + y * tall] as const), 0, 0, 0, 12);
 };
 
 function tieredFountain({ width: w }: GardenModel): GardenShapes {
@@ -375,16 +377,16 @@ function urn({ width: w, height: h, version = 0 }: GardenModel): GardenShapes {
   const foot = h * 0.34;
   shapes.stone(block(w * 0.8, h * 0.05, 0), block(w * 0.66, foot - h * 0.1, h * 0.05), block(w * 0.78, h * 0.05, foot - h * 0.05));
   const tall = h - foot - h * TOPS[version % 3];
-  shapes.stone(turned(([[0.6, 0], [0.6, 0.05], [0.28, 0.13], [0.24, 0.2], [0.62, 0.36], [0.9, 0.58], [0.92, 0.68], [0.7, 0.82], [0.72, 0.88], [1, 0.96], [1, 1], [0.86, 1], [0.8, 0.94], [0, 0.94]] as const).map(([x, y]) => [x * w * 0.5, foot + y * tall] as const), 0, 0, 0, 20));
+  shapes.stone(turned(([[0.6, 0], [0.6, 0.05], [0.28, 0.13], [0.24, 0.2], [0.62, 0.36], [0.9, 0.58], [0.92, 0.68], [0.7, 0.82], [0.72, 0.88], [1, 0.96], [1, 1], [0.86, 1], [0.8, 0.94], [0, 0.94]] as const).map(([x, y]) => [x * w * 0.5, foot + y * tall] as const), 0, 0, 0, 16));
   // Gadroons round its belly.
-  for (let k = 0; k < 10; k++) shapes.stone(egg([0, foot + tall * 0.46, w * 0.37], w * 0.075, tall * 0.15, w * 0.05).rotateY((k * Math.PI) / 5));
+  for (let k = 0; k < 10; k++) shapes.stone(egg([0, foot + tall * 0.46, w * 0.37], w * 0.075, tall * 0.15, w * 0.05, 6).rotateY((k * Math.PI) / 5));
   shapes.add('Box hedge', leafy(w * 0.42, h * TOPS[version % 3] * 0.62, version).translate(0, foot + tall + h * TOPS[version % 3] * 0.36, 0));
   return shapes.finish();
 }
 
 /** A clipped bush: a ball that the shears have not made quite true. */
 function leafy(across: number, high: number, seed: number): THREE.BufferGeometry {
-  const ballShape = new THREE.SphereGeometry(1, 14, 10);
+  const ballShape = new THREE.SphereGeometry(1, 11, 7);
   const position = ballShape.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
