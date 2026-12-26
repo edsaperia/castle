@@ -260,10 +260,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn 
     add({ kind: display.kind, width: fit.width, length: fit.height, version: 0, arms: { seed, house, display } }, room, [...middle, baseOf(floor) + up], facing);
     return true;
   }
+  /** Those hung so far of the guests' houses, which take turns. */
+  let guestShields = 0;
   /** One shield, of a guest's house now and then. */
   function hangShield(room: Room, wall: PlainWall): boolean {
-    const house = chance(`guest shield ${wall.name}`) < 0.35 ? 1 + version(`shield ${wall.name}`, HOUSES - 1) : 0;
-    return hangDisplay(room, wall, { kind: 'Shield', shield: forms[house] }, house);
+    const house = chance(`guest shield ${wall.name}`) < 0.35 ? 1 + (guestShields % (HOUSES - 1)) : 0;
+    const isHung = hangDisplay(room, wall, { kind: 'Shield', shield: forms[house] }, house);
+    if (isHung && house) guestShields++;
+    return isHung;
   }
   function hangWeapon(room: Room, wall: PlainWall): boolean {
     return hangDisplay(room, wall, { kind: 'Weapon', weapon: chance(`weapon ${wall.name}`) < 0.5 ? longArms : shortArms[0] });
@@ -482,7 +486,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, leavesIn 
       dressWalls(room, [[hangTapestry, 0.45], [hangBanner, 0.45]], [[hangBanner, 0.7]]);
     } else if (purpose) {
       rug(purpose === 'store room' || purpose === 'bath room' ? 0 : 0.7);
-      dressWalls(room, [[hangTapestry, purpose === 'store room' ? 0 : 0.2], [hangPainting, purpose === 'store room' ? 0 : 0.25], [hangShield, 0.04]]);
+      dressWalls(room, [[hangTapestry, purpose === 'store room' ? 0 : 0.2], [hangPainting, purpose === 'store room' ? 0 : 0.25], [hangShield, 0.08]]);
     } else {
       if (chance(`table ${room.id}`) < 0.45) layTables(room, 1, 2);
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);

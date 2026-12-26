@@ -93,7 +93,7 @@ export function bath({ width, depth, height, design }: Order): Joinery {
 /** Three panels of painted cloth, hinged, standing in a zigzag. */
 export function foldingScreen({ width, depth, height, timber }: Order): Joinery {
   const work = new Joinery();
-  const wide = width / 3;
+  const wide = (width - 0.0175) / 3;
   const angle = Math.atan2(depth - 0.04, wide);
   const long = Math.hypot(depth - 0.04, wide);
   for (let k = 0; k < 3; k++) {

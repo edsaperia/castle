@@ -41,6 +41,8 @@ const WALK = BODY_RADIUS + 0.02;
 const ROUTE = 0.2;
 /** The floor kept clear before a door, or a way with none. */
 const BEFORE_WAY = 0.5;
+/** And before bars, to come up to them and look through. */
+const BEFORE_GRILLE = 0.85;
 /** The floor kept clear before a fire: its hearth, and room to stand. */
 const FIRE = { width: 0.95, depth: 0.8 };
 const CANDELABRUM = 0.14;
@@ -121,7 +123,7 @@ export class RoomFloor {
         if (stand.kind !== 'wall' || !stand.opening) return;
         const [nx, ny] = leftOf(direction(from, to));
         const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-        this.kept.push(standing(middle, Math.atan2(ny, nx), wayThrough(stand.opening, length).width + 0.06, BEFORE_WAY));
+        this.kept.push(standing(middle, Math.atan2(ny, nx), wayThrough(stand.opening, length).width + 0.06, stand.opening.toLowerCase().endsWith('grille') ? BEFORE_GRILLE : BEFORE_WAY));
         this.ways.push([middle[0] + nx * 0.32, middle[1] + ny * 0.32]);
       });
     }
