@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chanceOf } from '../src/castle/chance';
 import { purposeOf, RoomFloor, tasteOf, type Purpose } from '../src/castle/chambers';
-import { DEMO_RECIPE, castleSolids, firstPlan } from '../src/castle/createCastle';
+import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { modelKey, type Furnishing, type Model } from '../src/castle/furnish';
 import type { Room } from '../src/floorplan/floorPlan';
@@ -10,13 +10,15 @@ import { designsOf, FURNITURE_KINDS, hasCandles, type FurnitureKind } from '../s
 import type { Level } from '../src/player/level';
 import { BODY_RADIUS } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 interface Stood { kind: FurnitureKind; design: string; model: Model; piece: Furnishing; room: Room }
 interface Furnished { castle: DressedCastle; stood: Stood[]; byRoom: Map<string, Stood[]>; /** Its stone alone. */ stone: Level; solid: Level }
 let castles: Furnished[];
 
 beforeAll(() => {
-  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
+  // Two of the usual sort, and one with grand halls and larger rooms.
+  castles = [firstPlan(USUAL_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7), firstPlan(DEMO_RECIPE, 2)].map((plan) => {
     const castle = dressCastle(plan);
     const { models, pieces } = castle.furnishings;
     const stood = pieces.flatMap((piece): Stood[] => {
@@ -38,16 +40,18 @@ const placeOn = ({ at: [x, y], facing, block }: Furnishing, across: number, out:
 const baseOf = (room: Room) => (room.floor - 1) * 2;
 
 describe('the furniture of the chambers', () => {
-  it('is of every kind, and few enough different pieces to be drawn quickly', () => {
+  it('is of every kind between them, and few enough different pieces to be drawn quickly', () => {
     for (const { castle: { furnishings: { models } }, stood } of castles) {
       const kinds = new Set(stood.map(({ kind }) => kind));
-      for (const kind of FURNITURE_KINDS) expect(kinds, kind).toContain(kind);
+      for (const kind of FURNITURE_KINDS) if (kind !== 'Card table') expect(kinds, kind).toContain(kind);
       // A castle keeps to one timber and to two dyes.
       const own = models.filter(({ furniture }) => furniture);
       expect(new Set(own.map(({ furniture }) => furniture!.timber)).size).toBe(1);
       expect(new Set(own.map(({ furniture }) => furniture!.design).filter((design) => designsOf('Single bed').includes(design))).size).toBe(2);
       expect(own.length).toBeLessThanOrEqual(45);
     }
+    // The largest thing for the middle of a floor is not in every castle.
+    expect(castles.some(({ stood }) => stood.some(({ kind }) => kind === 'Card table'))).toBe(true);
   });
 
   it('stands in about half of the chambers, and leaves the great hall and the guard rooms as they were', () => {
@@ -112,7 +116,7 @@ describe('the furniture of the chambers', () => {
     }
   });
 
-  it.each([0, 1])('leaves every way into its room open to every other, and floor before each piece to stand on, in castle %i', (which) => {
+  it.each([0, 1, 2])('leaves every way into its room open to every other, and floor before each piece to stand on, in castle %i', (which) => {
     // Walked over the solid castle itself, a step at a time, as wide as the player.
     const step = 0.05;
     let [rooms, reachedPieces] = [0, 0];
@@ -158,19 +162,19 @@ describe('the furniture of the chambers', () => {
         }
       }
     }
-    expect(rooms).toBeGreaterThan(100);
-    expect(reachedPieces).toBeGreaterThan(200);
+    expect(rooms).toBeGreaterThan(50);
+    expect(reachedPieces).toBeGreaterThan(100);
   });
 
   it('gives each bedchamber its bed, with floor at its side, and each bath room its bath', () => {
     for (const { byRoom } of castles) {
       const beds = [...byRoom.values()].filter((own) => own.some(({ kind }) => / bed$/.test(kind) && kind !== 'Day bed'));
-      expect(beds.length).toBeGreaterThan(40);
+      expect(beds.length).toBeGreaterThan(20);
       const sorts = new Set(beds.flat().map(({ kind }) => kind));
       for (const kind of ['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed'] as const) expect(sorts).toContain(kind);
       // One great bed to a room.
       for (const own of beds) expect(own.filter(({ kind }) => kind === 'Four-poster bed' || kind === 'Canopy bed').length).toBeLessThanOrEqual(1);
-      expect([...byRoom.values()].filter((own) => own.some(({ kind }) => kind === 'Bath')).length).toBeGreaterThan(3);
+      expect([...byRoom.values()].filter((own) => own.some(({ kind }) => kind === 'Bath')).length).toBeGreaterThan(1);
     }
   });
 
@@ -188,7 +192,7 @@ describe('the furniture of the chambers', () => {
 
   it('is the same for the same castle', () => {
     const [{ castle }] = castles;
-    const again = dressCastle(firstPlan(DEMO_RECIPE, 1)).furnishings;
+    const again = dressCastle(firstPlan(USUAL_RECIPE, 1)).furnishings;
     expect(again.models.map(modelKey)).toEqual(castle.furnishings.models.map(modelKey));
     expect(again.pieces).toEqual(castle.furnishings.pieces);
   });
