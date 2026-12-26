@@ -129,6 +129,67 @@ describe('ivy on a castle', () => {
   });
 });
 
+describe('climbing roses on a castle', () => {
+  const rosesOf = ({ wallParts }: DressedCastle) => wallParts.parts.filter(({ kind }) => kind === 'roses');
+
+  it('grow up a few walls, some round a door, and never over glass', () => {
+    let atDoors = 0;
+    for (const castle of castles) {
+      const { storeys, plan } = castle;
+      const roses = rosesOf(castle);
+      expect(roses.length).toBeGreaterThan(0);
+      expect(roses.length).toBeLessThanOrEqual(12);
+      for (const rose of roses) {
+        const cards = cardsOf(castle.wallParts, rose);
+        // From the ground, and no higher than its storey.
+        expect(Math.min(...cards.flatMap(({ corners }) => corners.map(([, , z]) => z)))).toBeLessThan(0.05);
+        expect(Math.max(...cards.flatMap(({ corners }) => corners.map(([, , z]) => z)))).toBeLessThan(2);
+        const isNearWay = [...plan.openings].some(({ floor, edge: [p, q] }) => floor === 1 && cards.some(({ x, y, z }) => z > 1 && Math.hypot(x - (p[0] + q[0]) / 2, y - (p[1] + q[1]) / 2) < 0.6));
+        if (isNearWay) atDoors++;
+        for (const { corners } of cards) {
+          for (const window of castle.windows) {
+            if (window.foot > 2) continue;
+            const spots = corners.map(([x, y]) => before(castle, window, x, y));
+            if (spots.some(({ out }) => out < 0 || out > 0.4)) continue;
+            const [near, far] = [Math.min(...spots.map(({ along }) => along)), Math.max(...spots.map(({ along }) => along))];
+            const top = Math.max(...corners.map(([, , z]) => z));
+            // Its edges are clear leaves: a tenth of a card beside the glass, and none of its height.
+            if (far > -window.width / 2 + 0.1 && near < window.width / 2 - 0.1) expect(top, `under the window of ${window.cell}`).toBeLessThanOrEqual(window.foot + 1e-6);
+          }
+        }
+      }
+      expect(storeys.highest).toBeGreaterThan(1);
+    }
+    expect(atDoors).toBeGreaterThan(0);
+  });
+
+  it('are shown on sunny walls, and never on one that faces north', () => {
+    let south = 0;
+    for (const castle of castles) {
+      for (let turn = 0; turn < 16; turn++) {
+        const way: Point = [Math.sin((turn * Math.PI) / 8), Math.cos((turn * Math.PI) / 8)];
+        for (const rose of rosesOf(castle)) {
+          const facing = rose.out[0] * way[0] + rose.out[1] * way[1];
+          if (facing > 0.56) expect(showsAt(rose, way)).toBe(false);
+          if (facing < -0.76) { expect(showsAt(rose, way)).toBe(true); south++; }
+        }
+      }
+    }
+    expect(south).toBeGreaterThan(20);
+  });
+
+  it('keep clear of the ivy', () => {
+    for (const castle of castles) {
+      const stems = ivyOf(castle).map((plant) => cardsOf(castle.wallParts, plant).at(-1)!);
+      for (const rose of rosesOf(castle)) {
+        const [{ x, y }] = cardsOf(castle.wallParts, rose);
+        // Both start in the middles of walls, 2.2 apart or more, and a wall is 1.71 long at most.
+        for (const stem of stems) expect(Math.hypot(stem.x - x, stem.y - y)).toBeGreaterThan(0.5);
+      }
+    }
+  });
+});
+
 describe('streaks of rain', () => {
   it.each(EACH)('run down from ledges and sills, and stop before a window: %s', (_, i) => {
     for (const castle of [castles[i]]) {

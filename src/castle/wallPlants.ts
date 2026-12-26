@@ -275,13 +275,20 @@ export function growRoses({ walls, chance, mayStart, likes, clear, ivy }: RoseOp
     };
     const door = holes.find(isDoor);
     if (door) {
-      // One to each side, up past its arch, and flowers over that.
-      const top = Math.min(door.high + 0.32, wall.high - 0.2);
-      for (const [near, far] of [[Math.max(0.1, door.from - 0.62), door.from + 0.03], [door.to - 0.03, Math.min(length - 0.1, door.to + 0.62)]]) {
-        if (far - near > 0.28) sheet('climbing roses', near, far, -0.04, top * (0.86 + 0.14 * roll(`tall ${near}`)), 0.03);
+      // Small sprays, up from the ground on both sides of it and along its arch: whole on one side, and as far as they have got on the other.
+      const [middle, half, spring] = [(door.from + door.to) / 2, (door.to - door.from) / 2 + 0.1, 0.8];
+      const steps = 8;
+      const reach = [steps, 2 + Math.floor(roll('other side') * (steps - 2))];
+      const isTurned = roll('turned') < 0.5;
+      for (const [k, side] of [isTurned ? 1 : -1, isTurned ? -1 : 1].entries()) {
+        for (let i = 0; i < reach[k]; i++) {
+          const up = i / (steps - 1);
+          const turn = Math.max(0, up - 0.45) / 0.55;
+          const [at, z] = [middle + side * half * Math.cos((turn * Math.PI) / 2), up <= 0.45 ? 0.14 + (up / 0.45) * (spring - 0.14) : spring + (door.high + 0.06 - spring) * Math.sin((turn * Math.PI) / 2)];
+          const size = 0.34 + 0.12 * roll(`spray ${k} ${i}`);
+          sheet(i % 3 === 2 ? 'pink roses' : 'climbing roses', at - size / 2, at + size / 2, z - size / 2, Math.min(wall.high - 0.17, z + size * 0.6), 0.075 + 0.008 * ((i + k) % 3));
+        }
       }
-      const [count, size] = [3, 0.42];
-      if (door.high + size < wall.high) for (let k = 0; k < count; k++) sheet('pink roses', (door.from + door.to) / 2 + (k - 1) * 0.3 - size / 2, (door.from + door.to) / 2 + (k - 1) * 0.3 + size / 2, door.high + (k === 1 ? 0.02 : -0.16), door.high + size + (k === 1 ? 0.02 : -0.16), 0.045 + 0.012 * k);
     } else {
       const count = Math.max(1, Math.round((length - 0.2) / ROSES.wide));
       for (let k = 0; k < count; k++) {

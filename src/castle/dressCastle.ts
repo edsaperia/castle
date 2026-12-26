@@ -310,7 +310,14 @@ class Dresser {
     const ivy = growIvy({ ...about, isRuined: ({ cell, side }) => ruined.has(storeys.cells.get(cell)!.sides[side].beyond ?? '') }, into);
     // In courts and by doors first, and more on a palace, which has a porch.
     const usual = entrancesOf(plan)[0].kind === 'porch' ? 0.16 : 0.06;
-    growRoses({ ...about, ivy, likes: (wall) => (!isOnGround(wall, { storeys }) ? 0 : isRoom(storeys.at(1, wall.cell)) ? (wall.holes.some(({ low }) => low < 0.1) ? 0.5 : 0.25) : usual) }, into);
+    const likes = (wall: OuterWall) => {
+      if (!isOnGround(wall, { storeys })) return 0;
+      const court = storeys.at(1, wall.cell);
+      if (!isRoom(court)) return usual;
+      // The sun hardly gets down into a small court.
+      return court.cells.length < 4 ? 0 : wall.holes.some(({ low }) => low < 0.1) ? 0.6 : 0.3;
+    };
+    growRoses({ ...about, ivy, likes }, into);
     return into.finish();
   }
 
