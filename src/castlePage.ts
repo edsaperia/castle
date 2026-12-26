@@ -26,6 +26,7 @@ import { createWalk, type View, type Walk } from './player/walk';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createSky } from './sky/sky';
+import { createGuardsPlay } from './guards/play';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -47,6 +48,7 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
   aim: () => aimFromBody(),
   body: () => (fox.object.visible ? bodyEye : undefined),
 });
+const guardsPlay = createGuardsPlay(prototypes);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -178,13 +180,15 @@ async function build(seed: number) {
     reach('putting it together');
     sheet.finish();
     const shape = openShape(stone, outdoors);
-    await shownIn.show(shape, { glass, features }, createSky(skyOver(shape.plan.seed, asked.sky)), () => own === latest);
+    const sky = createSky(skyOver(shape.plan.seed, asked.sky));
+    await shownIn.show(shape, { glass, features }, sky, () => own === latest);
     if (own !== latest) return;
     const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
     castle = next;
     startWalk();
     abilities.enter(castle);
+    guardsPlay.open(castle, sky);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -260,7 +264,10 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   openPanel(false);
   act();
 });
-onPress(element('#start-again'), () => startWalk());
+onPress(element('#start-again'), () => {
+  startWalk();
+  guardsPlay.reset();
+});
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
   wanted = chosen;
@@ -360,6 +367,8 @@ function walkAndDraw(now: number) {
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
     abilities.advance(walk, seconds, wish);
+    // Caught by a guard: back to the start.
+    if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third';
@@ -504,5 +513,6 @@ Object.assign(window, {
     fox: () => motion && { facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
+    guards: guardsPlay,
   },
 });

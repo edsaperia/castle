@@ -40,12 +40,13 @@ When this file describes the code differently from how it is, follow the code, s
   - `src/player/`: the player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
   - The fox and the third-person camera: `src/player/foxModel.ts`, `foxMotion.ts` and `followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
   - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing and carrying, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
+  - Guards (prototype mode, `?play`): `src/guards/` walks, senses and draws them, `src/castle/features/guards.ts` puts them in the castle, and `src/prototypes/` holds the mode switch and the targets bolts strike ([docs/GUARDS.md](docs/GUARDS.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
   - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
   - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
-  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
+  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
 - **The pages:** `npm run dev` serves eleven:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
