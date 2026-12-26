@@ -20,13 +20,17 @@ Main and gap cells together are a plain square lattice turned by 45°, and two c
 
 `createFloorPlan.ts` tries with random choices from the seed. If a try reaches a dead end, or no route passes over another where one could, it tries again with the next choices.
 
-1. **The castle's parts** (`layOut.ts`). A curtain wall one cell thick, near square, with octagon towers at its corners, along its sides and either side of the gate. The gate hall is behind the gate, two floors high from 3 floors up. The keep stands round the top room, sized for what has to fit on its top floor, with a lower step round it. Lower ranges stand against the curtain wall. Courts are what is left between.
-2. **Stairs**, one for each path and climb. They like the outside corners of what is built, and to stand on another stair's tower. On the ground floor and the top floor they stand round the gate hall and the top room in the paths' own order. Otherwise a link between two paths could shut a third one in.
-3. **Corridors**, floor by floor (`corridors.ts`). All the paths' corridors on a floor are found at once: they may overlap at first, and shared cells get dearer each round until none are shared. This is how circuit boards are routed ("negotiated congestion").
+1. **The castle's parts** (`layOut.ts`). A curtain wall one cell thick, near square, with octagon towers at its corners, along its sides and either side of the gate. The gate hall is behind the gate, two floors high from 3 floors up. With 7 or 8 paths the gate hall is wider and the top room longer, so that there is a way in for each. The keep stands round the top room, sized for what has to fit on its top floor, with a lower step round it. Lower ranges stand against the curtain wall. Courts are what is left between.
+2. **Stairs**, one for each path and climb, chosen floor by floor just before that floor's corridors. If a floor cannot be finished with them, others are tried, and then the floor below is laid out again. They like the outside corners of what is built, and to stand on another stair's tower. On the ground floor and the top floor they stand round the gate hall and the top room in the paths' own order. Otherwise a link between two paths could shut a third one in.
+3. **Corridors**, floor by floor (`corridors.ts`). All the paths' corridors on a floor are found at once: they may overlap at first, and shared cells get dearer each round until none are shared. Running beside another corridor costs a little more too, which leaves space between them for rooms. This is how circuit boards are routed ("negotiated congestion").
 4. **Junctions, links and side rooms** then hang on those corridors. A junction takes its place on its path's corridor when something needs it, in the topology's order.
 5. **The castle's own rooms** (`fillIn.ts`) fill whatever is built and still empty: a great hall, chambers, tower rooms and the wall-walk. Ground that is not built on becomes courts. Each is given one way in, never through the top room, so these rooms add places to explore and no new way round. A part of a floor that nothing reaches gets a stair of its own.
 
 A corridor over open air is a **bridge**; one on top of the curtain wall is part of the **wall-walk**.
+
+## When no castle is found
+
+The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms. This is rare, and only with many paths: see the pull request for the measured rates.
 
 ## Promises, each tested
 
@@ -49,4 +53,4 @@ The mirror line is the diagonal x = y, through the gate. The grid mirrors across
 - Most cells are chambers, and many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs, and towers do not yet rise over what is beside them.
 - Floors of the curtain wall under its wall-walk are solid.
-- Recipes with 6 paths and many rooms can take many tries. See the pull request for measured times.
+- Recipes with 7 or 8 paths and no symmetry can take a second or more, and are sometimes refused.
