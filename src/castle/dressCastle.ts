@@ -3,7 +3,7 @@
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
-import { timberCeiling, vault } from './ceilings';
+import { openEdges, timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
@@ -542,7 +542,13 @@ class Dresser {
       if (indoors) {
         if (isVaulted && !isStair && (isTrueCorner(at) || !bothWalled)) {
           const isWide = this.isWideHall(cell.id, floor);
-          if (!isWide) pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
+          if (!isWide) {
+            pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
+            // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
+            const { springing, crown } = vaultHeights(floorsHigh);
+            // On a free column there, a stub fills the space between the ribs.
+            if (isTopStorey && !isTrueCorner(at)) pier(maker, 'Carved stone', corner, base, ways.length > 0 ? [[HALF_WALL, springing], [HALF_WALL, crown]] : [[0.11, springing], [0.06, springing + 0.3]]);
+          }
           // Under a wide vault only the walls have shafts, right up into it.
           else if (ways.length > 0) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
         } else if (coversEnds) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
@@ -590,11 +596,7 @@ class Dresser {
     if (over) undersideOf(maker, over, centre, cell.outline);
     else if (isVaulted) {
       const floorsHigh = floor - room.floor + 1;
-      const isOpen = (edge: number) => {
-        const from = pointKey(cell.outline[edge]);
-        const side = sides.find((one) => pointKey(one.from) === from);
-        return side !== undefined && this.storeys.at(floor, side.beyond) === room;
-      };
+      const isOpen = openEdges(cell.outline, sides, (beyond) => this.storeys.at(floor, beyond) === room);
       vault(maker, cell.outline, centre, base, room.kind === 'stairTower' || room.kind === 'straightStair' ? 1 : floorsHigh, isOpen);
     } else {
       const way: Point = this.chance(`beams ${room.id}`) < 0.5 ? [Math.SQRT1_2, Math.SQRT1_2] : [-Math.SQRT1_2, Math.SQRT1_2];
