@@ -5,6 +5,7 @@ import type { Gate, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import { OUTDOORS, type Doors } from './doors';
+import { entrancesOf, groundFall, isUnderEntrance, PATH, type Entrance } from './entrances';
 import { HALF_WALL } from './measures';
 import type { Railings } from './railings';
 import { isIndoors, type PlanCell, type Side, type Storeys, type WayKind } from './storeys';
@@ -15,6 +16,8 @@ export interface GardenPiece {
   at: Point;
   /** The way its front faces, in radians anticlockwise from the plan's x. A bench, a hedge or a path runs across that. */
   facing: number;
+  /** How far its ground lies below the castle's own, as before a porch's steps. */
+  fall?: number;
 }
 
 /** A stretch of ground that something stands or lies on: all within `radius` of the line between two places. */
@@ -325,22 +328,33 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
       const spot = plus(at, [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)], reach + 0.55);
       const id = storeys.cellAt(...spot);
       if (id !== undefined && storeys.isInside(id)) return false;
+      if (Math.abs(groundFall(plan, ...spot) - groundFall(plan, ...at)) > 0.01) return false;
     }
-    return !isOnBank(at) && isOffRoutes(at, reach) && isOffRails(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
+    return !isUnderEntrance(plan, ...at, reach + 0.3) && !isOnBank(at) && isOffRoutes(at, reach) && isOffRails(at, reach) && leaves.every((leaf) => fromLine(at, leaf) > leaf.radius + reach + 0.4) && !overlaps(at, reach, pieces, 0.3);
   };
 
-  function layForecourt({ edge: [p, q], inward }: Gate, name: string, isRailed: boolean) {
+  /** How far out each pair of an avenue stands, and how far along the wall what is left of the older building does. */
+  function placesBefore({ kind }: Entrance, isRailed: boolean): { pairs: number[]; aside: number; row: number[] } {
+    // At the foot of a porch's steps, beside its path.
+    if (kind === 'porch') return { pairs: [7.4, 9.1], aside: PATH.halfWidth + 0.9, row: [4.6, 6.1, 7.6, 9.1] };
+    // Clear of a gatehouse's towers. Between those and the rails there is no room.
+    if (kind === 'gatehouse') return { pairs: isRailed ? [6.2, 7.9] : [5.2, 6.8, 8.4], aside: 1.28, row: isRailed ? [5.4, 6.9, 8.4] : [4.9, 6.4, 7.9, 9.4] };
+    // Where a plain gate's land is railed in, two pairs stand inside and one before its gates.
+    return { pairs: isRailed ? [1.9, 3.5, 6.2] : [2.1, 3.9, 5.7], aside: 1.28, row: isRailed ? [2.9, 5.3, 6.8, 8.3] : [3.4, 4.9, 6.4, 7.9] };
+  }
+
+  function layForecourt({ edge: [p, q], inward }: Gate, name: string, entrance: Entrance, isRailed: boolean) {
+    const { pairs, aside, row } = placesBefore(entrance, isRailed);
     const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const across: Point = [-inward[1], inward[0]];
     const place = (out: number, aside: number): Point => plus(plus(gate, inward, -out), across, aside);
     // Pairs that match, to either side of the paving. They face each other across it.
     const kind = pick(`avenue ${name}`, ['Statue', 'Pillar', 'Planter', 'Urn', 'Statue'] as const);
-    // Where it is railed in, two pairs stand inside and one before its gates.
-    (isRailed ? [1.9, 3.5, 6.2] : [2.1, 3.9, 5.7]).forEach((out, k) => {
+    pairs.forEach((out, k) => {
       const model = kind === 'Statue' ? statueOf(`avenue ${name}`, k, 0.6) : smallPiece(k === 2 && kind === 'Pillar' ? 'Urn' : kind, `avenue ${name}`);
       if (!model) return;
       const pair = [-1, 1].map((side): GardenPiece => ({
-        at: place(out, side * 1.28), facing: Math.atan2(-across[1] * side, -across[0] * side),
+        at: place(out, side * aside), facing: Math.atan2(-across[1] * side, -across[0] * side), fall: groundFall(plan, ...place(out, side * aside)),
         // Time has not been even-handed: one of a pair of pillars may have come down.
         model: kind === 'Pillar' && model.kind === 'Pillar' ? { ...model, design: chance(`fallen ${name} ${k} ${side}`) < 0.35 ? 'Broken' : 'Whole', version: (model.version! + k) % 3, height: model.height, width: model.width } : model,
       }));
@@ -349,18 +363,18 @@ export function layGardens({ storeys, chance, isPaved, doors, railings }: Garden
     // On one side, or both, the last pillars of some older building, in a row before the wall.
     for (const side of [-1, 1]) {
       if (chance(`old row ${name} ${side}`) > 0.55) continue;
-      for (let k = 0; k < 4; k++) {
+      for (const [k, along] of row.entries()) {
         const roll = chance(`old pillar ${name} ${side} ${k}`);
         const model = fitRound('Pillar', { width: 0.46, height: 2.1 })!;
         const own = { ...model, design: roll < 0.2 ? 'Whole' : roll < 0.65 ? 'Broken' : 'Stump', version: Math.floor(roll * 30) % 3 };
-        const at = place(1.55, side * (isRailed ? [2.9, 5.3, 6.8, 8.3][k] : 3.4 + k * 1.5));
+        const at = place(1.55, side * along);
         if (roll < 0.92 && isForecourt(at, reachOf(own) + 0.25)) pieces.push({ model: own, at, facing: Math.atan2(-inward[1], -inward[0]) });
       }
     }
   }
 
   for (const room of plan.rooms) if (room.kind === 'courtyard' && room.floor === 1 && !isIndoors(room)) layCourt(room);
-  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(gate, String(i), railings.forecourts.some((one) => one.gate === i)); });
+  plan.gates.forEach((gate, i) => { if (gate.floor === 1) layForecourt(gate, String(i), entrancesOf(plan)[i], railings.forecourts.some((one) => one.gate === i)); });
   return { pieces, covered: pieces.map(groundOf) };
 }
 

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
+import { entrancesOf, groundFall, isUnderEntrance } from '../src/castle/entrances';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { GardenPiece } from '../src/castle/garden';
 import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel } from '../src/gardenFitting';
@@ -15,7 +16,7 @@ let castles: DressedCastle[];
 let library: MaterialLibrary;
 beforeAll(() => {
   castles = [
-    firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 3, otherDestinationRooms: 4 }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror' }, 5),
+    firstPlan(DEMO_RECIPE, 1), firstPlan({ ...DEMO_RECIPE, floors: 3, otherDestinationRooms: 4, entrance: 'plain' }, 7), firstPlan({ ...DEMO_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'porch' }, 5),
     firstPlan({ ...DEMO_RECIPE, siteKind: 'crag', curtainWall: 'octagonal' }, 6), firstPlan(DEMO_RECIPE, 3), firstPlan(DEMO_RECIPE, 2),
   ].map(dressCastle);
   library = createMaterialLibrary(3);
@@ -143,6 +144,25 @@ describe('the castle’s courts and forecourts', () => {
     });
   });
 
+  it('stand before the gatehouses and at the foot of the porches’ steps, on the ground there and in nothing’s way', () => {
+    const before = { plain: 0, gatehouse: 0, porch: 0 };
+    each(castles, ({ garden, plan, storeys }) => {
+      const [{ kind }] = entrancesOf(plan);
+      for (const { at, model, fall = 0 } of garden.pieces) {
+        if (storeys.at(1, storeys.cellAt(...at)) !== undefined) continue;
+        before[kind]++;
+        const reach = model.width / 2;
+        for (let k = 0; k < 8; k++) {
+          const [x, y] = [at[0] + reach * Math.cos((k * Math.PI) / 4), at[1] + reach * Math.sin((k * Math.PI) / 4)];
+          // Nothing of the entrance, nor its path, within a hand's breadth; and level ground, at the height it stands on.
+          if (isUnderEntrance(plan, x, y, 0.1)) throw new Error(`${model.kind} at ${at} is in a ${kind}`);
+          expect(groundFall(plan, x, y)).toBeCloseTo(fall, 2);
+        }
+      }
+    });
+    for (const count of Object.values(before)) expect(count).toBeGreaterThanOrEqual(4);
+  });
+
   it('leave room to walk past railings, posts and open gates, and stand inside the railed land and out', () => {
     const [stood, met] = [{ inside: 0, outside: 0 }, { 'Railing post': 0, 'Iron gate leaf': 0 }];
     each(castles, ({ garden, railings, doors, storeys }) => {
@@ -163,7 +183,7 @@ describe('the castle’s courts and forecourts', () => {
         }
       }
     });
-    for (const count of [...Object.values(stood), ...Object.values(met)]) expect(count).toBeGreaterThan(5);
+    for (const count of [...Object.values(stood), ...Object.values(met)]) expect(count).toBeGreaterThanOrEqual(4);
   });
 
   it('let the player get from every door of a court to every other, past the real stone and leaves', () => {
@@ -205,12 +225,12 @@ describe('the castle’s courts and forecourts', () => {
   it('are met as solid things, but for the paths', () => {
     const [castle] = castles;
     const level = createMeshLevel(castleSolids(castle));
-    for (const { model, at, facing } of castle.garden.pieces) {
+    for (const { model, at, facing, fall = 0 } of castle.garden.pieces) {
       const [across, deep] = halves(model);
       // Walking at the middle of each of its four sides, and touching it there. A path is trodden, not met.
       for (const [side, front] of [[across, 0], [-across, 0], [0, deep], [0, -deep]]) {
         const [x, y] = [at[0] + Math.cos(facing) * front - Math.sin(facing) * side, at[1] + Math.sin(facing) * front + Math.cos(facing) * side];
-        const met = level.nearest(x, -y, 0.2, 0.875, 0.125);
+        const met = level.nearest(x, -y, 0.2 - fall, 0.875 - fall, 0.125);
         if (model.kind === 'Garden path') { if (side) expect(level.surfaceBelow(x, -y, 0.3, -0.5) ?? 0).toBeLessThan(0.02); } else expect(met, model.kind).toBeTruthy();
       }
     }

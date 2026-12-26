@@ -4,6 +4,7 @@ import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { fromLine } from '../src/castle/garden';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { entrancesOf } from '../src/castle/entrances';
 import { looksOut, Sightlines } from '../src/castle/sight';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -57,11 +58,13 @@ describe('walking the dressed castle', () => {
     });
   });
 
-  it('starts 14 m before the gate, facing it', () => {
-    each(ON_LAND, ({ plan: { gate: { edge: [p, q], inward } }, start }) => {
+  it('starts before the gate, facing it: 14 m off, or 20 m from a gatehouse and 23 m from a porch, which stand out from it', () => {
+    each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start }) => {
+      const { gate: { edge: [p, q], inward } } = plan;
+      const far = { plain: 7, gatehouse: 10, porch: 11.5 }[entrancesOf(plan)[0].kind];
       const [dx, dy] = [(p[0] + q[0]) / 2 - start.x, (p[1] + q[1]) / 2 + start.z];
-      expect(Math.hypot(dx, dy)).toBeCloseTo(7, 6);
-      expect(dx * inward[0] + dy * inward[1]).toBeCloseTo(7, 6);
+      expect(Math.hypot(dx, dy)).toBeCloseTo(far, 6);
+      expect(dx * inward[0] + dy * inward[1]).toBeCloseTo(far, 6);
       expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(inward[0], 6), expect.closeTo(inward[1], 6)]);
     });
   });
@@ -288,12 +291,12 @@ describe('making a castle', () => {
 
 describe('the address', () => {
   it('asks for the demo’s castle and any seed when it says nothing', () => {
-    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' }, sky: {} });
+    expect(readAddress('')).toEqual({ recipe: { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any' }, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
-    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag')).toEqual({
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag' },
+    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch')).toEqual({
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch' },
     });
   });
 });

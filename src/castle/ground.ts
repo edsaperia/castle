@@ -8,6 +8,7 @@ import type { Direction } from '../sky/sun';
 import { heightAt, positionOf, valueAt } from '../terrain/heightfield';
 import { smoothstep } from '../terrain/noise';
 import type { Terrain } from '../terrain/terrain';
+import { groundFall, startOut } from './entrances';
 import type { Storeys } from './storeys';
 
 export interface CastleGround {
@@ -65,7 +66,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const isLevel = new Set(alsoLevel);
   const middles: Point[] = [...storeys.cells.values()].filter(({ id }) => storeys.isInside(id) || isLevel.has(id)).map(({ centre }) => centre);
   for (const { inward, edge: [p, q] } of plan.gates) {
-    for (let out = 1; out <= FORECOURT; out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
+    for (let out = 1; out <= Math.max(FORECOURT, startOut(plan) + 1); out++) middles.push([(p[0] + q[0]) / 2 - inward[0] * out, (p[1] + q[1]) / 2 - inward[1] * out]);
   }
 
   const heights = field.heights.slice();
@@ -79,7 +80,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     let nearest = Infinity;
     for (const [mx, my] of middles) nearest = Math.min(nearest, (px - mx) ** 2 + (py - my) ** 2);
     const own = smoothstep(LEVEL_WITHIN, OWN_BEYOND, Math.sqrt(nearest));
-    heights[i] = level * (1 - own) + height * own;
+    heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
   });
   const levelled = { ...field, heights };
   const trees = terrain.trees.map((tree) => (Math.hypot(tree.x - site.x, tree.y - site.y) < reach * 1.5

@@ -2,6 +2,7 @@
 // worked out one square of ground at a time, always the same for the same square.
 import { hash01 } from '../materials/noise';
 import { isPaved } from './dressCastle';
+import { isUnderEntrance } from './entrances';
 import { fromLine, type Covered } from './garden';
 import type { Land } from './land';
 import type { Storeys } from './storeys';
@@ -35,6 +36,7 @@ export function createMeadow(land: Ground, storeys: Storeys, covered: readonly C
   /** Whether a cell is bare earth, by its number. */
   const bare = new Map<string, boolean>();
   const isBare = (x: number, y: number) => {
+    if (isUnderEntrance(storeys.plan, x, y, 0)) return false;
     const id = storeys.cellAt(x, y);
     if (id === undefined) return true;
     let known = bare.get(id);

@@ -191,6 +191,40 @@ export class MeshMaker {
     }
   }
 
+  /**
+   * A round wall about an upright line, shaded smoothly, from one angle anticlockwise to another in `count` flat strips.
+   * `profile` gives its [radius, height] from the bottom up, with a crease at each. It is seen from outside, or from
+   * within if `isInside`. Its picture runs on round it, as if the wall were unrolled at the radius `unrolledAt`.
+   */
+  round(material: CastleMaterial, [cx, cy]: readonly [number, number], profile: readonly (readonly [number, number])[], from: number, to: number, count: number, { isInside = false, unrolledAt = Math.max(...profile.map(([r]) => r)) }: { isInside?: boolean; unrolledAt?: number } = {}): void {
+    const sheet = this.sheet(material);
+    const side = isInside ? -1 : 1;
+    let up = 0;
+    for (let j = 1; j < profile.length; j++) {
+      const [[r0, z0], [r1, z1]] = [profile[j - 1], profile[j]];
+      const size = Math.hypot(r1 - r0, z1 - z0);
+      if (size < 1e-9) continue;
+      const [level, rise] = [((z1 - z0) / size) * side, (-(r1 - r0) / size) * side];
+      // A ledge has its picture laid flat, and a wall has its own going up from where the last left off.
+      const isFlat = Math.abs(rise) > 0.7;
+      const start = isFlat ? 0 : j === 1 ? z0 : up;
+      up = isFlat ? z1 : start + size;
+      const rows = [[r0, z0, start], [r1, z1, up]].map(([r, z, high]) => Array.from({ length: count + 1 }, (_, i) => {
+        const angle = from + ((to - from) * i) / count;
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        const at = sheet.corner([cx + r * cos, cy + r * sin, z], [cos * level, sin * level, rise], isFlat);
+        if (!isFlat) [sheet.uvs[at * 2], sheet.uvs[at * 2 + 1]] = [angle * unrolledAt * side, high];
+        return at;
+      }));
+      for (let i = 0; i < count; i++) {
+        const [a, b, c, d] = [rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]];
+        const faces = isInside ? [[b, a, d], [b, d, c]] : [[a, b, c], [a, c, d]];
+        if (r0 > 1e-9) sheet.index.push(...faces[0]);
+        if (r1 > 1e-9) sheet.index.push(...faces[1]);
+      }
+    }
+  }
+
   finish(): MeshData[] {
     return [...this.sheets].filter(([, { index }]) => index.length > 0).map(([material, { corners, positions, normals, uvs, index }]) => {
       const light = new Uint8Array(corners * 4);
