@@ -210,12 +210,16 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
 const CLIFF = 1.6;
 /** So far from the castle's middle it is the land's own river again. */
 const CLIFFS_WITHIN = 60;
+/** This near to the channel's middle, ground far under the castle's is the gorge's bed. Elsewhere it is a hillside, to be walked on. */
+const BED_WITHIN = 14;
+/** The road is never shut off, nor the squares of ground it goes over: their corners are no further than this from its middle. */
+const ROAD_FREE = 3.6;
 
 /**
  * The land as the player's bounds have it, across a river or a gorge. A gorge's cliffs are shut off like deep water. Under
  * the castle nothing is, for there its own walls keep the player in.
  */
-export function boundsOf({ terrain, turn }: Pick<CastleGround, 'terrain' | 'turn'>, storeys: Storeys): Terrain {
+export function boundsOf({ terrain, turn, approach }: Pick<CastleGround, 'terrain' | 'turn' | 'approach'>, storeys: Storeys): Terrain {
   const { field, site, riverDepth } = terrain;
   if (!site.channel) return terrain;
   const { size, spacing, heights } = field;
@@ -227,7 +231,8 @@ export function boundsOf({ terrain, turn }: Pick<CastleGround, 'terrain' | 'turn
     if (column === 0 || row === 0 || column === size - 1 || row === size - 1) continue;
     const [x, y] = [positionOf(field, column) - site.x, positionOf(field, row) - site.y];
     if (Math.hypot(x, y) > CLIFFS_WITHIN) continue;
-    const cell = storeys.cellAt(...turned([x, y], -turn));
+    const [px, py] = turned([x, y], -turn);
+    const cell = storeys.cellAt(px, py);
     if (storeys.isInside(cell) || cell !== undefined && within.has(cell)) {
       shut[i] = 0;
       continue;
@@ -235,7 +240,9 @@ export function boundsOf({ terrain, turn }: Pick<CastleGround, 'terrain' | 'turn
     if (terrain.siteKind !== 'gorge') continue;
     const steepest = Math.max(...[1, -1, size, -size].map((step) => heights[i] - heights[i + step])) / spacing;
     const below = site.height - heights[i];
-    if (below > 1 && (steepest > CLIFF || below > 4)) shut[i] = Math.max(shut[i], 1);
+    if (approach && onRoad(approach, px, py).away < ROAD_FREE) continue;
+    const isBed = below > 4 && fromChannel(site, x + site.x, y + site.y) < BED_WITHIN;
+    if (below > 1 && (steepest > CLIFF || isBed)) shut[i] = Math.max(shut[i], 1);
   }
   return { ...terrain, riverDepth: shut };
 }

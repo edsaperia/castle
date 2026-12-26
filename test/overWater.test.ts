@@ -5,10 +5,12 @@ import { buildLand, createCastle, DEMO_RECIPE, planFor, terrainFor, type Castle 
 import type { Point } from '../src/grid/grid';
 import { tick } from '../src/player/movement';
 import { groundGeometry } from '../src/render/terrainView';
+import { openMeshLevel } from '../src/player/meshLevel';
 import { heightAt } from '../src/terrain/heightfield';
 import { facesOf } from './helpers/castleChecks';
 import { looker, lookRound, standCastle, walkEveryRoute } from './helpers/grandChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
+import { walkTo } from './helpers/walkRoutes';
 
 /** One of each kind of site, with the keep on the far bank in the first and on a great bridge in the second. The bed is this far down. */
 const CASES = [['river', 150, false, 2.05], ['gorge', 1, true, 9.05]] as const;
@@ -116,6 +118,16 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       }
     }
     expect(tried).toBeGreaterThan(8);
+  });
+});
+
+describe('the road to a castle across a gorge', () => {
+  it('is never shut off, though the hillside falls away beside it', () => {
+    // Here the road's foot is more than 6 m below the gate.
+    const { ground, level, start } = buildLand({ ...DEMO_RECIPE, siteKind: 'gorge' }, 3154);
+    const { path } = ground.approach!;
+    expect(Math.min(...path.map(({ height }) => height))).toBeLessThan(-3);
+    walkTo(openMeshLevel(level), start, path.map(({ at }, i) => ({ at, height: NaN, name: `place ${i} of the road` })).reverse());
   });
 });
 
