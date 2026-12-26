@@ -157,6 +157,10 @@ export function bothLevels(one: Level, other: Level): Level {
       const [a, b] = [one.nearest(x, z, bottom, top, radius), other.nearest(x, z, bottom, top, radius)];
       return !a || (b && b.distance < a.distance) ? b : a;
     },
+    cast(x, y, z, dx, dy, dz, far) {
+      const [a, b] = [one.cast?.(x, y, z, dx, dy, dz, far), other.cast?.(x, y, z, dx, dy, dz, far)];
+      return !a || (b && b.distance < a.distance) ? b : a;
+    },
   };
 }
 

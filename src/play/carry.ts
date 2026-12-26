@@ -1,0 +1,134 @@
+// Small things that can be picked up, carried, put down, dropped and thrown: goblets, books, candlesticks, chess pieces.
+// Plain numbers only.
+import type { Cast } from './bolts';
+import { sphereHit } from './hits';
+import { metres } from '../scale';
+import { BOUNCE, FLIGHT_STEP, GRAVITY, HAND_REACH, LOWEST, THROW_LIFT, THROW_SPEED } from './measures';
+import { add, dot, length, scale, unit, vec, type Vec } from './vec';
+
+export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn';
+
+/** How big each is: its height, and how far it reaches out from its middle. */
+export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> = {
+  Goblet: { height: metres(0.17), radius: metres(0.045) },
+  Book: { height: metres(0.06), radius: metres(0.15) },
+  Candlestick: { height: metres(0.3), radius: metres(0.06) },
+  'Chess king': { height: metres(0.1), radius: metres(0.022) },
+  'Chess pawn': { height: metres(0.055), radius: metres(0.018) },
+};
+
+export interface Thing {
+  readonly id: number;
+  readonly kind: ThingKind;
+  /** The middle of its foot. */
+  at: Vec;
+  velocity: Vec;
+  /** Which way it is turned, about the upright. */
+  yaw: number;
+  state: 'resting' | 'moving' | 'held';
+}
+
+/** The things in the world, and the one in the hands. */
+export interface Things { readonly all: Thing[]; held: Thing | undefined; next: number }
+
+export const createThings = (): Things => ({ all: [], held: undefined, next: 1 });
+
+export function placeThing(things: Things, kind: ThingKind, at: Vec, yaw = 0): Thing {
+  const thing: Thing = { id: things.next++, kind, at, velocity: vec(0, 0, 0), yaw, state: 'resting' };
+  things.all.push(thing);
+  return thing;
+}
+
+/** The middle of a thing, and how near a line must pass to touch it: a little more than it is, for a hand is not a point. */
+const middleOf = ({ kind, at }: Thing) => add(at, vec(0, THING_SIZES[kind].height / 2, 0));
+const grasp = ({ kind }: Thing) => Math.max(THING_SIZES[kind].radius, THING_SIZES[kind].height / 2) + metres(0.08);
+
+/** The nearest thing not held whose reach a line from the eye passes through, within the hands' reach and before `far`. */
+export function thingAimedAt(things: Things, eye: Vec, way: Vec, far = HAND_REACH): Thing | undefined {
+  let best: { thing: Thing; distance: number } | undefined;
+  for (const thing of things.all) {
+    if (thing.state === 'held') continue;
+    const middle = middleOf(thing);
+    const distance = sphereHit(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z, way, grasp(thing));
+    if (distance !== undefined && distance <= Math.min(far, HAND_REACH) && (!best || distance < best.distance)) best = { thing, distance };
+  }
+  return best?.thing;
+}
+
+export function pickUp(things: Things, thing: Thing): void {
+  thing.state = 'held';
+  thing.velocity = vec(0, 0, 0);
+  things.held = thing;
+}
+
+/**
+ * Puts down what is held where the eye looks, if that is the top of something within reach; otherwise lets it drop from
+ * just in front of the eye. Says which.
+ */
+export function putDown(things: Things, cast: Cast, eye: Vec, way: Vec, yaw: number): 'put' | 'dropped' | undefined {
+  const thing = things.held;
+  if (!thing) return undefined;
+  things.held = undefined;
+  thing.yaw = yaw;
+  const hit = cast(eye, way, HAND_REACH);
+  if (hit && hit.ny > 0.7) {
+    thing.at = add(eye, way, hit.distance);
+    thing.state = 'resting';
+    return 'put';
+  }
+  thing.at = add(eye, way, Math.min(metres(0.5), (hit?.distance ?? Infinity) - metres(0.1)));
+  thing.velocity = vec(0, 0, 0);
+  thing.state = 'moving';
+  return 'dropped';
+}
+
+/** A gentle throw: the way the eye looks, and a little up. */
+export function throwHeld(things: Things, eye: Vec, way: Vec, yaw: number): Thing | undefined {
+  const thing = things.held;
+  if (!thing) return undefined;
+  things.held = undefined;
+  thing.yaw = yaw;
+  thing.at = add(add(eye, way, metres(0.3)), vec(0, -THING_SIZES[thing.kind].height / 2, 0));
+  thing.velocity = add(scale(way, THROW_SPEED), vec(0, THROW_LIFT, 0));
+  thing.state = 'moving';
+  return thing;
+}
+
+/**
+ * Lets `seconds` pass for the things that move: they fall, rest on what they land on, and bounce off walls, losing most
+ * of their pace. A thing is followed by the middle of its foot, so it can go a little into a wall before it bounces.
+ */
+export function moveThings(things: Things, seconds: number, cast: Cast): void {
+  const steps = Math.max(1, Math.ceil(seconds / FLIGHT_STEP));
+  const dt = seconds / steps;
+  const lost = new Set<Thing>();
+  for (const thing of things.all) {
+    for (let i = 0; i < steps && thing.state === 'moving'; i++) {
+      const move = vec(thing.velocity.x * dt, thing.velocity.y * dt - 0.5 * GRAVITY * dt * dt, thing.velocity.z * dt);
+      const far = length(move);
+      const hit = far > 0 ? cast(thing.at, unit(move), far) : undefined;
+      if (!hit) {
+        thing.at = add(thing.at, move);
+        thing.velocity = vec(thing.velocity.x, thing.velocity.y - GRAVITY * dt, thing.velocity.z);
+        if (thing.at.y < LOWEST) {
+          lost.add(thing);
+          break;
+        }
+        continue;
+      }
+      const point = add(thing.at, unit(move), hit.distance);
+      const normal = vec(hit.nx, hit.ny, hit.nz);
+      if (hit.ny > 0.6) {
+        thing.at = point;
+        thing.velocity = vec(0, 0, 0);
+        thing.state = 'resting';
+        break;
+      }
+      // Off a wall, or the underside of something: back the way it came, more slowly.
+      const into = dot(thing.velocity, normal);
+      thing.velocity = scale(add(thing.velocity, normal, -2 * into), BOUNCE);
+      thing.at = add(point, normal, metres(0.01));
+    }
+  }
+  if (lost.size) things.all.splice(0, things.all.length, ...things.all.filter((thing) => !lost.has(thing)));
+}
