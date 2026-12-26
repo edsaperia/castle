@@ -37,15 +37,16 @@ const valuesOf = ({ ground }: Ground, name: string) => ground.attributes.find((o
 
 /**
  * `covered` is where things stand or lie on the grass, and none grows against `piers`. `toMap` takes a place in the plan to
- * one on the map, both as x and y on the ground, and gives how high the plan's zero is there.
+ * one on the map, both as x and y on the ground, and gives how high the plan's zero is there. Nor does any
+ * grow where the ground `isKept`, as on a mown lawn.
  */
-export function createMeadow(land: Ground, storeys: Storeys, covered: readonly Covered[], toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange, piers: readonly Point[] = []): Meadow {
+export function createMeadow(land: Ground, storeys: Storeys, covered: readonly Covered[], toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange, piers: readonly Point[] = [], isKept: (x: number, y: number) => boolean = () => false): Meadow {
   const { size, spacing } = land;
   const [positions, colours, grasses] = ['position', 'color', 'grasses'].map((name) => valuesOf(land, name));
   /** Whether a cell is bare earth, by its number. */
   const bare = new Map<string, boolean>();
   const isBare = (x: number, y: number) => {
-    if (isUnderEntrance(storeys.plan, x, y, CLEAR_OF_ENTRANCE)) return false;
+    if (isUnderEntrance(storeys.plan, x, y, CLEAR_OF_ENTRANCE) || isKept(x, y)) return false;
     const id = storeys.cellAt(x, y);
     if (id === undefined) return true;
     let known = bare.get(id);

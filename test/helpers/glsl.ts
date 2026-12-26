@@ -19,12 +19,14 @@ const SUMS: Record<string, (a: Value, b: Value) => Value> = {
   '+': each((a, b) => a + b), '-': each((a, b) => a - b), '*': each((a, b) => a * b), '/': each((a, b) => a / b),
 };
 const BUILT_IN = new Map<string, (...args: Value[]) => Value>(Object.entries({
-  floor: each(Math.floor), fract: each((x) => x - Math.floor(x)), exp: each(Math.exp), sin: each(Math.sin), max: each(Math.max), min: each(Math.min),
+  abs: each(Math.abs), floor: each(Math.floor), fract: each((x) => x - Math.floor(x)), exp: each(Math.exp), sin: each(Math.sin), max: each(Math.max), min: each(Math.min),
   mix: each((a, b, t) => a + (b - a) * t),
   smoothstep: each((from, to, x) => { const t = Math.min(Math.max((x - from) / (to - from), 0), 1); return t * t * (3 - 2 * t); }),
   dot: (a, b) => dot(a as number[], b as number[]),
   normalize: (a) => (a as number[]).map((x) => x / Math.hypot(...(a as number[]))),
   length: (a) => Math.hypot(...(a as number[])),
+  // The land's own fine noise, which this can't read: always at its middle.
+  grain: () => 0.5,
   ...Object.fromEntries([2, 3, 4].map((size) => [`vec${size}`, (...args: Value[]) => {
     const parts = args.flat();
     return parts.length === 1 ? Array(size).fill(parts[0]) as number[] : parts.slice(0, size);
@@ -69,6 +71,8 @@ class Reader {
     const args = this.rest();
     if (name === 'dFdx') return () => [this.pixel, 0];
     if (name === 'dFdy') return () => [0, this.pixel];
+    // Of one number, which goes along with one side of the picture.
+    if (name === 'fwidth') return () => this.pixel;
     const [own, builtIn] = [this.own.get(name), BUILT_IN.get(name)];
     if (own) return (scope) => own.body(new Map([...scope, ...own.parameters.map((parameter, i) => [parameter, args[i](scope)] as const)]));
     if (!builtIn) throw new Error(`Shader: unknown function ${name}`);
