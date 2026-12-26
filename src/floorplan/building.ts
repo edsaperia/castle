@@ -325,6 +325,26 @@ export class Building {
     return true;
   }
 
+  /**
+   * Makes some cells of a room, with free cells beside them, a room of their own, and the same for their images. Its ways
+   * on, to the rest of the room and to whatever else it led to, stay as they are.
+   */
+  partRoom(index: number, cells: readonly number[], more: readonly number[], kind: RoomKind): number {
+    const { floor } = this.rooms[index];
+    const owners = this.owner[floor];
+    let made = -1;
+    // By way of the cells, since parts of the images may have been made rooms already.
+    for (const [cell, whole] of new Map(this.images.map((image) => [image[cells[0]], image] as const))) {
+      const own = cells.map((one) => whole[one]);
+      const from = this.rooms[owners[cell]];
+      const next = this.rooms.push({ ...from, kind, cells: [...own, ...more.map((one) => whole[one])] }) - 1;
+      from.cells = from.cells.filter((one) => !own.includes(one));
+      for (const one of this.rooms[next].cells) owners[one] = next;
+      if (made < 0) made = next;
+    }
+    return made;
+  }
+
   addStair(stair: DraftStair): void {
     const { floor, cells } = this.rooms[stair.room];
     const done = new Set<number>();
