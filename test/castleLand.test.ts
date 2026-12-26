@@ -119,4 +119,11 @@ describe('the address of a castle', () => {
     expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 77, sky: { time: 'dusk' } });
     expect(writeAddress('', DEMO_RECIPE, 5)).toBe('seed=5');
   });
+
+  it('can ask for everything grand', () => {
+    const recipe = { ...DEMO_RECIPE, greatArches: 2, greatTowers: 3, towerRise: 4, stairwells: 1, descents: 1, scales: 2, magic: 3, roomSizes: 'grand', curtainWall: 'octagonal' } as const;
+    const address = writeAddress('', recipe, 9);
+    expect(address).toBe('arches=2&towers=3&rise=4&wells=1&descents=1&scales=2&magic=3&wall=octagonal&sizes=grand&seed=9');
+    expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 9, sky: {} });
+  });
 });
