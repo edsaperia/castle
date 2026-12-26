@@ -68,14 +68,15 @@ describe('the ground as it is drawn', () => {
 
 describe('a castle handed from one thread to another', () => {
   it('is the same castle, and can be walked', () => {
-    const made = buildStone(DEMO_RECIPE, 3);
+    const recipe = { ...DEMO_RECIPE, floors: 3 };
+    const made = buildStone(recipe, 3);
     const packed = packStone(made);
-    const land = packLand(buildLand(DEMO_RECIPE, 3));
+    const land = packLand(buildLand(recipe, 3));
     // As the browser does it: what is given away is gone from here.
     const { plan, dressed, level, start } = openCastle(structuredClone(packed, { transfer: [...buffersIn(packed)] }), structuredClone(land, { transfer: [...buffersIn(land)] }));
     expect(dressed.storeys.highest).toBe(made.dressed.storeys.highest);
-    expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(7, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(7, cell) === 'solid'));
-    expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(10, 2);
+    expect([...dressed.storeys.cells.keys()].filter((cell) => dressed.storeys.at(4, cell) === 'solid')).toEqual([...made.dressed.storeys.cells.keys()].filter((cell) => made.dressed.storeys.at(4, cell) === 'solid'));
+    expect(walkTo(level, start, waypointsOf(plan, plan.routes[0])).player.y).toBeCloseTo(4, 2);
     expect(packed.dressed.rooms.get(plan.rooms[0].id)![0].positions).toHaveLength(0);
   });
 });

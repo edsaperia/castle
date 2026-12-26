@@ -53,10 +53,14 @@ describe('castles of every kind', () => {
     });
   });
 
-  it('have no holes, and draw all that is seen', () => {
-    // In the last, a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall.
-    const plan = firstPlan({ ...DEMO_RECIPE, curtainWall: 'irregular' }, 1);
-    each([...KINDS.slice(1, 3), { plan, dressed: dressCastle(plan) }], (castle) => {
+  // In the first, a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall.
+  it.each([
+    ['an irregular wall', { ...DEMO_RECIPE, curtainWall: 'irregular' }],
+    ['a half turn', { ...DEMO_RECIPE, curtainWall: 'octagonal', symmetry: 'halfTurn' }],
+    ['two rings, eightfold', { ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' }],
+  ] as const)('have no holes, and draw all that is seen: %s', (_, recipe) => {
+    const plan = firstPlan(recipe, 1);
+    each([{ plan, dressed: dressCastle(plan) }], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       const wrong = new Set<string>();
       let last = { at: '', sight: sightlines.from(0, 0, 0) };

@@ -2,7 +2,7 @@
 
 The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start outside the front gate, and the crown is in the top room.
 
-Every visit makes another castle from the same recipe. The recipe and the seed can be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle from the same recipe. **Choose** on the page opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall and the site. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
 
 ## From plan to stone
 
@@ -11,15 +11,22 @@ Every visit makes another castle from the same recipe. The recipe and the seed c
 | `storeys.ts` | Reads the floor plan: what is at each cell of each floor, and what stands on each of its sides |
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
+| `ruins.ts`, `plantPictures.ts` | Its age: broken wall-tops and towers, fallen stones, and the plants on its ledges |
+| `furnish.ts` | Which furnishings stand and hang in which room, as plain data |
+| `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
 | `daylight.ts` | Works out how much soft light reaches each corner of each room |
 | `lamps.ts`, `lampsView.ts` | Where the candles, torches and fires are, and their drawing |
+| `copies.ts` | Many copies of one shape drawn at once, each in its own room's light, and all flames |
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
 | `castleLight.ts` | The shader that lights the stone |
 | `shafts.ts` | Light shafts from the windows near the player |
 | `sight.ts` | Which rooms can be seen from a place |
-| `ground.ts` | Turns the land so that the gate faces the easiest way up, and levels it under the walls |
+| `ground.ts` | Turns the land so that the front gate faces the easiest way up, and levels it under the walls and before each gate |
+| `land.ts`, `landView.ts` | The ground in as few triangles as look right from where the player is, and the trees |
 | `createCastle.ts` | All of that together, with the player's level and starting place |
+| `tasks.ts`, `worker.ts`, `workshop.ts`, `packed.ts` | The slow parts as tasks with plain data in and out, and the threads that do them |
+| `chooser.ts`, `address.ts` | The form for the recipe, and the page's address |
 | `castleView.ts`, `castleMaterials.ts` | The drawing |
 
 It reads the floor plan only through what `FloorPlan` promises.
@@ -34,6 +41,23 @@ It reads the floor plan only through what `FloorPlan` promises.
 - **Towers:** an octagon that stands out from what is beside it rises a bare storey or two over the roofs, to a battlement and a spire. Tower and turret roofs flare at the foot, as in the Holyrood painting.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
+
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and a portcullis drawn up into its arch.
+- **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
+
+## Furnishings
+
+Each room has a use, by its kind and by chance: a feast, a library, a solar, a gallery, a guard hall, or nothing much. That decides its tables, carpets, bookshelves, tapestries, paintings, banners, chair or desk, all from `src/props/` (docs/FURNISHINGS.md).
+
+- **Nothing solid stands on a route,** or in a cell with a way through one of its sides. There is room to pass between a table and the piers beside it, for which a table is met as a block a little narrower than its benches.
+- **What is on a wall** keeps clear of its piers, and of the next wall where that leans in over a sharp corner.
+- **Pieces that are the same are one model,** made once and drawn together. A castle has about 1,000 pieces of some 45 models. They come in a moment after the castle does, while the player is still outside.
+- **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
+- Table candles have flames, but the room's own lamps give the light.
+
+## Age
+
+Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there. The tower over the crown is always whole. Plants can be walked through.
 
 ## Light
 
@@ -50,6 +74,9 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Speed
 
+- **Other threads** do the slow work: the plan and its stone on one, the land on another, the stone and timber textures and the furnishings on a third, the glass on a fourth. Until a new castle is ready the player walks on in the last one.
+- **The ground** is halved into smaller triangles only where its height, colour or slope would look wrong from where the player stands: about 50,000 triangles in place of 204,800, laid again every 6 units. Neighbouring triangles always agree on whether to halve the side they share, so there are no gaps.
+- **Trees** more than 22 units off are four-sided cones.
 - Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, in plan, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. The windows are not seen through.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
@@ -60,8 +87,10 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 
 ## Known limits
 
-- The page stands still while a castle is made: about 5 s for the first on the build machine and 3 s for the next. Half of the first is painting stone and glass.
+- A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The page goes on meanwhile, but for about a second at the very end, when the graphics chip is given the new castle.
+- Fireplaces have no chimneys, and doorways no doors.
+- The furnishings throw no shadows.
 - Lamps throw no shadows.
 - Light through two windows in a row takes the colours of the first only.
 - `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
-- Doors in the open that are more than 18 units off, or on another side, look dark inside.
+- Doors in the open that are more than 18 units off, or on another side, show a plain dimness inside.
