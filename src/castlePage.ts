@@ -19,6 +19,10 @@ import { setUpControls } from './player/controlsOnPage';
 import { LIMITS } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
+import { addressWithoutStyle, chooseStyle, keepStyle, pageKeeper, paintStyle, setPaintStyle, STYLES, type Style } from './style';
+
+// Before anything is painted, on this thread or another.
+setPaintStyle(chooseStyle(location.search, pageKeeper()));
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -57,7 +61,7 @@ const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('mat
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null)])
   .then(([pictures, plants, flowers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers));
-const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
+const drawing = materials.then((ready) => (view = createCastleView(canvas, ready, { painterly: paintStyle() === 'painterly' })));
 // Whoever waits for it is told why it failed.
 drawing.catch(() => {});
 
@@ -214,6 +218,17 @@ const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) =
 });
 onPress(element('#choose'), () => chooser.open(recipe));
 
+// The style is painted at the start, so another is shown by loading the page again: the same castle, if there is one yet.
+for (const input of document.querySelectorAll<HTMLInputElement>('#style-choice input')) {
+  input.checked = input.value === paintStyle();
+  input.addEventListener('change', () => {
+    if (!input.checked || !STYLES.includes(input.value as Style)) return;
+    keepStyle(input.value as Style, pageKeeper());
+    openPanel(false);
+    location.assign(`${location.pathname}${addressWithoutStyle(castle ? new URL(link.href).search : location.search)}`);
+  });
+}
+
 // The sensitivities. A slider moves by hundredths, as it says.
 for (const name of ['look', 'move'] as const) {
   const [slider, says] = [element<HTMLInputElement>(`#${name}-sensitivity`), element(`#${name}-percent`)];
@@ -350,7 +365,7 @@ function report(): string {
     ...condition(), told: errors.told, offline,
     when: new Date().toISOString(), commit,
     address: location.href,
-    castle: castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`,
+    castle: `${castle ? `seed ${castle.plan.seed}, ${new URL(link.href).search}` : `none yet; asked for seed ${seedAsked}`}; style ${paintStyle()}`,
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
     pitch: walk?.player.pitch ?? 0, lookTouch: controls.lookPad.touch, settings, lastWalk: walkRecord.read(now / 1000),
     touches: controls.touches.map(({ words, at }) => ({ words, ago: (now - at) / 1000 })),

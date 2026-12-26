@@ -323,7 +323,8 @@ body:has(#diagnostic) #making {
   display: none;
 }
 
-#sensitivities {
+#sensitivities,
+#style-choice {
   display: grid;
   grid-template-columns: 1fr;
   gap: 2px;
@@ -353,14 +354,17 @@ body:has(#diagnostic) #making {
   touch-action: pan-y;
 }
 
-#sensitivities .tick {
+#sensitivities .tick,
+#style-choice .tick {
+  display: flex;
   justify-content: flex-start;
   align-items: center;
   gap: 8px;
   min-height: 36px;
 }
 
-#sensitivities .tick input {
+#sensitivities .tick input,
+#style-choice .tick input {
   width: 20px;
   height: 20px;
   margin: 0;

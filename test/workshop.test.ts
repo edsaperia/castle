@@ -1,6 +1,7 @@
 // The page's side of its other threads, with a stand-in for the browser's threads that fails when it is told to.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkshop } from '../src/castle/workshop';
+import { setPaintStyle } from '../src/style';
 
 class Thread extends EventTarget {
   static all: Thread[] = [];
@@ -63,4 +64,14 @@ it('leaves the other threads at work when one fails', async () => {
 it('fails when the browser gives no more threads', async () => {
   Thread.refuses = true;
   expect(await soFar(outcome(createWorkshop().make('land', land)))).toEqual({ failed: 'No more threads.' });
+});
+
+it('tells each thread the style to paint in, as the page paints in', () => {
+  setPaintStyle('painterly');
+  try {
+    void createWorkshop().make('land', land);
+    expect(Thread.all[0].orders[0]).toMatchObject({ id: 1, task: 'land', style: 'painterly' });
+  } finally {
+    setPaintStyle('before');
+  }
 });

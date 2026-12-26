@@ -7,6 +7,7 @@ import { createSkyLight } from '../render/skyLight';
 import { createSkyDome, skyward } from '../render/skyDome';
 import { PLANT_TINTS } from '../render/grassColours';
 import { createGroundMaterial } from '../render/terrainView';
+import { createPaintPass, type PaintPass } from '../render/paintPass';
 import type { Sky } from '../sky/sky';
 import { lightByCarried } from './carriedLight';
 import { glassMaterials } from './castleLight';
@@ -99,9 +100,23 @@ function darkDoor({ from, to, width, foot, springing, top }: OuterDoor, material
   return new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)).setIndex(index), material);
 }
 
-export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMaterials): CastleView {
+/** `painterly` draws the picture through the painterly style's filter (`src/render/paintPass.ts`). */
+export interface CastleViewOptions { painterly?: boolean }
+
+export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMaterials, { painterly = false }: CastleViewOptions = {}): CastleView {
   const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // The filter blends away the stair-steps, so a phone draws the scene without smoothing its edges.
+  const paint: PaintPass | undefined = painterly ? createPaintPass({ quality: isPhone ? 'cheap' : 'full', samples: isPhone ? 0 : 4 }) : undefined;
+  // What a picture took is counted over the scene and the filter together.
+  renderer.info.autoReset = false;
+  /** The scene's programs are made for the picture they will be drawn into. */
+  const compile = (object: THREE.Object3D) => {
+    if (paint) renderer.setRenderTarget(paint.target);
+    const done = renderer.compileAsync(object, camera, scene);
+    renderer.setRenderTarget(null);
+    return done;
+  };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
@@ -184,6 +199,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     if (!clientWidth || !clientHeight) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharpness));
     renderer.setSize(clientWidth, clientHeight, false);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    paint?.setSize(size.x, size.y, renderer.getPixelRatio());
     camera.aspect = clientWidth / clientHeight;
     camera.updateProjectionMatrix();
     // For the size of the dust.
@@ -284,7 +301,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         },
       };
       // The graphics chip's own programs, which take the longest the first time. Browsers that can, make them on the side.
-      await renderer.compileAsync(object, camera, scene);
+      await compile(object);
       await pause();
       if (!isWanted()) {
         next.dispose();
@@ -328,7 +345,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store));
       const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
-      await renderer.compileAsync(all, camera, scene);
+      await compile(all);
       if (into !== shown) {
         for (const one of props) one.dispose();
         return;
@@ -377,7 +394,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.flow(time);
       for (const one of shown.props) one.burn(time);
       shown.shafts.draw(time, camera);
-      renderer.render(scene, camera);
+      renderer.info.reset();
+      if (paint) paint.render(renderer, scene, camera);
+      else renderer.render(scene, camera);
       effort.triangles = renderer.info.render.triangles;
       effort.draws = renderer.info.render.calls;
     },

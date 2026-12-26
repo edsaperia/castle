@@ -1,7 +1,12 @@
 import { createMaterialLibrary, type MaterialLibrary } from '../materials/library';
+import { chooseStyle, pageKeeper, setPaintStyle, styleInAddress } from '../style';
 import { createRoomView } from './room';
 import { createStage } from './stage';
 import { createSwatchGrid } from './swatches';
+
+// The materials in the style the castle is shown in, or that the address asks for (`?style=painterly`).
+setPaintStyle(chooseStyle(location.search, pageKeeper()));
+const style = styleInAddress(location.search);
 
 const form = document.querySelector<HTMLFormElement>('#controls')!;
 const seedInput = document.querySelector<HTMLInputElement>('#seed')!;
@@ -16,7 +21,7 @@ let latest = 0;
 async function show(seed: number) {
   const mine = ++latest;
   // The seed is kept in the page's address, so that a castle's look can be sent to someone.
-  history.replaceState(null, '', `?seed=${seed}`);
+  history.replaceState(null, '', `?seed=${seed}${style ? `&style=${style}` : ''}`);
   seedInput.value = String(seed);
   const old = library;
   library = createMaterialLibrary(seed);
