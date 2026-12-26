@@ -43,6 +43,7 @@ export interface Castle {
   plan: FloorPlan;
   dressed: DressedCastle;
   ground: CastleGround;
+  planted: Planted | null;
   level: Level;
   start: Player;
 }
@@ -201,8 +202,8 @@ export function bothLevels(one: Level, other: Level): Level {
 
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
-  const [{ plan, dressed, level: stone }, { ground, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
-  return { plan, dressed, ground, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
+  const [{ plan, dressed, level: stone }, { ground, planted, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
+  return { plan, dressed, ground, planted, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
 }
 
 /** A castle's stone as plain data, which one thread can hand to another. */
