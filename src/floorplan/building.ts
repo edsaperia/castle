@@ -187,7 +187,7 @@ export class Building {
   remember(): () => void {
     const { owner, height, spanTo, octagons, squares, rooms, openings, stairs, stairwells } = this;
     const [owners, heights, octagon, square] = [owner.map((cells) => cells.slice()), height.slice(), new Set(octagons), new Set(squares)];
-    const spans = spanTo.slice();
+    const [spans, isInside, isUnhung] = [spanTo.slice(), this.inside.slice(), new Set(this.unhung)];
     const [roomCount, openingCount, stairCount, stairwellCount] = [rooms.length, openings.length, stairs.length, stairwells.length];
     return () => {
       owners.forEach((cells, floor) => owner[floor].set(cells));
@@ -199,6 +199,9 @@ export class Building {
       stairs.length = stairCount;
       stairwells.length = stairwellCount;
       spanTo.set(spans);
+      this.inside.set(isInside);
+      this.unhung.clear();
+      for (const room of isUnhung) this.unhung.add(room);
     };
   }
 

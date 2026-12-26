@@ -58,8 +58,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   const topology = createTopology(reading.recipe, seed);
   const effort = { left: searches };
   // Looking for places for grand things is work too, and counts as so many searches.
-  const { greatTowers, stairwells, greatArches, roomSizes, scales } = reading.recipe;
-  const grandWork = greatTowers + stairwells + greatArches > 0 || roomSizes !== 'usual' || scales > 1 ? 120 : 0;
+  const grandWork = isGrand(reading.recipe) ? 120 : 0;
   try {
     for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
       effort.left -= grandWork;
@@ -114,7 +113,17 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
     const isHalf = topology.mirror !== null;
     const fillWhole = () => {
-      fillIn(building, { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf }, rng);
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf };
+      const undo = building.remember();
+      for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
+        try {
+          fillIn(building, filling, rng);
+          break;
+        } catch (error) {
+          if (!(error instanceof DeadEnd) || left === 1) throw error;
+          undo();
+        }
+      }
       if (isHalf && building === layout.building) building = unfold(building, walls, topology.mirror!);
     };
     /** What is to be the same on every side: not where the wall itself differs. */
@@ -139,6 +148,13 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     throw error;
   }
 }
+
+/** Whether a recipe asks for anything grand. */
+const isGrand = ({ greatTowers, stairwells, greatArches, roomSizes, scales }: CastleRecipe) =>
+  greatTowers + stairwells + greatArches > 0 || roomSizes !== 'usual' || scales > 1;
+
+/** How often a castle with grand things is filled again if some room of its own can't be reached, before its routes are given up. */
+const FILLINGS = 4;
 
 const range = (count: number) => Array.from({ length: count }, (_, i) => i);
 
@@ -269,7 +285,7 @@ class Writer {
     }));
     for (const room of rooms) {
       const floor = room.floor + room.floorsHigh;
-      if (room.kind !== 'greatHall' || room.floorsHigh < 2 || floor > building.mainFloors) continue;
+      if (recipe.roomSizes === 'usual' || room.kind !== 'greatHall' || room.floorsHigh < 2 || floor > building.mainFloors) continue;
       const over = room.cells.filter((cell) => owner[floor][cell] >= 0);
       const carried = roomsOn(over, floor, floor);
       if (carried.length < 2) continue;

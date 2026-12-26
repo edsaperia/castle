@@ -972,6 +972,7 @@ export class LayoutMaker {
     if (floor > this.floors) return;
     this.retry(STEP_ATTEMPTS, () => {
       if (this.stepsLeft-- <= 0) throw new DeadEnd('too many steps back');
+      if (this.topology.stairwells || this.request.grand.scales > 1) this.request.effort.left -= 40;
       if (floor < this.floors) this.chooseStairs(floor);
       this.layOutFloor(floor);
       this.layOutFrom(floor + 1);

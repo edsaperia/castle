@@ -3,6 +3,7 @@ import { FLOOR_HEIGHT } from '../architecture/measures';
 import { along, direction, distance, leftOf, sidesOf, type CellSides } from '../architecture/plan';
 import { spiralSteps } from '../architecture/stairs';
 import type { FloorPlan, Opening, Room, RoomKind } from '../floorplan/floorPlan';
+import type { Focus } from './floorPlanFocus';
 import { completeCells, H, type Cell, type Point } from '../grid/grid';
 
 /** Each kind of room's colour, for its floor and its walls. */
@@ -89,8 +90,8 @@ export interface FloorBlocks {
 
 const near = (one: Cell, other: Cell) => Math.abs(one.u - other.u) <= 2 && Math.abs(one.v - other.v) <= 2;
 
-/** The whole plan as blocks, one pair of geometries for each floor, in plan coordinates with z upwards. */
-export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
+/** The whole plan as blocks, one pair of geometries for each floor, in plan coordinates with z upwards. With a focus, only what is in it. */
+export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorBlocks[] {
   const used = new Set([...plan.rooms.flatMap(({ cells }) => cells), ...plan.floors.flatMap(({ solid }) => solid)]);
   // Every floor has the same cuts, so a cell's sides are worked out once.
   const cells = completeCells(plan.floors[0].cuts).filter(({ id }) => used.has(id));
@@ -127,7 +128,9 @@ export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
       const faces = new Faces();
       for (const [key, room] of owner) {
         const [on, id] = key.split(' ');
-        if (Number(on) !== floor) continue;
+        if (Number(on) !== floor || (focus && !focus.cells.has(id) && !(room !== 'solid' && room.kind === 'courtyard' && focus.courts.has(id)))) continue;
+        // A stairwell by itself is shown without its walls.
+        const isBared = focus !== null && room !== 'solid' && room.kind === 'stairwell';
         const cell = byId.get(id)!;
         if (room === 'solid') {
           faces.prism(cell.outline, base, base + FLOOR_HEIGHT - 0.02, colours.solid, false);
@@ -139,7 +142,7 @@ export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
         if (floor === room.floor && !isOpenBelow) faces.prism(cell.outline, base - (floor === 1 ? 0 : SLAB), base + 0.01, colour, false);
         if (room.kind === 'courtyard') continue;
         // In the open, a stairwell held by magic has no walls.
-        if (room.kind === 'stairwell' && magicWells.has(room.id)) continue;
+        if (room.kind === 'stairwell' && (magicWells.has(room.id) || isBared)) continue;
         const above = owner.get(`${floor + 1} ${id}`);
         const height = room.openToSky ? PARAPET : !isHighest && above ? FLOOR_HEIGHT - SLAB : CUT_HEIGHT;
         drawWalls(faces, sides.get(id)!, base, height, colour, (neighbour, length, from) => {
@@ -154,13 +157,14 @@ export function buildBlocks(plan: FloorPlan): FloorBlocks[] {
         });
       }
       for (const { room, kind, bottom, top, over } of plan.stairs) {
+        if (focus && !focus.cells.has(bottom.cell)) continue;
         if (kind === 'flight') {
           if (bottom.floor === floor) drawFlight(faces, [bottom.cell, ...over!, top.cell].map((id) => middleOf(byId.get(id)!)), base, isHighest, magicWells.has(room) ? colours.magic : colours.stairTower);
         } else if (bottom.floor === floor) drawStair(faces, plan, byId, kind, room, bottom.cell, base, isHighest, colours.stairTower);
       }
-      for (const arch of plan.arches) if (arch.floor === floor + 1 && !isHighest) drawArch(faces, plan, byId, arch, base + FLOOR_HEIGHT - SLAB, arch.isMagic ? colours.magic : colours.arch);
+      for (const arch of plan.arches) if (arch.floor === floor + 1 && !isHighest && (!focus || arch.cells.every((id) => focus.cells.has(id)))) drawArch(faces, plan, byId, arch, base + FLOOR_HEIGHT - SLAB, arch.isMagic ? colours.magic : colours.arch);
       for (const pier of plan.arches.flatMap(({ piers }) => piers)) {
-        if (floor < pier.from || floor >= pier.to) continue;
+        if (floor < pier.from || floor >= pier.to || (focus && distance(pier.at, focus.middle) > focus.radius)) continue;
         faces.prism(octagonRound(pier.at, PIER_RADIUS), base, base + (isHighest ? CUT_HEIGHT : FLOOR_HEIGHT), colours.arch);
       }
       return faces.geometry();
@@ -263,7 +267,7 @@ function drawArch(faces: Faces, plan: FloorPlan, cells: Map<string, Cell>, arch:
   for (const side of isAlongA ? [b0 - 0.5, b1 + 0.5] : [a0 - 0.5, a1 + 0.5]) {
     const inward = side < (isAlongA ? b0 : a0) ? 0.12 : -0.12;
     for (let i = 0; i < arch.bays; i++) {
-      const pieces = 10;
+      const pieces = 24;
       for (let k = 0; k < pieces; k++) {
         const height = (s: number) => top - ARCH_STONE - rise * (1 - Math.sqrt(Math.max(0, 1 - (2 * s - 1) ** 2)));
         const [s, t] = [k / pieces, (k + 1) / pieces];
