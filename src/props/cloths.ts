@@ -186,15 +186,19 @@ const BLOWN = `
   vec3 flown(vec3 pole, float along, float phase) {
     float t = windNow.y, share = along / cloth.y;
     float gust = windNow.x * (0.85 + 0.15 * sin(t * 0.7 + phase) * sin(t * 0.43 + phase * 2.0));
-    float down = mix(1.12, 0.05, smoothstep(0.0, 0.6, gust)) + 0.05 * sin(t * 1.3 + phase);
+    float down = mix(1.12, 0.07, smoothstep(0.0, 0.6, gust)) + 0.05 * sin(t * 1.3 + phase);
+    // It hangs in a curve, steeper towards its end: these are how far out and down that takes it.
+    float from = 0.55 * down, bend = 0.75 * down / cloth.y;
+    float out1 = (sin(from + bend * along) - sin(from)) / bend;
+    float fall = (cos(from) - cos(from + bend * along)) / bend;
     float turn = 0.16 * sin(t * 0.5 + phase * 3.0);
     vec2 way = vec2(windWay.x * cos(turn) - windWay.y * sin(turn), windWay.x * sin(turn) + windWay.y * cos(turn));
     float wave = 6.2832 * share * 1.6 - t * (1.2 + 9.0 * windNow.x) + phase;
     float height = pole.y * 1.4;
     float deep = cloth.y * mix(0.035, 0.07, gust) * smoothstep(0.0, 0.5, share);
     float aside = deep * (sin(wave + height) + 0.4 * sin(wave * 1.9 - height + phase));
-    vec2 level = way * along * cos(down) + vec2(-way.y, way.x) * aside;
-    return pole + vec3(level.x, deep * 0.35 * sin(wave * 0.8) - along * sin(down), level.y);
+    vec2 level = way * out1 + vec2(-way.y, way.x) * aside;
+    return pole + vec3(level.x, deep * 0.35 * sin(wave * 0.8) - fall, level.y);
   }
   vec3 hung(vec3 rest, vec3 facing, float below, float phase, float exposed) {
     float t = windNow.y, share = below / cloth.y, blow = windNow.x * exposed;
@@ -203,8 +207,8 @@ const BLOWN = `
     // Soft folds, and a swell that runs down it. It only ever goes out from the wall.
     float folds = ${(REACH.out * 0.06).toFixed(4)} * share * (1.0 + sin(across * 11.0 + phase));
     float swell = 0.5 + 0.3 * sin(t * (0.6 + 4.0 * blow) - below * 1.8 + phase) + 0.2 * sin(t * (0.9 + 6.5 * blow) - below * 3.1 + across * 2.0);
-    float out1 = folds + ${(REACH.out * 0.75).toFixed(4)} * mix(0.02, 1.0, blow) * pow(share, 1.3) * swell;
-    return rest + facing * out1 + right * 0.04 * blow * share * sin(t * 1.7 + phase);
+    float off = folds + ${(REACH.out * 0.75).toFixed(4)} * mix(0.02, 1.0, blow) * pow(share, 1.3) * swell;
+    return rest + facing * off + right * 0.04 * blow * share * sin(t * 1.7 + phase);
   }`;
 
 /** Moves a material's cloths in the wind, by its vertices, on top of whatever else has been done to it. The sun shows through a flag. */

@@ -58,6 +58,12 @@ const FLOWN = { keep: metres(4.2), tower: metres(2.7), pennant: metres(4.4), pin
 const CLEAR_POLE = metres(0.5);
 /** Room left between a cloth and whatever it might touch. */
 const SPARE = metres(0.16);
+/** The same, for the edge of a window or a way: its moulding is 0.065 wide, and more at its corners. */
+const ROUND_HOLE = metres(0.22);
+/** Walls, with their piers and ledges, stand out this far past the cells they are round. */
+const WALLS_OUT = 0.22;
+/** The highest thing at the edge of a roof or a walk is the capped post where its battlements turn. */
+const EDGE_TOP = 0.85;
 /** Streamers along a battlement are at least this far apart, and fly over the heads of those who walk there. */
 const STREAMERS_APART = 2.1;
 const STREAMER_POLE = metres(2.9);
@@ -94,7 +100,7 @@ const houseFor = (chance: Chance, name: string, guests: number): number =>
 
 /** How high the castle is at any place in plan: its roofs, spires, battlements and pinnacles. */
 class Tops {
-  private readonly cells = new Map<string, { roof: number; spire?: SpireShape & { foot: number; at: PlanCell } }>();
+  private readonly cells = new Map<string, { roof: number; highest: number; centre: Point; spire?: SpireShape & { foot: number; at: PlanCell; reach: number } }>();
 
   constructor(private readonly storeys: Storeys, roofs: DressedCastle['roofs'], shapeOf: (cell: string) => SpireShape) {
     for (const [id, cell] of storeys.cells) {
@@ -102,16 +108,25 @@ class Tops {
       while (floor > 0 && storeys.at(floor, id) === undefined) floor--;
       if (floor === 0) continue;
       if (!isBuilt(storeys.at(floor, id))) {
-        this.cells.set(id, { roof: (floor - 1) * FLOOR + MERLON_TOP });
+        this.cells.set(id, { roof: (floor - 1) * FLOOR + EDGE_TOP, highest: (floor - 1) * FLOOR + EDGE_TOP, centre: cell.centre });
         continue;
       }
       const roof = roofs.get(`${floor + 1} ${id}`);
-      const low = Math.max(MERLON_TOP, roof ? Math.max(...roof.rim, roof.middle) : 0);
-      this.cells.set(id, {
-        roof: floor * FLOOR + low,
-        ...(roof?.kind === 'spire' && { spire: { ...shapeOf(id), foot: floor * FLOOR, at: cell } }),
-      });
+      const low = Math.max(EDGE_TOP, roof ? Math.max(...roof.rim, roof.middle) : 0);
+      const spire = roof?.kind === 'spire' ? this.spireOn(cell, floor * FLOOR, shapeOf(id)) : undefined;
+      this.cells.set(id, { roof: floor * FLOOR + low, highest: floor * FLOOR + (spire ? spire.height + FINIAL_TOP : low), centre: cell.centre, spire });
     }
+  }
+
+  private spireOn(cell: PlanCell, foot: number, shape: SpireShape) {
+    return { ...shape, foot, at: cell, reach: distance(insetOutline(cell.cell.outline, shape.inset)[0], cell.centre) };
+  }
+
+  /** Whether anything within a distance of a place could be higher than a height. */
+  isAnyOver(height: number, place: Point, reach: number): boolean {
+    // No cell's corners are further from its middle than an octagon's, 1.31.
+    for (const { highest, centre } of this.cells.values()) if (highest > height && distance(centre, place) < reach + 1.31 + WALLS_OUT) return true;
+    return false;
   }
 
   at(x: number, y: number): number {
@@ -119,8 +134,7 @@ class Tops {
     const top = id === undefined ? undefined : this.cells.get(id);
     if (!top) return 0;
     if (!top.spire) return top.roof;
-    const { foot, height, inset, hasPinnacles, at: { cell, centre } } = top.spire;
-    const reach = distance(insetOutline(cell.outline, inset)[0], centre);
+    const { foot, height, hasPinnacles, reach, at: { cell, centre } } = top.spire;
     const share = distance([x, y], centre) / reach;
     const next = SPIRE_PROFILE.findIndex(([out]) => share >= out);
     let cone = 0;
@@ -141,19 +155,24 @@ const DROOPS = [0.05, 0.4, 0.8, REACH.limp];
 
 /** Whether a cloth touches nothing below it whichever way the wind blows, and however weakly. */
 function fliesClear(tops: Tops, { at: [x, y, foot], pole, width, height, kind }: Omit<FlownCloth, 'house' | 'on'>): boolean {
+  if (!tops.isAnyOver(foot + pole - height - width * Math.sin(REACH.limp) - SPARE, [x, y], width)) return true;
   for (const droop of DROOPS) {
-    for (let along = 0.2; along < width + 0.2; along += 0.2) {
+    for (let along = 0.2; along < width + WALLS_OUT + 0.2; along += 0.2) {
       const share = Math.min(1, along / width);
       const lowest = foot + pole - height / 2 - (kind === 'Flag' ? height : pennantHeight(height, share)) / 2 - along * Math.sin(droop) - SPARE;
       const out = along * Math.cos(droop);
-      for (const [dx, dy] of TURNS) if (tops.at(x + dx * out, y + dy * out) > lowest) return false;
+      // Out past its end, and to each side, for what stands out from the walls there.
+      const aside = Math.min(WALLS_OUT, out * 0.5);
+      for (const [dx, dy] of TURNS) {
+        for (const side of [-aside, 0, aside]) if (tops.at(x + dx * out - dy * side, y + dy * out + dx * side) > lowest) return false;
+      }
     }
   }
   return true;
 }
 
 /** Whether two cloths on poles could ever touch each other, or each other's poles. All fly the same way, so only one's length counts. */
-function couldTouch(a: FlownCloth, b: FlownCloth): boolean {
+export function couldTouch(a: FlownCloth, b: FlownCloth): boolean {
   const lowest = ({ at, pole, width, height }: FlownCloth) => at[2] + pole - height - width * Math.sin(REACH.limp) - SPARE;
   const [aTop, bTop] = [a.at[2] + a.pole + SPARE, b.at[2] + b.pole + SPARE];
   if (lowest(a) > bTop || lowest(b) > aTop) return false;
@@ -251,15 +270,22 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
     const waysAt = new Map<string, Set<number>>();
     const outer: { side: Side; cell: PlanCell; opening: ReturnType<typeof wayThrough> | undefined }[] = [];
     const key = ([x, y]: Point) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-    const leave = (p: Point, q: Point) => {
-      if (!waysAt.has(key(p))) waysAt.set(key(p), new Set());
-      waysAt.get(key(p))!.add((Math.round((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI) + 360) % 360);
+    /** The same of battlements and parapets. */
+    const lowWaysAt: typeof waysAt = new Map();
+    const leave = (p: Point, q: Point, ways = waysAt) => {
+      if (!ways.has(key(p))) ways.set(key(p), new Set());
+      ways.get(key(p))!.add((Math.round((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI) + 360) % 360);
     };
     for (const cell of storeys.cells.values()) {
       const here = storeys.at(floor, cell.id);
       if (here === 'solid') continue;
-      for (const side of cell.sides) {
+      const edges = roofs.get(`${floor} ${cell.id}`)?.edges;
+      for (const [i, side] of cell.sides.entries()) {
         const stand = storeys.standing(floor, cell.id, side);
+        if (edges?.[i] || stand.kind === 'battlements' || stand.kind === 'parapet') {
+          leave(side.from, side.to, lowWaysAt);
+          leave(side.to, side.from, lowWaysAt);
+        }
         if (stand.kind !== 'wall') continue;
         leave(side.from, side.to);
         leave(side.to, side.from);
@@ -274,18 +300,31 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
       let low = 0;
       if (floor === 1 || isRoom(here)) low = OVERHEAD;
       // Over a roof that stands against the wall, and the ends of its battlements.
-      if (roof) low = roof.kind === 'spire' ? Infinity : Math.max(MERLON_TOP, ...roof.rim, roof.middle) + SPARE;
+      if (roof) low = roof.kind === 'spire' ? Infinity : Math.max(EDGE_TOP, ...roof.rim, roof.middle) + SPARE;
       // A bridge's arches fill the storey under it.
       if (isRoom(over) && !isBuilt(over)) low = Infinity;
       if (isBuilt(over)) low = Infinity;
       const isTop = !isBuilt(storeys.at(floor + 1, side.beyond));
       if (low < FLOOR) face.walls.push({ from: start, to: end, low: base + low, high: base + FLOOR - (isTop ? UNDER_LEDGE : 0), floor });
       const middle = (start + end) / 2;
-      if (opening) face.taken.push({ from: middle - opening.width / 2 - SPARE, to: middle + opening.width / 2 + SPARE, low: base, high: base + opening.top + SPARE });
-      for (const [corner, at] of [[side.from, start], [side.to, end]] as const) {
-        const ways = [...waysAt.get(key(corner))!];
-        if (ways.length === 2 && Math.abs(Math.abs(ways[0] - ways[1]) - 180) < 2) face.middles.add(round(at));
-        else face.taken.push({ from: at - PIER - 0.04, to: at + PIER + 0.04, low: base, high: base + FLOOR });
+      if (opening) face.taken.push({ from: middle - opening.width / 2 - ROUND_HOLE, to: middle + opening.width / 2 + ROUND_HOLE, low: base - ROUND_HOLE, high: base + opening.top + ROUND_HOLE });
+      for (const [corner, at, isStart] of [[side.from, start, true], [side.to, end, false]] as const) {
+        const own = (Math.atan2(face.along[1], face.along[0]) * 180) / Math.PI + (isStart ? 0 : 180);
+        /** How much of this wall is lost to others that leave the corner on its open side, and lean in over it as far out as a cloth can blow. */
+        const lostTo = (ways: Iterable<number>) => Math.max(0, ...[...ways].map((way) => {
+          const turn = (((isStart ? way - own : own - way) % 360) + 360) % 360;
+          const angle = (turn * Math.PI) / 180;
+          return turn < 1 || turn > 91 ? 0 : (REACH.rod + REACH.out) / Math.tan(angle) + WALLS_OUT / Math.sin(angle);
+        }));
+        const low = lostTo(lowWaysAt.get(key(corner)) ?? []);
+        if (low > 0) face.taken.push({ from: at - low, to: at + low, low: base - SPARE, high: base + EDGE_TOP });
+        const ways = waysAt.get(key(corner))!;
+        const [one, other] = [...ways];
+        if (ways.size === 2 && Math.abs(Math.abs(one - other) - 180) < 2) face.middles.add(round(at));
+        else {
+          const lost = Math.max(PIER + 0.04, lostTo(ways));
+          face.taken.push({ from: at - lost, to: at + lost, low: base - SPARE, high: base + FLOOR });
+        }
       }
       if (side.length > 0.99) face.middles.add(round(middle));
     }
@@ -295,7 +334,7 @@ function facesOf({ storeys, roofs, windows, lamps }: DressedCastle): Face[] {
     // From outside, the side runs the other way.
     const { face, start, end } = faceOf({ from: to, to: from });
     const middle = (start + end) / 2;
-    face.taken.push({ from: middle - width / 2 - SPARE, to: middle + width / 2 + SPARE, low: foot - SPARE, high: top + SPARE });
+    face.taken.push({ from: middle - width / 2 - ROUND_HOLE, to: middle + width / 2 + ROUND_HOLE, low: foot - ROUND_HOLE, high: top + ROUND_HOLE });
   }
   for (const { room, at: [x, y, z] } of lamps) {
     if (room !== null) continue;

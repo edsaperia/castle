@@ -54,10 +54,10 @@ export type ClothPicture = 'head' | 'middle' | 'other middle' | 'tail' | 'flag' 
 export type PictureBox = readonly [number, number, number, number];
 
 /** A banner's square, in pixels. The sheet is four of these each way. */
-const UNIT = 192;
+const UNIT = 160;
 const SIZE = UNIT * 4;
-const FLAG = { width: UNIT, height: (UNIT * 2) / 3 };
-const PENNANT = { width: UNIT, height: 48 };
+const FLAG = { width: UNIT, height: 106 };
+const PENNANT = { width: UNIT, height: 44 };
 const SWATCH = UNIT / 2;
 /** A cloth's picture is used up to this many pixels from its edge, so that nothing beside it on the sheet shows. */
 const MARGIN = 2;
@@ -113,21 +113,26 @@ function painterOf(picture: ClothPicture, { field, second, metal, figure, divisi
  */
 export function clothSheet(seed: number, houses: readonly Arms[] = housesOf(seed)): Surface {
   const surface = createSurface(SIZE, SIZE, metres(1), { tiles: false, roughness: 1 });
-  const threads = noiseField(SIZE, SIZE, deriveSeed(seed, 'flag threads'), { cells: [SIZE / 3, SIZE / 3], octaves: 1 });
-  const fade = noiseField(SIZE, SIZE, deriveSeed(seed, 'flag fade'), { cells: [12, 12], octaves: 3 });
+  const fade = noiseField(SIZE, SIZE, deriveSeed(seed, 'flag fade'), { cells: [12, 12], octaves: 2 });
+  // Which of the arms' colours each pixel is in, so that no stroke carries one over the edge of another.
+  const colours: Colour[] = [];
+  const regions = new Int32Array(SIZE * SIZE).fill(-1);
   const paint = ([left, bottom, width, height]: PictureBox, colourAt: (x: number, y: number) => Colour) => {
     for (let row = 0; row < height; row++) {
       for (let column = 0; column < width; column++) {
         const i = (bottom + row) * SIZE + left + column;
         const colour = colourAt(((column + 0.5) / width) * 2 - 1, ((row + 0.5) / height) * 2 - 1);
-        setPixel(surface.colour, i, mix(colour, [150, 130, 104], fade[i] * 0.2), 0.84 + 0.24 * threads[i]);
+        let region = colours.indexOf(colour);
+        if (region < 0) region = colours.push(colour) - 1;
+        regions[i] = region;
+        setPixel(surface.colour, i, mix(colour, [150, 130, 104], fade[i] * 0.2), (column + row) % 2 ? 1.04 : 0.98);
       }
     }
   };
   houses.forEach((arms, house) => {
     for (const picture of [...BANNER_PARTS, 'flag', 'pennant'] as const) paint(whole(picture, house), painterOf(picture, arms));
   });
-  brushwork(surface, deriveSeed(seed, 'flag brushwork'), { stroke: 6, strength: 0.4, broken: 0.6 });
+  brushwork(surface, deriveSeed(seed, 'flag brushwork'), { stroke: 6, strength: 0.45, broken: 0.7 }, regions);
   paint([HOUSES * UNIT, SIZE - SWATCH, SWATCH, SWATCH], () => HERALDIC_METALS[0]);
   paint([HOUSES * UNIT + SWATCH, SIZE - SWATCH, SWATCH, SWATCH], () => [96, 70, 48]);
   return surface;

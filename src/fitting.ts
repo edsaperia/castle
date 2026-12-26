@@ -216,3 +216,15 @@ export function fitPennant({ width, height: pole }: Wall): FlownFit | undefined 
 
 /** How high a pennant is at a share of the way along it. */
 export const pennantHeight = (atPole: number, along: number): number => atPole * (1 - (1 - PENNANT.end) * along);
+
+/** Pennants on poles in a row: each is this long, at most, with this much between its end and the next pole. */
+export const STREAMERS = { long: 1, apart: 0.5 } as const;
+/** `width` and `height` are of one pennant, and `row` is the length of them all. */
+export interface StreamersFit extends FlownFit { repeats: number; row: number }
+
+/** As many pennants in a row as fit a length, on poles of a height. */
+export function fitStreamers({ width, height: pole }: Wall): StreamersFit | undefined {
+  const one = fitPennant({ width: STREAMERS.long, height: pole });
+  const row = one && fitRow(width + STREAMERS.apart, { ends: 0, unit: one.width + STREAMERS.apart });
+  return row && { ...one, repeats: row.repeats, row: row.size - STREAMERS.apart };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitBanner, fitFlag, fitPennant, pennantHeight } from '../src/fitting';
+import { fitBanner, fitFlag, fitPennant, fitStreamers, pennantHeight } from '../src/fitting';
 import { createSky } from '../src/sky/sky';
 import { WEATHERS } from '../src/sky/settings';
 
@@ -53,6 +53,14 @@ describe('a pennant', () => {
     // Half way: the middle of 0.4 and 0.05.
     expect(pennantHeight(0.4, 0.5)).toBeCloseTo(0.225, 9);
     expect(pennantHeight(0.4, 1)).toBeCloseTo(0.05, 9);
+  });
+});
+
+describe('streamers', () => {
+  it('are as many pennants as fit a row, half a unit from the end of one to the next pole', () => {
+    // Each 1 long on a pole of 1.5. In 6: four and three gaps are 5.5, and a fifth would be 7.
+    expect(fitStreamers({ width: 6, height: 1.5 })).toEqual({ width: 1, height: near(0.16), pole: 1.5, repeats: 4, row: near(5.5) });
+    expect(fitStreamers({ width: 0.9, height: 1.5 })).toBeUndefined();
   });
 });
 
