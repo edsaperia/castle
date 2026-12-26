@@ -43,20 +43,23 @@ describe('the fault hunter finds what is planted in a castle', () => {
     const room = castle.plan.rooms.find(({ kind, openToSky }) => kind === 'chamber' && !openToSky)!;
     const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
     const floor = (room.floor - 1) * 2;
-    expect(isFoundAt(zFightingFindings(castle.built), 'z-fighting', [x, y, floor])).toBe(false);
+    // Only that room's faces are looked at, for the whole castle takes seconds.
+    const own = { ...castle.dressed, rooms: new Map([[room.id, castle.dressed.rooms.get(room.id)!]]), outside: [] };
+    expect(isFoundAt(zFightingFindings({ plan: castle.plan, dressed: own }), 'z-fighting', [x, y, floor])).toBe(false);
     // A rug of roof slates laid exactly on the floor.
     const maker = new MeshMaker();
     maker.face('Roof slates', [[x - 0.2, y - 0.2, floor], [x + 0.2, y - 0.2, floor], [x + 0.2, y + 0.2, floor], [x - 0.2, y + 0.2, floor]]);
-    const rooms = new Map(castle.dressed.rooms);
-    rooms.set(room.id, [...rooms.get(room.id)!, ...maker.finish()]);
-    expect(isFoundAt(zFightingFindings({ plan: castle.plan, dressed: { ...castle.dressed, rooms } }), 'z-fighting', [x, y, floor])).toBe(true);
+    const rooms = new Map([[room.id, [...castle.dressed.rooms.get(room.id)!, ...maker.finish()]]]);
+    expect(isFoundAt(zFightingFindings({ plan: castle.plan, dressed: { ...own, rooms } }), 'z-fighting', [x, y, floor])).toBe(true);
   });
 
   it('a ceiling with a piece taken out of it', () => {
     const room = castle.plan.rooms.find(({ kind, openToSky, floorsHigh }) => kind === 'chamber' && !openToSky && floorsHigh === 1)!;
     const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
     const top = (room.floor - 1) * 2;
-    expect(vaultFindings(castle.built).filter(({ room: own }) => own === room.id).length).toBeLessThan(3);
+    // Only that room is looked at, for the whole castle takes seconds.
+    const plan = { ...castle.plan, rooms: [room], arches: [] };
+    expect(vaultFindings({ plan, dressed: castle.dressed }).filter(({ room: own }) => own === room.id).length).toBeLessThan(3);
     // Every face of the room that is over its first cell's middle, high up, is taken away.
     const rooms = new Map(castle.dressed.rooms);
     rooms.set(room.id, rooms.get(room.id)!.map((mesh) => {
@@ -68,7 +71,7 @@ describe('the fault hunter finds what is planted in a castle', () => {
       });
       return { ...mesh, index: Uint32Array.from(index) };
     }));
-    const found = vaultFindings({ plan: castle.plan, dressed: { ...castle.dressed, rooms } }).filter(({ room: own }) => own === room.id);
+    const found = vaultFindings({ plan, dressed: { ...castle.dressed, rooms } }).filter(({ room: own }) => own === room.id);
     expect(found.some(({ at }) => Math.hypot(at[0] - x, at[1] - y) < 0.6)).toBe(true);
   });
 
@@ -106,7 +109,7 @@ describe('the fault hunter finds what is planted in a castle', () => {
   });
 });
 
-describe.each([['the demo’s', DEMO_RECIPE, 1], ...huntCases(4, 3).filter(({ name }) => name !== 'demo').map(({ name, recipe, seed }): [string, RecipeRequest, number] => [name, recipe, seed])])('a castle with %s recipe, seed %i', (_, recipe, seed) => {
+describe.each([['the demo’s', 1, DEMO_RECIPE], ...huntCases(4, 3).filter(({ name }) => name !== 'demo').map(({ name, recipe, seed }): [string, number, RecipeRequest] => [name, seed, recipe])])('a castle with %s recipe, seed %i', (_, seed, recipe) => {
   let found: Finding[];
   beforeAll(() => {
     const hunted = huntCastle('ci', recipe, seed, ['look', 'prop overlaps', 'props in stone', 'road']);
