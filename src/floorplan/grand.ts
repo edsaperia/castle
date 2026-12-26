@@ -231,6 +231,6 @@ function placeArch(site: GrandSite) {
     }
   }
   if (!best) throw new NoSpace('no space for a great arch');
-  building.buildUnder(best.supports, best.arch.to);
+  building.buildSupport(best.supports, best.arch.to);
   building.addArch(best.arch);
 }

@@ -101,6 +101,26 @@ describe('the castle recipe', () => {
     expect(refusals(request)).toEqual([reason]);
   });
 
+  it.each([
+    [{ greatTowers: 9 }, 'The generator makes at most 8 great towers for now. This recipe asks for 9.'],
+    [{ towerRise: 0 }, 'A great tower rises at least 1 storey over the rest of the castle. This recipe asks for 0.'],
+    [{ greatArches: -1 }, 'A castle cannot have fewer than 0 great arches. This recipe asks for -1.'],
+    [{ scales: 4, curtainWall: 'octagonal' }, 'The generator makes at most 3 scales for now. This recipe asks for 4.'],
+    [{ magic: 1.5 }, 'The number of steps of magic must be a whole number. This recipe asks for 1.5.'],
+    [{ roomSizes: 'huge' }, 'The room sizes must be "usual", "large" or "grand". This recipe asks for "huge".'],
+    [{ stairwells: 1, floors: 2 }, 'An open stairwell climbs at least 3 floors. This recipe has 2.'],
+    [{ greatArches: 1, floors: 3 }, 'Great arches carry rooms over at least 2 floors of open space, so a castle needs at least 4 floors for them. This recipe has 3.'],
+    [{ stairwells: 2, pathsToTopRoom: 1 }, 'Each open stairwell is one path’s way up, and only 1 path of this recipe can have one. It asks for 2.'],
+    [{ stairwells: 1, pathsToTopRoom: 1, symmetry: 'mirror' }, 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'],
+    [{ stairwells: 1, pathsToTopRoom: 4, symmetry: 'fourMirrors' }, 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'],
+    [{ scales: 2 }, 'The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "square".'],
+    [{ scales: 3, curtainWall: 'concentric', symmetry: 'halfTurn', pathsToTopRoom: 2 }, 'Inside two rings there is no space for great towers round a keep in the very middle. A castle with this symmetry can repeat its shape at 3 scales only within one wall, "octagonal".'],
+    [{ scales: 3, curtainWall: 'octagonal', symmetry: 'fourMirrors', pathsToTopRoom: 4 }, 'Between four mirrors there is no space for eight-sided great towers, so the shape can repeat at 2 scales at most. This recipe asks for 3.'],
+    [{ magic: 1 }, 'Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.'],
+  ])('refuses the grand thing in %j and says why', (request, reason) => {
+    expect(refusals(request)).toEqual([reason]);
+  });
+
   it('gives every reason at once', () => {
     expect(refusals({ floors: 1, pathsToTopRoom: 0 })).toEqual([
       'A castle needs at least 2 floors, so that the top room is above the entrance. This recipe asks for 1.',

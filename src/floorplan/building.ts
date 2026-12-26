@@ -105,6 +105,8 @@ export class Building {
   /** The floors that are built with air beneath them, over what `height` says: from the first to the last, or 0. */
   readonly spanFrom: Uint8Array;
   readonly spanTo: Uint8Array;
+  /** How many floors an arch needs to stand here under each of its ends. */
+  readonly support: Uint8Array;
   /** The cells inside the outer edge of the curtain wall, and those of the wall itself. */
   readonly inside: Uint8Array;
   /** How many floors of a curtain wall's cell are solid, or 0. Its wall-walk is on the floor above those. */
@@ -126,6 +128,7 @@ export class Building {
     this.height = new Uint8Array(lattice.count);
     this.spanFrom = new Uint8Array(lattice.count);
     this.spanTo = new Uint8Array(lattice.count);
+    this.support = new Uint8Array(lattice.count);
     this.inside = new Uint8Array(lattice.count);
     this.curtain = new Uint8Array(lattice.count);
     this.blocked = new Uint8Array(lattice.count);
@@ -344,6 +347,12 @@ export class Building {
     });
   }
 
+  /** Builds up what an arch ends on, and keeps it from being cut down again. */
+  buildSupport(cells: readonly number[], floor: number): void {
+    this.buildUnder(cells, floor);
+    for (const cell of this.withImages(cells)) this.support[cell] = Math.max(this.support[cell], floor);
+  }
+
   /** Keeps a great tower's cells for rooms of its own, on all its floors. */
   addTower(tower: DraftTower): void {
     this.forImages(tower.cells, (image) => {
@@ -459,6 +468,7 @@ export function unfold(half: Building, walls: Pick<Building, 'inside' | 'curtain
       whole.height[cell] = half.height[from];
       whole.spanFrom[cell] = half.spanFrom[from];
       whole.spanTo[cell] = half.spanTo[from];
+      whole.support[cell] = half.support[from];
       whole.inside[cell] = half.inside[from];
     }
     for (let floor = 1; floor <= floors; floor++) {

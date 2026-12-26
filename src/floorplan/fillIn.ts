@@ -163,7 +163,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       } else if (!within) {
         for (const cell of part) {
           if (building.curtain[cell]) building.inside[cell] = 0;
-          else if (building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
+          else if (floor <= building.support[cell] || building.owner.slice(floor + 1).some((above) => above[cell] >= 0)) building.owner[floor][cell] = SOLID;
           else if (building.spanFrom[cell] > 0 && floor >= building.spanFrom[cell]) building.spanTo[cell] = Math.min(building.spanTo[cell], floor - 1);
           else building.height[cell] = Math.min(building.height[cell], floor - 1);
         }
@@ -229,6 +229,17 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     return null;
   }
 
+  /** Up to this many waiting cells that hang together, the nearest to a corner first. */
+  function leftOver(floor: number, corner: number, most: number): number[] {
+    const group = [corner];
+    for (const cell of group) {
+      for (const n of lattice.neighbours[cell]) {
+        if (group.length < most && n >= 0 && !group.includes(n) && !building.curtain[n] && !spanned.has(n) && waits(floor, n)) group.push(n);
+      }
+    }
+    return group;
+  }
+
   // One great hall, two floors high, as low as it fits.
   for (const [deep, wide] of floors > 2 && !building.rooms.some(({ kind, cells: own }) => kind === 'greatHall' && own.length > 0) ? GREAT_HALLS : []) {
     const places = cells.map((corner) => rectangle(corner, deep, wide, [1, 2])).filter((group) => group !== null);
@@ -245,13 +256,20 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     }
     for (const cell of cells) if (building.octagons.has(cell) && waits(floor, cell)) add('towerRoom', floor, [cell]);
     const order = cells.map((cell) => [rng(), cell]).sort((x, y) => x[0] - y[0]).map(([, cell]) => cell);
+    if (sizes !== 'usual') {
+      // The large rooms first, wherever one fits, and then what is left over between them in as few pieces as will do.
+      for (const corner of order) {
+        const large = waits(floor, corner) && !spanned.has(corner) ? largeRoom(floor, corner) : null;
+        if (large) add(large.floorsHigh > 1 && large.group.length >= 6 ? 'greatHall' : 'chamber', floor, large.group, large.floorsHigh);
+      }
+      for (const corner of order) {
+        if (!waits(floor, corner) || spanned.has(corner)) continue;
+        const group = leftOver(floor, corner, sizes === 'grand' ? 7 : 5);
+        if (building.keptBy(group)) add('chamber', floor, group);
+      }
+    }
     for (const corner of order) {
       if (!waits(floor, corner)) continue;
-      const large = sizes === 'usual' || spanned.has(corner) ? null : largeRoom(floor, corner);
-      if (large) {
-        add(large.floorsHigh > 1 && large.group.length >= 6 ? 'greatHall' : 'chamber', floor, large.group, large.floorsHigh);
-        continue;
-      }
       const [deep, wide] = pick(CHAMBERS);
       add('chamber', floor, rectangle(corner, deep, wide, [floor]) ?? rectangle(corner, 1, 2, [floor]) ?? rectangle(corner, 2, 1, [floor]) ?? [corner]);
     }

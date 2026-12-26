@@ -198,10 +198,14 @@ function grandRefusals(recipe: CastleRecipe): string[] {
   const able = pathsOffLines(symmetry, pathsToTopRoom) * MOTIONS[symmetry].length;
   if (stairwells > able) {
     refusals.push(able === 0 ? 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'
-      : `Each open stairwell is one path's way up, and only ${able === 1 ? '1 path' : `${able} paths`} of this recipe can have one. It asks for ${stairwells}.`);
+      : `Each open stairwell is one path’s way up, and only ${able === 1 ? '1 path' : `${able} paths`} of this recipe can have one. It asks for ${stairwells}.`);
   }
   if (scales > 1 && curtainWall !== 'octagonal' && curtainWall !== 'concentric') {
     refusals.push(`The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "${curtainWall}".`);
+  }
+  if (scales === 3 && symmetry !== 'none' && symmetry !== 'mirror') {
+    if (curtainWall === 'concentric') refusals.push('Inside two rings there is no space for great towers round a keep in the very middle. A castle with this symmetry can repeat its shape at 3 scales only within one wall, "octagonal".');
+    else if (symmetry === 'fourMirrors') refusals.push('Between four mirrors there is no space for eight-sided great towers, so the shape can repeat at 2 scales at most. This recipe asks for 3.');
   }
   if (magic > 0 && greatArches + stairwells + greatTowers === 0 && scales < 3) {
     refusals.push('Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.');
