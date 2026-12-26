@@ -13,11 +13,12 @@ import type { Sky } from '../sky/sky';
 import type { CastleMaterials } from './castleMaterials';
 import type { CastleShape } from './createCastle';
 import type { RoomLamp } from './daylight';
+import type { BlindWay } from './doors';
 import type { OnWall, Shell } from './dressCastle';
 import type { Furnishings } from './furnish';
 import type { Facet } from './greatVaults';
 import type { CastleGround } from './ground';
-import type { MeshData, MeshMaker } from './meshData';
+import type { MeshMaker } from './meshData';
 import type { Storeys } from './storeys';
 
 /** What the features have made, by name. Each feature that makes something adds it here, in its own file. */
@@ -43,8 +44,10 @@ export interface Building extends Shell {
   ceilingOver(room: Room, floor: number, cell: string): number | undefined;
   /** Whether nothing can go on a wall, for a window or a blind way in it, or a low vault before it. */
   hasWindow(floor: number, cell: string, side: number): boolean;
+  /** Where doors that lead nowhere are, by `blindKey`. */
+  readonly blind: ReadonlyMap<string, BlindWay>;
   /** The vaults that hang over a cell in one storey. */
-  undersideAt(floor: number, cell: string): readonly Facet[] | undefined;
+  undersideAt(floor: number, cell: string | undefined): readonly Facet[] | undefined;
 
   /** Where to put stone outside, near a place: it is drawn with the castle's own there, and costs no more draws. */
   outsideAt(at: Point): MeshMaker;

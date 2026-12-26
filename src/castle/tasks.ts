@@ -1,7 +1,6 @@
 // The slow parts of making a castle, each with only plain data going in and coming out, so that they can be done on
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
-import { clothSheet } from '../materials/flags';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
 import type { FloorPlan } from '../floorplan/floorPlan';
@@ -11,6 +10,7 @@ import type { RecipeRequest } from '../recipe/recipe';
 import { buildLand, castleSolids, packLand, packShape, planFor, terrainFor, type PackedLand, type PackedShape, type Planned } from './createCastle';
 import { dressCastle } from './dressCastle';
 import { designsFor, glassSheet, paintTile, prepareGlazing } from './glassSheet';
+import { FEATURES } from './features';
 import type { FurnishingKind, Model } from './furnish';
 import type { GlassTile } from './glassTiles';
 import { createModelMaker, type PackedModels } from './models';
@@ -91,8 +91,8 @@ export const TASKS = {
     return null;
   },
 
-  /** The one picture of all the castle's flags and banners. */
-  cloths: (castleSeed: number): Surface => clothSheet(castleSeed),
+  /** The picture that a feature paints for a castle. */
+  paint: ({ feature, seed }: { feature: string; seed: number }): Surface => FEATURES.find(({ name }) => name === feature)!.paint!(seed),
 
   /** The picture of the plants on the ledges, the same for every castle. */
   plants: (_: null): Uint8Array<ArrayBuffer> => paintPlants(LIBRARY_SEED),

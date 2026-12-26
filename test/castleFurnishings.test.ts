@@ -145,7 +145,7 @@ describe('the models of the furnishings', () => {
     const library = createMaterialLibrary(1);
     const store = createModelStore(createCastleMaterials(library));
     store.add(furnishings.models, createModelMaker(library)(furnishings.models));
-    const view = createFurnishingsView({ ...castle, furnishings }, store);
+    const view = createFurnishingsView(furnishings, castle.propLight.furnishings, castle.roomNumbers, store);
     const shadows = view.object.children.filter(({ name }) => name === 'Contact shadows') as THREE.Mesh[];
     expect(shadows).toHaveLength(2);
     const seenWith = (rooms: string[]) => {

@@ -2,7 +2,7 @@
 // worked out one square of ground at a time, always the same for the same square.
 import type { Point } from '../grid/grid';
 import { hash01 } from '../materials/noise';
-import { isPaved } from './dressCastle';
+import { isPaved } from './paving';
 import { isUnderEntrance } from './entrances';
 import { fromLine, type Covered } from './garden';
 import type { Land } from './land';
