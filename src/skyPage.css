@@ -1,0 +1,68 @@
+#view {
+  cursor: grab;
+}
+
+#view:active {
+  cursor: grabbing;
+}
+
+#controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#time {
+  flex: 1 0 100%;
+}
+
+#hour {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: #4d463c;
+}
+
+/* Wide enough for the longest time, so the slider keeps its length as it moves. */
+#clock {
+  width: 8.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+#controls select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+}
+
+/* Wide enough for either of its names, so the buttons stay put when it changes. */
+#face-light {
+  width: 9.5em;
+  padding: 0;
+}
+
+/* On an upright phone the menus say what they are by what they show, and make two even rows with the buttons. */
+@media (width < 480px) {
+  #controls {
+    width: 100%;
+  }
+
+  #controls label:not(#time) span {
+    display: none;
+  }
+
+  #controls label:not(#time),
+  #controls button {
+    box-sizing: border-box;
+    width: calc(50% - 4px);
+  }
+
+  #controls select {
+    width: 100%;
+  }
+}
