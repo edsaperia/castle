@@ -1,15 +1,17 @@
-// The player's controls in the browser: keys and mouse on a computer, two sticks under the thumbs on a phone. They only
+// The player's controls in the browser: keys and mouse on a computer, a stick under the left thumb and swipes of the right on a phone. They only
 // say what is wanted; the movement decides what happens.
 import { STAND_STILL, type Wish } from './movement';
-import { lookFromStick, STICK_REACH, stickPush, wishFromStick, type Push } from './sticks';
+import type { ControlSettings } from './settings';
+import { lookFromSwipe, STICK_REACH, stickPush, wishFromStick, type Push } from './sticks';
 
 export interface Controls {
   wish(): Wish;
   /** How far the head has turned since this was last asked, in radians to the left and up. */
-  takeLook(seconds: number): { left: number; up: number };
+  takeLook(): { left: number; up: number };
   /** The browser's number for the thumb on the move stick, if there is one, and how far it pushes. */
   readonly moveStick: { touch: number | undefined; push: Push };
-  readonly lookStick: { touch: number | undefined; push: Push };
+  /** The browser's number for the finger that is looking round, if there is one. */
+  readonly lookPad: { touch: number | undefined };
   /** What was last heard of touches, for a report of what went wrong: in words, and when, as `performance.now` has it. */
   readonly touches: readonly TouchNote[];
 }
@@ -28,30 +30,44 @@ const KEYS: Record<string, readonly [right: number, forward: number]> = {
 };
 const NO_PUSH: Push = { right: 0, up: 0 };
 
-/** One stick: a ring that comes to where the thumb lands, and a knob under the thumb. */
-function createStick(ring: HTMLElement) {
+/** Half of the screen, for one finger at a time. */
+interface Side {
+  readonly name: string;
+  readonly touch: number | undefined;
+  isFree(): boolean;
+  holds(id: number): boolean;
+  press(event: PointerEvent): void;
+  drag(event: PointerEvent): void;
+  release(): void;
+}
+
+/** One stick: a ring that comes to where the thumb lands, and a knob under the thumb. `reachNow` is how far a full push is. */
+function createStick(ring: HTMLElement, reachNow: () => number): Side & { readonly push: Push } {
   const knob = ring.firstElementChild as HTMLElement;
   /** The touch that holds it. Its number says nothing by itself: an iPhone's are often below 0. */
   let pointer: number | undefined;
   let [x, y] = [0, 0];
   let push = NO_PUSH;
+  let reach = STICK_REACH;
   const place = () => {
     ring.style.left = `${x}px`;
     ring.style.top = `${y}px`;
   };
   return {
+    name: 'move',
     get touch() { return pointer; },
     get push() { return push; },
     isFree: () => pointer === undefined,
     holds: (id: number) => id === pointer,
     press(event: PointerEvent) {
       [pointer, x, y] = [event.pointerId, event.clientX, event.clientY];
+      reach = reachNow();
       ring.classList.add('held');
       place();
     },
     drag({ clientX, clientY }: PointerEvent) {
       let [right, down] = [clientX - x, clientY - y];
-      const over = Math.hypot(right, down) / STICK_REACH;
+      const over = Math.hypot(right, down) / reach;
       if (over > 1) {
         // The ring comes along behind a thumb that goes past its rim, so turning back works at once.
         [right, down] = [right / over, down / over];
@@ -59,7 +75,7 @@ function createStick(ring: HTMLElement) {
         place();
       }
       knob.style.transform = `translate(${right}px, ${down}px)`;
-      push = stickPush(right, down);
+      push = stickPush(right, down, reach);
     },
     release() {
       pointer = undefined;
@@ -70,12 +86,43 @@ function createStick(ring: HTMLElement) {
   };
 }
 
-/** `surface` is what is clicked or touched. The rings are elements with a knob inside; their resting places are the page's. */
-export function createControls(surface: HTMLElement, moveRing: HTMLElement, lookRing: HTMLElement): Controls {
+/** The other half: a pad where the view turns as far as the finger goes, wherever it began, and rests when it does. */
+function createPad(turn: (right: number, down: number) => void): Side {
+  // As with the stick, any number is a finger's.
+  let pointer: number | undefined;
+  let [x, y] = [0, 0];
+  return {
+    name: 'look',
+    get touch() { return pointer; },
+    isFree: () => pointer === undefined,
+    holds: (id) => id === pointer,
+    press(event) { [pointer, x, y] = [event.pointerId, event.clientX, event.clientY]; },
+    drag({ clientX, clientY }) {
+      turn(clientX - x, clientY - y);
+      [x, y] = [clientX, clientY];
+    },
+    release() { pointer = undefined; },
+  };
+}
+
+/**
+ * `surface` is what is clicked or touched. The ring is an element with a knob inside; its resting place is the page's.
+ * `settings` is read at each use, so a change to it holds at once. `onLook` is told whenever a finger turns the view.
+ */
+export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}): Controls {
   const held = new Set<string>();
-  const [moveStick, lookStick] = [createStick(moveRing), createStick(lookRing)];
-  const sticks = [moveStick, lookStick];
+  /** How far the head has turned since it was last asked. */
   let [left, up] = [0, 0];
+  const turnHead = (by: { left: number; up: number }) => {
+    left += by.left * settings.look;
+    up += by.up * settings.look * (settings.isUpInverted ? -1 : 1);
+  };
+  const moveStick = createStick(moveRing, () => STICK_REACH / settings.move);
+  const lookPad = createPad((right, down) => {
+    turnHead(lookFromSwipe(right, down));
+    if (right || down) onLook();
+  });
+  const sides: readonly Side[] = [moveStick, lookPad];
 
   window.addEventListener('keydown', (event) => {
     // Leave the browser's own shortcuts alone.
@@ -87,7 +134,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   // A key or thumb let go while the page is not looking is never heard of.
   const letGo = () => {
     held.clear();
-    for (const stick of sticks) stick.release();
+    for (const side of sides) side.release();
   };
   window.addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', letGo);
@@ -99,8 +146,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   });
   document.addEventListener('mousemove', ({ movementX, movementY }) => {
     if (document.pointerLockElement !== surface) return;
-    left -= movementX * MOUSE_TURN;
-    up -= movementY * MOUSE_TURN;
+    turnHead({ left: -movementX * MOUSE_TURN, up: -movementY * MOUSE_TURN });
   });
 
   const touches: TouchNote[] = [];
@@ -108,12 +154,11 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
     touches.push({ words, at: performance.now() });
     if (touches.length > MOST_NOTES) touches.shift();
   };
-  const nameOf = (stick: typeof moveStick) => (stick === moveStick ? 'move' : 'look');
   const placeOf = ({ clientX, clientY }: PointerEvent) => `${Math.round(clientX)}, ${Math.round(clientY)}`;
-  const stickFor = ({ clientX }: PointerEvent) => (clientX < window.innerWidth / 2 ? moveStick : lookStick);
-  function take(stick: typeof moveStick, event: PointerEvent) {
+  const sideFor = ({ clientX }: PointerEvent) => (clientX < window.innerWidth / 2 ? moveStick : lookPad);
+  function take(side: Side, event: PointerEvent) {
     surface.setPointerCapture(event.pointerId);
-    stick.press(event);
+    side.press(event);
   }
   /** The last touch to land on the surface, unless it has been lifted; and how often one has moved. */
   let newest: PointerEvent | undefined;
@@ -126,9 +171,9 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch') return;
     newest = event;
-    const stick = stickFor(event);
-    note(`touch ${event.pointerId} down at ${placeOf(event)}: ${stick.isFree() ? nameOf(stick) : 'no stick free'}`);
-    if (stick.isFree()) take(stick, event);
+    const side = sideFor(event);
+    note(`touch ${event.pointerId} down at ${placeOf(event)}: ${side.isFree() ? side.name : 'taken already'}`);
+    if (side.isFree()) take(side, event);
   });
   surface.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'touch') return;
@@ -136,31 +181,31 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
     moves = { touch: event.pointerId, count: isSame ? moves.count + 1 : 1 };
     if (isSame) touches.pop();
     note(`touch ${event.pointerId} moved, ${moves.count} times, to ${placeOf(event)}`);
-    sticks.find((stick) => stick.holds(event.pointerId))?.drag(event);
+    sides.find((side) => side.holds(event.pointerId))?.drag(event);
   });
   for (const end of ['pointerup', 'pointercancel'] as const) {
     surface.addEventListener(end, (event) => {
       if (event.pointerType === 'touch') note(`touch ${event.pointerId} ${end.slice('pointer'.length)}`);
       if (newest?.pointerId === event.pointerId) newest = undefined;
-      sticks.find((stick) => stick.holds(event.pointerId))?.release();
+      sides.find((side) => side.holds(event.pointerId))?.release();
     });
   }
 
-  // A browser may never say that a touch has ended. Its stick would then wait for it for ever, and take no other. The
-  // older touch events say how many fingers are on the glass, so a stick held by one that is not there is let go.
-  const letGoOfLost = (isThere: (stick: typeof moveStick) => boolean) => {
-    for (const stick of sticks) {
-      if (stick.isFree() || isThere(stick)) continue;
-      note(`${nameOf(stick)} let go of touch ${stick.touch}, never lifted`);
-      stick.release();
+  // A browser may never say that a touch has ended. Its side would then wait for it for ever, and take no other. The
+  // older touch events say how many fingers are on the glass, so a side held by one that is not there is let go.
+  const letGoOfLost = (isThere: (side: Side) => boolean) => {
+    for (const side of sides) {
+      if (side.isFree() || isThere(side)) continue;
+      note(`${side.name} let go of touch ${side.touch}, never lifted`);
+      side.release();
     }
   };
   window.addEventListener('touchstart', (event) => {
     if (event.touches.length !== 1) return;
-    letGoOfLost((stick) => newest !== undefined && stick.holds(newest.pointerId));
-    if (!newest || sticks.some((stick) => stick.holds(newest!.pointerId))) return;
-    note(`touch ${newest.pointerId} given ${nameOf(stickFor(newest))}`);
-    take(stickFor(newest), newest);
+    letGoOfLost((side) => newest !== undefined && side.holds(newest.pointerId));
+    if (!newest || sides.some((side) => side.holds(newest!.pointerId))) return;
+    note(`touch ${newest.pointerId} given ${sideFor(newest).name}`);
+    take(sideFor(newest), newest);
   }, { passive: true });
   for (const end of ['touchend', 'touchcancel'] as const) {
     window.addEventListener(end, (event) => { if (event.touches.length === 0) letGoOfLost(() => false); }, { passive: true });
@@ -168,7 +213,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
   surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
-    moveStick, lookStick, touches,
+    moveStick, lookPad, touches,
     wish() {
       if (!moveStick.isFree()) return wishFromStick(moveStick.push);
       let [right, forward] = [0, 0];
@@ -179,9 +224,8 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, look
       if (right === 0 && forward === 0) return STAND_STILL;
       return { right: Math.sign(right), forward: Math.sign(forward), fast: held.has('ShiftLeft') || held.has('ShiftRight') };
     },
-    takeLook(seconds) {
-      const turning = lookFromStick(lookStick.push);
-      const look = { left: left + turning.left * seconds, up: up + turning.up * seconds };
+    takeLook() {
+      const look = { left, up };
       [left, up] = [0, 0];
       return look;
     },
