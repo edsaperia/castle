@@ -19,6 +19,9 @@ import { setUpControls } from './player/controlsOnPage';
 import { LIMITS } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
 import { createSky } from './sky/sky';
+import { createGuardsPlay } from './guards/play';
+import { placePlayer } from './player/movement';
+import { createPrototypeMode } from './prototypes/mode';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -34,6 +37,9 @@ const link = element<HTMLAnchorElement>('#this-castle');
 const { controls, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
+/** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
+const prototypes = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })());
+const guardsPlay = createGuardsPlay(prototypes);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -125,12 +131,14 @@ async function build(seed: number) {
     reach('putting it together');
     sheet.finish();
     const shape = openShape(stone, outdoors);
-    await shownIn.show(shape, { glass, features }, createSky(skyOver(shape.plan.seed, asked.sky)), () => own === latest);
+    const sky = createSky(skyOver(shape.plan.seed, asked.sky));
+    await shownIn.show(shape, { glass, features }, sky, () => own === latest);
     if (own !== latest) return;
     const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
     castle = next;
     walk = createWalk(castle.level, castle.start);
+    guardsPlay.open(castle, sky);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -206,7 +214,10 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   openPanel(false);
   act();
 });
-onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
+onPress(element('#start-again'), () => {
+  if (castle) walk = createWalk(castle.level, castle.start);
+  guardsPlay.reset();
+});
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
   recipe = chosen;
@@ -297,6 +308,8 @@ function walkAndDraw(now: number) {
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
     walk.advance(seconds, wish);
+    // Caught by a guard: back to the start.
+    if (castle && guardsPlay.advance(seconds, walk.player)) walk = createWalk(castle.level, castle.start);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     view.draw(eye ?? walk.view(), seconds);
     // Where the player is and what the picture took, for the browser checks.
@@ -417,5 +430,11 @@ Object.assign(window, {
   castleChecks: {
     castle: () => castle,
     lookFrom(x: number, y: number, z: number, yaw: number, pitch: number) { eye = { x, y: z, z: -y, yaw, pitch }; },
+    /** Puts the player somewhere, in the drawing's coordinates, and looks from their eye again. */
+    placePlayer(x: number, y: number, z: number, yaw: number) {
+      eye = undefined;
+      if (castle) walk = createWalk(castle.level, { ...placePlayer(x, y, z, yaw), standing: true });
+    },
+    guards: guardsPlay,
   },
 });

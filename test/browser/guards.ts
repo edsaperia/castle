@@ -1,0 +1,109 @@
+// The guards of the prototype mode in the real castle, on `vite preview` of the build:
+//   node test/browser/guards.ts [folder for pictures, or -] [time of day]
+// A guard walks its round; one spots a player who stands in its cone, chases and catches them, and "Caught!" puts them back
+// at the start; another spots a player who then vanishes, searches, and goes back to its round. With a folder, it keeps
+// pictures from the player's eye, the chase among them. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
+const time = process.argv[3] ?? 'noon';
+const outDir = mkdtempSync(join(tmpdir(), 'castle-guards-'));
+const limit = { timeout: 120_000 };
+const step = (text: string) => console.log(`ok  ${text}`);
+
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4396, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+const page = await context.newPage();
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+
+interface Body { x: number; y: number; z: number; yaw: number; state: string }
+const bodies = () => page.evaluate(() => (window as any).castleChecks.guards.bodies()) as Promise<Body[]>;
+const player = async () => (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
+/** Waits for the page's own time to pass: its pictures are drawn on its own clock. */
+const wait = (ms: number) => page.evaluate((ms: number) => new Promise((done) => setTimeout(done, ms)), ms);
+
+// The help along the foot of the view, which would hide the guards' feet in the pictures.
+await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  const style = document.createElement('style');
+  style.textContent = '#help { display: none !important; }';
+  document.head.append(style);
+}));
+await page.goto(`http://localhost:4396/castle/?play&seed=1&time=${time}&season=summer&weather=clear`);
+await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+await page.waitForFunction(() => !/clearing|off/.test((window as any).castleChecks.guards.describe()), null, limit);
+const first = await bodies();
+assert.ok(first.length >= 2, `${first.length} guards`);
+step(`${first.length} guards are set going once the castle can be walked in`);
+
+// A guard walks its round.
+await wait(4000);
+const later = await bodies();
+const walked = later.map((body, i) => Math.hypot(body.x - first[i].x, body.z - first[i].z));
+assert.ok(walked.filter((far) => far > 0.5).length >= 1, `walked ${walked.map((far) => far.toFixed(2)).join(', ')}`);
+assert.ok(later.every(({ state }) => state === 'patrolling'), later.map(({ state }) => state).join(', '));
+step(`they walk their rounds: ${walked.map((far) => far.toFixed(1)).join(', ')} units in 4 s`);
+
+/** Stands the player a few steps ahead of a guard, facing it, and says which guard. */
+async function standBefore(): Promise<number> {
+  const now = await bodies();
+  for (let i = 0; i < now.length; i++) {
+    const spot = await page.evaluate((i: number) => (window as any).castleChecks.guards.spotAhead(i), i);
+    if (!spot) continue;
+    const yaw = Math.atan2(spot.x - now[i].x, spot.z - now[i].z);
+    await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [spot.x, spot.y, spot.z, yaw]);
+    return i;
+  }
+  throw new Error('no guard has a place ahead of it');
+}
+
+// One spots the player in its cone, chases, and catches them: a picture sequence from the player's eye.
+const start = await player();
+let i = await standBefore();
+/** What one guard has had in mind since a moment, as the page logged it. */
+const changesOf = async (i: number, from: number) => (await page.evaluate(() => (window as any).castleChecks.guards.changes()) as string[])
+  .slice(from).filter((line) => line.startsWith(`${i} `)).map((line) => line.split(' ')[1]);
+const logged = async () => (await page.evaluate(() => (window as any).castleChecks.guards.changes()) as string[]).length;
+let since = await logged();
+for (let k = 0; k < 60; k++) {
+  const state = (await bodies())[i].state;
+  if (process.env.GUARDS_DEBUG) console.log(i, await page.evaluate(() => (window as any).castleChecks.guards.describe()), await player());
+  await picture(`chase-${String(k).padStart(2, '0')}-${state}`);
+  if (await page.isVisible('.guards-caught')) break;
+  await wait(250);
+}
+const states = ['patrolling', ...await changesOf(i, since)];
+assert.ok(states.includes('suspicious') || states.includes('chasing'), states.join(' → '));
+assert.ok(states.includes('chasing'), states.join(' → '));
+await page.waitForSelector('.guards-caught', { state: 'visible', timeout: 10_000 });
+await picture('chase-caught');
+const after = await player();
+assert.ok(Math.hypot(after[0] - start[0], after[2] - start[2]) < 0.5, `back at ${after.join(' ')}, the start is ${start.join(' ')}`);
+step(`guard ${i} spots a player in its cone and catches them (${states.join(' → ')}); "Caught!" puts them back at the start`);
+
+// Another spots the player, who is gone at once: it searches, and goes back to its round.
+await page.waitForSelector('.guards-caught', { state: 'hidden', timeout: 10_000 });
+i = await standBefore();
+await page.waitForFunction((i: number) => ['suspicious', 'chasing'].includes((window as any).castleChecks.guards.bodies()[i].state), i, { timeout: 15_000 });
+await picture('spotted');
+await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);
+since = await logged();
+for (let k = 0; k < 160 && (await bodies())[i].state !== 'patrolling'; k++) await wait(250);
+const lost = await changesOf(i, since);
+assert.equal(lost.at(-1), 'patrolling', lost.join(' → '));
+assert.ok(lost.includes('searching') || lost.includes('returning'), lost.join(' → '));
+step(`guard ${i} loses a player who gets away: ${lost.join(' → ')}`);
+
+assert.deepEqual(errors, []);
+step('no errors on the page');
+await browser.close();
+await new Promise<void>((done) => server.httpServer.close(() => done()));

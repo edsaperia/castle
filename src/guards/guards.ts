@@ -54,6 +54,10 @@ export interface Guards {
   reset(): void;
   /** For the browser checks and the debug panel: each guard's state and place. */
   describe(): string;
+  /** The latest changes of mind, oldest first, as `guard state`: for the checks and a debug report. */
+  readonly changes: readonly string[];
+  /** For the checks: a place of a guard's round a little way ahead of it, on its floor, that it can see. */
+  spotAhead(guard: number): Place | undefined;
 }
 
 const TICK = 1 / TICKS_PER_SECOND;
@@ -88,6 +92,8 @@ interface Guard {
   arrived: boolean;
   struck: boolean;
   sight: number;
+  /** Whether it can run straight at the player: it sees them, near, and nothing at the knees is between. */
+  canRun: boolean;
   stride: number;
   speed: number;
   down: number;
@@ -159,7 +165,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     const start = patrol.loop[0];
     return {
       patrol, rounds: new Set(patrol.loop), mind: CALM, ...at(start), y: graph.height[start], yaw: 0, path: [], next: 0, goal: undefined, sinceFound: 0,
-      round: 1 % patrol.loop.length, wait: 0, body: undefined, lastPlace: start, isOff: false, offFor: 0, arrived: false, struck: false, sight: 0, stride: 0, speed: 0, down: 0, lookFrom: 0,
+      round: 1 % patrol.loop.length, wait: 0, body: undefined, lastPlace: start, isOff: false, offFor: 0, arrived: false, struck: false, sight: 0, canRun: false, stride: 0, speed: 0, down: 0, lookFrom: 0,
     };
   });
   const reset = () => {
@@ -169,6 +175,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     }
   };
 
+  const changes: string[] = [];
   let time = 0;
   let waiting = 0;
   let ticks = 0;
@@ -217,22 +224,31 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     return true;
   }
 
-  /** Where on the graph a guard's next path starts: the nearest place it can walk straight to, or else the last it was at. */
-  function startOf(guard: Guard): number {
-    if (!guard.body && !guard.isOff) return guard.path[guard.next - 1] ?? guard.path[guard.next] ?? guard.lastPlace;
-    const near = nearestPlace(guard);
-    guard.isOff = true;
-    guard.offFor = 0;
-    return near ?? guard.lastPlace;
+  /**
+   * A path from where the guard is, through the graph, to a place. Between two places of its path it may start from either:
+   * from the one ahead, unless the new path turns straight back to the one behind. Off the graph, from the nearest place
+   * it can walk straight to, or else the last it was at, the first step run as the player would.
+   */
+  function pathTo(guard: Guard, to: number, isGoal?: ReadonlySet<number>): number[] | undefined {
+    const find = (from: number) => (isGoal ? findPathToAny(graph, from, isGoal) : findPath(graph, from, to));
+    if (guard.body || guard.isOff) {
+      const near = nearestPlace(guard);
+      guard.isOff = true;
+      guard.offFor = 0;
+      return find(near ?? guard.lastPlace);
+    }
+    const [behind, ahead] = [guard.path[guard.next - 1], guard.path[guard.next]];
+    if (ahead === undefined) return find(behind ?? guard.lastPlace);
+    const path = find(ahead);
+    return path && behind !== undefined && path[1] === behind ? path.slice(1) : path;
   }
 
-  /** Finds a path from where the guard is to a place, through the graph. */
+  /** Finds a path to a place, unless the path it has already goes there. */
   function setPath(guard: Guard, to: number | undefined, goal: Place | undefined) {
     guard.goal = goal;
     guard.sinceFound = 0;
-    const from = startOf(guard);
-    const path = to !== undefined ? findPath(graph, from, to) : undefined;
-    [guard.path, guard.next] = [path ?? [], 0];
+    if (to === undefined || (guard.path.at(-1) === to && guard.next < guard.path.length)) return;
+    [guard.path, guard.next] = [pathTo(guard, to) ?? [], 0];
     if (!guard.isOff) guard.body = undefined;
   }
 
@@ -250,8 +266,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
 
   /** Back to the nearest place of its round. */
   function goBack(guard: Guard) {
-    const from = startOf(guard);
-    const path = findPathToAny(graph, from, guard.rounds) ?? [from];
+    const path = pathTo(guard, -1, guard.rounds) ?? [guard.lastPlace];
     [guard.path, guard.next, guard.goal] = [path, 0, undefined];
     if (!guard.isOff) guard.body = undefined;
   }
@@ -319,16 +334,14 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
       }
       case 'chasing': {
         const goal = mind.lastKnown ?? player;
-        const dy = Math.abs(goal.y - guard.y);
-        const near = Math.hypot(goal.x - guard.x, goal.z - guard.z);
-        if ((guard.sight > 0 && near < t.directReach && dy < 0.6) || (guard.body && !guard.isOff && near < 1.5 && dy < 0.6)) {
+        if (guard.canRun) {
           leaveGraph(guard);
           runAt(guard, goal, t.chaseSpeed);
           return;
         }
         if (!guard.goal || guard.sinceFound > 0.5) setPath(guard, nearestPlace(goal), goal);
-        // At the end of its path and still not there: straight on, as the player would.
-        if (walkPath(guard, t.chaseSpeed) && dy < 0.6) {
+        // At the end of its path and still not there: straight on, as the player would, if it can.
+        if (walkPath(guard, t.chaseSpeed) && guard.canRun) {
           leaveGraph(guard);
           runAt(guard, goal, t.chaseSpeed);
         }
@@ -358,8 +371,11 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     const { mind, caught } = think(guard.mind, { sight, hearing, player, canTouch, struck: guard.struck, arrived: guard.arrived }, seconds, t);
     guard.struck = false;
     guard.sight = sight;
+    guard.canRun = sight > 0 && near < t.directReach && Math.abs(player.y - guard.y) < 0.6 && canWalk(guard, player);
     guard.mind = mind;
     if (mind.state !== was) {
+      changes.push(`${guards.indexOf(guard)} ${mind.state}`);
+      if (changes.length > 60) changes.shift();
       guard.goal = undefined;
       guard.lookFrom = time;
       if (mind.state === 'returning') guard.path = [];
@@ -377,6 +393,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
 
   return {
     targets,
+    changes,
     get bodies() {
       return guards.map((guard): GuardBody => ({
         x: guard.x, y: guard.y, z: guard.z, yaw: guard.yaw, state: guard.mind.state, awareness: guard.mind.awareness,
@@ -402,6 +419,22 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
       return { caught };
     },
     reset,
+    spotAhead(i) {
+      const guard = guards[i];
+      if (!guard || guard.mind.state !== 'patrolling' || guard.path.length) return undefined;
+      const { loop } = guard.patrol;
+      // The furthest within 6 units, so that the guard is seen coming.
+      let found: Place | undefined;
+      for (let k = 1; k < 16; k++) {
+        const id = loop[(guard.round + k) % loop.length];
+        const spot = { ...at(id), y: graph.height[id] };
+        const far = Math.hypot(spot.x - guard.x, spot.z - guard.z);
+        if (spot.y !== guard.y) break;
+        if (far > 6) break;
+        if (far > 1.2 && isClear({ ...guard, y: guard.y + t.eyeHeight }, { ...spot, y: spot.y + t.chestHeight })) found = spot;
+      }
+      return found;
+    },
     describe: () => guards.map((guard, i) => `${i} ${guard.mind.state} ${guard.mind.awareness.toFixed(2)} at ${guard.x.toFixed(2)} ${guard.y.toFixed(2)} ${guard.z.toFixed(2)}`).join('; '),
   };
 }

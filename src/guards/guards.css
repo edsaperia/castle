@@ -1,0 +1,21 @@
+/* "Caught!", over the middle of the view while the player is put back at the start. */
+.guards-caught {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font: 600 clamp(2.5rem, 9vw, 5rem) Georgia, 'Times New Roman', serif;
+  color: #f3e6c8;
+  text-shadow: 0 0.06em 0.25em rgba(0, 0, 0, 0.8);
+  background: radial-gradient(ellipse at center, rgba(90, 10, 6, 0.45), rgba(20, 0, 0, 0.7));
+  animation: guards-caught 1.8s ease-out both;
+  z-index: 20;
+}
+.guards-caught[hidden] { display: none; }
+@keyframes guards-caught {
+  0% { opacity: 0; transform: scale(1.08); }
+  12% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
