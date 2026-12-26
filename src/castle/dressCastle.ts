@@ -11,7 +11,7 @@ import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, 
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
-import { layOutRoofs, pinnacle, pitchedRoof, raiseTowers, spire, type RoofCell } from './roofs';
+import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
 import { spiralFlight, straightFlight } from './stairs';
 import { isBuilt, isIndoors, isRoom, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 
@@ -388,11 +388,9 @@ class Dresser {
     }
     const base = (roof.floor - 1) * FLOOR;
     maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
-    const isMiddle = cell.id === this.plan.crown.cell;
-    spire(maker, cell.outline, centre, base, isMiddle ? 4.6 : 2.6 + 1.4 * this.chance(`spire ${cell.id}`), isMiddle ? 0.12 : 0.34);
-    if (this.chance(`pinnacles ${cell.id}`) < 0.5 && !isMiddle) {
-      cell.outline.forEach((at) => pinnacle(maker, at, base, 0.13));
-    }
+    const { height, inset, hasPinnacles } = spireShape(cell.id, cell.id === this.plan.crown.cell, this.chance);
+    spire(maker, cell.outline, centre, base, height, inset);
+    if (hasPinnacles) cell.outline.forEach((at) => pinnacle(maker, at, base, PINNACLE.size));
   }
 
   // Bridges.

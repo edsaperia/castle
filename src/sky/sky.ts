@@ -22,6 +22,8 @@ export interface Sky {
   direct: { source: 'sun' | 'moon'; direction: Direction; colour: Colour; strength: number };
   /** Light from everywhere: from the sky above, and thrown back by the ground below. */
   ambient: { sky: Colour; ground: Colour; strength: number };
+  /** How hard the wind blows, 0 to 1: still in mist, a gale in a storm. */
+  wind: number;
 }
 
 export interface Disc {
@@ -63,7 +65,7 @@ const mixGradients = (a: Gradient, b: Gradient, t: number): Gradient => ({
 /** The same settings always give the same sky, and nearby hours give nearly the same one. */
 export function createSky({ hour, season, weather }: SkySettings): Sky {
   const palette = SEASON_PALETTES[season];
-  const { veil, clouds, seeThrough, direct, ambient, fog } = WEATHER_PALETTES[weather];
+  const { veil, clouds, seeThrough, direct, ambient, fog, wind } = WEATHER_PALETTES[weather];
   const sunward = sunDirection(hour, season);
   const moonward: Direction = { x: -sunward.x, y: -sunward.y, z: -sunward.z };
   const altitude = altitudeOf(sunward);
@@ -117,6 +119,7 @@ export function createSky({ hour, season, weather }: SkySettings): Sky {
       ground: mixColours(atThisHour(palette.ground, 0.2), gradient.horizon, weather === 'snow' ? 0.8 : 0.25),
       strength: (AMBIENT_STRENGTH.night + (AMBIENT_STRENGTH.day - AMBIENT_STRENGTH.night) * daylight) * ambient,
     },
+    wind,
   };
 }
 
