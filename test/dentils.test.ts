@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
-import { DENTIL_SHARES, hasDentils, type DentilCourse } from '../src/castle/dentils';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCastle, DEMO_RECIPE, firstPlan, type Castle } from '../src/castle/createCastle';
+import { DENTIL_SHARES, hasDentils, type DentilCourse, type Dentils } from '../src/castle/dentils';
 import { coursesNear } from '../src/castle/dentilsView';
 import { chanceOf } from '../src/castle/chance';
 import { UNDER_LEDGE } from '../src/castle/cloths';
+import { dressCastle } from '../src/castle/dressCastle';
+import type { Building } from '../src/castle/feature';
+import { FEATURES } from '../src/castle/features';
 import { entrancesOf, inFrame } from '../src/castle/entrances';
 import { FLOOR, HALF_WALL, LEDGE } from '../src/castle/measures';
 import { isBuilt, isRoom, pointKey } from '../src/castle/storeys';
@@ -248,4 +251,24 @@ describe('the dentils of a castle', () => {
       expect(few.length).toBeGreaterThan(5);
     });
   });
+});
+
+describe('placing the dentils', () => {
+  const own = FEATURES.find(({ name }) => name === 'dentils') as { make: (castle: Building) => Dentils };
+  const { make } = own;
+  let quickest = Infinity;
+  beforeAll(() => {
+    // Seed 9 has them on nearly every kind of room.
+    own.make = (castle) => {
+      const start = performance.now();
+      const made = make(castle);
+      quickest = Math.min(quickest, performance.now() - start);
+      return made;
+    };
+    const plan = firstPlan(DEMO_RECIPE, 9);
+    for (let i = 0; i < 3; i++) dressCastle(plan);
+  }, 60_000);
+  afterAll(() => { own.make = make; });
+
+  it('takes under a fifth of a second of a castle\'s making [timed]', () => expect(quickest).toBeLessThan(200));
 });
