@@ -6,7 +6,7 @@ import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
 import { AGAINST_WALLS as ON_WALLS, modelKey, type Model } from '../src/castle/furnish';
 import { createModelMaker, type PackedModels } from '../src/castle/models';
-import { hasCandles, type FurnitureKind } from '../src/furnitureFitting';
+import { hasCandles, hasFire, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { facesOf } from './helpers/castleChecks';
@@ -134,7 +134,7 @@ describe('the models of the furnishings', () => {
         expect(isUpright ? size.y : size.z, kind).toBeCloseTo(length + (isFringed ? 0.08 : 0), isCarpet ? 2 : 1);
       }
       if (isUpright) expect(box.min.z, kind).toBeGreaterThan(-0.001);
-      expect(flames.length > 0, kind).toBe(kind === 'Trestle table' || (some[i].furniture !== undefined && hasCandles(kind as FurnitureKind, some[i].furniture!.design)));
+      expect(flames.length > 0, kind).toBe(kind === 'Trestle table' || (some[i].furniture !== undefined && (hasCandles(kind as FurnitureKind, some[i].furniture!.design) || hasFire(kind as FurnitureKind))));
       for (const { material } of pieces) if (material !== null && !['Rough timber', 'Carved stone', 'Tapestry'].includes(material)) expect(pictures.has(material)).toBe(true);
     });
   });

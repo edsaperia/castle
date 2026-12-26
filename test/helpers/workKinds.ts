@@ -1,0 +1,7 @@
+import type { FurnitureKind } from '../../src/furnitureFitting';
+
+/** The pieces of kitchens, store rooms, libraries and stables, which have limits of their own in workRooms.test.ts. */
+export const WORK_KINDS: ReadonlySet<string> = new Set<FurnitureKind>([
+  'Kitchen hearth', 'Bread oven', 'Work table', 'Pan rack', 'Water butt', 'Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood',
+  'Tall bookcase', 'Bookcase and ladder', 'Reading table', 'Stalls', 'Tack rail', 'Hay heap', 'Water trough', 'Cart', 'Straw',
+]);
