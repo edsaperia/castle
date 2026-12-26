@@ -68,7 +68,12 @@ export interface Building extends Shell {
 export interface LaidLand { plan: FloorPlan; storeys: Storeys; chance(name: string): number; ground: CastleGround }
 
 /** What is the same for every castle the page shows. */
-export interface Page { materials: CastleMaterials; isPhone: boolean }
+export interface Page {
+  materials: CastleMaterials;
+  isPhone: boolean;
+  /** The player's eye, up to date whenever something moves. */
+  camera: THREE.PerspectiveCamera;
+}
 
 /** One castle, about to be drawn. */
 export interface Stage {

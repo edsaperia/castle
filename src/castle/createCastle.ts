@@ -37,6 +37,8 @@ export interface Castle {
   plan: FloorPlan;
   dressed: DressedCastle;
   ground: CastleGround;
+  /** What features have on its land. */
+  onLand: MadeOnLand;
   level: Level;
   start: Player;
 }
@@ -61,9 +63,12 @@ export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPla
 export const geometryOf = ({ positions, index }: Pick<MeshData, 'positions' | 'index'>): THREE.BufferGeometry =>
   new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
 
+/** One walks through leaves and flowers, and wades. */
+const NOT_SOLID: ReadonlySet<string> = new Set(['Ledge plants', 'Flowers', 'Water']);
+
 /** Everything of the castle's that is solid: all there is to see of its stone, and what stands in its rooms. */
 export const castleSolids = (castle: DressedCastle): THREE.BufferGeometry[] =>
-  [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
+  [...[...castle.rooms.values(), ...castle.outside].flat().filter(({ material }) => !NOT_SOLID.has(material)).map(geometryOf), ...solidsOf(castle), ...propsOf(castle).flatMap(({ props }) => props.pieces.flatMap(propSolid))];
 
 /** A prop is met as a plain block. */
 function propSolid({ at: [x, y, z], facing, block }: Furnishing): THREE.BufferGeometry[] {
@@ -159,8 +164,8 @@ export function bothLevels(one: Level, other: Level): Level {
 
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
-  const [{ plan, dressed, level: stone }, { ground, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
-  return { plan, dressed, ground, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
+  const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
+  return { plan, dressed, ground, onLand, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
 }
 
 /** A castle's stone as plain data, which one thread can hand to another. */
