@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { buildLand, createCastle, DEMO_RECIPE, planFor, terrainFor, type Castle } from '../src/castle/createCastle';
 import type { Point } from '../src/grid/grid';
 import { tick } from '../src/player/movement';
 import { groundGeometry } from '../src/render/terrainView';
 import { heightAt } from '../src/terrain/heightfield';
 import { facesOf } from './helpers/castleChecks';
 import { looker, lookRound, standCastle, walkEveryRoute } from './helpers/grandChecks';
+import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** One of each kind of site, with the keep on the far bank in the first and on a great bridge in the second. The bed is this far down. */
 const CASES = [['river', 150, false, 2.05], ['gorge', 1, true, 9.05]] as const;
@@ -115,6 +116,24 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
       }
     }
     expect(tried).toBeGreaterThan(8);
+  });
+});
+
+describe('a moat beside a river', () => {
+  it.each([150, 2])('runs out before the bank, so that its water never stands over the river: seed %i', (seed) => {
+    const recipe = { ...USUAL_RECIPE, siteKind: 'river', entrance: 'moat' } as const;
+    const planned = planFor(recipe, seed);
+    const { field: { size, heights }, riverDepth } = buildLand(recipe, seed, planned).ground.terrain;
+    const river = terrainFor(recipe, planned.plan.seed).riverDepth;
+    let [cut, highest] = [0, 0];
+    heights.forEach((height, i) => {
+      if (river[i] > 0 || riverDepth[i] === 0) return;
+      cut++;
+      // How far the moat's water stands over the river's, wherever they meet.
+      for (const next of [i - 1, i + 1, i - size, i + size]) if (river[next] > 0) highest = Math.max(highest, height + riverDepth[i] - heights[next] - river[next]);
+    });
+    expect(highest).toBe(0);
+    expect(cut).toBeGreaterThan(20);
   });
 });
 
