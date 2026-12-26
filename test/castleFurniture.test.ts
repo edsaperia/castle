@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { purposeOf, RoomFloor, type Purpose } from '../src/castle/chambers';
+import { chanceOf } from '../src/castle/chance';
+import { purposeOf, RoomFloor, tasteOf, type Purpose } from '../src/castle/chambers';
 import { DEMO_RECIPE, castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { modelKey, type Furnishing, type Model } from '../src/castle/furnish';
@@ -190,6 +191,14 @@ describe('the furniture of the chambers', () => {
     const again = dressCastle(firstPlan(DEMO_RECIPE, 1)).furnishings;
     expect(again.models.map(modelKey)).toEqual(castle.furnishings.models.map(modelKey));
     expect(again.pieces).toEqual(castle.furnishings.pieces);
+  });
+});
+
+describe('a castle’s taste in furniture', () => {
+  it('changes from castle to castle: every timber, and every pair of dyes', () => {
+    const tastes = Array.from({ length: 30 }, (_, seed) => tasteOf(chanceOf(seed)));
+    expect(new Set(tastes.map(({ timber }) => timber))).toEqual(new Set(['oak', 'walnut']));
+    expect(new Set(tastes.map(({ dyes }) => [...dyes].sort().join()))).toEqual(new Set(['Blue,Green', 'Blue,Red', 'Green,Red']));
   });
 });
 
