@@ -56,6 +56,8 @@ const ROUND_CARPET = 0.18;
 /** The foot of a tapestry, over the floor. */
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
+/** A table and its benches are met as one block this wide: a little less than they are, to leave a way between them and a pier. */
+const TABLE_BLOCK = 0.68;
 /** A bookshelf is this deep, and nothing on a wall is deeper. */
 const DEEPEST = 0.15;
 
@@ -130,9 +132,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
       if (!fit) continue;
       own.forEach((id) => taken.add(id));
       const length = fit.length;
-      // The table and its benches are met as one block. It is the same from either end.
       add({ kind: 'Trestle table', width: fit.width, length, version: version(`table ${room.id} ${own[0]}`, 2) }, room, [...middleOf(own), baseOf(room.floor)], way,
-        { width: 0.8, from: -length / 2, to: length / 2, height: 0.42 });
+        { width: TABLE_BLOCK, from: -length / 2, to: length / 2, height: 0.42 });
       most--;
     }
     return taken;
@@ -235,7 +236,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps }: Furnish
       const { centre } = storeys.cells.get(id)!;
       return [x + centre[0] / room.cells.length, y + centre[1] / room.cells.length];
     }, [0, 0]);
-    const free = room.cells.filter((id) => !taken.has(id) && !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`) && !nearFire(room, id));
+    const free = room.cells.filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare' && !taken.has(id) && !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`) && !nearFire(room, id));
     if (!free.length || room.cells.length < 3) return;
     const id = free[Math.floor(chance(`desk ${room.id}`) * free.length)];
     const [x, y] = storeys.cells.get(id)!.centre;

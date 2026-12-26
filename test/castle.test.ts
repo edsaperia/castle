@@ -76,6 +76,19 @@ describe('the ways through', () => {
           && plan.stairs.some(({ room, kind: stair }) => stair === 'straight' && plan.rooms.find(({ id }) => id === room)!.cells.includes(between[0]) && Math.abs(plan.rooms.find(({ id }) => id === room)!.floor - floor + 0.5) < 1);
         if (inFlight) continue;
         ways++;
+        // A table can stand along two open cells that no route goes through. There is room to pass beside it.
+        const middle = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const;
+        const { models, pieces } = dressed.furnishings;
+        const table = kind === 'open' && pieces.find(({ model, at, block }) => models[model].kind === 'Trestle table'
+          && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < block!.to);
+        if (table) {
+          expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
+          const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+          for (const side of [-0.475, 0.475]) {
+            expect(level.nearest(middle[0] + ex * side, -(middle[1] + ey * side), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, HALF_WIDTH), `beside the table between ${between.join(' and ')} on floor ${floor}`).toBeUndefined();
+          }
+          continue;
+        }
         // The crown's own stand is a little further in than this.
         for (const across of between.includes(plan.crown.cell) ? [-0.12, 0, 0.12] : [-0.24, -0.12, 0, 0.12, 0.24]) {
           const [x, z] = [(p[0] + q[0]) / 2 + nx * across, -((p[1] + q[1]) / 2 + ny * across)];

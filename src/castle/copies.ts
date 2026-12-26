@@ -11,9 +11,22 @@ export interface Copies {
   dispose(): void;
 }
 
+/** A chain is drawn up to this much longer than its shape. */
+const MOST_STRETCHED = 1.5;
+
 /** Room for up to `most` copies of a shape's pieces, in `object`. */
 export function createCopies(object: THREE.Object3D, pieces: readonly Piece[], most: number): Copies {
   const corner = new THREE.InstancedBufferAttribute(new Uint8Array(Math.max(1, most) * 4), 4, true);
+  /** Round all the copies shown, so that they are left out when they are all behind the player. */
+  const round = new THREE.Sphere();
+  const shape = new THREE.Box3();
+  for (const { geometry } of pieces) {
+    geometry.computeBoundingBox();
+    shape.union(geometry.boundingBox!);
+  }
+  const reach = shape.getBoundingSphere(new THREE.Sphere());
+  const box = new THREE.Box3();
+  const place = new THREE.Vector3();
   const meshes = pieces.map(({ geometry, material }) => {
     const own = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
@@ -23,13 +36,16 @@ export function createCopies(object: THREE.Object3D, pieces: readonly Piece[], m
     mesh.visible = false;
     // Without this the sun would light it through the walls.
     mesh.receiveShadow = true;
-    // The copies in sight are chosen by room.
-    mesh.frustumCulled = false;
+    mesh.boundingSphere = round;
     object.add(mesh);
     return mesh;
   });
   return {
     show(which) {
+      box.makeEmpty();
+      for (const { matrix } of which) box.expandByPoint(place.copy(reach.center).applyMatrix4(matrix));
+      box.getBoundingSphere(round);
+      round.radius += reach.radius * MOST_STRETCHED;
       for (const mesh of meshes) {
         which.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix));
         mesh.count = which.length;
