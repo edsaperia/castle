@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { entrancesOf } from '../src/castle/entrances';
 import { looksOut, Sightlines } from '../src/castle/sight';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { each, facesOf, look } from './helpers/castleChecks';
-import { waypointsOf, walkTo } from './helpers/walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 /** Whole castles on their land, one on each kind of site. */
 const ON_LAND = ([['valley', 1], ['crag', 2], ['coast', 3]] as const).map(([siteKind, seed]) => createCastle({ ...DEMO_RECIPE, siteKind }, seed));
@@ -27,7 +26,7 @@ const ON_THE_FLAT = RECIPES.map(([recipe, seed]) => {
   const plan = firstPlan(recipe, seed);
   const dressed = dressCastle(plan);
   const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan), ground: null };
 });
 const EVERY = [...ON_LAND, ...ON_THE_FLAT];
 
@@ -39,13 +38,13 @@ describe('walking the dressed castle', () => {
   // One test for each castle, so that each walk has vitest's 5 s to itself; all nine together took over 5 s on CI.
   it.each(EVERY.map((castle) => [`${JSON.stringify(castle.plan.recipe)}, seed ${castle.plan.seed}`, castle] as const))('goes from before the gate along every route to the top room: %s', (_, castle) => {
     expect(EVERY).toHaveLength(9);
-    each([castle], ({ plan, level, start }) => {
+    each([castle], ({ plan, level, start, ground }) => {
       expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
       const topFloor = (plan.recipe.floors - 1) * 2;
       plan.routes.forEach((route, i) => {
         let player;
         try {
-          ({ player } = walkTo(level, start, waypointsOf(plan, route)));
+          ({ player } = walkTo(level, start, [...wayUp(plan, ground?.approach ?? null), ...waypointsOf(plan, route)]));
         } catch (error) {
           (error as Error).message = `route ${i + 1}: ${(error as Error).message}`;
           throw error;
@@ -57,13 +56,22 @@ describe('walking the dressed castle', () => {
     });
   });
 
-  it('starts before the gate, facing it: 14 m off, or 20 m from a gatehouse and 23 m from a porch, which stand out from it', () => {
-    each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start }) => {
+  it('starts at the foot of the road, facing the gate; or 14 m before a gate that has no road', () => {
+    each([...ON_LAND, ON_THE_FLAT[0]], ({ plan, start, ground }) => {
       const { gate: { edge: [p, q], inward } } = plan;
-      const far = { plain: 7, gatehouse: 10, porch: 11.5 }[entrancesOf(plan)[0].kind];
-      const [dx, dy] = [(p[0] + q[0]) / 2 - start.x, (p[1] + q[1]) / 2 + start.z];
-      expect(Math.hypot(dx, dy)).toBeCloseTo(far, 6);
-      expect(dx * inward[0] + dy * inward[1]).toBeCloseTo(far, 6);
+      const [gx, gy] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (ground) {
+        const foot = ground.approach!.path.at(-1)!;
+        expect([start.x, -start.z]).toEqual([expect.closeTo(foot.at[0], 9), expect.closeTo(foot.at[1], 9)]);
+        // Towards a place 3 before the gate.
+        const [dx, dy] = [gx - inward[0] * 3 - start.x, gy - inward[1] * 3 + start.z];
+        const far = Math.hypot(dx, dy);
+        expect(far).toBeGreaterThan(14);
+        expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(dx / far, 6), expect.closeTo(dy / far, 6)]);
+        return;
+      }
+      const [dx, dy] = [gx - start.x, gy + start.z];
+      expect([dx, dy]).toEqual([expect.closeTo(inward[0] * 7, 6), expect.closeTo(inward[1] * 7, 6)]);
       expect([-Math.sin(start.yaw), Math.cos(start.yaw)]).toEqual([expect.closeTo(inward[0], 6), expect.closeTo(inward[1], 6)]);
     });
   });

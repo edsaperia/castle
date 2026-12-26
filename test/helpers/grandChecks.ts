@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { expect } from 'vitest';
 import { castleSolids, firstPlan, startBefore } from '../../src/castle/createCastle';
 import { dressCastle } from '../../src/castle/dressCastle';
+import type { CastleGround } from '../../src/castle/ground';
 import { Sightlines } from '../../src/castle/sight';
 import type { Point } from '../../src/grid/grid';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
 import { facesOf, look } from './castleChecks';
-import { waypointsOf, walkTo } from './walkRoutes';
+import { waypointsOf, walkTo, wayUp } from './walkRoutes';
 import { USUAL_RECIPE } from './usualRecipe';
 
 /** A dressed castle on flat ground, to walk in and to look at. */
@@ -19,9 +20,10 @@ export function standCastle(request: RecipeRequest, seed: number) {
 }
 export type Standing = ReturnType<typeof standCastle>;
 
-export function walkEveryRoute({ plan, level, start }: Standing) {
+/** On its land the way up to it can be a road round a barbican; on flat ground there is none. */
+export function walkEveryRoute({ plan, level, start, ground }: Standing & { ground?: CastleGround }) {
   expect(plan.routes).toHaveLength(plan.recipe.pathsToTopRoom);
-  for (const route of plan.routes) expect(walkTo(level, start, waypointsOf(plan, route)).player.y).toBeCloseTo((plan.recipe.floors - 1) * 2, 2);
+  for (const route of plan.routes) expect(walkTo(level, start, [...wayUp(plan, ground?.approach ?? null), ...waypointsOf(plan, route)]).player.y).toBeCloseTo((plan.recipe.floors - 1) * 2, 2);
 }
 
 /** Looks round from every room: there are no holes, and all that is seen is among the rooms that are drawn. */

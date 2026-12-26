@@ -10,6 +10,8 @@ const SCRUB = colour(0x8b8258);
 const ROCK = colour(0x8d877e);
 const DARK_ROCK = colour(0x6f6a64);
 const SAND = colour(0xc9b98c);
+/** Earth that feet and wheels have worn bare. */
+const EARTH = colour(0x8d7c5e);
 const LAKE_BED = colour(0x4b5a4a);
 const RIVER_BED = colour(0x6f6a55);
 const SNOW = colour(0xf4f7fb);
@@ -28,7 +30,7 @@ export interface Cover {
 
 /** The ground's cover, from its height, slope and moisture. */
 export function groundCover(terrain: Terrain): Cover {
-  const { field: { size, heights }, slope, moisture, snow, lakes, lakeOf, riverDepth, treeLine, snowLine } = terrain;
+  const { field: { size, heights }, slope, moisture, snow, lakes, lakeOf, riverDepth, treeLine, snowLine, bare } = terrain;
   // Hollows are a little darker and crests a little lighter, as if less of the sky reached them.
   const around = blur(heights, size, 3);
   // The level of a lake within two points of each point, for its beach.
@@ -53,13 +55,14 @@ export function groundCover(terrain: Terrain): Cover {
     const darkRock = smoothstep(1.2, 1.8, slope[i]);
     const sand = (1 - smoothstep(0.3, 1.1, height - lakeBeside[i])) * (1 - smoothstep(0.5, 0.8, slope[i]));
     if (lakeOf[i] < 0 && riverDepth[i] === 0) {
-      const grass = 255 * (1 - scrub) * (1 - rock) * (1 - darkRock) * (1 - sand) * (1 - snow[i]);
+      const grass = 255 * (1 - (bare?.[i] ?? 0)) * (1 - scrub) * (1 - rock) * (1 - darkRock) * (1 - sand) * (1 - snow[i]);
       grasses.set([grass * (1 - damp) * (1 - lush), grass * damp * (1 - lush), grass * lush], i * 3);
     }
     mix.copy(DRY_GRASS).lerp(GRASS, damp).lerp(LUSH_GRASS, lush).lerp(SCRUB, scrub).lerp(ROCK, rock).lerp(DARK_ROCK, darkRock);
     if (lakeOf[i] >= 0) mix.lerp(LAKE_BED, smoothstep(0.3, 2.5, lakes[lakeOf[i]].level - height)).lerp(SAND, 0.35);
     else if (riverDepth[i] > 0) mix.lerp(RIVER_BED, 0.8);
     else mix.lerp(SAND, sand);
+    if (bare) mix.lerp(EARTH, bare[i] * 0.8);
     mix.lerp(SNOW, snow[i]);
     const open = 1 + Math.min(0.16, Math.max(-0.3, (height - around[i]) * 0.11));
     result[i * 3] = mix.r * open;
