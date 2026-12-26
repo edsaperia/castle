@@ -139,8 +139,8 @@ async function build(seed: number) {
   reach('furnishing');
   try {
     // Not sooner, or a phone would share out its few cores and the castle itself would be later.
-    const { furnishings, doors } = castle.dressed;
-    await makeFurnishings([...furnishings.models, ...doors.models]);
+    const { furnishings, doors, railings } = castle.dressed;
+    await makeFurnishings([...furnishings.models, ...doors.models, ...railings.models]);
     if (own !== latest) return;
     await view!.furnish(castle, store!);
     canvas.dataset.furnished = castle.plan.seed.toString();

@@ -34,8 +34,10 @@ function sidesOf({ dressed: { storeys } }: Looked, { floor, between, edge: [p, q
     return { cell, room: storeys.at(floor, cell) as Room, at, base: (floor - 1) * 2 };
   });
 }
-/** Half of what is clear at the height of the eye: ways are 1.24 or 0.86 wide. */
-const halfOf = ({ way }: Grille) => (way === 'greatGrille' ? 0.62 : 0.43);
+/** Half of what is clear at the height of the eye: ways are 1.24, 0.86 or, for railings, 1.207 wide. */
+const halfOf = ({ way }: Grille) => (way === 'greatGrille' ? 0.62 : way === 'grille' ? 0.43 : 0.6);
+/** Some railings stand on a wall 0.4 high. */
+const sillOf = ({ way }: Grille) => (way === 'railingOnBase' ? 0.4 : 0);
 const isDrawn = ({ rooms, outside }: Sight, room: Room) => (room.openToSky ? outside : rooms.has(room.id));
 
 describe('gates and portcullises shut with bars', () => {
@@ -43,8 +45,9 @@ describe('gates and portcullises shut with bars', () => {
     const uses = new Set<string>();
     each(castles, ({ plan, dressed: { storeys } }) => {
       const { grilles } = storeys;
-      expect(grilles.length).toBeGreaterThanOrEqual(4);
-      expect(grilles.length).toBeLessThanOrEqual(18);
+      const barred = grilles.filter(({ kind }) => kind !== 'railings').length;
+      expect(barred).toBeGreaterThanOrEqual(4);
+      expect(barred).toBeLessThanOrEqual(18);
       for (const { floor, between: [one, other], edge: [p, q], kind } of grilles) {
         const [a, b] = [storeys.at(floor, one), storeys.at(floor, other)];
         // Not open air, and not solid stone.
@@ -71,7 +74,7 @@ describe('gates and portcullises shut with bars', () => {
         const [one, other] = sidesOf(castle, grille);
         for (const [from, to] of [[one, other], [other, one]]) {
           for (const share of [-0.95, -0.5, 0, 0.5, 0.95]) {
-            for (const up of [0.05, 0.4, 0.8]) {
+            for (const up of [0.05, 0.45, 0.8].filter((one) => one > sillOf(grille))) {
               const [a, b] = [from.at(0.3, share * halfOf(grille)), to.at(0.3, -share * -halfOf(grille))];
               ray.origin.set(a[0], from.base + up, -a[1]);
               ray.direction.set(b[0] - a[0], 0, -(b[1] - a[1])).normalize();
@@ -82,6 +85,7 @@ describe('gates and portcullises shut with bars', () => {
         }
         // And the bars are there: a portcullis in the middle of the wall, or two leaves.
         const [x, y] = one.at(0);
+        if (grille.kind === 'railings') continue;
         const { pieces, models } = castle.dressed.doors;
         const own = pieces.filter(({ at }) => at[2] === one.base && Math.hypot(at[0] - x, at[1] - y) < 0.35).map(({ model }) => models[model].door!);
         expect(own.map(({ kind, isRaised }) => [kind, isRaised])).toEqual(grille.kind === 'portcullis' ? [['portcullis', false]] : [['iron gate', false], ['iron gate', false]]);
@@ -109,7 +113,7 @@ describe('gates and portcullises shut with bars', () => {
               for (let k = 0; k < 24; k++) {
                 // From the eye to places all over the way, and on.
                 const [tx, ty] = there.at(0, halfOf(grille) * (((k * 7) % 24) / 12 - 0.95));
-                const up = here.base + 0.1 + ((k * 5) % 24) / 24;
+                const up = here.base + Math.max(0.1, sillOf(grille) + 0.05) + ((k * 5) % 24) / 24;
                 ray.origin.set(x, feet + 0.8, -y);
                 ray.direction.set(tx - x, up - feet - 0.8, -(ty - y)).normalize();
                 const hit = castle.tree.raycastFirst(ray, THREE.DoubleSide);
@@ -161,7 +165,7 @@ describe('gates and portcullises shut with bars', () => {
     expect(tried).toBeGreaterThan(50);
   });
 
-  it('are the only closed ones with bars, and their light and place are the same each time', () => {
+  it('are, with railings, the only closed ones with bars, and their light and place are the same each time', () => {
     each(castles, ({ dressed: { doors, storeys } }) => {
       expect([...doors.blind.values()].map(({ style }) => style.kind).filter((kind) => kind !== 'door')).toEqual([]);
       const lowered = doors.pieces.filter(({ model }) => doors.models[model].door!.kind === 'portcullis' && !doors.models[model].door!.isRaised);

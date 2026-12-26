@@ -9,6 +9,7 @@ import { vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { frameOf, SURROUND } from './halfWall';
 import type { Lamp } from './lamps';
+import { COURT_WAY, type Narrows } from './railings';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
 import { isIndoors, isRoom, type Filling, type PlanCell, type Side, type Storeys } from './storeys';
 
@@ -40,6 +41,8 @@ const isStair = ({ kind }: Room) => kind === 'stairTower' || kind === 'straightS
 const middleOf = ([p, q]: readonly [Point, Point]): Point => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
 const baseOf = (floor: number) => (floor - 1) * FLOOR;
 
+/** Gates across courts keep this far from each other. */
+const APART = 6;
 /** The shares of plain walls that have a blind door, and of the ends of corridors. */
 const BLIND = { corridorEnd: 0.5, destinationRoom: 0.1, gateHall: 0.12, chamber: 0.025 };
 
@@ -143,7 +146,11 @@ const STAND_OFFS = [0, 0.04, 0.1];
 const LEANS = [90, 65, 50, 40, 30, 20, 12, 6, 0].map((degrees) => (degrees * Math.PI) / 180);
 
 /** The doors placed, and what each takes up of its room's floor. */
-export interface Doors extends Furnishings { blind: ReadonlyMap<string, BlindWay> }
+export interface Doors extends Furnishings {
+  blind: ReadonlyMap<string, BlindWay>;
+  /** Where gates stand open across a court. Their posts are with the railings. */
+  crossed: readonly Narrows[];
+}
 
 /** What a piece takes up in plan, as `hangDoors` counts it. */
 export function doorFootprint({ at, facing, block }: Furnishing): Footprint | null {
@@ -153,9 +160,12 @@ export function doorFootprint({ at, facing, block }: Furnishing): Footprint | nu
   return { at: [at[0] + fx * middle, at[1] + fy * middle], run: [-fy, fx], long: block.width / 2, wide: (block.to - block.from) / 2 };
 }
 
-export interface HangOptions extends BlindOptions { hasVault(room: Room): boolean; hasWindow(floor: number, cell: string, side: number): boolean; lamps: readonly Lamp[]; blind: ReadonlyMap<string, BlindWay> }
+export interface HangOptions extends BlindOptions { hasVault(room: Room): boolean; hasWindow(floor: number, cell: string, side: number): boolean; lamps: readonly Lamp[]; blind: ReadonlyMap<string, BlindWay>;
+  /** Where gates could stand across a court. */
+  narrows: readonly Narrows[];
+}
 
-export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }: HangOptions): Doors {
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows }: HangOptions): Doors {
   const { plan } = storeys;
   const models: Model[] = [];
   const numbers = new Map<string, number>();
@@ -206,6 +216,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
 
   for (const { floor, cell, side, hole, style } of blind.values()) shut(style, floor, storeys.cells.get(cell)!.sides[side], hole, LEAF.back + 0.01, idOf(storeys.at(floor, cell)));
   for (const { floor, between, edge, way, kind } of storeys.grilles) {
+    if (kind === 'railings') continue;
     const side = sideOf(floor, between[0], edge)!.side;
     // One with a court beyond it is seen from the open, even where the room is too far off to be drawn.
     const isByCourt = between.some((cell) => !isIndoors(storeys.at(floor, cell)));
@@ -330,12 +341,12 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
   }
 
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, across?: { side: Side; way: ArchedWay }): boolean {
     const room = storeys.at(floor, id);
-    const found = sideOf(floor, id, edge);
+    const found = across ?? sideOf(floor, id, edge);
     if (!found) return false;
-    const { side, kind } = found;
-    const way = wayThrough(kind, side.length);
+    const { side } = found;
+    const way = 'way' in found ? found.way : wayThrough(found.kind, side.length);
     const fit = fitLeaves(way, style.leaves);
     if (!fit) return false;
     const { at, length } = frameOf(side.from, side.to, 0);
@@ -430,7 +441,17 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind }
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
     order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)));
   }
-  return { models, pieces, blind };
+  // Tall gates across courts, well apart, wherever there is room for them to stand open.
+  const crossed: Narrows[] = [];
+  for (const one of narrows) {
+    const at = middleOf([one.side.from, one.side.to]);
+    if (crossed.some(({ side }) => distance(middleOf([side.from, side.to]), at) < APART)) continue;
+    // They open to whichever side has room beside its walls' own doors.
+    const beyond = storeys.cells.get(one.side.beyond!)!.sides.find((side) => side.beyond === one.cell)!;
+    const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
+    if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { side, way: COURT_WAY }))) crossed.push(one);
+  }
+  return { models, pieces, blind, crossed };
 }
 
 /** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */
