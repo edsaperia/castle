@@ -24,11 +24,11 @@ When this file describes the code differently from how it is, follow the code, s
   - Furnishings: `src/fitting.ts` works out how many whole repeats of a window, carpet, tapestry, table, fire or bookshelf fit a space, and `src/props/` builds them ([docs/FURNISHINGS.md](docs/FURNISHINGS.md)); `src/furnishings/` is the page that shows those.
   - Flags, pennants and banners: cloth that moves in the sky's wind, made in `src/materials/flags.ts` and `src/props/cloths.ts`, placed by `src/castle/cloths.ts` ([docs/FLAGS.md](docs/FLAGS.md)).
   - Garden pieces (statues, fountains, hedges and the rest, for courts): made in `src/props/garden.ts`, placed by `src/castle/garden.ts` ([docs/GARDENS.md](docs/GARDENS.md)).
-  - Flower beds, roses, topiary and the hedge maze are made in `src/props/plants.ts` and `src/castle/maze.ts`, and planted in the grounds by `src/castle/planting.ts` ([docs/PLANTING.md](docs/PLANTING.md)).
+  - Planted gardens (flower beds, knot gardens, roses, topiary and the hedge maze): made in `src/props/plants.ts` and `src/castle/maze.ts`, planted in the grounds by `src/castle/planting.ts` ([docs/PLANTING.md](docs/PLANTING.md)).
   - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)).
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
-  - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts`; what stands in the plots, `plotPieces.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
+  - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
