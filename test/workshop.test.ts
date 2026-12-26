@@ -25,7 +25,8 @@ afterEach(() => vi.unstubAllGlobals());
 const outcome = (work: Promise<unknown>) => work.then((result) => ({ result }), (error: Error) => ({ failed: error.message }));
 /** What has come of some work so far, without waiting for work that hangs. */
 const soFar = (work: Promise<unknown>) => Promise.race([work, new Promise((resolve) => setImmediate(resolve, 'nothing yet'))]);
-const land = { recipe: {} as never, seed: 1 };
+const land = { recipe: {} as never, plan: {} as never };
+const stone = { recipe: {} as never, seed: 1 };
 
 it('hands on the reason that a task gives', async () => {
   const work = outcome(createWorkshop().make('land', land));
@@ -48,11 +49,12 @@ it('fails all that waits for a thread that cannot start, and gives the next orde
   expect(Thread.all.map(({ isStopped }) => isStopped)).toEqual([true, false]);
   Thread.all[1].tell('message', { data: { id: Thread.all[1].orders[0].id, result: 'land' } });
   expect(await soFar(again)).toEqual({ result: 'land' });
+  expect(workshop.took.map(({ task }) => task)).toEqual(['land']);
 });
 
 it('leaves the other threads at work when one fails', async () => {
   const workshop = createWorkshop();
-  const [lost, kept] = [outcome(workshop.make('land', land)), outcome(workshop.make('stone', land))];
+  const [lost, kept] = [outcome(workshop.make('land', land)), outcome(workshop.make('stone', stone))];
   Thread.all[0].tell('error', { message: 'Out of memory' });
   Thread.all[1].tell('message', { data: { id: Thread.all[1].orders[0].id, result: 'stone' } });
   expect(await soFar(Promise.all([lost, kept]))).toEqual([{ failed: 'Out of memory' }, { result: 'stone' }]);

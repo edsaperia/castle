@@ -14,15 +14,17 @@ import { OUTDOORS } from './doors';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import { castleGeometry, type CastleMaterials } from './castleMaterials';
 import { createClothsView, type ClothsView } from './clothsView';
-import type { OpenCastle } from './createCastle';
+import type { CastleShape } from './createCastle';
 import { standingCrown } from './crown';
 import { turnSky } from './ground';
 import { glassSheetTexture, tileTexture } from './glassSheet';
+import { SHEET } from './glassTiles';
 import { createBladeMaterial, createTuftsView, GRASS, GRASS_ON_PHONE, layTurf, type TuftsView } from './grassView';
 import { holeLine } from './halfWall';
 import { createLandView, type LandView } from './landView';
-import { createLampShapes, createLampsView, type LampShapes, type LampsView } from './lampsView';
+import { createLampShapes, createLampsView, type LampsView } from './lampsView';
 import type { MaterialName } from '../materials/library';
+import type { Surface } from '../materials/surface';
 import type { MeshData } from './meshData';
 import type { Glass } from './tasks';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
@@ -48,14 +50,19 @@ const STILL_PICTURE = 1 / 24;
 /** What the last picture took. */
 export interface Effort { triangles: number; draws: number; rooms: number; outside: boolean }
 
+/** What is painted for one castle: its glass, and its flags and banners. */
+export interface CastlePictures { glass: Promise<Glass>; cloths: Promise<Surface> }
+
 export interface CastleView {
   /**
+   * The pictures may still be on their way: they are waited for only where they are needed.
+   *
    * Puts a castle together, a little at a time so that the page goes on, and then shows it in place of the last one.
    * `isWanted` says, along the way, whether it still should.
    */
-  show(castle: OpenCastle, glass: Glass, sky: Sky, isWanted?: () => boolean): Promise<void>;
+  show(castle: CastleShape, pictures: CastlePictures, sky: Sky, isWanted?: () => boolean): Promise<void>;
   /** Puts the furnishings in the rooms of the castle shown. All its models must be in the store. */
-  furnish(castle: OpenCastle, store: ModelStore): Promise<void>;
+  furnish(castle: CastleShape, store: ModelStore): Promise<void>;
   /** Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. */
   draw(view: View, seconds: number): void;
   readonly effort: Effort;
@@ -126,7 +133,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const darkMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   let shown: Shown | undefined;
-  let lampShapes: LampShapes | undefined;
+  const lampShapes = createLampShapes(materials.library, materials.light);
   /** The colours of the glass that sunlight has come through, as seen from the sun. */
   const sunThroughGlass = new THREE.WebGLRenderTarget(direct.shadow.mapSize.x / 2, direct.shadow.mapSize.y / 2, { depthBuffer: true });
   let [time, drawnAt] = [0, 0];
@@ -206,10 +213,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   return {
     effort,
 
-    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan }, { sheet: pixels, pictures }, sky, isWanted = () => true) {
+    async show({ plan, dressed, cloths: placed, land: made, turn, toPlan }, painted, sky, isWanted = () => true) {
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
-      const sheet = glassSheetTexture(pixels);
+      const sheet = glassSheetTexture(new Uint8Array(0));
       const glass = glassMaterials(sheet);
       glass.setSky(seen, skyward(seen.direct.direction));
       toFree.push(sheet, glass.inside, glass.outside);
@@ -226,6 +233,14 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         toFree.push(mesh.geometry);
         return mesh;
       });
+      const sightlines = new Sightlines(dressed.storeys);
+      const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
+      const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
+      const stone = dressed.outside.flatMap(meshesOf);
+      await pause();
+
+      const { sheet: pixels, pictures } = await painted.glass;
+      sheet.image = { data: pixels, width: SHEET.width, height: SHEET.height };
       const tiles = new Map<number, THREE.DataTexture>();
       const pictureOf = (tile: number) => {
         if (!tiles.has(tile)) {
@@ -237,22 +252,15 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       renderer.initTexture(sheet);
       await pause();
 
-      const sightlines = new Sightlines(dressed.storeys);
-      const rooms = new Map([...dressed.rooms].map(([id, meshes]) => [id, groupOf(meshesOf(meshes))]));
-      const doors = sightlines.doors.map((door) => ({ room: door.room, sheet: darkDoor(door, darkMaterial) }));
-      const stone = dressed.outside.flatMap(meshesOf);
-      await pause();
-
       const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
       const crown = standingCrown(materials.library, dressed.crown);
       lightInRoom(crown, materials.light, dressed.roomNumbers.get(topRoom)!, 0.2);
       rooms.get(topRoom)!.add(crown);
-      lampShapes ??= createLampShapes(materials.library, materials.light);
       const lamps = createLampsView(dressed.lamps, dressed.roomNumbers, lampShapes, materials.library, materials.light, rooms);
       const shafts = createShafts(dressed, seen, pictureOf, isPhone ? FEWER_SHAFTS : MOST_SHAFTS);
       await pause();
 
-      const cloths = createClothsView(dressed, placed, seen.wind, materials.light);
+      const cloths = createClothsView(dressed, placed, await painted.cloths, seen.wind, materials.light);
       for (const [id, banners] of cloths.inRooms) rooms.get(id)!.add(banners);
       await pause();
 

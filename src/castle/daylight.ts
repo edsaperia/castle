@@ -25,8 +25,12 @@ const STRENGTH = 0.75;
 const PASSED_ON = 0.8;
 
 /** What a source gives to a small face, as a share of its own brightness. */
-function from({ at, inward, area }: LightSource, [x, y, z]: Place, normal: Place | null): number {
-  const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
+function from(source: LightSource, place: Place, normal: Place | null): number {
+  // It runs a million times for a castle, so it makes no lists.
+  const { at, inward, area } = source;
+  const dx = at[0] - place[0];
+  const dy = at[1] - place[1];
+  const dz = at[2] - place[2];
   const square = dx * dx + dy * dy + dz * dz + 0.15;
   const distance = Math.sqrt(square);
   // How squarely the face looks at the source, and the source at the face; stone all round throws some light back.
@@ -67,7 +71,8 @@ export function bakeLight(
       for (let i = 0; i < positions.length / 3; i++) {
         const place: Place = [positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1]];
         const normal: Place = [normals[i * 4] / 127, -normals[i * 4 + 2] / 127, normals[i * 4 + 1] / 127];
-        let [sky, lamp] = [DARKEST, 0];
+        let sky = DARKEST;
+        let lamp = 0;
         for (const source of own) sky += from(source, place, normal);
         for (const other of others) {
           const share = from(other.source, place, normal);
