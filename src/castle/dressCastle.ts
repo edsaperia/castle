@@ -1,8 +1,10 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
+import * as THREE from 'three';
 import { facesTowards } from '../architecture/plan';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
+import { gardenShapes, type GardenShapes } from '../props/garden';
 import { blindKey, chooseBlindWays, clearOfDoors, hangDoors, OUTDOORS, type BlindWay, type Doors } from './doors';
 import { timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
@@ -11,6 +13,7 @@ import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, 
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { COLUMN, FLOOR, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { furnish, type Furnishings } from './furnish';
+import { layGardens, type Garden, type GardenPiece } from './garden';
 import { placeLamps, type Lamp } from './lamps';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
@@ -55,6 +58,8 @@ export interface DressedCastle {
   doorLight: Uint8Array;
   /** Each room's number in its corners' light, from 1. */
   roomNumbers: ReadonlyMap<string, number>;
+  /** What stands in its courts and before its gates. Their shapes are in `outside`. */
+  garden: Garden;
   /** The crown's middle, on its floor, in plan coordinates. */
   crown: Place;
   roofs: ReadonlyMap<string, RoofCell>;
@@ -162,11 +167,13 @@ class Dresser {
     const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind });
     const furnishings = clearOfDoors(furnish({ ...about, lamps }), doors);
     const [{ lit, light: furnishingLight }, { lit: litDoors, open: openDoors, light: doorLight }] = [litPieces(furnishings), litPieces(doors)];
+    const garden = layGardens({ storeys, chance: this.chance, isPaved: (cell) => isPaved(storeys, cell), doors });
+    this.buildGarden(garden.pieces);
     const outside = [...this.patches.values()].map((maker) => maker.finish());
     shadeOutside([...outside, openDoors], storeys);
     bakeLight(new Map([...rooms, ...lit, ...litDoors].map(([id]) => [id, [rooms, lit, litDoors].flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lamps);
     return {
-      plan, storeys, rooms, roomNumbers, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
+      plan, storeys, rooms, roomNumbers, garden, lamps, furnishings, furnishingLight: furnishingLight(), doors, doorLight: doorLight(), roofs: this.roofs, windows: this.windows, onWalls: this.onWalls,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       outside,
       crown: [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
@@ -184,6 +191,26 @@ class Dresser {
     const key = `${Math.floor(x / PATCH + 0.5)},${Math.floor(y / PATCH + 0.5)}`;
     if (!this.patches.has(key)) this.patches.set(key, new MeshMaker());
     return this.patches.get(key)!;
+  }
+
+  /**
+   * Adds the garden's shapes to the outside. What is of the castle's own stone goes in with the stone near it, and so costs
+   * no more draws; the rest is one shape for each material.
+   */
+  private buildGarden(pieces: readonly GardenPiece[]) {
+    const known = new Map<string, GardenShapes>();
+    const others = new MeshMaker();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const { model, at, facing } of pieces) {
+      const key = JSON.stringify(model);
+      if (!known.has(key)) known.set(key, gardenShapes(model));
+      const matrix = new THREE.Matrix4().makeRotationAxis(up, facing + Math.PI / 2).setPosition(at[0], 0, -at[1]);
+      for (const [material, geometry] of known.get(key)!) {
+        const isStone = material === 'Carved stone' || material === 'Flagstone floor';
+        (isStone ? this.outsideMaker(at) : others).shape(material, geometry, matrix, material === 'Water');
+      }
+    }
+    if (pieces.length) this.patches.set('garden', others);
   }
 
   private hasVault(room: Room): boolean {

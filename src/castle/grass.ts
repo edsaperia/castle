@@ -2,6 +2,7 @@
 // worked out one square of ground at a time, always the same for the same square.
 import { hash01 } from '../materials/noise';
 import { isPaved } from './dressCastle';
+import { fromLine, type Covered } from './garden';
 import type { Land } from './land';
 import type { Storeys } from './storeys';
 
@@ -17,6 +18,8 @@ export type SeasonChange = readonly number[];
 /** No blade grows this near to the next cell's edge, where there is paving, or a wall and its piers. Blades lean out over their feet. */
 const CLEAR_OF_STONE = 0.26;
 const ALL_ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * CLEAR_OF_STONE, Math.sin((i * Math.PI) / 4) * CLEAR_OF_STONE] as const);
+/** It grows up to nearly the foot of what stands on it. */
+const CLEAR_OF_PIECES = 0.09;
 /** Less grass than this share of the ground, and it is too thin for blades. */
 const THIN = 0.55;
 
@@ -25,8 +28,8 @@ export type Ground = Pick<Land, 'ground' | 'size' | 'spacing'>;
 
 const valuesOf = ({ ground }: Ground, name: string) => ground.attributes.find((one) => one.name === name)!.numbers;
 
-/** `toMap` takes a place in the plan to one on the map, both as x and y on the ground, and gives how high the plan's zero is there. */
-export function createMeadow(land: Ground, storeys: Storeys, toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange): Meadow {
+/** `covered` is where things stand or lie on the grass. `toMap` takes a place in the plan to one on the map, both as x and y on the ground, and gives how high the plan's zero is there. */
+export function createMeadow(land: Ground, storeys: Storeys, covered: readonly Covered[], toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange): Meadow {
   const { size, spacing } = land;
   const [positions, colours, grasses] = ['position', 'color', 'grasses'].map((name) => valuesOf(land, name));
   /** Whether a cell is bare earth, by its number. */
@@ -43,7 +46,7 @@ export function createMeadow(land: Ground, storeys: Storeys, toMap: (x: number, 
   };
   return {
     at(x, y) {
-      if (!isBare(x, y)) return undefined;
+      if (!isBare(x, y) || covered.some((ground) => fromLine([x, y], ground) < ground.radius + CLEAR_OF_PIECES)) return undefined;
       for (const [dx, dy] of ALL_ROUND) if (!isBare(x + dx, y + dy)) return undefined;
       const [mx, my] = toMap(x, y);
       const [u, v] = [mx / spacing + (size - 1) / 2, my / spacing + (size - 1) / 2];

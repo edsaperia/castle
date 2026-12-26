@@ -214,9 +214,12 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const meshesOf = (all: readonly MeshData[]) => all.map((data) => {
         const isGlass = data.material === 'Stained glass' || data.material === 'Stained glass from outside';
-        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as MaterialName | 'Ledge plants'));
-        // Glass lets the light through.
-        mesh.castShadow = mesh.receiveShadow = !isGlass;
+        const mesh = new THREE.Mesh(castleGeometry(data), isGlass ? own[data.material as keyof typeof own] : materials.get(data.material as MaterialName | 'Ledge plants' | 'Water'));
+        // Glass lets the light through, and so does water.
+        mesh.receiveShadow = !isGlass;
+        mesh.castShadow = !isGlass && data.material !== 'Water';
+        // After the ground, which shows through it.
+        if (data.material === 'Water') mesh.renderOrder = 1;
         mesh.name = data.material;
         toFree.push(mesh.geometry);
         return mesh;
@@ -252,7 +255,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       await pause();
 
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed.storeys, toPlan, seen.season, blades.material, grassLook);
+      const tufts = createTuftsView(made, dressed.storeys, dressed.garden.covered, toPlan, seen.season, blades.material, grassLook);
       const outside = groupOf([...stone, ...doors.map(({ sheet: door }) => door), cloths.outside, land.object, tufts.object]);
       const object = groupOf([...rooms.values(), outside, lamps.object]);
       object.updateMatrixWorld(true);
@@ -360,6 +363,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       shown.lamps.burn(time);
       shown.cloths.blow(time);
       grassWind.blow(time);
+      materials.flow(time);
       for (const one of shown.furnishings) one.burn(time);
       shown.shafts.draw(time, camera);
       renderer.render(scene, camera);

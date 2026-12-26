@@ -19,7 +19,7 @@ export function each<T extends { plan: FloorPlan }>(castles: readonly T[], check
 
 /** Every triangle of a castle's stone, glass and iron, with the room it belongs to. */
 export function facesOf({ rooms, outside }: DressedCastle) {
-  const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants').map((mesh) => ({ id: 'outside', mesh }))];
+  const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
   const index = new Uint32Array(all.reduce((sum, { mesh }) => sum + mesh.index.length, 0));
   const owners: string[] = [];

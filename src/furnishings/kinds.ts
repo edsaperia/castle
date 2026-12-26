@@ -12,6 +12,8 @@ import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
 import { bannerOnWall, flagOnPole, streamers } from '../props/clothPieces';
 import { DOOR_KINDS, doorIn, leavesOf, type DoorKind } from '../props/doors';
+import { fitBench, fitHedge, fitPath, fitRound, PILLAR_STATES, STATUE_FIGURES, type GardenModel, type RoundKind } from '../gardenFitting';
+import { gardenPiece } from '../props/garden';
 import { brazier, fireplace, firePit, longHearth } from '../props/fires';
 import { banquetTable, highTable } from '../props/tables';
 import { fittedRoseWindow, greatWindow, lancetRow } from '../props/tallWindows';
@@ -94,6 +96,44 @@ const doorOf = (kind: DoorKind): Kind => ({
   },
   make: (library, width, height, design) => doorIn(library, { width, height }, { kind, isOpen: design === 'Open' || design === 'Raised' }),
 });
+
+/** A piece for a court or a garden, whose fit is the piece itself. */
+const outdoors = (name: string, place: Kind['place'], designs: readonly string[], first: Kind['first'], most: Kind['most'], fit: (width: number, other: number, design: string) => GardenModel | undefined, size: (model: GardenModel) => readonly [number, number] = ({ width, height }) => [width, height]): Kind => ({
+  name, place, designs, first, most,
+  fit(width, other, design) {
+    const model = fit(width, other, design);
+    return model && { counts: `${(model.width * METRES_PER_UNIT).toFixed(1)} m ${place === 'floor' ? 'long' : 'across'}`, size: size(model) };
+  },
+  make(library, width, other, design) {
+    const model = fit(width, other, design);
+    const piece = model && gardenPiece(library, model);
+    // A path is made along x, and the page's floors run away from the eye.
+    if (piece && place === 'floor') piece.rotation.y = Math.PI / 2;
+    return piece;
+  },
+});
+const VERSIONS = ['First', 'Second', 'Third'] as const;
+const versioned = (kind: RoundKind, first: Kind['first'], most: Kind['most']): Kind => outdoors(kind, 'open ground', VERSIONS, first, most,
+  (width, height, design) => { const model = fitRound(kind, { width, height }); return model && { ...model, version: VERSIONS.indexOf(design as 'First') }; });
+
+const GARDEN: readonly Kind[] = [
+  outdoors('Statue', 'open ground', [...STATUE_FIGURES, ...STATUE_FIGURES.map((figure) => `${figure}, worn`)], [0.6, 1.6], [2, 4], (width, height, design) => {
+    const model = fitRound('Statue', { width, height });
+    const [figure, worn] = design.split(', ');
+    return model && { ...model, design: figure, isWorn: worn !== undefined };
+  }),
+  outdoors('Pillar', 'open ground', PILLAR_STATES, [0.5, 2], [1.5, 4], (width, height, design) => { const model = fitRound('Pillar', { width, height }); return model && { ...model, design }; }),
+  outdoors('Tiered fountain', 'open ground', ['Flowing'], [2.4, 1.6], [6, 4], (width, height) => fitRound('Tiered fountain', { width, height })),
+  outdoors('Basin fountain', 'open ground', ['Flowing'], [1.6, 1], [4, 3], (width, height) => fitRound('Basin fountain', { width, height })),
+  outdoors('Bird bath', 'open ground', ['Plain'], [0.45, 0.6], [2, 2], (width, height) => fitRound('Bird bath', { width, height })),
+  outdoors('Well', 'open ground', ['Windlass'], [0.9, 1.3], [2, 2], (width, height) => fitRound('Well', { width, height })),
+  outdoors('Sundial', 'open ground', ['Plain'], [0.5, 0.6], [2, 2], (width, height) => fitRound('Sundial', { width, height })),
+  versioned('Urn', [0.4, 0.7], [2, 2]),
+  versioned('Planter', [0.5, 0.9], [2, 2]),
+  outdoors('Stone bench', 'open ground', ['Plain'], [1.2, 0.5], [4, 1], (width) => fitBench(width)),
+  outdoors('Box hedge', 'open ground', ['Clipped'], [2, 0.3], [8, 1], (width, height) => fitHedge(width, height)),
+  outdoors('Garden path', 'floor', ['Gravel', 'Flags'], [0.7, 3], [4, 12], (width, length, design) => fitPath({ width, length }, design as 'Gravel' | 'Flags'), ({ width, height }) => [height, width]),
+];
 
 export const KINDS: readonly Kind[] = [
   {
@@ -199,4 +239,5 @@ export const KINDS: readonly Kind[] = [
     },
     make: (library, width, height, design) => streamers(library, { width, height }, { wind: windOf(design) }),
   },
+  ...GARDEN,
 ];

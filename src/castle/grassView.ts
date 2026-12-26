@@ -7,6 +7,7 @@ import type { Wind } from '../props/cloths';
 import { GRASSES, GRASS_HEIGHTS } from '../render/grassColours';
 import type { Season } from '../sky/settings';
 import { createMeadow, tuftsOf, TUFT_NUMBERS, type Ground, type SeasonChange } from './grass';
+import type { Covered } from './garden';
 import type { Storeys } from './storeys';
 
 /** What a season adds to the land's own colours, for each kind of grass. */
@@ -155,10 +156,10 @@ export interface TuftsView {
   dispose(): void;
 }
 
-export function createTuftsView(land: Ground, storeys: Storeys, toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook): TuftsView {
+export function createTuftsView(land: Ground, storeys: Storeys, covered: readonly Covered[], toPlan: THREE.Matrix4, season: Season, material: THREE.Material, { reach, apart }: GrassLook): TuftsView {
   const map = toPlan.clone().invert();
   const place = new THREE.Vector3();
-  const meadow = createMeadow(land, storeys, (x, y) => {
+  const meadow = createMeadow(land, storeys, covered, (x, y) => {
     place.set(x, 0, -y).applyMatrix4(map);
     return [place.x, -place.z];
   }, map.elements[13], seasonChange(season));
