@@ -169,7 +169,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The stone stands in its land:** under a covered sky a wall of the palest stone is held to 72% of the brightness of the sky behind it, or white stone would glow. Under a clear sky nothing is held back.
 - **From outside**, the glass is dark by day, and by night the candles show through it.
 
-**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md). A castle has three of its designs, one to a room. All its pictures are on one sheet, so all its windows are one material.
+**The glass** is the glazing and branching tracery of `src/props/` (docs/FURNISHINGS.md, *Stained glass*). A castle has three of its designs, one of each tier: its richest in the great hall, the top room and the destination rooms, its middle one in chambers, tower rooms and the gate hall, and its plainest in passages and stairs (`GLASS_TIER` in `glassTiles.ts`). All its pictures are on one sheet, so all its windows are one material.
 
 ## Speed
 
