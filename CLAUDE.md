@@ -32,6 +32,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
   - Chamber furniture: sized in `src/furnitureFitting.ts`, painted in `src/materials/furniture.ts`, made by `src/props/furniture.ts`, placed by `src/castle/chambers.ts`, which also says what each chamber is for ([docs/FURNITURE.md](docs/FURNITURE.md)).
+  - Paintings (eight subjects, three frames, three sizes; a set for each castle, with its house's portraits): chosen in `src/paintingFitting.ts`, painted in `src/materials/paintings/`, made in `src/props/furnishings.ts`, hung by `src/castle/furnish.ts` ([docs/PAINTINGS.md](docs/PAINTINGS.md)).
   - Kitchens, stables and store rooms: chosen by `src/castle/workRooms.ts`; their pieces, and a library's, are more chamber furniture, made in `src/props/kitchen.ts`, `stables.ts`, `stores.ts` and `library.ts` ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
   - `src/player/`: the first-person player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
