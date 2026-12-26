@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
 import { bookshelf } from '../props/bookshelves';
 import { carpet } from '../props/carpets';
+import type { Contact } from '../props/contactShadow';
 import { banner, lectern, painting } from '../props/furnishings';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
@@ -31,6 +32,8 @@ export interface PackedModel {
     /** Only worth drawing close by. */
     isSmall: boolean;
   }[];
+  /** Where it touches the wall or floor it is on, if it is flat, for its shadow there. */
+  contact?: Contact;
   /** Where its flames stand, and how high they are. */
   flames: { at: [number, number, number]; height: number }[];
 }
@@ -42,7 +45,8 @@ function build(library: MaterialLibrary, { kind, width, length, version, design 
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
   switch (kind) {
-    case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1 });
+    // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
+    case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1 });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1 });
     case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1 });
     case 'Bookshelf': return bookshelf(library, { width: w, height: l }, { kind: 'Leather books', seed: version + 1 });
@@ -79,6 +83,7 @@ export function createModelMaker(library: MaterialLibrary): (models: readonly Mo
       const prop = build(library, model);
       const packed: PackedModel = { pieces: [], flames: [] };
       if (!prop) return packed;
+      packed.contact = prop.userData.contact as Contact | undefined;
       const small: THREE.BufferGeometry[] = [];
       for (const child of prop.children) {
         if (child.name === 'Flame') packed.flames.push({ at: child.position.toArray(), height: child.children[0].scale.y });

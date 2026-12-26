@@ -4,6 +4,7 @@ import type { MaterialLibrary } from '../materials/library';
 import { deriveSeed } from '../materials/noise';
 import { pointedArch, circle, slab } from '../props/arches';
 import { chandelier, createFlicker, floorCandelabrum, tableCandelabrum, wallTorch } from '../props/candles';
+import { contactShadowsIn } from '../props/contactShadow';
 import { banner, lectern, painting, woodenDoor } from '../props/furnishings';
 import { box, disposeProp, Parts, propBounds } from '../props/parts';
 import { pointedWindow, roseWindow, traceriedWindow } from '../props/windows';
@@ -114,6 +115,8 @@ function buildRoom(library: MaterialLibrary) {
       map: glass.emissiveMap, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide,
     })));
   });
+  const shadows = contactShadowsIn(room);
+  if (shadows) room.add(shadows);
   return { room, props };
 }
 
