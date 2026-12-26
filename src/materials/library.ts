@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { brushwork, type BrushworkLook } from './brushwork';
 import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
@@ -22,7 +23,25 @@ export const TILING_MATERIALS = {
 export type MaterialName = keyof typeof TILING_MATERIALS;
 export const MATERIAL_NAMES = Object.keys(TILING_MATERIALS) as MaterialName[];
 
-export const tilingSurface = (name: MaterialName, seed: number): Surface => TILING_MATERIALS[name](deriveSeed(seed, name));
+/** How each material takes the brush. The white stone is painted lightly, so that it still looks smooth. */
+const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
+  'Ashlar wall': { stroke: 13, strength: 0.6, broken: 0.35 },
+  'Carved stone': { stroke: 13, strength: 0.6, broken: 0.35 },
+  'Rubble wall': { stroke: 11, strength: 0.65, broken: 0.7 },
+  'Flagstone floor': { stroke: 11, strength: 0.65, broken: 0.55 },
+  'Chequered tile floor': { stroke: 9, strength: 0.5, broken: 0.6 },
+  'Plank floor': { stroke: 8, strength: 0.55, broken: 0.6, upright: true },
+  'Roof slates': { stroke: 11, strength: 0.65, broken: 0.7 },
+  'Rough timber': { stroke: 9, strength: 0.55, broken: 0.6, upright: true },
+  'Wrought iron': { stroke: 11, strength: 0.6, broken: 0.8 },
+  Gilding: { stroke: 11, strength: 0.6, broken: 0.8 },
+  Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
+};
+
+export function tilingSurface(name: MaterialName, seed: number): Surface {
+  const own = deriveSeed(seed, name);
+  return brushwork(TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork'), BRUSHWORK[name]);
+}
 
 function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Surface, isColour: boolean): THREE.DataTexture {
   const result = new THREE.DataTexture(new Uint8Array(pixels.buffer as ArrayBuffer), width, height);

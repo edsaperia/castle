@@ -1,4 +1,5 @@
 import { createRng } from '../rng';
+import { brushwork } from './brushwork';
 import { deriveSeed, hash01, noiseField, smoothstep } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
@@ -79,7 +80,8 @@ function glaze(seed: number, width: number, height: number, span: number, paneAt
     setPixel(surface.colour, i, mix([tint[0] * 0.3 + 14, tint[1] * 0.3 + 14, tint[2] * 0.3 + 14], [44, 44, 48], leaded));
     surface.relief[i] = leaded * 2.5 + (streaks[i] - 0.5) * 2;
   }
-  return surface;
+  // Lightly, so that the leads stay whole, and pane by pane, so that no light spills onto the stone.
+  return brushwork(surface, deriveSeed(seed, 'brushwork'), { stroke: 6, strength: 0.3, broken: 0.9 }, id);
 }
 
 function schemeColours(seed: number, scheme: GlassScheme): (id: number) => Colour {

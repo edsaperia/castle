@@ -1,5 +1,6 @@
 import { createRng } from '../rng';
 import { metres } from '../scale';
+import { brushwork } from './brushwork';
 import { deriveSeed, noiseField } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
@@ -84,5 +85,5 @@ export function bannerCloth(seed: number): Surface {
       setPixel(surface.colour, i, mix(colour, [150, 130, 104], fade[i] * 0.28), 0.76 + 0.36 * threads[i]);
     }
   }
-  return surface;
+  return brushwork(surface, deriveSeed(seed, 'brushwork'), { stroke: 8, strength: 0.5, broken: 0.6 });
 }

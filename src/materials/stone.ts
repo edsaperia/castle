@@ -140,8 +140,8 @@ export function flagstoneFloor(seed: number): Surface {
     }
   }
   return paintStones(seed, metres(4), mapSlabs(slabs, 7, wobble(seed, 10, 3)), {
-    stones: [[196, 191, 180], [182, 180, 174], [204, 196, 178], [172, 171, 168]],
-    mortar: [142, 135, 122], joint: 1, bevel: 4, mottle: 0.8, shadow: 0.3, rise: 2.5, roughness: 1.6, grain: 0.4, chips: 2, variety: 0.1, moss: 0.3,
+    stones: [[204, 199, 188], [184, 182, 176], [212, 203, 184], [170, 170, 170], [194, 184, 170], [180, 186, 188]],
+    mortar: [160, 154, 143], joint: 0.4, bevel: 4, mottle: 0.7, shadow: 0.08, rise: 1, roughness: 1.2, grain: 0.3, chips: 1.4, variety: 0.06, moss: 0.15,
   });
 }
 
@@ -162,10 +162,10 @@ export function ashlarWall(seed: number): Surface {
     });
   });
   return paintStones(seed, metres(2.4), mapSlabs(slabs, 3, wobble(seed, 8, 1)), {
-    // The blocks are told apart by their tones, warm, cool and grey, and hardly at all by their edges
-    // (Ed, 2026-12-26).
-    stones: [[240, 237, 229], [236, 227, 208], [214, 216, 220], [225, 216, 202], [202, 201, 198], [233, 233, 231], [220, 213, 209]],
-    mortar: [216, 211, 201], joint: 0, bevel: 2.5, mottle: 0.3, shadow: 0.05, rise: 0.45, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.05, moss: 0.05,
+    // The blocks are told apart by close, quiet tones and hardly at all by their edges, like old whitewash
+    // (Ed, 2026-12-26). The other stones follow, each in its own colours.
+    stones: [[240, 238, 232], [233, 229, 220], [224, 224, 222], [235, 230, 218], [216, 214, 210], [229, 228, 227], [226, 220, 212]],
+    mortar: [217, 213, 205], joint: 0, bevel: 2.5, mottle: 0.45, shadow: 0.05, rise: 0.45, roughness: 0.5, grain: 0.12, chips: 0.6, variety: 0.025, moss: 0.05,
   });
 }
 
@@ -216,8 +216,8 @@ export function rubbleWall(seed: number): Surface {
     }
   }
   return paintStones(seed, metres(2), { stone, inside }, {
-    stones: [[150, 142, 128], [128, 124, 118], [166, 150, 122], [140, 126, 108], [116, 118, 116]],
-    mortar: [158, 146, 122], joint: 1.6, bevel: 9, mottle: 1, shadow: 0.38, rise: 8, roughness: 3.5, grain: 0.6, chips: 2.5, variety: 0.18, moss: 0.4,
+    stones: [[166, 158, 144], [140, 137, 132], [182, 166, 138], [154, 140, 122], [128, 131, 132], [172, 154, 142]],
+    mortar: [150, 142, 127], joint: 0.8, bevel: 9, mottle: 0.8, shadow: 0.12, rise: 3, roughness: 2.2, grain: 0.4, chips: 1.6, variety: 0.08, moss: 0.25,
   });
 }
 
@@ -227,9 +227,10 @@ export function carvedStone(seed: number): Surface {
   const surface = createSurface(size, size, metres(1));
   const chisel = noiseField(size, size, deriveSeed(seed, 'chisel'), { cells: [48, 8], octaves: 2 });
   const lumps = noiseField(size, size, deriveSeed(seed, 'lumps'), { cells: [5, 5], octaves: 5 });
+  const clouds = noiseField(size, size, deriveSeed(seed, 'clouds'), { cells: [2, 2], octaves: 3 });
   for (let i = 0; i < size * size; i++) {
     surface.relief[i] = (chisel[i] - 0.5) * 0.7 + (lumps[i] - 0.5) * 2;
-    setPixel(surface.colour, i, mix([236, 232, 222], [208, 204, 196], lumps[i]), 0.9 + 0.16 * chisel[i]);
+    setPixel(surface.colour, i, mix(mix([240, 237, 230], [212, 212, 212], lumps[i]), [226, 213, 194], smoothstep(0.4, 0.75, clouds[i]) * 0.7), 0.94 + 0.1 * chisel[i]);
   }
   return surface;
 }
@@ -256,13 +257,13 @@ export function chequeredTileFloor(seed: number): Surface {
   for (let i = 0; i < stone.length; i++) {
     const id = stone[i];
     const isDark = ((id % across) + Math.floor(id / across)) % 2 === 0;
-    const chipped = smoothstep(0.62, 0.8, chips[i]) * 9;
+    const chipped = smoothstep(0.66, 0.84, chips[i]) * 6;
     const face = smoothstep(0, 3, inside[i] - 1.4 - chipped);
     const worn = smoothstep(0.45, 0.75, wear[i]) * 0.55;
     const glaze = mix(isDark ? dark : light, [172, 150, 122], worn);
-    const bright = (0.88 + 0.2 * hash01(id, seed)) * (0.86 + 0.28 * grain[i]);
-    surface.relief[i] = face * 3 + (wear[i] - 0.5) * 2 + (grain[i] - 0.5) * (0.4 + worn);
-    setPixel(surface.colour, i, mix([104, 94, 80], glaze, face), bright * lerp(0.75, 1, face));
+    const bright = (0.8 + 0.32 * hash01(id, seed)) * (0.86 + 0.28 * grain[i]);
+    surface.relief[i] = face * 1.2 + (wear[i] - 0.5) * 2 + (grain[i] - 0.5) * (0.4 + worn);
+    setPixel(surface.colour, i, mix([140, 127, 108], glaze, face), bright * lerp(0.92, 1, face));
   }
   return surface;
 }
@@ -298,7 +299,7 @@ export function roofSlates(seed: number): Surface {
       let above = y + 12 - course * rise - rows[course % courses].drops[slate.k] - ragged[i] * 5;
       let shadow = 1;
       if (above < 0) {
-        shadow = lerp(0.42, 1, smoothstep(0, 9, -above));
+        shadow = lerp(0.72, 1, smoothstep(0, 9, -above));
         course = course - 1 + courses;
         slate = slateAt(course % courses, x);
         above = y + 12 + SIZE - course * rise - rows[course % courses].drops[slate.k];
@@ -306,8 +307,8 @@ export function roofSlates(seed: number): Surface {
       const id = (course % courses) * 16 + slate.k;
       const gap = smoothstep(0.6, 2.6, slate.side + (ragged[i] - 0.5) * 2);
       const upSlope = clamp01(above / rise);
-      surface.relief[i] = gap * (7 - 6 * upSlope) + (layers[i] - 0.5) * 3 + (hash01(id, seed) - 0.5) * 2;
-      const light = shadow * lerp(0.45, 1, gap) * (0.8 + 0.4 * hash01(id, seed + 3)) * (0.78 + 0.44 * layers[i]);
+      surface.relief[i] = gap * (3 - 2.6 * upSlope) + (layers[i] - 0.5) * 3 + (hash01(id, seed) - 0.5) * 2;
+      const light = shadow * lerp(0.8, 1, gap) * (0.76 + 0.48 * hash01(id, seed + 3)) * (0.78 + 0.44 * layers[i]);
       const colour = mix(pick(slates, hash01(id, seed + 4)), [150, 148, 112], 0.6 * smoothstep(0.62, 0.78, lichen[i]));
       setPixel(surface.colour, i, colour, light);
     }
