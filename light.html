@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: light from the windows</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/skyPage.css" />
+    <link rel="stylesheet" href="/src/lightPage.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="A stone hall in 3D, lit by candles and by the sky through its stained glass windows. Drag to look around, and pinch or scroll to move closer."></canvas>
+    <div id="controls">
+      <label id="time">
+        <span>Time</span>
+        <input type="range" id="hour" min="0" max="24" step="0.05" aria-label="Time" />
+        <output id="clock" for="hour"></output>
+      </label>
+      <label><span>Season</span> <select id="season" aria-label="Season"></select></label>
+      <label><span>Weather</span> <select id="weather" aria-label="Weather"></select></label>
+      <button type="button" id="random">Random</button>
+    </div>
+    <script type="module" src="/src/lightPage.ts"></script>
+  </body>
+</html>
