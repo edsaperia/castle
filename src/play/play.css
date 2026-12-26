@@ -1,0 +1,153 @@
+/* The prototypes' controls, shown only while they are on. */
+#crosshair,
+#play-sign,
+#play-status,
+#play-help,
+#play-buttons {
+  display: none;
+}
+
+.playing:not(.making) #crosshair,
+.playing:not(.making) #play-status,
+.playing:not(.making) #play-sign {
+  display: block;
+}
+
+#crosshair {
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 1.5px solid rgb(250 247 240 / 80%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(47 43 38 / 35%);
+  pointer-events: none;
+}
+
+#crosshair::after {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(250 247 240 / 90%);
+  content: '';
+}
+
+#play-sign {
+  position: fixed;
+  z-index: 1;
+  top: calc(50% + 24px);
+  left: 50%;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(47 43 38 / 60%);
+  color: #faf7f0;
+  font-size: 14px;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+#play-sign.shown {
+  opacity: 1;
+  transition: none;
+}
+
+#play-status {
+  position: fixed;
+  z-index: 1;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  color: #faf7f0;
+  font-size: 13px;
+  text-align: center;
+  text-shadow: 0 0 3px rgb(0 0 0 / 70%);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#play-stamina {
+  display: block;
+  width: 96px;
+  height: 5px;
+  margin: 4px auto 0;
+  border-radius: 3px;
+  background: rgb(47 43 38 / 50%);
+  visibility: hidden;
+}
+
+#play-stamina.shown {
+  visibility: visible;
+}
+
+#play-stamina span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #e8c97a;
+}
+
+@media (pointer: fine) {
+  .playing:not(.making):not(.looking) #play-help {
+    position: fixed;
+    bottom: 64px;
+    left: 50%;
+    display: block;
+    max-width: calc(100% - 32px);
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgb(250 247 240 / 85%);
+    font-size: 13px;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+  }
+}
+
+/* On a phone, four round buttons in the bottom right corner, clear of most of the half where a swipe looks round. */
+@media (pointer: coarse) {
+  .playing:not(.making) #play-buttons {
+    position: fixed;
+    z-index: 2;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(2, 56px);
+    gap: 10px;
+  }
+}
+
+.play-button {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid rgb(250 247 240 / 75%);
+  border-radius: 50%;
+  background: rgb(47 43 38 / 35%);
+  color: #faf7f0;
+  font: inherit;
+  font-size: 13px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.play-button.pressed,
+.play-button.held {
+  background: rgb(232 201 122 / 70%);
+  color: #2f2b26;
+}
+
+.play-fire {
+  border-width: 3px;
+}

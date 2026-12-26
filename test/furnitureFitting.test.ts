@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designsOf, fitFurniture, FURNITURE_KINDS, hasCandles, heightOf, sizesOf } from '../src/furnitureFitting';
+import { designsOf, fitFurniture, FURNITURE_KINDS, hasCandles, heightOf, isFlat, sizesOf } from '../src/furnitureFitting';
 
 // Every number here is in grid units (2 m), and half of the metres in docs/FURNITURE.md.
 const near = (value: number) => expect.closeTo(value, 6);
@@ -34,15 +34,15 @@ describe('the furniture of a chamber', () => {
         expect(sizes.map(({ width }) => width)).toEqual(sizes.map(({ width }) => width).sort((a, b) => b - a));
         for (const { front, sides } of sizes) {
           // The middle of a player, who is 0.5 m wide, can come at least this near.
-          expect(front, kind).toBeGreaterThan(0.17);
+          if (!isFlat(kind)) expect(front, kind).toBeGreaterThan(0.17);
           if (/bed$/.test(kind) && kind !== 'Day bed') expect(sides, kind).toBeGreaterThanOrEqual(0.25);
         }
       }
     }
   });
 
-  it('has candles on desks, card tables and some consoles', () => {
+  it('has candles on desks, tables for cards and for reading, and some consoles', () => {
     const lit = FURNITURE_KINDS.flatMap((kind) => designsOf(kind).filter((design) => hasCandles(kind, design)).map((design) => `${kind}: ${design}`));
-    expect(lit).toEqual(['Desk: Books and candles', 'Desk: Papers', 'Desk: A small globe', 'Console table: Candlesticks', 'Card table: Round', 'Card table: Square']);
+    expect(lit).toEqual(['Desk: Books and candles', 'Desk: Papers', 'Desk: A small globe', 'Console table: Candlesticks', 'Card table: Round', 'Card table: Square', 'Reading table: Open books', 'Reading table: Maps']);
   });
 });

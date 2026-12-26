@@ -4,7 +4,7 @@ import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, withSite, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
@@ -18,6 +18,8 @@ import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { LIMITS } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
+import { setUpPrototypes } from './play/prototypes';
+import { createPrototypeMode } from './prototypes/mode';
 import { createSky } from './sky/sky';
 
 /** Every error from here on, for a report. */
@@ -34,6 +36,9 @@ const link = element<HTMLAnchorElement>('#this-castle');
 const { controls, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
+/** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
+const prototypes = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })());
+const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), element('#copy-debug'));
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -41,7 +46,8 @@ let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 let store: ModelStore | undefined;
-let recipe = asked.recipe;
+/** What is asked for of this castle, and of the next. */
+let wanted = asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -55,8 +61,8 @@ void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
-const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null)])
-  .then(([pictures, plants, flowers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers));
+const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', null)])
+  .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
 const drawing = materials.then((ready) => (view = createCastleView(canvas, ready)));
 // Whoever waits for it is told why it failed.
 drawing.catch(() => {});
@@ -89,6 +95,8 @@ function untell(words: string) {
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
+  // What is asked for can leave the site to the seed.
+  const recipe = withSite(wanted, seed);
   const own = ++latest;
   const began = performance.now();
   sheet.begin();
@@ -131,6 +139,7 @@ async function build(seed: number) {
     if (own !== latest) return;
     castle = next;
     walk = createWalk(castle.level, castle.start);
+    abilities.enter(castle);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -209,10 +218,10 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
 onPress(element('#start-again'), () => { if (castle) walk = createWalk(castle.level, castle.start); });
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
-  recipe = chosen;
+  wanted = chosen;
   void build(anySeed());
 });
-onPress(element('#choose'), () => chooser.open(recipe));
+onPress(element('#choose'), () => chooser.open(wanted));
 
 // The sensitivities. A slider moves by hundredths, as it says.
 for (const name of ['look', 'move'] as const) {
@@ -296,7 +305,7 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
-    walk.advance(seconds, wish);
+    abilities.advance(walk, seconds, wish);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     view.draw(eye ?? walk.view(), seconds);
     // Where the player is and what the picture took, for the browser checks.

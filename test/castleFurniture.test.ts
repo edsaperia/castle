@@ -6,11 +6,12 @@ import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { modelKey, type Furnishing, type Model } from '../src/castle/furnish';
 import type { Room } from '../src/floorplan/floorPlan';
-import { designsOf, FURNITURE_KINDS, hasCandles, type FurnitureKind } from '../src/furnitureFitting';
+import { designsOf, FURNITURE_KINDS, hasCandles, isFlat, isFreeStanding, type FurnitureKind } from '../src/furnitureFitting';
 import type { Level } from '../src/player/level';
 import { BODY_RADIUS } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
+import { WORK_KINDS } from './helpers/workKinds';
 
 interface Stood { kind: FurnitureKind; design: string; model: Model; piece: Furnishing; room: Room }
 interface Furnished { castle: DressedCastle; stood: Stood[]; byRoom: Map<string, Stood[]>; /** Its stone alone. */ stone: Level; solid: Level }
@@ -23,7 +24,7 @@ beforeAll(() => {
     const { models, pieces } = castle.furnishings;
     const stood = pieces.flatMap((piece): Stood[] => {
       const model = models[piece.model];
-      return model.furniture ? [{ kind: model.kind as FurnitureKind, design: model.furniture.design, model, piece, room: plan.rooms.find(({ id }) => id === piece.room)! }] : [];
+      return model.furniture && !isFlat(model.kind as FurnitureKind) ? [{ kind: model.kind as FurnitureKind, design: model.furniture.design, model, piece, room: plan.rooms.find(({ id }) => id === piece.room)! }] : [];
     });
     const byRoom = new Map<string, Stood[]>();
     for (const one of stood) byRoom.set(one.room.id, [...(byRoom.get(one.room.id) ?? []), one]);
@@ -43,9 +44,9 @@ describe('the furniture of the chambers', () => {
   it('is of every kind between them, and few enough different pieces to be drawn quickly', () => {
     for (const { castle: { furnishings: { models } }, stood } of castles) {
       const kinds = new Set(stood.map(({ kind }) => kind));
-      for (const kind of FURNITURE_KINDS) if (kind !== 'Card table') expect(kinds, kind).toContain(kind);
+      for (const kind of FURNITURE_KINDS) if (kind !== 'Card table' && !WORK_KINDS.has(kind)) expect(kinds, kind).toContain(kind);
       // A castle keeps to one timber and to two dyes.
-      const own = models.filter(({ furniture }) => furniture);
+      const own = models.filter(({ kind, furniture }) => furniture && !WORK_KINDS.has(kind));
       expect(new Set(own.map(({ furniture }) => furniture!.timber)).size).toBe(1);
       expect(new Set(own.map(({ furniture }) => furniture!.design).filter((design) => designsOf('Single bed').includes(design))).size).toBe(2);
       expect(own.length).toBeLessThanOrEqual(45);
@@ -55,8 +56,10 @@ describe('the furniture of the chambers', () => {
   });
 
   it('stands in about half of the chambers, and leaves the great hall and the guard rooms as they were', () => {
-    for (const { castle: { plan, furnishings: { models, pieces } }, byRoom } of castles) {
-      const chambers = plan.rooms.filter(({ kind }) => kind === 'chamber' || kind === 'towerRoom');
+    for (const { castle: { plan, furnishings: { models, pieces }, workRooms }, byRoom } of castles) {
+      // Libraries and work rooms are looked at in workRooms.test.ts.
+      const isOther = (id: string) => workRooms.has(id) || byRoom.get(id)?.some(({ kind }) => kind === 'Tall bookcase');
+      const chambers = plan.rooms.filter(({ kind, id }) => (kind === 'chamber' || kind === 'towerRoom') && !isOther(id));
       const share = chambers.filter(({ id }) => byRoom.has(id)).length / chambers.length;
       expect(share).toBeGreaterThan(0.45);
       expect(share).toBeLessThan(0.75);
@@ -157,7 +160,7 @@ describe('the furniture of the chambers', () => {
         for (const { kind, piece } of own) {
           const at = [-0.35, 0, 0.35].map((across) => placeOn(piece, across, 1 + 0.18 / piece.block!.to)).map(([x, y]) => near(x, y, 0.12)).find((one) => one && seen.has(`${one.a},${one.b}`));
           // What stands out on the floor may be come to from any side.
-          if (kind === 'Chess table' || kind === 'Card table') continue;
+          if (isFreeStanding(kind)) continue;
           expect(at, `${kind} in ${id}`).toBeDefined();
           reachedPieces++;
         }

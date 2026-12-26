@@ -3,11 +3,11 @@
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
-import { timberCeiling, vault } from './ceilings';
+import { openEdges, timberCeiling, vault } from './ceilings';
 import { chanceOf } from './chance';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
-import { FEATURES, lightsOf, propsOf } from './features';
+import { FEATURES, lightsOf, madeBy, propsOf } from './features';
 import { DESIGNS_IN_A_CASTLE, glassFor, MOST_TILES, onSheet, tileKey, VERSIONS, type GlassTile } from './glassTiles';
 import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, plainPier, shaft } from './halfWall';
 import { litProps } from './litProps';
@@ -20,11 +20,12 @@ import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spire
 import { shadeOutside } from './skyShade';
 import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
-import { brokenWall, fallenStone, growIvy, growRoses, growTuft } from './ruins';
+import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { buildUnderside } from './undersides';
 import { isWideHall } from './vaultBays';
+import { chooseWorkRooms, type WorkRooms } from './workRooms';
 
 /** A window in an outside wall. */
 export interface CastleWindow {
@@ -49,6 +50,8 @@ export interface Shell {
   readonly roofs: ReadonlyMap<string, RoofCell>;
   /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
   readonly wideCeilings: ReadonlyMap<string, number>;
+  /** The kitchen, the stable and the store rooms. */
+  readonly workRooms: WorkRooms;
   /** Where piers stand on the ground in the open. */
   readonly standing: readonly Point[];
   /** Where slits and ivy are on the outside walls, and whatever else keeps a banner off. */
@@ -155,12 +158,12 @@ class Dresser {
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
     const outside = [...this.patches.values()].map((maker) => placed(maker.finish()));
     const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
-    shadeOutside([...outside, ...props.map(({ open }) => open)], storeys);
+    shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
     bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
-    const { windows, roofs, wideCeilings, standing, onWalls } = this.castle;
+    const { windows, roofs, workRooms, wideCeilings, standing, onWalls } = this.castle;
     return {
-      ...this.made, windows, roofs, wideCeilings, standing, onWalls,
+      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls,
       plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       propLight: Object.fromEntries(props.map(({ name, light }) => [name, light()])),
@@ -176,10 +179,10 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side);
     return {
-      plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver,
+      plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),
-      hasWindow: (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side),
       undersideAt: (floor, cell) => this.undersides.get(`${floor} ${cell}`),
       outsideAt: (at) => this.outsideMaker(at),
       inRoom: (room) => this.roomMaker(room),
@@ -209,6 +212,8 @@ class Dresser {
   }
 
   private floorOf(room: Room): CastleMaterial {
+    // Work is done on stone.
+    if (this.castle.workRooms.has(room.id)) return 'Flagstone floor';
     switch (room.kind) {
       case 'topRoom': case 'greatHall': return 'Chequered tile floor';
       case 'destinationRoom': return this.chance(`floor ${room.id}`) < 0.6 ? 'Chequered tile floor' : 'Plank floor';
@@ -471,18 +476,17 @@ class Dresser {
       growTuft(maker, plant, frame.at(along, HALF_WALL + 0.01, FLOOR - 0.01), 0.28 + 0.34 * roll('ledge size'), roll('ledge turn'));
       if (roll('hanging') < 0.35 && !hasHole) {
         const [wide, high] = [Math.min(length * 0.8, 1), 0.9 + 0.6 * roll('hanging long')];
-        growIvy(maker, 'hanging ivy', frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
+        hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
         this.takeWall(frame, wide, floor * FLOOR - high, floor * FLOOR);
       }
     }
     if (floor > 1 || this.storeys.isOverChannel(id) || isRoom(this.storeys.at(1, id)) && this.storeys.isInside(id) && roll('court') > 0.35) return;
     if (!hasHole && length > 1.5 && roll('climbing') < 0.14) {
       const high = 1.5 + 1.1 * roll('climbing high');
-      growIvy(maker, 'climbing ivy', frame, length / 2, HALF_WALL + 0.025, -0.05, 1.5, high, roll('climbing'));
+      // Its ivy, if any, is grown later (`wallPlants.ts`), as roses are. This keeps banners off some walls.
       this.takeWall(frame, 1.5, 0, high);
     } else if (!hasHole && length > 1.5 && roll('roses') < (entrancesOf(this.plan)[0].kind === 'porch' ? 0.3 : 0.12)) {
       const high = 1 + 0.7 * roll('roses high');
-      growRoses(maker, frame, length / 2, HALF_WALL + 0.025, 1.4, high, roll('roses'));
       this.takeWall(frame, 1.5, 0, high);
     }
     for (let k = 0; k < 3; k++) {
@@ -538,7 +542,13 @@ class Dresser {
       if (indoors) {
         if (isVaulted && !isStair && (isTrueCorner(at) || !bothWalled)) {
           const isWide = this.isWideHall(cell.id, floor);
-          if (!isWide) pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
+          if (!isWide) {
+            pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh));
+            // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
+            const { springing, crown } = vaultHeights(floorsHigh);
+            // On a free column there, a stub fills the space between the ribs.
+            if (isTopStorey && !isTrueCorner(at)) pier(maker, 'Carved stone', corner, base, ways.length > 0 ? [[HALF_WALL, springing], [HALF_WALL, crown]] : [[0.11, springing], [0.06, springing + 0.3]]);
+          }
           // Under a wide vault only the walls have shafts, right up into it.
           else if (ways.length > 0) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
         } else if (coversEnds) pier(maker, 'Carved stone', corner, base, plainPier(PIER, 0, FLOOR));
@@ -586,11 +596,7 @@ class Dresser {
     if (over) undersideOf(maker, over, centre, cell.outline);
     else if (isVaulted) {
       const floorsHigh = floor - room.floor + 1;
-      const isOpen = (edge: number) => {
-        const from = pointKey(cell.outline[edge]);
-        const side = sides.find((one) => pointKey(one.from) === from);
-        return side !== undefined && this.storeys.at(floor, side.beyond) === room;
-      };
+      const isOpen = openEdges(cell.outline, sides, (beyond) => this.storeys.at(floor, beyond) === room);
       vault(maker, cell.outline, centre, base, room.kind === 'stairTower' || room.kind === 'straightStair' ? 1 : floorsHigh, isOpen);
     } else {
       const way: Point = this.chance(`beams ${room.id}`) < 0.5 ? [Math.SQRT1_2, Math.SQRT1_2] : [-Math.SQRT1_2, Math.SQRT1_2];
