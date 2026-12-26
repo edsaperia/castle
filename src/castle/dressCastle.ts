@@ -13,7 +13,7 @@ import { bar, cornerOf, frameOf, halfWall, type HalfWall, lowWall, panel, pier, 
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { chooseGrilles, OPEN_BETWEEN_BARS } from './grilles';
-import { MeshMaker, type CastleMaterial, type MeshData } from './meshData';
+import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshData';
 import { isPaved } from './paving';
 import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
@@ -153,7 +153,7 @@ class Dresser {
     }
     const rooms = new Map([...this.rooms].map(([id, maker]) => [id, maker.finish()] as const));
     const roomNumbers = new Map([...rooms.keys()].map((id, i) => [id, i + 1] as const));
-    const outside = [...this.patches.values()].map((maker) => maker.finish());
+    const outside = [...this.patches.values()].map((maker) => placed(maker.finish()));
     const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
     shadeOutside([...outside, ...props.map(({ open }) => open)], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
