@@ -7,7 +7,7 @@ import { lightByCorner } from './castleLight';
 import type { CastleMaterials } from './castleMaterials';
 import { createCopies, createFlames, flameMaterial, type Copies, type CornerLight, type Flame, type Piece } from './copies';
 import type { DressedCastle } from './dressCastle';
-import { modelKey, type Furnishings, type Model } from './furnish';
+import { modelKey, type Model } from './furnish';
 import type { PackedModels, PropPicture } from './models';
 import { openGeometry } from './packed';
 
@@ -82,10 +82,7 @@ export interface FurnishingsView {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** Furnishings, and how each piece is lit. */
-export interface LitPieces { pieces: Furnishings; light: Uint8Array; roomNumbers: DressedCastle['roomNumbers'] }
-
-export function createFurnishingsView({ pieces: { models, pieces }, light: furnishingLight, roomNumbers }: LitPieces, store: ModelStore): FurnishingsView {
+export function createFurnishingsView({ furnishings: { models, pieces }, furnishingLight, roomNumbers }: Pick<DressedCastle, 'furnishings' | 'furnishingLight' | 'roomNumbers'>, store: ModelStore): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
   const placed = pieces.map(({ at: [x, y, z], facing, room, model }, i) => ({

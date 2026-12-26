@@ -17,8 +17,12 @@ type Spot = readonly [x: number, y: number, z: number];
 const doorOf = ({ doors }: DressedCastle, { model }: Furnishing) => doors.models[model].door!;
 const leavesOf = (castle: DressedCastle) => castle.doors.pieces.filter((piece) => doorOf(castle, piece).kind !== 'portcullis');
 const isBlind = ({ doors, storeys }: DressedCastle, { at: [x, y, z] }: Furnishing) => [...doors.blind.values()].some(({ floor, cell, side }) => {
-  const { from, to } = storeys.cells.get(cell)!.sides[side];
-  return baseOf(floor) === z && Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y) < 0.4;
+  const { from, to, length } = storeys.cells.get(cell)!.sides[side];
+  const [ex, ey] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  const [dx, dy] = [x - (from[0] + to[0]) / 2, y - (from[1] + to[1]) / 2];
+  // In the recess itself, 0.12 deep on its cell's side: not a leaf that stands open on the wall's other side.
+  const into = dy * ex - dx * ey;
+  return baseOf(floor) === z && Math.abs(dx * ex + dy * ey) < 0.4 && into > 0 && into < 0.12;
 });
 
 /** A place on a leaf: `along` it from its middle, `out` from its back, and `up`. */

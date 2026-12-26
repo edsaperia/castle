@@ -297,8 +297,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     async furnish({ dressed }, store) {
       const into = shown;
       if (!into) return;
-      const { roomNumbers } = dressed;
-      const furnishings = [{ pieces: dressed.furnishings, light: dressed.furnishingLight, roomNumbers }, { pieces: dressed.doors, light: dressed.doorLight, roomNumbers }].map((pieces) => createFurnishingsView(pieces, store));
+      const furnishings = [dressed, { ...dressed, furnishings: dressed.doors, furnishingLight: dressed.doorLight }].map((pieces) => createFurnishingsView(pieces, store));
       const all = groupOf(furnishings.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       await renderer.compileAsync(all, camera, scene);

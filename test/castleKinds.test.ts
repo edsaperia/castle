@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress } from '../src/castle/address';
 import { placeCloths } from '../src/castle/cloths';
 import { createCastle, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { siteEdge } from '../src/floorplan/siteEdge';
 import { each, look } from './helpers/castleChecks';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
@@ -55,22 +56,29 @@ describe('castles of every kind', () => {
   });
 
   // In the first, a corner of a bridge is on the middle of a tower's side, where its pier once came through the wall.
-  it.each([
+  describe.each([
     ['an irregular wall', { ...DEMO_RECIPE, curtainWall: 'irregular' }],
     ['a half turn', { ...DEMO_RECIPE, curtainWall: 'octagonal', symmetry: 'halfTurn' }],
     ['two rings, eightfold', { ...DEMO_RECIPE, curtainWall: 'concentric', symmetry: 'eightfold' }],
-  ] as const)('have no holes, and draw all that is seen: %s', (_, recipe) => {
-    const plan = firstPlan(recipe, 1);
-    each([{ plan, dressed: dressCastle(plan) }], (castle) => {
-      const sightlines = new Sightlines(castle.dressed.storeys);
-      const wrong = new Set<string>();
-      let last = { at: '', sight: sightlines.from(0, 0, 0) };
-      look(castle, ({ room, x, y, feet }, hit) => {
-        if (last.at !== `${x} ${y} ${feet}`) last = { at: `${x} ${y} ${feet}`, sight: sightlines.from(x, y, feet) };
-        if (!hit && !last.sight.outside) wrong.add(`a hole seen from ${room}`);
-        if (hit && !(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) wrong.add(`${hit.owner} from ${room}`);
+  ] as const)('with %s', (_, recipe) => {
+    let castle: { plan: FloorPlan; dressed: DressedCastle };
+    beforeAll(() => {
+      const plan = firstPlan(recipe, 1);
+      castle = { plan, dressed: dressCastle(plan) };
+    });
+
+    it('have no holes, and draw all that is seen', () => {
+      each([castle], ({ dressed }) => {
+        const sightlines = new Sightlines(dressed.storeys);
+        const wrong = new Set<string>();
+        let last = { at: '', sight: sightlines.from(0, 0, 0) };
+        look(castle, ({ room, x, y, feet }, hit) => {
+          if (last.at !== `${x} ${y} ${feet}`) last = { at: `${x} ${y} ${feet}`, sight: sightlines.from(x, y, feet) };
+          if (!hit && !last.sight.outside) wrong.add(`a hole seen from ${room}`);
+          if (hit && !(hit.owner === 'outside' ? last.sight.outside : last.sight.rooms.has(hit.owner))) wrong.add(`${hit.owner} from ${room}`);
+        });
+        expect([...wrong]).toEqual([]);
       });
-      expect([...wrong]).toEqual([]);
     });
   });
 
