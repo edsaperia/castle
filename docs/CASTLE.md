@@ -106,7 +106,7 @@ These parts are not features, and stay in files of their own:
 - **Half a wall to each cell** (Ed's ruling A3). Each cell draws its own half, 0.12 thick, of every wall round it. Open air has cells too, and they draw the outer halves. So the same code makes the inside and the outside, and every wall is 0.24 (48 cm) thick.
 - **A pier at every corner where walls meet.** It covers the walls' ends, and carries the vault's ribs. Where a wall just runs straight on there is none, unless it carries a rib.
 - **One agreed arch for each shared edge.** Its size comes only from the edge's length and what kind of way it is (`wayThrough` in `measures.ts`), so both halves always match. Vaults that are open to each other meet along the same arch.
-- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower.
+- **Beside an octagon**, a cell has one side pushed in and a corner of 45°. Its vault is the plain square one, cut short there, and an arcade next to such a corner is narrower. The octagon's side is then split between two such cells. Over each half that is open to it, the octagon's arch and the cell's own rib cross, with stone between them, and a rib along the arch goes only as far as that. A wall that ends half way along the side goes right up into the octagon's vault, and a solid block stands under the foot of the cell's rib there.
 - **The top room is two floors high.** Nothing stands over it. Roofs beside it stay low, so it has windows all round.
 - **Towers:** an octagon that stands out from what is beside it rises a bare storey or two over the roofs, to a battlement and a spire. Tower and turret roofs flare at the foot, as in the Holyrood painting.
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
@@ -126,6 +126,8 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 - **Magic.** Arches stand on nothing at their middles; a stairwell in a court has the same flights with nothing round them; and the stone under a tower on a tower spreads from its stem like a mushroom.
 
 ## Over a river or a gorge
+
+One castle in eight stands across a river and one in eight across a gorge, by its seed, where neither the address nor the form names a site (`withSite` in `createCastle.ts`; Ed, 2026-12-26: one in four). The rest stand in a valley, as does any whose recipe has no way for water through it.
 
 With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
 
@@ -185,7 +187,6 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **Trees** more than 22 units off are four-sided cones.
 - Only the rooms in sight are drawn. `sight.ts` looks out from the player's cell through each way in turn, between its two sides and between its foot and its top, whichever way the head is turned. The outside and the land are drawn only when a way out is in front of the player. A closed gate or portcullis counts as a way here: what is behind its bars is drawn. The windows are not seen through.
 - What the castle's own walls hide outside is left out too: patches of its stone, the ground, trees, water and hills, and doors with the rooms behind them. `outlook.ts` sends 2,048 level rays from the eye over the plan, all round or out through the ways, and keeps for each how high the solid stone it has passed hides what is behind. What stands outside knows from its thread how low and high it is in each square of the plan (`extents.ts`). It errs one way only: something hidden may be drawn, but nothing in sight is left out. It takes 1 to 4 ms on the build machine, once every 12 cm of the way. Whoever adds stone outside with `outsideAt` or `addOutside` gets this for nothing. `test/outlook.test.ts` checks it against looks that really meet the stone.
-- Of the furniture, doors, railings, garden pieces and lamps, only those are drawn that can be seen through the ways into their room, or past the castle outside, and that are in front of the player or a little to either side. They are chosen again after every 12 cm, or a turn of 6°. A picture in which all of this is worked out again takes 5 to 8 ms of the page's time on the build machine, against 1 to 2 ms for any other. The nearest lamps and tables are still the ones drawn in full, whichever way the player looks.
 - Each room is one mesh for each material, and the outside is patches of 14 units.
 - The sky's light in the rooms is worked out once, for each corner of each face, so that it costs nothing to draw.
 - Shadows are drawn once for each castle.

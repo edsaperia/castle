@@ -64,6 +64,9 @@ export const modelKey = ({ kind, width, length, version, design, door, railing, 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
 
+/** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
+export interface Block { width: number; from: number; to: number; height: number; aside?: number }
+
 export interface Furnishing {
   /** Its model, as a number in the castle's `models`. */
   model: number;
