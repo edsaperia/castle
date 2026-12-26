@@ -48,8 +48,8 @@ Ed, 2026-12-26: "we'll be seeing a lot of these textures as we navigate the cast
 
 Ed, 2026-12-26: "Carpets and tapestries and other flat decorations look very flat; is there a way we can cheat to give them a bit of thickness against the surfaces they sit on?" The cheats:
 
-- **Contact shadows** (`src/props/contactShadow.ts`): a soft dark rim on the floor or wall just round a carpet, tapestry, painting or banner. On a wall it lies a little lower than the thing, as if lit from above. Each of these props says where it touches in `userData.contact`, and `contactShadowsIn(room)` makes the shadows of everything in a room as one shape, in one draw. A prop does not bring its own shadow: whoever places it asks for them.
-- **Carpets** are 2 cm thick, with a rolled binding from the floor up over the pile. A fringe lies 8 cm past each end where the floor has room for it. `fitCarpet` does not count the fringe, so for a floor of exactly the carpet's size, ask with `isFringed`.
+- **Contact shadows** (`src/props/contactShadow.ts`): a soft dark rim on the floor or wall just round a carpet, tapestry, painting or banner. On a wall it lies a little lower than the thing, as if lit from above. Each of these props says where it touches in `userData.contact`, and `contactShadowsIn(room)` makes the shadows of everything in a room as one shape, in one draw. A prop does not bring its own shadow: whoever places it asks for them. The walkable castle has one shape of them for each room (`src/castle/furnishingsView.ts`).
+- **Carpets** are 2 cm thick, with a rolled binding from the floor up over the pile. A fringe lies 8 cm past each end where the floor has room for it. `fitCarpet` does not count the fringe, so for a floor of exactly the carpet's size, ask with `isFringed`. In the walkable castle every carpet has one but the square ones in octagons, where the piers leave no room.
 - **Tapestries** have a hem 2.2 cm deep, folds with darker hollows, and a sag of 3 cm between their loops.
 - **The weave** is cut lower and a little darker where two colours meet, so that light picks out the pattern.
 
