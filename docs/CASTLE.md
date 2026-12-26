@@ -27,6 +27,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 | `copies.ts` | Many copies of one shape drawn at once, each in its own room's light, and all flames |
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
 | `castleLight.ts` | The shader that lights the stone |
+| `carriedLight.ts` | The player's own light |
 | `shafts.ts` | Light shafts from the windows near the player |
 | `cloths.ts`, `clothsView.ts` | Its flags, pennants and banners, and their drawing ([FLAGS.md](FLAGS.md)) |
 | `sight.ts` | Which rooms can be seen from a place |
@@ -85,6 +86,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The sky's soft light** comes in by the windows and the ways out, and spills on from room to room. How much gets to each corner of each face is worked out when the castle is made.
 - **The sun or moon** shines in through the windows by the scene's one shadow map: the glass throws no shadow. What it lights takes the glass's colours from a second map, drawn once from where the sun is, with only the glass in it. So coloured light falls on floors, walls, columns and stairs in every room, for one more look-up in a picture.
 - **Lamps**: chandeliers in halls, torches in corridors and on stairs, candelabra in corners, and fireplaces. About half the rooms have one. Each stone is lit by the lamps of its own room only, at most 6, worked out for each pixel. They are looked up by the room's number, which each corner carries, so 100 lamps cost no more than 6, and none shines through a wall.
+- **The player's own light** (Ed: "The player should cast a little light in front of them") is a candle's, held low and ahead, that turns with the view and flickers like the others. It reaches 6 m, and a quarter as strongly behind. Each spot takes less of it the more light it has already, so it matters in the dark and hardly shows by day, in lit halls or on the colours under stained glass. It lights everything that Three.js lights, the land and the grass too, and costs one more small sum for each pixel within its reach.
 - **Shafts** come from the nearest 6 windows that the light shines through, 3 on a phone, by `src/lighting/` with its pools left out.
 - **Eyes** get used to the dark: indoors, light from outside counts for more under a dim sky, so that moonlight shows.
 - **Outside, the sky's light is not even.** Each corner gets the share of the sky it can see, worked out when the castle is made: less at the foot of a wall, in a corner, under a ledge or an arch, low down, and in a narrow court. The faces are divided near the foot and the ledge for that to show.
@@ -122,7 +124,7 @@ A phone has no console, so the page says it itself.
 - A castle takes about 3.5 s to make on the build machine, which has four processor cores and draws without a graphics chip. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
 - Fireplaces have no chimneys.
 - The furnishings and the doors throw no shadows.
-- Lamps throw no shadows.
+- Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.
 - Light through two windows in a row takes the colours of the first only.
 - `sight.ts` thinks in plan, so it draws some rooms that a floor hides.
