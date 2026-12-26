@@ -1,0 +1,18 @@
+/* On a phone held sideways, everything in one row, to leave the picture as tall as it can be.
+   `body` makes these win whichever order the built page loads its styles in. */
+@media (height < 480px) and (width >= 640px) {
+  body #controls {
+    flex-wrap: nowrap;
+    width: 100%;
+    padding: 4px 8px;
+  }
+
+  body #controls label span {
+    display: none;
+  }
+
+  body #time {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
