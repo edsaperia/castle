@@ -79,7 +79,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
     if (!userMoved) {
       const halfUp = THREE.MathUtils.degToRad(camera.fov / 2);
       const across = (radius * 0.97) / (Math.tan(halfUp) * camera.aspect);
-      const up = (radius * 0.76) / Math.tan(halfUp);
+      const up = (radius * 0.86) / Math.tan(halfUp);
       // From before the gate, a little to one side, and high enough to look into the courts.
       const from = new THREE.Vector3(-0.42, 0.78, 0.8).normalize();
       controls.target.set(0, floors.length * 0.7, 0);
