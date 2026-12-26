@@ -524,7 +524,7 @@ describe('the settings', () => {
 });
 
 describe('time', () => {
-  it.each(SITE_KINDS)('makes a full map in under 3 seconds: %s', (siteKind) => {
+  it.each(SITE_KINDS)('makes a full map in under 3 seconds: %s [timed]', (siteKind) => {
     generateTerrain({ seed: 5, siteKind });
     const start = performance.now();
     generateTerrain({ seed: 6, siteKind });
