@@ -226,8 +226,11 @@ class Dresser {
     this.taken = new Set(plan.walkways.flatMap(({ kind, floor, sides }) => sides.flatMap(({ edge: [p, q] }) =>
       Array.from({ length: kind === 'outsideStair' ? floor : 1 }, (_, i) => alongKey(floor - i, p, q)))));
     const isAlong = (storeys: Storeys, floor: number, cell: string, side: number) => { const { from, to } = storeys.cells.get(cell)!.sides[side]; return this.isTaken(floor, from, to); };
+    // Nor is a wall seen through where a stair stands close before it.
+    const stairCells = new Set(plan.walkways.flatMap(({ kind, sides }) => (kind === 'outsideStair' ? sides.map(({ cell }) => cell) : [])));
+    const isByStair = (storeys: Storeys, floor: number, cell: string, side: number) => floor === 1 && [cell, storeys.cells.get(cell)!.sides[side].beyond].some((id) => id !== undefined && stairCells.has(id)) || isAlong(storeys, floor, cell, side);
     this.blind = new Map([...chooseBlindWays({ storeys: bare, chance: this.chance })].filter(([, { floor, cell, side }]) => !isAlong(bare, floor, cell, side)));
-    const railed = railedWalls(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side) || isAlong(bare, floor, cell, side));
+    const railed = railedWalls(bare, this.chance, (floor, cell, side) => this.isBlind(bare, floor, cell, side) || isByStair(bare, floor, cell, side));
     // A court with railings needs no portcullis besides.
     const railedCourts = new Set(railed.map(({ between }) => bare.at(1, between[1])));
     // The arches of a wide vault come down too low for a grille beside them.
@@ -235,7 +238,7 @@ class Dresser {
       const room = bare.at(floor, cell);
       return isRoom(room) && isWideHall(plan, room) && floor === room.floor + room.floorsHigh - 1;
     };
-    const isTaken = (floor: number, cell: string, side: number) => isAlong(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
+    const isTaken = (floor: number, cell: string, side: number) => isByStair(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
     this.storeys = new Storeys(plan, raised, towers, [...railed, ...cloisterArches(bare), ...chooseGrilles(bare, this.chance, isTaken)]);
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
     this.spans = spansOver(this.storeys);
@@ -273,7 +276,7 @@ class Dresser {
       hasWindow: (floor: number, cell: string, side: number) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.isAlong(floor, cell, side),
     };
     const lamps = placeLamps(about);
-    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance).filter(({ cell, side }) => !plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some((one) => one.cell === cell || one.cell === side.beyond))) });
+    const doors = hangDoors({ storeys, chance: this.chance, hasVault: about.hasVault, hasWindow: about.hasWindow, lamps, blind: this.blind, narrows: narrowsOf(storeys, this.chance).filter(({ cell, side }) => !this.isByStair(cell) && !this.isByStair(side.beyond!)) });
     const outsideRailings = standRailings(storeys, forecourtsOf(storeys, this.chance), doors.crossed);
     const railings = standBalusters(outsideRailings, this.rails);
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
@@ -765,6 +768,12 @@ class Dresser {
   /** Whether an outside stair stands against the other face of a wall. */
   private isBehindStair(floor: number, { from, to }: Side): boolean {
     return this.isTaken(floor, from, to) && this.plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some(({ edge: [p, q] }) => alongKey(0, p, q) === alongKey(0, from, to)));
+  }
+
+  /** Whether an outside stair stands in a cell, or in one next to it, for gates that swing to need all the space there is. */
+  private isByStair(cell: string): boolean {
+    const near = [cell, ...this.storeys.cells.get(cell)!.sides.map(({ beyond }) => beyond)];
+    return this.plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some((side) => near.includes(side.cell)));
   }
 
   private buildWalkways() {

@@ -80,7 +80,7 @@ describe('walking the dressed castle', () => {
 
 describe('the ways through', () => {
   it('are all wide and high enough for the player, with nothing in them and a floor under them', () => {
-    let [ways, besideDoors] = [0, 0];
+    let [ways, besideDoors, besideStairs] = [0, 0, 0];
     each(EVERY, ({ plan, level, dressed }) => {
       const edges = [...plan.openings, { floor: 1, edge: plan.gate.edge, kind: 'gate' as const, between: [plan.gate.cell, 'outside'] }];
       for (const { floor, edge: [p, q], kind, between } of edges) {
@@ -116,12 +116,14 @@ describe('the ways through', () => {
         // The leaf of an open door can stand at one end of a long open side that no route goes through. A clear 1 m is left to pass it.
         const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
         const isWalked = plan.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === floor && between.includes(spot.cell) && between.includes(route[i - 1].cell) && spot.cell !== route[i - 1].cell));
-        if (leaf && !isWalked && length > 1.5) {
+        // So can a stair up a court's wall, which takes up half of the cells it stands in. Beside that a clear 80 cm is left.
+        const stair = kind === 'open' && floor === 1 && plan.walkways.some(({ kind: one, sides }) => one === 'outsideStair' && sides.some(({ cell }) => between.includes(cell)));
+        if ((leaf || stair) && !isWalked && length > 1.5) {
           const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
           const isFree = (side: number, reach = 0.25) => [-0.24, -0.12, 0, 0.12, 0.24].every((across) =>
             level.nearest(middle[0] + ex * side + nx * across, -(middle[1] + ey * side + ny * across), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, reach) === undefined);
-          if (!isFree(0, HALF_WIDTH)) besideDoors++;
-          expect([-0.4, -0.35, -0.3, -0.2, 0, 0.2, 0.3, 0.35, 0.4].some(isFree), `beside the door between ${between.join(' and ')} on floor ${floor}`).toBe(true);
+          if (!isFree(0, HALF_WIDTH)) { if (stair) besideStairs++; else besideDoors++; }
+          expect([-0.4, -0.35, -0.3, -0.2, 0, 0.2, 0.3, 0.35, 0.4].some((side) => isFree(side, stair ? 0.2 : 0.25)), `beside the door or the stair between ${between.join(' and ')} on floor ${floor}`).toBe(true);
           continue;
         }
         // The crown's own stand is a little further in than this.
@@ -137,6 +139,7 @@ describe('the ways through', () => {
     });
     expect(ways).toBeGreaterThan(5000);
     expect(besideDoors).toBeLessThan(ways / 50);
+    expect(besideStairs).toBeLessThan(ways / 100);
   });
 });
 
@@ -301,14 +304,14 @@ describe('making a castle', () => {
 describe('the address', () => {
   it('asks for the demo’s castle and any seed when it says nothing', () => {
     expect(readAddress('')).toEqual({ recipe: {
-      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1,
+      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1,
     }, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
     expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch&arches=1')).toEqual({
       // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0 },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1 },
     });
   });
 });

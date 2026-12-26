@@ -15,6 +15,8 @@ export const WALKWAY_REACH = 0.8;
 const RUN = 3;
 /** Clear ground before the foot of a stair. */
 const BEFORE_FOOT = 0.6;
+/** Clear ground beside a stair, for people to pass it: 1.1 m, and the thickness of a wall. */
+const TO_PASS = 0.67;
 /** Half of what is level before a door at the head of a stair. */
 const HALF_LANDING = 0.55;
 
@@ -492,12 +494,24 @@ class Planner {
     const isBare = (floor: number, { cell, side }: Step) => side.length > 1.5
       && Array.from({ length: floor - 1 }, (_, i) => i + 1).every((on) => this.isBuilt(on, side.beyond) && !this.openingAt(on, cell, side.beyond) && (on === 1 || this.in(on, cell) === undefined))
       && this.in(floor, cell) === undefined && this.in(floor + 1, cell) === undefined;
+    /** Whether there is space to walk past one there. */
+    const canPass = (court: Room, { cell, i, side: { from, to } }: Step) => {
+      const [[dx, dy], length] = [direction(from, to), distance(from, to)];
+      const near = [cell, ...this.cells.get(cell)!.sides.flatMap(({ beyond }) => (beyond !== undefined && this.in(1, beyond) === court ? [beyond] : []))];
+      // And a little past either end of the wall, where the court goes on there.
+      const { sides } = this.cells.get(cell)!;
+      const [before, after] = [sides[(i + sides.length - 1) % sides.length], sides[(i + 1) % sides.length]].map(({ beyond }) => (this.in(1, beyond) === court ? 0.3 : -0.1));
+      return [-before, length / 2, length + after].every((along) => {
+        const [x, y] = [from[0] + dx * along - dy * (WALKWAY_REACH + TO_PASS), from[1] + dy * along + dx * (WALKWAY_REACH + TO_PASS)];
+        return near.some((id) => isInside(this.cells.get(id)!.cell.outline, x, y));
+      });
+    };
     for (const court of courts) {
       if (left <= 0) break;
       if (this.plan.arches.some(({ over, cells }) => over === 'court' && cells.some((cell) => this.in(1, cell) === court))) continue;
       const found = this.ringsOf(court.cells).flatMap((ring) => ring.flatMap((end, at) => [2, 3].flatMap((floor) => [true, false].flatMap((footFirst): Walkway[] => {
         const there = this.in(floor, end.side.beyond);
-        if (typeof there !== 'object' || there.floor !== floor || STAIRS.includes(there.kind) || there.place !== null || there.connection !== null || !isBare(floor, end)) return [];
+        if (typeof there !== 'object' || there.floor !== floor || STAIRS.includes(there.kind) || there.place !== null || there.connection !== null || !isBare(floor, end) || !canPass(court, end)) return [];
         if (there.openToSky && there.kind !== 'wallWalk' || this.openingAt(floor, end.cell, end.side.beyond)) return [];
         const door = this.doorIn(floor, end, there.openToSky ? 'arcade' : 'doorway');
         const steps = [end];
@@ -510,7 +524,7 @@ class Planner {
           const last = steps.at(-1)!;
           const asSide = ({ cell, side: { from, to } }: Step): WallSide => ({ cell, edge: [from, to] });
           const turn = footFirst ? turnAt(asSide(next), asSide(last)) : turnAt(asSide(last), asSide(next));
-          if (!isBare(floor, next) || this.openingAt(floor, next.cell, next.side.beyond) || !(Math.abs(turn) < 0.1 || Math.abs(turn - Math.PI / 2) < 0.1)) break;
+          if (!isBare(floor, next) || !canPass(court, next) || this.openingAt(floor, next.cell, next.side.beyond) || !(Math.abs(turn) < 0.1 || Math.abs(turn - Math.PI / 2) < 0.1)) break;
           steps.push(next);
           const sides = (footFirst ? [...steps].reverse() : steps).map(asSide);
           const stair: Walkway = { id: '', kind: 'outsideStair', over: court.id, floor, sides, isRing: false, footFirst, doors: [door] };

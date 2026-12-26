@@ -126,6 +126,10 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
       const foot = isStair ? -FOOTING : z - DEEP;
       const face = [at(along, 0, foot), at(along, WALKWAY_REACH, foot), at(along, WALKWAY_REACH, z), at(along, 0, z)];
       maker.face(isStair ? 'Ashlar wall' : 'Carved stone', atEnd ? face : face.reverse());
+      if (isStair) continue;
+      // And the end of the moulding along its edge.
+      const lip = [at(along, WALKWAY_REACH - LIP, z - DEEP), at(along, WALKWAY_REACH + LIP, z - 0.07), at(along, WALKWAY_REACH + LIP, z), at(along, WALKWAY_REACH, z)];
+      maker.face('Carved stone', atEnd ? lip : lip.reverse());
     }
   }
 

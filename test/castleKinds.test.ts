@@ -148,7 +148,7 @@ describe('the address', () => {
     expect(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe).toEqual({
       ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal',
       // The demo's grand things, but no route goes down: with a quarter turn all of them climb by a stairwell.
-      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 0,
+      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1,
     });
   });
 });
