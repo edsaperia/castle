@@ -12,8 +12,11 @@ import { MOST_BOLTS, RELOAD } from './measures';
 import type { PlayStage } from './stage';
 
 export interface PlayView {
-  /** Puts everything where the abilities have it, seen from `eye`. */
-  draw(abilities: Abilities, eye: View, seconds: number): void;
+  /**
+   * Puts everything where the abilities have it, seen from `eye`. With `body`, the eye of a body that is drawn (in third
+   * person), the rope and what is held are before that instead, and the crossbow is the body's own.
+   */
+  draw(abilities: Abilities, eye: View, seconds: number, body?: View): void;
   dispose(): void;
 }
 
@@ -67,7 +70,8 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
   }
 
   return {
-    draw(abilities, eye, seconds) {
+    draw(abilities, seen, seconds, body) {
+      const eye = body ?? seen;
       euler.set(eye.pitch, eye.yaw, 0);
       eyeTurn.setFromEuler(euler);
 
@@ -107,7 +111,7 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
       const byKind = new Map<ThingKind, Thing[]>();
       for (const thing of abilities.things.all) {
         // Far off, they are too small to see.
-        if (thing !== held && Math.hypot(thing.at.x - eye.x, thing.at.y - eye.y, thing.at.z - eye.z) > THINGS_SEEN) continue;
+        if (thing !== held && Math.hypot(thing.at.x - seen.x, thing.at.y - seen.y, thing.at.z - seen.z) > THINGS_SEEN) continue;
         byKind.set(thing.kind, [...(byKind.get(thing.kind) ?? []), thing]);
       }
       for (const [kind, mesh] of kinds) if (!byKind.has(kind)) mesh.count = 0;
@@ -129,7 +133,7 @@ export function createPlayView({ group, carried }: PlayStage): PlayView {
       }
 
       // The crossbow, unless the hands are full: it kicks when loosed, and sinks while it is spanned again.
-      bow.visible = !held && !abilities.grip;
+      bow.visible = !held && !abilities.grip && !body;
       if (abilities.reloading > 0 && lastLoosed === 0) kick = 1;
       lastLoosed = abilities.reloading;
       kick = Math.max(0, kick - seconds * 8);

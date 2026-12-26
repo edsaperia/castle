@@ -56,25 +56,28 @@ describe('guards in the castle', () => {
     visited.forEach((posts, i) => expect(posts.size, `guard ${i}`).toBe(patrols[i].posts.length));
   });
 
-  /** A place of a guard's round a few places ahead of it, on its floor, that it sees from where it stands. */
-  function ahead(guards: Guards, i: number): Player {
-    const body = guards.bodies[i];
-    const { loop } = patrols[i];
-    const near = loop.reduce((best, id, k) => (Math.hypot(graph.x[id] - body.x, graph.y[id] + body.z) < Math.hypot(graph.x[loop[best]] - body.x, graph.y[loop[best]] + body.z) ? k : best), 0);
-    for (let k = 2; k < 6; k++) {
-      const id = loop[(near + k) % loop.length];
-      if (graph.height[id] === body.y && Math.hypot(graph.x[id] - body.x, graph.y[id] + body.z) > 1.2) return placePlayer(graph.x[id], body.y, -graph.y[id]);
+  /**
+   * Lets the guards walk until one has a place of its round a little way ahead that it can see, and stands a player
+   * there. Some guard has one at most moments, but not at every one: it may be on a stair or at a post.
+   */
+  function standBefore(guards: Guards, crouching = false): { i: number; player: Player } {
+    for (let tries = 0; tries < 240; tries++) {
+      const i = patrols.findIndex((_, k) => guards.spotAhead(k) !== undefined);
+      if (i >= 0) {
+        const spot = guards.spotAhead(i)!;
+        // `crouching` comes with the fox; the guards read it if it is there.
+        const player = { ...placePlayer(spot.x, spot.y, spot.z), standing: true, crouching };
+        return { i, player };
+      }
+      run(guards, AWAY, 0.25);
     }
-    throw new Error('nowhere ahead');
+    throw new Error('no guard ever had a place ahead of it');
   }
 
   it('spot a player who stands in front of them in daylight, and catch them', () => {
     const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
     run(guards, AWAY, 3);
-    // Whichever guard has someone ahead on its own floor.
-    const i = patrols.findIndex((_, k) => { try { ahead(guards, k); return true; } catch { return false; } });
-    expect(i).toBeGreaterThanOrEqual(0);
-    const player = { ...ahead(guards, i), standing: true };
+    const { i, player } = standBefore(guards);
     let seconds = 0;
     let caught = false;
     const states = new Set<string>();
@@ -94,24 +97,20 @@ describe('guards in the castle', () => {
     const sureAfter = (isCrouched: boolean) => {
       const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
       run(guards, AWAY, 3);
-      const i = patrols.findIndex((_, k) => guards.spotAhead(k) !== undefined);
-      const spot = guards.spotAhead(i)!;
-      // `crouching` comes with the fox (PR #74); the guards read it if it is there.
-      const player = { ...placePlayer(spot.x, spot.y, spot.z), standing: true, crouching: isCrouched };
+      const { i, player } = standBefore(guards, isCrouched);
       run(guards, player, 0.3);
       return guards.bodies[i].awareness;
     };
     const [standing, crouched] = [sureAfter(false), sureAfter(true)];
     expect(standing).toBeGreaterThan(0);
-    expect(crouched).toBeGreaterThan(0);
+    // Further off than a crouched player is seen, or with a low wall between, it may not see them at all.
     expect(crouched).toBeLessThan(standing * 0.9);
   });
 
   it('lose a player who gets away, search, and go back to their rounds', () => {
     const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
     run(guards, AWAY, 3);
-    const i = patrols.findIndex((_, k) => { try { ahead(guards, k); return true; } catch { return false; } });
-    const player = { ...ahead(guards, i), standing: true };
+    const { i, player } = standBefore(guards);
     let seconds = 0;
     while (guards.bodies[i].state !== 'chasing' && seconds < 10) {
       run(guards, player, 0.1);

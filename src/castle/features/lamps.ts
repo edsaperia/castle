@@ -26,8 +26,8 @@ export const lamps = feature({
   view({ materials: { library, light } }) {
     const shapes = createLampShapes(library, light);
     return ({ castle: { dressed }, rooms }) => {
-      const { object, showFor, burn, dispose } = createLampsView(dressed.lamps, dressed.roomNumbers, shapes, library, light, rooms);
-      return { object, showFor: ({ rooms: inSight, outside, eye }) => showFor(inSight, outside, eye), move: burn, dispose };
+      const { object, showFor, burn, dispose } = createLampsView(dressed.lamps, dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels);
+      return { object, showFor, move: burn, dispose };
     };
   },
 });
