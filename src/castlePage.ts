@@ -14,6 +14,8 @@ import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
+import type { Gaoler } from './guards/gaoler';
+import { setGaolerInPlay } from './guards/live';
 import { nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
@@ -863,6 +865,8 @@ Object.assign(window, {
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
+    /** Has the gaoler do as a check says, by whatever has a guard's body. */
+    playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
     heist: heistPlay,
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
