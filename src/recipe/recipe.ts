@@ -45,6 +45,8 @@ export type EntranceChoice = 'plain' | 'gatehouse' | 'moat' | 'barbican' | 'porc
 /** How many walkways at height a castle has: galleries round its halls, balconies, and stairs up the walls of its courts. */
 export type Walkways = 'none' | 'some' | 'many';
 
+export type ChapelChoice = 'any' | 'long';
+
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
 export type ButtressChoice = 'none' | 'some' | 'many';
 
@@ -61,6 +63,8 @@ export interface CastleRecipe {
   symmetryDegree: SymmetryDegree;
   curtainWall: CurtainWall;
   roomSizes: RoomSizes;
+  /** `long`: where rooms are larger than usual, one of them is laid out as a chapel, long and tall, if there is space. `any`: the best room there happens to be is furnished as one. */
+  chapel: ChapelChoice;
   /** How many towers of several cells, reserved for rooms of their own, rise over the rest of the castle. */
   greatTowers: number;
   /** How many storeys the great towers may stand over the castle's top floor. Without great towers it makes no difference. */
@@ -106,6 +110,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   symmetryDegree: 'full',
   curtainWall: 'square',
   roomSizes: 'usual',
+  chapel: 'any',
   greatTowers: 0,
   towerRise: 2,
   stairwells: 0,
@@ -169,6 +174,7 @@ const CHOICES = {
   symmetryDegree: { name: 'degree of symmetry', values: ['outline', 'routes', 'core', 'nearly', 'full'] },
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
+  chapel: { name: 'chapel', values: ['any', 'long'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
