@@ -26,13 +26,15 @@ export interface WellShape {
   /** The corners of its opening, and of the outside of its kerb, anticlockwise. */
   mouth: Point[];
   kerb: Point[];
+  /** Where the vault and the paving are cut: in the middle of the shaft's stone, so that no edge of theirs shows in it. */
+  cut: Point[];
   /** The height of the shaft's lower edge, over the plan's ground. */
   foot: number;
 }
 
 export const wellsOf = ({ plan, cells }: Storeys): WellShape[] => (plan.underground?.lightWells ?? []).map((well) => {
   const { outline } = cells.get(well.cell)!.cell;
-  return { well, mouth: squareIn(well.at, outline, well.half), kerb: squareIn(well.at, outline, well.half + KERB.wide), foot: CROWN - FLOOR - BELOW_CROWN };
+  return { well, mouth: squareIn(well.at, outline, well.half), kerb: squareIn(well.at, outline, well.half + KERB.wide), cut: squareIn(well.at, outline, well.half + KERB.wide / 2), foot: CROWN - FLOOR - BELOW_CROWN };
 });
 
 /** The shaft, from below the vault of the room under it to the ground, and the kerb round its mouth in the court. */
@@ -40,9 +42,8 @@ export function buildWell({ mouth, kerb, foot }: WellShape, room: MeshMaker, cou
   mouth.forEach((from, i) => {
     const to = mouth[(i + 1) % mouth.length];
     const [near, far] = [frameOf(from, to, 0), frameOf(kerb[(i + 1) % kerb.length], kerb[i], 0)];
-    // Inside. It is the court's, for from there one can see into it from far off.
-    panel(court, 'Ashlar wall', near, 0, near.length, 0, foot, -OVER_ROOM);
-    panel(court, 'Carved stone', near, 0, near.length, 0, -OVER_ROOM, KERB.high);
+    // Inside, in one piece, so that no light shows between two. It is the court's, for from there one can see into it from far off.
+    panel(court, 'Ashlar wall', near, 0, near.length, 0, foot, KERB.high);
     // Outside, where it hangs below the vault, and its lower edge.
     panel(room, 'Carved stone', far, 0, far.length, 0, foot, CROWN - FLOOR);
     const [a, b, c, d] = [near.at(0, 0, foot), near.at(near.length, 0, foot), far.at(0, 0, foot), far.at(far.length, 0, foot)];

@@ -667,7 +667,7 @@ class Dresser {
         const well = this.wells.get(id);
         if (!well) maker.level('Flagstone floor', centre, cell.outline, base + 0.01);
         // Paving goes in under the kerb.
-        else for (const piece of cutOut(cell.outline, [well.mouth])) maker.face('Flagstone floor', piece.map(([x, y]) => [x, y, base + 0.01]));
+        else for (const piece of cutOut(cell.outline, [well.cut])) maker.face('Flagstone floor', piece.map(([x, y]) => [x, y, base + 0.01]));
         return;
       }
       const sunk = room.floor === 1 ? this.storeys.sunken.get(id) : undefined;
@@ -683,7 +683,7 @@ class Dresser {
       const well = floor === 0 ? this.wells.get(id) : undefined;
       const into = well ? new MeshMaker() : maker;
       vault(into, cell.outline, centre, base, room.kind === 'stairTower' || room.kind === 'straightStair' ? 1 : floorsHigh, isOpen);
-      if (well) maker.addOutside(into.finish(), [well.mouth]);
+      if (well) maker.addOutside(into.finish(), [well.cut]);
     } else {
       const way: Point = this.chance(`beams ${room.id}`) < 0.5 ? [Math.SQRT1_2, Math.SQRT1_2] : [-Math.SQRT1_2, Math.SQRT1_2];
       timberCeiling(maker, cell.outline, centre, base + TIMBER_CEILING, way);

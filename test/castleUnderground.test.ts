@@ -132,9 +132,27 @@ describe('light wells', () => {
     });
   });
 
+  it('show no cut edge of the vault in the sides of their shafts', () => {
+    let near = 0;
+    eachWell(({ castle }, { room, at: [x, y], half, cell }) => {
+      const { outline } = castle.dressed.storeys.cells.get(cell)!.cell;
+      const [ex, ey] = [outline[1][0] - outline[0][0], outline[1][1] - outline[0][1]].map((n) => n / Math.hypot(outline[1][0] - outline[0][0], outline[1][1] - outline[0][1]));
+      for (const { positions } of castle.dressed.rooms.get(room)!) for (let i = 0; i < positions.length; i += 3) {
+        const [dx, dy, up] = [positions[i] - x, -positions[i + 2] - y, positions[i + 1]];
+        // Over the shaft's lower edge, how far it is from the middle, square on to the sides.
+        const away = Math.max(Math.abs(dx * ex + dy * ey), Math.abs(dy * ex - dx * ey));
+        if (up < -0.43 || up > -0.02 || away > half + 0.2) continue;
+        near++;
+        expect(away).toBeGreaterThan(half + 0.02);
+      }
+    });
+    expect(near).toBeGreaterThan(20);
+  });
+
   it('are closed all round: from below, what is seen of the outside is seen up through their mouths', () => {
     const isInMouth = (u: number, v: number, half: number) => Math.max(Math.abs(u + v), Math.abs(u - v)) * Math.SQRT1_2 < half + 0.01;
-    eachWell(({ castle: { dressed: { storeys } }, see, wells }, { at: [x, y], half, cell }) => {
+    eachWell(({ castle: { dressed: { storeys } }, see, wells }, well) => {
+      const { at: [x, y], half, cell } = well;
       const mouth = storeys.cells.get(cell)!.sides;
       const room = storeys.at(0, cell) as Room;
       const eyes = [[x, y], ...mouth.flatMap(({ beyond, from, to }): Point[] => (storeys.at(0, beyond) === room ? [[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]] : []))];
@@ -151,7 +169,7 @@ describe('light wells', () => {
         const over = 1.2 - 0.46;
         const [gx, gy] = [from[0] + (way[0] / rise) * over - x, from[1] + (way[1] / rise) * over - y];
         // Or that of another well, through a door.
-        if (wells.some(({ at }) => at[0] !== x && isInMouth(gx + x - at[0], gy + y - at[1], half))) continue;
+        if (wells.some((other) => other !== well && isInMouth(gx + x - other.at[0], gy + y - other.at[1], half))) continue;
         expect(isInMouth(gx, gy, half), `${ex} ${ey} ${way}`).toBe(true);
       }
       expect(up).toBeGreaterThan(100);
