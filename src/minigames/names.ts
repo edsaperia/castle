@@ -25,6 +25,7 @@ export const NAMED = [
   { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
   { name: 'brew', label: 'The recipe', words: 'Mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
+  { name: 'roofs', label: 'Over the roofs', words: 'Bat’s kit, to try: run, leap, climb, swing on a hook and glide, anywhere on the castle.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
@@ -32,7 +33,8 @@ export interface AskedFor { name: string; round: Round; turn: number }
 
 export function askedFor(search: string): AskedFor | undefined {
   const address = new URLSearchParams(search);
-  const name = address.get('minigame');
+  // `?bat` is his kit, to try on the roofs.
+  const name = address.get('minigame') ?? (address.has('bat') ? 'roofs' : null);
   if (!name) return undefined;
   const round = ROUNDS.find((one) => one === Number(address.get('round'))) ?? 1;
   const turn = Math.max(0, Math.floor(Number(address.get('turn')) || 0));
