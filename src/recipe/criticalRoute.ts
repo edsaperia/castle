@@ -38,8 +38,8 @@ export interface CriticalStop {
 const ROOM_OF: Record<WayIn, StopPurpose | null> = { 'over the wall': 'wall-walk', 'by a window': null, 'from above': null, 'in a chest': 'store room', underneath: 'cellar' };
 
 /** The same ask with what each way in means for its stop's room. */
-export const withWaysIn = ({ stops, ways, dungeon }: CriticalRoute): CriticalRoute => ({
-  ways, ...(dungeon ? { dungeon } : {}), stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
+export const withWaysIn = ({ stops, ways, dungeon, places }: CriticalRoute): CriticalRoute => ({
+  ways, ...(places ? { places } : {}), ...(dungeon ? { dungeon } : {}), stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
 });
 
 /** The way from a stop to the same one's next. */
@@ -54,11 +54,35 @@ export interface CriticalWay {
   second?: { climb: Climb; mostRooms: number; rank: Rank };
 }
 
+/** What a place can be asked for as: a room where the ways of two of the crew cross, or a castle's own grand feature (#213). */
+export const PLACE_KINDS = ['crossing', 'great hall', 'great tower', 'cloister', 'stairwell', 'hall over water', 'great kitchen'] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+/** One of the crew at a place: their own stop is there, or their way from one of their stops to the next leads through it. */
+export type PlaceUse = { who: string; at: string } | { who: string; from: string; to: string };
+
+/**
+ * A place that the heist asks for by what it is, and that its stops and ways are then at. It is given only if all of `by`
+ * is: a place that somebody's way goes round is no use to them. It names no minigame: the castle says what it offers.
+ */
+export interface CriticalPlace {
+  id: string;
+  is: PlaceKind;
+  /** Who comes there, in the order that they do. */
+  by: readonly PlaceUse[];
+  where: { height: Height };
+  /** The least it has to offer: a floor of so many tilted squares by so many, joined by arches; how many floors high; and whether another way looks down into it. */
+  least?: { squares?: readonly [number, number]; high?: number; isOverlooked?: boolean };
+  rank: Rank;
+}
+
 export interface CriticalRoute {
   /** Whether the castle is to have a dungeon, for whoever is caught, though it is on nobody's route. One that is a stop is there besides. */
   dungeon?: boolean;
   stops: readonly CriticalStop[];
   ways: readonly CriticalWay[];
+  /** Left out, the castle is the same as before there were any. */
+  places?: readonly CriticalPlace[];
 }
 
 /** Why a critical route can't be read. What only can't be given is no reason: that is left out, and the castle says so. */
@@ -86,6 +110,25 @@ export function criticalRefusals(route: unknown): string[] {
     const [one, other] = [byId.get(from), byId.get(to)];
     if (!one || !other) refusals.push(`The critical route has a way from "${from}" to "${to}", and one of them is no stop.`);
     else if (one.who !== other.who) refusals.push(`The critical route has a way from "${from}" to "${to}", which are stops of two of the crew.`);
+  }
+  const { places = [] } = route as CriticalRoute;
+  if (!Array.isArray(places)) return [...refusals, 'The places of a critical route are a list.'];
+  const called = new Set<string>();
+  for (const { id, is, by, where, least } of places as CriticalPlace[]) {
+    const refuse = (why: string) => refusals.push(`The critical route's place "${id}" ${why}.`);
+    if (called.has(id)) refusals.push(`Two places of the critical route are called "${id}".`);
+    called.add(id);
+    if (!PLACE_KINDS.includes(is)) refuse(`is a "${is}", which no place is`);
+    if (!['ground', 'low', 'high', 'top'].includes(where?.height)) refuse('has no height: "ground", "low", "high" or "top"');
+    if (!Array.isArray(by) || !by.length) refuse('has nobody who comes there');
+    else for (const use of by as PlaceUse[]) {
+      if ('at' in use) {
+        if (byId.get(use.at)?.who !== use.who) refuse(`is to have ${use.who}'s stop "${use.at}", and there is none`);
+      } else if (byId.get(use.from)?.who !== use.who || !(ways as CriticalWay[]).some(({ from, to }) => from === use.from && to === use.to)) refuse(`is on ${use.who}'s way from "${use.from}" to "${use.to}", and there is none`);
+    }
+    if (is === 'crossing' && Array.isArray(by) && new Set(by.map(({ who }) => who)).size < 2) refuse('is a crossing, which takes two of the crew');
+    const sides = [...(least?.squares ?? [1, 1]), least?.high ?? 1];
+    if (sides.length !== 3 || sides.some((side) => !Number.isInteger(side) || side < 1)) refuse('asks for less than nothing: its squares are two whole numbers, and its height is one');
   }
   return refusals;
 }

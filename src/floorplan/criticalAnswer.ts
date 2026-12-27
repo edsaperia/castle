@@ -253,6 +253,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     ways: asked.ways.map(answerWay),
     forks,
     waysOut: findWaysOut(),
+    // Nothing lays a place out yet: the ask and the answer are agreed first (#94).
+    ...(asked.places ? { places: asked.places.map((place) => ({ asked: place, given: false as const, why: 'No castle lays one out yet.' })) } : {}),
     meetings: findMeetings(plan, topology),
   };
 }
