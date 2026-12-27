@@ -497,8 +497,10 @@ function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
  */
 export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, route: PlanRoute, act: string, spot: Spot, seconds: number): { state: Guiding; cues: Cue[] } {
   const cues: Cue[] = [];
+  const all = state?.beat === beat ? state.segments : segmentsOf(guide.graph, route);
   let now: Guiding = state?.beat === beat ? state : {
-    beat, segments: segmentsOf(guide.graph, route), at: 0, room: spot.room, facing: spot.yaw, last: { x: spot.x, y: spot.y },
+    // Begun part of the way along, as after a minigame, it goes on from the room they stand in.
+    beat, segments: all, at: Math.max(0, all.findIndex(({ room }) => room === spot.room)), room: spot.room, facing: spot.yaw, last: { x: spot.x, y: spot.y },
     still: 0, visits: spot.room ? { [spot.room]: 1 } : {}, isWrong: false, words: '', mood: 'go',
   };
   const moved = Math.hypot(spot.x - now.last.x, spot.y - now.last.y);
