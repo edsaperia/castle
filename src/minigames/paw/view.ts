@@ -1,0 +1,136 @@
+// The drawing of the steady paw: his table, the crooked hook, the ring with its keys, and the paw that holds it. It reads
+// the run, and changes nothing in it.
+import * as THREE from 'three';
+import { lightByCarried } from '../../castle/carriedLight';
+import { gaolerTable } from '../../props/dungeon';
+import { furnitureMaterial } from '../../props/furnitureWork';
+import { metres } from '../../scale';
+import type { MinigameStage } from '../stage';
+import { HOOK_UP, OUT, WIRE } from './measures';
+import type { PawRun } from './paw';
+import { facing, placeAt, TABLE, type Table } from './place';
+import { onWire, type Flat } from './wire';
+
+export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
+
+export function createPawView({ group, carried, library }: MinigameStage, run: PawRun, table: Table, hasTable: boolean): PawView {
+  const own = new THREE.Group();
+  group.add(own);
+  const made: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(one: T) => { made.push(one); return one; };
+  const add = <T extends THREE.Object3D>(one: T, to: THREE.Object3D = own) => {
+    one.frustumCulled = false;
+    to.add(one);
+    return one;
+  };
+  const lit = (color: number, emissive: number) => keep(lightByCarried(new THREE.MeshLambertMaterial({ color, emissive }), carried));
+  const yaw = facing(table);
+  if (hasTable && library) {
+    const wood = add(gaolerTable({ width: TABLE / metres(1), depth: 0.68, height: 0.74, design: 'Red', timber: 'oak' }).build('Sleeper’s table', furnitureMaterial(library)));
+    wood.traverse((one) => { if (one instanceof THREE.Mesh) keep(one.geometry as THREE.BufferGeometry); });
+    const { x, y, z } = placeAt(table, 0);
+    wood.position.set(x, y, z);
+    wood.rotation.y = yaw;
+    wood.scale.setScalar(metres(1));
+  }
+  // All that is played with is flat, in a plane of its own that faces the picture.
+  const flat = add(new THREE.Group());
+  const at = placeAt(table, OUT.hook, 0, HOOK_UP);
+  flat.position.set(at.x, at.y, at.z);
+  flat.rotation.y = yaw;
+  const hook = lit(0xffd277, 0xb98a34);
+  const [calm, red] = [new THREE.Color(0xb98a34), new THREE.Color(0xe04a1c)];
+  const curve = new THREE.CatmullRomCurve3(run.wire.points.filter((_, i) => i % 3 === 0 || i === run.wire.points.length - 1).map(({ x, y }) => new THREE.Vector3(x, y, 0)));
+  const wire = add(new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 220, WIRE / 2, 7)), hook), flat);
+  const knob = add(new THREE.Mesh(keep(new THREE.SphereGeometry(WIRE, 8, 6)), hook), flat);
+  const dark = lit(0x30323a, 0x14151a);
+  // What it hangs from: a boss on his belt.
+  const boss = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.05), metres(0.06), metres(0.05), 12).rotateX(Math.PI / 2)), dark), flat);
+
+  const steel = lit(0xe6edf4, 0x8894a0);
+  // A strap from there round to his back.
+  const strap = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0)), dark), flat);
+  strap.rotation.y = 0.75;
+  const steelCalm = new THREE.Color(0x8894a0);
+  const amber = new THREE.Color(0xff8a20);
+  const loop = lit(0xe6edf4, 0x8894a0);
+  const ring = add(new THREE.Group(), flat);
+  const round = add(new THREE.Mesh(keep(new THREE.TorusGeometry(1, 0.13, 8, 30)), loop), ring);
+  const keys = add(new THREE.Group(), flat);
+  const bow = keep(new THREE.TorusGeometry(metres(0.016), metres(0.004), 6, 14).translate(0, metres(-0.016), 0));
+  const shank = keep(new THREE.CylinderGeometry(metres(0.0045), metres(0.0045), metres(0.075), 6).translate(0, metres(-0.068), 0));
+  const bit = keep(new THREE.BoxGeometry(metres(0.022), metres(0.02), metres(0.005)).translate(metres(0.013), metres(-0.092), 0));
+  const swung = [-1, 0, 1].map((side) => {
+    const key = add(new THREE.Group(), keys);
+    for (const part of [bow, shank, bit]) add(new THREE.Mesh(part, steel), key);
+    key.position.z = side * metres(0.008);
+    return { key, side };
+  });
+  // A paw in grey shapes: a pad, three toes over the ring, and an arm out of the picture.
+  const paw = add(new THREE.Group(), flat);
+  const fur = lit(0xb5622c, 0x4a2410);
+  const black = lit(0x3a2620, 0x1a100c);
+  add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), black), paw);
+  for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), black), paw);
+  add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(0.06), metres(0.6), 10).translate(0, metres(-0.31), 0).rotateX(0.75)), fur), paw);
+
+  const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
+  halo.renderOrder = 6;
+
+  let time = 0;
+  let turn = 0;
+  let sway = 0;
+  let last: Flat = run.ring;
+  return {
+    draw(now, seconds) {
+      time += seconds;
+      // The hook, as his breath has it.
+      const [a, b] = [now.placed({ x: 0, y: 0 }), now.placed({ x: 1, y: 0 })];
+      const slant = Math.atan2(b.y - a.y, b.x - a.x);
+      const tremble = now.heave === 0 && now.nears > 0 ? Math.sin(time * 60) * metres(0.0012) * now.nears : 0;
+      for (const one of [wire]) {
+        one.position.set(a.x, a.y + tremble, 0);
+        one.rotation.z = slant;
+      }
+      const end = now.placed(now.wire.points.at(-1)!);
+      knob.position.set(end.x, end.y + tremble, 0);
+      const root = now.placed(now.wire.points[0]);
+      boss.position.set(root.x, root.y, -metres(0.01));
+      strap.position.copy(boss.position);
+      loop.emissive.copy(steelCalm).lerp(amber, Math.max(0, (now.tight - 0.55) / 0.45));
+      hook.emissive.copy(calm).lerp(red, now.isTouching ? 1 : now.nears);
+
+      // Free, it comes away to Fox, with all its keys.
+      const freed = now.isFree ? now.happenings.filter(({ kind }) => kind === 'free').at(-1)! : undefined;
+      const comes = freed ? Math.min(1, (now.time - freed.at) / 0.9) : 0;
+      const eased = comes * comes * (3 - 2 * comes);
+      const middle = { x: now.ring.x * (1 - eased) + eased * metres(0.05) + Math.sin(comes * Math.PI) * metres(0.06), y: now.ring.y * (1 - eased) + eased * metres(0.12) };
+      const nearer = eased * metres(0.3);
+      const { way } = onWire(now.wire, now.far);
+      const wants = Math.atan2(way.y, way.x);
+      turn += Math.atan2(Math.sin(wants - turn), Math.cos(wants - turn)) * Math.min(1, seconds * 14);
+      ring.position.set(middle.x, middle.y, nearer);
+      // The wire goes through it: seen a little from the side, so that it is a ring and not a line.
+      ring.rotation.set(0, 0, turn);
+      round.rotation.y = 0.78;
+      round.scale.setScalar(now.gap + WIRE * 0.5 + 0.13 * now.gap);
+      sway += ((last.x - middle.x) * 14 - sway) * Math.min(1, seconds * 8);
+      last = middle;
+      keys.position.set(middle.x, middle.y - now.gap - WIRE, nearer);
+      for (const { key, side } of swung) key.rotation.z = side * 0.32 + Math.max(-0.6, Math.min(0.6, sway)) + (0.03 + 0.25 * eased) * Math.sin(time * (2 + 14 * eased) + side);
+
+      const away = now.isHeld || now.isFree ? 0 : 1;
+      paw.position.lerp(new THREE.Vector3(middle.x + metres(0.015), middle.y - now.gap - metres(0.085) - away * metres(0.03), nearer + metres(0.05) + away * metres(0.05)), Math.min(1, seconds * 18 + (time < 0.1 ? 1 : 0)));
+
+      const glad = now.happenings.filter(({ kind }) => kind === 'whisker' || kind === 'new dip').at(-1);
+      const since = glad ? now.time - glad.at : 9;
+      halo.position.set(middle.x, middle.y, metres(0.01));
+      halo.scale.setScalar(now.gap * (1.4 + since * (glad?.kind === 'whisker' ? 6 : 3)));
+      (halo.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - since * (glad?.kind === 'whisker' ? 1.4 : 2.4));
+    },
+    dispose() {
+      own.removeFromParent();
+      for (const one of made) one.dispose();
+    },
+  };
+}
