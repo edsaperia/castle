@@ -131,7 +131,7 @@ describe('the address of a castle', () => {
     const recipe = { ...PLAIN, greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, roomSizes: 'usual', magic: 0 } as const;
     const address = writeAddress('', recipe, 9);
     // The magic goes by itself, with nothing left to work on.
-    expect(address).toBe('arches=0&towers=0&wells=0&descents=0&symmetry=none&wall=square&sizes=usual&seed=9');
+    expect(address).toBe('arches=0&towers=0&wells=0&descents=0&symmetry=none&wall=square&sizes=usual&chapel=long&seed=9');
     expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
   });
 
@@ -150,7 +150,7 @@ describe('the address of a castle', () => {
   it('can ask for everything grand', () => {
     const recipe = { ...PLAIN, greatArches: 3, greatTowers: 3, towerRise: 4, stairwells: 2, descents: 2, scales: 2, magic: 3, roomSizes: 'grand', curtainWall: 'octagonal' } as const;
     const address = writeAddress('', recipe, 9);
-    expect(address).toBe('arches=3&towers=3&rise=4&wells=2&descents=2&scales=2&magic=3&symmetry=none&wall=octagonal&sizes=grand&seed=9');
+    expect(address).toBe('arches=3&towers=3&rise=4&wells=2&descents=2&scales=2&magic=3&symmetry=none&wall=octagonal&sizes=grand&chapel=long&seed=9');
     expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
   });
 });
