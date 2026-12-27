@@ -5,7 +5,7 @@ import type { Level } from '../player/level';
 import { tick as walkTick, type Player, type Wish } from '../player/movement';
 import type { View } from '../player/walk';
 import { boltAimedAt, castIn, createQuarrels, flyBolts, loose, type Quarrels } from './bolts';
-import { createThings, pickUp, putDown, thingAimedAt, throwHeld, moveThings, type Things } from './carry';
+import { createThings, isWorn, pickUp, putDown, sendHome, takeOff, thingAimedAt, throwHeld, moveThings, wear, type Things } from './carry';
 import { climbTick, grab, rest, type Grip } from './climb';
 import { aimHook, letGoOfRope, ropeTick, throwRope, type Rope } from './grapple';
 import type { Hits } from './hits';
@@ -37,13 +37,13 @@ export interface Abilities {
   grapple(eye: View, player: Player): void;
   /** Holds the grab down, or lets it go, which drops from whatever the hands held. */
   grab(isHeld: boolean): void;
-  /** Picks up what the eye is on, or a bolt, or puts down what is held. */
+  /** Picks up what the eye is on, or a bolt, or puts down what is held. The crown goes on the head, and comes off with nothing else to pick up. */
   use(eye: View): void;
   /** What moves the player in each tick instead of walking, if anything does now. */
   ownTick(wish: Wish): ((player: Player) => Player) | undefined;
   /** Lets time pass for bolts and things, the bow and the hands. */
   pass(seconds: number, player: Player): void;
-  /** Lets go of everything, as when the player starts again. */
+  /** Lets go of everything, as when the player starts again or is caught. The crown goes back to its stand. */
   letGo(): void;
 }
 
@@ -139,7 +139,7 @@ export function createAbilities(level: Level, hits: Pick<Hits, 'targets' | 'tell
       }
       const far = cast(from, way, HAND_REACH)?.distance ?? HAND_REACH;
       const bolt = boltAimedAt(quarrels, from, way, far + metres(0.1), metres(0.15));
-      const thing = thingAimedAt(things, from, way, far + metres(0.05));
+      const thing = thingAimedAt(things, from, way, far);
       const along = (at: Vec) => (at.x - from.x) * way.x + (at.y - from.y) * way.y + (at.z - from.z) * way.z;
       if (bolt && (!thing || along(bolt.at) < along(thing.at))) {
         quarrels.bolts.splice(quarrels.bolts.indexOf(bolt), 1);
@@ -148,9 +148,12 @@ export function createAbilities(level: Level, hits: Pick<Hits, 'targets' | 'tell
         return;
       }
       if (thing) {
-        pickUp(things, thing);
+        if (isWorn(thing.kind)) wear(things, thing);
+        else pickUp(things, thing);
         return;
       }
+      // With nothing else to pick up, the crown comes off the head into the hands.
+      if (takeOff(things)) return;
       say('Nothing to pick up');
     },
 
@@ -191,6 +194,7 @@ export function createAbilities(level: Level, hits: Pick<Hits, 'targets' | 'tell
 
     letGo() {
       [rope, grip, letGoAs, isGrabbing] = [undefined, undefined, undefined, false];
+      sendHome(things);
       stamina = 1;
     },
   };

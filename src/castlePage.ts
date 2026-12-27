@@ -47,6 +47,7 @@ const prototypes = createPrototypeMode(location.search, (() => { try { return lo
 const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), element('#copy-debug'), {
   aim: () => aimFromBody(),
   body: () => (fox.object.visible ? bodyEye : undefined),
+  head: () => (fox.object.visible ? fox.attach('head') : undefined),
 });
 const guardsPlay = createGuardsPlay(prototypes);
 

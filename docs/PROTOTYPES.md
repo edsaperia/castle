@@ -98,6 +98,24 @@ that undoes them.
 - Furniture and the castle's own props stay put. The things to carry are the prototypes' own, laid when they are first
   turned on in a castle.
 
+## The crown (`carry.ts`, `startingThings.ts`)
+
+Ed (2026-12-26): "You can pick up the crown, which puts it on your head."
+
+- The crown on its stand in the top room is one of the things to carry. **Use** on it puts it on the head, which leaves
+  the hands free: the crossbow still shoots, and other things can be carried. It can be reached inside the block that
+  its stand is met as.
+- It stays on while climbing, hanging, running and being chased.
+- **Use** with nothing to pick up takes it off into the hands, and **Use** again puts it down, as anything else held.
+  **Fire** throws it.
+- Starting again, or being caught by a guard, sends it back to its stand, whether it was worn or held. Where it was put
+  down, it stays.
+- In **third person** it sits on the fox's head between the ears, at 40% of its size on the stand (18 cm across), on the
+  fox's `head` attachment (`src/player/foxModel.ts`). In **first person** it sits round the eye as a crown on a head would,
+  so only a thin gold sliver of its band's front shows at the top of the view, wherever the player looks.
+- While it is on its stand the castle draws its own crown there. Once it is taken, the castle's is hidden
+  (`playStage.crownOnStand`) and the prototypes draw it wherever it is.
+
 ## The code
 
 | File | |
