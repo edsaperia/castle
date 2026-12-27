@@ -10,7 +10,7 @@ export function saysNow({ happenings, held, cursor, shown, since }: BoxRun): str
   if (has('open')) return 'And there it is.';
   if (since !== undefined) return 'It’s opening.';
   if (shown) return 'That one, to where it shines.';
-  if (!has('settles')) return cursor === undefined ? 'Every bolt slides along its own groove. Move the ones in its way.' : held === undefined ? 'Arrows choose a bolt, Space takes it.' : 'Arrows slide it, Space lets it go.';
+  if (!has('settles')) return cursor === undefined ? 'Bolts slide lengthways. Move the ones in its way.' : held === undefined ? 'Arrows choose a bolt, Space takes it.' : 'Arrows slide it, Space lets it go.';
   return undefined;
 }
 

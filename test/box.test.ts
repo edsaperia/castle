@@ -90,7 +90,17 @@ describe('a run at the puzzle box', () => {
     expect(run.at[0]).toBeCloseTo(0.4, 6);
     tick(run, TICK, { touches: [finger('move', 4, 3.5)] });
     expect(run.at[0]).toBe(1);
-    expect(run.happenings.at(-1)).toMatchObject({ kind: 'knocks', bolt: 0 });
+    expect(run.happenings.at(-1)).toMatchObject({ kind: 'knocks', bolt: 0, by: 1 });
+    // And as it is pushed when it is there already, once.
+    const other = start(SMALL);
+    tick(other, TICK, { touches: [finger('down', 3.5, 4)] });
+    tick(other, TICK, { touches: [finger('move', 3.5, 6)] });
+    tick(other, TICK, { touches: [finger('move', 3.5, 6.2)] });
+    expect(other.happenings.filter(({ kind }) => kind === 'knocks')).toEqual([expect.objectContaining({ bolt: 1 })]);
+    slide(other, 1, 2);
+    tick(other, TICK, { touches: [finger('down', 2.5, 0.5)] });
+    tick(other, TICK, { touches: [finger('move', 2.4, 0.5)] });
+    expect(other.happenings.at(-1)!.kind).toBe('taken');
   });
 
   it('lets a bolt go to the nearest square, and counts a slide only if it is another than before', () => {
@@ -99,6 +109,32 @@ describe('a run at the puzzle box', () => {
     expect([run.at[1], run.slides]).toEqual([2, 0]);
     slide(run, 1, 2.6);
     expect([run.at[1], run.slides]).toEqual([3, 1]);
+  });
+
+  it('counts one bolt moved twice in a row as one slide, and as none if it is back', () => {
+    const run = start(SMALL);
+    slide(run, 2, 1);
+    slide(run, 2, 4);
+    expect(run.slides).toBe(1);
+    slide(run, 2, 2);
+    expect(run.slides).toBe(0);
+    slide(run, 2, 4);
+    slide(run, 1, 3);
+    slide(run, 2, 0);
+    expect(run.slides).toBe(3);
+  });
+
+  it('lets the gold bolt run on out by itself, once its way is clear and it is pulled that way', () => {
+    const run = start(SMALL);
+    slide(run, 0, 1);
+    expect(run.at[0]).toBe(1);
+    slide(run, 2, 4);
+    slide(run, 1, 0);
+    slide(run, 0, 0.8);
+    expect(run.since).toBeUndefined();
+    slide(run, 0, 2);
+    expect(run.since).toBeGreaterThan(0);
+    expect(run.slides).toBe(4);
   });
 
   it('takes the bolt that is nearest to a finger just beside it, and none from far off', () => {

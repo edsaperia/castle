@@ -144,14 +144,18 @@ export function createBoxView({ group, library }: MinigameStage, { at, away }: B
     draw(now, seconds) {
       clock += seconds;
       const since = now.since ?? -1;
+      const knock = now.happenings.filter(({ kind }) => kind === 'knocks').at(-1);
       pieces.forEach((one, k) => {
         const [x, y] = middle(k, now.at[k]);
         // Once the gold one is out, the rest sink into their grooves, one after another.
         const back = k === 0 ? 0 : ease((since - OPENS.bolts - OPENS.each * (k - 1)) / 0.14);
-        one.position.set(x, y, (now.held === k ? 0.07 : 0) - back * THICK * 0.7);
+        // One that is in the way of another shakes as it is knocked.
+        const shakes = knock && knock.by === k ? 0.05 * Math.sin((now.time - knock.at) * 60) * Math.max(0, 1 - (now.time - knock.at) / 0.28) : 0;
+        const isAcross = knock?.bolt !== undefined && bolts[knock.bolt].isAcross;
+        one.position.set(x + (isAcross ? shakes : 0), y + (isAcross ? 0 : shakes), (now.held === k ? 0.05 : 0) - back * THICK * 0.7);
       });
       const marked = now.held ?? now.shown?.bolt ?? now.cursor;
-      surround(rings, since < 0 ? marked : undefined, marked === undefined ? 0 : now.at[marked], THICK + 0.05);
+      surround(rings, since < 0 ? marked : undefined, marked === undefined ? 0 : now.at[marked], THICK * 0.55);
       surround(target, now.shown && since < 0 ? now.shown.bolt : undefined, now.shown?.to ?? 0, -DEEP + 0.08);
       wayOut.opacity = 0.45 + 0.25 * Math.sin(clock * 4);
       const open = ease((since - OPENS.lid) / OPENS.swings);

@@ -5,7 +5,7 @@ import { isFree, placesOf, roomFor, waysOut, WIDE, type Lid, type Slide } from '
 import { FINGER, HELP, KEYS, OPENS, PAR } from './measures';
 
 export type BoxKind = 'taken' | 'square' | 'knocks' | 'settles' | 'shows' | 'free' | 'out' | 'draws back' | 'opens' | 'open';
-export interface BoxHappening extends Happening<BoxKind> { readonly bolt?: number }
+export interface BoxHappening extends Happening<BoxKind> { readonly bolt?: number; /** What is in the way of one that knocks, if it is not the rim. */ readonly by?: number }
 /** On the lid, in squares from its near left corner. */
 export interface OnLid { readonly x: number; readonly y: number }
 
@@ -21,6 +21,7 @@ export interface BoxRun {
   readonly cursor: number | undefined;
   /** What to slide next, once help comes. */
   readonly shown: Slide | undefined;
+  /** One bolt moved twice in a row has made one slide, and none if it is back where it was. */
   readonly slides: number;
   readonly time: number;
   readonly took: number;
@@ -40,13 +41,15 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   const at = [...rests];
   const happenings: BoxHappening[] = [];
   let [time, slides, quietSince, helps, moves] = [0, 0, 0, 0, 0];
-  let held: { bolt: number; from: number; room: readonly [number, number]; /** The finger, and how far along the bolt it has it. */ finger?: { id: number; grip: number } } | undefined;
+  let held: { bolt: number; from: number; room: readonly [number, number]; /** Whether it is pushed against what stops it, and which way. */ pushes?: 1 | -1 | 0; /** The finger, and how far along the bolt it has it. */ finger?: { id: number; grip: number } } | undefined;
+  /** The slide made last, and where that bolt was before it. */
+  let last: { bolt: number; from: number } | undefined;
   let cursor: number | undefined;
   let shown: Slide | undefined;
   let looking: ReturnType<typeof waysOut> | undefined;
   let freeAt: number | undefined;
   let result: MinigameResult | undefined;
-  const tell = (kind: BoxKind, bolt?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(bolt !== undefined && { bolt }) });
+  const tell = (kind: BoxKind, bolt?: number, by?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(bolt !== undefined && { bolt }), ...(by !== undefined && { by }) });
 
   /** How far a place is from a bolt, in squares: 0 on it. */
   function off(k: number, { x, y }: OnLid): number {
@@ -64,15 +67,30 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
 
   function letGo() {
     if (!held) return;
-    const { bolt, from } = held;
+    const { bolt, from, room: [, high] } = held;
     held = undefined;
-    rests[bolt] = Math.round(at[bolt]);
+    // The gold one, pulled to the right with nothing before it, runs on out by itself.
+    rests[bolt] = bolt === 0 && high === WIDE - bolts[0].long && at[0] > from + 0.15 ? high : Math.round(at[bolt]);
     quietSince = time;
     if (rests[bolt] === from) return;
-    slides++;
+    if (last?.bolt !== bolt) {
+      slides++;
+      last = { bolt, from };
+    } else if (rests[bolt] === last.from) {
+      slides--;
+      last = undefined;
+    }
     if (shown && (shown.bolt === bolt)) shown = undefined;
     looking = undefined;
     tell('settles', bolt);
+  }
+
+  /** What stops a bolt that way, one square on from where it is: another bolt, or nothing but the rim. */
+  function before(which: number, way: 1 | -1): number | undefined {
+    const { long, isAcross, row } = bolts[which];
+    const along = Math.round(at[which]) + (way > 0 ? long : -1) + 0.5;
+    const place = isAcross ? { x: along, y: row + 0.5 } : { x: row + 0.5, y: along };
+    return [...bolts.keys()].find((k) => k !== which && off(k, place) === 0);
   }
 
   /** The held bolt to a place, as far as it can go. */
@@ -80,9 +98,12 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     if (!held) return;
     const { bolt, room: [low, high] } = held;
     const next = Math.min(high, Math.max(low, to));
-    const isAtEnd = next !== at[bolt] && (next === low || next === high);
-    if (isAtEnd && next !== to) tell('knocks', bolt);
-    else if (Math.round(next) !== Math.round(at[bolt])) tell('square', bolt);
+    const pushes = to > high + FINGER.pushes ? 1 : to < low - FINGER.pushes ? -1 : 0;
+    if (pushes && pushes !== held.pushes) {
+      at[bolt] = next;
+      tell('knocks', bolt, before(bolt, pushes));
+    } else if (Math.round(next) !== Math.round(at[bolt])) tell('square', bolt);
+    held.pushes = pushes;
     at[bolt] = next;
     quietSince = time;
   }
