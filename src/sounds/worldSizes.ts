@@ -17,4 +17,4 @@ export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
   taken: -18, 'put down': -18,
   blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
 };
-export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -30, torch: -40, wind: -30 };
+export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -36, torch: -40, wind: -30 };
