@@ -147,10 +147,17 @@ export function startClimb(climb: Climb): ClimbRun {
 
   const furthestNow = (isClean: boolean) => LEAP * (isClean ? SPRING.further : 1);
 
+  /** Before the first leap, with the stick let go: the first hold of the way, so that one who only presses begins well. */
+  function firstHold(push: Spot): number | undefined {
+    if (leaps > 0 || doing.kind !== 'holds' || doing.hold !== 0 || Math.hypot(push.u, push.v) > PUSH) return undefined;
+    const first = holds.findIndex(({ isOnWay }, i) => i > 0 && isOnWay);
+    return first > 0 && effort(holds[first].u - spot.u, holds[first].v - spot.v) <= LEAP ? first : undefined;
+  }
+
   function leap(push: Spot, isClean: boolean) {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
-    const to = pick(push, furthestNow(isClean), true);
+    const to = pick(push, furthestNow(isClean), true) ?? firstHold(push);
     kept = undefined;
     if (to === undefined) {
       // Nothing there, or too far off: the paws feel about, and hold on.
@@ -448,7 +455,7 @@ export function startClimb(climb: Climb): ClimbRun {
     if (doing.kind === 'holds') {
       const isNow = time >= fumbledUntil && time - doing.since <= own.late * kindness();
       if (isNow) moment = { closes: 0, isNow };
-      const near = pick(push, furthestNow(isNow), true);
+      const near = pick(push, furthestNow(isNow), true) ?? firstHold(push);
       if (near !== undefined) aim = { hold: near, needsSpring: false };
       else if (Math.hypot(push.u, push.v) > PUSH) {
         const further = pick(push, furthestNow(true), true);

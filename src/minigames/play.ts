@@ -48,6 +48,8 @@ export interface MinigamePlay {
 const HAND_BACK = 1.1;
 /** A press just after a flight has landed was meant to end the flight, not to leap: in milliseconds. */
 const SETTLES = 450;
+/** What a heist's minigame begins with is said for so long, in seconds. */
+const INTRO = 2;
 /** It goes back over no more than this, 16 m. */
 const FURTHEST_BACK = 8;
 /** And to come from it, when the heist begins one. */
@@ -178,7 +180,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const others = own.others;
       setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
       if (!own.result) {
-        hud.show(own);
+        hud.show(own, !asked && own.seconds < INTRO ? own.intro : undefined);
         return;
       }
       setGuardsInPlay(undefined);

@@ -46,14 +46,14 @@ export interface OpeningPage {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Puts the player somewhere, as the fox. */
   place(player: Player): void;
-  /** The fox is in. Whether the player goes on as the fox: else the heist has just cut to whoever goes first. */
+  /** The fox is in. Whether the player goes on as the fox: else the heist is about to cut to whoever goes first. */
   arrive(late?: number): boolean;
   /** The minigame of the climb: laid on the wall and drawn, to stand still until `go`; `done` is told what its noises cost. Without `go`, it is as it was. */
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking'>;
 }
 
 export interface Opening {
@@ -91,8 +91,8 @@ const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
 const BACK = 1.1;
-/** Seconds from the end of a heist to the table: the music has its last bars, and the last line is read. */
-const HOME_AFTER = 5;
+/** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after the last of the crew is looked at; and at most so long. */
+const HOME_AFTER = { end: 5, look: 2, most: 25 } as const;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
 export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
@@ -115,8 +115,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The narrator's lines, while the briefing lasts, or how the heist went. */
   let briefing: ReturnType<typeof narrate> | undefined;
   let outcome: Narration | undefined;
-  /** Seconds since the heist was over. */
-  let overFor = 0;
+  /** Seconds since the heist was over, and since the last look at the others. */
+  let [overFor, lookedFor] = [0, 0];
+  /** The fox is over the wall, and the camera stays there until the picture has cut to somebody else. */
+  let isParting = false;
   let whole: HTMLElement | undefined;
   let lines: HTMLCanvasElement | undefined;
   let skip: HTMLElement | undefined;
@@ -149,7 +151,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let [since, warmed] = [0, 0];
 
   function go(next: Stage) {
-    [stage, since] = [next, 0];
+    [stage, since, isParting] = [next, 0, false];
     body.classList.toggle('at-table', next !== 'wall' && next !== 'over');
     body.classList.toggle('on-wall', next === 'wall' && !game);
     push?.remove();
@@ -290,7 +292,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (!game) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
     else page.climb.lay(game, (late) => {
       go('over');
-      page.arrive(late);
+      isParting = !page.arrive(late);
     });
   }
 
@@ -464,9 +466,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       }
       if (stage === 'over' && page.mode.isOn() && isWanted && castle) {
         const { state } = page.heist.clock;
-        overFor = state === 'done' || state === 'blown' ? overFor + played : 0;
-        if (overFor > HOME_AFTER) {
-          overFor = 0;
+        const isEnded = state === 'done' || state === 'blown';
+        overFor = isEnded ? overFor + played : 0;
+        lookedFor = isEnded && !page.heist.isLastLooking ? lookedFor + played : 0;
+        if (overFor > HOME_AFTER.most || overFor > HOME_AFTER.end && lookedFor > HOME_AFTER.look) {
+          [overFor, lookedFor] = [0, 0];
           void open(true);
         }
       }
@@ -520,7 +524,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage !== 'air' && (stage !== 'wall' || game)) return false;
       if (stage === 'wall' && !grip) {
         go('over');
-        back = page.arrive() ? 1 : 0;
+        isParting = !page.arrive();
+        back = isParting ? 0 : 1;
         return false;
       }
       const isHeld = stage === 'air';
@@ -544,6 +549,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         onWall = climbView(foothold, { x: standing.x, y: standing.y, z: standing.z });
         return between(onWall, onWall, 0);
       }
+      // Until the picture is copied for the cut, which closes on the fox where it is.
+      if (isParting && page.heist.cut?.isPlaying) isParting = false;
+      if (isParting && onWall) return between(onWall, onWall, 0);
       if (stage === 'over' && onWall && back > 0) {
         back = Math.max(0, back - lasted / BACK);
         const k = 1 - back;

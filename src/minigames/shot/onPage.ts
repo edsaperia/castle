@@ -1,17 +1,23 @@
 // The shot as the page plays it: the run in its room, turned into a body with a raised bow, a camera over its shoulder,
 // and words.
 import type { OpenCastle } from '../../castle/createCastle';
+import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
 import { SHOT, WIND } from './measures';
 import { rangeIn, type Range } from './place';
 import { startShot, type ShotRun } from './shot';
+import { createShotEars } from './sounds';
 import { createShotView, type ShotView } from './view';
 import { resultWords, saysNow, taskOf } from './words';
+
+/** A sack is let fall no further than this, as it is drawn. */
+const LOWEST_FLOOR = metres(12);
 
 function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
   const run = startShot(range, level);
   const { feet } = range;
   let view: ShotView | undefined;
+  const ears = createShotEars(run, ({ x, y, z }) => level.surfaceBelow(x, z, y, y - LOWEST_FLOOR) ?? feet.y);
   const loosedAt = () => run.happenings.filter(({ kind }) => kind === 'loosed').at(-1)?.at ?? -1;
   return {
     round: range.round,
@@ -25,6 +31,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
       const now = saysNow(run);
       return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
+    intro: range.marks.some(({ kind }) => kind === 'lantern') ? 'Too much light in here. Out with the crossbow.' : 'Out with the crossbow.',
     get button() { return run.winding > 0 ? 'Winding' : run.steady <= 0.2 ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
     get meter() { return run.breath; },
     meterName: 'Breath',
@@ -37,6 +44,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
     get verdict() { return run.result && resultWords(run.result, run.hitAt.filter((one) => one === undefined).length, range.marks.length); },
     ends: { ...feet, yaw: range.yaw },
     others: [],
+    heard: ears,
     draw(stage, seconds) { (view ??= createShotView(stage, run)).draw(run, seconds); },
     dispose() {
       view?.dispose();

@@ -47,7 +47,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 | done | *Done* | everyone's tune at once with the whole band, twice round, then nothing |
 
 - **What comes next** is decided bar by bar in `game/score.ts`.
-- **Cues** (`game/cues.ts`) are short sounds that begin on the next step of the bar and take their notes from what the bass has there. The music itself plays *taken* and *beat done*. The rest are ready for the parts of the heist that will want them, by `heistMusic.cue(name)`: *stage done*, *wrong way*, and one for each film cut: *wipe*, *iris* and *straight cut*.
+- **Cues** (`game/cues.ts`) are short sounds that begin on the next step of the bar and take their notes from what the bass has there. The music itself plays *taken* and *beat done*. The page plays the rest, by `heistMusic.cue(name)`, as the heist tells of them: *stage done* and *wrong way* (`heist-cue`), and one for each film cut: *wipe*, *iris* and *straight cut* (`heist-cut`).
 - **Still to come, with those parts of the heist:** a lift for each round, a held moment at the offer between rounds, and music for the way out. Each is a scene to add: its theme in `scenes.ts`, and when it is heard in `score.ts`.
 - **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`.
 - **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It keeps quiet when an iPhone's silent switch is on, and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.

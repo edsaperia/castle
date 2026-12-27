@@ -64,6 +64,11 @@ body.minigame-aims #minigame-now {
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
+/* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
+#minigame-now.verdict {
+  top: calc(136px + var(--safe-top));
+}
+
 #minigame-now.shown {
   opacity: 1;
 }

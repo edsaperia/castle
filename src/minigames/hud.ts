@@ -7,7 +7,8 @@ import './minigames.css';
 export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void }
 
 export interface MinigameHud {
-  show(playing: Playing): void;
+  /** `intro` is said in place of what matters just now. */
+  show(playing: Playing, intro?: string): void;
   /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
   /** How it went, for a moment, in a heist, which goes on. */
@@ -66,7 +67,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   };
 
   return {
-    show(playing) {
+    show(playing, intro) {
       card.hidden = true;
       box.hidden = false;
       page.classList.add('minigame');
@@ -74,8 +75,9 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       put(task, says.task);
       put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
       clock.classList.toggle('is-behind', playing.seconds > playing.par);
-      if (says.now) put(now, says.now);
-      now.classList.toggle('shown', says.now !== undefined);
+      const words = intro ?? says.now;
+      if (words) put(now, words);
+      now.classList.toggle('shown', words !== undefined);
       meter.classList.toggle('shown', playing.meter !== undefined && playing.meter < 0.995);
       meter.classList.toggle('low', (playing.meter ?? 1) < 0.3);
       put(meterName, playing.meterName);
@@ -105,7 +107,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     },
     tell(verdict) {
       put(now, verdict);
-      now.classList.add('shown');
+      now.classList.add('shown', 'verdict');
       telling = setTimeout(() => now.classList.remove('shown'), 2600);
     },
     refuse(words) {
@@ -117,6 +119,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     },
     hide() {
       clearTimeout(telling);
+      now.classList.remove('verdict');
       box.hidden = card.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');

@@ -63,7 +63,7 @@ Of the first 15 castles that the page makes, 14 have a wall to climb; the other,
 
 Across a great hall, a court or a gate hall, over the fox's shoulder: put out the lanterns, cut the rope that a sack hangs on, ring the bell. Never at anybody.
 
-**The skill:** point with the stick, or by swiping with the right thumb (the mouse, on a computer). The bow sways. **Hold the button and the breath is held: the ring closes and the bow steadies. Let go to shoot.** The breath lasts a few seconds, and then the bow shakes. A bolt falls as it flies (8 cm at 7 m, 40 cm at 16 m), and lanterns and sacks swing: far shots are aimed over the mark, and ahead of it. After a miss one is told which way it went, and from round 4 that there is no gold ring. The bow takes a second and a half to wind, which the ring shows, and there are only three or four bolts to spare. In the first three rounds the ring turns gold when a bolt loosed now would hit; after that it is one's own eye. The bow turns no faster than half its pace near a mark, so that a thumb can settle on it, and faster after the stick has been pushed all the way for a moment. A rope can be cut anywhere along it.
+**The skill:** point with the stick, or by swiping with the right thumb (the mouse, on a computer). The bow sways. **Hold the button and the breath is held: the ring closes and the bow steadies. Let go to shoot.** The breath lasts a few seconds, and then the bow shakes. A bolt falls as it flies (8 cm at 7 m, 40 cm at 16 m), and lanterns and sacks swing: far shots are aimed over the mark, and ahead of it. In a heist, *Too much light in here. Out with the crossbow.* is said first. After a miss one is told which way it went, and from round 4 that there is no gold ring. The bow takes a second and a half to wind, which the ring shows, and there are only three or four bolts to spare. In the first three rounds the ring turns gold when a bolt loosed now would hit; after that it is one's own eye. The bow turns no faster than half its pace near a mark, so that a thumb can settle on it, and faster after the stick has been pushed all the way for a moment. A rope can be cut anywhere along it.
 
 | Round | Marks | How far off | Swing, each way | Sway | Breath | Bolts to spare |
 |---|---|---|---|---|---|---|
@@ -79,6 +79,7 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 | `place.ts` | Finds a room, somewhere to stand in it, and places on its walls for the marks, each in plain sight all along its swing, and nothing near the camera: `rangeIn(storeys, level, round, seed)`. Nine castles tried have one for every round, but for one of them at round 5 |
 | `shot.ts` | The shot itself, tick by tick. The bolts are the prototypes' own (`src/play/bolts.ts`) |
 | `onPage.ts`, `view.ts`, `words.ts`, `src/props/shotTargets.ts` | The body and the camera, the drawing, and all that is said |
+| `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)) |
 
 A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
 

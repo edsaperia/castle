@@ -27,6 +27,8 @@ export interface Playing {
   /** Where it is seen from, `seconds` after the last picture. */
   camera(seconds: number): View;
   readonly says: Says;
+  /** What is said first when a heist begins it, for the player was walking a moment ago. */
+  readonly intro?: string;
   /** What the button does now. */
   readonly button: string;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */

@@ -64,10 +64,8 @@ await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.
 await point('touchEnd', []);
 step('the left thumb points and a tap anywhere on the right leaps');
 
-await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
-await playClimbOut(page);
-// What it tells of and what is played, from now on.
-await page.evaluate(() => {
+/** Writes down what the minigame tells of and what is played, from now on. */
+const listen = () => page.evaluate(() => {
   const { minigames, sounds } = (window as any).castleChecks;
   const { run } = minigames.playing;
   const kept = ((window as any).kept = { told: [] as string[], heard: [] as string[] });
@@ -82,6 +80,11 @@ await page.evaluate(() => {
   };
   look();
 });
+const count = (all: string[], ...names: string[]) => all.filter((one) => names.includes(one)).length;
+const said = (all: string[]) => [...new Set(all)].map((name) => `${name} ${count(all, name)}`).join(', ');
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
+await playClimbOut(page);
+await listen();
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 6, null, limit);
 await picture('minigames-3-climbing');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
@@ -94,13 +97,12 @@ assert.ok(Math.hypot(onWalk.x - player[0], onWalk.y - player[1], onWalk.z - play
 step(`a climb played out ends on the wall-walk, ${grade}: "${card!.slice(0, 80)}…"`);
 
 const { told, heard } = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
-const count = (all: string[], name: string) => all.filter((one) => one === name).length;
 // The two are looked at one after the other in a picture, so that one may be on this side of the beginning for either.
 for (const [kind, name] of [['catch', 'paws catch'], ['hook', 'hook thrown'], ['swing', 'hook bites'], ['crumbles', 'stone lands'], ['heard', 'who is there']]) {
   assert.ok(Math.abs(count(told, kind) - count(heard, name)) <= 1, `${kind} ${count(told, kind)} times, and “${name}” ${count(heard, name)} times`);
 }
 assert.ok(count(heard, 'paws catch') > 3);
-step(`it is heard: ${[...new Set(heard)].map((name) => `${name} ${count(heard, name)}`).join(', ')}`);
+step(`it is heard: ${said(heard)}`);
 
 await page.locator('#minigame-card button', { hasText: 'Again' }).click();
 await isBegun();
@@ -134,6 +136,8 @@ await point('touchMove', [{ x: 610, y: 200, id: 3 }]);
 await point('touchEnd', []);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.bolts === 4, null, { timeout: 10_000 });
 step('the shot steadies while the right thumb is held, and looses a bolt when it lets go');
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
+await listen();
 await playShotOut(page);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.hitAt.some((at: number | undefined) => at !== undefined), null, limit);
 await picture('minigames-8-a-hit');
@@ -142,6 +146,13 @@ await picture('minigames-9-shot-out');
 assert.equal(await run('run.hitAt.every((at) => at !== undefined)'), true);
 assert.match((await page.textContent('#minigame-card'))!, /Every one|Done/);
 step(`the lanterns are put out: "${(await page.textContent('#minigame-card'))!.slice(0, 60)}…"`);
+
+const shot = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
+for (const [kinds, name] of [[['loosed'], 'bow looses'], [['wound'], 'bow is ready'], [['missed'], 'bolt on stone'], [['hit', 'centre'], 'glass breaks']] as const) {
+  assert.ok(Math.abs(count(shot.told, ...kinds) - count(shot.heard, name)) <= 1, `${kinds} ${count(shot.told, ...kinds)} times, and “${name}” ${count(shot.heard, name)} times`);
+}
+assert.ok(count(shot.heard, 'glass breaks') >= 1 && count(shot.heard, 'heart beats') >= 1);
+step(`the shot is heard: ${said(shot.heard)}`);
 
 // With none asked for, nothing of it.
 await page.goto('http://localhost:4396/castle/?seed=6&time=noon');
