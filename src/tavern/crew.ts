@@ -10,6 +10,7 @@ import { createRegards, faceOf, nodding, placeOf, SEAT_OF, sitting, SITTERS, typ
 import { COLOURS, type Strengths } from './lights';
 import { createLoot, disposeLoot } from './loot';
 import { FIRE, MOON_GOES, TABLE, type Place } from './places';
+import { TAVERNS } from './taverns';
 import { SHADOW_FAR, SHADOW_REACH, SHADOWS, type Room } from './room';
 
 /** Over the feet of a hanging bat, the ceiling it holds (src/crew/bat.ts), in metres. */
@@ -132,7 +133,7 @@ const REST = { left: 0, up: 0 };
 const NOBODYS = {} as Pose;
 
 /** Whoever has no model file by now sits there plain: wait for `readyCrew` first. */
-export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): TavernCrew {
+export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire: Place = TAVERNS.corner.fire): TavernCrew {
   const object = new THREE.Group();
   // The figures are in grid units; the tavern is in metres.
   const people = new THREE.Group();
@@ -143,7 +144,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
   const vector = (place: Place) => ({ value: new THREE.Vector3(...place) });
   const uniforms = {
     ...room.shadow, strengths: strengthsNow, fireAt: vector(FIRE), moonFrom: { value: new THREE.Vector3(...MOON_GOES).negate().normalize() },
-    candleColour: vector(COLOURS.candle), fireColour: vector(COLOURS.fire), moonColour: vector(COLOURS.moon),
+    candleColour: vector(COLOURS.candle), fireColour: vector(fire), moonColour: vector(COLOURS.moon),
   };
   const materials: THREE.Material[] = [];
   const inThisLight = (look: THREE.MeshLambertMaterialParameters = { vertexColors: true, side: THREE.DoubleSide }) => {

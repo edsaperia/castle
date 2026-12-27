@@ -13,6 +13,7 @@ import { createPlanSheet } from './planSheet';
 import { openRoom } from './room';
 import { createSkyline } from './skyline';
 import { createAir } from './smoke';
+import { TAVERNS, type TavernName } from './taverns';
 
 /** What the camera is on. */
 export type View = 'all' | 'plan' | 'over the plan' | Sitter;
@@ -63,14 +64,15 @@ const FAR = new THREE.Vector3(...CAMERA).distanceTo(new THREE.Vector3(...LOOK_AT
 /** The slow move in as the scene opens: from how much further off, and how many seconds. */
 const OPENING = { from: 1.09, seconds: 14 };
 
-export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise<Tavern> {
+export async function createTavern(canvas: HTMLCanvasElement, seed = 1, name: TavernName = 'corner'): Promise<Tavern> {
+  const own = TAVERNS[name];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.info.autoReset = false;
   // A phone makes a castle beside this, and has little memory; under the brush nobody sees the difference.
   const isPhone = matchMedia('(pointer: coarse)').matches;
   const sheet = createPlanSheet();
-  const [room] = await Promise.all([openRoom(sheet.texture), readyCrew()]);
-  const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(isPhone ? 2 : 4), createSkyline()];
+  const [room] = await Promise.all([openRoom(sheet.texture, name), readyCrew()]);
+  const [crew, air, finish, skyline] = [createTavernCrew(room, seed, own.fire), createAir(seed, own.fire), createFinish(isPhone ? 2 : 4), createSkyline()];
   const scene = new THREE.Scene();
   scene.add(room.object, crew.object, air.object, skyline.object);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
@@ -103,12 +105,12 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   const turned = (PLAN.turn * Math.PI) / 180;
   const [upright, sheetUp] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(turned), 0, -Math.cos(turned))];
 
-  let strengths: Strengths = flicker(0);
+  let strengths: Strengths = flicker(0, own);
   function pass(seconds: number) {
     time += seconds;
     // A candle blown out goes at once; one that is lit takes.
     lit += ((isLit ? (isLow ? LOW : 1) : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
-    const burning = flicker(time);
+    const burning = flicker(time, own);
     strengths = { ...burning, candle: burning.candle * lit };
 
     const goal = placed(view);
