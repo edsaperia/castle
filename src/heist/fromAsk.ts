@@ -30,13 +30,19 @@ const SUBJECTS: Record<Sign['kind'], readonly string[]> = {
 };
 const CREW: readonly CrewName[] = ['fox', 'bat', 'mouse', 'dachshund', 'cat'];
 const HEIGHTS: readonly Whereabouts['height'][] = ['ground', 'low', 'high', 'top'];
-/** Rooms at most between two stops: today's plans pass 8 to 15 on a way. */
-const MOST_ROOMS = 15;
+/** Things passed at most between two stops on one floor, and for each floor climbed, as the floor plan gives them (#106). */
+const MOST_LEVEL = 8;
+const MOST_PER_FLOOR = 13;
+/** Paths to the top room in the demo's castles: no more of the crew than that (#106). */
+const DEMO_PATHS = 4;
 
-/** What a heist asks of a castle, from its seed: `crew` of them, about six beats in all, the crown last. */
-export function writeAsk(seed: number, crewSize = 1): HeistAsk {
+/**
+ * What a heist asks of a castle, from its seed: `crewSize` of them, but no more than the castle has `paths` to its top
+ * room; about six beats in all, the crown last.
+ */
+export function writeAsk(seed: number, crewSize = 1, paths = DEMO_PATHS): HeistAsk {
   const rng = createRng((seed * 104_729) ^ 0x5a17);
-  const crew = CREW.slice(0, Math.max(1, Math.min(CREW.length, crewSize)));
+  const crew = CREW.slice(0, Math.max(1, Math.min(CREW.length, paths, crewSize)));
   const pool = [...PURPOSES];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -70,7 +76,8 @@ export function writeAsk(seed: number, crewSize = 1): HeistAsk {
     for (let i = 1; i < own.length; i++) {
       const [from, to] = [own[i - 1], own[i]];
       const [a, b] = [HEIGHTS.indexOf(from.where.height), HEIGHTS.indexOf(to.where.height)];
-      ways.push({ from: from.id, to: to.id, climb: b > a ? 'up' : b < a ? 'down' : 'level', mostRooms: MOST_ROOMS, rank: to.rank });
+      // A height class apart is taken as a floor climbed: the floor plan resolves heights to floors, and says.
+      ways.push({ from: from.id, to: to.id, climb: b > a ? 'up' : b < a ? 'down' : 'level', mostRooms: a === b ? MOST_LEVEL : MOST_PER_FLOOR * Math.abs(b - a), rank: to.rank });
     }
   }
   // At each way's forks, a true sign and a false one: the same kind, telling different things.
@@ -136,8 +143,17 @@ export function answerFromCastle(ask: HeistAsk, dressed: DressedCastle, graph: N
     return { asked: way, given: true, rooms };
   });
 
+  // The second part, once furnished: each thing, if the room given has one of that kind to take.
+  const things = ask.stops.flatMap((stop): HeistAnswer['things'] => {
+    if (!stop.thing) return [];
+    const asked = { stop: stop.id, thing: stop.thing };
+    const place = roomOf.get(stop.id);
+    if (!place) return [{ asked, given: false, why: 'the stop was not given' }];
+    if (place.source?.kind !== stop.thing.kind) return [{ asked, given: false, why: `no ${stop.thing.kind.toLowerCase()} to take in the ${stop.purpose}` }];
+    return [{ asked, given: true, rooms: [place.room] }];
+  });
   const signs = ask.signs.map((sign): Given<Sign> => ({ asked: sign, given: false, why: 'the dressing places no signs yet' }));
-  return { stops, ways, signs };
+  return { stops, ways, things, signs };
 }
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
@@ -164,6 +180,7 @@ export function planFromAnswer(ask: HeistAsk, answer: HeistAnswer, dressed: Dres
   const making = { graph, level, names, map, inside };
   const crownPlaces = crownPlacesOf(graph, names);
   const [dropped, unkept]: string[][] = [[], []];
+  for (const thing of answer.things) if (!thing.given && answer.stops.some((one) => one.asked.id === thing.asked.stop && one.given)) unkept.push(`the ${thing.asked.thing.kind.toLowerCase()}: ${thing.why}`);
   for (const way of answer.ways) if (!way.given && answer.stops.some((one) => one.asked.id === way.asked.to && one.given)) unkept.push(`the way to the ${answer.stops.find((one) => one.asked.id === way.asked.to)!.asked.purpose}: ${way.why}`);
   // Lowest rank first, in the words of what was dropped.
   const notGiven = [...answer.stops].filter((one) => !one.given).sort((a, b) => rankOrder[a.asked.rank] - rankOrder[b.asked.rank]);
@@ -187,7 +204,8 @@ export function planFromAnswer(ask: HeistAsk, answer: HeistAnswer, dressed: Dres
     if (!walker) continue;
     // By the way given, kept to its rooms, if there is one and it can be walked; else the shortest, round the crown room.
     const way = answer.ways.find(({ asked }) => asked.to === stop.id);
-    const kindName = stop.thing && place.source?.kind === stop.thing.kind ? 'pick up' : 'walk';
+    const thing = answer.things.find(({ asked }) => asked.stop === stop.id);
+    const kindName = thing?.given ? 'pick up' : 'walk';
     const by = (find: (ends: number[]) => ReturnType<typeof routeTo>) => beatIn(making, { ...walker, hour }, place, kindName, stop.who, find)
       ?? (kindName === 'pick up' ? beatIn(making, { ...walker, hour }, place, 'walk', stop.who, find) : undefined);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);

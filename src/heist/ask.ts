@@ -59,7 +59,10 @@ export interface Way {
   from: string;
   to: string;
   climb: 'level' | 'up' | 'down';
-  /** At most this many rooms between the two stops. */
+  /**
+   * At most this many things passed between the two stops: rooms, stretches of corridor and stairs alike (#106). The
+   * floor plan's builder gives about 8 on one floor and 13 for each floor climbed; ask for less and it will often not be.
+   */
   mostRooms: number;
   rank: Rank;
   second?: { climb: 'level' | 'up' | 'down'; mostRooms: number; rank: Rank };
@@ -85,7 +88,7 @@ export interface Sign {
 export interface HeistAsk {
   /** The same seed always gives the same ask, and the same castle. */
   seed: number;
-  /** In the order they first play. */
+  /** In the order they first play: at most as many as the castle has paths to its top room (#106), 4 in the demo. */
   crew: CrewName[];
   stops: Stop[];
   ways: Way[];
@@ -96,15 +99,24 @@ export interface HeistAsk {
 export type Given<T> = { asked: T; given: true; rooms: string[] } | { asked: T; given: false; why: string };
 
 /**
- * What the castle says back, for the plan to be told from. Every ask appears once, given or not. When a must cannot be
- * given, the generator tries its next seeds a few times; then the beat is dropped and the plan rewritten. A castle is
- * always made.
+ * What the castle says back, for the plan to be told from, in two parts (#106): the floor plan answers for the stops and
+ * ways; whether each thing fitted, and where the signs hang, is known only once the rooms are furnished. Every ask appears
+ * once, given or not. When a must cannot be given, the generator tries its next seeds a few times; then the beat is
+ * dropped and the plan rewritten. A castle is always made.
  */
-export interface HeistAnswer {
+export interface PlanAnswer {
   /** Each stop's room and the floor it resolved to, or why there is none. */
   stops: (Given<Stop> & { floor?: number })[];
   /** Each way's rooms, first stop to last, or why there is none. */
   ways: Given<Way>[];
+}
+
+/** The second part of the answer, once the rooms are furnished. */
+export interface FurnishedAnswer {
+  /** Each stop's thing, as the stop asked it, in the stop's room, or why it does not fit. */
+  things: Given<{ stop: string; thing: NonNullable<Stop['thing']> }>[];
   /** Each sign, with the rooms at whose forks it stands, or why not. */
   signs: Given<Sign>[];
 }
+
+export type HeistAnswer = PlanAnswer & FurnishedAnswer;

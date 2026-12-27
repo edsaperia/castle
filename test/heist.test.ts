@@ -208,8 +208,35 @@ describe('a heist written first, and what a castle gives of it', () => {
       const [t, f] = ask.signs.filter((sign) => sign.way.from === way.from && sign.way.to === way.to);
       expect([t.isTrue, f.isTrue, t.kind === f.kind, t.subject === f.subject]).toEqual([true, false, true, false]);
     }
+    // Up to 8 things passed on one floor, 13 for each floor climbed (#106): a height class apart counts as a floor.
+    const HEIGHT = { ground: 0, low: 1, high: 2, top: 3 };
+    for (const { from, to, mostRooms } of ask.ways) {
+      const floors = Math.abs(HEIGHT[byId.get(to)!.where.height] - HEIGHT[byId.get(from)!.where.height]);
+      expect(mostRooms).toBe(floors === 0 ? 8 : 13 * floors);
+    }
+    expect(ask.ways.map(({ mostRooms }) => mostRooms)).toContain(8);
     expect(writeAsk(5, 2)).toEqual(ask);
     expect(writeAsk(6, 2).stops.map(({ purpose }) => purpose)).not.toEqual(ask.stops.map(({ purpose }) => purpose));
+  });
+
+  it('asks for no more of the crew than the castle has paths to its top room', () => {
+    expect(writeAsk(1, 5).crew).toEqual(['fox', 'bat', 'mouse', 'dachshund']);
+    expect(writeAsk(1, 5, 2).crew).toEqual(['fox', 'bat']);
+    expect(writeAsk(1, 3, 6).crew).toEqual(['fox', 'bat', 'mouse']);
+  });
+
+  it('answers each thing asked in the second part, once furnished, and picks up only what was given', () => {
+    each(({ dressed, graph, level }) => {
+      const ask = writeAsk(dressed.plan.seed);
+      const answer = answerFromCastle(ask, dressed, graph);
+      expect(answer.things.map(({ asked }) => asked.stop)).toEqual(ask.stops.filter(({ thing }) => thing).map(({ id }) => id));
+      const { plan } = planFromAnswer(ask, answer, dressed, graph, level);
+      const takenIn = new Set(answer.things.flatMap((one) => (one.given ? one.rooms : [])));
+      for (const beat of plan.beats) if (beat.kind === 'pick up') expect(takenIn.has(beat.where.room)).toBe(true);
+      // With no thing given, nothing is picked up.
+      const none = { ...answer, things: answer.things.map((one) => ({ asked: one.asked, given: false as const, why: 'none' })) };
+      expect(planFromAnswer(ask, none, dressed, graph, level).plan.beats.every(({ kind }) => kind === 'walk')).toBe(true);
+    });
   });
 
   it('is told as a plan from the answer alone, every stop given in its room, and passes every check', () => {
