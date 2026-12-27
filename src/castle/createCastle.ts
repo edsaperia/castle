@@ -1,4 +1,5 @@
 // A whole castle to walk in, from a recipe and a seed: its plan, its stone, its land, and where the player starts.
+import { createSnuffed, type Snuffed } from './snuffed';
 import * as THREE from 'three';
 import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
@@ -276,6 +277,8 @@ export interface CastleShape {
   pits: Uint8Array<ArrayBuffer> | null;
   /** Its dungeon, with what of it stands open. */
   dungeon?: Dungeon;
+  /** Which of its candles have been put out. */
+  snuffed: Snuffed;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape {
@@ -285,7 +288,7 @@ export interface OpenCastle extends CastleShape {
 }
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places) };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed() };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();

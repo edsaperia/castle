@@ -148,15 +148,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   }, 0);
   const effort = { left: searches };
   let spare: FloorPlan | undefined;
-  // First with the crossings that were asked for. Without them it is all just as it is for an ask that has none. A castle's grand feature stays.
-  let hasCrossings = Boolean(asked.places?.some(({ is }) => is === 'crossing'));
+  // First with all the places that were asked for. Without those that were only a wish it is all just as it is for an ask that has none of them.
+  let places = asked.places ?? [];
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
-    const places = (asked.places ?? []).filter(({ is, by }) => (is !== 'crossing' || hasCrossings) && by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to))));
-    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places } : {}) } };
+    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
@@ -172,8 +171,9 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     } catch (error) {
       if (!(error instanceof OutOfEffort)) throw error;
     }
-    if (hasCrossings) {
-      [hasCrossings, spare, round, effort.left] = [false, undefined, -1, searches];
+    if (places.some(({ rank }) => rank !== 'must')) {
+      places = places.filter(({ rank }) => rank === 'must');
+      [spare, round, effort.left] = [undefined, -1, searches];
       continue;
     }
     if (spare) return spare;
