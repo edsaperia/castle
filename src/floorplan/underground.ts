@@ -530,7 +530,9 @@ class Digger {
     const index = this.routes.findIndex((route) => at(route, up.before) >= 0 && !this.dips.has(this.routes.indexOf(route)));
     if (index < 0) return false;
     const route = this.routes[index];
-    const [under, start] = [this.walk(0, down.foot, up.foot), this.walk(1, route[0].cell, down.before)];
+    // By its own way as far as the stair, which can also start elsewhere in the gate hall.
+    const start = at(route, down.before) >= 0 ? route.slice(0, at(route, down.before) + 1).map(({ cell }) => cell) : this.walk(1, route[0].cell, down.before);
+    const under = this.walk(0, down.foot, up.foot);
     if (!under || !start) return false;
     const spot = (floor: number) => (cell: string): Spot => ({ floor, cell });
     this.routes = this.routes.map((was, i) => (i !== index ? was
