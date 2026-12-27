@@ -4,6 +4,7 @@ import type { ClimbRun } from './climb';
 import { GUARD } from './measures';
 
 export const TASK = 'Up the wall, and over the top.';
+export const TASK_TO_WINDOW = 'Up the wall, to the open window.';
 
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.6;
@@ -42,7 +43,13 @@ export function saysNow(run: ClimbRun): string | undefined {
   return undefined;
 }
 
-export function resultWords({ grade, mistakes, noises }: MinigameResult, isHelped: boolean): string {
+export function resultWords({ grade, mistakes, noises }: MinigameResult, isHelped: boolean, toWindow = false): string {
+  if (toWindow) {
+    if (isHelped) return 'In at the window, on a friend’s rope.';
+    if (grade === 'well') return mistakes === 0 && noises === 0 ? 'In at the window, and nobody the wiser.' : 'In at the window, in good time.';
+    if (grade === 'slowly') return 'In at the window, at last.';
+    return noises > 2 ? 'In at the window. Half the castle heard.' : 'In at the window, the hard way.';
+  }
   if (isHelped) return 'Over the top, on a friend’s rope.';
   if (grade === 'well') return mistakes === 0 && noises === 0 ? 'Over the top, and nobody the wiser.' : 'Over the top, in good time.';
   if (grade === 'slowly') return 'Over the top, at last.';

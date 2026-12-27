@@ -31,6 +31,8 @@ export interface ClimbWall {
   readonly foot: number;
   /** How far out from it the air is free. */
   readonly air: number;
+  /** Where the camera is before it: so far out, and turned so far along the wall, in radians, more than 0 to look to the right. Undefined for straight at it from no further than the usual. */
+  readonly seenFrom?: { readonly out: number; readonly slant: number };
   /** The height of the walk along its top, or of the sill that is climbed to. */
   readonly walk: number;
   /** What it is climbed to: the battlements all along its top, or one open window. */
@@ -256,7 +258,7 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
 
   if (window) {
     const top = topAt(level, pieces, window);
-    return top && { pieces, width, foot, air, walk, goal: 'window', tops: [top], proud };
+    return top && { pieces, width, foot, air, seenFrom: viewOfHeight(level, pieces, width, foot, walk), walk, goal: 'window', tops: [top], proud };
   }
 
   // Over the top where the battlements are low, with room to stand behind them.
@@ -283,6 +285,45 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
   }
   if (!tops.length) return undefined;
   return { pieces, width, foot, air, walk, goal: 'battlements', tops, proud };
+}
+
+/** How far out the camera may be from a wall high up, the furthest first, and how far turned along it. */
+const FROM_HIGH = { outs: [7.4, 6.6, 5.8, 5, 4.2].map(metres), slants: [0.62, 0.46, 0.3, 0.15, 0] } as const;
+/** What a view along the wall is worth against being further out, in grid units for each radian and for each unit that is seen past the wall. */
+const SEEN = { slant: 2.4, open: 0.12, furthest: metres(60) } as const;
+
+/** The best place for the camera before a wall high up: well out, and looking along it, so that the ground far below is seen past it. */
+function viewOfHeight(level: Level, pieces: readonly Piece[], width: number, foot: number, walk: number): NonNullable<ClimbWall['seenFrom']> {
+  let best: { out: number; slant: number; worth: number } | undefined;
+  for (const size of FROM_HIGH.slants) for (const slant of size ? [size, -size] : [0]) for (const out of FROM_HIGH.outs) {
+    let open = Infinity;
+    for (const share of [0.15, 0.5, 0.85]) for (const v of [foot + 0.3, (foot + walk) / 2, walk + metres(0.5)]) {
+      const from = placeOn({ pieces }, width * share, v, FURTHEST_OUT);
+      const to = cameraAt({ pieces, seenFrom: { out, slant } }, width * share, v);
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const far = Math.hypot(dx, dz);
+      if (level.cast!(from.x, v, from.z, dx / far, 0, dz / far, far + metres(0.4))) open = -Infinity;
+      if (open === -Infinity) break;
+      // Out past the wall, at the side of the picture that looks along it.
+      const yaw = to.yaw - Math.sign(slant) * 0.5;
+      const hit = level.cast!(to.x, v, to.z, -Math.sin(yaw), 0, -Math.cos(yaw), SEEN.furthest);
+      open = Math.min(open, hit?.distance ?? SEEN.furthest);
+    }
+    if (open === -Infinity) continue;
+    const worth = out + SEEN.slant * size + SEEN.open * open;
+    if (!best || worth > best.worth) best = { out, slant, worth };
+    break;
+  }
+  return best ? { out: best.out, slant: best.slant } : { out: LEAST_AIR - metres(0.4), slant: 0 };
+}
+
+/** The camera's place and yaw before a place on a wall, by `seenFrom`. */
+export function cameraAt(wall: Pick<ClimbWall, 'pieces'> & { readonly seenFrom: NonNullable<ClimbWall['seenFrom']> }, u: number, v: number, share = 1): Place & { yaw: number } {
+  const { out, slant } = wall.seenFrom;
+  const at = placeOn(wall, u, v, 0);
+  // Round the place on the wall that it looks at. To look to the right it stands to the left, and is turned clockwise.
+  const yaw = at.yaw - slant * share;
+  return { x: at.x + Math.sin(yaw) * out * share, y: v, z: at.z + Math.cos(yaw) * out * share, yaw };
 }
 
 /** The sill of a window, and the first place inside where there is room to stand. */

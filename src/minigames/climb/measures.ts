@@ -39,6 +39,8 @@ export const REST = 1.1;
 export const IVY_SLIDES = metres(0.3);
 /** Getting over the battlements, once the paws are on them. */
 export const OVER = 0.9;
+/** Hauling oneself up on to a window's sill, and down into the room behind it. */
+export const IN_AT_WINDOW = 1.7;
 
 /** The hook: how far off a beam can be, how fast the hook flies, and how fast the grip goes on the rope, as a share. */
 export const HOOK = { range: metres(3), pace: metres(12), tires: 0.6 } as const;

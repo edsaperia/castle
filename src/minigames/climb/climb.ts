@@ -10,7 +10,7 @@ import { judge, type Asked, type Happening, type MinigameResult } from '../frame
 import { effort, type Climb, type HoldKind } from './holds';
 import type { Top } from './wall';
 import {
-  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
+  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, IN_AT_WINDOW, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
   LONGEST_FLIGHT, OVER, PAWS_UP, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
 } from './measures';
 
@@ -75,6 +75,8 @@ export interface ClimbRun {
 }
 
 const MOST_KEPT = 24;
+/** How far one who begins part of the way up is from one hold to the next. */
+const MID_REACH = 0.5;
 /** Under this a thumb's push is a slip. */
 const PUSH = 0.35;
 
@@ -89,6 +91,9 @@ export function parOf({ holds, round }: Climb): number {
   return Math.round(bare + (own.guardEvery ? Math.floor(bare / own.guardEvery) * 1.5 : 0));
 }
 
+/** How long the last of it takes: over the battlements, or in at a window. */
+export const timeOver = ({ goal }: Pick<Climb['wall'], 'goal'>): number => (goal === 'window' ? IN_AT_WINDOW : OVER);
+
 export function startClimb(climb: Climb): ClimbRun {
   const { holds, round, wall, seed, starts } = climb;
   const own = CLIMB[round];
@@ -102,6 +107,12 @@ export function startClimb(climb: Climb): ClimbRun {
   let time = 0;
   let spot: Spot = { u: holds[starts].u, v: holds[starts].v };
   let doing: Doing = { kind: 'holds', hold: starts, since: -10 };
+  if (starts > 0) {
+    // Part of the way up already, with a paw out for the next hold.
+    const { u, v } = holds[starts - 1];
+    spot = { u: u + (spot.u - u) * MID_REACH, v: v + (spot.v - v) * MID_REACH };
+    doing = { kind: 'reaches', from: starts - 1, to: starts, began: -REACH_TIME * MID_REACH, takes: REACH_TIME, start: { u, v }, isClean: false };
+  }
   let grip = 1;
   let [streak, falls, noises, clean, leaps] = [0, 0, 0, 0, 0];
   let lastLedge = 0;
@@ -432,7 +443,7 @@ export function startClimb(climb: Climb): ClimbRun {
         break;
       }
       case 'goes over':
-        if (time - doing.began >= OVER) {
+        if (time - doing.began >= timeOver(wall)) {
           doing = { kind: 'done', top: doing.top };
           result = judge({ seconds: time, par, noises, mistakes: falls, clean }, isHelped);
         }

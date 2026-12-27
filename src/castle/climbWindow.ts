@@ -12,22 +12,28 @@ import { isRoom, type PlanCell, type Side, type Storeys } from './storeys';
 
 /** Lower than this, 12 m over the ground, it is not high. */
 const LOWEST = 4;
+/** A lower castle has no such window: its highest floor is the top room's. */
+export const LEAST_FLOORS = LOWEST + 1;
 /** Clear storeys of wall under it, open air straight out from it in grid units, and width of straight wall: the least that will do, and the most that is any better. */
 const CLEAR = { least: 2, most: 5 } as const;
 const AIR = { least: 2.4, most: 4.5, step: 0.35 } as const;
 const WIDE = { least: 2.3, most: 6, step: 0.1 } as const;
 /** No more cells than this from it to the first stop, about 90 m: the climb is the opening, and not a long walk after it. */
 const FURTHEST = 38;
+/** Beyond this many, each counts twice. */
+const NEAR = 14;
 /** The least width of the wall it is in. */
 const LEAST_SIDE = 1.2;
 /** What stands so near a walkway's wall may be on the walkway. */
 const WALKWAY = 0.7;
 /** The wall is climbed no nearer than this to its ends, where another may stand out from it. */
 const ENDS = 0.2;
+/** No further than this is looked for how much is seen from the wall, in grid units. */
+const VIEW = 20;
 /** The window's middle is so far from both ends of it. */
 const BESIDE = 0.5;
 /** What each is worth, in cells walked to the first stop. */
-const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5 } as const;
+const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
 /** Not a window to come in by: outside, or no floor to drop on to. */
 const NOT_IN: ReadonlySet<Room['kind']> = new Set(['bridge', 'wallWalk', 'stairTower', 'straightStair', 'stairwell', 'topRoom', 'courtyard', 'cloister', 'gateHall']);
 
@@ -36,12 +42,14 @@ export interface ClimbWindow {
   readonly floor: number;
   readonly cell: string;
   readonly side: number;
-  /** The wall that is climbed, from its left end as seen from inside, up to the top of the window's storey. */
+  /** The wall that is climbed, up to the top of the window's storey. Its inside is on the left of the way from one end to the other. */
   readonly wall: OnWall;
+  /** The way on from it, cell by cell, from the open one before it to the climber's first stop. */
+  readonly way: readonly { floor: number; cell: string }[];
 }
 
-/** How many cells it is on foot from a room to every other, but not through the top room. */
-function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, number> {
+/** Every cell that can be walked to from a room, but not through the top room: how many cells it is, and the next on the way back. */
+function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, { far: number; back?: string }> {
   const { plan, cells } = storeys;
   const next = new Map<string, string[]>();
   const join = (one: string, other: string) => {
@@ -50,8 +58,8 @@ function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, number> {
   for (const { floor, between: [one, other] } of plan.openings) join(`${floor} ${one}`, `${floor} ${other}`);
   for (const { bottom, top } of plan.stairs) join(`${bottom.floor} ${bottom.cell}`, `${top.floor} ${top.cell}`);
   const own = plan.rooms.find(({ id }) => id === room);
-  const steps = new Map<string, number>((own?.cells ?? []).map((cell) => [`${own!.floor} ${cell}`, 0]));
-  for (const [key, far] of steps) {
+  const steps = new Map<string, { far: number; back?: string }>((own?.cells ?? []).map((cell) => [`${own!.floor} ${cell}`, { far: 0 }]));
+  for (const [key, { far }] of steps) {
     const [at, cell] = key.split(' ');
     const floor = Number(at);
     const here = storeys.at(floor, cell);
@@ -60,7 +68,7 @@ function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, number> {
       if (steps.has(to)) continue;
       const [f, c] = to.split(' ');
       const there = storeys.at(Number(f), c);
-      if (isRoom(there) && there.kind !== 'topRoom') steps.set(to, far + 1);
+      if (isRoom(there) && there.kind !== 'topRoom') steps.set(to, { far: far + 1, back: key });
     }
   }
   return steps;
@@ -73,25 +81,29 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
   const first = stops.find((stop) => stop.given && stop.asked.who === who && !stop.asked.wayIn);
   if (who === undefined || !first?.given) return undefined;
   const steps = walkFrom(storeys, first.room);
-  let best: { window: ClimbWindow; cost: number } | undefined;
+  let best: { window: Omit<ClimbWindow, 'way'>; cost: number } | undefined;
   for (const room of storeys.plan.rooms) {
     if (room.floor < LOWEST || room.openToSky || NOT_IN.has(room.kind)) continue;
     for (const id of room.cells) {
-      const far = steps.get(`${room.floor} ${id}`);
+      const far = steps.get(`${room.floor} ${id}`)?.far;
       if (far === undefined || far > FURTHEST) continue;
       const cell = storeys.cells.get(id)!;
       cell.sides.forEach((side, i) => {
         if (side.length < LEAST_SIDE || !isFree(room, cell, i)) return;
         const found = wallBelow(storeys, roofs, room.floor, side);
         if (!found) return;
-        const { clear, air, wall } = found;
+        const { clear, air, view, wall } = found;
         const wide = distance(wall.from, wall.to);
-        const cost = far - WORTH.storey * clear - WORTH.air * air - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0);
+        const cost = far + Math.max(0, far - NEAR) - WORTH.storey * clear - WORTH.air * air - WORTH.view * view - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0);
         if (!best || cost < best.cost - 1e-9) best = { window: { room: room.id, floor: room.floor, cell: id, side: i, wall }, cost };
       });
     }
   }
-  return best?.window;
+  if (!best) return undefined;
+  const { floor, cell, side } = best.window;
+  const way = [{ floor, cell: storeys.cells.get(cell)!.sides[side].beyond! }];
+  for (let key: string | undefined = `${floor} ${cell}`; key; key = steps.get(key)?.back) way.push({ floor: Number(key.split(' ')[0]), cell: key.split(' ')[1] });
+  return { ...best.window, way };
 }
 
 /** Whether a balcony, or a stair up a wall, is at a place in the open on a floor. */
@@ -103,7 +115,7 @@ const isAtWalkway = ({ plan: { walkways } }: Storeys, one: number, at: Point) =>
   }));
 
 /** The plain wall under and beside a side of a high room, if it is one to climb. */
-function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; wall: OnWall } | undefined {
+function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; view: number; wall: OnWall } | undefined {
   const along = direction(from, to);
   const inwards = leftOf(along);
   const place = (s: number, out: number): Point => [from[0] + along[0] * s - inwards[0] * out, from[1] + along[1] * s - inwards[1] * out];
@@ -126,6 +138,12 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   let air: number = AIR.most;
   for (const one of floors) for (let out = AIR.step; out < air; out += AIR.step) if (!isOpen(one, place(middle, out))) air = out;
   if (air < AIR.least) return undefined;
+  // How far one sees along the wall and away from it, to the better side: over a court there is only another wall.
+  const view = Math.max(...[-1, 1].map((way) => {
+    let far = 0;
+    while (far < VIEW && isOpen(floor - 1, place(middle + way * far * 0.8, AIR.least + far * 0.6))) far++;
+    return far;
+  }));
   const reach = (way: 1 | -1) => {
     let s = middle;
     while (Math.abs(s + way * WIDE.step - middle) <= WIDE.most / 2 + 1 && hasAir(floor, s + way * WIDE.step) && floors.slice(1).every((one) => isWall(one, s + way * WIDE.step))) s += way * WIDE.step;
@@ -133,7 +151,7 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   };
   const [near, end] = [reach(-1) + ENDS, reach(1) - ENDS];
   if (end - near < WIDE.least || Math.min(middle - near, end - middle) < BESIDE) return undefined;
-  return { clear, air, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - clear) * FLOOR, high: floor * FLOOR } };
+  return { clear, air, view, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - clear) * FLOOR, high: floor * FLOOR } };
 }
 
 /** Whether a side of a cell is right under the window that is climbed to: there is no other window in that part of the wall. */

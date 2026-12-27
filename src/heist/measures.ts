@@ -10,9 +10,9 @@ export const HEIST = {
   allowance: { walk: 12, 'pick up': 18 } as Record<string, number>,
   /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
   beats: 6,
-  /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, but only so many times. */
+  /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */
   leastGiven: 0.5,
-  castlesTried: 3,
+  castlesTried: 5,
   /** So far behind in all, and the plan is blown. */
   blownAfter: 30,
   /** A thing is picked up within this reach of the feet, on the same floor: 1.4 m, for a book lies in the middle of a table 1.6 m deep. */

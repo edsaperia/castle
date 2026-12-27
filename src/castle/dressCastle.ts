@@ -8,6 +8,7 @@ import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
 import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
+import { walkToo } from './askedRooms';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
@@ -108,6 +109,9 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
 }
 
+/** The window that a heist's climber would come in by once this plan is dressed, if it has one that will do. */
+export const climbWindowOf = (plan: FloorPlan): ClimbWindow | undefined => new Dresser(plan).climbTo;
+
 /** How many walls a room needs without windows, by what a heist's plan asked for it to be. */
 const KEPT_WALLS: Partial<Record<StopPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
 
@@ -127,7 +131,7 @@ class Dresser {
   private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly plan: FloorPlan;
-  private readonly climbTo: ClimbWindow | undefined;
+  readonly climbTo: ClimbWindow | undefined;
   /** The vaults and corbels under what is carried over open space, by `floor cell` of the storey they are in. */
   private readonly undersides = new Map<string, readonly Facet[]>();
   /** The light wells, by the cell they are in. */
@@ -167,10 +171,14 @@ class Dresser {
       return !this.isBlind(this.storeys, room.floor, cell.id, i) && !this.hasWay(room.floor, cell.id, side) && !this.along.isAlong(this.storeys, room.floor, cell.id, i)
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     });
+    if (this.climbTo) walkToo(this.storeys.plan, [...this.climbTo.way]);
     this.chooseWindows();
     this.castle = this.building();
     // No banner hangs over the wall that is climbed.
-    if (this.climbTo) this.onWalls.push(this.climbTo.wall);
+    if (this.climbTo) {
+      const { from, to, ...own } = this.climbTo.wall;
+      this.onWalls.push({ from: to, to: from, ...own });
+    }
   }
 
   dress(): DressedCastle {

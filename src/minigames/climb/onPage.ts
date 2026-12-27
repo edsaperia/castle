@@ -8,13 +8,13 @@ import { metres } from '../../scale';
 import type { HeardAt } from '../../sounds/ears';
 import type { Round } from '../frame';
 import type { Body, Minigame, Playing, Spot } from '../minigame';
-import { startClimb, type ClimbRun } from './climb';
+import { startClimb, timeOver, type ClimbRun } from './climb';
 import { layHolds, type Climb } from './holds';
-import { GUARD, OVER, PAWS_UP } from './measures';
+import { GUARD, PAWS_UP } from './measures';
 import { createClimbEars } from './sounds';
 import { createClimbView, type ClimbView } from './view';
-import { clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
-import { resultWords, saysNow, TASK } from './words';
+import { cameraAt, clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
+import { resultWords, saysNow, TASK, TASK_TO_WINDOW } from './words';
 
 /** How far out from the wall the body's middle is: holding on, standing on a ledge, in the air, and on the rope. */
 const OUT = { holds: metres(0.3), stands: metres(0.3), flies: metres(0.45), swings: metres(0.8) } as const;
@@ -23,6 +23,11 @@ const GUARD_OUT = metres(2.2);
 const NEAR = { guard: metres(9), stone: metres(7) } as const;
 /** The camera: how far out from the climber, how far over them, and how far ahead of the way they go it looks. */
 const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch: 0.02, eases: 3.2 } as const;
+
+/** High up, the camera is over the climber, for the window to be seen that they climb to, and looks a little down. */
+const HIGH_CAMERA = { over: metres(1.5), pitch: -0.05 } as const;
+/** As the climber goes in at the window the camera comes in after them: this near, and this far over the sill. */
+const GOES_IN = { share: 0.42, over: metres(1.1), eases: 2.2 } as const;
 
 /** What hangs on a castle's outside walls. */
 export const coversOf = ({ cloths, lamps }: Pick<OpenCastle['dressed'], 'cloths' | 'lamps'>): Cover[] => [
@@ -110,20 +115,28 @@ export function* climbsIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: 
 
 /** The camera keeps out of what stands before the wall. */
 const outOf = ({ air }: ClimbWall) => Math.min(CAMERA.out, air - metres(0.4));
-const viewFrom = (wall: ClimbWall, u: number, v: number, out: number, pitch: number): View => ({ ...placeOn(wall, u, v, out), pitch });
+/** The camera on a wall, looking at a place on it; `share` of its usual way out. */
+function viewFrom(wall: ClimbWall, u: number, v: number, out: number, pitch: number, share = 1): View {
+  const { seenFrom } = wall;
+  return { ...(seenFrom ? cameraAt({ ...wall, seenFrom: { ...seenFrom, out: seenFrom.out + out - outOf(wall) } }, u, v, share) : placeOn(wall, u, v, out)), pitch };
+}
+const usualOf = ({ seenFrom }: ClimbWall) => (seenFrom ? HIGH_CAMERA : CAMERA);
 
-/** Where a climb begins: the climber's feet and the way they face, and where the camera is then. */
+/** Where a climb begins, on the ledge at its foot or part of the way up: the climber's feet and the way they face, and where the camera is then. */
 export function climbStart(climb: Climb): { body: Spot; camera: View } {
-  const { wall, holds: [first], top } = climb;
-  const u = first.u + Math.sign(top.u - first.u) * CAMERA.ahead;
+  const { wall, top } = climb;
+  const { u: own, v } = startClimb(climb).spot;
+  const u = own + Math.sign(top.u - own) * CAMERA.ahead;
+  const { over, pitch } = usualOf(wall);
   return {
-    body: { ...placeOn(wall, first.u, first.v - PAWS_UP, OUT.stands) },
-    camera: viewFrom(wall, u, first.v + CAMERA.over, outOf(wall), CAMERA.pitch),
+    body: { ...placeOn(wall, own, v - PAWS_UP, OUT.stands) },
+    camera: viewFrom(wall, u, v + over, outOf(wall), pitch),
   };
 }
 
 function bodyOf(run: ClimbRun, off: number): Body {
-  const { climb: { wall, holds }, doing, spot, time } = run;
+  const { climb, doing, spot, time } = run;
+  const { wall, holds } = climb;
   const at = placeOn(wall, spot.u, spot.v - PAWS_UP, off);
   const out: readonly [number, number] = [Math.sin(at.yaw), Math.cos(at.yaw)];
   const onWall: Doing = { hold: { on: 'wall', out } };
@@ -149,7 +162,7 @@ function bodyOf(run: ClimbRun, off: number): Body {
     case 'lies': return { ...at, standing: true, vy: 0, doing: {} };
     default: {
       // Over the battlements: up until the feet are on them, and then down on to the walk.
-      const share = doing.kind === 'goes over' ? Math.min(1, (time - doing.began) / OVER) : 1;
+      const share = doing.kind === 'goes over' ? Math.min(1, (time - doing.began) / timeOver(climb.wall)) : 1;
       const { arrival, v: rim } = doing.top;
       const [up, on] = [Math.min(1, share / 0.6), Math.max(0, (share - 0.45) / 0.55)];
       const crest = rim + metres(0.05);
@@ -175,7 +188,8 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
-  let seen: { u: number; v: number; out: number } | undefined;
+  let seen: { u: number; v: number; out: number; share: number; pitch: number } | undefined;
+  const usual = usualOf(wall);
   let stride = 0;
   const ears = createClimbEars(run, () => stride);
 
@@ -211,15 +225,23 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
-      const want = { u: isOver ? doing.top.u : u + lead(spot.u, to?.u), v: v + CAMERA.over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)) + (isOver ? metres(1.4) : 0), out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0) };
-      const share = seen ? 1 - Math.exp(-CAMERA.eases * seconds) : 1;
+      const goesIn = isOver && wall.goal === 'window';
+      const over = goesIn ? GOES_IN.over : usual.over + (isOver ? metres(1.4) : 0);
+      const want = {
+        u: isOver ? doing.top.u : u + lead(spot.u, to?.u),
+        v: (goesIn ? doing.top.v : v) + over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)),
+        out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0),
+        share: goesIn ? GOES_IN.share : 1, pitch: isOver ? -0.12 : usual.pitch,
+      };
+      const share = seen ? 1 - Math.exp(-(goesIn ? GOES_IN.eases : CAMERA.eases) * seconds) : 1;
       seen ??= want;
-      seen = { u: seen.u + (want.u - seen.u) * share, v: seen.v + (want.v - seen.v) * share, out: seen.out + (want.out - seen.out) * share };
-      return viewFrom(wall, Math.max(metres(1), Math.min(wall.width - metres(1), seen.u)), seen.v, seen.out, isOver ? -0.12 : CAMERA.pitch);
+      const eased = (key: keyof typeof want) => seen![key] + (want[key] - seen![key]) * share;
+      seen = { u: eased('u'), v: eased('v'), out: eased('out'), share: eased('share'), pitch: isOver && !goesIn ? want.pitch : eased('pitch') };
+      return viewFrom(wall, goesIn ? seen.u : Math.max(metres(1), Math.min(wall.width - metres(1), seen.u)), seen.v, seen.out, seen.pitch, seen.share);
     },
     get says() {
       const now = saysNow(run);
-      return { task: TASK, ...(now && { now }) };
+      return { task: wall.goal === 'window' ? TASK_TO_WINDOW : TASK, ...(now && { now }) };
     },
     get button() {
       if (run.doing.kind === 'swings') return 'Let go';
@@ -232,7 +254,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     another: 'Another wall',
     counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.isHelped); },
+    get verdict() { return run.result && resultWords(run.result, run.isHelped, wall.goal === 'window'); },
     get ends() { return run.doing.kind === 'done' || run.doing.kind === 'goes over' ? run.doing.top.arrival : climb.top.arrival; },
     get others() { return guardBody(); },
     heard: (animal) => ears(animal).map(({ on, ...one }): HeardAt => {
