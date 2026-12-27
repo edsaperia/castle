@@ -26,6 +26,8 @@ export interface SwingRun {
   /** How far round he has spun since he let go, and whether he reaches out. */
   readonly spin: number;
   readonly isReaching: boolean;
+  /** He hangs by himself, with nothing held. */
+  readonly isAlone: boolean;
   /** If he let go now: where he would fly, and whether that brings him to the next; none where he does not hang. */
   readonly ahead: { readonly places: readonly { readonly s: number; readonly y: number }[]; readonly isGood: boolean } | undefined;
   /** The next is near enough to take now. */
@@ -141,7 +143,7 @@ export function startSwing(course: Course): SwingRun {
   return {
     course, par, happenings, angles,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get on() { return on; },
-    get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
+    get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get isAlone() { return doing === 'hangs' && isPassive; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
     get combo() { return combo; }, get style() { return style; }, get turns() { return turns; }, get joined() { return joined; }, get misses() { return misses; }, get result() { return result; },
     tick(seconds, isHeld) {
       if (result) return;

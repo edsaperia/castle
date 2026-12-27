@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NavGraph } from '../src/guards/navigation';
+import { bowSeat } from '../src/minigames/bowSeat';
 import { ROUNDS, type Round } from '../src/minigames/frame';
 import { carries, hangOn, momentOf, rounded, STEP, type Course } from '../src/minigames/swing/course';
 import { BODY, GIVES, MEASURES, WAY } from '../src/minigames/swing/measures';
@@ -117,5 +118,18 @@ describe('the swing', () => {
       expect(run.result!.grade).toBe('badly');
       expect(run.time).toBeLessThan(GIVES.asleep + GIVES.after + run.course.things.length * 9);
     }
+  });
+});
+
+describe('where a bow is seen from', () => {
+  it('is on the side that is open, a cut away where there is stone between', () => {
+    // Stone close by all round but towards +x.
+    const cast = (_x: number, _y: number, _z: number, dx: number) => ({ distance: dx > 0.95 ? 9 : 0.4 });
+    const level = { cast } as unknown as Level;
+    const { x, z, isCut } = bowSeat(level, { x: 0, y: 0, z: 0 }, { x: -1.3, y: 0.5, z: 0 });
+    expect(x).toBeGreaterThan(1);
+    expect(Math.abs(z)).toBeLessThan(0.5);
+    expect(isCut).toBe(false);
+    expect(bowSeat(level, { x: 0, y: 0, z: 0 }, { x: 1.2, y: 0.5, z: -1.2 }).isCut).toBe(true);
   });
 });
