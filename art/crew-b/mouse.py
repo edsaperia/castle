@@ -16,13 +16,13 @@ HEAD = dict(
 COL = dict(top='mouse', side='mouse', cheek='mousel', cheek2='mouse', muzzle='mousel', back='mouse2', chin='mousel', socket='mouse', socket2='mouse', ruffback='mouse', tear='mousel')
 
 BONES = [('root', None, (0, 0, .30)), ('spine', 'root', (0, 0, .36)), ('chest', 'spine', (0, 0, .44)), ('neck', 'chest', (0, .0, .56)), ('head', 'neck', HO),
-         ('ear1L', 'head', (.30, -.03, .82)), ('ear2L', 'ear1L', (.44, -.05, .90)), ('tip1', 'head', (0, -.24, 1.0)), ('tip2', 'tip1', (-.09, -.47, 1.0)),
+         ('ear1L', 'head', (.30, -.03, .82)), ('ear2L', 'ear1L', (.44, -.05, .90)), ('tip1', 'head', (0, -.24, 1.0)), ('tip2', 'tip1', (-.17, -.46, 1.02)),
          ('armL', 'chest', (.10, 0, .52)), ('foreL', 'armL', (.195, -.02, .375)), ('handL', 'foreL', (.265, .03, .235)),
          ('thighL', 'root', (.06, 0, .29)), ('shinL', 'thighL', (.075, .03, .175)), ('footL', 'shinL', (.08, -.015, .065)),
          ('t1', 'root', (0, -.08, .28)), ('t2', 't1', (0, -.24, .17)), ('t3', 't2', (0, -.42, .16)), ('t4', 't3', (0, -.58, .26)), ('t5', 't4', (0, -.64, .42)),
          ('key', 'root', (0, -.2, .335))]
 SK = Skeleton(BONES)
-FACES_OWN = {'sly': dict(lid=.36, tilt=.0, btilt=6), 'alert': dict(tall=1.12), 'straining': dict(lid=.5, low=.6, tilt=-.05, btilt=-6), 'afraid': dict(pupil=.3, tall=1.12), 'delighted': dict(tall=1.05)}
+FACES_OWN = {'sly': dict(lid=.2, low=.3, tilt=.1, btilt=8, pupil=.95, smile=1.5), 'alert': dict(tall=1.12), 'straining': dict(lid=.62, low=.8, tilt=.16, btilt=22, brow=-1.1, jaw=16), 'afraid': dict(pupil=.3, tall=1.12), 'delighted': dict(tall=1.05)}
 EAR_GAIN = (.7, 1., 1)
 ARM_D, ARM_N = unit(np.array([.07, .05, -.14])), np.array([-1, 0, -.35])
 
@@ -72,7 +72,7 @@ def build(e=None):
         ear(m, (.27, -.05, .835), (-.60, .16, .78), (.74, -.24, .62), (.20, .96, .06), [(-u, v) for u, v in o], .04, .06, dict(out='mouse', inn='pink', rim='mouse'), ('ear1L', 'ear2L'), rim=.8)
     m.mirror(ears, bite, keep='L'); m.mirror(ears, leaf, keep='R')
     hood(m)
-    back_mark(m, (0, -.345, .715), (0, -1, -.08), (0, -.08, 1), 'club', .115, 'head')
+    back_mark(m, (0, -.347, .70), (0, -1, -.08), (0, -.08, 1), 'club', .145, 'head')
     # the key across its back, on a strap
     key(m)
     # picks in the belt, a ring of keys at the hip
@@ -98,7 +98,7 @@ def hood(m):
         return {'head': 1} if i < 4 else ({'head': .85, 'chest': .15} if i == 4 else {'head': .4, 'chest': .6})
     hood_shell(m, (inn, rim, mid, bck, pk), S, HO, w, ('mustard2', 'mustard', 'mustard', 'mustard'))
     # the tip
-    m.tube([(0, -.20, .96), (-.01, -.32, 1.06), (-.06, -.44, 1.05), (-.13, -.50, .93), (-.155, -.51, .80), (-.16, -.50, .70)], [(.15, .13), (.10, .095), (.075, .072), (.055, .055), (.075, .075), 0], 6, lambda r, q: 'mustard2' if r == 4 else 'mustard', ['head', 'tip1', 'tip1', 'tip2', 'tip2', 'tip2'], ref=(1, 0, 0))
+    m.tube([(0, -.20, .96), (-.01, -.32, 1.06), (-.10, -.43, 1.06), (-.23, -.47, .96), (-.29, -.46, .83), (-.30, -.45, .73)], [(.15, .13), (.10, .095), (.075, .072), (.055, .055), (.075, .075), 0], 6, lambda r, q: 'mustard2' if r == 4 else 'mustard', ['head', 'tip1', 'tip1', 'tip2', 'tip2', 'tip2'], ref=(1, 0, 0))
     cowl(m, 0, [(.575, .10, .10, .01), (.525, .165, .15, .01), (.462, .205, .185, .01)], lambda v, s: {'chest': 1 - s * s * [0, .3, .5][v], 'armL' if s > 0 else 'armR': s * s * [0, .3, .5][v]}, 'mustard', 'mustard2', .05)
 
 
@@ -119,7 +119,7 @@ def key(m):
     m.box((-.06, .115, .47), (.013, .008, .10), 'strap2', 'chest', rot(0, 32, 0))
 
 
-IDLE = dict(root=(0, 0, 0, 0, 0, 0), spine=(6, 0, 0), chest=(4, 0, 0), head=(-4, 4, 6), t2=(0, 0, 18), t4=(0, 0, 20),
+IDLE = dict(root=(0, 0, 0, 0, 0, 0), spine=(6, 0, 0), chest=(4, 0, 0), head=(-4, 4, 6), t1=(0, 0, 38), t2=(0, 0, 18), t4=(0, 0, 20),
             ik={'thighL': ('shinL', 'footL', (.08, .0, .065), (.2, 1, 0)), 'thighR': ('shinR', 'footR', (-.075, .02, .065), (-.1, 1, 0)), 'armL': ('foreL', 'handL', (.13, .20, .375), (.8, -.8, -.4)), 'armR': ('foreR', 'handR', (-.12, .205, .35), (-.8, -.8, -.4))},
             abs={'footL': rot(0, 0, 14), 'footR': rot(0, 0, -6)})
 for _L, _d, _n in (('L', (-.75, .45, .0), (0, -.6, -.7)), ('R', (.75, .45, .1), (0, -.6, -.7))):

@@ -119,7 +119,7 @@ PAL = {'fox': ['fox', 'cream', 'teal', 'ink', 'gold', 'brass'], 'mouse': ['mouse
 
 if __name__ == '__main__':
     n = sys.argv[1]; draft = '--draft' in sys.argv; os.makedirs(OUT + '/panels', exist_ok=True)
-    scale, samples = (.5, 10) if draft else (1., 64)
+    scale, samples = (.5, 10) if draft else (1., 32)
     if '--do' in sys.argv:
         do(n, sys.argv[sys.argv.index('--do') + 1].split(','), scale, samples)
     elif '--compose' in sys.argv:

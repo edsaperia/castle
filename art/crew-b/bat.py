@@ -15,7 +15,7 @@ HEAD = dict(
 COL = dict(top='bat', side='bat', cheek='batl', cheek2='bat', muzzle='batl', back='bat', chin='batl', socket='bone', socket2='bone', ruffback='bat2', tear='bat', blaze='bone', bridge='bat')
 
 SH, EL, WR = (.125, -.01, .94), (.37, -.03, .86), (.62, .0, 1.04)
-TIPS = {2: (1.30, .0, 1.50), 3: (1.50, -.02, 1.10), 4: (1.36, -.03, .62), 5: (.98, -.03, .26)}
+TIPS = {2: (1.30, .0, 1.50), 3: (1.50, -.02, .96), 5: (1.02, -.03, .28)}
 MID = {k: tuple(np.array(WR) * .52 + np.array(v) * .48 + np.array([.02, .02, .03 if k < 5 else .0])) for k, v in TIPS.items()}
 
 BONES = [('root', None, (0, 0, .46)), ('spine', 'root', (0, 0, .56)), ('chest', 'spine', (0, 0, .72)), ('neck', 'chest', (0, .0, .95)), ('head', 'neck', HO),
@@ -25,7 +25,7 @@ BONES = [('root', None, (0, 0, .46)), ('spine', 'root', (0, 0, .56)), ('chest', 
 for k in TIPS:
     BONES += [(f'f{k}L', 'foreL', WR), (f'g{k}L', f'f{k}L', MID[k])]
 SK = Skeleton(BONES)
-FACES_OWN = {'neutral': dict(lid=.24), 'afraid': dict(pupil=.36, tall=1.12), 'alert': dict(tall=1.12), 'delighted': dict(tall=1.05, jaw=15)}
+FACES_OWN = {'neutral': dict(lid=.24), 'afraid': dict(pupil=.36, tall=1.12), 'alert': dict(tall=1.12), 'delighted': dict(tall=1.05, jaw=15), 'straining': dict(lid=.6, low=.75, tilt=.2, btilt=20, jaw=13)}
 ARM_D, ARM_N = unit(np.array([.25, .03, .18])), np.array([0, 1, 0])
 
 
@@ -37,17 +37,17 @@ def wing(m):
         V[name] = (m.vert(np.array(p) + Y, w), m.vert(np.array(p) - Y, w))
     v('S', (.07, -.05, .965), {'chest': .6, 'armL': .4}); v('E', EL, {'armL': .5, 'foreL': .5}); v('W', WR, 'foreL')
     v('P', (.45, .0, 1.06), {'armL': .5, 'foreL': .5})                       # the leading edge between shoulder and wrist
-    v('B1', (.03, -.095, .74), 'chest'); v('B2', (.025, -.09, .50), 'root'); v('B3', (.02, -.085, .30), {'root': .8, 'thighL': .2})
+    v('B1', (.03, -.095, .74), 'chest'); v('B2', (.025, -.09, .50), 'root'); v('B3', (.015, -.09, .36), 'root')
     for k in TIPS:
         v(f'M{k}', MID[k], {f'f{k}L': .5, f'g{k}L': .5}); v(f'T{k}', TIPS[k], f'g{k}L')
     def scal(a, b, k, pull):
         q = (np.array(TIPS[a]) + np.array(TIPS[b])) / 2; q = q + (np.array(WR) - q) * pull
         v(k, q, {f'g{a}L': .5, f'g{b}L': .5})
-    scal(2, 3, 'S23', .10); scal(3, 4, 'S34', .16); scal(4, 5, 'S45', .16)
+    scal(2, 3, 'S23', .10); scal(3, 5, 'S35', .20)
     q = (np.array(TIPS[5]) + np.array((.09, -.05, .30))) / 2 + np.array([-.02, 0, .13]); v('S5B', q, {'g5L': .4, 'root': .35, 'foreL': .25})
     v('M5B', (.42, -.05, .60), {'f5L': .3, 'armL': .25, 'foreL': .2, 'root': .25})
     F = [('S', 'P', 'E'), ('P', 'W', 'E'), ('S', 'E', 'B1'), ('B1', 'E', 'M5B'), ('B1', 'M5B', 'B2'), ('B2', 'M5B', 'S5B', 'B3'), ('E', 'M5', 'M5B'), ('E', 'W', 'M5'), ('M5B', 'M5', 'S5B'), ('M5', 'T5', 'S5B')]
-    for a, b in ((2, 3), (3, 4), (4, 5)):
+    for a, b in ((2, 3), (3, 5)):
         s = f'S{a}{b}'; F += [('W', f'M{a}', f'M{b}'), (f'M{a}', s, f'M{b}'), (f'M{a}', f'T{a}', s), (f'M{b}', s, f'T{b}')]
     F = [t for f in F for t in ([f] if len(f) == 3 else [(f[0], f[1], f[2]), (f[0], f[2], f[3])])]
     for f in F:
@@ -76,14 +76,11 @@ def build(e=None):
         m.face((c[i], c[(i + 1) % 4], f), 'batl')
     # straps and buckles
     belt(m, .575, .104, .088, .017, 0, 'strap2', {'root': .4, 'spine': .6}); m.box((0, .092, .575), (.026, .008, .026), 'brass', {'root': .4, 'spine': .6})
-    belt(m, .66, .115, .096, .012, 0, 'strap', {'spine': .7, 'chest': .3}); m.box((.03, .098, .66), (.018, .008, .019), 'brass', {'spine': .7, 'chest': .3})
     for s, L in ((1, 'L'), (-1, 'R')):
         g = lambda x, f, z: (x * s, f, z)
         k = m.tube([g(.072, .01, .36), g(.084, .03, .265), g(.078, .0, .13)], [.045, .032, .022], 8, 'ink', [{'thigh' + L: .9, 'root': .1}, {'thigh' + L: .5, 'shin' + L: .5}, {'shin' + L: .9, 'foot' + L: .1}],
                    start=holes['leg' + L], cap1=False)
         paw_foot(m, k[-1], g(.075, -.01, .07), .15, .036, .05, 'bat2', 'foot' + L, toe='bone')
-        belt_ = [m.vert(g(.08 + r * math.sin(a), .012 + r * math.cos(a), .19 + dz), 'shin' + L) for r, dz in ((.036, -.014), (.036, .014)) for a in [2 * math.pi * i / 6 for i in range(6)]]
-        m.loft([belt_[:6], belt_[6:]], 'strap2')
     m.mirror(wing)
     p = head(m, HEAD, COL, S, 'head', HO, e['jaw'], e['smile'], e['teeth'], smirk=e['smirk'])
     at = lambda x, f, z: tuple(np.array([x, f, z]) * S + np.array(HO))
@@ -100,11 +97,11 @@ def build(e=None):
         m.face((a, b, c), 'bone'); m.face((a, c, d), 'bone'); m.face((b, d, c), 'bone')
     def ears(m):
         ear(m, (.125, -.01, 1.35), (.86, -.1, -.48), (.42, -.08, .92), (.12, .98, .06), [(-.10, -.04), (-.17, .13), (-.12, .30), (.07, .55), (.17, .33), (.215, .15), (.15, .06), (.11, -.05)], .05, .085,
-            dict(out='bat', inn='lilac2', rim='bat'), ('ear1L', 'ear2L'), rim=.76)
+            dict(out='batl', inn='lilac2', rim='bat'), ('ear1L', 'ear2L'), rim=.76)
     m.mirror(ears)
     cowl(m, 0, [(1.03, .085, .085, .01), (.97, .165, .14, .005), (.90, .21, .175, .005)], lambda v, s: {'chest': 1 - abs(s) * .35 * v, 'armL' if s > 0 else 'armR': abs(s) * .35 * v}, 'violet', 'violet2', .06)
     pin(m, (0, .176, .905), 'chest', 'diamond', .052, N=(0, 1, .3))
-    back_mark(m, (0, -.152, .70), (0, -1, 0), (0, 0, 1), 'diamond', .11, 'chest')
+    back_mark(m, (0, -.152, .70), (0, -1, 0), (0, 0, 1), 'diamond', .135, 'chest')
     return m
 
 
@@ -113,7 +110,7 @@ def wrap(L, w=(.30, .12, .93), front=.03, low=.12, root=(0, 0)):
     s = 1 if L == 'L' else -1; ox, of = root
     q = lambda x, f, z: (x * s + ox, f + of, z)
     ik = {'arm' + L: ('fore' + L, 'hand' + L, q(*w), (1.0 * s, -.5, -.45))}
-    to = {f'f2{L}': (rs(TIPS[2], s), q(front, .20, low + .03)), f'f3{L}': (rs(TIPS[3], s), q(.075, .16, low)), f'f4{L}': (rs(TIPS[4], s), q(.10, .06, low + .02)), f'f5{L}': (rs(TIPS[5], s), q(.05, -.12, low + .05))}
+    to = {f'f2{L}': (rs(TIPS[2], s), q(front, .20, low + .03)), f'f3{L}': (rs(TIPS[3], s), q(.09, .10, low)), f'f5{L}': (rs(TIPS[5], s), q(.05, -.12, low + .05))}
     return ik, to
 
 

@@ -19,15 +19,15 @@ PALETTE = {
     'mouth': '#5a1f2b', 'tongue': '#e2707a', 'teeth': '#fff6e2',
     'wood': '#8a5a37', 'strap': '#6b3f2c', 'strap2': '#8d5638',
     # fox
-    'fox': '#e8682a', 'fox2': '#c94d1c', 'cream': '#fbe9cf', 'teal': '#1c7f86', 'teal2': '#0f4f5b', 'gold': '#ffc93c',
+    'fox': '#e8682a', 'fox2': '#c94d1c', 'cream': '#fbe9cf', 'teal': '#1c7f86', 'teal3': '#166872', 'teal2': '#0f4f5b', 'gold': '#ffc93c',
     # mouse
     'mouse': '#a79a97', 'mouse2': '#857876', 'mousel': '#ded2c8', 'pink': '#f0a08f', 'mustard': '#f0b323', 'mustard2': '#b8791a',
     # bat
-    'bat': '#5b4a63', 'bat2': '#43364c', 'batl': '#8d7590', 'violet': '#8d4fc4', 'violet2': '#5b2f8a', 'lilac': '#c58be0', 'lilac2': '#b277d2', 'amber': '#ffb52e',
+    'crown': '#ffe39a', 'bat': '#66527a', 'bat2': '#43364c', 'batl': '#94799e', 'violet': '#8d4fc4', 'violet2': '#5b2f8a', 'lilac': '#c58be0', 'lilac2': '#b277d2', 'amber': '#ffb52e',
     # dachshund
     'dog': '#4a2c26', 'dog2': '#35201f', 'tan': '#d98a45', 'grey': '#e9d9c4', 'red': '#c23a34', 'red2': '#8a2430', 'hazel': '#8a4b22',
 }
-KIND = {'brass': 'metal', 'steel': 'metal', 'black': 'dark', 'white': 'glow', 'gold': 'eye', 'amber': 'eye', 'flame': 'flame'}
+KIND = {'brass': 'metal', 'crown': 'metal', 'steel': 'metal', 'black': 'dark', 'white': 'glow', 'gold': 'eye', 'amber': 'eye', 'flame': 'flame'}
 
 
 def lin(h):
@@ -426,7 +426,7 @@ FACES = {
     'sly': dict(lid=.52, tilt=.12, low=.3, pupil=1., gaze=(.4, .0), brow=.95, browR=-.35, btilt=4, smile=1.3, smirk=-.1, ears=(2, 12, 0)),
     'afraid': dict(lid=-.12, tilt=-.1, low=0., tall=1.22, pupil=.4, brow=1., btilt=-30, smile=-1.2, jaw=13, ears=(-34, 36, 0)),
     'delighted': dict(lid=-.05, tilt=0., low=.4, smile_eye=1., pupil=1.2, tall=1.1, gaze=(0, .16), brow=1.1, btilt=-10, smile=1.3, jaw=20, ears=(8, -10, 0)),
-    'straining': dict(lid=.55, tilt=.1, low=.62, pupil=.7, brow=-.6, btilt=6, smile=-.6, jaw=8, teeth=True, ears=(-40, 22, 0)),
+    'straining': dict(lid=.55, tilt=.1, low=.62, pupil=.7, brow=-.6, btilt=6, smile=-.6, jaw=11, teeth=True, ears=(-40, 22, 0)),
 }
 
 

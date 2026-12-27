@@ -27,7 +27,7 @@ def crown(m, C, r=.16, tilt=0):
     x, f, z = C; n = 12
     R = rot(-tilt, 0, 0)
     def ring(q, h, zig=0): return [m.raw(P(C) + R @ np.array([q * math.cos(2 * math.pi * k / n), q * math.sin(2 * math.pi * k / n), h + (zig if k % 2 == 0 else 0)]), 'w') for k in range(n)]
-    m.loft([ring(r * .96, 0), ring(r, 0), ring(r * 1.0, .05), ring(r * 1.16, .10, .10), ring(r * 1.10, .10, .09), ring(r * .94, .05), ring(r * .96, 0)], 'brass')
+    m.loft([ring(r * .96, 0), ring(r, 0), ring(r * 1.0, .05), ring(r * 1.16, .10, .10), ring(r * 1.10, .10, .09), ring(r * .94, .05), ring(r * .96, 0)], 'crown')
     for k in range(6):
         a = 2 * math.pi * (k + .25) / 6
         p = P(C) + R @ np.array([r * 1.03 * math.cos(a), r * 1.03 * math.sin(a), .045]); m.box((p[0], -p[1], p[2]), (.018, .018, .018), 'red', 'w', rot(45, 45, 0))
@@ -39,14 +39,14 @@ def hand_at(name, pose, L, loc, yaw, reach=.08):
     p = rot(0, 0, yaw) @ p + P(loc); return (p[0], -p[1], p[2])
 
 
-POSES['fox']['crew'] = dict(face='sly', yaw=0, expr=dict(gaze=(.36, -.12)), pose=mix(legs((.17, .04, .11), (-.09, .0, .11), lt=26, rt=-10), arms(F, (.28, -.02, .92), (-.30, .32, 1.08), ((-.5, .1, -.7), (-.6, -.5, 0)), ((.6, .75, .1), (.6, -.6, .1)), le=(1, -.7, .1), re=(-1, -.1, -1)),
-    root=(-.03, 0, -.02, 0, -6, 0), spine=(0, 7, 0), chest=(-3, 5, 0), head=(4, 5, 14), t1=(-6, 0, 50), t2=(0, 0, 14), t3=(0, 0, 8), t5=(12, 0, 14)), held=dagger_r)
-POSES['mouse']['crew'] = dict(face='delighted', yaw=0, pose=mix(legs((.095, .02, .08), (-.095, .0, .08), lp=12, rp=12, lt=16, rt=-16), arms(M, (.205, .27, .40), (-.205, .27, .40), ((-.25, .8, .4), (-.8, 0, .5)), ((.25, .8, .4), (.8, 0, .5)), le=(1, -.2, -.7), re=(-1, -.2, -.7)),
+POSES['fox']['crew'] = dict(face='sly', yaw=0, expr=dict(gaze=(.40, -.28)), pose=mix(legs((.17, .04, .11), (-.09, .0, .11), lt=26, rt=-10), arms(F, (.28, -.02, .92), (-.30, .32, 1.08), ((-.5, .1, -.7), (-.6, -.5, 0)), ((.6, .75, .1), (.6, -.6, .1)), le=(1, -.7, .1), re=(-1, -.1, -1)),
+    root=(-.03, 0, -.02, 0, -6, 0), spine=(0, 7, 0), chest=(-3, 5, 0), head=(12, 5, 18), t1=(-6, 0, 50), t2=(0, 0, 14), t3=(0, 0, 8), t5=(12, 0, 14)), held=dagger_r)
+POSES['mouse']['crew'] = dict(face='delighted', yaw=0, pose=mix(legs((.095, .02, .08), (-.095, .0, .08), lp=12, rp=12, lt=16, rt=-16), arms(M, (.175, .28, .345), (-.175, .28, .345), ((-.25, .8, .4), (-.8, 0, .5)), ((.25, .8, .4), (.8, 0, .5)), le=(1, -.2, -.7), re=(-1, -.2, -.7)),
     root=(0, 0, .02, -6, 0, 0), chest=(-4, 0, 0), head=(-2, -5, 0), t1=(30, 0, 40), t2=(16, 0, 20), t4=(0, 0, 20)))
-POSES['bat']['crew'] = dict(face='delighted', yaw=0, expr=dict(jaw=10, lid=.08, gaze=(0, -.2)), pose=mix(fan('L', (.60, .10, 1.22), {2: (1.20, .06, 1.80), 3: (1.52, .16, 1.34), 4: (1.36, .24, .78), 5: (.92, .16, .34)}, hand=((.4, .5, .8), (0, 1, -.3)), elbow=(.3, -.3, -1)), fan('R', (.60, .10, 1.22), {2: (1.20, .06, 1.80), 3: (1.52, .16, 1.34), 4: (1.36, .24, .78), 5: (.92, .16, .34)}, hand=((.4, .5, .8), (0, 1, -.3)), elbow=(.3, -.3, -1)),
-    legs((.08, .0, .07), (-.08, .0, .07), lt=24, rt=-24, k=.6), chest=(6, 0, 0), neck=(4, 0, 0), head=(8, 4, 0)))
-POSES['dachshund']['crew'] = dict(face='neutral', yaw=0, expr=dict(gaze=(.2, -.1), smile=.45), pose=mix(legs((.12, .0, .075), (-.115, .02, .075), lt=18, rt=-18), arms(D, (.43, .28, .98), (-.27, .10, .74), ((-.6, .5, .3), (-.3, -.6, 0)), ((.6, .3, -.5), (.4, -.8, 0)), le=(1, -.4, -.7), re=(-1, -.6, 0)),
-    root=(0, 0, 0, -4, 0, 0), spine=(-3, 0, 0), neck=(6, 0, 0), head=(6, 6, -20), t1=(0, 0, -20), t3=(0, 0, -18)))
+POSES['bat']['crew'] = dict(face='delighted', yaw=0, expr=dict(jaw=12, gaze=(-.05, -.25)), pose=mix(fan('L', (.56, .10, 1.36), {2: (1.02, .06, 2.05), 3: (1.52, .14, 1.52), 5: (1.05, .20, .62)}, hand=((.2, .5, .9), (0, 1, -.3)), elbow=(.3, -.3, -1)), fan('R', (.58, .16, 1.02), {2: (1.28, .14, 1.42), 3: (1.42, .26, .86), 5: (.86, .26, .30)}, hand=((.6, .6, .3), (0, .7, -.7)), elbow=(.5, -.3, -1)),
+    legs((.10, .06, .07), (-.10, -.02, .07), lt=30, rt=-24, k=.8), root=(.02, 0, -.05, 6, -5, 0), spine=(4, -4, 0), chest=(6, -5, 0), neck=(4, 4, 0), head=(12, 12, 0)))
+POSES['dachshund']['crew'] = dict(face='neutral', yaw=0, expr=dict(gaze=(-.2, -.3), smile=.45, lid=.34), pose=mix(legs((.12, .0, .075), (-.115, .02, .075), lt=18, rt=-18), arms(D, (.28, .10, .74), (-.45, .30, .90), ((-.6, .3, -.5), (-.4, -.8, 0)), ((.5, .8, .2), (.4, -.5, 0)), le=(1, -.6, 0), re=(-1, -.4, -.7)),
+    root=(0, 0, 0, -4, 0, 0), spine=(-3, 0, 0), neck=(8, 0, 0), head=(12, 4, 12), t1=(0, 0, -20), t3=(0, 0, -18)))
 
 
 def stone_scene(m):
@@ -60,25 +60,25 @@ def together():
     m.box((0, -.86, .36), (.52, .30, .36), 'stone3', 'w'); m.box((0, -.84, .75), (.60, .35, .035), 'stone', 'w'); m.box((0, -.84, .05), (.60, .36, .05), 'stone2', 'w')
     for x in (-1.98, 1.98): torch(m, x, -1.12, 2.02)
     place('bat', 'crew', (0, -.80, .785), 0)
-    place('fox', 'crew', (-.92, -.02, 0), 24); place('dachshund', 'crew', (.92, .0, 0), -20)
+    place('fox', 'crew', (-.84, -.02, 0), 26); place('dachshund', 'crew', (.88, .06, 0), -34)
     place('mouse', 'crew', (.0, .55, 0), 0)
-    crown(s, (.0, .55 + .40, .385), .165, 24)
-    c = hand_at('dachshund', POSES['dachshund']['crew']['pose'], 'L', (.92, 0, 0), -20)
+    crown(s, (.0, .55 + .40, .335), .128, 24)
+    c = hand_at('dachshund', POSES['dachshund']['crew']['pose'], 'R', (.88, .06, 0), -34)
     candlestick(s, c)
     stone_scene(s)
-    for x in (-1.98, 1.98): light('POINT', (x, -.86, 2.32), 26, (1, .58, .24), .07)
+    for x in (-1.98, 1.98): light('POINT', (x, -.86, 2.32), 34, (1, .58, .24), .07)
     light('POINT', (c[0], c[1] + .03, c[2] + .42), 5, (1, .7, .36), .03)
-    light('AREA', (-1.6, 3.6, 3.0), 80, (1, .74, .50), 1.4, (0, 0, .9)); light('AREA', (3.2, 2.6, 2.4), 24, (.45, .58, 1), 2., (0, 0, .9))
+    light('AREA', (-1.6, 3.6, 3.0), 62, (1, .72, .46), 1.4, (0, 0, .9)); light('AREA', (3.2, 2.6, 2.4), 24, (.45, .58, 1), 2., (0, 0, .9))
     world((.08, .11, .26), .5)
     camera((0, 6.6, 1.40), (0, 0, 1.17), lens=54)
     w, h = (1200, 800) if DRAFT else (2400, 1600)
-    render(f'{OUT}/crew.png', w, h, 24 if DRAFT else 140, transparent=False)
+    render(f'{OUT}/crew.png', w, h, 24 if DRAFT else 90, transparent=False)
     Image.open(f'{OUT}/crew.png').save(f'{OUT}/crew.jpg', quality=92)
 
 
 GAME = dict(
     fox=(mix(legs((.10, .20, .12), (-.10, -.22, .17), lp=-10, rp=36), arms(F, (.27, -.16, .86), (-.25, .14, .86)), root=(0, 0, -.01, 6, 0, 0), head=(-4, 0, -26), t1=(0, 0, 34), t2=(0, 0, 12), t3=(0, 0, 8), ckB=(8, 0, 0)), 'neutral'),
-    mouse=(MOUSE['sneaking']['pose'], 'afraid'), bat=(mix(bat.folded(dict()), legs((.08, .14, .09), (-.07, -.10, .10), lp=-8, rp=30, k=.6), root=(0, 0, 0, 5, 5, 0), head=(0, 6, 20)), 'neutral'), dachshund=(DOG['running']['pose'], 'delighted'))
+    mouse=(mix(MOUSE['sneaking']['pose'], t1=(30, 0, 52), t2=(12, 0, 20)), 'afraid'), bat=(mix(fan('L', (.42, -.04, 1.00), {2: (.98, -.35, .74), 3: (.84, -.52, .42), 5: (.30, -.34, .16)}), fan('R', (.42, -.04, 1.00), {2: (.98, -.35, .74), 3: (.84, -.52, .42), 5: (.30, -.34, .16)}), legs((.08, .14, .09), (-.07, -.10, .10), lp=-8, rp=30, k=.6), root=(0, 0, 0, 5, 5, 0), head=(0, 6, 20)), 'neutral'), dachshund=(mix(DOG['running']['pose'], t1=(-34, 0, 0), t2=(10, 0, 0), t3=(16, 0, 0)), 'delighted'))
 
 
 def game():
@@ -106,7 +106,7 @@ def game():
         light('POINT', (.3, .5, 1.3), 5, (1, .75, .45), .1)            # the carried light
         light('AREA', (0, -3.0, 3.0), 26, (.62, .72, 1), 1.5, (0, 0, .8)); world((.12, .15, .28), .8)
         piv = np.array([.0, 0, 1.55]); cam = piv + np.array([.4, -2.8, .45]); camera(tuple(cam), tuple(cam + np.array([0, 1, -.12]) * 3), lens=36 / (2 * math.tan(math.radians(65) / 2) * W / H))
-        p = f'{OUT}/_game_{n}.png'; render(p, W * k, H * k, 16 if DRAFT else 80, transparent=False); ims.append(Image.open(p).convert('RGB'))
+        p = f'{OUT}/_game_{n}.png'; render(p, W * k, H * k, 16 if DRAFT else 40, transparent=False); ims.append(Image.open(p).convert('RGB'))
     g = 40 * k; b = 16 * k; o = Image.new('RGB', (2 * W * k + 3 * g + 4 * b, 2 * H * k + 3 * g + 4 * b), (240, 232, 216)); d = ImageDraw.Draw(o)
     for i, im in enumerate(ims):
         x = g + (i % 2) * (W * k + 2 * b + g); y = g + (i // 2) * (H * k + 2 * b + g)

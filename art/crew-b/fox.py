@@ -21,12 +21,12 @@ BONES = [('root', None, (0, 0, .86)), ('spine', 'root', (0, 0, .95)), ('chest', 
          ('ckB', 'chest', (0, -.1, 1.30)), ('ckB2', 'ckB', (0, -.21, .92)), ('ckB3', 'ckB2', (0, -.24, .56)),
          ('scarf', 'chest', (.05, -.15, 1.3)), ('scarf2', 'scarf', (.1, -.3, 1.2))]
 SK = Skeleton(BONES)
-FACES_OWN = {'sly': dict(tilt=.22), 'afraid': dict(tall=1.4, btilt=-40, brow=.6), 'alert': dict(tall=1.35, browR=1.25), 'delighted': dict(browR=None), 'straining': dict(browR=None)}
+FACES_OWN = {'sly': dict(tilt=.22), 'afraid': dict(tall=1.45, tilt=-.15, btilt=-46, brow=.5, pupil=.5, jaw=9), 'alert': dict(tall=1.35, browR=1.25), 'delighted': dict(browR=None), 'straining': dict(browR=None)}
 ARM_D, ARM_N = unit(np.array([.335 - .262, .05, .83 - 1.05])), np.array([-1, 0, -.3])
 
 
 def build(e=None):
-    e = {**EXPR0, 'lid': .36, 'tilt': .1, 'smile': .3, 'browR': .5, **(e or {})}
+    e = {**EXPR0, 'lid': .27, 'tilt': .08, 'smile': .12, 'browR': .3, **(e or {})}
     m = Mesh()
     # ---- trunk: broad at the shoulder, a wasp waist
     rings = [(.80, .115, .085, .0), (.88, .118, .088, .0), (.99, .092, .072, .0), (1.12, .125, .09, .005), (1.22, .165, .098, .01), (1.33, .135, .08, .0), (1.40, .062, .06, .005), (1.47, .06, .06, .02)]
@@ -79,7 +79,7 @@ def build(e=None):
     # the blade again in front: a narrow tabard to the knee
     rows = [(.915, .05, .108), (.80, .07, .13), (.62, .056, .142), (.42, .0, .135)]
     m.sheet([[(x, f - .012, z), (0, f + .012, z - .008), (-x, f - .012, z)] for z, x, f in rows], lambda i, j: 'teal', 'teal2', .01, lambda i, j: {'root': 1 - .25 * i, ('thighL', 'root', 'thighR')[j]: .25 * i} if j != 1 else {'root': 1 - .16 * i, 'thighL': .08 * i, 'thighR': .08 * i}, trim='brass')
-    back_mark(m, (0, -.248, 1.03), (0, -1, .22), (0, .2, 1), 'spade', .10, {'ckB': .75, 'ckB2': .25})
+    back_mark(m, (0, -.248, 1.03), (0, -1, .22), (0, .2, 1), 'spade', .115, {'ckB': .75, 'ckB2': .25})
     # daggers at the small of the back
     for s in (1, -1):
         R = rot(0, s * 58, 0)
@@ -118,10 +118,10 @@ def cloak(m):
         q = abs(s) ** 2 * (.25 if v == 1 else .5)
         return {'chest': 1 - q, 'armL' if s > 0 else 'armR': q}
     m.sheet([top, sh, hem], 'teal', 'teal2', .012, w, trim='teal2', closed=True)
-    rows = [(1.30, .17, -.10, .02), (1.10, .205, -.165, .045), (.84, .20, -.205, .055), (.52, .135, -.24, .05), (.30, .06, -.255, .035), (.16, .004, -.265, .0)]
+    rows = [(1.335, .15, -.075, .02), (1.10, .205, -.165, .045), (.84, .20, -.205, .055), (.52, .135, -.24, .05), (.30, .06, -.255, .035), (.16, .004, -.265, .0)]
     grid = [[(-x, f + .03, z + (.02 if i < 4 else 0)), (-x * .55, f, z), (0, f - rg, z - .01), (x * .55, f, z), (x, f + .03, z + (.02 if i < 4 else 0))] for i, (z, x, f, rg) in enumerate(rows)]
     ws = [{'chest': 1}, {'ckB': .8, 'chest': .2}, {'ckB': .3, 'ckB2': .7}, {'ckB2': .5, 'ckB3': .5}, {'ckB3': 1}, {'ckB3': 1}]
-    m.sheet(grid, lambda i, j: 'brass' if i == 4 else 'teal', 'teal2', .012, lambda i, j: ws[i], trim='teal2')
+    m.sheet(grid, lambda i, j: 'brass' if i == 4 else 'teal3', 'teal2', .012, lambda i, j: ws[i], trim='teal2')
 
 
 IDLE = dict(root=(0, 0, -.015, 0, 2, 0), spine=(0, -4, 0), chest=(-3, -2, -4), neck=(2, 0, 4), head=(3, 4, 10), t1=(0, 0, 34), t2=(0, 0, 12), t3=(0, 0, 6),
