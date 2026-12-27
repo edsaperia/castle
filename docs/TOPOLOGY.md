@@ -16,6 +16,7 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 | `siteKind` (where the castle stands; for the [terrain](TERRAIN.md), and with a river or a gorge the [floor plan](FLOORPLAN.md#bridges-over-a-river-or-a-gorge-channelts); ignored by the topology) | `valley`, `crag`, `coast`, `river`, `gorge` | `valley` |
 | `entrance` | `plain`, `gatehouse`, `moat`, `barbican`, `porch`, `any` ([what each is](ENTRANCES.md)); the topology and the floor plan ignore it | `plain` |
 | `grandFeature` (for a heist's castle) | `none`, `great hall`, `great tower`, `cloister` ([grand features](CRITICAL_ROUTE.md#grand-features)) | `none` |
+| `machine` (ignored by the topology) | `none`, `spit`, `clock`, `treadwheel`, `waterworks`, `mill`, `lift`, `all` ([MACHINES.md](MACHINES.md)) | `none` |
 | `climbingTower` (for a heist's castle; ignored by the topology) | `none`, `one`, `low` ([the climbing tower](FLOORPLAN.md#the-climbing-tower-climbingtowerts)) | `none` |
 
 `readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are not a rule of the game: Ed asked for larger ones for the combined demo (2026-12-26), and the generator is tested on every recipe within them. A property it does not know is refused, so that a misspelling is not ignored.

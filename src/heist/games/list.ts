@@ -13,6 +13,7 @@ import { swoop } from './swoop';
 import { topple } from './topple';
 import { trap } from './trap';
 import { tug } from './tug';
+import { sweep } from './sweep';
 
 export const HEIST_GAMES: readonly HeistGame[] = [
   shot,
@@ -28,6 +29,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   paw,
   cogs,
   brew,
+  sweep,
 ];
 
 export const heistGameNamed = (name: string | null | undefined, games: readonly HeistGame[] = HEIST_GAMES): HeistGame | undefined => games.find((one) => one.name === name);
