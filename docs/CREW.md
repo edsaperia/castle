@@ -55,6 +55,15 @@ All four are in `src/crew/storybook/`: `fox.glb` (321 KB), `mouse.glb` (315 KB),
 - **Flying** (`flies` in `Doing`): the whole body leans to its left and lifts its nose, about its middle and not its feet, whatever clip it plays; with the bat's *glide* and *fly* in its first scene ([MINIGAMES.md](MINIGAMES.md)). A plain figure does not lean.
 - **Poses from elsewhere** still work: any joints given in place of the motion's own are put on the model's bones.
 
+### Outfits
+
+The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, #161). There are five outfits: threadbare, patched, mended, prosperous and finery. **Patched**, the second, is what they have always worn, and is in each animal's own file. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
+
+- **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
+- **It is fetched only when it is worn**, some 145 kB an animal. If it cannot be had, the animal comes in its own clothes.
+- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours, patches or braid, torn hems, and a few pieces added. The first is made; one that is not made yet is the second.
+- **To see one:** `crew.html#outfit=1`.
+
 ### Movements for the scenes
 
 Played with `doing.play`. One that does not go round stays at its end for as long as it is asked for. An animal without the clip goes on as if it were not asked.

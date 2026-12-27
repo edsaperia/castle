@@ -28,6 +28,7 @@ const filesIn = (folder: string) => readdirSync(folder, { recursive: true, withF
 const siteOf = (folder: string) => JSON.parse(/^const SITE = (.*);$/m.exec(readFileSync(join(folder, 'service-worker.js'), 'utf8'))![1]) as {
   version: string;
   files: Record<string, string>;
+  later: Record<string, string>;
 };
 const text = (folder: string, file: string) => readFileSync(join(folder, file), 'utf8');
 
@@ -42,9 +43,24 @@ describe('the files kept for offline', () => {
     const files = filesIn(first).filter((file) => file !== 'service-worker.js');
     const expected = Object.fromEntries(files.map((file) => [file, createHash('sha256').update(readFileSync(join(first, file))).digest('hex')]));
     expect(files.length).toBeGreaterThan(20);
-    expect(siteOf(first).files).toEqual(expected);
+    const { files: atOnce, later } = siteOf(first);
+    expect({ ...atOnce, ...later }).toEqual(expected);
+    expect(Object.keys(atOnce).filter((file) => file in later)).toEqual([]);
     // The storybook fox, whom only a script asks for.
     expect(files.filter((file) => /^assets\/fox-.*\.glb$/.test(file))).toHaveLength(1);
+  });
+
+  it('are fetched only once wanted if they are a campaign\'s tavern or outfit, and nothing else is', () => {
+    const { files, later } = siteOf(first);
+    // In the sources: the barn's six pictures and its shapes, and an outfit for each of the four. A file too small for one of its own is in the script.
+    const sources = ['src/tavern/pictures/barn', 'src/crew/storybook/outfits'].flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)))
+      .filter((file) => !file.endsWith('.json') && readFileSync(file).length >= 4096);
+    const hashes = sources.map((file) => createHash('sha256').update(readFileSync(file)).digest('hex'));
+    expect(hashes.length).toBeGreaterThan(8);
+    expect(Object.values(later).sort()).toEqual(hashes.sort());
+    // The corner is there from the first visit, for any castle's heist.
+    const corner = createHash('sha256').update(readFileSync('src/tavern/pictures/corner/room-candle.webp')).digest('hex');
+    expect(Object.values(files)).toContain(corner);
   });
 
   it('hold every page of the repository, and everything the pages name', () => {
@@ -119,6 +135,49 @@ describe('the service worker', () => {
     expect(await castle!.text()).toBe(text(first, 'index.html'));
     // GitHub Pages also serves a page without its ending.
     expect(await (await worker.visit('grid'))!.text()).toBe(text(first, 'grid.html'));
+  });
+
+  it('keeps a tavern once it has been seen, and not before, and takes it over into the next version', async () => {
+    const { browser, worker } = await visited();
+    const [seen, unseen] = Object.keys(siteOf(first).later);
+    expect(browser.network.asked).not.toContain(seen);
+    expect((await worker.visit(seen, 'no-cors'))!.ok).toBe(true);
+    browser.network.online = false;
+    const kept = await worker.visit(seen, 'no-cors');
+    expect(Buffer.from(await kept!.arrayBuffer()).equals(readFileSync(join(first, seen)))).toBe(true);
+    await expect(worker.visit(unseen, 'no-cors')).rejects.toThrow();
+
+    browser.network.online = true;
+    browser.network.folder = second;
+    browser.network.asked = [];
+    const newer = browser.start();
+    await newer.install();
+    expect(browser.network.asked).not.toContain(unseen);
+    browser.stores.delete(`castle ${siteOf(first).version}`);
+    browser.network.online = false;
+    expect((await newer.visit(seen, 'no-cors'))!.ok).toBe(true);
+  });
+
+  it('keeps a tavern that a page had before it was there, when the page asks, and nothing else that is asked for', async () => {
+    const { browser, worker } = await visited();
+    const [seen, unseen] = Object.keys(siteOf(first).later);
+    const keep = (ask: unknown[]) => worker.ask({ keep: ask });
+    await keep([`https://example.test/castle/${seen}`, 'https://example.test/castle/elsewhere.png', 'https://elsewhere.test/castle/' + unseen, 7]);
+    expect(browser.network.asked).not.toContain('elsewhere.png');
+    browser.network.online = false;
+    expect((await worker.visit(seen, 'no-cors'))!.ok).toBe(true);
+    await expect(worker.visit(unseen, 'no-cors')).rejects.toThrow();
+  });
+
+  it('does not keep a tavern\'s file that is not the one of its version, nor one that is missing', async () => {
+    const { browser, worker } = await visited();
+    const [file, other] = Object.keys(siteOf(first).later);
+    browser.network.wrong.set(file, 'something else');
+    browser.network.wrong.set(other, undefined);
+    expect(await (await worker.visit(file, 'no-cors'))!.text()).toBe('something else');
+    expect((await worker.visit(other, 'no-cors'))!.status).toBe(404);
+    browser.network.online = false;
+    for (const one of [file, other]) await expect(worker.visit(one, 'no-cors')).rejects.toThrow();
   });
 
   it('says its version to a page that asks', async () => {

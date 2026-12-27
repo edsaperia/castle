@@ -2,6 +2,23 @@
 
 The game's opening scene (#94): "The four meet in a smoky corner of a tavern to plan their heist; they sit round a table with the blueprint on it. This is the opening scene; you can adjust settings and start the heist, which then cuts to their entrances." (Ed, 2026-12-27.) With the heist on, the castle's page opens at the table; `tavern.html` shows the scene by itself. The code is `src/tavern/`, and the room is made by the scripts in `art/tavern/`.
 
+## A tavern for each castle
+
+Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-12-27, #161: "Each castle has a nicer and nicer tavern nearby where the heist is planned."). In all of them the plan, the table's size, the seats, the window and the camera are where `places.json` has them, so everything below works in each. The room, what is on the table and the light are its own.
+
+- **`tables.ts`** says whose table it is: `tableAt('mousehold')` gives the tavern, who sits there, the friend whom that heist sets free, and what they wear. Who goes and who is freed comes from the campaign's own list (`src/campaign/castles.ts`, [CAMPAIGN.md](CAMPAIGN.md)); the tavern and the outfit are said in `tables.ts` ([CREW.md](CREW.md), *Outfits*). Any other castle has the smoky corner, with all four.
+- **Empty places.** Whoever is not in a table's `crew` is not drawn, looked at or spoken to, and does not wait outside in the flight; their seat stands empty. The freed friend sits down with the others at home, after a win only, which the campaign's verdict decides (`isWon` in `src/campaign/onCastlePage.ts`), and is not there yet if the castle is tried again.
+- **`taverns.ts`** has a line for each tavern: how strong its lights burn, and what it looks like in words.
+- **Fetched only when wanted.** The corner is kept with the site. The others, and the outfits, are fetched when they are first asked for, and open with no connection from then on ([OFFLINE.md](OFFLINE.md)). `fetchTable(table)` in `files.ts` brings them to the device beforehand.
+
+| Castle | Tavern | Who sits there | Outfit | kB |
+|---|---|---|---|---|
+| Mousehold | `barn`: a leaking barn, with a cow; a candle in a turnip | Fox; Mouse after a win | 1 | 511 |
+| those whose own is not made yet | `corner` | whoever goes there | 2 | 475 |
+| any other | `corner`: the smoky corner | all four | 2 | 475 |
+
+To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.
+
 ## The opening of a heist
 
 1. **At the table.** The castle is made behind the scene, and its plan is drawn on the sheet as soon as it is known. What can be chosen stands beside the thing it belongs to: the **hour and weather** by the window, the **castle** by its plan (*Another castle*, *Choose a castle*), **how hard** by the dice, and the **controls and music** in the corner, which open the cog's own panel. A heist is at night unless something else is asked for.
@@ -39,7 +56,7 @@ A corner of a tavern at night, by the light of one candle, a fire out of the pic
 
 ## How the picture is made
 
-**The room is painted beforehand, one light at a time.** `room.py` models it in Blender and renders it three times, with only the candle, only the fire and only the moon, with all the light that comes back off the walls. The page lays these pictures over plain shapes, from the place they were rendered from, and adds them up. So:
+**The room is painted beforehand, one light at a time.** `room.py` has it modelled in Blender and renders it three times, with only the candle, only the fire and only the moon, with all the light that comes back off the walls. The page lays these pictures over plain shapes, from the place they were rendered from, and adds them up. So:
 
 - each light flickers by itself, and the candle can be blown out;
 - the camera can move a little, and near things move against far ones;
@@ -54,6 +71,8 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | File | What it is |
 |---|---|
 | `places.json`, `places.ts` | Where the camera, the table, the candle, the seats and the rest are, in metres; the scripts read the same file |
+| `taverns.ts`, `tables.ts` | Each tavern's light, and which castle has which, with whom |
+| `files.ts` | Where each tavern's files are, and fetching them beforehand |
 | `lights.ts` | How strong each light is, second by second |
 | `room.ts` | The pictures laid on the shapes, and the look-up of the crew's shadows |
 | `crewAtTable.ts` | How each of the four sits, where its paws are and what it looks at: plain numbers |
@@ -64,7 +83,7 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | `finish.ts` | The brush over the whole picture |
 | `tavern.ts` | All of it together, with the camera: what a page uses |
 | `tavernPage.ts`, `tavern.css` | The page |
-| `pictures/` | Made by the scripts; not to be edited |
+| `pictures/` | A folder for each tavern, made by the scripts; not to be edited |
 
 ## Its sound
 
@@ -72,13 +91,15 @@ The theme as a band in the corner plays it, the fire, and a few people talking, 
 
 ## Making the pictures again
 
-After a change to `room.py`, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes on four cores.
+The scripts are `room.py` (the camera, the lights and the pictures), `kit.py` (what any tavern is made of, with the plan and the candle) and one for each tavern in `taverns/`. A tavern's script may change or add lamps (`lights`), and a thing marked `lit by` is seen only by that light, as a lantern's flame is.
+
+Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes a tavern on four cores. For the barn, `castle=mousehold` at the end of the second line has only Fox throw a shadow.
 
 ```
 python -m venv blender && blender/bin/pip install bpy numpy opencv-python-headless Pillow OpenEXR   # Python 3.13
 node art/tavern/crew.ts /tmp/crew.obj                                   # the crew as they sit
-blender/bin/python art/tavern/room.py /tmp/tavern --wide 2200 --front-wide 4000 --samples 20 --crew /tmp/crew.obj
-blender/bin/python art/tavern/paint.py /tmp/tavern
+blender/bin/python art/tavern/room.py /tmp/tavern --tavern corner --wide 2200 --front-wide 4000 --samples 20 --crew /tmp/crew.obj
+blender/bin/python art/tavern/paint.py /tmp/tavern --tavern corner
 ```
 
 The table from straight above and aslant, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), are made by themselves, each in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 48` and `room.py /tmp/slant --slant --wide 2000 --samples 48`, some ten minutes each, then `paint.py` on each. The pawns, the paws, the key and the string on it are `pieces.py /tmp/pieces --samples 40 --out src/heist/scenes/pictures`, four minutes, from the crew's model files: again after a change to their looks.
@@ -93,19 +114,19 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 
 ## What it takes
 
-- **To fetch:** about 480 kB of pictures and shapes, and 27 kB of code (11 kB packed) besides Three.js.
+- **To fetch:** about 500 kB of pictures and shapes for each tavern, and 27 kB of code (11 kB packed) besides Three.js.
 - **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
 - **To keep:** 65 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 117 MB once it is drawn, so 182 MB just before the flight. All of the table's goes back as the plan's lines fade. At the end of a heist it is the most: the castle's has grown to 143 MB, and the table's 65 MB come back beside it.
 - It has not been tried on a real phone.
 
 ## Checks
 
-- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all.
+- `test/tavern.test.ts`: each tavern's pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all; and a table with empty places.
 - `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.
-- `node test/browser/tavernStart.ts [folder] [seed]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *Plan another*; and the graphics memory held on the way. CI does not run it.
+- `node test/browser/tavernStart.ts [folder] [seed] [castle]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *Plan another*; and the graphics memory held on the way. CI does not run it.
 
 ## The page's address
 
-`?seed=12`, and a recipe, as the castle's page has. For pictures: `still=20` stops the time at 20 s, `drawn` has the plan done, `view=plan`, `over the plan` (straight down on it, till it fills the picture: the way out to the castle), `fox`, `mouse`, `bat` or `dachshund` moves the camera, `speaker=mouse` has the narrator speak to it, `back=Crown,Book` has them home with those (`back=` with nothing), and `candle=out`.
+`?seed=12`, and a recipe, as the castle's page has. `castle=mousehold` is the table for that castle, here and on the castle's page; here, `at=barn`, `crew=fox,mouse` and `outfit=1` change it. For pictures: `still=20` stops the time at 20 s, `drawn` has the plan done, `view=plan`, `over the plan` (straight down on it, till it fills the picture: the way out to the castle), `fox`, `mouse`, `bat` or `dachshund` moves the camera, `speaker=mouse` has the narrator speak to it, `back=Crown,Book` has them home with those (`back=` with nothing), and `candle=out`.

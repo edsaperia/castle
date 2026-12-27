@@ -25,6 +25,7 @@ After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as th
 | `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth, taking a thing from a table (`Taking`), and going from pose to pose (`through`). |
 | `fox_shape.py`, `mouse_shape.py`, `bat_shape.py`, `dachshund_shape.py` | An animal: bones, body, clothes, faces (`FACES`), and what trails and hangs. |
 | `fox_moves.py`, `mouse_moves.py`, `bat_moves.py`, `dachshund_moves.py` | Its clips, a function each. |
+| `outfits.py` | Five outfits for each animal, threadbare to finery, on the same body and bones. The second is what they wear in the game now. `export.py fox ../../src/crew/storybook/outfits/fox1.glb --outfit 1` writes another, with no clips. The game has the first so far. |
 | `friends.py` | What any of them does with another (behind bars, a hug, catching what is dropped), made once for all four: each `_moves.py` says at its end how its animal is built and dressed (`Kin`). |
 | `export.py` | Writes the file. A clip's `near` lets its keys be fewer where exactness is not needed. |
 | `strip.py`, `measure.py` | Film strips, and measurements: into the floor or a wall, paws off a hold, feet that slip, and the fastest turn of any bone, which shows a joint that flips. |
