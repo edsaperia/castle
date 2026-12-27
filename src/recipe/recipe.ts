@@ -105,6 +105,8 @@ export interface CastleRecipe {
   criticalRoute: CriticalRoute | null;
   /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
   rounds: number;
+  /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
+  watches: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
 }
@@ -141,15 +143,17 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   house: 'none',
   criticalRoute: null,
   rounds: 3,
+  watches: 3,
   loot: 'chance',
 };
 
-type CountProperty = 'size' | 'rounds' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
+type CountProperty = 'size' | 'rounds' | 'watches' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
   size: { name: 'units from its middle to its edge', least: 14, tooFew: 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms.', most: 32 },
   rounds: { name: 'rounds', least: 1, tooFew: 'A heist has at least 1 round.', most: 3 },
+  watches: { name: 'scenes past the guards', least: 0, tooFew: 'A heist can’t have fewer than no scenes past the guards.', most: 3 },
   floors: {
     name: 'floors',
     least: 2,
