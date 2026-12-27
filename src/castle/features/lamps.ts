@@ -1,5 +1,6 @@
 // The castle's lamps: chandeliers, candelabra, torches and fires.
 import * as THREE from 'three';
+import { heistInPlay } from '../../heist/live';
 import { feature } from '../feature';
 import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, placeLamps, type Lamp } from '../lamps';
 import { createLampShapes, createLampsView } from '../lampsView';
@@ -26,8 +27,21 @@ export const lamps = feature({
   view({ materials: { library, light } }) {
     const shapes = createLampShapes(library, light);
     return ({ castle: { dressed }, rooms }) => {
-      const { object, showFor, burn, dispose } = createLampsView(dressed.lamps, dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels);
-      return { object, showFor, move: burn, dispose };
+      const { object, showFor, burn, putOut, dispose } = createLampsView(dressed.lamps, dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels);
+      // The rooms a heist's link has left dark (src/heist/links.ts): their lamps out, all but their fires, flames and light.
+      let dark = '';
+      return {
+        object, showFor, dispose,
+        move(seconds: number) {
+          burn(seconds);
+          const rooms = heistInPlay(dressed)?.dark ?? new Set<string>();
+          const now = [...rooms].sort().join(' ');
+          if (now === dark) return;
+          dark = now;
+          putOut(rooms);
+          light.putOut(rooms);
+        },
+      };
     };
   },
 });

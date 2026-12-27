@@ -24,17 +24,20 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 }
 
 /** The same, stopping every few milliseconds, for a page that has pictures to draw meanwhile. */
-export function* placeGames(plan: Plan, { storeys }: Pick<DressedCastle, 'storeys'>, level: Level, names: ReadonlyMap<string, NamedRoom>): Generator<void, Plan> {
+export function* placeGames(plan: Plan, { storeys, lamps = [] }: Pick<DressedCastle, 'storeys'> & Partial<Pick<DressedCastle, 'lamps'>>, level: Level, names: ReadonlyMap<string, NamedRoom>): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x51a7);
   const beats = [...plan.beats];
   const taken = new Set<string>();
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? [...beat.route.through, beat.where.room].map((room) => ({ beat, i, room, order: rng() })) : []))
+    // A room with lamps that a later beat of another goes through or into first: there its lamps shot out can be a link (links.ts, the lamps out).
+    const lit = new Set(lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
+    const isCrossedAfter = (room: string, i: number) => lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
+    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? [...beat.route.through, beat.where.room].map((room) => ({ beat, i, room, order: rng(), isCrossed: isCrossedAfter(room, i) })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
-    // The harder one in any of them, before an easier.
-    search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {
-      for (const { beat, i, room } of places) {
+    // The harder one in any of them, before an easier; but in a room crossed after, at any, before any other room.
+    search: for (const [own, isCrossed] of [true, false].flatMap((crossed) => HARDER[Math.min(round, HARDER.length) - 1].map((one) => [one, crossed] as const))) {
+      for (const { beat, i, room } of places.filter((place) => place.isCrossed === isCrossed)) {
         const seed = plan.seed * 31 + i;
         const range = yield* findRange(storeys, level, own, seed, room);
         if (!range) continue;

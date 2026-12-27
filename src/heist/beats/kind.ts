@@ -10,6 +10,8 @@ export interface Now {
   hasItem: boolean;
   /** Whether a door the beat opens for a link is open (links.ts). */
   opened?: boolean;
+  /** How many hands a link's key has reached (links.ts): 1 once it is taken from its nail. */
+  handed?: number;
 }
 
 export interface BeatKind {

@@ -91,6 +91,8 @@ export interface Beat {
   friend?: { who: CrewMember; cell: number; by: 'keys' | 'lock' | 'wall' };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
+  /** For a beat in which a link's key comes to somebody (links.ts): how many of its hands it must have reached for the beat to be done. */
+  hand?: number;
   /** The whole way in one sentence, for the timeline page. */
   words: string;
   /** What the player is told, a stage at a time as they go: each room to reach, and its words. */
@@ -116,6 +118,24 @@ export interface LinkDoor {
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;
+  /** How it is kept shut: barred on one side (the default), or locked, to be opened from either side by whoever has its key. */
+  lock?: 'bar' | 'key';
+}
+
+/**
+ * A key that a link hands on (links.ts): where it hangs until it is taken, and who has it in turn. The first takes it from
+ * its nail; each after gets it from the one before, as the two meet; the last opens its door with it. A thing can so pass
+ * through as many of the crew as the plan likes: through Bat, wherever Bat is one of them (Ed, 2026-12-27).
+ */
+export interface LinkKey {
+  /** Where it hangs, in the drawing's coordinates, and the way the wall there faces: into its room. */
+  at: { x: number; y: number; z: number };
+  facing: [number, number];
+  room: string;
+  /** Who has it, in turn, and the beat in which it comes to each. */
+  hands: { who: CrewMember; beat: number }[];
+  /** The door it opens, by its place in the plan's `doors`. */
+  door: number;
 }
 
 /** Where one of the crew is when the heist begins: inside, where their way in leads. */
@@ -154,6 +174,18 @@ export interface Plan {
   waysOut?: WayOut[];
   /** The doors that links keep shut until they are opened (links.ts). */
   doors?: LinkDoor[];
+  /** The keys that links hand on (links.ts). */
+  keys?: LinkKey[];
+  /** The rooms that links leave dark (links.ts). */
+  darks?: LinkDark[];
+}
+
+/** A room whose lamps one of the crew shoots out, so that another can cross it unseen (links.ts): dark once that beat is done. */
+export interface LinkDark {
+  room: string;
+  /** The beat with the shot, and the later one, of another, that goes through the room. */
+  by: number;
+  for: number;
 }
 
 /** The plan's whole target, in seconds. */

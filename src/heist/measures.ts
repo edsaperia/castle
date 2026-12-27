@@ -7,7 +7,7 @@ export const HEIST = {
   /** Target times are worked out at the player's walking pace, 1.4 m/s: a player who runs has time in hand. */
   pace: WALK_SPEED,
   /** On top of the walk, for each kind of beat: to find the place, and to do what is asked there. */
-  allowance: { walk: 12, 'pick up': 18, out: 6, unbar: 10 } as Record<string, number>,
+  allowance: { walk: 12, 'pick up': 18, out: 6, unbar: 10, key: 10, pass: 6 } as Record<string, number>,
   /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
   beats: 6,
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */

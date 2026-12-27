@@ -79,7 +79,9 @@ Ed, 2026-12-27: "Make all three, we can have variety based on scene / character"
 
 ## The plan's parts, linked
 
-Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their parts connect." Six links were put to him on #94, and he said "Yes!" to all six. Each link is something one of the crew makes so in their scene that another's later scene really needs. It is seen in the castle, and said in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out." Links 2 (the key) and 3 (the lamps out) come next. Bat's courier minigame, Mouse's lock (#174) and Dog's push (#166) will each take the place of a walk where they fit.
+Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their parts connect." Six links were put to him on #94, and he said "Yes!" to all six. Each link is something one of the crew makes so in their scene that another's later scene really needs. It is seen in the castle, and said in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out." Links 1 to 3 are built: a door unbarred, a key, the lamps out. Link 4 (the rope) comes after #157, then 5 and 6. Bat's courier minigame, Mouse's lock (#174) and Dog's push (#166) will each take the place of a walk where they fit.
+
+`withLinks` puts in links 1 and 2 as soon as the plan is told; link 3 (`withDarkLink`) comes once its shots are placed. Each link puts in beats only where the plan has none that does it already, and moves on whatever names a beat by its place.
 
 **Link 1, a door unbarred** (`links.ts`, the `linkDoors` feature, and the castle's `shut` ways, `src/castle/shutWays.ts`):
 - **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is in the castle's `shut` set, so its level stops everybody at it; it is taken out of the set the moment it is wholly open.
@@ -97,6 +99,29 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
   - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
 In the four castles of the tests, there is a door to link in all four: one where two of the crew go through one door from its two sides, and three where somebody is sent.
+
+**Link 2, the key** (`links.ts`, the `key` and `pass` beats, the `linkDoors` feature):
+- **The door.** A doorway on a later beat's way, nobody through it before, which no other link uses: the door into the room that beat goes to, if it can. It is locked, and solid until it is opened. A beat that no other link is for is chosen first, so that each link has a scene of its own.
+- **The key** hangs on a nail on the wall beside the door of a guard room or a kitchen, inside, at hand height, halfway from the door to the corner. It is bright brass, to be seen.
+- **Who has it, in turn** (`LinkKey.hands`): the first takes it from its nail; each after gets it from the one before, as the two meet; the last opens the door with it. A thing can so pass through any number of the crew.
+  - **The first:** a beat of another that already goes into a guard room or a kitchen takes it there, by the door it goes in by. Otherwise the nearest of the others is sent, no further than 45 grid units, by that door, in a beat of the new kind `key`.
+  - **Through Bat,** wherever Bat is one of the crew and neither the first nor the last (Ed, 2026-12-27: "Bat drops things ... to deliver items between characters e.g. keys"). Bat's beat, of the new kind `pass`, walks to where the first was left, takes it from them, and walks on to where the last stands. The walk stands in for Bat's flight and drop until Bat's courier minigame.
+  - **Without Bat,** whoever took it brings it, in the same beat if they were sent for it.
+  - Whoever these beats leave somewhere new walks on from there, as after an unbar beat.
+- **In play:** the key is taken within 1 grid unit of its nail, and handed on within 1 of the other's figure, in the scene it comes to them. Each beat it comes to somebody in is done only once it has (`Beat.hand`). The door opens for the last of them, from either side, within 0.6 of it, in their own scene: the lock turned, then the door swings open.
+- **As data:** on the plan, `keys` with each key's nail, room, hands and door (in `doors`, with `lock: 'key'`); the beat that brings it to the last `leaves` a fact that the beat needing the door `needs`, 30 s slower without it, for forcing the lock. `HeistPlay.keys` gives how many hands each key has reached.
+- **Words:** "Mouse takes a key, so that Dog can open a door." on the beat that takes it, and "Bat brings Dog the key." on Bat's ("I bring Dog the key.", "Bat brings me the key."). The goals of the new beats say the same in the change's form. Near the nail, "Take the key."; near whoever it is for, with it, "Give Dog the key."; near the door, with it, "Unlock the door."
+
+In the four castles of the tests, there is a key in all four: in two it goes through Bat, from Fox and from Mouse; in the other two Bat needs it.
+
+**Link 3, the lamps out** (`withDarkLink` in `links.ts`, `games.ts`, the `lamps` feature):
+- **The room.** A shot in a room with lamps that a bolt can put out, that a later beat of another of the crew goes through or into. `games.ts` puts each round's shot, where it can, in such a room first, at any of its rounds of difficulty, before any other room.
+- **In play:** once the beat with the shot is done, the room's lamps are out, and stay out until *Start again*: their flames gone, and their light (`CastleLight.putOut`). A fire, which no bolt puts out, still burns. The other crosses it dark.
+- **As data:** `darks` on the plan, with the room, the beat with the shot and the beat that crosses it; the fact `dark <room>`, 20 s slower without it, for creeping. `HeistPlay.dark` gives the rooms dark so far.
+- **Words:** "Bat shoots out the lamps, so that Mouse can cross unseen." ("I shoot out the lamps, so that Bat can cross unseen.")
+- It belongs with the guards' scene (#158): once guards are put there, the dark is what lets the next one past them unseen.
+
+In the four castles of the tests, two have the lamps out: the gate hall in one, a room with a torch and a candelabrum in another. The other two have no shot in a lit room that another crosses later.
 
 ## Rounds: leave or go deeper
 
@@ -179,7 +204,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
 - `test/heistScenes.test.ts`: when each part of a change is; what is on the plan, by hand, and never the way to come; the goals of 48 heists, each short and only of what its scene has; the pencil lines, the same each time and near their walls; the table's camera, and a picture of the table laid just under what is drawn on it; and in a real castle that no closing or opening shot goes through stone in any room, that the opening shot ends exactly at the page's own camera, and that each escape is seen all the way and is outside.
-- `test/heistLinks.test.ts`: in four castles, the door on both ways, barred on the opener's side and gone through by nobody before. Walked as the player walks: the opener comes within reach of it while it is shut, and the other is stopped by it until it is open. Its link and fact are on the plan, and the plan's check passes.
+- `test/heistLinks.test.ts`: in four castles, the door on both ways, barred on the opener's side and gone through by nobody before. Walked as the player walks: the opener comes within reach of it while it is shut, and the other is stopped by it until it is open. Its link and fact are on the plan, and the plan's check passes. The key: its hands in turn, through Bat where Bat is neither the first nor the last; the first within reach of its nail; each after walking from where the one before was left to where the next is; its locked door stops the last of them until it is open. The lamps out: a shot in a lit room that another crosses later, with its link and fact.
 - `test/heistRounds.test.ts`: where the offer is made, what things are worth, and the words of the offer and the end, by hand.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, every way out walked, and leaving after any round, or blown before anyone has moved, by each of the crew once, from where they stand, within its target.
 - `test/heistWords.test.ts`: in three castles as the page rolls them, the words held to the castle itself: where a spiral stair's steps begin and wind, by their heights; left-hand and right-hand only of two in the picture, and never swapped by turning; what a room is told by is in it.

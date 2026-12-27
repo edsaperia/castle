@@ -12,7 +12,7 @@ import type { View } from '../player/walk';
 import type { Sky } from '../sky/sky';
 import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
 import type { RoomLamp } from './daylight';
-import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
+import { MOST_LAMPS, MOST_LAMPS_OUTSIDE, type Lamp } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
 const FLAME_LIGHT = new THREE.Color(0xffae6a);
@@ -48,6 +48,8 @@ export interface CastleLight {
   readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
   setSky(sky: Sky): void;
   setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): void;
+  /** Lights the lamps last set but for those of these rooms, which are out; their fires, which no bolt puts out, still burn. */
+  putOut(rooms: ReadonlySet<string>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
@@ -91,7 +93,9 @@ export function createCastleLight(): CastleLight {
     carriedColour: { value: new THREE.Color() },
   };
   uniforms.lamps.value.needsUpdate = true;
-  return {
+  let set: { lamps: readonly RoomLamp[]; roomNumbers: ReadonlyMap<string, number> } | undefined;
+  let out: ReadonlySet<string> = new Set();
+  const light: CastleLight = {
     uniforms,
     setSky(sky) {
       uniforms.throughGlass.value = LET_THROUGH * eyesUsedTo(sky);
@@ -102,7 +106,13 @@ export function createCastleLight(): CastleLight {
       uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
     },
     setLamps(lamps, roomNumbers) {
-      const { width, height, data } = lampPixels(lamps, roomNumbers);
+      set = { lamps, roomNumbers };
+      light.putOut(out);
+    },
+    putOut(rooms) {
+      out = rooms;
+      if (!set) return;
+      const { width, height, data } = lampPixels(set.lamps.filter((lamp) => lamp.room === null || !rooms.has(lamp.room) || (lamp as Partial<Lamp>).kind === 'Fireplace'), set.roomNumbers);
       uniforms.lamps.value.dispose();
       const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
       texture.needsUpdate = true;
@@ -119,6 +129,7 @@ export function createCastleLight(): CastleLight {
       uniforms.carriedAhead.value.copy(ahead).transformDirection(matrixWorldInverse);
     },
   };
+  return light;
 }
 
 const PARS = `

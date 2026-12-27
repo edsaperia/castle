@@ -95,6 +95,8 @@ export interface LampsView {
   /** Shows the lamps in sight, those nearest the eye in full. */
   showFor(seen: InSight): void;
   burn(seconds: number): void;
+  /** Puts out the lamps of these rooms, but for their fires, until it is told other rooms: their flames are gone, the lamps left. */
+  putOut(rooms: ReadonlySet<string>): void;
   dispose(): void;
 }
 
@@ -168,10 +170,14 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
     return [(number & 255) / 255, (number >> 8) / 255, 0.1, number ? SKY_SHARE : 1];
   };
   let inSight: ReadonlySet<string> = new Set();
+  let out: ReadonlySet<string> = new Set();
+  let last: InSight | undefined;
   const spot = new THREE.Vector3();
-  return {
+  const view: LampsView = {
     object,
-    showFor({ rooms, outside, eye, sees }) {
+    showFor(seenNow) {
+      last = seenNow;
+      const { rooms, outside, eye, sees } = seenNow;
       inSight = rooms;
       const seen = shared.filter(({ room }) => (room === null ? outside : rooms.has(room)));
       const away = ({ at: [x, y, z] }: Lamp) => Math.hypot(x - eye.x, -y - eye.z, z - eye.y);
@@ -185,7 +191,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
         drawn.get(kind)!.full.show(close.filter((lamp) => inView.has(lamp)).map(at));
         drawn.get(kind)!.simple.show(own.slice(close.length).filter((lamp) => inView.has(lamp)).map(at));
         for (const lamp of own) {
-          if (!inView.has(lamp)) continue;
+          if (!inView.has(lamp) || (lamp.room !== null && out.has(lamp.room))) continue;
           for (const flame of shapes.full.get(kind)!.flames) {
             spot.copy(flame.at).applyMatrix4(matrices.get(lamp)!);
             burning.push([spot.x, spot.y, spot.z, flame.height]);
@@ -201,10 +207,15 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
       shapes.flames.uniforms.seconds.value = seconds % 1000;
       for (const { room, burn } of fires) if (inSight.has(room)) burn(seconds);
     },
+    putOut(rooms) {
+      out = rooms;
+      if (last) view.showFor(last);
+    },
     dispose() {
       for (const { full, simple } of drawn.values()) { full.dispose(); simple.dispose(); }
       chains.dispose();
       flames.dispose();
     },
   };
+  return view;
 }
