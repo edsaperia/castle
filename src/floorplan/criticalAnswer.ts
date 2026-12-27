@@ -136,8 +136,17 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const room = stop.purpose === 'gate hall' ? gateHall : stop.purpose === 'crown room' ? topRoom : stopRooms.get(stop.id);
     if (room) found.set(stop.id, room);
   }
+  const under = plan.underground?.wayUnder;
   for (const stop of asked.stops) {
     if (dropped.has(stop.id) || found.has(stop.id)) continue;
+    if (stop.wayIn === 'underneath') {
+      // There is one secret passage at most, for the first who asks.
+      if (under && !taken.has(under.room)) {
+        found.set(stop.id, plan.rooms.find(({ id }) => id === under.room)!);
+        taken.add(under.room);
+      }
+      continue;
+    }
     const [before, after] = neighboursOf(stop);
     const from = before ?? after ?? gateHall;
     if (stop.purpose === 'court') {
@@ -165,6 +174,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
   const entries = new Map<string, { cell: string; beyond: string }>();
   for (const { id, wayIn } of asked.stops) {
     const room = found.get(id);
+    if (room && wayIn === 'underneath') entries.set(id, { cell: under!.cell, beyond: under!.beyond });
     if (!room || (wayIn !== 'over the wall' && wayIn !== 'from above')) continue;
     const next = neighboursOf(asked.stops.find((stop) => stop.id === id)!)[1];
     const first = next && graph.next.get(room.id)?.find(({ room: beyond }) => beyond === graph.way(room.id, next.id)?.rooms[1]);
@@ -190,8 +200,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const first = round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    // Down from the wall, or up, is however high the wall is.
-    if (asked.stops.find(({ id }) => id === way.from)!.wayIn !== 'over the wall' && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
+    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes.
+    if (!['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       const [before, after] = [first.rooms[i - 1], first.rooms[i + 1]];
       const ways = graph.next.get(id)!;

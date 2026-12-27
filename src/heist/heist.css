@@ -193,3 +193,45 @@
 #heist-cut.is-iris .name {
   display: grid;
 }
+
+/* The countdown: always on the screen while it runs, at the top beside the cog, clear of the thumbs, the words in the top
+   left and a minigame's own words in the middle; easy to read at a glance, and larger and warmer in the last ten seconds. */
+#heist-countdown {
+  position: fixed;
+  z-index: 2;
+  top: calc(10px + var(--safe-top));
+  right: calc(74px + var(--safe-right));
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgb(36 32 28 / 72%);
+  color: #faf7f0;
+  font: bold 26px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+  pointer-events: none;
+  transition: font-size 0.3s, color 0.3s, background 0.3s;
+}
+
+#heist-countdown[hidden],
+.making #heist-countdown {
+  display: none;
+}
+
+#heist-countdown.is-low {
+  background: rgb(120 36 16 / 85%);
+  color: #ffd27a;
+  font-size: 34px;
+}
+
+/* What a scene adds as it starts, for a moment beside the clock. */
+#heist-countdown .heist-added {
+  color: #b9e3a8;
+  font-size: 18px;
+}
+
+#heist-countdown .heist-added:empty {
+  display: none;
+}
