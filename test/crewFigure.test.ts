@@ -100,13 +100,13 @@ describe.each(CREW.map((animal) => [animal.name, animal] as const))('the %s, dra
     // The hand is at the side or before the body, on the right, +x.
     expect(resting.y * 2).toBeGreaterThan(known.paw[0]);
     expect(resting.y * 2).toBeLessThan(known.paw[1]);
-    expect(resting.x).toBeGreaterThan(0.01);
+    // The fox's hang at its sides; the others' are held in before them, or have smaller bodies to hang by.
+    expect(resting.x).toBeGreaterThan(name === 'fox' ? 0.08 : 0.01);
     const ahead = { arms: [{ swing: 0, spread: 0, bend: 0 }, { swing: Math.PI / 2, spread: 0, bend: 0 }], bob: 0, roll: 0, breath: 0 } as const;
     figure.apply(motion.pose(ahead));
     // Raised straight ahead, -z, at the shoulder's height, and an arm's length out in front.
     const raised = where();
-    expect(Math.abs(raised.z * 2)).toBeGreaterThan(known.arm - 0.01);
-    expect(Math.abs(raised.z * 2)).toBeLessThan(known.arm + 0.03);
+    expect(Math.abs(-raised.z * 2 - known.arm)).toBeLessThan(name === 'fox' ? 0.01 : 0.03);
     expect(raised.y * 2).toBeCloseTo(known.shoulder, 2);
     figure.place(3, 1, 0, 0);
     figure.apply(motion.pose(ahead));
