@@ -9,6 +9,8 @@ export interface Flown extends Place { readonly s: number; readonly yaw: number;
 
 /** The line is worked out so finely. */
 export const STEP = 0.05;
+/** Turned so far in one step, off stone; and after so many steps that came to nothing. */
+const [KICKS, STUCK] = [0.7, 8];
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export interface Line {
@@ -64,6 +66,13 @@ export function createLine(start: Place, air: Pick<Air, 'nearest' | 'round' | 'h
         next = on(by);
       }
       if (!air.has(next)) next = air.nearest(next);
+      // Getting nowhere, in a niche or a corner, he kicks off the stone: straight for the line, close by as that is. The air
+      // is kept so far from stone that he does not go through any.
+      const before = flown[flown.length - STUCK];
+      if (before && Math.hypot(last.x - before.x, last.z - before.z) < STUCK * STEP * 0.35) {
+        by = Math.max(-KICKS, Math.min(KICKS, wish));
+        next = { x: last.x + ((to.x - last.x) / far) * STEP, z: last.z + ((to.z - last.z) / far) * STEP };
+      }
       flown.push({ ...next, s: last.s + STEP, yaw: last.yaw + by, bend: by / STEP, of });
     }
   }
