@@ -138,6 +138,7 @@ try {
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
   // One of the crew cries out in their own voice, when a guard has them.
+  await until('!(checks.narrator.isTelling && checks.narrator.voice.isSpeaking)');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
   await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says Mouse."', 20_000);
   step('Mouse cries out in her own voice as a guard takes her');

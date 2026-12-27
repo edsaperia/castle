@@ -10,7 +10,7 @@ import './narrator.css';
 export interface Telling { readonly voice: boolean; readonly words: boolean }
 
 const KEY = 'castle narrator';
-/** The crew's own words are at least so many seconds apart. */
+/** The crew's own words are at least so many seconds apart, but for the cry of whoever is caught. */
 const OWN_APART = 6;
 /** And begin within this, once asked for, in seconds: it takes a moment to open a recording. */
 const OWN_BEGINS = 0.5;
@@ -112,8 +112,8 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     own(who, moment) {
       const line = ownLine(who, moment, said.get(moment));
       if (!telling.voice || !voice.canBeHeard || !voice.has(line)) return false;
-      // Only a word in passing.
-      if ((isTelling && voice.isSpeaking) || now() - lastOwn < OWN_APART) return true;
+      // Only a word in passing, but for a cry.
+      if ((isTelling && voice.isSpeaking) || (moment !== 'caught' && now() - lastOwn < OWN_APART)) return true;
       isOwn = true;
       said.set(moment, (said.get(moment) ?? 0) + 1);
       lastOwn = now();

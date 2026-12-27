@@ -221,6 +221,9 @@ describe('the narrator', () => {
     time = 3;
     expect(narrator.own('mouse', 'taken')).toBe(true);
     expect(said).toEqual([lines[0]]);
+    // But whoever is caught cries out, however lately somebody spoke.
+    narrator.own('mouse', 'caught');
+    expect(said.splice(1)).toEqual([`now: ${ownLine('mouse', 'caught')}`]);
     time = 10;
     narrator.own('mouse', 'taken');
     expect(said).toEqual(lines);
