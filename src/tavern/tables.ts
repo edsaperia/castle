@@ -20,6 +20,7 @@ export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 2 };
 /** A castle that is not here yet has the corner, in what they have always worn. */
 const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
   mousehold: { at: 'barn', outfit: 1 },
+  houndsmoor: { at: 'shepherds', outfit: 3 },
 };
 
 /** The table for the campaign's castle of that id, or the one for any other. */

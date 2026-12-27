@@ -127,12 +127,14 @@ def seen(layer):
 def shapes():
     """Everything the page draws, as triangles, in the page's coordinates, a list for each layer, and the plan by itself."""
     out = {'room': [], 'front': [], 'plan': [], 'planUv': []}
+    counts = {}
     for layer in ('room', 'front'):
         for thing in collections[layer].objects:
             if not thing['exported']:
                 continue
             mesh = thing.data
             mesh.calc_loop_triangles()
+            counts[thing.name] = len(mesh.loop_triangles)
             to = 'plan' if thing.get('part') == 'plan' else layer
             for triangle in mesh.loop_triangles:
                 for loop in triangle.loops:
@@ -140,6 +142,8 @@ def shapes():
                     out[to] += [round(x, 4), round(z, 4), round(-y, 4)]
                     if to == 'plan':
                         out['planUv'] += [round(c, 4) for c in mesh.uv_layers[0].data[loop].uv]
+    # What to make plainer, or to leave to the picture, when the page's shapes are too many.
+    print('the most triangles:', ', '.join(f'{name} {count}' for name, count in sorted(counts.items(), key=lambda one: -one[1])[:14]))
     return out
 
 

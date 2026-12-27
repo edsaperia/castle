@@ -14,6 +14,8 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Castle | Tavern | Who sits there | Outfit | kB |
 |---|---|---|---|---|
 | Mousehold | `barn`: a leaking barn, with a cow; a candle in a turnip | Fox; Mouse after a win | 1 | 511 |
+| Belfry Crag | `corner`: the smoky corner, a roadside alehouse here | Fox and Mouse; Bat after a win | 2 | 475 |
+| Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and a sheep with a wolf's teeth | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 462 |
 | those whose own is not made yet | `corner` | whoever goes there | 2 | 475 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
@@ -93,7 +95,7 @@ The theme as a band in the corner plays it, the fire, and a few people talking, 
 
 The scripts are `room.py` (the camera, the lights and the pictures), `kit.py` (what any tavern is made of, with the plan and the candle) and one for each tavern in `taverns/`. A tavern's script may change or add lamps (`lights`), and a thing marked `lit by` is seen only by that light, as a lantern's flame is.
 
-Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes a tavern on four cores. For the barn, `castle=mousehold` at the end of the second line has only Fox throw a shadow.
+Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes a tavern on four cores. For a castle of the campaign, `castle=mousehold` at the end of the second line has only those who sit there throw a shadow.
 
 ```
 python -m venv blender && blender/bin/pip install bpy numpy opencv-python-headless Pillow OpenEXR   # Python 3.13

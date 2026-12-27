@@ -230,6 +230,9 @@ describe('a table with empty places', () => {
     // Whoever is freed at one castle is at the table for the next.
     tables.slice(0, 3).forEach((table, i) => expect(homeAt(table, true)).toEqual(tables[i + 1].crew));
     expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
+    // Each its own tavern, and clothes no worse than at the castle before.
+    expect(tables.slice(0, 3).map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds']);
+    expect(tables.slice(0, 3).map(({ outfit }) => outfit)).toEqual([1, 2, 3]);
   });
 
   it('is all four in the smoky corner for any other castle, in what they have always worn', () => {
