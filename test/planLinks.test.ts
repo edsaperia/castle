@@ -83,6 +83,10 @@ describe('when it is told', () => {
     const plan = timelineOf({ hasThing: true, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1];
     expect(plan.seconds).toBeCloseTo(7.2, 6);
     expect(planAt(1, TOLD.gives, true)).toMatchObject({ gives: 1, on: 1 });
+    // By hand: half way through what is told, after 0.54 of the offer's own 5.5 s, which stand still meanwhile.
+    const half = planAt((0.54 * 5.5 + 0.85) / 7.2, TOLD.gives, true);
+    expect(half.gives).toBeCloseTo(0.5, 6);
+    expect(half.own).toBe(0.54);
   });
 });
 
