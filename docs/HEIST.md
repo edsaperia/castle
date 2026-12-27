@@ -31,17 +31,19 @@ Ed, 2026-12-27, on #94, after playing it: "Transitions between characters are to
 
 | Part | Seconds | What is seen |
 |---|---|---|
-| **closing shot** | 2.9, or 1.8 with nothing to take | The camera comes round from the shoulder to the face. They step up to the thing, both paws take it, they hold it up, and it goes under the cloak; the crown goes on the head. With nothing to take, they look about them |
-| the plan | 3.1 | The plan on the tavern's table, from straight above by candlelight. The way just walked is inked in, in that animal's colour, and what was taken ticked; up the side is every scene there is, with a line between the rounds and the crown on top. Then the pen goes on to who is next. The way still to go is never shown |
-| down, and the castle | 1.5 | Down into the drawing, whose lines are then the real castle's |
-| **opening shot** | 2.4 | A wide shot of the room with whoever is next in it (the mouse from high up, the bat from below), then in behind their shoulder, facing the way to go, to just where the page's own camera is |
+| **closing shot** | 3.1, or 2.1 with nothing to take | The camera comes round from the shoulder to the face. They step up to the thing and take it by their own movement (`take`, then `put away`), or by both paws reached out to it where it stands too low or too high for that. The crown goes on the head. With nothing to take, they look about them and wave the next one on |
+| the plan | 3.4 | The plan on the tavern's table by candlelight, aslant. The paw of whoever has just played draws their way in with a pencil of its own colour, its pawn sliding along behind, and what was taken is ringed and ticked; up the side is every scene there is, with a line between the rounds and the crown on top. Then the next one's paw taps by its pawn, which hops. The way still to go is never shown |
+| down, and the castle | 1.6 | It tips to straight above, and goes down into the drawing, whose lines are then the real castle's |
+| **opening shot** | 2.2 | A wide shot of the room with whoever is next in it (the mouse from high up, the bat from below), then in behind their shoulder, facing the way to go, to just where the page's own camera is |
 
-- **How long** (`timeline.ts`): 9.9 s with a thing taken; more than 10 s behind the plan, each part takes 0.72 of its time.
-- **The words** (`words.ts`): one line for what is ours now, one for who is next, where and what for. Each is sent to the window as `heist-says`, its detail `{ words, to, hold(seconds) }`: a narrator who speaks it calls `hold` with how long it takes, and the plan stays that long.
-- **The offer** between rounds is made on the plan: the way out inked whole, and only the beginning of the way further in. The player still answers by walking. If the next round is somebody else's, the plan comes again without the closing shot, which has been seen.
+- **How long** (`timeline.ts`): 10.3 s with a thing taken; more than 10 s behind the plan, each part takes 0.72 of its time. For a device set to less motion there is no way down, and the shots stand still.
+- **The pawns and the paws** are cut from the crew's own model files and rendered beforehand (`art/tavern/pieces.py`): four carved busts, each with a ring in its colour, and four arms with a pencil. They are pictures laid on the table's camera (`table.ts`), which also turns the two pictures of the table under it, so that nothing slides on the sheet.
+- **The lines are in pencil** (`sketch.ts`): each wall one stroke, with a little wobble, more and less pressure, and corners that overrun. All of it comes from where the line is, so it is the same in every picture and does not shimmer.
+- **The words** (`words.ts`, `goals.ts`): one line for what is ours now, then the **goal** of the next scene, one short sentence made from its beat: a joining word, a name (*Fox*, *Mouse*, *Bat*, *Dog*) and what they do, *"Next, Fox lifts the jewelled book."* *Meanwhile* is said only where the plan's own hours overlap, which none do yet, and *Last of all* only of the crown. In the air before the climb it is *"First, Fox scales the wall."* Each line is sent to the window as `heist-says`, its detail `{ words, to, hold(seconds) }`: a narrator who speaks it calls `hold` with how long it takes, and the plan stays that long.
+- **The offer** between rounds is made on the plan: the paw draws the way out whole, and only the beginning of the way further in, over 5.5 s. The player still answers by walking. If the next round is somebody else's, the plan comes again without the closing shot, which has been seen.
 - **The cameras** (`shots.ts`) are on a straight line from whoever is looked at, no further out than it is clear, so they never go through stone. Where a room is too tight to go round in, the closing shot is there at once.
 - **A small light on the face** (`keyLight.ts`), in shots only.
-- **What it costs a phone.** The plan is one picture of 58 kB made beforehand ([TAVERN.md](TAVERN.md)) and a canvas of lines, not the tavern's room again. By reckoning, the picture unpacked is 7 MB (2000 by 909) and the lines 5 MB on a phone 844 by 390 at two pixels to a point; the room would be 65 MB. The cart and the hole in the ground are 1,000 triangles each at most, made the first time they are seen.
+- **What it costs a phone.** Three pictures, made beforehand ([TAVERN.md](TAVERN.md)), of 266 kB to fetch, and a canvas of lines, not the tavern's room again. By reckoning they are 20 MB unpacked, and the lines 5 MB on a phone 844 by 390 at two pixels to a point; the room is 65 MB. The cart and the hole in the ground are 1,000 triangles each at most, made the first time they are seen.
 
 ### Getting away
 
@@ -49,8 +51,8 @@ At the end of a heist each of the crew is seen to get away, in their own way, wi
 
 - **The fox** down the outside wall it climbed in by, a drop, and off. In a castle with no wall for the opening climb it has no shot.
 - **The mouse** up to its eyes in a chest on a cart, which goes down the road from the gate by itself.
-- **The bat** from the highest roof with open air before it, over the camera and away.
-- **The dachshund** up out of the ground outside the walls, holding up what it has.
+- **The bat** from the highest roof with open air before it, over the camera and away, by `fly` and `glide`.
+- **The dachshund** up out of the ground outside the walls (`out of the hole`), what it has thrown out before it.
 
 After the crown, all four, whoever wears it last. Leaving early or blown, each as they have walked out, with a cut straight to the next who is still inside; then those who were at their way out already. Blown, all of it is quicker. Then the plan as far as they got, which stays until the tavern's table is under it. A press goes on to the next shot. Whoever has no shot in a castle is left out.
 
@@ -135,7 +137,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 ## Checks
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
-- `test/heistScenes.test.ts`: when each part of a change is; what is on the plan, by hand, and never the way to come; the words; and in a real castle that no closing or opening shot goes through stone in any room, that the opening shot ends exactly at the page's own camera, and that each escape is seen all the way and is outside.
+- `test/heistScenes.test.ts`: when each part of a change is; what is on the plan, by hand, and never the way to come; the goals of 48 heists, each short and only of what its scene has; the pencil lines, the same each time and near their walls; the table's camera, and a picture of the table laid just under what is drawn on it; and in a real castle that no closing or opening shot goes through stone in any room, that the opening shot ends exactly at the page's own camera, and that each escape is seen all the way and is outside.
 - `test/heistRounds.test.ts`: where the offer is made, what things are worth, and the words of the offer and the end, by hand.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, every way out walked, and leaving after any round, or blown before anyone has moved, by each of the crew once, from where they stand, within its target.
 - `test/heistWords.test.ts`: in three castles as the page rolls them, the words held to the castle itself: where a spiral stair's steps begin and wind, by their heights; left-hand and right-hand only of two in the picture, and never swapped by turning; what a room is told by is in it.

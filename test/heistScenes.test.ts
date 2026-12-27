@@ -1,5 +1,7 @@
 // What is shown between two scenes of a heist, and at its end (src/heist/scenes/): when each part is, what is on the plan,
 // what is said, and that no camera goes through the stone of a real castle.
+import { readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
 import { buildLand, buildStone, openCastle, packLand, packStone, planFor, type OpenCastle } from '../src/castle/createCastle';
@@ -8,6 +10,7 @@ import { LOOT } from '../src/heist/loot';
 import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
+import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
@@ -24,6 +27,8 @@ import { createWalk, type View } from '../src/player/walk';
 import { atOnce, findFoothold } from '../src/tavern/foothold';
 import { isRoom } from '../src/castle/storeys';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
+
+const PICTURES_AT = fileURLToPath(new URL('../src/heist/scenes/pictures', import.meta.url));
 
 describe('when each part of a change is', () => {
   it('takes about 10 seconds, as Ed was told, and is quicker when late but still a breath', () => {
@@ -45,6 +50,9 @@ describe('when each part of a change is', () => {
   it('at an offer holds the plan, and once that is taken does not show the scene’s end again', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isOffer: true }).pieces[1]).toMatchObject({ part: 'plan', seconds: 5.5 });
     expect(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
+  });
+  it('has no way down for a device set to less motion', () => {
+    expect(timelineOf({ hasThing: true, isLate: false, isStill: true }).pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'opening']);
   });
   it('getting out, goes from one who is away to the next with no plan between, and ends with the plan', () => {
     const parts = (ask: Parameters<typeof timelineOf>[0]) => timelineOf(ask).pieces.map(({ part, which }) => (part === 'escape' ? `escape ${which}` : part));
@@ -283,6 +291,24 @@ describe('pencil lines', () => {
     expect(points.some(([, v]) => Math.abs(v) > 0.01)).toBe(true);
     // A way ends just where it ends.
     expect(wandering([[0, 0], [3, 0], [3, 2]]).at(-1)).toEqual([3, 2]);
+  });
+});
+
+describe('the pictures of the table', () => {
+  it('are three, and small, with every pawn and paw inside the last', () => {
+    const files = readdirSync(PICTURES_AT).sort();
+    expect(files).toEqual(['above.webp', 'pieces.webp', 'slant.webp']);
+    const bytes = files.reduce((sum, name) => sum + statSync(`${PICTURES_AT}/${name}`).size, 0);
+    console.log(`the plan's pictures: ${Math.round(bytes / 1000)} kB`);
+    expect(bytes).toBeLessThan(300_000);
+    for (const kind of [cells.pawn, cells.paw]) {
+      expect(Object.keys(kind).sort()).toEqual([...CREW_NAMES].sort());
+      for (const { at: [x, y], size: [wide, high], foot } of Object.values(kind)) {
+        expect(x + wide).toBeLessThanOrEqual(cells.wide);
+        expect(y + high).toBeLessThanOrEqual(cells.high);
+        expect(foot[0] > 0 && foot[0] < wide && foot[1] > 0 && foot[1] < high).toBe(true);
+      }
+    }
   });
 });
 

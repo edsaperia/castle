@@ -79,7 +79,7 @@ blender/bin/python art/tavern/room.py /tmp/tavern --wide 2200 --front-wide 4000 
 blender/bin/python art/tavern/paint.py /tmp/tavern
 ```
 
-The table from straight above, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), is made by itself, in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 64`, then `paint.py /tmp/above`, which writes `above.webp`.
+The table from straight above and aslant, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), are made by themselves, each in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 48` and `room.py /tmp/slant --slant --wide 2000 --samples 48`, some ten minutes each, then `paint.py` on each. The pawns and the paws on it are `pieces.py /tmp/pieces --samples 40 --out src/heist/scenes/pictures`, four minutes, from the crew's model files: again after a change to their looks.
 
 To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.test.ts` fails when the pictures were made with the camera somewhere else.
 

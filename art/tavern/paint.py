@@ -100,6 +100,8 @@ def strokes(pictures, guide, radius):
     return out / mass[..., None]
 
 
+# The plan between two scenes has its pictures by its own code.
+TABLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/heist/scenes/pictures')
 tables = [kind for kind in ('above', 'slant') if os.path.exists(os.path.join(args.folder, f'{kind}-candle.exr'))]
 for kind in tables:
     # The table from straight over the plan, or aslant (room.py --above, --slant): one picture, lit as the page lights the room, for nothing moves in it.
@@ -110,8 +112,8 @@ for kind in tables:
     # Bright wax rolls off, and does not burn out.
     painted = np.where(painted > 0.6, 0.6 + 0.4 * (1 - np.exp(-(painted - 0.6) / 0.4)), painted)
     eye = np.where(painted <= 0.0031308, painted * 12.92, 1.055 * np.power(np.maximum(painted, 1e-6), 1 / 2.4) - 0.055)
-    Image.fromarray(np.clip(eye * 255 + np.random.default_rng(3).normal(0, 0.5, eye.shape[:2])[..., None] + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(args.out, f'{kind}.webp'), quality=min(args.quality, 84), method=6)
-    print(f"{kind}.webp: {os.path.getsize(os.path.join(args.out, f'{kind}.webp')) / 1024:.1f} kB")
+    Image.fromarray(np.clip(eye * 255 + np.random.default_rng(3).normal(0, 0.5, eye.shape[:2])[..., None] + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(TABLES, f'{kind}.webp'), quality=min(args.quality, 84), method=6)
+    print(f"{kind}.webp: {os.path.getsize(os.path.join(TABLES, f'{kind}.webp')) / 1024:.1f} kB")
 if tables:
     raise SystemExit()
 

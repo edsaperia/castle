@@ -1,7 +1,7 @@
 """The four carved pawns that stand on the plan between two scenes, and the four paws that draw on it, each with its own
 pencil: cut out of the crew's own model files, and rendered by themselves as the camera of the slanted table sees them.
 
-    python art/tavern/pieces.py <folder> [--samples 64] [--only fox,mouse] [--out src/tavern/pictures]
+    python art/tavern/pieces.py <folder> [--samples 64] [--only fox,mouse] [--out src/heist/scenes/pictures]
 
 It writes one picture with all eight on it, `pieces.webp`, and `src/heist/scenes/pieces.json`, which says where each is on
 it. Lengths are metres of the table; x is to the right, y goes away from the viewer and z is up.

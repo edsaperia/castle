@@ -13,9 +13,9 @@ import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
 import { INKS } from './words';
-import above from '../../tavern/pictures/above.webp';
-import pieces from '../../tavern/pictures/pieces.webp';
-import slant from '../../tavern/pictures/slant.webp';
+import above from './pictures/above.webp';
+import pieces from './pictures/pieces.webp';
+import slant from './pictures/slant.webp';
 import './scenes.css';
 
 /** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far it has gone on to the next, and how much of the table is left before the castle. */
