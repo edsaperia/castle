@@ -190,9 +190,9 @@ const FOXHALL: HouseStone = {
   roof: { across: 10, courses: 12, round: 0.45, ragged: 0.3, variety: 0.7, pieces: [[104, 80, 54], [86, 68, 50], [118, 92, 58], [74, 62, 52], [96, 78, 56]], lichen: [110, 112, 84], lichenShare: 0.3 },
 };
 
-/** The campaign's castles by who holds them. Peacocks hold the fifth until the bears move in (#207). */
-export const HOUSE_STONE: Readonly<Partial<Record<HouseName | 'scratch', HouseStone>>> = {
-  crumb: MOUSEHOLD, dangle: BELFRY_CRAG, drool: HOUNDSMOOR, honk: GOOSEMERE, preen: BEARBRIDGE, scratch: BEARBRIDGE, hoot: OWLSCAR, swank: FOXHALL,
+/** The campaign's castles by who holds them. */
+export const HOUSE_STONE: Readonly<Partial<Record<HouseName, HouseStone>>> = {
+  crumb: MOUSEHOLD, dangle: BELFRY_CRAG, drool: HOUNDSMOOR, honk: GOOSEMERE, scratch: BEARBRIDGE, hoot: OWLSCAR, swank: FOXHALL,
 };
 
 export const stoneOf = (house: string | undefined): HouseStone => HOUSE_STONE[house as HouseName] ?? USUAL_STONE;
