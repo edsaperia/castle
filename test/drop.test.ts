@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
 import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
-import { inPicture, leaning } from '../src/minigames/drop/seat';
+import { hungIn, inPicture, isBehind, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
 import { resultWords, saysNow, taskOf } from '../src/minigames/drop/words';
 import { ROUNDS } from '../src/minigames/frame';
@@ -245,6 +245,16 @@ describe('a guard who walks', () => {
 });
 
 describe('the seat', () => {
+  it('has a banner in its way, but not beside it, over it or behind whoever is looked at', () => {
+    // It faces +x, hangs from 4 to 1 high, and is 2 wide along the drawing's z.
+    const [cloth] = hungIn({ cloths: { flown: [], hung: [{ room: 'hall', at: [1, -2, 4], facing: 0, width: 2, middles: 1, height: 3, cords: 0, house: 0 }, { room: 'other', at: [0, 0, 4], facing: 0, width: 2, middles: 1, height: 3, cords: 0, house: 0 }] } as never }, 'hall');
+    const eye = { x: 3, y: 2, z: 2 };
+    expect(isBehind(cloth, eye, { x: -1, y: 2, z: 2 })).toBe(true);
+    expect(isBehind(cloth, eye, { x: -1, y: 2, z: 4.5 })).toBe(false);
+    expect(isBehind(cloth, eye, { x: -1, y: -1, z: 2 })).toBe(false);
+    expect(isBehind(cloth, eye, { x: 1.5, y: 2, z: 2 })).toBe(false);
+  });
+
   it('leans after the bat, but never so far that whoever the thing is for is lost', () => {
     const drop = dropOf();
     const friend = { x: 0.6, y: 0, z: 2.85 };

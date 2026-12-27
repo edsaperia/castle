@@ -9,7 +9,7 @@ import type { Round } from '../minigames/frame';
 import type { Level } from '../player/level';
 import type { Plan } from './plan';
 
-type Castle = { readonly dressed: Pick<DressedCastle, 'storeys' | 'lamps'>; readonly level: Level };
+type Castle = { readonly dressed: Pick<DressedCastle, 'storeys' | 'lamps' | 'cloths'>; readonly level: Level };
 
 /** A drop in a room, or undefined where that is too low or too narrow, or nobody could stand where things fall. It stops every few milliseconds, for a page that has pictures to draw. */
 export function* findDrop(castle: Castle, room: string, round: Round, seed: number, wants: Wants): Generator<void, Drop | undefined> {

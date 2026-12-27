@@ -1,5 +1,6 @@
 // Where the drop is seen from: one place to a side of the way round, high enough to see all of it, that keeps still but for
 // leaning after the bat, so that a player learns where everybody is. Plain data.
+import type { DressedCastle } from '../../castle/dressCastle';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
@@ -41,6 +42,21 @@ const seen = (level: Level, from: Vec, to: Vec): boolean => {
   return !level.cast?.(from.x, from.y, from.z, dx / far, dy / far, dz / far, far - 0.1);
 };
 
+/** A banner that hangs in the room, which nothing bumps into, but which hides what is behind it: the middle of its top, half its width as a way along it, and how far it hangs down. */
+export interface Hung { readonly x: number; readonly y: number; readonly z: number; readonly half: readonly [x: number, z: number]; readonly high: number }
+export const hungIn = ({ cloths }: Pick<DressedCastle, 'cloths'>, room: string): Hung[] => cloths.hung.filter((one) => one.room === room).map(({ at: [x, y, up], facing, width, height, cords }) => (
+  { x, y: up, z: -y, half: [-Math.sin(facing) * width * 0.5, -Math.cos(facing) * width * 0.5], high: cords + height }));
+/** Whether a banner is between two places. */
+export function isBehind({ x, y, z, half: [hx, hz], high }: Hung, from: Vec, to: Vec): boolean {
+  // Along the line, where it goes through the banner's own upright plane.
+  const [nx, nz] = [hz, -hx];
+  const [a, b] = [(from.x - x) * nx + (from.z - z) * nz, (to.x - x) * nx + (to.z - z) * nz];
+  if (a * b >= 0) return false;
+  const k = a / (a - b);
+  const [px, py, pz] = [from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k];
+  return Math.abs((px - x) * hx + (pz - z) * hz) < hx * hx + hz * hz && py < y && py > y - high;
+}
+
 /** What has to be seen: the bat all round, and everybody who stands below, with where the guards walk to. */
 function sights({ oval, friend, guards }: Drop): { bat: Vec[]; below: Vec[] } {
   const bat = Array.from({ length: LOOKED }, (_, i) => ({ ...onOval(oval, (i / LOOKED) * oval.length), y: oval.y }));
@@ -50,14 +66,14 @@ function sights({ oval, friend, guards }: Drop): { bat: Vec[]; below: Vec[] } {
 }
 
 /** The best seat there is: whence everybody below is seen, most of the bat's way, and all of it as large as can be; or none, where somebody would be out of sight. It stops every few milliseconds, for a page that has pictures to draw. */
-export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat | undefined> {
+export function* seatsFor(drop: Drop, level: Level, hung: readonly Hung[] = []): Generator<void, Seat | undefined> {
   const { oval } = drop;
   const { bat, below } = sights(drop);
   const middle = { x: oval.x, y: oval.floor + (oval.y - oval.floor) * 0.42, z: oval.z };
   let best: { seat: Seat; score: number } | undefined;
   const isIn = (seat: Seat, one: Vec, isBelow: boolean) => {
     const { across, up, ahead } = inPicture(seat, one);
-    return ahead > metres(1.6) && Math.abs(across) < (isBelow ? 0.88 : 1) && up > (isBelow ? -0.8 : -1) && up < UNDER_WORDS && !(isBelow && underThumb(across, up)) && seen(level, seat, one);
+    return ahead > metres(1.6) && Math.abs(across) < (isBelow ? 0.88 : 1) && up > (isBelow ? -0.8 : -1) && up < UNDER_WORDS && !(isBelow && underThumb(across, up)) && seen(level, seat, one) && !hung.some((cloth) => isBehind(cloth, seat, one));
   };
   for (let k = 0; k < ROUND; k++) {
     const angle = (k / ROUND) * 2 * Math.PI;

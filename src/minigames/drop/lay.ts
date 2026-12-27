@@ -6,7 +6,7 @@ import { createRng } from '../../rng';
 import type { Round } from '../frame';
 import type { Spot } from '../minigame';
 import { FLYING, MEASURES, STANDS } from './measures';
-import { seatsFor, type Seat } from './seat';
+import { hungIn, seatsFor, type Seat } from './seat';
 import { landingOf, onOval, ovalIn, tallRooms, type Oval } from './space';
 import { THINGS, type Thing, type ThingName } from './things';
 
@@ -66,7 +66,7 @@ function thingsOf(round: Round, seed: number, wants: Wants | undefined): Thing[]
   return [brought, ...things.filter((thing) => thing.for === 'guard')];
 }
 
-export function* layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, oval: Oval, wants?: Wants): Generator<void, Drop | undefined> {
+export function* layDrop({ storeys, cloths }: Pick<DressedCastle, 'storeys' | 'cloths'>, level: Level, round: Round, seed: number, oval: Oval, wants?: Wants): Generator<void, Drop | undefined> {
   const own = MEASURES[round];
   const rng = createRng(seed * 41 + round);
   yield;
@@ -160,7 +160,7 @@ export function* layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
   }
   if (!ends) return undefined;
   const laid = { round, seed, oval, room, friend, guards, things, ends, from: rng() * oval.length };
-  const seat = yield* seatsFor(laid, level);
+  const seat = yield* seatsFor(laid, level, hungIn({ cloths }, oval.room));
   return seat && { ...laid, seat };
 }
 
@@ -175,7 +175,7 @@ function* nothing<Found>(search: Generator<void, Found>): Generator<undefined, F
 /** A room is given up after so many ways to stand in it. */
 const LAID = 3;
 /** Every room of a castle that has one, the largest first. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
-export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lamps'>; level: Level }, round: Round, seed: number, wanted?: string, wants?: Wants): Generator<Drop | undefined, undefined> {
+export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lamps' | 'cloths'>; level: Level }, round: Round, seed: number, wanted?: string, wants?: Wants): Generator<Drop | undefined, undefined> {
   const { storeys, lamps } = castle.dressed;
   for (const room of tallRooms(castle.dressed)) {
     if (wanted !== undefined && room.id !== wanted) continue;
