@@ -23,7 +23,8 @@ function benchWithGate(castle: GameCastle, rooms: readonly string[], room: strin
 
 export const cogs: HeistGame = {
   name: 'cogs', who: 'mouse', isRough: true,
-  harder: [[1], [2], [3]],
+  // Its own first round is very easy, as fresh players said.
+  harder: [[2], [3], [4]],
   *place(castle, { round, seed, room, beat }) {
     const rooms = [...beat.route.through, beat.where.room];
     let found: { place: ReturnType<typeof cogsPlaceIn>; gate?: ReturnType<typeof gateIn> } | undefined = benchWithGate(castle, rooms, room, seed);
