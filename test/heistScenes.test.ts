@@ -18,7 +18,7 @@ import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
-import { timelineOf } from '../src/heist/scenes/timeline';
+import { createTelling, timelineOf } from '../src/heist/scenes/timeline';
 import { doneWords, homeWords } from '../src/heist/scenes/words';
 import type { Level } from '../src/player/level';
 import { createFollowCamera } from '../src/player/followCamera';
@@ -364,6 +364,33 @@ describe('the camera over the table', () => {
         expect(at[0]).toBeCloseTo(seen(x, y).at[0], 2);
         expect(at[1]).toBeCloseTo(seen(x, y).at[1], 2);
       }
+    }
+  });
+});
+
+describe('the telling over the plan', () => {
+  /** Runs a plan of `seconds` whose lines take so long to say, as the page does, and gives the lines and when each began. */
+  function tell(seconds: number, lines: readonly [number, number], isOffer = false) {
+    const telling = createTelling(isOffer);
+    const said: { line: number; at: number }[] = [];
+    let plan = seconds;
+    const shares: number[] = [];
+    for (let time = 0; time < plan && time < 60; time += 0.02) {
+      shares.push(telling.on(time / plan));
+      if (said.at(-1)?.line === telling.line) continue;
+      said.push({ line: telling.line, at: time });
+      plan = Math.max(plan, telling.least(time, lines[telling.line]));
+    }
+    return { said, plan, shares };
+  }
+  it('says each line once and hears it out, however long a narrator takes over it', () => {
+    for (const lines of [[1, 1], [2, 4], [5, 3], [6, 9]] as const) for (const isOffer of [false, true]) {
+      const { said, plan, shares } = tell(3, lines, isOffer);
+      expect(said.map(({ line }) => line), `${lines}`).toEqual([0, 1]);
+      expect(said[1].at - said[0].at).toBeGreaterThanOrEqual(lines[0] - 0.05);
+      expect(plan - said[1].at).toBeGreaterThanOrEqual(lines[1] - 0.05);
+      // What is drawn never goes back.
+      expect(shares.every((share, i) => !i || share >= shares[i - 1])).toBe(true);
     }
   });
 });

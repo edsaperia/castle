@@ -67,3 +67,22 @@ export function timelineOf({ hasThing, isLate, before = 0, plan = 0, escapes = [
     startOf: (index) => starts[index],
   };
 }
+
+/** The share of the plan's time at which its second line takes over from the first; at an offer, which is what the time is for, sooner. */
+const SECOND = { usual: 0.55, offer: 0.25 } as const;
+
+/**
+ * How far the telling over the plan has got, while a narrator may lengthen it. It never goes back: a plan made longer half
+ * way through is, for a while, less far on, and would say its first line again, and lengthen itself again, for ever.
+ */
+export function createTelling(isOffer: boolean): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
+  const second = isOffer ? SECOND.offer : SECOND.usual;
+  let furthest = 0;
+  const line = () => (furthest < second ? 0 : 1);
+  return {
+    on: (share) => (furthest = Math.max(furthest, share)),
+    get line() { return line(); },
+    /** How long the plan has to be for the line said now, begun `since` seconds into it, to be heard out. */
+    least: (since, seconds) => (line() ? since + seconds : (since + seconds) / second),
+  };
+}
