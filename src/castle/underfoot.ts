@@ -4,7 +4,7 @@ import { chanceOf } from './chance';
 import type { OpenCastle } from './createCastle';
 import { entrancesOf, inFrame } from './entrances';
 import { floorOf } from './floorOf';
-import { inside } from './grounds';
+import { inside, type Grounds } from './grounds';
 import { isPaved } from './paving';
 import { isIndoors, isRoom } from './storeys';
 
@@ -18,7 +18,7 @@ export interface Underfoot {
 const FLOORS = { 'Flagstone floor': 'stone', 'Chequered tile floor': 'tile', 'Plank floor': 'wood' } as const;
 
 /** `x`, `y` and `z` are the drawing's coordinates, where y is up. */
-export function underfootIn({ plan, dressed, onLand, grounds }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand' | 'grounds'>): (x: number, y: number, z: number) => Underfoot {
+export function underfootIn({ plan, dressed, onLand, grounds }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand'> & { readonly grounds: Grounds | null }): (x: number, y: number, z: number) => Underfoot {
   const { storeys, workRooms, furnishings } = dressed;
   const chance = chanceOf(plan.seed);
   /** The carpets of each room, as places in plan with half their sizes. */

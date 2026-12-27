@@ -31,6 +31,8 @@ export interface HeistPlay {
   readonly clock: Clock;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
+  /** How many things have been picked up. */
+  readonly taken: number;
   /** The words of the stage the player is on. */
   readonly stage: string | undefined;
   /** For the browser checks: whether the castle's own crown is drawn on its stand. */
@@ -105,6 +107,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get plan() { return plan; },
     get clock() { return clock; },
     get room() { return here; },
+    get taken() { return things.filter(({ isTaken }) => isTaken).length; },
     get stage() { return way?.stages[way.stage]?.words; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     open(next) {

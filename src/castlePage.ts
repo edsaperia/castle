@@ -23,7 +23,8 @@ import { createPlayerFigure } from './crew/figure';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
-import { placePlayer } from './player/movement';
+import { placePlayer, type Player } from './player/movement';
+import type { Doing } from './crew/acts';
 import { deviceStore, LIMITS, type ViewKind } from './player/settings';
 import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
@@ -31,9 +32,14 @@ import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
-import { createHeistMusic, setUpMusicControls } from './music/heistMusic';
+import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
+import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
+import { createWorldSounds } from './sounds/world';
+import { toHear } from './castle/toHear';
+import { underfootIn, type Underfoot } from './castle/underfoot';
+import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
@@ -70,8 +76,14 @@ const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
 const speaker = createSpeaker({ onSilent: 'quiet' });
-const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
-wakeOnTouch(speaker, () => heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn));
+const tavernAir = createTavernAir(speaker);
+const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), tavernAir);
+/** The sounds of the world (src/sounds/): the player's own, fires and torches, the wind and the birds. */
+const sounds = createWorldSounds(deviceStore, speaker);
+sounds.onVolume((volume) => tavernAir.setVolume(volume));
+hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
+let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
+wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -174,6 +186,7 @@ async function build(seed: number) {
   const own = ++latest;
   const began = performance.now();
   sheet.begin();
+  sounds.close();
   lastFailure = '';
   reach('making the stone');
   [stages, firstTask] = [[], latest === 1 ? 0 : workshop.took.length];
@@ -217,6 +230,8 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     heistPlay.open(castle);
+    underfoot = underfootIn(castle);
+    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -321,7 +336,8 @@ for (const name of ['look', 'move'] as const) {
   });
 }
 setUpTurnedSliders(element('#sensitivities'), page);
-setUpMusicControls(element('#music-kind'), heistMusic);
+setUpSoundControls(element('#music-kind'), 'music', heistMusic);
+setUpSoundControls(element('#music-kind'), 'sounds', sounds);
 setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
@@ -394,6 +410,14 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** Everything of this picture that can be heard, from where the player is and the way they look. */
+function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number) {
+  if (!underfoot) return;
+  sounds.advance({
+    seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
+    stride: motion!.stride, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
+  });
+}
 function walkAndDraw(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
@@ -421,6 +445,7 @@ function walkAndDraw(now: number) {
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
+    hear(walk.player, seconds, acts.doing, seen.yaw);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
@@ -561,5 +586,6 @@ Object.assign(window, {
     guards: guardsPlay,
     heist: heistPlay,
     music: heistMusic,
+    sounds,
   },
 });
