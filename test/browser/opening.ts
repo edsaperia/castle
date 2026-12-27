@@ -98,12 +98,13 @@ try {
     const together = starts.filter((at) => starts.filter((other) => Math.abs(other - at) < 0.03).length >= 5);
     return { late: Math.max(...together) - called - length, loud: 10 * Math.log10(during.reduce((sum, { power }) => sum + power, 0) / during.length) };
   };
-  const ten = await hit(10);
-  assert.ok(Math.abs(ten.late) < 0.12, `the hit is ${ten.late.toFixed(2)} s off`);
-  assert.ok(ten.loud > corner + 5, `the flight at ${ten.loud.toFixed(1)} dB`);
+  // As long as the tavern was told it would be, which is how long it is with nothing said, so its sounds are made.
+  const own = await hit(11);
+  assert.ok(Math.abs(own.late) < 0.12, `the hit is ${own.late.toFixed(2)} s off`);
+  assert.ok(own.loud > corner + 5, `the flight at ${own.loud.toFixed(1)} dB`);
   await opening('opening.landed()');
   await heard('The road');
-  step(`the flight at ${ten.loud.toFixed(1)} dB, its last hit ${(ten.late * 1000).toFixed(0)} ms from when it was asked for, and then the road`);
+  step(`the flight at ${own.loud.toFixed(1)} dB, its last hit ${(own.late * 1000).toFixed(0)} ms from when it was asked for, and then the road`);
 
   await opening('opening.tavern({ flight: 8 })');
   await heard('In the corner');
