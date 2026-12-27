@@ -88,9 +88,9 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = position.xz / ${library.span('Meadow grass').toFixed(4)};\nvGrasses = grasses;\nvGrounds = (toGrounds * vec3(position.xz, 1.0)).xy;\nvPits = (toPits * vec3(position.xz, 1.0)).xy;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 turfMean, dryChange, plainChange, lushChange, lawnColour;\nuniform sampler2D groundsMap, pitsMap;\nvarying vec3 vGrasses;\nvarying vec2 vGrounds, vPits;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (texture2D(pitsMap, vPits).r > 0.5) discard;')
       // The colour of the ground itself is multiplied in after this.
       .replace('#include <color_fragment>', `
-        if (texture2D(pitsMap, vPits).r > 0.5) discard;
         vec3 inSeason = vColor.rgb + dryChange * vGrasses.x + plainChange * vGrasses.y + lushChange * vGrasses.z;
         vec3 blades = vec3(1.0);
         // Far off, turf is all one colour, and looking it up is slow: it fades out where a pixel covers a whole tuft.

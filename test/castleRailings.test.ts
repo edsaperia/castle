@@ -12,7 +12,7 @@ import { createMeshLevel, openMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { propBounds } from '../src/props/parts';
 import { railingPost, railings, stoneBay } from '../src/props/railings';
-import { each } from './helpers/castleChecks';
+import { each, flatGround } from './helpers/castleChecks';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
@@ -25,8 +25,7 @@ let castles: Walked[] = [];
 beforeAll(() => {
   castles = [firstPlan(WITH_GATEHOUSE, 2), firstPlan(WITH_GATEHOUSE, 12), firstPlan(WITH_GATEHOUSE, 77), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
-    const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-    return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+    return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), start: startBefore(plan) };
   });
 }, 30_000);
 

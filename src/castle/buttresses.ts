@@ -180,8 +180,8 @@ export function placeButtresses(castle: Building): Buttresses {
   const joints = jointsOf(castle);
   const jointAt = new Map(joints.map((joint) => [`${joint.storeys.at(-1)!.left.floor} ${jointKey(joint.at, joint.out)}`, joint]));
 
-  // What stands in the open already: door leaves, railings, and torches.
-  const inTheWay = [...made.doors.pieces, ...made.railings.pieces].filter(({ room }) => room === OUTDOORS).flatMap((piece) => {
+  // What stands in the open already: door leaves, railings, those of light wells too, and torches.
+  const inTheWay = [...made.doors.pieces, ...made.railings.pieces, ...made['light wells'].pieces].filter(({ room }) => room === OUTDOORS).flatMap((piece) => {
     const covered = doorFootprint(piece);
     return covered ? [{ covered: { ...covered, long: covered.long + PASSING, wide: covered.wide + PASSING }, foot: piece.at[2] }] : [];
   });

@@ -46,7 +46,7 @@ export function lookRound(castle: Standing) {
 
 /** What a look from one place to another meets first, or null. Places are in plan, with z up. */
 export function looker(castle: Standing) {
-  const { tree, owners } = facesOf(castle.dressed);
+  const { tree, owners } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
   return ([x, y, z]: readonly [number, number, number], [dx, dy, dz]: readonly [number, number, number]) => {
     ray.origin.set(x, z, -y);

@@ -127,8 +127,8 @@ export class Storeys {
 
   at(floor: number, cell: string | undefined): Filling {
     if (cell === undefined) return undefined;
-    // Below ground all else is earth, which is as good as stone.
-    return this.fillings.get(`${floor} ${cell}`) ?? (floor < 1 && this.lowest < 1 && this.cells.has(cell) ? 'solid' : undefined);
+    // Below ground all else is earth, which is as good as stone, but for a river or a gorge.
+    return this.fillings.get(`${floor} ${cell}`) ?? (floor < 1 && this.lowest < 1 && this.cells.has(cell) && !this.channel.has(cell) ? 'solid' : undefined);
   }
 
   /** Which floor someone is on, by the height of their feet over the plan's ground. The floor of a sunken hall is the ground floor's. */

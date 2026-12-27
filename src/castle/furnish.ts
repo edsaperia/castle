@@ -485,7 +485,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
-    const own = (name: string) => chance(`${room.id} ${name}`);
+    // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
+    const store = room.floor < 1 ? 'below' : room.id;
+    const own = (name: string) => chance(`${store} ${name}`);
     const floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id) });
     const neighbours = new Set([...besides.get(room.id) ?? []].flatMap((id) => purposes.get(id) ?? []));
     const walls = plainWalls(room).filter((wall) => wall.floor === room.floor);
@@ -495,7 +497,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     // A room too awkward for its first purpose has another.
     let [purpose, placed]: [Purpose, PlacedFurniture[]] = ['store room', []];
     for (purpose of asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [asked ?? purposeOf(room, floor.area, neighbours, own('purpose')), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, isLit: hasLamp, chance: own });
       if (placed.length) break;
     }
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {

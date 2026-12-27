@@ -1,10 +1,8 @@
 # Below the ground
 
-Crypts, cellars, store rooms, halls that are half sunken, light wells, and routes that go down on their way up (Ed, 2026-12-26: "It would be nice to have halls that are half sunken. Also light wells with railings"). The recipe asks for them: `floorsBelow` is how many floors there may be below ground, from 0 to 2. It is 0 unless asked for.
+Crypts, cellars, store rooms, halls that are half sunken, light wells, and routes that go down on their way up (Ed, 2026-12-26: "It would be nice to have halls that are half sunken. Also light wells with railings"). The recipe asks for them: `floorsBelow` is how many floors there may be below ground, from 0 to 2. It is 0 unless asked for, and the demo's castle asks for one. The castle's form has it as *Floors below ground* and its address as `&below=2`; `floorplan.html` draws the plan of it.
 
-So far this is the floor plan alone, and `floorplan.html` draws it. The walkable castle does not draw it yet, and neither its form nor its address offers it.
-
-The code is `src/floorplan/underground.ts`, which works on a finished floor plan as the walkways do ([WALKWAYS.md](WALKWAYS.md)). It has random numbers of its own, so nothing else about a castle changes.
+The plan's code is `src/floorplan/underground.ts`, which works on a finished floor plan as the walkways do ([WALKWAYS.md](WALKWAYS.md)). It has random numbers of its own, so nothing else about a castle changes.
 
 ## What comes out
 
@@ -40,6 +38,18 @@ With a symmetry each comes with all its images, or not at all, so there can be m
 - The number of separate routes stays exact, and one route still passes over another if one did.
 - **A route that somebody has asked for as it is stays so**: `createFloorPlan` takes the numbers of such routes as `keptRoutes`, and none of them is moved, cut or sent down.
 - Nobody digs under the curtain wall, under a sunken hall, or in or beside a river or a gorge.
+
+## The castle
+
+- **The rooms** are dressed as those above (`dressCastle.ts` starts at `storeys.lowest`). Below ground `Storeys` calls everything that is no room stone, so that walls stand against the earth. All have vaults, and none has windows. A crypt has tombs (`features/crypts.ts`) and a few candles; cellars and store rooms have barrels, sacks and crates, and little light.
+- **The land has holes** (`pits.ts`) over stairs down, in sunken halls and in light wells. The ground that is walked on is cut there, triangle by triangle, and the ground that is drawn looks the holes up in a small map. Their edges lie under a wall or a kerb.
+- **What stands on the ground** goes 60 cm into it, but over a room below only 12 cm, to stay clear of its vault (`isOverRoom`).
+- **A sunken hall** has its floor 2 m down, and its walls, its pillars and all that stands on the floor or hangs low on the walls go down with it. Its windows start 60 cm over the ground outside, which is 2.6 m over its floor, and the light falls in from there. Inside each door ten steps go down past a balustrade. No door, closed gate or blind door hangs over its floor.
+- **A light well** (`lightWells.ts`) is a stone shaft from under the vault to a kerb in the court, with iron railings on it 1.15 m high. The vault, its ribs and the paving are cut to it. The sky lights the room under it, more the nearer to it (`daylight.ts`), the sun shines down it when it is high enough, and the air in it glows a little.
+- **What can be seen**: from under a well the outside is drawn, as from a window, and from the court the room below, as far off as one can see past the shaft's edge (`sight.ts`).
+- **Guards** walk down the steps into a sunken hall and round a light well, not through it (`guards/navigation.ts`).
+
+`Storeys` answers for the heights: `floorAt` (the floor someone is on), `dropOf` (how far down a room's floor is), `levelCells` and `roundFloor` (its level floor, and what is round that).
 
 ## Known limits
 

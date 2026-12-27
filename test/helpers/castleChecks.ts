@@ -21,9 +21,9 @@ export function each<T extends { plan: FloorPlan }>(castles: readonly T[], check
 /** Level ground under a castle, with the holes that its land has. */
 export const flatGround = (storeys: DressedCastle['storeys']) => landWithout(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0), pitsOf(storeys));
 
-/** Every triangle of a castle's stone, glass and iron, with the room it belongs to. Where there are rooms below the ground, it is there too, to hide them. */
-export function facesOf({ rooms, outside, storeys }: DressedCastle) {
-  const land = storeys.plan.underground && flatGround(storeys);
+/** Every triangle of a castle's stone, glass and iron, with the room it belongs to; and the ground that hides the rooms below it, if there are any and it is asked for. */
+export function facesOf({ rooms, outside, storeys }: DressedCastle, hasGround = false) {
+  const land = hasGround && storeys.plan.underground && flatGround(storeys);
   const ground = land ? [{ id: 'outside', mesh: { positions: land.getAttribute('position').array as Float32Array, index: land.getIndex()!.array as Uint32Array } }] : [];
   const all = [...ground, ...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
@@ -43,7 +43,7 @@ export function facesOf({ rooms, outside, storeys }: DressedCastle) {
 
 /** Looks 60 ways from the middle of every cell of every room with a ceiling. */
 export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean } | null) => void) {
-  const { tree, owners } = facesOf(castle.dressed);
+  const { tree, owners } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
   const steps = new Set(castle.plan.stairs.flatMap(({ bottom, over }) => (over ?? []).map((cell) => `${bottom.floor} ${cell}`)));
   for (const room of castle.plan.rooms) {

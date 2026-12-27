@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -17,6 +16,7 @@ import { TICKS_PER_SECOND } from '../src/player/measures';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
+import { flatGround } from './helpers/castleChecks';
 
 /** A plan drawn by hand: three beats of 10, 20 and 30 s. */
 const HAND: Plan = {
@@ -89,8 +89,7 @@ let heists: Heist[] = [];
 beforeAll(() => {
   heists = CASTLES.map(([recipe, seed]) => {
     const dressed = dressCastle(firstPlan(recipe, seed));
-    const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-    const level = createMeshLevel([flat, ...castleSolids(dressed)]);
+    const level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     return { dressed, level, graph, plan: makePlan(dressed, graph, level) };

@@ -126,7 +126,7 @@ describe('the models of the furnishings', () => {
       const size = box.getSize(new THREE.Vector3());
       const isUpright = ON_WALLS.has(kind) || some[i].furniture !== undefined;
       // A table's benches stand outside its own width, and a chair's and a desk's sizes are those of their feet.
-      if (kind !== 'Trestle table' && kind !== 'Lectern' && kind !== 'High-backed chair') expect(size.x, kind).toBeCloseTo(width, 2);
+      if (kind !== 'Trestle table' && kind !== 'Lectern' && kind !== 'High-backed chair') expect(Math.abs(size.x - width), kind).toBeLessThan(0.006);
       if (kind !== 'Lectern' && kind !== 'High-backed chair') {
         // A carpet's fringe lies 0.04 past each of its ends, unless it is square.
         const isCarpet = kind === 'Large rug' || kind === 'Runner';

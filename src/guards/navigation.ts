@@ -10,7 +10,8 @@ import type { Point } from '../grid/grid';
 /** Floors are 2 apart: 4 m. */
 export const heightOf = (floor: number): number => (floor - 1) * 2;
 
-export type PlaceKind = 'cell' | 'way' | 'stair';
+/** A place `round` a light well is by a corner of its cell. */
+export type PlaceKind = 'cell' | 'way' | 'stair' | 'round';
 
 /** A graph as plain arrays: the places, each with its plan position, and who is joined to whom. */
 export interface NavGraph {
@@ -94,7 +95,7 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
   const wells = new Set(plan.stairwells.flatMap(({ cells }) => cells));
   // Nobody stands in the middle of a light well: one goes round it, by the corners of its cell.
   const lightWells = new Map((plan.underground?.lightWells ?? []).map(({ cell, at }) => [cell, storeys.cells.get(cell)!.cell.outline.map(([x, y]) => ({
-    corner: [x, y] as const, id: b.add([at[0] + (x - at[0]) * ROUND_WELL, at[1] + (y - at[1]) * ROUND_WELL], heightOf(1), 1, 'way'),
+    corner: [x, y] as const, id: b.add([at[0] + (x - at[0]) * ROUND_WELL, at[1] + (y - at[1]) * ROUND_WELL], heightOf(1), 1, 'round'),
   }))]));
   for (const corners of lightWells.values()) corners.forEach(({ id }, i) => b.join(id, corners[(i + 1) % corners.length].id));
   for (const room of plan.rooms) {

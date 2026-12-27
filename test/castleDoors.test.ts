@@ -82,7 +82,9 @@ describe('the castle’s doors', () => {
       for (const hall of plan.rooms.filter(({ kind }) => kind === 'greatHall')) {
         halls++;
         const own = [...doors.blind.values()].filter(({ floor, cell }) => storeys.at(floor, cell) === hall);
-        expect(own.map(({ style }) => [style.isGrand, style.hasWicket, style.leaves])).toEqual([[true, true, 2]]);
+        expect(own.map(({ style }) => [style.isGrand, style.hasWicket, style.leaves]))
+          // Over the floor of a sunken hall they would hang in the air.
+          .toEqual(storeys.dropOf(hall) > 0 ? [] : [[true, true, 2]]);
       }
       // No plain door leads to the top room.
       const topRoom = plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
