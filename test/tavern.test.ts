@@ -1,12 +1,15 @@
 // The tavern (docs/TAVERN.md): its files, how the four sit, where they look, and how its lights burn.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import info from '../src/tavern/pictures/shapes.json';
 import places from '../src/tavern/places.json';
-import { createTavernCrew } from '../src/tavern/crew';
-import { createRegards, nodding, SITTERS, type Sitter } from '../src/tavern/crewAtTable';
+import { animalNamed } from '../src/crew/crew';
+import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
+import { createRegards, faceOf, nodding, SITTERS, type Mood, type Sitter } from '../src/tavern/crewAtTable';
 import { flicker } from '../src/tavern/lights';
+import type { ThingKind } from '../src/play/carry';
+import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
 
 const PICTURES = 'src/tavern/pictures';
@@ -53,13 +56,31 @@ describe('the pictures of the room', () => {
   });
 });
 
-describe('the four at the table', () => {
-  const crew = createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } }, 1);
-  const viewer = new THREE.Vector3(0.2, 1.86, 3.95);
-  const lights = { candle: 1, fire: 1, moon: 1 };
-  for (let time = 0; time < 2; time += 0.1) crew.advance(time, 0.1, lights, viewer);
-  crew.object.updateMatrixWorld(true);
-  const figures = crew.object.children[0].children;
+// The plain ones first: once a storybook file is given, everyone after has it.
+describe.each(['plain', 'storybook'] as const)('the four at the table, the %s ones', (kind) => {
+  let crew: TavernCrew;
+  let figures: THREE.Object3D[];
+  beforeAll(() => {
+    if (kind === 'storybook') {
+      for (const who of SITTERS) {
+        const { model } = animalNamed(who);
+        if (!model) continue;
+        const glb = readFileSync(`src/crew/storybook/${who}.glb`);
+        model.give(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer);
+      }
+    }
+    crew = createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } }, 1);
+    for (let time = 0; time < 2; time += 0.1) crew.advance(time, 0.1, { candle: 1, fire: 1, moon: 1 }, new THREE.Vector3(0.2, 1.86, 3.95));
+    crew.object.updateMatrixWorld(true);
+    figures = crew.object.children[0].children;
+  });
+
+  it('is with that fox: the storybook fox has a brush of eight bones, the plain one of three', () => {
+    const tail = new Set<string>();
+    figures[0].traverse(({ name }) => { if (/^tail\d$/.test(name)) tail.add(name); });
+    expect(tail.size).toBe(kind === 'plain' ? 3 : 8);
+  });
+
   const bone = (who: Sitter, name: string) => {
     let found: THREE.Object3D | undefined;
     figures[SITTERS.indexOf(who)].traverse((one) => { if (one.name === name) found = one; });
@@ -112,9 +133,10 @@ describe('the four at the table', () => {
 });
 
 describe('what they look at', () => {
-  const watch = (seed: number, speaker?: Sitter) => {
+  const watch = (seed: number, addressed?: Sitter, mood: Mood = 'planning') => {
     const regards = createRegards(seed);
-    if (speaker) regards.speak(speaker, 0);
+    regards.feel(mood);
+    if (addressed) regards.address(addressed, 0);
     const seen: Record<Sitter, string[]> = { fox: [], mouse: [], bat: [], dachshund: [] };
     for (let time = 0; time < 120; time += 0.1) {
       regards.advance(time);
@@ -134,7 +156,18 @@ describe('what they look at', () => {
     expect(SITTERS.flatMap((who) => seen[who]).filter((at) => at === 'plan').length).toBeGreaterThan(1200 * 4 * 0.2);
   });
 
-  it('is mostly whoever speaks', () => {
+  it('is each other never, and mostly the bare table, when they come back with nothing', () => {
+    // They begin bent over the plan, for at most 15 s; from then on.
+    const seen = watch(3, undefined, 'sorry');
+    for (const who of SITTERS) {
+      const later = seen[who].slice(160);
+      expect(later.every((at) => at === 'plan' || at === 'candle'), who).toBe(true);
+      expect(later.filter((at) => at === 'plan').length, who).toBeGreaterThan(later.length * 0.4);
+    }
+  });
+
+  it('is mostly whoever is spoken to, who looks back at the viewer', () => {
+    expect(watch(3, 'bat').bat.every((at) => at === 'viewer')).toBe(true);
     const seen = watch(3, 'bat');
     for (const who of ['fox', 'mouse', 'dachshund'] as const) expect(seen[who].filter((at) => at === 'bat').length, who).toBeGreaterThan(1200 * 0.4);
   });
@@ -158,5 +191,56 @@ describe('small motions', () => {
     expect(Math.max(...sunk)).toBeGreaterThan(0.5);
     for (let i = 1; i < sunk.length; i++) expect(Math.abs(sunk[i] - sunk[i - 1])).toBeLessThan(0.05);
     expect(sunk.filter((value) => value === 0).length).toBeGreaterThan(1500);
+  });
+});
+
+describe('the face of one that has a face', () => {
+  const over = (how: Mood | 'addressed') => Array.from({ length: 1200 }, (_, i) => faceOf('fox', i / 20, how));
+  it('blinks for a moment only, and nothing goes past its shape', () => {
+    const shut = over('planning').filter(({ blink }) => blink > 0.5).length;
+    expect(shut).toBeGreaterThan(12);
+    expect(shut).toBeLessThan(60);
+    for (const how of ['planning', 'glad', 'sorry', 'addressed'] as const) for (const face of over(how)) for (const [name, much] of Object.entries(face)) expect(much >= 0 && much <= 1, `${name} ${much}`).toBe(true);
+  });
+
+  it('is sly over a plan, alert when spoken to, delighted with the loot, and none of those without it', () => {
+    const most = (how: Mood | 'addressed') => { const { blink: _, ...rest } = faceOf('fox', 10, how); return Object.entries(rest).sort(([, a], [, b]) => b - a)[0][0]; };
+    expect((['planning', 'addressed', 'glad', 'sorry'] as const).map(most)).toEqual(['sly', 'alert', 'delighted', 'afraid']);
+  });
+});
+
+describe('the loot on the table', () => {
+  it.each([
+    [['Goblet', 'Candlestick', 'Book', 'Chess king', 'Book', 'Goblet', 'Crown']],
+    [['Jewelled book', 'Jewel casket', 'Reliquary', 'Astrolabe', 'Silver ewer', 'Crown']],
+    [['Salt cellar', 'Golden king', 'Scent bottle', 'Crown']],
+  ] as [ThingKind[]][])('is all on the sheet, clear of the candle, each thing apart from the others: %j', (kinds) => {
+    const loot = createLoot(kinds, (look) => new THREE.MeshLambertMaterial(look));
+    loot.updateMatrixWorld(true);
+    expect(loot.children.length).toBe(kinds.length);
+    // Each thing's middle, and how far its furthest corner is from that over the table, from the shapes themselves.
+    const things = loot.children.map((one) => {
+      const [middle, corner, box] = [one.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(), new THREE.Box3().setFromObject(one, true)];
+      let reach = 0;
+      one.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const at = part.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) {
+          corner.fromBufferAttribute(at, i).applyMatrix4(part.matrixWorld);
+          reach = Math.max(reach, Math.hypot(corner.x - middle.x, corner.z - middle.z));
+        }
+      });
+      return { middle, reach, box };
+    });
+    things.forEach(({ middle, reach, box }, i) => {
+      // The table is 0.74 m high, and nothing on it is a third of a metre tall. The sheet is 0.94 m by 0.66 m about (-0.02, 0.16).
+      expect(box.min.y).toBeGreaterThan(0.735);
+      expect(box.min.y).toBeLessThan(0.76);
+      expect(box.max.y).toBeLessThan(1.08);
+      expect(Math.abs(middle.x + 0.02)).toBeLessThan(0.47);
+      expect(Math.abs(middle.z - 0.16)).toBeLessThan(0.33);
+      expect(Math.hypot(middle.x - places.candle[0], middle.z - places.candle[2]), `${i} and the candle`).toBeGreaterThan(reach + 0.02);
+      things.slice(i + 1).forEach((other, j) => expect(middle.distanceTo(other.middle), `${i} and ${i + 1 + j}`).toBeGreaterThan(reach + other.reach));
+    });
   });
 });

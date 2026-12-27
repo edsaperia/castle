@@ -1,0 +1,80 @@
+// What the narrator says at the tavern's table, and how a heist is said to have gone (src/tavern/briefing.ts).
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids, firstHeistPlan } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins } from '../src/guards/navigation';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { nameRooms, type NamedRoom } from '../src/heist/places';
+import type { Beat, Plan } from '../src/heist/plan';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { DEFAULT_RECIPE } from '../src/recipe/recipe';
+import { outcomeOf, theCastle, whoDoesWhat } from '../src/tavern/briefing';
+
+const room = (id: string, name: string, isOnly = true) => ({ room: id, name, isOnly, short: name, isOnlyShort: isOnly }) as NamedRoom;
+const NAMES = new Map([room('a', 'library'), room('b', 'guard room', false), room('c', 'crown room')].map((one) => [one.room, one]));
+const beat = (who: Beat['who'], at: string, target: number, kind?: 'Book' | 'Crown') => ({ who, where: { room: at, floor: 1 }, target, ...(kind ? { item: { kind } } : {}) }) as Beat;
+/** Three beats of 50, 60 and 70 s: the mouse's, the fox's and the fox's again. The bat has nothing to do. */
+const PLAN = {
+  seed: 1, crew: ['fox', 'mouse', 'bat'], beats: [beat('mouse', 'b', 50), beat('fox', 'a', 60, 'Book'), beat('fox', 'c', 70, 'Crown')],
+  starts: [{ who: 'fox', by: 'over the wall' }, { who: 'mouse', by: 'in a chest' }, { who: 'bat', by: 'from above' }],
+} as unknown as Plan;
+
+describe('the briefing', () => {
+  it('begins with the castle and the crown, from the floor plan alone', () => {
+    expect(theCastle({ recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric' } }).map(({ words }) => words)).toEqual([
+      'Tonight, this castle, up on its crag: five floors, and one wall inside another.',
+      'Its crown is in the room at the top. By morning it is to be on this table.',
+    ]);
+  });
+
+  it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
+    expect(whoDoesWhat(PLAN, NAMES, 20)).toEqual([
+      { who: 'mouse', words: 'You ride in at the gate, shut up in a chest. A guard room.' },
+      { who: 'fox', words: 'You go over the wall. The library, for the book; then the crown room, for the crown.' },
+      { who: 'bat', words: 'You fly in, high up, and wait. There may yet be need of you.' },
+      { words: 'About three minutes for all of it. Fall 20 seconds behind, and the plan is blown.' },
+    ]);
+  });
+
+  describe('for a real castle’s heist', () => {
+    let dressed: DressedCastle;
+    let plan: Plan;
+    beforeAll(() => {
+      dressed = dressCastle(firstHeistPlan(settle({ floors: 4 }, 12), 12));
+      const level = createMeshLevel(castleSolids(dressed));
+      const graph = buildNavGraph(dressed.storeys);
+      for (const clear = clearJoins(graph, level); !clear(100););
+      plan = planFromAnswer(dressed, graph, level)!.plan;
+    });
+
+    it('is short enough to read, names no place that has no name, and gives everybody a line', () => {
+      const lines = [...theCastle(dressed.storeys.plan), ...whoDoesWhat(plan, nameRooms(dressed), 30)];
+      expect(lines.length).toBe(3 + plan.crew.length);
+      expect(new Set(lines.map(({ who }) => who)).size).toBe(1 + plan.crew.length);
+      for (const { words } of lines) {
+        expect(words.length, words).toBeLessThan(170);
+        expect(words).not.toMatch(/undefined|a room\b/);
+      }
+    });
+  });
+});
+
+describe('how it went', () => {
+  it('says the crown was won, and each beat’s time beside its target', () => {
+    // 45 of 50, 70 of 60 and 60 of 70: 5 s late less 15 s early.
+    const { words, beats } = outcomeOf(PLAN, { state: 'done', beat: 3, elapsed: 0, took: [45, 70, 60] }, NAMES);
+    expect(words).toBe('You have the crown. 5 s ahead.');
+    expect(beats).toEqual([
+      { where: 'A guard room', took: '45 s', target: '50 s', isLate: false },
+      { where: 'The library', took: '1:10', target: '1:00', isLate: true },
+      { where: 'The crown room', took: '1:00', target: '1:10', isLate: false },
+    ]);
+  });
+
+  it('says a plan was blown, by how much, and leaves the beats that were not done without a time', () => {
+    const { words, beats } = outcomeOf(PLAN, { state: 'blown', beat: 1, elapsed: 90, took: [50] }, NAMES);
+    expect(words).toBe('The plan is blown: 30 s behind.');
+    expect(beats.map(({ took }) => took)).toEqual(['50 s', undefined, undefined]);
+  });
+});

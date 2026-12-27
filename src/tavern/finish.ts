@@ -10,8 +10,9 @@ export interface Finish {
   dispose(): void;
 }
 
-export function createFinish(): Finish {
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+/** `samples` smooth the edges; each is one more picture's memory. */
+export function createFinish(samples: number): Finish {
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const uniforms = { picture: { value: target.texture }, pixel: { value: new THREE.Vector2(1, 1) }, exposure: { value: 1 }, stroke: { value: 1 } };
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms,

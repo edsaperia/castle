@@ -79,7 +79,7 @@ const contexts = () => page.evaluate(() => (window as any).sound.contexts.length
 const tap = () => page.touchscreen.tap(422, 120);
 
 try {
-  await page.goto('http://localhost:4394/castle/?seed=3&time=noon&season=summer&weather=clear');
+  await page.goto('http://localhost:4394/castle/?seed=3&time=noon&season=summer&weather=clear&tavern=no');
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
   await tap();
   await page.waitForTimeout(500);

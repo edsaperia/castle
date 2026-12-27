@@ -11,7 +11,8 @@ import './heist.css';
 export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
 
 export interface HeistHud {
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told): void;
+  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing. */
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string): void;
   hide(): void;
 }
 
@@ -19,7 +20,7 @@ export interface HeistHud {
 const ON_THE_ROAD = 5;
 
 /** "1:05", or "48 s". */
-const time = (seconds: number) => {
+export const time = (seconds: number) => {
   const whole = Math.round(seconds);
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
@@ -44,7 +45,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     box.replaceChildren(...build());
     box.classList.remove('faded');
     clearTimeout(fading);
-    if (key === 'waiting' || key === 'making') fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
+    if (key.startsWith('waiting') || key.startsWith('making')) fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
   }
   const line = (words: string, className?: string) => {
     const p = document.createElement('p');
@@ -64,13 +65,19 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, told) {
-      if (!plan) return fill('making', () => [line('Making the plan…')]);
+    show(plan, clock, carrying, told, before) {
+      if (before === '') {
+        // Not what was said before, either, for the picture in which it is next seen.
+        [box.hidden, shown] = [true, ''];
+        return;
+      }
+      if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const late = behind(plan, clock);
       const status = `${lateness(late)}`;
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
+        if (before) return fill(`waiting ${before}`, () => [line(before), line(`${plan.beats.length} beats`, 'heist-clock')]);
         if (plan.starts?.length) return fill('inside', () => [line(plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
@@ -81,9 +88,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
         const goal = place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
-        const before = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
+        const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
-          ...(before ? [before] : []),
+          ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
           line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
         ]);

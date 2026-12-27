@@ -8,14 +8,14 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 
 | | Fox | Mouse | Bat | Dachshund |
 |---|---|---|---|---|
-| Stands (ears or cap) | 1.88 m | 1.37 m | 1.44 m | 1.48 m |
-| Known by | brush with a striped sock, big head, short cape with a keyhole | round ears in a hood too big for it, one of which flops; keys on its tail | tall ears, a cloak that opens into wings, a ruff | long body on very short legs, long hanging ears, long muzzle |
-| Clothes | teal cape and scarf, dark blue tunic | gold hood and cape with a dark blue hem, dark blue tunic, a belt of picks | purple cloak and short cape, black mask, dark blue tunic, a harness | knitted jumper in two greens, a belt, a flat tweed cap |
-| Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | wags, always, and tips its head |
-| A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.46 m |
-| Triangles | 2,995 (the plain fox 2,075) | 2,987 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | about 2,950 |
+| Stands (ears or cap) | 1.88 m | 1.37 m | 1.44 m | 1.58 m, to its candle |
+| Known by | brush with a striped sock, big head, short cape with a keyhole | round ears in a hood too big for it, one of which flops; keys on its tail | tall ears, a cloak that opens into wings, a ruff | long body on very short legs, long hanging ears, long muzzle; a candle on its cap; goes on all fours in a hurry |
+| Clothes | teal cape and scarf, dark blue tunic | gold hood and cape with a dark blue hem, dark blue tunic, a belt of picks | purple cloak and short cape, black mask, dark blue tunic, a harness | long quilted coat in brick red, patched, with pockets that don't match, a rolled plan in one, a spade at its hip, a flat cap |
+| Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
+| A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
+| Triangles | 2,995 (the plain fox 2,075) | 2,987 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 2,997 (the plain dachshund about 2,950) |
 
-The mouse, the bat and the dachshund have big heads and eyes, small bodies and short limbs. None of them carries a weapon, so with the prototypes' crossbow raised they hold up empty paws.
+The mouse, the bat and the dachshund have big heads and eyes, small bodies and short limbs. None of them carries a weapon, so with the prototypes' crossbow raised they point with a paw.
 
 ## The parts
 
@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-The fox, the mouse and the bat are `src/crew/storybook/fox.glb` (467 KB), `mouse.glb` (498 KB) and `bat.glb` (494 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on about 40 bones of its own, with 29 clips of its own under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (467 KB), `mouse.glb` (498 KB), `bat.glb` (494 KB) and `dachshund.glb` (423 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 29 clips of its own under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -46,6 +46,8 @@ The fox, the mouse and the bat are `src/crew/storybook/fox.glb` (467 KB), `mouse
 - **Paces go with the ground:** walk, run, creep, climb and the rest are played by how far it goes, not by the clock, so feet and paws stay put.
 - **Each its own:** a clip is made for one animal, and so is how it covers ground. The mouse's creep is a scurry of four quick steps and a stop on tiptoe to listen; the game takes it along at one pace, so its body runs ahead of its place and is caught up with, by up to 0.2 m each way, and its feet stay where they are put. Its **temper** (`performer.ts`) says what it feels as it creeps, aims, throws and looks about, how quickly its head turns, and how soon it is restless.
 - **The bat's cloak is its wings:** each is one sheet on five ribs of two lengths, which hang along its arm as a real bat's do: one from its nape, one from its upper arm, one from its elbow and two from its wrist. Let down round it they are a cloak, and held out they are a wing, so it is only bones that turn between the two. It half flies when it runs, and glides when it falls, to look at: how it moves in the game is the same as the others.
+- **The dachshund goes on all fours** to run, to hide, to creep, to jump and to land, and on two to stand and to walk. `isOnFours` in its temper says so. What it carries is then in its mouth, at a place its file names, and it gets up on two to aim or to throw, even crouched, so it then shows above what it hid behind. It is on all fours or off them, never between: it goes down at 2.45 m/s, and gets up when it has stopped, or been slower than that for a third of a second. Only the drawing changes: the body that collides stands or crouches as the others' do.
+- **Footsteps are heard as they are seen.** `export.py` writes down when each foot comes down in a clip (`lands`), front paws too for one that goes on them, and the performer counts them for the sounds.
 - **What hangs and what trails** is said in the file: keys hang straight down from the tail whatever it does, and tail, ears, cape and hood follow springs.
 - **Asking for more** (`Doing` in `acts.ts`): `feels` asks for a feeling (`alert`, `sly`, `afraid`, `delighted`, `straining`, `neutral`), `play` for a clip by name, such as `sit`, whose seat is 0.46 m high, and `took`, for one picture, says that it has taken something, as the heist's page does. Without them the face acts by itself: it blinks, its eyes go where it looks and its head after them, it strains on a climb, is afraid in a long fall or when chased, pricks up at a guard within 14 m that suspects something, is sly when it creeps, aims or has thrown, and delighted when it picks something up.
 - **Poses from elsewhere** still work: any joints given in place of the motion's own are put on the model's bones.
@@ -54,7 +56,7 @@ To give another animal a model: make its file as in the art folder's README, and
 
 ## One skeleton, many animals
 
-This is how the plain figures are moved: the dachshund, and the plain fox, mouse and bat (`PLAIN_CREW` in `crew.ts`).
+This is how the plain figures are moved: the plain fox, mouse, bat and dachshund (`PLAIN_CREW` in `crew.ts`).
 
 
 Every animal has the fox's bones by name, at its own places, and may add its own (the mouse's snout and three more lengths of tail, the bat's wings). A pose is made once, for the fox's proportions, and each animal takes it as follows:
@@ -77,15 +79,14 @@ Every animal has the fox's bones by name, at its own places, and may add its own
 
 - `test/foxUnchanged.test.ts`: the fox's corners, colours, bones and twelve acts beside a record made from `main` before the crew. Only a meant change to the fox makes the record again (`RECORD_FOX=1`).
 - `test/crewMotion.test.ts`, `test/crewActs.test.ts`, `test/crewFigure.test.ts`: the fox's tests on every animal, one to a test, and besides: arms on the wall, paws at the ceiling (the bat's feet), on the rope and out before the body, feet on the floor at every pace, under 3,000 triangles, and each one's own habits.
-- `test/storybook.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
+- `test/storybook.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; the dachshund up on two and down on four, with what it carries; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
 - `node test/browser/crewFilm.ts`: film strips of anything on `crew.html`, for judging by eye. It asserts nothing.
 - `node test/browser/iphone.ts - views`: *Play as* in the cog, at once and kept after a reload.
 
 ## Not done
 
-- The dachshund has no model file yet. The shape `speak`, its mouth open to talk, is in the file, and nothing asks for it yet.
+- The shape `speak`, a mouth open to talk, is in every file, and nothing asks for it yet.
 - The game says that something was thrown as it leaves, so nobody can draw an arm back first.
-- The tavern ([TAVERN.md](TAVERN.md)) still has the plain crew at its table. Its seats, softened facets and painted shadows were made for them. The storybook ones have shorter legs (the fox's hips are 0.59 m up standing, where the plain fox's are 0.9 m) and come after the figures are fitted. Its clip `sit` is for a seat 0.46 m high.
 
 - Ears, wings and muzzles stick out of the body that collides, as the fox's tail does, so they can pass into a wall beside it. The mouse's ears are 0.8 m across, the body 0.5 m.
 - The camera, and the light in the paw, are where they are for the fox, so the smaller animals stand lower in the view.

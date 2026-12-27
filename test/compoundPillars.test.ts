@@ -1,10 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FREE_PILLAR, GREAT_PILLAR, hasCompoundPillars, shaftAt, shaftReach, shaftsIn, WALL_PILLAR } from '../src/castle/compoundPier';
 import { vaultHeights } from '../src/castle/measures';
 import { pointKey } from '../src/castle/storeys';
 import { isWideHall, shapeOfHall } from '../src/castle/vaultBays';
 import type { Point } from '../src/grid/grid';
-import { innerCorners, looker, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { innerCorners, looker, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 const DEGREE = Math.PI / 180;
 const degrees = (angle: number) => Math.round(angle / DEGREE);
@@ -31,7 +32,7 @@ describe('the shafts in one corner of a pillar', () => {
 
 describe('the compound pillars of a grand room with plain vaults', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({}, 2); });
+  standInHooks({}, 2, (made) => { castle = made; });
 
   it('stand at its inner corners, a shaft under each rib to a cell’s middle and each arch between cells', () => {
     const hall = castle.plan.rooms.find(({ kind }) => kind === 'gateHall')!;
@@ -74,7 +75,7 @@ describe('the compound pillars of a grand room with plain vaults', () => {
 
 describe('the compound pillars of a wide vault', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ greatArches: 2, roomSizes: 'grand' }, 3); });
+  standInHooks({ greatArches: 2, roomSizes: 'grand' }, 3, (made) => { castle = made; });
 
   it('stand under each place where its bays meet away from the walls, with a shaft under each of its eight arches and creases', () => {
     const { plan, storeys } = castle.dressed;

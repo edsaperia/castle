@@ -24,7 +24,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
-await page.goto(`${site}?heist&slack=900&seed=${seedText}&time=noon&season=summer&weather=clear`);
+await page.goto(`${site}?heist&tavern=no&slack=900&seed=${seedText}&time=noon&season=summer&weather=clear`);
 const limit = { timeout: 300_000 };
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);

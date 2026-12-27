@@ -6,7 +6,7 @@ import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
 import { CREW, type Crew } from '../src/music/game/tunes';
-import { CASTLE_MUSIC, createHeistMusic, momentOf, type HeistToHear } from '../src/music/heistMusic';
+import { CASTLE_MUSIC, createHeistMusic, cueAfter, momentOf, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
@@ -240,6 +240,20 @@ describe('the music follows the heist', () => {
     music.follow(at({}), 'fox');
     for (const clock of [{ beat: 1, took: [50] }, { beat: 1, took: [50] }, { beat: 2, took: [50, 50] }, { state: 'done' as const, beat: 3, took: [50, 50, 50] }]) music.follow(at(clock), 'fox');
     expect(asked).toEqual(['play', 'beat done', 'taken']);
+  });
+
+  it('leaves it to the cut to say that a beat is done, when one follows, but tells of a thing taken all the same', () => {
+    const [walk, thing, crown] = PLAN.beats;
+    const mouse = { ...walk, who: 'mouse' as const };
+    expect(cueAfter({ beats: [walk, walk] }, 1)).toBe('beat done');
+    expect(cueAfter({ beats: [walk, mouse] }, 1)).toBeUndefined();
+    expect(cueAfter({ beats: [thing, mouse] }, 1)).toBe('taken');
+    expect(cueAfter({ beats: [walk, mouse, crown] }, 2)).toBeUndefined();
+    const { asked, player, music } = listen();
+    player.wake();
+    const plan = { ...PLAN, beats: [walk, mouse, crown] };
+    for (const clock of [{}, { beat: 1, took: [50] }]) music.follow({ ...at(clock), plan }, 'fox');
+    expect(asked).toEqual(['play']);
   });
 
   it('hands the tune over when another of the crew is played, without stopping', () => {

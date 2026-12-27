@@ -6,7 +6,7 @@ import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { extentOf, ExtentMaker, REACH } from '../src/castle/extents';
 import { propsOf } from '../src/castle/features';
-import { makeLand } from '../src/castle/land';
+import { makeLand, type Land } from '../src/castle/land';
 import { ballOf, type MeshData } from '../src/castle/meshData';
 import { LOOK_AGAIN } from '../src/castle/outlook';
 import { facingOf, Sightlines } from '../src/castle/sight';
@@ -100,13 +100,18 @@ function extentAt({ x, y, z }: THREE.Vector3) {
 }
 
 /** Looks many ways from many places, from up to `step` away from where it was worked out what is in sight, and names what is met but left out. */
-function lookForGaps(castle: Looked, step: number, isOneWay = false) {
+function lookForGaps(castle: Looked, step: number, half: number, isOneWay = false) {
   const { dressed: { storeys }, sightlines, tree, owners } = castle;
   const rng = createRng(7);
   const ray = new THREE.Ray();
   let looks = 0;
   const missing: string[] = [];
-  for (const { x, y, feet, room } of placesIn(castle, rng)) {
+  for (const [k, { x, y, feet, room }] of placesIn(castle, rng).entries()) {
+    if (k % 2 !== half) {
+      // The other half's own numbers, so that the two halves look just as one test of all of them would.
+      for (let i = 0; i < 250 * 4 + (isOneWay ? 1 : 0); i++) rng();
+      continue;
+    }
     const facing = isOneWay ? facingOf({ yaw: rng() * 2 * Math.PI, pitch: 0 }, 0.8) : null;
     const sight = sightlines.from(x, y, feet, feet + 0.8, facing);
     for (let i = 0; i < 250; i++) {
@@ -134,19 +139,22 @@ function lookForGaps(castle: Looked, step: number, isOneWay = false) {
   return { looks, missing };
 }
 
+/** Each castle's places are looked from in two tests, for each to have a test's own 5 s. */
+const HALVES = RECIPES.flatMap(([name], i) => [[name, 0, i], [name, 1, i]] as const);
+
 describe('what the castle hides', () => {
-  it.each(RECIPES.map(([name], i) => [name, i] as const))('is never anything that a look really meets: %s', (_, i) => {
-    const { looks, missing } = lookForGaps(castles[i], 0);
-    expect(looks).toBeGreaterThan(40_000);
+  it.each(HALVES)('is never anything that a look really meets: %s, half %i of the places', (_, half, i) => {
+    const { looks, missing } = lookForGaps(castles[i], 0, half);
+    expect(looks).toBeGreaterThan(20_000);
     expect(missing).toEqual([]);
   });
 
-  it.each(RECIPES.map(([name], i) => [name, i] as const))('is nothing outside that comes into sight before the player looks again: %s', (_, i) => {
-    const { missing } = lookForGaps(castles[i], LOOK_AGAIN);
+  it.each(HALVES)('is nothing outside that comes into sight before the player looks again: %s, half %i of the places', (_, half, i) => {
+    const { missing } = lookForGaps(castles[i], LOOK_AGAIN, half);
     expect(missing).toEqual([]);
   });
 
-  it.each(RECIPES.map(([name], i) => [name, i] as const))('is no door, lamp or piece of furniture that nothing stands before: %s', (_, i) => {
+  it.each(HALVES)('is no door, lamp or piece of furniture that nothing stands before: %s, half %i of the places', (_, half, i) => {
     const { dressed, sightlines, tree } = castles[i];
     const pieces = [...propsOf(dressed).flatMap(({ props }) => props.pieces.map(({ room, at: [x, y, z] }) => ({ room, at: [x, y, z + 0.3] as const }))),
       // A chandelier hangs down from its place.
@@ -157,9 +165,10 @@ describe('what the castle hides', () => {
     let [clear, hidden, indoors] = [0, 0, 0];
     const places = placesIn(castles[i], rng);
     const every = Math.ceil(places.length / 200);
-    for (const { x, y, feet, room } of places.filter((_, k) => k % every === 0)) {
-      const sight = sightlines.from(x, y, feet);
+    for (const [k, { x, y, feet, room }] of places.filter((_, k) => k % every === 0).entries()) {
       const turn = rng() * 2 * Math.PI;
+      if (k % 2 !== half) continue;
+      const sight = sightlines.from(x, y, feet);
       // From as far as the eye may go before it is all worked out again.
       const eye: Place = [x + LOOK_AGAIN * Math.cos(turn), y + LOOK_AGAIN * Math.sin(turn), feet + 0.8];
       if (isThroughCrack(dressed.storeys, [x, y, feet + 0.8], eye)) continue;
@@ -181,14 +190,14 @@ describe('what the castle hides', () => {
       if (room && !room.openToSky) indoors++;
     }
     expect(missing).toEqual([]);
-    expect(clear).toBeGreaterThan(100);
-    expect(indoors).toBeGreaterThan(50);
-    expect(hidden).toBeGreaterThan(10_000);
+    expect(clear).toBeGreaterThan(50);
+    expect(indoors).toBeGreaterThan(25);
+    expect(hidden).toBeGreaterThan(5_000);
   });
 
-  it.each(RECIPES.map(([name], i) => [name, i] as const))('is never anything that a look really meets, when it is worked out only the way one faces: %s', (_, i) => {
-    const { looks, missing } = lookForGaps(castles[i], LOOK_AGAIN, true);
-    expect(looks).toBeGreaterThan(40_000);
+  it.each(HALVES)('is never anything that a look really meets, when it is worked out only the way one faces: %s, half %i of the places', (_, half, i) => {
+    const { looks, missing } = lookForGaps(castles[i], LOOK_AGAIN, half, true);
+    expect(looks).toBeGreaterThan(20_000);
     expect(missing).toEqual([]);
   });
 
@@ -236,10 +245,15 @@ describe('what the castle hides', () => {
     expect(storeys.highest * 2 + 8).toBeGreaterThan(Math.max(...outside.flat().map(({ positions }) => positions.reduce((most, v, i) => (i % 3 === 1 && v > most ? v : most), 0))));
   });
 
+  let wood: Land;
+  beforeAll(() => {
+    const { ground } = buildLand(DEMO_RECIPE, 12, { plan: castles[0].dressed.storeys.plan });
+    wood = makeLand(ground.terrain, ground.toPlan.elements);
+  });
+
   it('is the wood beyond the walls, seen from a court, but for what stands higher', () => {
     const [{ dressed: { storeys }, sightlines }] = castles;
-    const { ground } = buildLand(DEMO_RECIPE, 12);
-    const { trees, tilesAt } = makeLand(ground.terrain, ground.toPlan.elements);
+    const { trees, tilesAt } = wood;
     const court = storeys.plan.rooms.find(({ kind }) => kind === 'courtyard')!;
     const [x, y] = storeys.cells.get(court.cells[0])!.centre;
     const count = () => [trees.map(({ extent }) => extent), tilesAt].map((all) => all.filter((extent) => sightlines.outlook.sees(extent)).length / all.length);
