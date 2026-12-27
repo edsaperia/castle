@@ -47,6 +47,14 @@ describe('the minigames in a heist', () => {
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
   });
 
+  it('are never two in a round, nor two in a room, though every beat goes through every room that has a place for one', () => {
+    const rooms = plan.beats.flatMap(({ game }) => (game ? [game.room] : []));
+    const crowded = { ...told, beats: told.beats.map((beat) => ({ ...beat, route: { ...beat.route, through: rooms } })) };
+    const games = withGames(crowded, dressed, level, names).beats.filter(({ game }) => game);
+    expect(games.map(({ round }) => round)).toEqual([1, 2, 3]);
+    expect(new Set(games.map(({ game }) => game!.room)).size).toBe(3);
+  });
+
   it('are the same again for the same plan', () => expect(withGames(told, dressed, level, names)).toEqual(plan));
 
   it('are left out of a plan that has no rounds', () => {
