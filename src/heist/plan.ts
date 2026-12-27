@@ -3,6 +3,8 @@
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
 import type { WayIn } from '../recipe/criticalRoute';
+import type { Round as GameRound } from '../minigames/frame';
+import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
 
 /**
@@ -57,6 +59,8 @@ export interface Beat {
   hour: number;
   /** For a beat that picks something up. */
   item?: PlanItem;
+  /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
+  game?: { name: Name; round: GameRound; seed: number; room: string };
   route: PlanRoute;
   /** Seconds, from the end of the beat before (or the gate, for the first). */
   target: number;

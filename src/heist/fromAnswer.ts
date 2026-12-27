@@ -73,9 +73,10 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
 /**
  * The plan of the heist that a castle was built round: a beat at each stop given, in the order of play, each by the way
  * given when there is one (kept to its rooms) and else by the shortest. A stop not given is dropped, and so is its beat;
- * the plan says so. Undefined if the castle was built round none. The graph must be cleared of furniture (`clearJoins`).
+ * the plan says so. Undefined if the castle was built round none. `starts` is
+ * where each of them starts, if not where `startsOf` has them. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid, starts: Start[] = startsOf(dressed, graph)): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -85,7 +86,6 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const crownRoom = [...names.values()].find(({ kind }) => kind === 'topRoom')?.room;
   /** No way before the crown's own beat leads through its room, if there is another. */
   const crownPlaces = new Set(graph.room.flatMap((room, id) => (room !== undefined && room === crownRoom ? [id] : [])));
-  const starts = startsOf(dressed, graph);
   const [dropped, unkept]: string[][] = [[], []];
   for (const one of critical.stops) if (!one.given) (askedOf(one).wayIn ? unkept : dropped).push(`${askedOf(one).who}'s ${askedOf(one).wayIn ?? askedOf(one).purpose}: ${one.why}`);
 

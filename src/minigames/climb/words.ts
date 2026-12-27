@@ -25,14 +25,14 @@ export function saysNow(run: ClimbRun): string | undefined {
   if (doing.kind === 'swings') return 'Let go when the far hold lights up.';
   if (doing.kind === 'holds') {
     const { kind } = climb.holds[doing.hold];
-    if (latest('too far')) return run.aim?.needsSpring ? 'Too far, but for a clean spring.' : 'Too far from here.';
+    if (latest('too far')) return run.aim?.needsSpring && run.clean > 0 ? 'Too far, but for a clean spring.' : 'Too far from here.';
     if (latest('nothing')) return 'Nothing to hold that way.';
     if (latest('fumble')) return 'Too soon. Wait for the paws to land.';
     if (kind === 'loose' && !run.isGone(doing.hold)) return 'That stone’s loose. Don’t stay.';
     if (kind === 'ivy') return 'The ivy’s giving. Move.';
     if (run.grip < 0.3) return 'The paws are tired. Find a ledge.';
     if (run.aim && climb.holds[run.aim.hold].kind === 'beam') return 'A beam. Throw the hook at it.';
-    if (run.aim?.needsSpring) return 'Only a clean spring gets that far.';
+    if (run.aim?.needsSpring && run.clean > 0) return 'Only a clean spring gets that far.';
   }
   if (latest('guard')) return 'A guard’s coming. Be still when his light’s on you.';
   // The first time up, the two things to know.

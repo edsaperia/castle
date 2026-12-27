@@ -12,6 +12,8 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
 import type { HeistPlay } from '../heist/play';
+import type { Climb } from '../minigames/climb/holds';
+import { climbStart } from '../minigames/climb/onPage';
 import type { Grip } from '../play/climb';
 import type { OpeningMusic } from '../music/heistMusic';
 import { createFollowCamera } from '../player/followCamera';
@@ -45,11 +47,13 @@ export interface OpeningPage {
   /** Puts the player somewhere, as the fox. */
   place(player: Player): void;
   /** The fox is in. Whether the player goes on as the fox: else the heist is about to cut to whoever goes first. */
-  arrive(): boolean;
+  arrive(late?: number): boolean;
+  /** The minigame of the climb: laid on the wall and drawn, to stand still until `go`; `done` is told what its noises cost. Without `go`, it is as it was. */
+  readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking'>;
 }
 
 export interface Opening {
@@ -128,6 +132,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The search for the wall and the way to it, while it goes on, and what it found. */
   let search: Generator<void, void> | undefined;
   let foothold: Foothold | undefined;
+  /** The minigame's climb, if the castle has a wall for one: then the foothold is where it begins. */
+  let game: Climb | undefined;
   let flight: Flight | undefined;
   /** The other three, for as long as the flight lasts. */
   let waiting: Waiting | undefined;
@@ -147,10 +153,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   function go(next: Stage) {
     [stage, since, isParting] = [next, 0, false];
     body.classList.toggle('at-table', next !== 'wall' && next !== 'over');
-    body.classList.toggle('on-wall', next === 'wall');
+    body.classList.toggle('on-wall', next === 'wall' && !game);
     push?.remove();
     push = undefined;
-    if (next === 'wall') {
+    if (next === 'wall' && game) page.climb.go();
+    else if (next === 'wall') {
       push = document.createElement('p');
       push.id = 'tavern-push';
       push.textContent = matchMedia('(pointer: coarse)').matches ? 'Push up to climb' : 'Hold W to climb';
@@ -278,14 +285,24 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     [menu, tavern, whole, lines, skip] = [undefined, undefined, undefined, undefined, undefined];
   }
 
+  /** The fox takes hold where the foothold is, or stands there with its minigame laid out before it. */
+  function toHold() {
+    if (!foothold) return;
+    standing = foothold.player;
+    if (!game) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
+    else page.climb.lay(game, (late) => {
+      go('over');
+      isParting = !page.arrive(late);
+    });
+  }
+
   /** Straight to the wall. */
   function leave() {
     waiting?.dispose();
     waiting = undefined;
     if (castle && foothold) {
       page.place(foothold.player);
-      standing = foothold.player;
-      grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
+      toHold();
       go('wall');
     } else go('over');
   }
@@ -316,10 +333,16 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** Looks for the wall and the way in to it, a little at a time. */
   function* look(at: OpenCastle, drawn: Blueprint): Generator<void, void> {
-    foothold = yield* findFoothold(at, inside);
+    let found = page.heist.openingClimb;
+    for (; found === 'looking'; found = page.heist.openingClimb) yield;
+    game = found?.climb;
+    const begins = game && climbStart(game);
+    foothold = begins
+      ? { player: { ...begins.body, pitch: 0, vx: 0, vy: 0, vz: 0, standing: true }, out: { x: Math.sin(begins.body.yaw), z: Math.cos(begins.body.yaw) } }
+      : yield* findFoothold(at, inside);
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
     const player = foothold?.player ?? at.start;
-    const camera = foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
+    const camera = begins ? begins.camera : foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
     flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
     yield;
     waiting?.dispose();
@@ -387,10 +410,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   return {
     get stage() { return stage; },
     get hasPlayer() { return stage === 'air' || stage === 'wall'; },
-    get doing() { return stage === 'air' && foothold || stage === 'wall' ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
+    get doing() { return !game && (stage === 'air' && foothold || stage === 'wall') ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
 
     making(next) {
-      [castle, search, foothold, flight, warmed] = [undefined, undefined, undefined, undefined, 0];
+      [castle, search, foothold, game, flight, warmed] = [undefined, undefined, undefined, undefined, undefined, 0];
       waiting?.dispose();
       waiting = undefined;
       menu?.tell('');
@@ -479,8 +502,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         page.draw(above());
         whole!.classList.add('is-leaving');
         page.place((foothold?.player ?? castle.start));
-        standing = foothold?.player ?? standing;
-        if (foothold) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
+        toHold();
         if (flight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           go('air');
           page.music.flight(flight.seconds);
@@ -499,7 +521,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     },
 
     climb(walk, seconds, wish) {
-      if (stage !== 'air' && stage !== 'wall') return false;
+      if (stage !== 'air' && (stage !== 'wall' || game)) return false;
       if (stage === 'wall' && !grip) {
         go('over');
         isParting = !page.arrive();
@@ -522,7 +544,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         ...own, x: mix(one.x, other.x, share), y: mix(one.y, other.y, share), z: mix(one.z, other.z, share),
         yaw: one.yaw + around(other.yaw - one.yaw) * share, pitch: mix(one.pitch, other.pitch, share), distance: 10, isFirstPerson: false,
       });
-      if (stage === 'wall' && foothold) {
+      if (stage === 'wall' && foothold && !game) {
         // The page's eye is over the feet, so the camera rises with the climber as smoothly as they do.
         onWall = climbView(foothold, { x: standing.x, y: standing.y, z: standing.z });
         return between(onWall, onWall, 0);

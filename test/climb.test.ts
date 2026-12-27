@@ -63,9 +63,17 @@ describe('what every minigame shares', () => {
 describe('the climb', () => {
   const near = () => drawn([['ledge', 2, 3], ['stone', 3.3, 3], ['stone', 4.6, 3], ['stone', 6.6, 3], ['top', 9, 8.6]]);
 
+  it('shows the first hold to one who has not pointed yet, and leaps there; after that one must point', () => {
+    const run = startClimb(near());
+    expect(run.aim).toEqual({ hold: 1, needsSpring: false });
+    run.tick(TICK, { ...LEAP, right: 0, up: 0 });
+    until(run, () => isOn(run, 1));
+    pass(run, 0.6);
+    expect(run.aim).toBeUndefined();
+  });
+
   it('leaps to the hold that the stick points at, and hangs there', () => {
     const run = startClimb(near());
-    expect(run.aim).toBeUndefined();
     run.tick(TICK, RIGHT);
     expect(run.aim).toEqual({ hold: 1, needsSpring: false });
     run.tick(TICK, LEAP);

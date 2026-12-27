@@ -64,6 +64,11 @@ body.minigame-aims #minigame-now {
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
+/* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
+#minigame-now.verdict {
+  top: calc(136px + var(--safe-top));
+}
+
 #minigame-now.shown {
   opacity: 1;
 }
@@ -192,6 +197,11 @@ body.minigame-aims #minigame-now {
 #minigame-card button.first {
   background: #faf7f0;
   color: #2f2b26;
+}
+
+/* A heist's own words wait. */
+body.minigame #heist {
+  display: none;
 }
 
 /* One button, and a large one. What else is on the page keeps out of the way. */
