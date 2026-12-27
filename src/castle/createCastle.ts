@@ -189,7 +189,10 @@ export function bothLevels(one: Level, other: Level): Level {
 
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
-  const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
+  return joinCastle(buildStone(recipe, seed, planned), buildLand(recipe, seed, planned));
+}
+
+export function joinCastle({ plan, dressed, level: stone }: Stone, { ground, onLand, start, level: land }: Outdoors): Castle {
   return { plan, dressed, ground, onLand, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
 }
 

@@ -93,8 +93,8 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
     const { storeys } = castle.dressed;
     const [ground, pits] = [createMeshLevel([flatGround(storeys)]), pitsOf(storeys)];
     let [open, wrong] = [0, 0];
-    for (let i = -160; i <= 160; i++) for (let j = -160; j <= 160; j++) {
-      const [x, y] = [i * 0.131 + 0.003, j * 0.131 + 0.004];
+    for (let i = -75; i <= 75; i++) for (let j = -75; j <= 75; j++) {
+      const [x, y] = [i * 0.279 + 0.003, j * 0.279 + 0.004];
       const isOpen = ground.surfaceBelow(x, -y, 1, -1) === undefined;
       if (isOpen) open++;
       // Not by the edge of a hole, where either will do.

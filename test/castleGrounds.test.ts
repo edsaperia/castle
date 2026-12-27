@@ -1,12 +1,13 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { onRoad } from '../src/castle/approach';
 import { fromLine, groundOf } from '../src/castle/garden';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { entrancesOf, inFrame, outOfFrame } from '../src/castle/entrances';
 import { inside, mownAt } from '../src/castle/grounds';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { heightAt, valueAt } from '../src/terrain/heightfield';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
+import { castleInSteps } from './helpers/castleInSteps';
 
 /** One on each kind of site, and one of each kind of entrance that has a road. */
 const RECIPES: [string, RecipeRequest, number][] = [
@@ -19,7 +20,7 @@ const RECIPES: [string, RecipeRequest, number][] = [
   ['a moat beside a river', { siteKind: 'river', entrance: 'moat' }, 1],
 ];
 const castles: Castle[] = [];
-for (const [, recipe, seed] of RECIPES) beforeAll(() => { castles.push(createCastle({ ...DEMO_RECIPE, ...recipe }, seed)); });
+for (const [, recipe, seed] of RECIPES) castleInSteps({ ...DEMO_RECIPE, ...recipe }, seed, (castle) => { castles.push(castle); });
 const EACH = RECIPES.map(([name], i) => [name, i] as const);
 
 /** The castle's trees, in the plan. */

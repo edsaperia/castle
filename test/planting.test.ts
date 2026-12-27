@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { onRoad } from '../src/castle/approach';
-import { createCastle, DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
+import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { entrancesOf, inFrame } from '../src/castle/entrances';
 import { inside, PATH_WIDTH } from '../src/castle/grounds';
 import { makeMaze, type Maze } from '../src/castle/maze';
@@ -15,6 +15,7 @@ import { gardenShapes } from '../src/props/garden';
 import { createRng } from '../src/rng';
 import { heightAt } from '../src/terrain/heightfield';
 import { walkTo } from './helpers/walkRoutes';
+import { castleInSteps } from './helpers/castleInSteps';
 
 /** The cells one can go between, found from the hedges alone: a step is free if no hedge lies across it. */
 function wayThrough({ size, hedges, entry }: Maze, to: Point): Point[] | null {
@@ -62,7 +63,7 @@ describe('a hedge maze', () => {
 /** Castles with a maze, in different lands, and a palace. */
 const CASTLES = [[{ entrance: 'gatehouse' }, 5], [{}, 9], [{ siteKind: 'coast', entrance: 'porch' }, 3]] as const;
 const castles: Castle[] = [];
-for (const [recipe, seed] of CASTLES) beforeAll(() => { castles.push(createCastle({ ...DEMO_RECIPE, ...recipe }, seed)); });
+for (const [recipe, seed] of CASTLES) castleInSteps({ ...DEMO_RECIPE, ...recipe }, seed, (castle) => { castles.push(castle); });
 const EACH = CASTLES.map(([recipe, seed], i) => [`${JSON.stringify(recipe)}, seed ${seed}`, i] as const);
 /** The ground itself, whatever stands on it. */
 const landAt = ({ ground: { terrain, toPlan } }: Castle, x: number, y: number) => {
