@@ -4,8 +4,8 @@ from shared import *
 from PIL import Image, ImageDraw, ImageFont
 OUT = os.environ.get('CREW_OUT', '.'); Q = float(os.environ.get('CREW_Q', 1)); N = int(os.environ.get('CREW_N', 40))
 CREW = ('fox', 'mouse', 'bat', 'dachshund'); FACES = ('neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining')
-WHO = dict(fox=('THE FOX', 'the assassin', '1.63 m to the hood, 1.83 m to the ear tips, up on its toes'), mouse=('THE MOUSE', 'the lockpick', 'Stands 0.94 m to the hood, 1.10 m to the ear tips, on its haunches'),
-    bat=('THE BAT', 'the shadow', 'Stands 1.08 m to the crown, 1.46 m to the ear tips; 3 m across the wings'), dachshund=('THE DACHSHUND', 'the old hand', 'Stands 0.60 m at the back, 0.80 m to the crown, 1.2 m long; 1.5 m sat up'))
+WHO = dict(fox=('THE FOX', 'the assassin', '1.63 m to the hood, 1.83 m to the ear tips, up on its toes'), mouse=('THE MOUSE', 'the lockpick', '0.94 m to the hood, 1.06 m to the ear tips, on its haunches'),
+    bat=('THE BAT', 'the shadow', '1.08 m to the crown, 1.44 m to the ear tips; 2.8 m across the wings'), dachshund=('THE DACHSHUND', 'the old hand', '0.60 m at the back, 0.81 m to the crown; 1.55 m sat up'))
 def P(n): os.makedirs(f'{OUT}/parts', exist_ok=True); return f'{OUT}/parts/{n}.png'
 def snap(name, w, h, n=None): shoot(P(name), int(w * Q), int(h * Q), n or N)
 def rest(A, expr='neutral', face=False):
@@ -112,8 +112,20 @@ def lineup(w=2000, h=1000):
     for f in fs: draw(f, black=True)
     camera((0, -9, 1.2), (0, 0, .92), ortho=4.7); snap('linedark', 1000, 500, 8)
     im = Image.open(P('line')).convert('RGB'); k = Image.open(P('linedark')).convert('RGB'); o = Image.new('RGB', (im.width, im.height + k.height), '#e9e4da'); o.paste(im, (0, 0)); o.paste(k, ((im.width - k.width) // 2, im.height)); o.save(f'{OUT}/line.jpg', quality=88)
+def gait(a, n=8, w=300, h=250):
+    """Eight moments of its walk, seen from the side."""
+    A = importlib.import_module(a); r, ps = A.build('neutral')
+    for i in range(n):
+        p = Pose(r); how = A.gait(p, i / n) or {}; m = [p.apply(x) for x in ps] + (A.after(p, how.get('wings')) if hasattr(A, 'after') else []); start(N); studio((0, 0, .8), 1., ang=78); draw(m); H = {'fox': 2.0, 'mouse': 1.25, 'bat': 1.45, 'dachshund': 1.62}[a]; t = math.radians(78); y0 = {'fox': .22, 'mouse': .12, 'bat': .05, 'dachshund': -.05}[a]
+        c = V(0, y0, H * .42); camera(c + V(math.sin(t), -math.cos(t), .06) * 20, c, ortho=H * w / h); snap(f'{a}_gait{i}', w, h)
+def gaitjoin(n=8, w=300, h=250):
+    q = lambda v: int(v * Q); im = Image.new('RGB', (q(w * n), q(4 * (h + 44))), PAPER); d = ImageDraw.Draw(im)
+    for j, (a, t) in enumerate((('fox', 'The fox prowls: feet on one line, hips swinging, head still, tail a beat behind'), ('mouse', 'The mouse scurries: hind feet together, front feet together, back arching and stretching'), ('bat', 'The bat stilts along on its wrists, rolling from side to side'), ('dachshund', 'The dachshund trots: diagonal pairs, level back, ears and tail keeping their own time'))):
+        d.text((q(20), q(j * (h + 44) + 8)), t, font=font(24), fill='#262a3d')
+        for i in range(n): im.paste(Image.open(P(f'{a}_gait{i}')).convert('RGB'), (q(i * w), q(j * (h + 44) + 44)))
+    im.save(f'{OUT}/gaits.jpg', quality=88)
 if __name__ == '__main__':
     k = sys.argv[1]
     if k == 'animal': animal(sys.argv[2], *(sys.argv[3:4]))
-    elif k in ('join', 'game'): globals()[k](sys.argv[2])
+    elif k in ('join', 'game', 'gait'): globals()[k](sys.argv[2])
     else: globals()[k]()

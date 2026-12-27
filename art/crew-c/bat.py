@@ -22,6 +22,7 @@ def head(e):
         w = Mesh([q + o + V(0, -.02, .02), q + o, r_ + o, q + V(s * .026, .035, .030), q * .95], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (0, 2, 4)], MASK, 'leather'); parts.append(w)
     # a snub nose, jaw, and two small fangs that always show
     parts.append(ovals([(-.153, .000, -.026, .014, -.012, 2.4), (-.146, .008, -.032, .024, -.012, 2.4), (-.126, .010, -.032, .022, -.012, 2.)], [-.153, -.146, -.126], half=(0, 60, 100, 180), c='#7d4a58', m='skin'))
+    parts.append(tuft((0, -.140, .000), (0, -.146, .058), .040, '#94586a', side=(1, 0, 0), lift=.22, m='skin'))
     a = e['jaw']; hinge = V(0, -.03, -.065); R = rot('x', a * 26)
     j = ovals([(-.122, -.070, -.092, .034, -.080, 2.1), (-.10, -.072, -.102, .042, -.086, 2.), (-.05, -.074, -.112, .066, -.088, 2.)], [-.122, -.10, -.05], half=(0, 70, 120, 180), c=PALE).turn(R, hinge); parts.append(j)
     if a > .02:
@@ -38,9 +39,9 @@ def ears(e):
     out = []; N = 7; pr = [.70, .98, 1.06, .98, .78, .50, .24]
     for s, k in ((1, 'L'), (-1, 'R')):
         fu = e['furl'] if not isinstance(e['furl'], tuple) else e['furl'][0 if s > 0 else 1]; r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]
-        p = V(.066, -.012, .078); d = unit(V(.46, .02, 1)); L = .42 / N; ax = unit(V(1, .0, -.45)); f0 = unit(V(.42, -1, 0)); v = []
+        p = V(.066, -.012, .078); d = unit(V(.46, .02, 1)); L = .365 / N; ax = unit(V(1, .0, -.45)); f0 = unit(V(.42, -1, 0)); v = []
         for i in range(N + 1):
-            w = .098 * (pr[i] if i < N else 0); sd = unit(np.cross(d, f0)); fc = np.cross(sd, d); dp = .062 * (1 - i / N * .7)
+            w = .102 * (pr[i] if i < N else 0); sd = unit(np.cross(d, f0)); fc = np.cross(sd, d); dp = .062 * (1 - i / N * .7)
             if i < N: v += [p + sd * w, p - sd * w, p - fc * dp + sd * w * .5, p - fc * dp - sd * w * .5, p + sd * w * .84 + fc * .002, p - sd * w * .84 + fc * .002, p - fc * dp * .5]
             else: v.append(p)
             g = rot(ax, -(fu * (10 if i < 2 else 58) + 3 - (i > 3) * 9 * (1 - fu))); d = g @ d; f0 = g @ f0; p = p + d * L * (1 - .12 * fu)
@@ -54,9 +55,9 @@ def ears(e):
     return out
 NEUTRAL = dict(open=.80, lower=.10, tilt=2, brow=.3, browtilt=0, gaze=(0, 0), pupil=.3, jaw=0, smile=.4, ears=(0, 0, 0), furl=0, grit=0, hp=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1.12, lower=0, tilt=-6, brow=1.5, pupil=.9, smile=-.2, ears=(-20, -16, -24), hp=(-10, 0, 0)),
-    sly=dict(open=.62, lower=.32, tilt=-1, brow=(1.7, .3), browtilt=(-.4, .3), gaze=(24, 0), smile=1.2, ears=((0, 0, 0), (0, 12, 10)), furl=(0, .75), hp=(4, -8, 0)),
-    afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.1, browtilt=-1.9, pupil=-.3, jaw=.8, smile=-.8, ears=(38, 34, 24), furl=.45, hp=(8, 0, -10)),
-    delighted=dict(open=1.0, lower=.92, tilt=-6, brow=1.6, browtilt=-.4, pupil=1., jaw=1.35, smile=1.5, ears=(0, 14, -10), hp=(-8, 10, 0)),
+    sly=dict(open=.62, lower=.32, tilt=-1, brow=(1.7, .3), browtilt=(-.4, .3), gaze=(24, 0), smile=1.2, ears=((0, 0, 0), (0, 12, 10)), furl=(0, .55), hp=(4, -8, 0)),
+    afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.1, browtilt=-1.9, pupil=-.3, jaw=.8, smile=-.8, ears=(38, 34, 24), furl=.28, hp=(8, 0, -10)),
+    delighted=dict(open=1.0, lower=.92, tilt=-6, brow=1.6, browtilt=-.4, pupil=1., jaw=1.7, smile=1.6, ears=(0, 14, -10), hp=(-8, 10, 0)),
     straining=dict(open=.40, lower=.58, tilt=14, brow=-.9, browtilt=1.7, jaw=.10, smile=-.2, ears=(34, 10, 16), furl=.2, grit=1, hp=(12, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, 0, .16)
@@ -91,7 +92,7 @@ def body(r, curl=(20, 20)):
     n = 14; R = [[(math.cos(t) * a, cy + math.sin(t) * bb, z + dz * (1 if i % 2 else 0) - .03 * (k > 0) * max(0, -math.sin(t))) for i, t in enumerate(2 * math.pi * i / n + math.pi / 2 for i in range(n))] for k, (z, a, bb, cy, dz) in enumerate(((1.020, .085, .085, -.06, 0), (.985, .130, .130, -.045, 0), (.930, .165, .170, -.012, -.010), (.905, .180, .188, -.006, -.060), (.94, .11, .11, 0, 0)))]
     add(loft(np.array(R), lambda p: srgb(PALE) if p[1] < .02 else srgb('#cfc3cc'), 'fur', (False, False)), ['neck', 'chest'], 3)
     for k in (1, -1):
-        lg = limb([(.060, .05, .37), (.095, -.040, .27), (.098, -.055, .215), (.085, .01, .12), (.080, .042, .055)], [(.060, .068), (.050, .054), (.036, .04), (.022, .024), (.018, .02)], 7, fur, 7)
+        lg = limb([(.060, .05, .37), (.095, -.040, .27), (.098, -.055, .215), (.085, .01, .12), (.080, .040, .030)], [(.060, .068), (.050, .054), (.036, .04), (.022, .024), (.020, .022)], 7, fur, 7)
         an = limb([(.083, .02, .108), (.080, .038, .070)], [.032, .030], 7, OWN2, 2, 'leather')
         ft = loft(np.array([[(.082 + x * w, y, .020 + z * h) for x, z in ((-1, -.7), (-.8, .6), (.8, .6), (1, -.7))] for y, w, h in ((.060, .016, .018), (.0, .028, .018))]), SKIN, 'skin')
         for i in range(4): o = (i - 1.5) / 1.5; ft = ft + tube([(.082 + o * .022, .005, .022), (.083 + o * .040, -.045, .030), (.084 + o * .050, -.090 + abs(o) * .012, .004)], [.011, .010, .002], 4, SKIN, 'skin', caps=(False, True))
@@ -105,11 +106,13 @@ def wings(p, fold=1., billow=0.):
     fold: 1 folded like a cloak, 0 spread. billow: how far the open sail fills."""
     out = []; T = 5
     for e, s in (('.L', 1), ('.R', -1)):
-        W = p.at('fore' + e, tail=True); S = p.at('chest', (0, .132, .900)); H = p.at('hips', (0, .200, .40)); A = p.at('hips', (0, .235, .105))
+        W = p.at('fore' + e, tail=True); S = p.at('chest', (0, .134, .800)); H = p.at('hips', (0, .215, .33)); A = p.at('hips', (0, .235, .085))
         dig = {n: (W, p.at(n + 'a' + e, tail=True), p.at(n + 'b' + e, tail=True)) for n in ('d3', 'd4', 'd5')}
         def on_d(n, t): a, b, c = dig[n]; return lerp(a, b, t / .52) if t < .52 else lerp(b, c, (t - .52) / .48)
-        def flank(t): return lerp(S, H, t / .6) if t < .6 else lerp(H, A, (t - .6) / .4)
-        ctr = lambda t: p.at('hips', (0, .03, .5)) * t + p.at('chest', (0, .03, .8)) * (1 - t)
+        bk = p.world('chest')[0] @ V(0, .040, 0)
+        def flank(t): return lerp(S, H, t / .6) + bk * math.sin(math.pi * t / .6) if t < .6 else lerp(H, A, (t - .6) / .4)
+        E = p.at('fore' + e); Sh = p.at('arm' + e) + p.world('chest')[0] @ V(0, .03, .02)
+        ctr = lambda t: p.at('hips', (0, .03, .41)) * t + p.at('chest', (0, .03, .71)) * (1 - t)
         cols = []; ts = np.linspace(0, 1, T + 1)
         nrm = unit(np.cross(dig['d3'][2] - W, dig['d5'][2] - W)) * s          # points to the wing's back
         for nm0, nm1 in (('d3', 'd4'), ('d4', 'd5')):
@@ -123,7 +126,7 @@ def wings(p, fold=1., billow=0.):
         for u in (.33, .67):
             m = []
             for t, x, y in zip(ts, a, b):
-                q = lerp(x, y, u); c = V(ctr(t)); o = q - c; o[2] = 0
+                q = lerp(x, y, u) + ((E if u < .5 else Sh) - lerp(W, S, u)) * (1 - fold) * (1 - t) ** 1.3; c = V(ctr(t)); o = q - c; o[2] = 0
                 if t == 1: q = lerp(q, lerp(W, S, u), .07)
                 if t == 0: q = q - V(0, 0, .045 * fold * math.sin(math.pi * u))
                 m.append(q + unit(o) * (.035 + .025 * fold) * math.sin(math.pi * u) * (1 - .3 * t) * min(1, t * 3.5) + nrm * billow * math.sin(math.pi * u) * (.4 + .6 * t))
@@ -202,3 +205,11 @@ def flourish(p):
     wrist(p, '.L', (.60, -.20, 1.14), (.5, .5, -1)); finger(p, '.L', 'd3', (1.12, -.26, .62)); finger(p, '.L', 'd4', (.86, -.12, .30)); finger(p, '.L', 'd5', (.52, .02, .16)); return dict(wings=dict(fold=.25, billow=.05))
 POSES['flourish'] = ('sly2', (20, 20), flourish, dict(ang=10, h=1.6)); EXPR['sly2'] = {**EXPR['sly'], 'furl': 0, 'ears': (0, 0, 0)}
 NAMES = dict(idle='Idle: wrapped, one ear furled', sneak='Sneaking: on its wrists', run='Running: bounds off its wrists', climb='Climbing: thumbs and toes', only='Only the bat: hangs and waits', extra='Off its feet at last')
+def gait(p, t):
+    """On the ground, a stilt-walker in a long coat: wrist, wrist, shuffle."""
+    s, c = math.sin(2 * math.pi * t), math.cos(2 * math.pi * t); p.root = V(.02 * s, .16, -.03 + .02 * abs(c)); p.set('hips', 52, 7 * s, 4 * s); p.set('chest', 14, 4 * s, -6 * s); p.set('neck', -12); p.set('head', -44 + 5 * abs(s), -6 * s, 0)
+    for e, k, o in (('.L', 1, 0), ('.R', -1, .5)):
+        y, z, a = cycle(t + o, .36, .14); wrist(p, e, (k * .20, -.48 + y, .035 + z), (k, .8, .8)); Y = -.48 + y
+        for n, q in (('d3', (k * .27, Y + .60, .50 + z)), ('d4', (k * .23, Y + .78, .42 + z)), ('d5', (k * .16, Y + .80, .26 + z))): finger(p, e, n, q)
+        y, z, a = cycle(t + o + .5, .20, .05); foot_(p, e, (k * .12, .20 + y, z), out=20, x=a * .5)
+    return dict(wings=dict(fold=.35))

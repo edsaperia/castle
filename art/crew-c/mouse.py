@@ -69,12 +69,17 @@ def body(r, curl=(35, 35), back=True):
     # belt, with a ring of keys, a roll of picks and a pouch
     blt = tube([(0, .072, .405), (0, .064, .440)], [(.178, .174), (.172, .168)], 12, LEATHER, 'leather', up=(0, -1, 0), phase=ph); add(blt, 'hips')
     q = blt.hit((0, -1, .42), (0, 1, 0)); add(box(q[0] + V(0, -.004, 0), (.050, .014, .044), BRASS, 'metal'), 'hips')
-    for i, (dx, L, c) in enumerate(((-.018, .125, '#6b6a72'), (.0, .145, BRASS), (.022, .11, '#6b6a72'))): add(key(V(-.128 + dx * .6, -.090 - dx * .4, .385), (dx * 4, -.10, -1), (.7, -.7, 0) if i % 2 else (1, .2, 0), L, c, 1.2), 'hips')
+    for i, (dx, L, c) in enumerate(((-.018, .125, '#6b6a72'), (.0, .145, BRASS), (.022, .11, '#6b6a72'))): add(key(V(-.118 + dx * .6, -.080 - dx * .4, .385), (dx * 4, -.10, -1), (.7, -.7, 0) if i % 2 else (1, .2, 0), L, c, 1.2), 'hips')
+    add(tube([(-.118 + .020 * math.cos(t) * .8, -.094 - .020 * math.cos(t) * .6, .392 + .020 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 7)], .005, 3, BRASS, 'metal', caps=(False, False)), 'hips')
     roll = tube([(.085, -.135, .392), (.165, -.055, .392)], .032, 7, '#6e4a35', 'leather')
     for t in (.12, .36, .62, .88):
         p = lerp((.085, -.135, .40), (.165, -.055, .40), t); roll = roll + tube([p + V(.02, -.02, .0), p + V(.018, -.018, .075 + .015 * (t > .5))], [.005, .003], 3, '#b9b8c0', 'metal')
     add(roll, 'hips')
     add(box((-.06, .222, .40), (.075, .05, .075), '#5c3d2c', R=rot('z', -14)) + box((-.06, .224, .432), (.080, .058, .025), '#6e4a35', R=rot('z', -14)), 'hips')
+    if back:                                                   # the strap that holds the great key
+        q = []
+        for a in np.radians(np.linspace(0, 360, 15)): d = V(math.sin(a), -math.cos(a), 0); h_ = jb.hit(V(0, .01, .600 + .03 * math.sin(a)), d, far=True); q.append((h_[0] + d * (.006 + .034 * (math.cos(a) < -.55)), d))
+        add(strap(q, .030, .005, LEATHER), ['hips', 'chest'], 3)
     # limbs: big haunches, long narrow feet, little hands
     for k in (1, -1):
         th = limb([(.075, .13, .36), (.125, .06, .335), (.165, -.055, .285), (.172, -.095, .24)], [(.085, .10), (.092, .118), (.070, .085), (.030, .035)], 7, fur, 6, up=(0, 0, 1))
@@ -88,10 +93,10 @@ def body(r, curl=(35, 35), back=True):
         h = paw((.086, -.150, .545), (.040, -.215, .575), (-.6, -.1, -.7), .040, PINK, curl[0 if k > 0 else 1], long=1.15, thumb=-1); h.m = ['skin'] * len(h.f)
         for m, nm in ((th, ['hips', 'thigh.L']), (sh, ['thigh.L', 'shin.L']), (ft, 'foot.L'), (sl, ['chest', 'arm.L', 'fore.L']), (fa, 'fore.L'), (cf, 'fore.L'), (h, 'hand.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
-    P = spline([(0, .15, .30), (0, .34, .10), (0, .54, .055), (0, .72, .14), (0, .84, .34), (0, .82, .56), (0, .92, .76)], 11)
-    add(tube(P, list(np.linspace(1, .22, 11) ** 1.0 * .030), 4, lambda p: lerp(srgb(PINK2), srgb(PINK), float(smooth(.1, .7, p[1]))), 'skin', up=(1, 0, 0)), [f'tail{i}' for i in range(6)] + ['hips'], 4)
+    P = spline([(0, .15, .30), (0, .34, .10), (0, .54, .055), (0, .72, .14), (0, .84, .34), (0, .82, .56), (0, .92, .76)], 13)
+    add(tube(P, list(np.linspace(1, .22, 13) ** 1.0 * .030), 4, lambda p: lerp(srgb(PINK2), srgb(PINK), float(smooth(.1, .7, p[1]))), 'skin', up=(1, 0, 0)), [f'tail{i}' for i in range(6)] + ['hips'], 2.4)
     # the great key on its back
-    if back: add(key((-.150, .215, .80), (.62, .06, -.86), (.80, .05, .55), .54, '#94929c', 1.05), 'chest')
+    if back: add(key((-.150, .190, .80), (.62, .06, -.86), (.80, .05, .55), .54, '#94929c', 1.05), 'chest')
     return out
 def hood(r):
     H = HEAD; g = []; ys = [-.040, .025, .10, .160, .20]; W = [.160, .180, .172, .110, .020]; T = [.150, .172, .160, .120, .085]; B = [-.155, -.17, -.185, -.16, -.02]
@@ -142,9 +147,9 @@ def run(p):
     chainpose(p, TAILB, [-34, 20, 10, -6, -20, -20], 0, [6, 10, -14, -12, 10, 14]); chainpose(p, ['lir0', 'lir1', 'lir2'], [50, 24, 12]); p.pair('capeA', 24)
 def climb(p):
     p.root = V(0, .02, .45); p.set('hips', -6); p.set('chest', -2, 0, 0); p.set('neck', -8); p.set('head', -20, 4, -18)
-    hand(p, '.L', (.040, -.285, 1.13), (-.6, -.5, .5), (-.4, -.5, 0), (.7, .3, -.5)); hand(p, '.R', (-.040, -.285, .98), (.6, -.5, .5), (.4, -.5, 0), (-.8, .3, -.6))
+    hand(p, '.L', (.036, -.262, 1.13), (-.15, -.9, .35), (-1, 0, 0), (.7, .3, -.5)); hand(p, '.R', (-.036, -.262, .98), (.15, -.9, .35), (1, 0, 0), (-.8, .3, -.6))
     foot_(p, '.L', (.050, -.30, .44), x=-10, out=-24, pole=(1, -.5, .3)); foot_(p, '.R', (-.050, -.30, .56), x=-10, out=-24, pole=(-1, -.5, .3))
-    follow(p, TAILB, [(0, .02, .52), (.03, -.16, .42), (.06, -.33, .38), (-.02, -.375, .33), (-.055, -.31, .28), (.0, -.255, .23), (.055, -.32, .18), (.0, -.375, .13), (-.05, -.31, .08), (-.06, -.22, .04)]); return dict(props=[rope(0, -.315, 0, 1.75)])
+    follow(p, TAILB, [(.03, .02, .46), (.11, -.18, .42), (.09, -.40, .36), (-.08, -.44, .30), (-.13, -.28, .22), (-.01, -.19, .15), (.10, -.30, .08)]); return dict(props=[rope(0, -.315, 0, 1.75)])
 def lock(p):
     p.root = V(0, -.02, .045); p.set('hips', 6); p.set('chest', 6, 0, -16); p.set('neck', 0, 0, -24); p.set('head', 4, 8, -56)
     foot_(p, '.L', (.13, -.12, 0), x=22); foot_(p, '.R', (-.13, -.05, 0), x=30)
@@ -163,3 +168,9 @@ NOKEY = ('extra',)
 POSES = dict(idle=('neutral', (45, 45), idle, dict(ang=26, h=1.35)), sneak=('afraid', (70, 70), sneak, dict(ang=48, h=1.3)), run=('alert', (15, 15), run, dict(ang=74, h=1.45)), climb=('alert', (75, 75), climb, dict(ang=62, h=1.85)),
     only=('sly', (40, 40), lock, dict(ang=-112, h=1.4)), extra=('brave', (80, 80), brave, dict(ang=20, h=1.45, build=dict(back=False))))
 NAMES = dict(idle='Idle: counts its keys', sneak='Sneaking: carries its own tail', run='Running: a scurry on all fours', climb='Climbing: the tail holds too', only='Only the mouse: listens to the lock', extra='Brave when it counts')
+def gait(p, t):
+    """A scurry: all four, both hind feet together, over before you looked."""
+    c, s = math.cos(2 * math.pi * t), math.sin(2 * math.pi * t); p.root = V(0, .02, -.03 + .05 * max(0, s) + .02 * c); p.set('hips', 50 + 16 * c); p.set('chest', 20 - 20 * c); p.set('neck', -22); p.set('head', -44 + 4 * c)
+    for e, k, o in (('.L', 1, .0), ('.R', -1, .07)):
+        y, z, a = cycle(t + .5 + o, .34, .09, .45); hand(p, e, (k * .09, -.36 + y, .05 + z), (0, -.8, -.5), (0, .3, -1), (k * .5, .6, .4)); y, z, a = cycle(t + o, .42, .10, .45); foot_(p, e, (k * .14, .10 + y, z), x=a, pole=(k * .6, -1, .3))
+    chainpose(p, TAILB, [-10 + 14 * s, 10, 10 * math.sin(2 * math.pi * t - 1), -8, -16, -16], 0, [6, 6, -8, -8, 6, 6]); chainpose(p, ['lir0', 'lir1', 'lir2'], [40 + 14 * c, 20 + 14 * s, 14]); p.pair('capeA', 14)

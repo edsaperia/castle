@@ -661,7 +661,7 @@ def teeth(base, y0, y1, z0, sag, w=.020, n=6, c='#fff8ea'):
 def slim(mesh, ratio=.72):
     """Thin out limbs, paws and trunks, which can spare it; heads, cloth and eyes stay as laid."""
     n = sum(len(f) - 2 for f in mesh.f)
-    if getattr(mesh, 'keep', False) or n < 85 or set(mesh.m) - {'fur', 'skin'} or any('head' in w or 'ear.L' in w or 'ear.R' in w or 'neck' in w for w in mesh.w): return mesh
+    if getattr(mesh, 'keep', False) or n < 85 or set(mesh.m) - {'fur', 'skin'} or any(any(k.startswith('tail') for k in w) or 'head' in w or 'ear.L' in w or 'ear.R' in w or 'neck' in w for w in mesh.w): return mesh
     import bpy
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
@@ -669,3 +669,8 @@ def slim(mesh, ratio=.72):
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); v = np.array([x.co[:] for x in m.vertices]); f = [tuple(p.vertices) for p in m.polygons]; e.to_mesh_clear()
     T = BVHTree.FromPolygons([tuple(p) for p in mesh.v], mesh.f); near = [T.find_nearest(Vector(v[list(q)].mean(0)))[2] for q in f]; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     mesh.c = [mesh.c[i] for i in near]; mesh.m = [mesh.m[i] for i in near]; mesh.w = [dict(mesh.w[int(np.argmin(((mesh.v - p) ** 2).sum(1)))]) for p in v]; mesh.v, mesh.f = v, f; return mesh
+def cycle(t, stride, lift, duty=.6):
+    """A paw through one step, t from 0 to 1: how far back it is (+Y is behind), how high, and its heel's angle."""
+    t %= 1.
+    if t < duty: k = t / duty; return stride * (k - .5), 0., 50 * float(smooth(.65, 1, k))
+    k = (t - duty) / (1 - duty); return stride * (.5 - k * k * (3 - 2 * k)), lift * math.sin(math.pi * k), 50 * (1 - k) ** 2
