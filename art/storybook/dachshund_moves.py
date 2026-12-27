@@ -73,7 +73,7 @@ def stand(t):
     """It rocks on its heels with its paws on its pockets, and its tail goes slowly from side to side: all as expected."""
     r = wave(t, 0, 2)
     b = wave(t, .1, 2)
-    a = body(at=(0, .012 * r, -.012), hips=(4 - 3.0 * r, 0, 0), belly=(1, 0, 0), spine=(4, 0, 0), chest=(8 + 1.2 * b, 0, 0), neck=(4, 0, 0))
+    a = body(at=(.004 * wave(t), .012 * r, -.012), hips=(4 - 3.0 * r, -3 * wave(t), 0), belly=(1, 0, 0), spine=(4, 0, 0), chest=(8 + 1.2 * b, 0, 0), neck=(4, 0, 0))
     for s, x, y in (('L', .100, -.025), ('R', .100, .020)):
         a.foot(s, x, y, 0, 9 * max(0, -r) - 8 * max(0, r), 14)
     thumbs(a, 'L', .004 * b), thumbs(a, 'R', .004 * b)
@@ -147,13 +147,13 @@ def stroll(t, duty, lift, drop, bounce, lean, sway, roll, twist, wide, yaw, land
 @clip('walk', WALK / 1.4, 28, loops=True, goes=WALK)
 def walk(t):
     """A roll and a stoop, heel first, one paw on its pocket and the other keeping time. It is not late. It is never late."""
-    a = stroll(t, .44, .030, .038, -.006, 5, .034, 10, 9, .078, 14, 14, 36)
+    a = stroll(t, .44, .034, .038, -.012, 5, .046, 14, 13, .084, 16, 14, 36)
     a.nose(-4 + 3 * cos(t, .16, 2), 0, 5 * wave(t, .08))
     thumbs(a, 'R')
     k = cos(t, .06)
     a.hand('L', (.235, -.10 + .13 * k, .600 + .02 * abs(k)), (1, .6, -.3), (.05, -.35 - .5 * max(0, -k), -1), (-1, 0, -.1))
     a.curl(.45, .5)
-    a.ear(6 + 8 * cos(t, .30, 2), 3 + 4 * abs(wave(t, .2)), 9 * cos(t, .42, 2))
+    a.ear(6 + 12 * cos(t, .30, 2), 4 + 9 * abs(wave(t, .2)), 13 * cos(t, .42, 2))
     return a.tail(-20 + 3 * cos(t, .2, 2), 0, 13, 0, wag=20, late=.12, along=.06, t=t, tip=.2)
 
 
@@ -353,7 +353,7 @@ def climbing(t, up=0., along=0., still=False):
     reach, away = m(UP) * duty / 2, m(.42) * duty / 2
     hoop = .5 - .5 * cos(t, .30) if not still else .35
     pull = wave(t, .05)
-    a = body(at=(.018 * pull * up + .030 * along * wave(t, .12, 2), (.020 if up else .045) + .010 * hoop, (.050 * hoop - .020) * up + .012 * along * cos(t, .1, 2)), hips=(-4 * hoop * up - 1, 5 * pull * (up + along), 0), belly=(-7 * hoop * up, 0, 0), spine=(11 * hoop * up, -4 * pull * (up + along), 0),
+    a = body(at=(.018 * pull * up + .036 * along * wave(t, .12, 2), (.020 if up else .045) + .010 * hoop, (.050 * hoop - .020) * up + .012 * along * cos(t, .1, 2)), hips=(-4 * hoop * up - 1, 7 * pull * up + 6 * along * wave(t, .12, 2), 0), belly=(-7 * hoop * up, 0, 0), spine=(11 * hoop * up, -5 * pull * up - 6 * along * wave(t, .12, 2), 0),
              chest=(6 * hoop * up - 1, -5 * pull * (up + along), -4 * pull * up), neck=(-6, 0, 14), head=(-14 - 5 * hoop, 6 - 4 * pull * up, 62 + 6 * pull))
     for q, ph in (('L', 0), ('R', .34)):
         u = (t + ph) % 1
@@ -398,7 +398,7 @@ def under(t, going):
     duty = .66
     r = m(HANG) * duty / 2 * going
     sag = 1 + .25 * cos(t, .1, 2) * going
-    a = body(at=(.012 * wave(t) * going, .315, CEILING - .262 - HIP), whole=(-90, 0, 180), hips=(-13 * sag, 4 * wave(t, .05) * going, 0), belly=(8 * sag, 0, 0), spine=(12 * sag, 0, 0), chest=(4, -4 * wave(t, .05) * going, 0), neck=(-26, 0, 0), head=(-52, 6 * wave(t, .1) * going, 0))
+    a = body(at=(.030 * wave(t) * going, .315, CEILING - .262 - HIP), whole=(-90, 0, 180), hips=(-13 * sag, 8 * wave(t, .05) * going, 0), belly=(8 * sag, 0, 0), spine=(12 * sag, 0, 0), chest=(4, -4 * wave(t, .05) * going, 0), neck=(-26, 0, 0), head=(-52, 6 * wave(t, .1) * going, 0))
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         sg = 1 if q == 'L' else -1
@@ -497,7 +497,7 @@ def carry(t):
     b = wave(t)
     a = upright(b, 0, -5)
     for q in 'LR':
-        a.hand(q, (.090, -.300, .700 + .004 * b), (1, .5, -.5), (-.30, -1, .18), (-1, .12, .15))
+        a.hand(q, (.105, -.290, .690 + .004 * b), (1, .1, .15), (-.45, -1, .18), (-1, .12, .15))
     a.curl(.55)
     a.nose(-6, 0, 0)
     return a
@@ -510,10 +510,10 @@ def aim(t):
     a = body(at=(0, -.020, -.020), hips=(12, 0, 0), belly=(4, 0, 0), spine=(6, 0, 0), chest=(8 - b, 0, 0), neck=(4, 0, 0))
     a.foot('L', .095, .060, 0, 18, 10).foot('R', .095, -.050, 0, 0, 10)
     z = SHOULDER - .035
-    a.hand('R', (.110, -.400, z + .003 * b), (1, .4, -.5), (0, -1, .05), (-.3, 0, -1), of='world')
+    a.hand('R', (.175, -.430, z + .003 * b), (1, .4, -.5), (0, -1, .05), (-.3, 0, -1), of='world')
     a.hand('L', (.150, -.330, z - .150), (1, .5, -.3), (-.2, -.5, -1), (0, .8, -.4), of='world')
     a.curl(.6, .15)
-    a.nose(-1, 0, 0, 1)
+    a.nose(-5, -5, 5, 1)
     a.ear(-10, 8, -4)
     return a.tail(12, 0, 0, 0)
 
@@ -526,10 +526,10 @@ def shot(t):
     a = body(at=(0, -.020 + .02 * k, -.020), hips=(12 - 5 * k, 0, 0), belly=(4, 0, 0), spine=(6, 0, 0), chest=(8 - 5 * k, 0, 0), neck=(4, 0, 0))
     a.foot('L', .095, .060, 0, 18, 10).foot('R', .095, -.050, 0, 0, 10)
     z = SHOULDER - .035
-    a.hand('R', (.110, -.400 + .02 * k, z + .05 * k), (1, .4, -.5), (0, -1, .05 + .4 * k), (-.3, 0, -1), of='world')
+    a.hand('R', (.175, -.430 + .03 * k, z + .05 * k), (1, .4, -.5), (0, -1, .05 + .4 * k), (-.3, 0, -1), of='world')
     a.hand('L', (.150, -.330, z - .150), (1, .5, -.3), (-.2, -.5, -1), (0, .8, -.4), of='world')
     a.curl(.6, .15)
-    a.nose(-1 + 5 * k, 0, 0, 1)
+    a.nose(-5 + 6 * k, -5, 5, 1)
     a.ear(-10 - 16 * k, 8 + 8 * k, -4 - 10 * k)
     return a.tail(12 + 10 * k, 0, 0, 0)
 

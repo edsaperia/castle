@@ -50,9 +50,9 @@ FACES = {
     'neutral': dict(up=42, low=-42, tilt=-10, brow=2, browtilt=8, smile=.75, ear=(0, 0, 0)),
     'alert': dict(up=84, low=-70, iris=.72, pupil=.9, tilt=-4, brow=34, browtilt=4, browbend=8, jaw=0, smile=-.2, ear=(-6, -34, 0)),
     'sly': dict(upL=62, upR=18, low=-26, tilt=8, look=(-.42, .02), browL=34, browR=-14, browtilt=-8, smile=.9, skew=.7, ear=(2, -4, 0)),
-    'afraid': dict(up=74, low=-62, iris=.6, pupil=.7, tilt=-16, brow=18, browtilt=26, jaw=17, smile=-.6, ear=(26, 6, 0)),
+    'afraid': dict(up=74, low=-62, iris=.6, pupil=.7, tilt=-16, brow=22, browtilt=38, jaw=17, smile=-.6, ear=(26, 6, 0)),
     'delighted': dict(up=22, low=21, brow=20, browbend=8, jaw=24, smile=1.0, ear=(-6, -24, 0), puff=1),
-    'straining': dict(up=0, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(20, -14, 0), puff=2),
+    'straining': dict(up=0, low=-2, tilt=16, ltilt=0, brow=-24, browtilt=-13, jaw=15, teeth=1, smile=-.1, ear=(20, -14, 0), puff=2),
 }
 
 
