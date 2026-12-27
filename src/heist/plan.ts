@@ -6,6 +6,7 @@ import type { WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
+import type { Sign } from './signs';
 
 /**
  * Something one beat leaves for a later one: a door left unlocked, a rope left hanging, a guard asleep. None are made yet;
@@ -106,6 +107,8 @@ export interface Plan {
   beats: Beat[];
   /** For a castle built round its heist: where each of the crew starts. Without it, there is only the fox, at the gate. */
   starts?: Start[];
+  /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
+  signs?: Sign[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
 }
