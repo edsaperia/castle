@@ -39,8 +39,8 @@ function faults(plan: FloorPlan): string[] {
   const wide = places.length / 2;
   const out = [0, 1].map((k) => places[wide][k] - places[0][k]);
   const step = (cell: number[], far: number) => cell.map((one, k) => one + out[k] * far);
-  const [window] = tower.rooms.slice(-1).map((id) => plan.rooms.find((room) => room.id === id)!);
-  say(window.floor !== (top === 3 ? 3 : 4), `its window is on floor ${window.floor} of ${top}`);
+  const window = plan.rooms.find(({ id }) => id === tower.window)!;
+  say(window.floor !== (top === 3 || plan.recipe.house === 'drool' ? 3 : 4), `its window is on floor ${window.floor} of ${top}`);
   say(new Set(plan.rooms.map(({ id }) => id)).size !== plan.rooms.length, 'two rooms have one name');
   say(new Set(tower.cells).size !== places.length || (wide !== 3 && wide !== 2), `it is ${wide} cells wide`);
   for (const back of places.slice(0, wide)) say(at.get(`2/${cellAt(step(back, -1))}`)?.kind !== 'wallWalk', 'it does not stand against the curtain wall');
@@ -70,7 +70,7 @@ describe('the climbing tower', () => {
 
   it.each(['mousehold', 'belfry-crag', 'goosemere', 'bearbridge'].flatMap((id) => [1, 2, 3, 4].map((seed) => [id, seed] as const)))('always has the window that is climbed to: %s, seed %i', (id, seed) => {
     const plan = heistPlan(id, seed);
-    expect(climbWindowOf(plan)?.room).toBe(plan.climbingTower!.rooms.at(-1));
+    expect(climbWindowOf(plan)?.room).toBe(plan.climbingTower!.window);
   });
 
   it('is no long walk from the fox’s first room: Goosemere, seed 7, whose own castle has none nearer than 50 cells', () => {
@@ -195,7 +195,7 @@ describe('the climbing tower', () => {
       const run = play(climb, playerNamed('careful', climb, 1));
       expect(run.result).toBeDefined();
       const { x, y, z } = climb.top.arrival;
-      expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.plan.climbingTower!.rooms.at(-1) });
+      expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.plan.climbingTower!.window });
     });
   });
 });

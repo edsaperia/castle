@@ -48,8 +48,8 @@ export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
 
-/** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have. */
-export type ClimbingTowerChoice = 'none' | 'one';
+/** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have: on the fourth floor, or the top one of a lower castle. `low`: on the third floor, however high the castle. */
+export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 
 export type GroundChoice = 'any' | 'green';
 
@@ -219,7 +219,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
-  climbingTower: { name: 'climbing tower', values: ['none', 'one'] },
+  climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },

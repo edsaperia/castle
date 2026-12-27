@@ -287,8 +287,9 @@ export interface Dungeon {
  * else of the castle does so.
  */
 export interface ClimbingTower {
-  /** Its chambers, from the one with the door to the wall-walk to the one whose window is climbed to, and its stair. */
+  /** Its chambers, from the one with the door to the wall-walk to the highest, the one of them whose window is climbed to, and its stair. */
   rooms: string[];
+  window: string;
   stair: string;
   /** Three along the wall, or two, and then as many more before them. On the floors below `entry` they are solid. */
   cells: string[];

@@ -86,7 +86,7 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
     if (hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
       // A tower built for the climb always has its window, which spares dressing the castle to find out.
-      if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS ? recipe.climbingTower !== 'one' : climbWindowOf(plan))) return plan;
+      if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS ? (recipe.climbingTower ?? 'none') === 'none' : climbWindowOf(plan))) return plan;
       spare ??= plan;
     }
     // A friend who cannot be sprung is worse than few beats, or no window: for a jail it goes on looking.

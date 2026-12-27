@@ -182,7 +182,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
-    return recipe.climbingTower === 'one' ? withClimbingTower(answered) : answered;
+    return recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
   }
 }
 
