@@ -36,7 +36,7 @@ export interface Tavern {
 }
 
 /** How much of the scene is always seen, in metres at the table: across and up. */
-const [ACROSS, UP] = [3.25, 2.08];
+const [ACROSS, UP] = [3.25, 2.12];
 /** The slow move in as the scene opens: from how much further off, and how many seconds. */
 const OPENING = { from: 1.09, seconds: 14 };
 

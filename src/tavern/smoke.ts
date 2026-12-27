@@ -42,12 +42,12 @@ export function createAir(seed: number): Air {
         vec2 bent = texture2D(noise, at * 0.7 + vec2(time * 0.004, -time * 0.006)).xy - 0.5;
         float body = texture2D(noise, at + bent * 0.22 + vec2(-time * 0.009, -time * 0.004)).x;
         float wisps = texture2D(noise, at * vec2(1.3, 2.6) + bent * 0.5 + vec2(-time * 0.014, -time * 0.008)).y;
-        float dense = smoothstep(0.42, 0.78, body * 0.65 + wisps * 0.45);
+        float dense = smoothstep(0.44, 0.72, body * 0.62 + wisps * 0.45);
         // It gathers under the ceiling, and thins at the sheet's edges.
         vec2 edge = smoothstep(vec2(0.0), vec2(0.18), vAcross) * smoothstep(vec2(0.0), vec2(0.18), 1.0 - vAcross);
         dense *= edge.x * edge.y * vThick * (0.55 + 0.6 * smoothstep(0.7, 2.3, vPlace.y));
         vec3 toCandle = candleAt - vPlace, toFire = ${list(FIRE)} - vPlace;
-        float candle = 0.055 / (dot(toCandle, toCandle) + 0.12);
+        float candle = 0.062 / (dot(toCandle, toCandle) + 0.2);
         float fire = 0.6 / (dot(toFire, toFire) + 0.6);
         // The moon's shaft: back along its way, does this come in by the window?
         vec3 way = ${list(MOON_GOES)};

@@ -1,5 +1,4 @@
-// The finish over the whole picture: the light brought into a painting's range, brushed, darkened at the edges, on a grain of
-// canvas. The strokes make one picture of the painted room and the crew before it.
+// The finish over the whole picture: the light brought into a painting's range, brushed, darkened at the edges. The strokes make one picture of the painted room and the crew before it.
 import * as THREE from 'three';
 
 export interface Finish {
@@ -43,10 +42,8 @@ export function createFinish(): Finish {
         vec3 colour = sum / mass;
         vec2 off = (vAt - vec2(0.5, 0.52)) * vec2(1.0, 0.9);
         colour *= 1.0 - 0.85 * smoothstep(0.32, 0.82, length(off));
-        // The weave of the canvas, and a grain that hides the steps between dark tones.
-        vec2 at = gl_FragCoord.xy;
-        colour *= 1.0 + 0.012 * (sin(at.x * 2.1) + sin(at.y * 2.1));
-        colour += (hash(at) - 0.5) / 160.0;
+        // A grain that hides the steps between dark tones.
+        colour += (hash(gl_FragCoord.xy) - 0.5) / 130.0;
         gl_FragColor = vec4(colour, 1.0);
       }`,
   });

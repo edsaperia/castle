@@ -83,8 +83,8 @@ const FRAGMENT = `
     vec2 at = ((vPainted.xy / vPainted.w * 0.5 + 0.5) - box.xy) / (box.zw - box.xy);
     float candle = strengths.x;
     #ifndef FRONT
-      // Some of the light comes round by the walls, whoever is in the way.
-      candle *= mix(0.2, 1.0, candleReaches(vPlace, 0.022, 0.12));
+      // Some of the light comes round by the walls, whoever is in the way. The walls have more of it than they would, for the shadows' sake.
+      candle *= mix(0.3, 2.3, candleReaches(vPlace, 0.014, 0.12));
     #endif
     vec3 colour = light(candleLit, at, most.x) * candle + light(fireLit, at, most.y) * strengths.y + light(moonLit, at, most.z) * strengths.z;
     #ifdef SHEET

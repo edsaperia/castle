@@ -24,11 +24,12 @@ const LIT = `
     float candle = max(0.0, (dot(facing, to / far) + 0.18) / 1.18) / (far * far + 0.05) * over * candleReaches(vPlace, 0.012, 0.05);
     vec3 toFire = fireAt - vPlace;
     float fire = max(0.0, (dot(facing, normalize(toFire)) + 0.25) / 1.25) / dot(toFire, toFire);
-    float moon = pow(max(0.0, dot(facing, moonFrom)), 1.5);
+    // Whoever is nearer the window has a cold edge to them.
+    float moon = pow(max(0.0, dot(facing, moonFrom)), 1.5) * (0.35 + 1.6 * (1.0 - smoothstep(-1.1, 0.4, vPlace.x)));
     // What comes back from the table and the walls, warm and faint.
     float under = 0.5 - 0.5 * facing.y;
     float near = 1.0 / (1.0 + dot(vPlace.xz, vPlace.xz));
-    vec3 light = candleColour * strengths.x * (candle * 0.5 + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.0 + 0.012) + moonColour * strengths.z * (moon * 0.05 + 0.004);
+    vec3 light = candleColour * strengths.x * (candle * 0.5 + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.0 + 0.012) + moonColour * strengths.z * (moon * 0.075 + 0.004);
     reflectedLight.directDiffuse += diffuseColor.rgb * light;
   }`;
 
@@ -142,6 +143,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
     let mesh!: THREE.SkinnedMesh;
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) mesh = one; });
     soften(mesh.geometry);
+
     object.updateMatrixWorld(true);
     const at = pose(who, animal, 0);
     const paws = seat.paws.map((place, side) => (place ? reachTo(figure, at, side as 0 | 1, place) : undefined)) as [Limb | undefined, Limb | undefined];
@@ -186,6 +188,8 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
       for (const one of sat) {
         const base = pose(one.who, one.animal, time);
         one.figure.apply({ ...base, arms: [one.paws[0] ?? base.arms[0], one.paws[1] ?? base.arms[1]] });
+        // Nobody brings a crossbow to the table.
+        one.mesh.skeleton.getBoneByName('slung')?.scale.setScalar(1e-4);
         // The head is turned last, to what it looks at, from however its neck is.
         const neck = one.head.parent!;
         neck.updateWorldMatrix(true, false);

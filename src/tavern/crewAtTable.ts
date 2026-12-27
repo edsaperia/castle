@@ -26,11 +26,11 @@ const SAT = 0.07;
 
 export const SEAT_OF: Readonly<Record<Sitter, Seat>> = {
   // Back in its chair, its paws on the table's edge.
-  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.15, 0.4]), hangs: false, paws: [[-0.62, top, -0.26], [-0.72, top, 0.16]] },
+  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.62, top, -0.26], [-0.72, top, 0.16]] },
   // Up on a cask, both paws on the table's edge to see over.
   mouse: { at: [SEATS.mouse.at[0], SEATS.mouse.high + SAT + 0.02, SEATS.mouse.at[1]], facing: towards(SEATS.mouse.at, [0.05, 0.5]), hangs: false, paws: [[-0.14, top, -0.66], [-0.48, top, -0.58]] },
   bat: { at: [SEATS.bat.at[0], BEAM.foot, BEAM.z], facing: towards(SEATS.bat.at, [0.1, 0.9]), hangs: true, paws: [undefined, undefined] },
-  dachshund: { at: [SEATS.dachshund.at[0], SEATS.dachshund.high + SAT, SEATS.dachshund.at[1]], facing: towards(SEATS.dachshund.at, [-0.1, 0.5]), hangs: false, paws: [[0.74, top, 0.1], [0.74, top, -0.24]] },
+  dachshund: { at: [SEATS.dachshund.at[0], SEATS.dachshund.high + SAT, SEATS.dachshund.at[1]], facing: towards(SEATS.dachshund.at, [-0.1, 0.5]), hangs: false, paws: [[0.6, top, 0.12], [0.63, top, -0.22]] },
 };
 
 /** What there is to look at besides each other. */
@@ -107,7 +107,7 @@ export function sitting(who: Sitter, animal: Animal, time: number): Pose {
   switch (who) {
     case 'fox': return { ...own, ...kept, lean: -0.2 + 0.015 * wave(time, 11), roll: -0.05, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 0.9 + 0.15 * wave(time, 5.3), lift: 0.5, curl: 0.35 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
     // It leans over the table, and bobs up now and then to see better.
-    case 'mouse': return { ...own, ...kept, lean: 0.3 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)] };
+    case 'mouse': return { ...own, ...kept, lean: 0.3 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
     case 'bat': return { ...own, bob: 0, grip: { wall: 0, ceiling: 1, rope: 0 }, roll: 0.03 * wave(time, 4.7), arms: [limb(0.3, 0.02, 0.6), limb(0.3, 0.02, 0.6)], legs: [limb(0, 0.02, 0), limb(0, 0.02, 0)], cloak: 0.05 };
     // Its head is heavy: it sinks, and comes up with a start.
     case 'dachshund': return { ...own, ...kept, lean: 0.1 + 0.02 * wave(time, 9.7), legs: [limb(1.4, 0.25, 1.3), limb(1.4, 0.25, 1.3)] };

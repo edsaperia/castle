@@ -11,7 +11,7 @@ export type Strengths = Readonly<Record<LightName, number>>;
 export const COLOURS: Readonly<Record<LightName, Place>> = { candle: [1, 0.6, 0.27], fire: [1, 0.36, 0.1], moon: [0.5, 0.7, 1] };
 
 /** How strong each burns when it is still, beside how it was rendered. */
-const BURNS: Strengths = { candle: 2.1, fire: 0.75, moon: 1.6 };
+const BURNS: Strengths = { candle: 2.1, fire: 0.5, moon: 1.6 };
 
 /** Waves of lengths that never agree: from -1 to 1, and never the same twice. */
 const wander = (time: number, ...paces: number[]) => paces.reduce((sum, pace, i) => sum + Math.sin(time * pace + i * 1.7), 0) / paces.length;

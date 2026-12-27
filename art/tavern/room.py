@@ -138,7 +138,7 @@ CHEESE = stuff('cheese', 0xd99a34, 0xf1c465, 0.5, scale=6, bump=0.1)
 LEATHER = stuff('leather', 0x2f1a10, 0x7a4a2a, 0.55, scale=8, bump=0.3)
 PURSE = stuff('purse', 0x3c1216, 0x7d2b2a, 0.75, scale=9, bump=0.3)
 CLOAK = stuff('cloak', 0x231a24, 0x4a3344, 0.95, scale=9, bump=0.4)
-HAM = stuff('ham', 0x4a1f14, 0x9b5430, 0.45, scale=5, bump=0.3, accent=0x6f3320)
+HAM = stuff('ham', 0x2c150d, 0x7a4526, 0.5, scale=7, bump=0.5, accent=0x4d2917)
 ONION = stuff('onion', 0x8a5320, 0xd8a256, 0.35, scale=6, stretch=(6, 6, 1), bump=0.1)
 GREEN = stuff('bottle', 0x0f1f14, 0x2f5a38, 0.12, scale=3, bump=0.02, coat=1)
 BONE = stuff('bone', 0xc9b58c, 0xf2e6c6, 0.5, scale=8, bump=0.1)
@@ -284,11 +284,10 @@ def walls():
     for side in (-1, 1):
         put(f'frame {side}', box((0.045, 0.05, high), (w['x'] + side * (wide / 2 - 0.01), y, w['z'])), OAK_UP, bevel=0.006)
         put(f'frame up {side}', box((wide, 0.05, 0.045), (w['x'], y, w['z'] + side * (high / 2 - 0.01))), OAK, bevel=0.006)
-    put('mullion', box((0.04, 0.05, high), (w['x'], y, w['z'])), OAK_UP, bevel=0.006)
+    put('pane', shape([(w['x'] - wide / 2, y + 0.01, w['z'] - high / 2), (w['x'] + wide / 2, y + 0.01, w['z'] - high / 2), (w['x'] + wide / 2, y + 0.01, w['z'] + high / 2), (w['x'] - wide / 2, y + 0.01, w['z'] + high / 2)], [(0, 1, 2, 3)]), IRON).hide_render = True
     leads = []
-    for half in (-1, 1):
-        middle, across, up = w['x'] + half * wide / 4, wide / 2, high
-        step = 0.098
+    for middle, across, up in ((w['x'], wide, high),):
+        step = 0.118
         for k in range(-8, 9):
             for way in (-1, 1):
                 # Each lead of the lozenges, cut to its own light.
@@ -633,6 +632,8 @@ def outside():
     tower(-0.045, 0.04, -0.1, 0.13, 0.08)
     joined('castle', blocks, dark(0x14263a, 1), exported=False)
     panes = [shape([at(u - 0.006, v, -0.15), at(u + 0.006, v, -0.15), at(u + 0.006, v + 0.02, -0.15), at(u - 0.006, v + 0.02, -0.15)], [(0, 1, 2, 3)]) for u, v in ((0.1, 0.2), (0.02, 0.1), (0.03, 0.04), (-0.1, 0.06), (0.21, 0.03), (0.12, -0.03))]
+    disc = [at(-0.27 + 0.052 * math.cos(a), 0.36 + 0.052 * math.sin(a), 0.2) for a in [k * math.pi / 12 for k in range(24)]]
+    put('full moon', shape(disc, [tuple(range(24))]), dark(0xfff4d8, 5), exported=False)
     joined('its windows', panes, dark(0xffb347, 6), exported=False)
 
 
@@ -751,7 +752,7 @@ for layer in args.only.split(','):
             for lamp in group:
                 lamp.hide_render = other != name
         # The night outside is the moon's.
-        for thing in ('sky', 'hill', 'castle', 'its windows'):
+        for thing in ('sky', 'hill', 'castle', 'its windows', 'full moon'):
             bpy.data.objects[thing].hide_render = name != 'moon'
         # The candle's shadows of the crew are the page's own, for they move; the others' are in the pictures.
         if args.crew:
