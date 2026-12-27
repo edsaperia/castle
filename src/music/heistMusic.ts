@@ -1,8 +1,9 @@
-// The heist's music in the castle: it watches the heist from outside and says what the band should play, and the *Music*
-// switch and volume in the cog, kept on the device. Without a heist there is none. The castle calls `follow` each
+// The heist's music in the castle: it watches the heist from outside and says what the band should play, and keeps the
+// *Music* switch and volume of the cog on the device. Without a heist there is none. The castle calls `follow` each
 // picture; other parts of the heist call `cue` for a short sound (the names are in game/cues.ts).
 import type { Plan } from '../heist/plan';
 import { behind, type Clock } from '../heist/clock';
+import { readSound, saveSound, type SoundSettings, type Store } from '../sounds/soundSwitch';
 import type { TavernAir } from '../sounds/tavernAir';
 import { cuesFor, type CueName, type Cues } from './game/cues';
 import { FLIGHT_SECONDS, openingScore, performOpening, type OpeningScore } from './game/opening';
@@ -15,30 +16,7 @@ import { BEGINS_AFTER, createMusicPlayer, type MusicPlayer } from './player';
 /** What the castle plays: *On Soft Paws* (Ed, 2026-12-27, for now). */
 export const CASTLE_MUSIC = GAME_MUSIC[0];
 
-export interface MusicSettings {
-  readonly isOn: boolean;
-  /** From 0 to 1. */
-  readonly volume: number;
-}
-export const DEFAULT_MUSIC: MusicSettings = { isOn: true, volume: 0.7 };
 const KEY = 'castle music';
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** Whatever is kept, or was once, gives settings that work. */
-export function readMusic(store: Store): MusicSettings {
-  let kept: { isOn?: unknown; volume?: unknown } = {};
-  try {
-    kept = Object(JSON.parse(store.getItem(KEY) ?? '{}'));
-  } catch { /* A private window may keep nothing, and what is kept may be anything. */ }
-  const { isOn, volume } = kept;
-  return { isOn: isOn !== false, volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : DEFAULT_MUSIC.volume };
-}
-
-export function saveMusic(store: Store, settings: MusicSettings): void {
-  try {
-    store.setItem(KEY, JSON.stringify(settings));
-  } catch { /* It holds for this visit. */ }
-}
 
 /** What the music needs to know of the heist (src/heist/play.ts). */
 export interface HeistToHear {
@@ -85,15 +63,15 @@ export interface HeistMusic {
   follow(heist: HeistToHear, animal: string): void;
   /** A short sound, in time with the music and in tune with it. Nothing, if there is no music. */
   cue(name: CueName): void;
-  set(change: Partial<MusicSettings>): void;
-  readonly settings: MusicSettings;
+  set(change: Partial<SoundSettings>): void;
+  readonly settings: SoundSettings;
   /** For the browser checks: which performance is heard, by its theme's section. */
   readonly heard: string | undefined;
 }
 
-/** `air` is the tavern's fire and voices; `clock` gives the time in seconds. */
+/** `air` is the tavern's fire and voices, which have the *Sounds* switch, not this one; `clock` gives the time in seconds. */
 export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' }), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
-  let settings = readMusic(store);
+  let settings = readSound(store, KEY);
   let score: Score | undefined;
   let cues: Cues | undefined;
   let who: Crew = 'fox';
@@ -104,7 +82,6 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
   const performances = new Map<Crew, readonly Performance[]>();
   const played = (own: Crew) => performances.get(own) ?? performances.set(own, performHeist(CASTLE_MUSIC, seed, own)).get(own)!;
   player.setVolume(settings.volume);
-  air?.setVolume(settings.volume);
   player.onChange = (state) => { if (state === 'stopped') isOver = true; };
 
   /** The opening, while it lasts: what is shown, and how long the flight is and when it began. */
@@ -117,7 +94,6 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
   /** Plays the tavern, if it is shown and sound is let out. */
   function playTavern() {
     if (opening?.at !== 'tavern' || !settings.isOn) return;
-    air?.begin();
     player.setPlace('corner');
     if (player.isAwake) player.play(opening.score);
     else player.prepare(opening.score);
@@ -129,12 +105,13 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
     tavern({ flight = FLIGHT_SECONDS } = {}) {
       hush();
       opening = { at: 'tavern', score: openWith(flight), seconds: flight, began: 0 };
+      air?.begin();
       playTavern();
     },
     candleOut() {
       if (opening) opening.at = 'dark';
       player.stop();
-      if (settings.isOn) air?.puff();
+      air?.puff();
     },
     flight(seconds = opening?.seconds ?? FLIGHT_SECONDS) {
       if (!opening || opening.seconds !== seconds) opening = { at: 'flight', score: openWith(seconds), seconds, began: 0 };
@@ -184,13 +161,10 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
     },
     set(change) {
       settings = { ...settings, ...change };
-      saveMusic(store, settings);
+      saveSound(store, KEY, settings);
       player.setVolume(settings.volume);
-      air?.setVolume(settings.volume);
-      if (!settings.isOn) {
-        air?.end(0.3);
-        hush();
-      } else if (change.isOn) playTavern();
+      if (!settings.isOn) hush();
+      else if (change.isOn) playTavern();
     },
     cue(name) {
       if (cues && player.isPlaying) player.cue((step) => cues!.at(name, step));
@@ -225,28 +199,4 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
       beat = clock.beat;
     },
   };
-}
-
-/** The *Music* switch and volume, in the cog. */
-export function setUpMusicControls(area: HTMLElement, music: HeistMusic): void {
-  const [tick, slider, says] = [area.querySelector<HTMLInputElement>('#music-on')!, area.querySelector<HTMLInputElement>('#music-volume')!, area.querySelector('output')!];
-  const show = () => {
-    const { isOn, volume } = music.settings;
-    tick.checked = isOn;
-    slider.disabled = !isOn;
-    slider.valueAsNumber = Math.round(volume * 100);
-    says.textContent = isOn ? `${Math.round(volume * 100)}%` : 'off';
-  };
-  tick.addEventListener('change', () => {
-    music.set({ isOn: tick.checked });
-    show();
-    // The keys walk again.
-    tick.blur();
-  });
-  slider.addEventListener('input', () => {
-    music.set({ volume: slider.valueAsNumber / 100 });
-    show();
-  });
-  slider.addEventListener('change', () => slider.blur());
-  show();
 }

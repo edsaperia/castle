@@ -14,9 +14,8 @@ import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST } from './measures';
-import { nameRooms, type NamedRoom } from './places';
-import { followWay, type Way } from './following';
-import { roomMap, type RoomMap } from './stages';
+import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
+import { guideOn, type Cue, type Guiding } from './guide';
 import type { CrewName } from './ask';
 import type { Plan, Start } from './plan';
 import type { ThingKind } from '../play/carry';
@@ -42,14 +41,28 @@ export interface HeistPlay {
   readonly taken: readonly ThingKind[];
   /** The room the player is in, if any. */
   readonly room: string | undefined;
-  /** The words of the stage the player is on. */
+  /** The line the player is given now. */
   readonly stage: string | undefined;
+  /** Where the guide has the player, for the checks. */
+  readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own crown is drawn on its stand. */
   readonly isCrownOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
 }
+
+/** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` lets a plan run that far behind before it is blown. */
+const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
+
+/** How long a beat's place is said done, in seconds. */
+const ARRIVED = 2;
+
+/**
+ * Tells the page's sounds (#103) of a moment worth one: `heist-cue` on the window, its detail the cue: 'right' for a step
+ * done, 'wrong' for a wrong turn, 'arrived' for a beat's place reached.
+ */
+const cue = (kind: Cue) => globalThis.dispatchEvent?.(new CustomEvent('heist-cue', { detail: kind }));
 
 /** Where somebody stands, in the drawing's coordinates, and which way they face. */
 export interface Spot { x: number; y: number; z: number; yaw: number }
@@ -84,10 +97,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let made: Plan | undefined;
   let plan: Plan | undefined;
   let names: ReadonlyMap<string, NamedRoom> | undefined;
+  let marks: ReadonlyMap<string, readonly Mark[]> | undefined;
   let clock = startClock();
   let things: ThingToTake[] = [];
-  let map: RoomMap | undefined;
-  let way: Way | undefined;
+  let guiding: Guiding | undefined;
+  /** The place of the beat just done, said for a moment as the next begins. */
+  let arrived: { words: string; left: number } | undefined;
   /** For a castle built round its heist: where each of the crew starts, where each is now, and whose beat it is. */
   let starts: Start[] = [];
   let spots = new Map<CrewName, Spot>();
@@ -102,7 +117,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function reset(isAgain = true) {
     clock = startClock();
     plan = made && paced(made, HARDNESS[hardness.now].times);
-    way = undefined;
+    guiding = undefined;
+    arrived = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
     toTheStart(isAgain);
@@ -165,7 +181,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get names() { return names; },
     get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
-    get stage() { return way?.stages[way.stage]?.words; },
+    get stage() { return guiding?.words; },
+    get guiding() { return guiding; },
     get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     open(next) {
@@ -187,7 +204,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           clearing = undefined;
           made = planFromAnswer(castle.dressed, graph, castle.level)?.plan;
           names = nameRooms(castle.dressed);
-          map = roomMap(castle.dressed.storeys);
+          marks = marksOf(castle.dressed);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
           const isOnTheWay = before === undefined && hasSetOut(player);
@@ -201,17 +218,35 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const room = here = roomOf(player);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
       if (clock.state === 'waiting' && before === undefined && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
+      const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
-        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), HARDNESS[hardness.now].blownAfter);
-        const next = plan.beats[clock.beat]?.who;
-        if (playing && next && next !== playing && clock.state === 'running') return goOnAs(next, player);
+        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK ?? HARDNESS[hardness.now].blownAfter);
       }
-      if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words, before);
+      arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
+      // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
+      if (wasRunning && (clock.beat !== beatBefore || clock.state === 'done')) {
+        // A beat done: its place said for a moment, the bigger moment.
+        const place = names!.get(plan.beats[beatBefore].where.room);
+        arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
+        cue('arrived');
+      }
+      // The next beat is somebody else's: the player goes on as them, the place just reached still said.
+      const next = plan.beats[clock.beat]?.who;
+      if (playing && next && next !== playing && clock.state === 'running') return goOnAs(next, player);
+      if (clock.state === 'running') {
+        const beat = plan.beats[clock.beat];
+        const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
+        const floor = Math.floor(player.y / 2 + 0.2) + 1;
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+        guiding = told.state;
+        // A beat's place reached ends a walk at once: its own cue is the beat's.
+        for (const one of told.cues) if (one !== 'arrived') cue(one);
+      }
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }, before);
     },
     reset: () => reset(),
     endOf(i) {

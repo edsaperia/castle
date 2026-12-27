@@ -26,6 +26,8 @@ const page = await context.newPage();
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 await page.addInitScript(() => {
+  // The music alone: the sounds of the world have a switch and a check of their own (sounds.ts).
+  localStorage.setItem('castle sounds', '{"isOn":false,"volume":0.7}');
   // How loud what goes to the speaker is, and how long the player's own work on the page's thread takes.
   const own = ((window as any).sound = { contexts: [] as AudioContext[], meters: [] as AnalyserNode[], ticks: [] as number[] });
   const Context = window.AudioContext;
@@ -82,7 +84,7 @@ try {
   await tap();
   await page.waitForTimeout(500);
   assert.equal(await contexts(), 0);
-  step('without a heist nothing is made to sound, whatever is tapped');
+  step('without a heist, and with the sounds off, nothing is made to sound, whatever is tapped');
 
   await page.tap('#cog');
   await page.locator('#heist-switch').scrollIntoViewIfNeeded();

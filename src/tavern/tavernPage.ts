@@ -10,6 +10,7 @@ import { deviceStore } from '../player/settings';
 import { createSpeaker, wakeOnTouch } from '../sounds/speaker';
 import { createTavernAir } from '../sounds/tavernAir';
 import type { ThingKind } from '../play/carry';
+import { createWorldSounds } from '../sounds/world';
 import type { Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
 
@@ -57,8 +58,10 @@ async function open() {
   planned.catch(tell);
   // The band in the corner, from the first tap.
   const speaker = createSpeaker({ onSilent: 'quiet' });
-  const music = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
-  wakeOnTouch(speaker, () => music.settings.isOn);
+  const [air, sounds] = [createTavernAir(speaker), createWorldSounds(deviceStore, speaker)];
+  sounds.onVolume((volume) => air.setVolume(volume));
+  const music = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), air);
+  wakeOnTouch(speaker, () => music.settings.isOn || sounds.settings.isOn);
   music.opening.tavern();
   Object.assign(window, { music });
   let before = performance.now();

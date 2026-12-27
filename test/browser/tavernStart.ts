@@ -155,6 +155,8 @@ await page.evaluate(() => {
   at();
 });
 await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'over', null, limit);
+const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.heard) as string[];
+assert.ok(climbed.includes('climbing') && !climbed.some((name) => name.startsWith('step on')), `heard on the wall: ${climbed.join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
 assert.equal(await playedAs(), first);
 if (first !== 'fox') console.log(`    the heist cuts to the ${first}, whose beat is first`);
@@ -188,6 +190,11 @@ await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
 assert.equal(await page.locator('.tavern-outcome li').count(), beats);
 assert.equal(await page.isVisible('#heist'), false);
+// The castle's fires, torches and steps are not heard from the tavern.
+assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.lamps), 0);
+const soFar = await page.evaluate(() => (window as any).castleChecks.sounds.heard.length);
+await page.waitForTimeout(1500);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.heard.length), soFar);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-crown');
 await held('home at the table, beside the castle');

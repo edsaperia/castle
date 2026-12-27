@@ -59,8 +59,8 @@ export interface Opening {
   /** `inside` is where the heist has the fox start, for the wall to be climbed near there. */
   ready(castle: OpenCastle, inside?: { x: number; z: number }): void;
   failed(words: string): void;
-  /** Lets time pass. While it is true the table has the picture, and the page neither walks nor draws. */
-  advance(seconds: number): boolean;
+  /** Lets time pass: for what is drawn, and `played` for the heist, which can be held still. While it is true the table has the picture, and the page neither walks nor draws. */
+  advance(seconds: number, played?: number): boolean;
   /** Whether it has the player: in the air, or on the wall. */
   readonly hasPlayer: boolean;
   /** The climb over the wall: moves the player for `seconds`, or says that it is over and they walk. */
@@ -133,8 +133,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** A castle made with no table over it: the fox goes on its wall as soon as that is found. */
   let isForWall = false;
   let isOut = false;
-  /** `?tavern=no` is for whoever wants the road, such as the browser checks. */
-  const isWanted = new URLSearchParams(location.search).get('tavern') !== 'no';
+  /** `?tavern=no` is for whoever wants the road, such as the browser checks; and a minigame that the address asks for begins by itself. */
+  const address = new URLSearchParams(location.search);
+  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame');
   /** Where the climber is, and how long the last picture stood. */
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
@@ -430,7 +431,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage === 'waiting' || stage === 'briefing') go('table');
     },
 
-    advance(seconds) {
+    advance(seconds, played = seconds) {
       since += seconds;
       lasted = seconds;
       for (const until = performance.now() + SEARCH_SHARE; search && performance.now() < until;) if (search.next().done) search = undefined;
@@ -440,7 +441,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       }
       if (stage === 'over' && page.mode.isOn() && isWanted && castle) {
         const { state } = page.heist.clock;
-        overFor = state === 'done' || state === 'blown' ? overFor + seconds : 0;
+        overFor = state === 'done' || state === 'blown' ? overFor + played : 0;
         if (overFor > HOME_AFTER) {
           overFor = 0;
           void open(true);

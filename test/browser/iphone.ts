@@ -791,6 +791,37 @@ async function heist() {
   assert.ok(size >= 14, `words ${size} px high`);
   step('the cog\'s Heist switch turns it on: one line in the top left, clear of the cog, the stick and the buttons');
 
+  // At its tallest while the clock runs: a step just ticked, the line, and the beat with where it goes.
+  await page.evaluate(() => {
+    const { castle, placePlayer } = (window as any).castleChecks;
+    const [x, y] = castle().dressed.storeys.cells.get(castle().plan.gate.cell).centre;
+    placePlayer(x, 0.02, -y, 0);
+  });
+  await page.waitForFunction(() => (window as any).castleChecks.heist.guiding?.segments.length > 2, null, limit);
+  await page.evaluate(() => {
+    const { castle, placePlayer, heist } = (window as any).castleChecks;
+    const { storeys } = castle().dressed;
+    const next = heist.guiding.segments[1];
+    const room = storeys.plan.rooms.find(({ id }: { id: string }) => id === next.room);
+    const [x, y] = storeys.cells.get(room.cells[0]).centre;
+    placePlayer(x, (next.floor - 1) * 2 + 0.02, -y, 0);
+  });
+  // Measured as it shows: the tick is gone again after a few seconds.
+  const tallest = await (await page.waitForFunction(() => {
+    if (!document.querySelector('#heist .heist-done')) return false;
+    const { left, top, right, bottom } = document.querySelector('#heist')!.getBoundingClientRect();
+    return { left, top, right, bottom };
+  }, null, limit)).jsonValue() as { left: number; top: number; right: number; bottom: number };
+  await phone.picture('heist-a-step-ticked');
+  assert.ok(tallest.left >= 0 && tallest.top >= 0 && tallest.right <= 844 && tallest.bottom <= 340, `the words on the screen: ${JSON.stringify(tallest)}`);
+  for (const other of ['#cog', '#move-stick', '#crouch', '#look-hint']) {
+    if (!await page.isVisible(other)) continue;
+    const them = await box(other);
+    const overlaps = tallest.left < them.right && them.left < tallest.right && tallest.top < them.bottom && them.top < tallest.bottom;
+    assert.ok(!overlaps, `the words ${JSON.stringify(tallest)} are clear of ${other} ${JSON.stringify(them)}`);
+  }
+  step(`with a step ticked, the line and the beat, three lines, the words are still clear of the cog, the stick and the buttons: ${Math.round(tallest.bottom - tallest.top)} px high`);
+
   await page.reload();
   await phone.made();
   await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);

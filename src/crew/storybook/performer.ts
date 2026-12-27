@@ -61,6 +61,8 @@ export interface Cue {
 
 export interface Performer {
   advance(cue: Cue): void;
+  /** How many times a foot has come down, walking, running or creeping. */
+  readonly steps: number;
   readonly performance: Performance;
 }
 
@@ -80,6 +82,9 @@ const BLINKS = [1.8, 5.2] as const;
 const NECK = 1.0;
 const NOD = 0.45;
 const HEAD_FOLLOWS = 0.7;
+
+/** How far through a stride of its clips the left foot comes down, for the sound of it; the right does half a stride on. */
+const FOOT_DOWN = 0.04;
 
 /** Something that is pulled to where it should be and swings past it: stiffness and drag for each second. */
 function createSpring(stiff: number, drag: number) {
@@ -132,6 +137,7 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
 
   /** How far through a stride it is, and how much of each pace, eased. */
   let stride = 0;
+  let steps = 0;
   let [going, jog, low] = [0, 0, 0];
   let [sinceStill, sinceFast, ranFor, stillFor] = [10, 10, 0, 0];
   let restless = between(RESTLESS);
@@ -288,7 +294,9 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     jog = toward(jog, onFoot ? clamp((speed - WALK * 1.05) / (RUN - WALK * 1.05), 0, 1) : 0, 10);
     low = toward(low, cue.crouching && state !== 'play' ? 1 : 0, 9);
     const goes = clips.walk.goes + (clips.run.goes - clips.walk.goes) * jog;
+    const before = Math.floor((stride - FOOT_DOWN) * 2);
     stride += (speed * seconds) / (goes + (clips.creep.goes - goes) * low);
+    if (onFoot) steps += Math.floor((stride - FOOT_DOWN) * 2) - before;
     // From standing, the first step is always a new one.
     if (isStill && going < 0.03) stride = 0.93;
     if (onFoot) {
@@ -402,5 +410,5 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
   }
 
   made = compose();
-  return { advance, get performance() { return made; } };
+  return { advance, get steps() { return steps; }, get performance() { return made; } };
 }

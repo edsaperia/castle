@@ -1,14 +1,18 @@
 // What the player sees of the heist: one line at a time in the top left, how far ahead or behind they are, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
 import { behind, lateness, type Clock } from './clock';
+import type { Mood } from './guide';
 import type { Plan } from './plan';
 import { thingName } from './beats/pickUp';
 import { called, type NamedRoom } from './places';
 import './heist.css';
 
+/** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
+
 export interface HeistHud {
-  /** `stage` is the words of the stage the player is on, while the clock runs; `before`, what is said until it does. */
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], stage?: string, before?: string): void;
+  /** `told` is the guide's line while the clock runs; `before`, what is said until it does. */
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string): void;
   hide(): void;
 }
 
@@ -61,7 +65,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, stage, before) {
+    show(plan, clock, carrying, told, before) {
       if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const late = behind(plan, clock);
@@ -73,8 +77,18 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running') {
-        const words = stage ?? plan.beats[clock.beat].stages[0].words;
-        return fill(`${clock.beat} ${words} ${status}${held}`, () => [line(words), line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length} · ${status}${held}`, `heist-clock${late > 0 ? ' is-behind' : ''}`)]);
+        const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
+        // Where the beat is going, so that every line is a step towards something named.
+        const place = names()?.get(plan.beats[clock.beat].where.room);
+        const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
+        const goal = place ? `: to ${called(place)}${climb}` : '';
+        // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
+        const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
+          ...(above ? [above] : []),
+          line(words, `heist-line is-${told?.mood ?? 'go'}`),
+          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
+        ]);
       }
       const results = () => {
         const list = document.createElement('ol');
