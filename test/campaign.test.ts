@@ -85,6 +85,12 @@ describe('what a heist came to', () => {
     expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('crown', ['Crown'])).stars).toBe(3);
   });
 
+  it('is not won with the friend still behind bars, where the heist can tell', () => {
+    const crown = end('crown', ['Crown']);
+    expect(verdictOn(setOut, crown, false)).toMatchObject({ isWon: false, stars: 0 });
+    expect([true, undefined].map((freed) => verdictOn(setOut, crown, freed).isWon)).toEqual([true, true]);
+  });
+
   it('is judged by what the plan set out for', () => {
     const beat = (kind: ThingKind | undefined, round: number) => ({ round, item: kind && { kind } });
     expect(setOutOf({ crew: ['fox'], beats: [beat('Silver ewer', 1), beat(undefined, 1), beat('Crown', 2)] } as never)).toEqual({ crew: ['fox'], loot: [{ kind: 'Silver ewer', round: 1 }, { kind: 'Crown', round: 2 }] });

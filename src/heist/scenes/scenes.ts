@@ -18,7 +18,7 @@ import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
 import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
-import { NAMES } from './goals';
+import { NAMES } from '../crewNames';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';

@@ -1,12 +1,16 @@
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { brushwork } from './brushwork';
+import { houseOf } from '../houses';
+import { BEAST_SIZE, HOUSE_ARMS } from './houseArms';
 import { FIGURES, HERALDIC_COLOURS, HERALDIC_METALS, type Figure } from './heraldry';
 import { deriveSeed, noiseField } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
 /** How a cloth's field is divided between its two colours. Each runs on down a banner of any length. */
 const DIVISIONS = ['plain', 'halves', 'stripe'] as const;
+/** A named house's: a stripe down each side of a banner or a shield, and bars at the end of a flag, as its guards are striped. */
+type Division = (typeof DIVISIONS)[number] | 'sides';
 /** How the foot of a banner is cut. */
 export const TAILS = ['forked', 'pointed', 'three points'] as const;
 export type Tail = (typeof TAILS)[number];
@@ -17,12 +21,24 @@ export interface Arms {
   second: Colour;
   metal: Colour;
   figure: Figure;
-  division: (typeof DIVISIONS)[number];
+  division: Division;
   tail: Tail;
 }
 
 /** The houses whose cloths fly over a castle: its own first, and then its guests'. No two have the same field. */
 export const HOUSES = 3;
+/** A beast's picture as a figure: its dots, smoothed between. */
+function beastFigure(bits: string): Figure {
+  const bytes = Uint8Array.from(atob(bits), (one) => one.charCodeAt(0));
+  const dot = (column: number, row: number) => (column < 0 || row < 0 || column >= BEAST_SIZE || row >= BEAST_SIZE ? 0 : (bytes[(row * BEAST_SIZE + column) >> 3] >> (7 - ((row * BEAST_SIZE + column) & 7))) & 1);
+  return (x, y) => {
+    const [across, down] = [((x / 1.04 + 1) / 2) * BEAST_SIZE - 0.5, ((1 - y / 1.04) / 2) * BEAST_SIZE - 0.5];
+    const [column, row] = [Math.floor(across), Math.floor(down)];
+    const [u, v] = [across - column, down - row];
+    return (dot(column, row) * (1 - u) + dot(column + 1, row) * u) * (1 - v) + (dot(column, row + 1) * (1 - u) + dot(column + 1, row + 1) * u) * v > 0.5;
+  };
+}
+
 export function housesOf(seed: number): Arms[] {
   const rng = createRng(deriveSeed(seed, 'houses'));
   const arms: Arms[] = [];
@@ -36,6 +52,12 @@ export function housesOf(seed: number): Arms[] {
       division: pick(DIVISIONS, rng()),
       tail: pick(TAILS, rng()),
     });
+  }
+  // A castle that is somebody's has their arms first, and its guests' are the same as they would be.
+  const house = houseOf(seed);
+  if (house) {
+    const { field, second, metal, beast } = HOUSE_ARMS[house];
+    arms[0] = { field, second, metal, figure: beastFigure(beast), division: 'sides', tail: arms[0].tail };
   }
   return arms;
 }
@@ -84,6 +106,8 @@ export const swatch = (of: 'gilding' | 'wood'): readonly [number, number] => [(H
 function painterOf(picture: ClothPicture, { field, second, metal, figure, division, tail }: Arms): (x: number, y: number) => Colour {
   const on = (x: number, y: number, size: number) => figure(x / size, y / size);
   if (picture === 'flag') {
+    // The beast by the pole, and bars at the end.
+    if (division === 'sides') return (x, y) => (Math.abs(x) > 0.95 || Math.abs(y) > 0.92 || on((x + 0.36) * 1.5, y, 0.78) ? metal : x > 0.3 && Math.floor((y + 1) * 2.5) % 2 === 1 ? second : field);
     const divided = { plain: () => false, halves: (x: number) => x > 0, stripe: (x: number) => Math.abs(x) < 0.42 }[division];
     // Half as long again as it is high.
     return (x, y) => (Math.abs(x) > 0.95 || Math.abs(y) > 0.92 || on(x * 1.5, y, 0.72) ? metal : divided(x) ? second : field);
@@ -98,7 +122,7 @@ function painterOf(picture: ClothPicture, { field, second, metal, figure, divisi
       return along < 2.55 || Math.abs(y) < 0.1 ? metal : y > 0 ? field : second;
     };
   }
-  const isDivided = { plain: () => false, halves: (x: number) => x > 0, stripe: (x: number) => Math.abs(x) < 0.34 }[division];
+  const isDivided = { plain: () => false, halves: (x: number) => x > 0, stripe: (x: number) => Math.abs(x) < 0.34, sides: (x: number) => Math.abs(x) > 0.7 }[division];
   const isPainted = {
     head: (x: number, y: number) => y > 0.93 || on(x, y + 0.02, 0.68),
     middle: (x: number, y: number) => on(x, y, 0.5),

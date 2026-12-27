@@ -35,7 +35,7 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 
 | | |
 |---|---|
-| not won | the plan was blown, or somebody was left behind |
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
 | ★★★ | the crown, and three quarters of the rest |

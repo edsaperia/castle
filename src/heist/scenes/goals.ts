@@ -3,15 +3,14 @@
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
 import type { CrewName } from '../ask';
+import { NAMES } from '../crewNames';
 import { thingName } from '../beats/pickUp';
 import { called, type NamedRoom } from '../places';
 import type { Beat, Plan } from '../plan';
-import { FRIENDS } from '../friend';
 
 export interface Goal { readonly joins: string; readonly who: CrewName; readonly does: string; readonly words: string }
 
-/** They go by these names over the plan; but the one who tells it is Fox, of whom it says "I" (Ed, 2026-12-27). */
-export const NAMES = FRIENDS;
+/** They go by their names; but the one who tells it is Fox, of whom it says "I" (Ed, 2026-12-27). `*` is the thing or the place. */
 
 /** What each does with a thing, and to get somewhere, in their own way. `*` is the thing or the place. */
 const TAKES: Readonly<Record<CrewName, readonly string[]>> = {
@@ -63,7 +62,7 @@ export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i 
 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
-  if (i === 0) return 'First,';
+  // *First* was the climb over the wall: the first beat's goal is told only when that is not Fox's, after it.
   if (beats[i].item?.kind === 'Crown') return 'Last of all,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   // In turn, from one that the seed chooses, so that no two on end are the same.

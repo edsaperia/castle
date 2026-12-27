@@ -6,8 +6,9 @@ import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned
 import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
-import { atTheBars, comingOut, FRIENDS, letOut, REACH } from '../src/heist/friend';
+import { atTheBars, comingOut, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
@@ -87,7 +88,7 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     expect(plan.crew).not.toContain(frees);
     expect(plan.beats.filter(({ round }) => round === 1).at(-1)).toBe(beat);
     expect(plan.beats.some(({ round }) => round === 2)).toBe(true);
-    expect(beat.words).toContain(FRIENDS[frees!]);
+    expect(beat.words).toContain(NAMES[frees!]);
   });
 
   it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
@@ -160,7 +161,7 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
   it('is told by Fox', () => {
     const names = nameRooms(stone.dressed);
     const goal = goalOf(plan, plan.beats.indexOf(beat), names);
-    const name = FRIENDS[frees!];
+    const name = NAMES[frees!];
     expect(goal.words).toMatch(beat.who === 'fox' ? new RegExp(` I spring ${name} from the dungeon\\.$`) : new RegExp(` springs ${name} from the dungeon\\.$`));
     expect(everyGoal([], [])).toContain(goal.words);
     expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`${name} is with us.`);
@@ -206,8 +207,8 @@ describe('the words of it', () => {
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {
-    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['The fox let the mouse out of the dungeon, and went ahead to one place.', 'The mouse came out of the dungeon, and took the crown.']);
-    expect(crewDeeds(plan, 2, [], 1)).toEqual(['The fox went ahead to one place.', 'The mouse is still in the dungeon.']);
+    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon, and went ahead to one place.', 'Mouse came out of the dungeon, and took the crown.']);
+    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went ahead to one place.', 'Mouse is still in the dungeon.']);
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);
