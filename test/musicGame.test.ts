@@ -169,7 +169,7 @@ describe('what is played next', () => {
 
   it('goes round its eight bars, and changes level at the bar without starting again', () => {
     expect(run([0, 0, 0, 0, 0, 0, 0, 0, 0])).toEqual(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.0']);
-    expect(run([0, 0, 6, 6, 20, 0, -40])).toEqual(['1.0', '1.1', '2.2', '2.3', '3.4', '1.5', '0.6']);
+    expect(run([0, 0, 6, 6, 20, -2, -40])).toEqual(['1.0', '1.1', '2.2', '2.3', '3.4', '1.5', '0.6']);
   });
 
   it('falls apart once when the plan is blown, and then gives chase from the top', () => {
