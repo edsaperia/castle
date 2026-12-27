@@ -7,7 +7,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 1. **The map** (`map.html`): a map as in the front of an old fantasy book, in pen and thin washes on parchment (Ed, 2026-12-27: "like a classic fantasy map, not a blueprint"). The castles that are open are links with a name, their house's arms and their stars. By each is its own tavern, with its windows lit, each nicer than the last. The next to try has its name in red. Those further on are cloud and a rumour (*Here be geese*), and the land is drawn only as far as the castles are known, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
 2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
-4. **Every try is another castle** of the same kind: *Once more*, *Try again* and the cog's *New castle* all take a new seed, and *Start again* is not there.
+4. **Every try is another castle** of the same kind: *Once more*, *Try again: another castle* and the cog's *New castle* all take a new seed, and *Start again* is not there.
 5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it.
 
 ## The castles
