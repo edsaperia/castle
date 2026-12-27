@@ -2,12 +2,16 @@
 import type { Round } from '../frame';
 import type { Force } from '../barge/measures';
 
-/** What can come down: how many squares before it it reaches as it falls, and how hard she must be wound up to start it. */
+/** What can come down: how many squares before it it reaches as it falls. */
 export const PIECES = {
-  armour: { reach: 1, takes: 2 },
-  bookcase: { reach: 2, takes: 3 },
-  column: { reach: 3, takes: 4 },
-} as const satisfies Record<string, { reach: number; takes: Force }>;
+  armour: { reach: 1 },
+  bookcase: { reach: 2 },
+  column: { reach: 3 },
+} as const satisfies Record<string, { reach: number }>;
+/** She must be wound up so hard to bring anything down: both players of the first rough one wound right up each time, and never chose. */
+export const TAKES: Force = 2;
+/** Held for less than this, the button is tapped: it turns a thing. Between that and `TAKES` she only bumps into it. */
+export const TAP = 0.22;
 export type PieceKind = keyof typeof PIECES;
 
 export interface ToppleRound {

@@ -9,7 +9,7 @@ import type { BargeFloor } from '../barge/place';
 import { createDogsSet, LIFT, ON_TILES, type Bit } from '../barge/set';
 import { SQUARE } from '../push/measures';
 import type { MinigameStage } from '../stage';
-import { PIECES, type PieceKind } from './measures';
+import { PIECES, TAKES, type PieceKind } from './measures';
 import { cascade, type Fall } from './rules';
 import type { ToppleRun } from './run';
 
@@ -59,14 +59,14 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
   return {
     draw(now, lift, dog) {
       set.lid(lift);
-      const { pieces, falling, time, turning, rocked, wound, burstAt, beside, moving, help } = now;
+      const { pieces, falling, time, turning, rocked, burstAt, beside, moving, help } = now;
       const falls = new Map(falling?.cascade.falls.map((fall, i) => [fall.piece, { fall, i }]));
 
       // The things: standing, turning, rocking, coming down or down.
       const counts = { armour: 0, bookcase: 0, column: 0 };
       const force = now.force;
-      const isWinding = wound !== undefined;
-      const marked = beside === undefined ? [] : now.round < SHOWS_FIRST && isWinding && force >= PIECES[pieces[beside].kind].takes ? cascade(hall, pieces, beside, now.facing).falls.map(({ piece }) => piece) : [beside];
+      const isWinding = now.isRamming;
+      const marked = beside === undefined ? [] : now.round < SHOWS_FIRST && isWinding && force >= TAKES ? cascade(hall, pieces, beside, now.facing).falls.map(({ piece }) => piece) : [beside];
       pieces.forEach((piece, i) => {
         const own = falls.get(i);
         let yaw = turnOf(piece.way);
@@ -102,7 +102,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
         put(discs, topped++, at(piece.square), 0, up);
         for (let k = 0; k < reach; k++) {
           put(arrows, marks, at(piece.square, piece.way, (k - (reach - 1) / 2) * 0.17 + 0.04), turnOf(piece.way), up);
-          arrows.setColorAt(marks++, marked.includes(i) ? warn : blue);
+          arrows.setColorAt(marks++, isWinding && now.isFaced && i === beside ? wanted : marked.includes(i) ? warn : blue);
         }
       });
       discs.count = topped;
@@ -139,7 +139,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
       // The count over the way out fills as they come down; and what the thing beside her takes, over it, as she winds up.
       const counted = isStill && burstAt === undefined ? 0 : now.count;
       const promised = isStill && isWinding && now.round < SHOWS_FIRST ? marked.length : 0;
-      const needs = beside !== undefined && isWinding ? PIECES[pieces[beside].kind].takes : 0;
+      const needs = beside !== undefined && isWinding ? TAKES : 0;
       set.spots([
         ...(isWinding ? set.overHead(dog, FORCES.length, (i) => force >= FORCES[i]) : []),
         ...(burstAt === undefined ? set.overWay(hall.door.weight, (i) => i < Math.max(counted, promised), time) : []),
