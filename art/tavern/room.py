@@ -18,12 +18,14 @@ import sys
 
 import bpy
 import bmesh  # after bpy, which brings it
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector, noise
 
 argv = sys.argv[1:]
 parser = argparse.ArgumentParser()
 parser.add_argument('folder')
 parser.add_argument('--wide', type=int, default=2048)
+parser.add_argument('--front-wide', type=int, help='the front layer finer, as if the whole picture were so wide')
 parser.add_argument('--samples', type=int, default=96)
 parser.add_argument('--crew')
 parser.add_argument('--only', default='room,front')
@@ -121,7 +123,8 @@ def stuff(name, dark, light, roughness=0.7, metallic=0.0, scale=3.0, stretch=(1,
 OAK = stuff('oak', 0x1d110a, 0x6b4526, 0.55, scale=5, stretch=(1, 9, 9), bump=0.5, coat=0.05, accent=0x3d2514)
 OAK_UP = stuff('oak upright', 0x1d110a, 0x6b4526, 0.6, scale=5, stretch=(9, 9, 1), bump=0.5, accent=0x3d2514)
 OAK_DEEP = stuff('oak, along the depth', 0x170e08, 0x563720, 0.65, scale=5, stretch=(9, 1, 9), bump=0.5, accent=0x301d10)
-TABLE_TOP = stuff('table top', 0x2a170b, 0x8a5a30, 0.36, scale=4, stretch=(1, 11, 4), bump=0.25, coat=0.25, accent=0x55331a)
+TABLE_TOP = stuff('table top', 0x2a170b, 0x8a5a30, 0.62, scale=4, stretch=(1, 11, 4), bump=0.25, accent=0x55331a)
+TABLE_TOP.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.12  # or the candle's glare hides it
 PLASTER = stuff('plaster', 0x6d5a40, 0xb39c74, 0.92, scale=2.2, bump=0.35, accent=0x937c58, wear=0.7, grime=0.7)
 FLOOR = stuff('floor', 0x1e140d, 0x5a412a, 0.7, scale=5, stretch=(9, 1, 9), bump=0.5, accent=0x38261a)
 PEWTER = stuff('pewter', 0x5b5a57, 0xb9b6ad, 0.32, metallic=1, scale=6, bump=0.08)
@@ -316,7 +319,7 @@ def walls():
     for name, foot, head in (('brace 1', (1.42, 1.06), (0.72, 2.4)), ('brace 2', (-2.4, 1.06), (-2.05, 2.4))):
         along = Vector((head[0] - foot[0], 0, head[1] - foot[1]))
         turn = Matrix.Rotation(math.atan2(along.x, along.z), 3, 'Y')
-        if name == 'brace 1':
+        if name == 'brace 2':
             put(name, box((0.13, 0.11, along.length), ((foot[0] + head[0]) / 2, BACK + 0.0, (foot[1] + head[1]) / 2), turn), OAK_UP, bevel=0.012, wobble=0.025, subdivide=4)
     # Boards below the rail.
     x = LEFT
@@ -349,7 +352,7 @@ def walls():
     put('ceiling', shape([(LEFT, -4.6, CEILING + 0.035), (LEFT, BACK, CEILING + 0.035), (RIGHT, BACK, CEILING + 0.035), (RIGHT, -4.6, CEILING + 0.035)], [(0, 1, 2, 3)]), OAK).hide_render = True
     for k, x in enumerate((-2.1, -1.35, -0.6, 0.15, 0.9, 1.65, 2.4, 3.15)):
         put(f'joist {k}', box((0.12, 5.6, 0.15), (x + rng.uniform(-0.03, 0.03), -0.9, CEILING - 0.035)), OAK_DEEP, bevel=0.012, wobble=0.025, subdivide=5)
-    put('beam', box((RIGHT - LEFT, 0.26, CEILING - BEAM['foot']), ((LEFT + RIGHT) / 2, BEAM['y'], (CEILING + BEAM['foot']) / 2)), OAK, bevel=0.03, wobble=0.045, subdivide=6)
+    put('beam', box((RIGHT - LEFT, 0.26, CEILING - BEAM['foot']), ((LEFT + RIGHT) / 2, BEAM['y'], (CEILING + BEAM['foot']) / 2)), OAK, bevel=0.035, wobble=0.075, subdivide=6)
 
 
 def joined(name, meshes, material, layer='room', **more):
@@ -372,20 +375,20 @@ def barrel(name, at, high=0.86, wide=0.33, lying=None):
 
 def shelf():
     z, y = 1.79, BACK - 0.17
-    put('shelf', box((1.62, 0.26, 0.04), (0.46, y, z)), OAK, bevel=0.008, wobble=0.012, subdivide=4)
-    put('shelf rail', box((1.62, 0.02, 0.03), (0.46, y - 0.09, z + 0.13)), OAK, bevel=0.005)
-    for x in (-0.28, 1.18):
+    put('shelf', box((0.94, 0.26, 0.04), (0.94, y, z)), OAK, bevel=0.008, wobble=0.012, subdivide=4)
+    put('shelf rail', box((0.94, 0.02, 0.03), (0.94, y - 0.09, z + 0.13)), OAK, bevel=0.005)
+    for x in (0.54, 1.33):
         put(f'bracket {x}', box((0.05, 0.2, 0.17), (x, y + 0.03, z - 0.1)), OAK_UP, bevel=0.008)
     # Pewter and pots, some leaning back on the wall.
     plate = [(0.0, 0.0), (0.09, 0.0), (0.105, 0.012), (0.142, 0.02), (0.146, 0.026), (0.104, 0.02), (0.088, 0.008), (0, 0.008)]
-    for k, (x, size, metal) in enumerate(((-0.16, 1.0, PEWTER), (0.13, 1.14, PEWTER), (0.78, 1.05, PEWTER), (1.09, 0.95, COPPER))):
+    for k, (x, size, metal) in enumerate(((0.63, 1.0, PEWTER), (0.9, 1.14, PEWTER))):
         lean = Matrix.Rotation(math.radians(76), 3, 'X') @ Matrix.Rotation(rng.uniform(0, 6), 3, 'Z')
         put(f'plate {k}', turned([(r * size, h * size) for r, h in plate], (x, y + 0.035, z + 0.02 + 0.146 * size), 28, lean, closed=False), metal, smooth=True)
     jug = [(0.05, 0), (0.075, 0.02), (0.088, 0.08), (0.078, 0.14), (0.045, 0.19), (0.042, 0.215), (0.052, 0.235)]
-    put('jug', turned(jug, (0.44, y - 0.01, z + 0.02), 20), DELFT, smooth=True)
-    put('jug handle', tube([(0.44 + 0.04, y - 0.01, z + 0.235), (0.44 + 0.105, y - 0.01, z + 0.22), (0.44 + 0.115, y - 0.01, z + 0.15), (0.44 + 0.08, y - 0.01, z + 0.1)], 0.009), DELFT, smooth=True, exported=False)
+    put('jug', turned(jug, (1.22, y - 0.01, z + 0.02), 20), DELFT, smooth=True)
+    put('jug handle', tube([(1.22 + 0.04, y - 0.01, z + 0.235), (1.22 + 0.105, y - 0.01, z + 0.22), (1.22 + 0.115, y - 0.01, z + 0.15), (1.22 + 0.08, y - 0.01, z + 0.1)], 0.009), DELFT, smooth=True, exported=False)
     # Mugs on hooks under it.
-    for k, x in enumerate((-0.1, 0.12, 0.34, 0.95)):
+    for k, x in enumerate((0.66, 0.88, 1.12)):
         lean = spin(rng.uniform(-0.6, 0.6), 0, 0.25)
         mug(f'hung mug {k}', (x, y - 0.05, z - 0.16), PEWTER if k % 2 else STONEWARE, 'room', lean, high=0.105)
 
@@ -409,14 +412,14 @@ def corner():
     put('lantern', turned([(0.075, 0), (0.08, 0.015), (0.07, 0.03), (0.07, 0.2), (0.08, 0.21), (0.03, 0.28), (0.02, 0.3)], (2.8, 1.1, 0.92), 10), IRON, bevel=0.003)
     # A ham, onions and a pan hang from the joists.
     ham = [(0.012, 0), (0.05, -0.0), (0.085, 0.07), (0.1, 0.16), (0.08, 0.27), (0.035, 0.36), (0.022, 0.44), (0.026, 0.46)]
-    put('ham', turned(ham, (1.66, 0.98, 1.72), 14, spin(0, 0.06, 0.1)), HAM, smooth=True)
-    put('ham cord', tube([(1.70, 0.95, 2.17), (1.68, 0.96, 2.5)], 0.006), CORD, exported=False)
+    put('ham', turned(ham, (1.78, 0.98, 1.78), 14, spin(0, 0.06, 0.1)), HAM, smooth=True)
+    put('ham cord', tube([(1.82, 0.95, 2.23), (1.80, 0.96, 2.5)], 0.006), CORD, exported=False)
     onions = []
     for k in range(9):
         angle = k * 2.4
-        onions.append(ball((0.042, 0.042, 0.038), (2.06 + 0.036 * math.cos(angle), 0.86 + 0.036 * math.sin(angle), 1.72 + k * 0.042), None, 10, 7))
+        onions.append(ball((0.042, 0.042, 0.038), (1.98 + 0.036 * math.cos(angle), 0.86 + 0.036 * math.sin(angle), 1.8 + k * 0.042), None, 10, 7))
     joined('onions', onions, ONION, smooth=True)
-    put('onion cord', tube([(2.06, 0.86, 1.75), (2.06, 0.86, 2.5)], 0.007), CORD, exported=False)
+    put('onion cord', tube([(1.98, 0.86, 1.8), (1.98, 0.86, 2.5)], 0.007), CORD, exported=False)
     put('pan', turned([(0.0, 0.0), (0.12, 0.004), (0.15, 0.03), (0.152, 0.03), (0.125, -0.004), (0, -0.008)], (-1.32, 1.72, 1.02 + 0.55), 24, Matrix.Rotation(math.radians(90), 3, 'X'), closed=False), COPPER, smooth=True).hide_render = True
 
 
@@ -518,7 +521,7 @@ def table():
     put('wick', tube([(x, y, CANDLE.z - 0.066), (x, y, CANDLE.z - 0.045), (x + 0.003, y, CANDLE.z - 0.034)], 0.0016, 6), IRON, 'front', exported=False)
 
     # Four mugs, one for each, and one of them down on its side.
-    mug("fox's mug", (-0.6, 0.06, top), PEWTER, turn=2.4, high=0.15, wide=0.054)
+    mug("fox's mug", (-0.63, -0.36, top), PEWTER, turn=2.4, high=0.15, wide=0.054)
     mug("mouse's mug", (-0.2, 0.52, top), STONEWARE, turn=1.9, high=0.095, wide=0.042)
     mug("dachshund's mug", (0.62, -0.1, top), STONEWARE, turn=-0.4, high=0.155, wide=0.058)
     # A wine jug with a round belly.
@@ -742,11 +745,28 @@ def shapes():
     return out
 
 
+
+
+def front_box():
+    """The part of the picture that the front layer takes up, as shares of it from its lower left, with a little over."""
+    bpy.context.view_layer.update()
+    seen = [world_to_camera_view(scene, camera, vertex.co) for thing in collections['front'].objects for vertex in thing.data.vertices]
+    xs, ys = [place.x for place in seen], [place.y for place in seen]
+    return [max(0, min(xs) - 0.008), max(0, min(ys) - 0.012), min(1, max(xs) + 0.008), min(1, max(ys) + 0.012)]
+
+
+FRONT = front_box()
 with open(os.path.join(args.folder, 'shapes.json'), 'w') as file:
-    json.dump({'camera': [CAMERA.x, CAMERA.z, -CAMERA.y], 'lookAt': [LOOK_AT.x, LOOK_AT.z, -LOOK_AT.y], 'field': FIELD, 'aspect': ASPECT, **shapes()}, file)
+    json.dump({'camera': [CAMERA.x, CAMERA.z, -CAMERA.y], 'lookAt': [LOOK_AT.x, LOOK_AT.z, -LOOK_AT.y], 'field': FIELD, 'aspect': ASPECT, 'frontBox': FRONT, **shapes()}, file)
 
 for layer in args.only.split(','):
     seen(layer)
+    render = scene.render
+    wide = args.front_wide or args.wide if layer == 'front' else args.wide
+    render.resolution_x, render.resolution_y = wide, round(wide / ASPECT)
+    render.use_border = render.use_crop_to_border = layer == 'front'
+    if layer == 'front':
+        render.border_min_x, render.border_min_y, render.border_max_x, render.border_max_y = FRONT
     for name in args.lights.split(','):
         for other, group in lamps.items():
             for lamp in group:

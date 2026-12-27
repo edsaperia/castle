@@ -120,7 +120,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
       renderer.setClearColor(0x000000, 1);
       renderer.setRenderTarget(finish.target);
       renderer.render(scene, camera);
-      finish.draw(renderer, 1);
+      finish.draw(renderer, 1.2);
       [effort.triangles, effort.draws] = [renderer.info.render.triangles, renderer.info.render.calls];
     },
     posed: () => crew.posed(),

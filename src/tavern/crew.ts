@@ -21,7 +21,7 @@ const LIT = `
     // The table keeps the candle from what is under it.
     vec2 crosses = vPlace.xz + to.xz * clamp((${TABLE.top.toFixed(3)} - vPlace.y) / max(to.y, 1e-3), 0.0, 1.0);
     float over = vPlace.y > ${TABLE.top.toFixed(3)} ? 1.0 : smoothstep(${(TABLE.radius - 0.05).toFixed(3)}, ${(TABLE.radius + 0.1).toFixed(3)}, length(crosses));
-    float candle = max(0.0, (dot(facing, to / far) + 0.18) / 1.18) / (far * far + 0.05) * over * candleReaches(vPlace, 0.012, 0.05);
+    float candle = max(0.0, (dot(facing, to / far) + 0.18) / 1.18) / (0.3 * far * far + 0.55 * far) * over * candleReaches(vPlace, 0.012, 0.05);
     vec3 toFire = fireAt - vPlace;
     float fire = max(0.0, (dot(facing, normalize(toFire)) + 0.25) / 1.25) / dot(toFire, toFire);
     // Whoever is nearer the window has a cold edge to them.
@@ -29,7 +29,7 @@ const LIT = `
     // What comes back from the table and the walls, warm and faint.
     float under = 0.5 - 0.5 * facing.y;
     float near = 1.0 / (1.0 + dot(vPlace.xz, vPlace.xz));
-    vec3 light = candleColour * strengths.x * (candle * 0.5 + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.0 + 0.012) + moonColour * strengths.z * (moon * 0.075 + 0.004);
+    vec3 light = candleColour * strengths.x * (candle * 0.56 + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.0 + 0.02) + moonColour * strengths.z * (moon * 0.2 + 0.005);
     reflectedLight.directDiffuse += diffuseColor.rgb * light;
   }`;
 

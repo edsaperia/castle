@@ -81,12 +81,19 @@ describe('the four at the table', () => {
     for (const name of ['footL', 'footR']) expect(bone(who, name).y, name).toBeGreaterThan(0.02);
   });
 
-  it('has the bat by its feet from the beam, 2.17 m up, the right way round to see the plan from over it', () => {
+  it('has the fox point at the plan: its right paw is over the sheet', () => {
+    // The sheet's left edge is 0.47 m from its middle, at -0.02 m.
+    const paw = bone('fox', 'handR');
+    expect(paw.x).toBeGreaterThan(-0.5);
+    expect(Math.abs(paw.z - 0.16)).toBeLessThan(0.33);
+  });
+
+  it('has the bat by its feet from the beam, whose foot is 2.17 m up, its toes over the edge, the right way round to see the plan from over it', () => {
     for (const name of ['footL', 'footR']) {
       expect(bone('bat', name).y).toBeGreaterThan(2.0);
-      expect(bone('bat', name).y).toBeLessThan(2.17);
+      expect(bone('bat', name).y).toBeLessThan(2.26);
     }
-    expect(bone('bat', 'head').y).toBeLessThan(1.6);
+    expect(bone('bat', 'head').y).toBeLessThan(1.65);
     // Clear of the candle's flame, at 1.075 m.
     expect(bone('bat', 'head').distanceTo(new THREE.Vector3(0.1, 1.075, -0.3))).toBeGreaterThan(0.4);
   });

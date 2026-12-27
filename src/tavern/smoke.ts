@@ -47,15 +47,15 @@ export function createAir(seed: number): Air {
         vec2 edge = smoothstep(vec2(0.0), vec2(0.18), vAcross) * smoothstep(vec2(0.0), vec2(0.18), 1.0 - vAcross);
         dense *= edge.x * edge.y * vThick * (0.55 + 0.6 * smoothstep(0.7, 2.3, vPlace.y));
         vec3 toCandle = candleAt - vPlace, toFire = ${list(FIRE)} - vPlace;
-        float candle = 0.062 / (dot(toCandle, toCandle) + 0.2);
+        float candle = 0.075 / (dot(toCandle, toCandle) + 0.2);
         float fire = 0.6 / (dot(toFire, toFire) + 0.6);
         // The moon's shaft: back along its way, does this come in by the window?
         vec3 way = ${list(MOON_GOES)};
         vec3 pane = vPlace - way * ((vPlace.z - ${BACK_WALL.toFixed(3)}) / way.z);
         vec2 off = abs(pane.xy - vec2(${WINDOW.x.toFixed(3)}, ${WINDOW.y.toFixed(3)})) / vec2(${(WINDOW.wide * 0.42).toFixed(3)}, ${(WINDOW.high * 0.44).toFixed(3)});
         float shaft = (1.0 - smoothstep(0.7, 1.25, off.x)) * (1.0 - smoothstep(0.7, 1.25, off.y)) * exp(-(vPlace.z - ${BACK_WALL.toFixed(3)}) * 0.55);
-        vec3 light = ${list(COLOURS.candle)} * strengths.x * candle + ${list(COLOURS.fire)} * strengths.y * fire * 0.1 + ${list(COLOURS.moon)} * strengths.z * (shaft * 0.13 + 0.0015);
-        gl_FragColor = vec4(light * (dense + shaft * 0.12 * edge.x * edge.y), dense * 0.16);
+        vec3 light = ${list(COLOURS.candle)} * strengths.x * candle + ${list(COLOURS.fire)} * strengths.y * fire * 0.1 + ${list(COLOURS.moon)} * strengths.z * (shaft * 0.07 + 0.0012);
+        gl_FragColor = vec4(light * (dense + shaft * 0.07 * edge.x * edge.y), dense * 0.16);
       }`,
   });
   const [corners, across, thick, index]: number[][] = [[], [], [], []];

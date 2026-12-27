@@ -17,7 +17,7 @@ from PIL import Image
 parser = argparse.ArgumentParser()
 parser.add_argument('folder')
 parser.add_argument('--strokes', type=float, default=5)
-parser.add_argument('--quality', type=int, default=82)
+parser.add_argument('--quality', type=int, default=92)
 parser.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '../../src/tavern/pictures'))
 args = parser.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -108,19 +108,16 @@ for layer in ('room', 'front'):
     given = {light: read(f'{layer}-{light}') for light in LIGHTS}
     alpha = given['candle'][..., 3]
     high, wide = alpha.shape
-    box = [0, 0, wide, high]
-    if layer == 'front':
-        ys, xs = np.where(alpha > 0.01)
-        box = [max(0, xs.min() - 12), max(0, ys.min() - 12), min(wide, xs.max() + 13), min(high, ys.max() + 13)]
-    x0, y0, x1, y1 = box
-    cut = {light: spread(picture[..., :3], picture[..., 3])[y0:y1, x0:x1] for light, picture in given.items()}
-    meta['pictures'][layer] = {'at': [round(float(v), 5) for v in (x0 / wide, 1 - y1 / high, x1 / wide, 1 - y0 / high)], 'most': {}}
+    cut = {light: spread(picture[..., :3], picture[..., 3]) for light, picture in given.items()}
+    # The front layer is only the part of the picture that it takes up.
+    box = shapes['frontBox'] if layer == 'front' else [0, 0, 1, 1]
+    meta['pictures'][layer] = {'at': [round(v, 5) for v in box], 'most': {}}
     # Squared off as the eye has it, so that strokes are found as readily in the dark as in the light.
     whole = sum(cut[light] * MIX[light] for light in LIGHTS)
     guide = np.sqrt(np.clip(whole @ np.array([0.3, 0.55, 0.15], np.float32), 0, 1.5))
     # In several goes, or the memory runs short.
     stack = np.dstack([np.sqrt(np.maximum(cut[light], 0)) for light in LIGHTS])
-    radius = args.strokes * wide / 2048
+    radius = args.strokes * wide / (box[2] - box[0]) / 2048 * (0.55 if layer == 'front' else 1)
     painted = np.dstack([strokes(stack[..., k:k + 3], guide, radius) for k in range(0, 9, 3)])
     for k, light in enumerate(LIGHTS):
         root = painted[..., k * 3:k * 3 + 3]
@@ -131,7 +128,7 @@ for layer in ('room', 'front'):
             flat = cv2.resize(flat, None, fx=SHARE[light], fy=SHARE[light], interpolation=cv2.INTER_AREA)
         # A breath of noise hides the steps between the darkest tones.
         noise = np.random.default_rng(3).normal(0, 0.5, flat.shape[:2])[..., None]
-        Image.fromarray(np.clip(flat * 255 + noise + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(args.out, f'{layer}-{light}.webp'), quality=args.quality, method=6)
+        Image.fromarray(np.clip(flat * 255 + noise + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(args.out, f'{layer}-{light}.webp'), quality=args.quality, method=6, use_sharp_yuv=True)
 
 # The shapes: each corner once, whole numbers of 1/4000 m, and the corners of each triangle.
 STEP = 1 / 4000

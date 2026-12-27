@@ -84,12 +84,16 @@ const FRAGMENT = `
     float candle = strengths.x;
     #ifndef FRONT
       // Some of the light comes round by the walls, whoever is in the way. The walls have more of it than they would, for the shadows' sake.
-      candle *= mix(0.3, 2.3, candleReaches(vPlace, 0.014, 0.12));
+      candle *= mix(0.25, 2.6, candleReaches(vPlace, 0.007, 0.12));
+      // Its glow is gathered behind the table, and the corners are left to the dark.
+      vec2 aside = (vPlace.xy - vec2(0.1, 1.35)) * vec2(0.62, 0.85);
+      candle *= 0.3 + 0.8 * exp(-dot(aside, aside) * 1.5);
     #endif
     vec3 colour = light(candleLit, at, most.x) * candle + light(fireLit, at, most.y) * strengths.y + light(moonLit, at, most.z) * strengths.z;
     #ifdef SHEET
       vec3 drawn = texture2D(sheet, vSheet).rgb;
-      colour *= drawn * drawn;
+      // Paler than it would be, for it is what the scene is about.
+      colour *= drawn * drawn * 1.7;
     #endif
     gl_FragColor = vec4(colour, 1.0);
   }`;

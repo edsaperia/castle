@@ -3,7 +3,7 @@
 import type { Animal } from '../crew/animal';
 import type { Limb, Moment, Pose } from '../crew/motion';
 import { createRng, type Rng } from '../rng';
-import { BEAM, CANDLE, PLAN, SEATS, TABLE, type Place } from './places';
+import { CANDLE, PLAN, SEATS, TABLE, type Place } from './places';
 
 export type Sitter = 'fox' | 'mouse' | 'bat' | 'dachshund';
 export const SITTERS: readonly Sitter[] = ['fox', 'mouse', 'bat', 'dachshund'];
@@ -25,11 +25,11 @@ const top = TABLE.top + 0.045;
 const SAT = 0.07;
 
 export const SEAT_OF: Readonly<Record<Sitter, Seat>> = {
-  // Back in its chair, its paws on the table's edge.
-  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.62, top, -0.26], [-0.72, top, 0.16]] },
+  // Leaning in from its chair, one paw on the plan to point the way, one on the table's edge.
+  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.6, top, -0.24], [-0.44, top, 0.08]] },
   // Up on a cask, both paws on the table's edge to see over.
   mouse: { at: [SEATS.mouse.at[0], SEATS.mouse.high + SAT + 0.02, SEATS.mouse.at[1]], facing: towards(SEATS.mouse.at, [0.05, 0.5]), hangs: false, paws: [[-0.14, top, -0.66], [-0.48, top, -0.58]] },
-  bat: { at: [SEATS.bat.at[0], BEAM.foot, BEAM.z], facing: towards(SEATS.bat.at, [0.1, 0.9]), hangs: true, paws: [undefined, undefined] },
+  bat: { at: [SEATS.bat.at[0], SEATS.bat.high, SEATS.bat.at[1]], facing: towards(SEATS.bat.at, [0.1, 0.9]), hangs: true, paws: [undefined, undefined] },
   dachshund: { at: [SEATS.dachshund.at[0], SEATS.dachshund.high + SAT, SEATS.dachshund.at[1]], facing: towards(SEATS.dachshund.at, [-0.1, 0.5]), hangs: false, paws: [[0.6, top, 0.12], [0.63, top, -0.22]] },
 };
 
@@ -42,16 +42,17 @@ export interface Looking { readonly at: Regard; readonly since: number }
 
 /** How long each looks at one thing, in seconds, and what it likes to look at: a mouse's eyes are everywhere. */
 const EYES: Readonly<Record<Sitter, { stays: readonly [number, number]; likes: readonly (readonly [Regard, number])[] }>> = {
-  fox: { stays: [4, 9], likes: [['plan', 4], ['dachshund', 2], ['mouse', 2], ['bat', 1], ['candle', 1], ['viewer', 0.6]] },
-  mouse: { stays: [1.1, 3.2], likes: [['plan', 5], ['fox', 2], ['bat', 1.5], ['dachshund', 1.5], ['candle', 1], ['viewer', 0.6]] },
-  bat: { stays: [3, 7], likes: [['plan', 5], ['mouse', 2], ['fox', 1.5], ['dachshund', 1.5], ['viewer', 0.7]] },
-  dachshund: { stays: [4, 8], likes: [['plan', 5], ['fox', 2], ['bat', 1], ['mouse', 1], ['candle', 1.5]] },
+  fox: { stays: [4, 9], likes: [['plan', 9], ['dachshund', 2], ['mouse', 2], ['bat', 1], ['candle', 1], ['viewer', 0.6]] },
+  mouse: { stays: [1.1, 3.2], likes: [['plan', 9], ['fox', 2], ['bat', 1.5], ['dachshund', 1.5], ['candle', 1], ['viewer', 0.6]] },
+  bat: { stays: [3, 7], likes: [['plan', 10], ['mouse', 2], ['fox', 1.5], ['dachshund', 1.5], ['viewer', 0.7]] },
+  dachshund: { stays: [4, 8], likes: [['plan', 10], ['fox', 2], ['bat', 1], ['mouse', 1], ['candle', 1.5]] },
 };
 
 /** Whom each looks at as time goes on. While somebody speaks, most of them look at who it is. */
 export function createRegards(seed: number) {
   const rng: Rng = createRng(seed);
-  const now = Object.fromEntries(SITTERS.map((who) => [who, { at: 'plan' as Regard, since: 0, until: 1 + rng() * 3 }])) as Record<Sitter, { at: Regard; since: number; until: number }>;
+  const now = Object.fromEntries(SITTERS.map((who) => [who, { at: 'plan' as Regard, since: 0, until: 9 + rng() * 6 }])) as Record<Sitter, { at: Regard; since: number; until: number }>;
+  // To begin with, all of them are bent over the plan.
   let speaker: Sitter | undefined;
   const choose = (who: Sitter): Regard => {
     if (speaker && speaker !== who && rng() < 0.75) return speaker;
@@ -105,9 +106,9 @@ export function sitting(who: Sitter, animal: Animal, time: number): Pose {
   const own = animal.habits.own?.(base, moment) ?? base;
   const kept = { arms: base.arms, legs: base.legs, bob: 0 };
   switch (who) {
-    case 'fox': return { ...own, ...kept, lean: -0.2 + 0.015 * wave(time, 11), roll: -0.05, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 0.9 + 0.15 * wave(time, 5.3), lift: 0.5, curl: 0.35 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
+    case 'fox': return { ...own, ...kept, lean: 0.27 + 0.02 * wave(time, 11), roll: -0.05, twist: 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 0.9 + 0.15 * wave(time, 5.3), lift: 0.5, curl: 0.35 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
     // It leans over the table, and bobs up now and then to see better.
-    case 'mouse': return { ...own, ...kept, lean: 0.3 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
+    case 'mouse': return { ...own, ...kept, lean: 0.4 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
     case 'bat': return { ...own, bob: 0, grip: { wall: 0, ceiling: 1, rope: 0 }, roll: 0.03 * wave(time, 4.7), arms: [limb(0.3, 0.02, 0.6), limb(0.3, 0.02, 0.6)], legs: [limb(0, 0.02, 0), limb(0, 0.02, 0)], cloak: 0.05 };
     // Its head is heavy: it sinks, and comes up with a start.
     case 'dachshund': return { ...own, ...kept, lean: 0.1 + 0.02 * wave(time, 9.7), legs: [limb(1.4, 0.25, 1.3), limb(1.4, 0.25, 1.3)] };
