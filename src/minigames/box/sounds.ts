@@ -17,6 +17,7 @@ export function createBoxEars(run: BoxRun, at: Vec): () => HeardAt[] {
       const size = run.lid.bolts[bolt].long === 2 ? 1.2 : 1;
       const SOUNDS: Readonly<Record<BoxKind, () => void>> = {
         taken: () => add('claws', 0.5, 1.4 * size),
+        'put back': () => add('claws', 0.4, 1.1 * size),
         // A click for every square it goes over.
         square: () => add('bow is ready', 0.35, 1.5 * size),
         knocks: () => add('put down', 0.7, 1.2 * size),

@@ -4,7 +4,7 @@ import { judge, type Asked, type Happening, type MinigameResult, type Round, typ
 import { isFree, placesOf, roomFor, waysOut, WIDE, type Lid, type Slide } from './lid';
 import { FINGER, HELP, KEYS, OPENS, PAR } from './measures';
 
-export type BoxKind = 'taken' | 'square' | 'knocks' | 'settles' | 'shows' | 'free' | 'out' | 'draws back' | 'opens' | 'open';
+export type BoxKind = 'taken' | 'put back' | 'square' | 'knocks' | 'settles' | 'shows' | 'free' | 'out' | 'draws back' | 'opens' | 'open';
 export interface BoxHappening extends Happening<BoxKind> { readonly bolt?: number; /** What is in the way of one that knocks, if it is not the rim. */ readonly by?: number }
 /** On the lid, in squares from its near left corner. */
 export interface OnLid { readonly x: number; readonly y: number }
@@ -30,6 +30,10 @@ export interface BoxRun {
   readonly since: number | undefined;
   readonly happenings: readonly BoxHappening[];
   readonly result: MinigameResult | undefined;
+  /** The slide before is taken back, or all of them. */
+  readonly canUndo: boolean;
+  undo(): void;
+  startAgain(): void;
   tick(seconds: number, asked: Asked): void;
 }
 
@@ -42,8 +46,8 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   const happenings: BoxHappening[] = [];
   let [time, slides, quietSince, helps, moves] = [0, 0, 0, 0, 0];
   let held: { bolt: number; from: number; room: readonly [number, number]; /** Whether it is pushed against what stops it, and which way. */ pushes?: 1 | -1 | 0; /** The finger, and how far along the bolt it has it. */ finger?: { id: number; grip: number } } | undefined;
-  /** The slide made last, and where that bolt was before it. */
-  let last: { bolt: number; from: number } | undefined;
+  /** Each slide so far: which bolt, and where it was. */
+  const done: { bolt: number; from: number }[] = [];
   let cursor: number | undefined;
   let shown: Slide | undefined;
   let looking: ReturnType<typeof waysOut> | undefined;
@@ -73,12 +77,13 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     rests[bolt] = bolt === 0 && high === WIDE - bolts[0].long && at[0] > from + 0.15 ? high : Math.round(at[bolt]);
     quietSince = time;
     if (rests[bolt] === from) return;
+    const last = done.at(-1);
     if (last?.bolt !== bolt) {
       slides++;
-      last = { bolt, from };
+      done.push({ bolt, from });
     } else if (rests[bolt] === last.from) {
       slides--;
-      last = undefined;
+      done.pop();
     }
     if (shown && (shown.bolt === bolt)) shown = undefined;
     looking = undefined;
@@ -111,7 +116,9 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
   function heed({ kind, id, x, y }: Touch) {
     const place = onLid({ x, y });
     if (kind === 'down') {
-      if (held || !place) return;
+      // One finger at a time, the newest: a lift that was never heard of leaves nothing held.
+      letGo();
+      if (!place) return;
       cursor = undefined;
       const [nearest] = [...bolts.keys()].sort((a, b) => off(a, place) - off(b, place));
       if (off(nearest, place) <= FINGER.near) take(nearest, { id, grip: (bolts[nearest].isAcross ? place.x : place.y) - at[nearest] });
@@ -120,6 +127,19 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     if (held?.finger?.id !== id) return;
     if (place && kind !== 'lost') slide((bolts[held.bolt].isAcross ? place.x : place.y) - held.finger.grip);
     if (kind !== 'move') letGo();
+  }
+
+  function undo(many = 1) {
+    if (freeAt !== undefined) return;
+    letGo();
+    for (let left = many; left > 0 && done.length; left--) {
+      const { bolt, from } = done.pop()!;
+      rests[bolt] = from;
+      slides--;
+      tell('put back', bolt);
+    }
+    shown = looking = undefined;
+    quietSince = time;
   }
 
   /** The nearest bolt that way from the one the keys are at. */
@@ -173,6 +193,9 @@ export function startBox(lid: Lid, round: Round, seed: number, onLid: (place: { 
     get took() { return freeAt ?? time; },
     get since() { return freeAt === undefined ? undefined : time - freeAt; },
     get result() { return result; },
+    get canUndo() { return done.length > 0 && freeAt === undefined; },
+    undo: () => undo(),
+    startAgain: () => undo(done.length),
     tick(seconds, asked) {
       if (result) return;
       time += seconds;

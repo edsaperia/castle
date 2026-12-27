@@ -137,6 +137,29 @@ describe('a run at the puzzle box', () => {
     expect(run.slides).toBe(4);
   });
 
+  it('takes slides back, one or all, and has them count for nothing', () => {
+    const run = start(SMALL);
+    expect(run.canUndo).toBe(false);
+    slide(run, 2, 4);
+    slide(run, 1, 0);
+    run.undo();
+    tick(run, 0.3);
+    expect([run.at, run.slides]).toEqual([[0, 2, 4], 1]);
+    slide(run, 1, 3);
+    run.startAgain();
+    tick(run, 0.3);
+    expect([run.at, run.slides, run.canUndo]).toEqual([[0, 2, 2], 0, false]);
+  });
+
+  it('is never left holding a bolt by a finger whose lift was lost', () => {
+    const run = start(SMALL);
+    tick(run, TICK, { touches: [finger('down', 0.5, 3.5)] });
+    tick(run, TICK, { touches: [{ ...finger('down', 3.5, 4), id: 2 }] });
+    expect(run.held).toBe(1);
+    tick(run, TICK, { touches: [{ ...finger('move', 3.5, 5), id: 2 }] });
+    expect([run.at[0], run.at[1]]).toEqual([0, 3]);
+  });
+
   it('takes the bolt that is nearest to a finger just beside it, and none from far off', () => {
     const run = start(SMALL);
     tick(run, TICK, { touches: [finger('down', 2.7, 4.2)] });

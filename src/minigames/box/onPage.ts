@@ -59,6 +59,13 @@ export function opening(place: BoxPlace, lid: Lid, round: Round, seed: number): 
       return { task: TASK, ...(run.slides > 0 && { left: run.slides === 1 ? 'one slide' : `${run.slides} slides` }), ...(now && { now }) };
     },
     intro: INTRO,
+    get actions() {
+      return run.since === undefined ? [{ name: 'again', label: 'Again', key: 'KeyR', isOff: !run.canUndo }, { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo }] : [];
+    },
+    act(name) {
+      if (name === 'undo') run.undo();
+      if (name === 'again') run.startAgain();
+    },
     button: 'Take',
     meter: undefined,
     meterName: '',

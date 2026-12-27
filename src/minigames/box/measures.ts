@@ -11,7 +11,7 @@ export const FINGER = { near: 0.42, glides: 14, pushes: 0.15 } as const;
 /** With keys, a bolt that is held goes a square at a time, one in so many seconds. */
 export const KEYS = { each: 0.15 } as const;
 /** From when the gold bolt is free, in seconds: it slides out, the rest draw back one after another, the lid swings up, and it is over. */
-export const OPENS = { out: 0.32, bolts: 0.45, each: 0.07, lid: 1.35, swings: 0.8, over: 4.4 } as const;
+export const OPENS = { out: 0.32, bolts: 0.45, each: 0.07, lid: 1.35, swings: 0.8, over: 4.9 } as const;
 
 /** A square of the lid; the rim round it; how thick the box is, and what it stands on. */
 export const SQUARE = metres(0.09);
