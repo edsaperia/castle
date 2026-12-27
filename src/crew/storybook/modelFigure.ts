@@ -297,11 +297,11 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       const [x, y, z] = model.bones[number.root].at;
       bones.root.position.set(x + move[0], y + move[1], z + move[2]);
       bones.chest.scale.setScalar(1);
-      const { ahead, left } = performance?.tilt ?? { ahead: 0, left: 0 };
+      const { ahead, left, about = ROPE_HOLD }: Performance['tilt'] = performance?.tilt ?? { ahead: 0, left: 0 };
       leaning.rotation.set(-ahead, 0, left);
       // It leans about its hold, which stays where it is.
-      leaning.position.set(0, ROPE_HOLD, 0).applyQuaternion(leaning.quaternion).negate();
-      leaning.position.y += ROPE_HOLD;
+      leaning.position.set(0, about, 0).applyQuaternion(leaning.quaternion).negate();
+      leaning.position.y += about;
       const [right, up, back] = performance?.offset ?? [0, 0, 0];
       leaning.position.x += right;
       leaning.position.y += up;

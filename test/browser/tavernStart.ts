@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
+import { letBatIn } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -124,12 +125,17 @@ step('another castle is drawn');
 await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
 await page.waitForSelector('.tavern-go', limit);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
-const inAll = () => page.evaluate(() => (window as any).castleChecks.heist.plan.beats.reduce((sum: number, { target }: { target: number }) => sum + target, 0)) as Promise<number>;
-const hard = await inAll();
 await page.tap('.tavern-words.by-dice');
-await page.tap('.tavern-choice:has-text("Easy")');
+await page.waitForSelector('.tavern-choice:has-text("Easy")');
+// All in one picture, for the plan is made again once its minigames are placed, with their times in it.
+const { hard, easy } = await page.evaluate(() => {
+  const inAll = () => (window as any).castleChecks.heist.plan.beats.reduce((sum: number, { target }: { target: number }) => sum + target, 0) as number;
+  const hard = inAll();
+  [...document.querySelectorAll<HTMLElement>('.tavern-choice')].find(({ textContent }) => textContent!.includes('Easy'))!.click();
+  return { hard, easy: inAll() };
+});
 // 1.35 of the plan's own times, where Hard was 0.8.
-assert.ok(Math.abs((await inAll()) / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${await inAll()} s`);
+assert.ok(Math.abs(easy / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${easy} s`);
 step('how hard, chosen when the plan is ready, changes the times that are played');
 await page.tap('.tavern-go');
 assert.equal(await stage(), 'briefing');
@@ -236,11 +242,12 @@ await playClimbOut(page);
 await setOut();
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
 for (let i = 0; i < beats; i++) {
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  await letBatIn(page);
   await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   // A shot in that room is played first, and then the player walks on to where the beat ends.
   await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+  // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keysFor, readPack, recordingsFor, writePack } from '../src/narrator/pack';
 import { phrasesOf } from '../src/narrator/phrases';
 import { createNarrator } from '../src/narrator/narrator';
-import { createVoice, deviceVoice, type Voice } from '../src/narrator/voice';
+import { createVoice, type Voice } from '../src/narrator/voice';
 import type { Speaker } from '../src/sounds/speaker';
 
 const packOf = (...keys: string[]) => ({ has: (key: string) => keys.includes(key) });
@@ -68,11 +68,12 @@ async function pass(seconds: number) {
 }
 const speakerOf = (): Speaker => ({ context: mixer as unknown as AudioContext, wake() {}, onOpen() {} });
 const FILE = () => writePack(new Map([['one,', bytes(10)], ['two.', bytes(5)], ['three.', bytes(20)]])).buffer as ArrayBuffer;
-const device = () => { const said: string[] = []; return { said, speak: (own: { text: string }) => void said.push(own.text), cancel() {}, getVoices: () => [] as SpeechSynthesisVoice[] }; };
 
 describe('the narrator’s voice', () => {
   it('says a line’s recordings one after another, with a breath between, and tells as it begins and ends', async () => {
     const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
     const told: boolean[] = [];
     voice.onSpeaking = (is) => told.push(is);
     voice.say('One, two.', 'after');
@@ -85,9 +86,11 @@ describe('the narrator’s voice', () => {
   });
   it('ends the phrase it is in before the next line, and drops the rest', async () => {
     const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
     voice.say('One, two.', 'after');
     await pass(0);
-    await pass(0.5);
+    await pass(0.6);
     voice.say('Three.', 'after');
     await pass(0);
     const [one, two, three] = mixer.started;
@@ -96,8 +99,22 @@ describe('the narrator’s voice', () => {
     expect(three.at).toBeGreaterThanOrEqual(one.at + one.seconds);
     expect(three.at).toBeLessThan(one.at + one.seconds + 0.1);
   });
+  it('cuts a phrase off for the next line, if its end is not soon', async () => {
+    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
+    voice.say('Three.', 'after');
+    await pass(0);
+    await pass(0.5);
+    voice.say('One, two.', 'after');
+    await pass(0);
+    expect(mixer.started[0].stopped).toBeLessThan(0.6);
+    expect(mixer.started[1].at).toBeLessThan(0.7);
+  });
   it('cuts in at once with a wrong turn', async () => {
     const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
     voice.say('One, two.', 'after');
     await pass(0);
     await pass(0.5);
@@ -106,48 +123,67 @@ describe('the narrator’s voice', () => {
     expect(mixer.started[0].stopped).toBeLessThan(0.6);
     expect(mixer.started[2].at).toBeLessThan(0.7);
   });
-  it('has the device say what it has no recording of, and everything if the recordings do not come', async () => {
-    const own = device();
-    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE(), device: own as never });
+  it('says nothing for a line it has no recording of, and stops the one before, which is of a moment that is over', async () => {
+    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
+    voice.say('One, two.', 'after');
+    await pass(0.1);
     voice.say('Four.', 'after');
     await pass(0);
-    expect([own.said, voice.last?.by, mixer.started]).toEqual([['Four.'], 'device', []]);
-    const other = device();
-    createVoice({ speaker: speakerOf(), fetchPack: () => new Promise(() => {}), device: other as never }).say('One, two.', 'after');
-    await pass(2);
-    expect(other.said).toEqual([]);
-    await pass(1.5);
-    expect(other.said).toEqual(['One, two.']);
+    expect([voice.isSpeaking, voice.unsaid, mixer.started.length]).toEqual([false, ['Four.'], 2]);
+    expect(mixer.started[1].stopped).toBeDefined();
   });
-  it('asks the device for a British voice, or for an English one', () => {
-    const voices = ['fr-FR', 'en-US', 'en_GB'].map((lang) => ({ lang }) as SpeechSynthesisVoice);
-    expect(deviceVoice(voices)?.lang).toBe('en_GB');
-    expect(deviceVoice(voices.slice(0, 2))?.lang).toBe('en-US');
-    expect(deviceVoice(voices.slice(0, 1))).toBeUndefined();
+  it('drops a line whose recordings are opened too late, and tells how long one takes that is said', async () => {
+    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => FILE() });
+    voice.prepare();
+    await pass(0);
+    const took: number[] = [];
+    let opened = () => {};
+    mixer.decodeAudioData = () => new Promise((done) => { opened = () => done({ duration: 1 }); });
+    voice.say('Three.', 'now', (seconds) => took.push(seconds));
+    mixer.currentTime += 1.5;
+    opened();
+    await pass(0);
+    expect([mixer.started, took]).toEqual([[], []]);
+    voice.say('Three.', 'now', (seconds) => took.push(seconds));
+    await pass(0);
+    expect(took[0]).toBeCloseTo(1 + 0.02 + 0.34);
+  });
+  it('asks again for recordings that did not come', async () => {
+    let asked = 0;
+    const voice = createVoice({ speaker: speakerOf(), fetchPack: async () => { if (++asked === 1) throw new Error('no connection'); return FILE(); } });
+    voice.prepare();
+    await pass(0);
+    expect(voice.canBeHeard).toBe(false);
+    voice.prepare();
+    voice.prepare();
+    await pass(0);
+    expect([voice.canBeHeard, asked]).toEqual([true, 2]);
   });
 });
 
 describe('the narrator', () => {
   function make(kept?: string) {
     const said: string[] = [];
-    const voice = { say: (line: string, when: string) => void said.push(`${when}: ${line}`), hush: () => void said.push('hush'), prepare() {}, isSpeaking: false, canBeHeard: true, onSpeaking: undefined, last: undefined } as Voice & { canBeHeard: boolean };
+    const voice = { say: (line: string, when: string) => void said.push(`${when}: ${line}`), hush: () => void said.push('hush'), prepare() {}, has: (line: string) => line !== 'No recording.', isSpeaking: false, canBeHeard: true, onSpeaking: undefined, last: undefined, unsaid: [] as string[] } as Voice & { canBeHeard: boolean };
     const store = new Map(kept ? [['castle narrator', kept]] : []);
     const page = { dataset: {} as Record<string, string> };
     const narrator = createNarrator({ getItem: (key) => store.get(key) ?? null, setItem: (key, value) => void store.set(key, value) }, voice, () => {}, page as unknown as HTMLElement);
     return { said, voice, store, page, narrator };
   }
-  it('says nothing aloud with words only, and keeps the choice', () => {
-    const { said, narrator, store, page } = make('words only');
+  it('says nothing aloud with the voice off, and keeps the switches', () => {
+    const { said, narrator, store, page } = make('{"voice":false}');
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.tell('B.');
     expect([said, page.dataset.narrated]).toEqual([[], 'full']);
-    narrator.telling = 'voice only';
-    expect(store.get('castle narrator')).toBe('voice only');
+    narrator.set({ voice: true, words: false });
+    expect(store.get('castle narrator')).toBe('{"voice":true,"words":false}');
     expect(page.dataset.narrated).toBe('none');
   });
-  it('shows the words of a voice alone until it can be heard, and does not use a line up in silence', () => {
-    const { said, narrator, voice, page } = make('voice only');
+  it('shows words that are switched off whenever they cannot be heard, and does not use a line up in silence', () => {
+    const { said, narrator, voice, page } = make('{"words":false}');
     voice.canBeHeard = false;
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.follow(1, { step: 'a', words: 'A.' });
@@ -156,6 +192,11 @@ describe('the narrator', () => {
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.follow(1, { step: 'a', words: 'A.' });
     expect([said, page.dataset.narrated]).toEqual([['after: A.'], 'none']);
+    narrator.follow(0.1, { step: 'b', words: 'No recording.' });
+    expect(page.dataset.narrated).toBe('small');
+  });
+  it('has both on at first, and whatever was kept', () => {
+    for (const kept of [undefined, 'null', 'nonsense', '3']) expect(make(kept).narrator.telling).toEqual({ voice: true, words: true });
   });
   it('says a scene’s own line at once, over the heist’s, which waits until it is over', () => {
     const { said, narrator } = make();

@@ -1,0 +1,81 @@
+# Builds the heist from edsaperia/castle and publishes it at https://edsaperia.github.io/heist/.
+# This file is written in edsaperia/castle, in sites/heist/: change it there, and copy it here.
+name: Deploy to GitHub Pages
+
+on:
+  # After each merge in edsaperia/castle.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if the castle's main has not moved
+        type: boolean
+        default: false
+  # A backstop, in case nobody runs it.
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never cancel a deploy: a newer run waits its turn instead.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.look.outputs.commit }}
+      moved: ${{ steps.look.outputs.moved }}
+    steps:
+      # The site itself says which commit of the castle it was built from, in commit.txt.
+      - id: look
+        env:
+          FORCED: ${{ inputs.force || false }}
+        run: |
+          commit=$(git ls-remote https://github.com/edsaperia/castle.git refs/heads/main | cut -f1)
+          [ "${#commit}" = 40 ] || { echo "The castle's main could not be read."; exit 1; }
+          deployed=$(curl --fail --silent --location "https://edsaperia.github.io/heist/commit.txt?now=$(date +%s)" || true)
+          moved=true
+          if [ "$deployed" = "$commit" ] && [ "$FORCED" != true ]; then moved=false; fi
+          echo "The castle's main is at $commit, and the site is from ${deployed:-nothing yet}."
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: look
+    if: needs.look.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SITE: heist
+      SOURCE_COMMIT: ${{ needs.look.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: edsaperia/castle
+          ref: ${{ needs.look.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      # Fails with a 404 until Pages is switched on (Settings, Pages, Source: GitHub Actions).
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
