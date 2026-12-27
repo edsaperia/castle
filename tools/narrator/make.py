@@ -20,7 +20,9 @@ NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 20 30 45 60'.split(), 'zero one
 def name(phrase): return re.sub(r'[^a-z0-9]+', '-', phrase[:-1]) + ('.ends' if phrase[-1] == '.' else '.on') + '.wav'
 def plain(words):
     """As two ears would agree on it: "bedchamber" and "bed chamber", "10" and "ten", "straight onto" and "straight on to"."""
-    words = re.sub(r'\d+', lambda n: NUMBERS.get(n[0], n[0]), words.lower().replace('jeweled', 'jewelled'))
+    words = re.sub(r'\d+', lambda n: NUMBERS.get(n[0], n[0]), words.lower())
+    # Spelt the American way, or as another word that sounds the same.
+    for one, ours in [('jeweled', 'jewelled'), ('armor', 'armour'), ('stare', 'stair'), ('pass ', 'past '), ('saks', 'sacks')]: words = words.replace(one, ours)
     return re.sub(r'[^a-z]', '', words)
 
 def trimmed(sound):
