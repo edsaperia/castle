@@ -143,6 +143,16 @@ export function startSwoop(hall: Hall): SwoopRun {
     const k = i - Math.floor(i);
     return { ...a, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * k };
   };
+  /** He comes to each at its own height, and goes up a little between two. */
+  function heightAt(along: number): number {
+    const next = passed.findIndex(({ s: by }) => by >= along);
+    const [to, from] = [passed[next < 0 ? passed.length - 1 : next], passed[next < 0 ? passed.length - 1 : next - 1]];
+    if (!to) return high;
+    const [a, b] = [from ? candles[from.candle].y : high, candles[to.candle].y];
+    const far = to.s - (from?.s ?? 0);
+    const k = far > 1e-6 ? clamp((along - (from?.s ?? 0)) / far, 0, 1) : 1;
+    return a + (b - a) * ease(k) + HALL.rise * 0.75 * Math.sin(Math.PI * k) * Math.min(1, far / 2);
+  }
   function flies(seconds: number, isHeld: boolean) {
     // The bend a little ahead of him and behind him: he eases into it.
     let bend = 0;
@@ -190,8 +200,7 @@ export function startSwoop(hall: Hall): SwoopRun {
       goesOn(WORTH.loop);
       tell('loop', { run: combo });
     }
-    const off = Math.min(...passed.filter(({ candle, s: by }) => lit[candle] || Math.abs(by - s) < 2).map(({ s: by }) => Math.abs(by - s)), 9);
-    const up = high + HALL.rise * 0.75 * ease(off / 1.3);
+    const up = heightAt(s);
     y += (floor + (up - floor) * ease((time - since) / FLYING.up) - y) * (1 - Math.exp(-9 * seconds));
     const end = length();
     if (s < end) return;

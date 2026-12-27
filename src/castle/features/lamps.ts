@@ -13,7 +13,7 @@ declare module '../feature' {
 }
 
 /** What the player meets of a lamp: a post for a candelabrum, and a block for a fireplace. Others are over the player's head. */
-function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[] {
+export function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[] {
   if (kind === 'Floor candelabrum') return [new THREE.CylinderGeometry(CANDELABRUM_RADIUS, CANDELABRUM_RADIUS, 0.8, 8).translate(x, z + 0.4, -y)];
   if (kind !== 'Fireplace') return [];
   const { width, depth, height } = FIREPLACE_BLOCK;
@@ -35,8 +35,8 @@ export const lamps = feature({
 
   view({ materials: { library, light } }) {
     const shapes = createLampShapes(library, light);
-    return ({ castle: { dressed }, rooms }) => {
-      const { object, showFor, burn, dispose } = createLampsView(dressed.lamps, dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels);
+    return ({ castle: { dressed, snuffed }, rooms }) => {
+      const { object, showFor, burn, dispose } = createLampsView([...dressed.lamps, ...dressed.candlelit], dressed.roomNumbers, shapes, library, light, rooms, dressed.dentils.mantels, snuffed);
       return { object, showFor, move: burn, dispose };
     };
   },
