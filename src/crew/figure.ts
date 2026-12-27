@@ -98,7 +98,7 @@ export interface Figure {
 }
 
 /** A soft dark round under the feet, so that the animal stands on the ground and does not float over it. */
-function shadowDisc(across: number): THREE.Mesh {
+export function shadowDisc(across: number): THREE.Mesh {
   const size = 32;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {

@@ -20,7 +20,8 @@ const OFF_GATES = 8;
 /** Which of the shortest it is, by the seed. */
 const AMONG = 3;
 
-export function findWayUnder(plan: FloorPlan): WayUnder | null {
+/** `only` is a room that it is to leave from, if any. */
+export function findWayUnder(plan: FloorPlan, only?: string): WayUnder | null {
   const { cuts } = plan.floors[0];
   const cells = planCellsOf(cuts);
   // On both floors down there, for it may go deeper to pass under a moat.
@@ -55,7 +56,7 @@ export function findWayUnder(plan: FloorPlan): WayUnder | null {
   });
 
   for (const kind of FROM) {
-    const ways = plan.rooms.filter((room) => room.kind === kind && room.floor === 0).flatMap((room) => room.cells.flatMap((cell) => wayFrom(room, cell)));
+    const ways = plan.rooms.filter((room) => room.kind === kind && room.floor === 0 && room.purpose === undefined && (only === undefined || room.id === only)).flatMap((room) => room.cells.flatMap((cell) => wayFrom(room, cell)));
     ways.sort((a, b) => a.clearAt - b.clearAt);
     if (ways.length > 0) return ways[Math.floor(createRng(plan.seed * 6151 + 5)() * Math.min(AMONG, ways.length))];
   }

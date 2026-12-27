@@ -1,3 +1,4 @@
+import { NAMES } from './heist/crewNames';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
@@ -13,6 +14,7 @@ import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
+import { nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -61,6 +63,7 @@ import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
+import { campaignHeist } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -93,7 +96,9 @@ let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
 const heistMode = createHeistMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), SITE);
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
-const hardness = createHardness(deviceStore);
+/** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
+const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+const hardness = campaign?.hardness ?? createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
   // On the way in, over the wall, the opening has the player, as the fox, whoever's beat is first.
@@ -251,7 +256,7 @@ function aimFromBody(): View | undefined {
 }
 let store: ModelStore | undefined;
 /** What is asked for of this castle, and of the next. */
-let wanted = asked.recipe;
+let wanted = campaign?.castle.recipe ?? asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -263,6 +268,7 @@ let eye: View | undefined;
 const seedAsked = asked.seed ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
+nameHouse(seedAsked, asked.recipe.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
@@ -280,9 +286,10 @@ drawing.catch(() => {});
 
 const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
+if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
 if (heistMode.isOn()) asked.sky.time ??= 'night';
 const opening = createOpening({
-  mode: heistMode, hardness,
+  mode: heistMode, hardness, campaign,
   sky: {
     asked: () => asked.sky,
     now: () => skyOver(seedNow, asked.sky),
@@ -365,11 +372,16 @@ async function build(seed: number) {
     if (own === latest && isDrawing()) making.textContent = `This is taking longer than usual. Still ${stage.name}.`;
   }, LONG);
   document.body.classList.add('making', 'drawing');
+  nameHouse(seed, recipe.house);
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    const planned = workshop.make('plan', { recipe, seed, isHeist });
+    const planned = workshop.make('plan', { recipe, seed, isHeist }).then((plan) => {
+      // The plan may be of a seed after the one asked for.
+      nameHouse(plan.seed, recipe.house);
+      return plan;
+    });
     planned.then((plan) => {
       if (own !== latest) return;
       sheet.draw(blueprint = blueprintOf(plan));
@@ -708,7 +720,7 @@ function walkAndDraw(now: number) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
       heistPlay.beginCut();
-      cutView.play(cut.kind, `The ${cut.to}`, cut.side);
+      cutView.play(cut.kind, NAMES[cut.to], cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);

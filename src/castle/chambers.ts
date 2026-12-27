@@ -16,7 +16,7 @@ import { lanesOf } from './lanes';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -360,7 +360,7 @@ export interface CastleTaste { timber: Timber; dyes: readonly string[]; /** One 
 export function tasteOf(chance: (name: string) => number): CastleTaste {
   const dyes = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
   /** Of these a castle has every design, for they are small or in different rooms. */
-  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Crates', 'Tall bookcase']);
+  const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Crates', 'Tall bookcase', 'Wall chain']);
   return {
     timber: chance('furniture timber') < 0.6 ? 'oak' : 'walnut',
     dyes,
@@ -427,6 +427,8 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       ...(isLarge ? ['Work table', 'Crates', 'Firewood', 'Bottle rack', 'Sacks', 'Dresser', 'Work table', 'Barrels'] as const : [])];
     case 'library': return [...(as.isAsked ? ['Tall bookcase', 'Tall bookcase'] as const : []), 'Tall bookcase', 'Reading table', 'Bookcase and ladder', 'Tall bookcase', 'Globe', 'Tall bookcase', 'Lectern', ...(isLarge ? ['Reading table', 'Desk'] as const : []),
       ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
+    case 'dungeon': return ['Gaoler table', 'Key board', 'Turned portrait', 'Barrels', 'Sacks'];
+    case 'dungeon cell': return [['Cell bench', 'Wall chain'], 'Wall chain'];
     case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
 }

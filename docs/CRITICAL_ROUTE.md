@@ -11,6 +11,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
   - `in a chest`: a store room on the ground floor, by a court if it can be, with a chest in it.
   - `underneath`: the cellar that the secret passage leads from, with the wall it is in as the `entry` ([UNDERGROUND.md](UNDERGROUND.md)). Not given where the castle has none.
 - **Rounds** (`round`, from 1): after each the whole crew leaves or goes on deeper (Ed, 2026-12-27). The castle doesn't choose how deep a round goes: the stops' heights do.
+- **A dungeon** (`dungeon`), for whoever is caught ([UNDERGROUND.md](UNDERGROUND.md)). A stop can be for the `dungeon` too, such as to spring somebody: it is the gaoler's room, wherever the castle has it, so a way to it or from it climbs as it has to.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
 The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked up there, which the generator hands back. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
@@ -22,7 +23,7 @@ The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked 
 3. **Floor plan** (`placeStop` in `layOut.ts`). A stop is six cells or more where they fit. A chapel is three cells wide and four or five long, two storeys high, with an octagon for its apse, and is entered at the other end; or else a plain long room. Great halls are two storeys high too, and kitchens and stables stand by a court if they can. The next stair up is near. None of the castle's own rooms opens from a stop. The wall-walk opens from the path of whoever comes over the wall, or from a room beside it, where they touch.
 4. **Dressing** (`src/castle/askedRooms.ts` and those who use it). The room is furnished for its purpose. It keeps some walls without windows, and has no balcony and mostly no fireplace, for its shelves, racks or pictures. No other room is made what is to be the only one: it is a parlour or a picture gallery instead. A castle may still have other great halls, on other floors.
 
-Some stops are not rooms of their own, but are found on the finished plan: the **gate hall** and the **crown room**, the nearest **court**, the **wall-walk**, and a **way**, which is a room on its floor near the stops before and after it.
+Some stops are not rooms of their own, but are found on the finished plan: the **gate hall** and the **crown room**, the nearest **court**, the **wall-walk**, the **dungeon**, and a **way**, which is a room on its floor near the stops before and after it.
 
 ## What can't be given
 

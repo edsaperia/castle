@@ -1,5 +1,6 @@
 // What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
+import { NAMES } from './crewNames';
 import type { Clock } from './clock';
 import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
@@ -130,7 +131,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}${held}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
+          line(`${plan.crew.length > 1 ? `${NAMES[plan.beats[clock.beat].who]} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
         ]);
       }
       const results = () => {

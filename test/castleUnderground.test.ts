@@ -187,7 +187,7 @@ describe('light wells', () => {
       return { castle, wells: castle.plan.underground!.lightWells, see: looker(castle), sight: new Sightlines(castle.dressed.storeys) };
     });
   }, 60_000);
-  const eachWell = (check: (one: (typeof castles)[number], well: LightWell) => void) => castles.forEach((one) => { expect(one.wells.length).toBeGreaterThan(0); one.wells.forEach((well) => check(one, well)); });
+  const eachWell = (check: (one: (typeof castles)[number], well: LightWell) => void, which = castles) => which.forEach((one) => { expect(one.wells.length).toBeGreaterThan(0); one.wells.forEach((well) => check(one, well)); });
   /** The well's own ways: out through the middles of its sides, and so far along them from a corner. */
   const waysOf = ({ castle }: (typeof castles)[number], { cell, at: [x, y] }: LightWell) => castle.dressed.storeys.cells.get(cell)!.sides.map(({ from, to }) => {
     const out: Point = [(from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y];
@@ -280,7 +280,8 @@ describe('light wells', () => {
     });
   });
 
-  it('all that is seen up them and down them is drawn', () => {
+  // One castle at a time, for it is slow work.
+  it.each(WITH_WELLS.map((_, i) => i))('all that is seen up them and down them is drawn, in castle %i', (i) => {
     eachWell(({ castle, see, sight }, well) => {
       const { storeys } = castle.dressed;
       let seenDown = 0;
@@ -307,6 +308,6 @@ describe('light wells', () => {
         }
       }
       expect(seenDown).toBeGreaterThan(100);
-    });
+    }, [castles[i]]);
   });
 });

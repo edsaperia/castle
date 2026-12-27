@@ -256,9 +256,10 @@ describe('the goal of a scene', () => {
       const { plan, names } = heistOf(seed);
       plan.beats.forEach((own, i) => {
         const { joins, words, does } = goalOf(plan, i, names);
-        expect(words).toMatch(/^(First,|Next,|Then|Here|Last of all,) (I|Mouse|Bat|Dog) .+\.$/);
+        expect(words).toMatch(/^(Next,|Then|Here|Last of all,) (I|Mouse|Bat|Dog) .+\.$/);
         expect(words.split(' ').length, words).toBeLessThanOrEqual(10);
-        expect(joins === 'First,').toBe(i === 0);
+        // *First* was the climb over the wall.
+        expect(joins).not.toBe('First,');
         expect(joins === 'Last of all,').toBe(own.item?.kind === 'Crown');
         // The thing is named if and only if there is one, and no guard, rope or window is.
         for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
