@@ -90,8 +90,8 @@ def bat_behind(M, B, hs):
         for c in range(C):
             u = c / (C - 1) * 2 - 1; a = math.pi - u * (1.95 + .25 * t); h = lerp(z1, z0 + (.075 if c % 2 else 0) * (1), t); p = B.on(a, min(max(h, B.rows[0][0]), B.sh), .045 + .10 * t + (.018 if c % 2 == 0 else -.004)); row.append(A(p[0], p[1], h + (.26 if r == 0 and c in (1, 7) else (.04 if r == 0 and c in (3, 5) else 0))))
         P.append(row)
-    g = M.grid(np.array(P), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: '#352a33' if c % 2 else '#40333d', False, FUR, soft=.35, flip=True)
-    M.grid(np.array(P) * A(.97, .97, 1), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), '#7a4a4a', False, FUR, soft=.35)
+    g = M.grid(np.array(P), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: hs['colours'][0] if r == R - 2 or c in (0, C - 2) else ('#352a33' if c % 2 else '#40333d'), False, FUR, soft=.35, flip=True)
+    M.grid(np.array(P) * A(.97, .97, 1), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: hs['colours'][c % 2], False, FUR, soft=.35)
     P = np.array(P)
     for c in range(0, C, 2): M.tube([P[r, c] * A(1.02, 1.02, 1) for r in range(R)], [.013, .012, .011, .010, .008, .004], ['chest'] + ['cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2') for r in range(1, R)], '#241c22', n=4)
 
@@ -218,7 +218,7 @@ def ram_behind(M, B, hs):
 def owl(M, B, hs, f):
     H = B.H0 + A(0, 0, .120); st = len(M.V); C, D, L = '#a87b52', '#6f4c34', '#f3e2c2'
     skull = blend((ell((0, .01, .01), (.225, .190, .180)), 0), (both(ell((.085, -.115, .0), (.100, .062, .110))), .05))
-    ball_head(M, H, skull, [((0, -.135, 0), 58), ((0, -.115, 0), 84), ((0, -.07, 0), 76), ((0, -.03, 0), 80), ((0, .02, 0), 104), ((0, .03, 0), 142)], lambda r, c: L if r < 2 else (D if r == 2 or (r + c) % 3 == 0 else C), 16, (0, -.178, .0), (0, .205, .0), soft=.5)
+    ball_head(M, H, skull, [((0, -.135, 0), 58), ((0, -.115, 0), 84), ((0, -.07, 0), 76), ((0, -.03, 0), 80), ((0, .02, 0), 104), ((0, .03, 0), 142)], lambda r, c: L if r < 2 or r == 4 else (D if r == 2 or (r + c) % 3 == 0 else C), 16, (0, -.178, .0), (0, .205, .0), soft=.5)
     J = f['jaw']; M.tube([H + A(0, -.175, .020), H + A(0, -.215, .000), H + A(0, -.222, -.045)], [(.026, .020), (.024, .020), (.006, .006)], 'head', '#e8a93a', n=6, tip=.012, base=True, soft=.4)
     if J > 4: M.tube([H + A(0, -.178, -.030), H + A(0, -.190, -.052 - J * .001)], [(.018, .010), (.006, .005)], 'head', '#b97a24', n=5, tip=.006, base=True)
     for g in (1, -1):
@@ -230,8 +230,8 @@ def owl(M, B, hs, f):
 
 
 def owl_behind(M, B, hs):
-    wings(M, B, '#a87b52', '#6f4c34', .46, .025); p = B.rig.at('tail0')
-    for x in (-1, 0, 1): M.tube([p + A(x * .05, -.06, .0), p + A(x * .07, .05, -.10), p + A(x * .08, .08, -.19)], [(.045, .02), (.046, .016), (.03, .012)], 'tail0', '#6f4c34' if x else '#a87b52', n=5, tip=.02, soft=.4)
+    wings(M, B, '#a87b52', '#f7e9cc', .46, .025); p = B.rig.at('tail0')
+    for x in (-1, 0, 1): M.tube([p + A(x * .05, -.06, .0), p + A(x * .07, .05, -.10), p + A(x * .08, .08, -.19)], [(.045, .02), (.046, .016), (.03, .012)], 'tail0', ['#6f4c34' if x else '#a87b52', '#f7e9cc'], n=5, tip=.02, soft=.4)
 
 
 # ---------------------------------------------------------------- peacocks: mostly train
