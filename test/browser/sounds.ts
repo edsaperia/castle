@@ -94,12 +94,14 @@ try {
     return Array.from({ length: 32 }, (_, k) => (k * Math.PI) / 16).sort((a, b) => far(b) - far(a))[0];
   }, [x, y, z]);
   const levels: Record<string, number> = {};
-  for (const [name, keys] of [['creeping', ['KeyC']], ['walking', []], ['running', ['ShiftLeft']]] as const) {
+  for (const [name, keys] of [['creeping', []], ['walking', []], ['running', ['ShiftLeft']]] as const) {
     await stand(x, y, z, yaw);
+    // Crouched before the first step, which comes at once. C crouches until it is pressed again.
+    if (name === 'creeping') await page.keyboard.press('KeyC');
     await wait(1);
+    assert.equal(await checks('checks.fox().crouching'), name === 'creeping');
     const listening = level(2.4);
     const steps = await walk(2.6, ...keys);
-    // C crouches until it is pressed again.
     if (name === 'creeping') await page.keyboard.press('KeyC');
     levels[name] = (await listening).peak;
     assert.ok(steps.length >= 2, `${name}: ${steps.length} steps`);
