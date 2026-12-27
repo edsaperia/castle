@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import type * as THREE from 'three';
+import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { isBeforeClimb } from '../src/castle/climbWindow';
 import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -7,6 +9,7 @@ import { overBanner } from '../src/castle/wallPlants';
 import { settle } from '../src/castle/wish';
 import { CASTLES } from '../src/campaign/castles';
 import { CLIMBER_SEASONS, CLIMBER_SHEET, paintClimbers } from '../src/materials/climbers';
+import { createMaterialLibrary } from '../src/materials/library';
 import { climbersOf, HOUSE_TILES, plantOf, type HousePlant } from '../src/materials/housePlants';
 
 /** By castle, as Ed's issue #236 has them. */
@@ -42,6 +45,16 @@ describe('the plant of each house', () => {
   it('is no other than the mixture where a castle is nobody\'s', () => {
     expect(plantOf('none')).toBeUndefined();
     expect(climbersOf('none', 3)).toEqual(paintClimbers(3));
+  });
+
+  it('takes the place of the last castle\'s on the page, and is sent to the graphics chip', () => {
+    const materials = createCastleMaterials(createMaterialLibrary(1, new Map()));
+    const { map } = materials.get('Climbers') as THREE.MeshLambertMaterial;
+    const before = map!.version;
+    const sheet = climbersOf('swank', 1);
+    materials.replant(sheet);
+    expect((map!.image as { data: Uint8Array }).data).toBe(sheet);
+    expect(map!.version).toBeGreaterThan(before);
   });
 
   it.each(Object.keys(HOUSE_TILES) as HousePlant[])('has a picture for each season, on one sheet as large as the mixture\'s: %s', (plant) => {

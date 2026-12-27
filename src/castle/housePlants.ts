@@ -239,8 +239,8 @@ const creeper: Grower<'creeper'> = (on) => {
         if (on.hang(tile, s, z, options)) { last = z; continue; }
         // By a window, in small pieces.
         const small = [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([x, y]) => on.hang('edge', s + (x * wall.length) / columns / 4, z + y * 0.15, { scale: wide * 0.55, tall: 0.5, isTurned: x > 0 }));
-        // It goes round a window and not over it.
-        if (small.length === 0) break;
+        // It goes round a window or a slit, and never by a tuft of its own over it.
+        if (small.length < 2) break;
       }
       if (last > 0 && roll(`runner ${own}`) < 0.35) on.hang('runner', s + on.between(`runner at ${own}`, -0.15, 0.15), last + 0.5, { scale: 0.9, tall: 0.75, turn: on.between(`runner turn ${own}`, -0.7, 0.7) });
     }
