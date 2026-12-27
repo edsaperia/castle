@@ -174,6 +174,12 @@ async function setOut() {
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
+// The page catches the first cut itself, as it begins, and holds it: it can begin and end while a script asks after it.
+await page.evaluate(() => {
+  const { heist, cut, hold } = (window as any).castleChecks;
+  const at = () => { if (heist.cut && cut().isPlaying) { hold(true); (window as any).caught = heist.cut.kind; } else requestAnimationFrame(at); };
+  at();
+});
 // Up by the minigame, which a script plays well.
 await playClimbOut(page);
 await page.evaluate(() => {
@@ -187,7 +193,7 @@ console.log(`    heard on the wall: ${[...new Set(climbed)].join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
 if (first !== 'fox') {
   // The picture cuts to them as it does later on: by an iris, for they have not been met, from the fox where it is.
-  const kind = await (await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (!heist.cut || !cut().isPlaying) return false; hold(true); return heist.cut.kind; }, null, { ...limit, polling: 'raf' })).jsonValue();
+  const kind = await (await page.waitForFunction(() => (window as any).caught, null, limit)).jsonValue();
   const saidMeanwhile = (await page.textContent('#heist'))!;
   for (const [name, t] of [['closing', 0.25], ['opening', 0.8]] as const) {
     await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), t);
