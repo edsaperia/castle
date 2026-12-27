@@ -18,7 +18,7 @@ import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed, fetchCrew } from './crew/crew';
+import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createMotion, type Motion } from './crew/motion';
@@ -37,6 +37,7 @@ import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
@@ -67,6 +68,9 @@ const link = element<HTMLAnchorElement>('#this-castle');
 
 const { controls, page, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
+/** The tavern, who is there and what the crew wear, for a castle of the campaign named in the address. */
+const table = tableAt(new URLSearchParams(location.search).get('castle'));
+wearOutfit(table.outfit);
 const workshop = createWorkshop();
 /** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
 const prototypes = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })());
@@ -235,6 +239,7 @@ const opening = createOpening({
     go() { minigames.isHeld = false; },
   },
   music: heistMusic.opening,
+  table: () => table,
   heist: heistPlay,
 });
 // At the table nothing of the castle is heard.

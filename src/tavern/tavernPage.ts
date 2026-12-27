@@ -1,5 +1,5 @@
 // The tavern on a page of its own. Its address can name the castle, as the castle's page does (`?seed=12`), and for pictures:
-// `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done.
+// `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done. `castle=mousehold` is the table for that castle; `at=barn`, `crew=fox,mouse` and `outfit=1` change it.
 import { readAddress } from '../castle/address';
 import { blueprintOf } from '../castle/blueprint';
 import { settle } from '../castle/wish';
@@ -11,8 +11,12 @@ import { createSpeaker, wakeOnTouch } from '../sounds/speaker';
 import { createTavernAir } from '../sounds/tavernAir';
 import type { ThingKind } from '../play/carry';
 import { createWorldSounds } from '../sounds/world';
-import type { Sitter } from './crewAtTable';
+import { wearOutfit } from '../crew/crew';
+import type { Outfit } from '../crew/storybook/outfits';
+import { SITTERS, type Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
+import { homeAt, tableAt, wordsFor, type Table } from './tables';
+import { TAVERN_NAMES } from './taverns';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const [canvas, note] = [find<HTMLCanvasElement>('#view'), find('#note')];
@@ -26,8 +30,18 @@ const tell = (error: unknown) => {
   note.hidden = false;
 };
 
+const given = tableAt(address.get('castle'));
+const table: Table = {
+  ...given, at: TAVERN_NAMES.find((name) => name === address.get('at')) ?? given.at,
+  crew: address.has('crew') ? SITTERS.filter((who) => address.get('crew')!.split(',').includes(who)) : given.crew,
+  outfit: address.has('outfit') ? Math.min(5, Math.max(1, Math.round(Number(address.get('outfit')) || 2))) as Outfit : given.outfit,
+};
+
 async function open() {
-  const tavern = await createTavern(canvas);
+  wearOutfit(table.outfit);
+  const crew = address.has('back') ? homeAt(table, address.get('back') !== '') : table.crew;
+  canvas.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
+  const tavern = await createTavern(canvas, 1, { at: table.at, crew });
   Object.assign(window, { tavern });
   const still = address.has('still') ? Number(address.get('still')) : undefined;
   let castles = 0;

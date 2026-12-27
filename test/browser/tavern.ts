@@ -2,7 +2,7 @@
 //   node test/browser/tavern.ts [folder for pictures, or -]
 // It opens at a phone's size held sideways, on a phone whose own page is upright, and on a computer; draws without an error;
 // draws the plan of the castle asked for; is not dark, nor all one colour; the candle goes out; and it says what a picture
-// takes. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// takes. The barn has Fox alone, and Mouse too after a win. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -40,6 +40,9 @@ const SCREENS = [
   { name: 'mouse', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=mouse' },
   { name: 'bat', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=bat' },
   { name: 'dachshund', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=dachshund' },
+  { name: 'barn', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold' },
+  { name: 'barn-spoken-to-nobody', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold&view=bat&speaker=bat' },
+  { name: 'barn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold&back=Goblet,Candlestick' },
   { name: 'candle-out', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&candle=out' },
 ];
 const found = new Map<string, { mean: number; spread: number }>();

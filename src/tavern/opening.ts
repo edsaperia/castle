@@ -28,6 +28,7 @@ import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
+import { ANY_TABLE, homeAt, wordsFor, type Table } from './tables';
 import { createWaiting, type Waiting } from './waiting';
 
 export interface OpeningPage {
@@ -52,6 +53,8 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
+  table?(): Table;
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
 }
@@ -215,16 +218,18 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     page.music.tavern({ flight: FLIES_FOR });
     whole = document.createElement('div');
     whole.id = 'tavern';
+    const table = page.table?.() ?? ANY_TABLE;
+    const crew = home ? homeAt(table, page.heist.clock.state === 'done') : table.crew;
     const picture = document.createElement('canvas');
     picture.className = 'tavern-picture';
-    picture.setAttribute('aria-label', 'A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
+    picture.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
     lines = document.createElement('canvas');
     lines.setAttribute('aria-hidden', 'true');
     lines.hidden = true;
     whole.append(picture, lines);
     body.append(whole);
     try {
-      const made = await createTavern(picture, 1);
+      const made = await createTavern(picture, 1, { at: table.at, crew });
       if (own !== opened) {
         made.dispose();
         return;
@@ -346,7 +351,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
     yield;
     waiting?.dispose();
-    waiting = flight && tavern && createWaiting(at, flight);
+    waiting = flight && tavern && createWaiting(at, flight, (page.table?.() ?? ANY_TABLE).crew);
     waiting?.advance(0);
     for (const { object, material } of waiting?.figures ?? []) page.addFigure(object, material);
   }

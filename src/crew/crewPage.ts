@@ -1,13 +1,19 @@
 // The page that shows the crew side by side, turning, in any pose. What is chosen is kept in its address, so that a link
 // opens the same: `#pose=Climbing&who=bat&turn=3.14&dark&still=1.5` (`turn` in radians, `still` stops the time there).
+// `outfit=1` when the page is opened has them in that outfit.
 import * as THREE from 'three';
 import { hookShape, ropeShape, thingShape } from '../props/playThings';
 import { metres } from '../scale';
 import type { Animal } from './animal';
-import { CREW } from './crew';
+import { CREW, wearOutfit } from './crew';
 import { createFigure, type Figure } from './figure';
 import { createMotion } from './motion';
+import { OWN_OUTFIT, type Outfit } from './storybook/outfits';
 import { SHOWINGS, SHOWN_TABLE, type Showing } from './showing';
+
+/** What they wear, for as long as the page is open. */
+const outfit = Math.min(5, Math.max(1, Math.round(Number(new URLSearchParams(location.hash.slice(1)).get('outfit')) || OWN_OUTFIT))) as Outfit;
+wearOutfit(outfit);
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = find<HTMLCanvasElement>('#view');
@@ -146,7 +152,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
 
 /** Keeps the choices in the address. */
 const remember = () => {
-  const said = new URLSearchParams({ pose: poseMenu.value, ...(whoMenu.value && { who: whoMenu.value }), ...(isOn(dark) && { dark: '' }), ...(!isOn(turning) && { turn: turn.toFixed(2) }) });
+  const said = new URLSearchParams({ ...(outfit !== OWN_OUTFIT && { outfit: String(outfit) }), pose: poseMenu.value, ...(whoMenu.value && { who: whoMenu.value }), ...(isOn(dark) && { dark: '' }), ...(!isOn(turning) && { turn: turn.toFixed(2) }) });
   history.replaceState(null, '', `#${said}`);
 };
 function addressed() {

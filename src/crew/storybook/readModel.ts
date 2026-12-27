@@ -36,6 +36,7 @@ export interface Model {
   /** For each triangle its colour (sRGB) and how softly it is shaded, 0 to 255. */
   readonly faces: Uint8Array;
   readonly shapes: readonly Shape[];
+  /** None in an outfit's own file (`outfits.ts`). */
   readonly clips: Readonly<Record<string, Clip>>;
   /** The painted cloth, a PNG. */
   readonly picture: Uint8Array;
@@ -62,7 +63,7 @@ interface Json {
   skins: { joints: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   images: { bufferView: number }[];
-  extras: { clips: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; isAway?: [boolean, boolean] }>; tracks: number; turns: number; moves: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
+  extras: { clips?: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; isAway?: [boolean, boolean] }>; tracks?: number; turns?: number; moves?: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -106,11 +107,13 @@ export function readModel(file: ArrayBuffer): Model {
 
   // The clips, as `art/storybook/export.py` writes them: for each track its bone (and MOVES if it is that bone's moves), how
   // many keys it has, evenly spread over the clip, and where among all the turns or all the moves they begin.
-  const { tracks: listed, turns, moves } = json.extras;
-  const [list, turned, moved] = [new Uint16Array(bytesOf(listed).buffer), new Int16Array(bytesOf(turns).buffer), new Float32Array(bytesOf(moves).buffer)];
+  // An outfit's file has none.
+  const { tracks: listed, turns, moves, clips: told = {} } = json.extras;
+  const bytesIn = (i: number | undefined) => (i === undefined ? new ArrayBuffer(0) : bytesOf(i).buffer);
+  const [list, turned, moved] = [new Uint16Array(bytesIn(listed)), new Int16Array(bytesIn(turns)), new Float32Array(bytesIn(moves))];
   const clips: Record<string, Clip> = {};
   let next = 0;
-  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(json.extras.clips)) {
+  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(told)) {
     // Many tracks share their times.
     const spread = new Map<number, Float32Array>();
     const timesOf = (keys: number) => {

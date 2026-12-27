@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
-import type { Sitter } from './crewAtTable';
+import { SITTERS, type Sitter } from './crewAtTable';
 import { createTavernCrew, readyCrew } from './crew';
 import { createFinish } from './finish';
 import { flicker, type Strengths } from './lights';
@@ -13,6 +13,8 @@ import { createPlanSheet } from './planSheet';
 import { openRoom } from './room';
 import { createSkyline } from './skyline';
 import { createAir } from './smoke';
+import { ANY_TABLE, type Table } from './tables';
+import { TAVERNS } from './taverns';
 
 /** What the camera is on. */
 export type View = 'all' | 'plan' | 'over the plan' | Sitter;
@@ -63,14 +65,16 @@ const FAR = new THREE.Vector3(...CAMERA).distanceTo(new THREE.Vector3(...LOOK_AT
 /** The slow move in as the scene opens: from how much further off, and how many seconds. */
 const OPENING = { from: 1.09, seconds: 14 };
 
-export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise<Tavern> {
+/** `table`: which tavern it is, and who is there. */
+export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: name, crew: present }: Pick<Table, 'at' | 'crew'> = ANY_TABLE): Promise<Tavern> {
+  const own = TAVERNS[name];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.info.autoReset = false;
   // A phone makes a castle beside this, and has little memory; under the brush nobody sees the difference.
   const isPhone = matchMedia('(pointer: coarse)').matches;
   const sheet = createPlanSheet();
-  const [room] = await Promise.all([openRoom(sheet.texture), readyCrew()]);
-  const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(isPhone ? 2 : 4), createSkyline()];
+  const [room] = await Promise.all([openRoom(sheet.texture, name), readyCrew(present)]);
+  const [crew, air, finish, skyline] = [createTavernCrew(room, seed, own.fire, present), createAir(seed, own.fire), createFinish(isPhone ? 2 : 4), createSkyline()];
   const scene = new THREE.Scene();
   scene.add(room.object, crew.object, air.object, skyline.object);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
@@ -84,6 +88,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   const [eye, target] = [new THREE.Vector3(...CAMERA), new THREE.Vector3(...LOOK_AT)];
   /** How large a part of the scene is seen, beside the whole of it. */
   let close = still.matches ? 1 : OPENING.from;
+
+  /** Somebody who is not there is not looked for: the camera stays on the plan. */
+  const seen = (at: View): View => (SITTERS.includes(at as Sitter) && !present.includes(at as Sitter) ? 'plan' : at);
 
   /** Where a view is seen from, what it looks at, and how much of the scene it takes in. */
   function placed(at: View): { eye: THREE.Vector3; target: THREE.Vector3; close: number } {
@@ -103,12 +110,12 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   const turned = (PLAN.turn * Math.PI) / 180;
   const [upright, sheetUp] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(turned), 0, -Math.cos(turned))];
 
-  let strengths: Strengths = flicker(0);
+  let strengths: Strengths = flicker(0, own);
   function pass(seconds: number) {
     time += seconds;
     // A candle blown out goes at once; one that is lit takes.
     lit += ((isLit ? (isLow ? LOW : 1) : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
-    const burning = flicker(time);
+    const burning = flicker(time, own);
     strengths = { ...burning, candle: burning.candle * lit };
 
     const goal = placed(view);
@@ -148,7 +155,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     look(at) {
       if (at === 'over the plan' && !dive) dive = { began: time, eye: eye.clone(), target: target.clone() };
       else if (at !== 'over the plan') [dive, down] = [undefined, 0];
-      view = at;
+      view = seen(at);
     },
     spot(thing) {
       const home = new THREE.PerspectiveCamera(fieldFor(1), camera.aspect, 0.1, 60);

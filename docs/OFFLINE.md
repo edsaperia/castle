@@ -1,6 +1,6 @@
 # Offline, and on a phone's home screen
 
-After one visit online, every page of the site opens with no connection, and *New castle* works as usual: castles, textures and light are all made on the device. The site can also be put on a phone's home screen, where it opens on the castle, full-screen and, on Android, sideways.
+After one visit online, every page of the site opens with no connection (a campaign's tavern once it has been seen, below), and *New castle* works as usual: castles, textures and light are all made on the device. The site can also be put on a phone's home screen, where it opens on the castle, full-screen and, on Android, sideways.
 
 All of it is added when the site is built, by the Vite plugin in `src/offline/offlineSite.ts`. The pages' own files say nothing about it, a new page gets it without an edit, and `npm run dev` has none of it. To try it, use `npm run build` and `npm run preview`.
 
@@ -14,6 +14,10 @@ All of it is added when the site is built, by the Vite plugin in `src/offline/of
 | `homeScreenIcon.ts` | Draws the icon, as a PNG |
 
 The service worker is our own, not `vite-plugin-pwa`'s. It is short, it needs nothing downloaded, and it does two things that Workbox does not do by itself: it checks every file against its hash, and it removes itself when it is stuck.
+
+## What is kept only once it is wanted
+
+A campaign's taverns and the crew's outfits are half a megabyte each, and few are wanted at one time. So the service worker lists them apart (`later`, chosen by where they are in the sources: `LATER` in `offlineSite.ts`). It does not fetch them at the first visit. When a page asks for one it is fetched, checked against its hash, and kept: from then on it opens with no connection too. A new version takes over what was kept, if it has not changed; what has changed is fetched when it is next asked for.
 
 ## Two sites from one repository
 

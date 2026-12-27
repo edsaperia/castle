@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Doing } from '../src/crew/acts';
@@ -9,6 +9,7 @@ import { SHOWINGS } from '../src/crew/showing';
 import { feelingOfGuards } from '../src/crew/storybook/ofGuards';
 import { createPerformer } from '../src/crew/storybook/performer';
 import { readModel } from '../src/crew/storybook/readModel';
+import type { Outfit } from '../src/crew/storybook/outfits';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
 
@@ -604,6 +605,51 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(said).toHaveBeenCalled();
       vi.stubGlobal('fetch', async () => new Response(bytes()));
       expect((await animal.model.load())!.bones.length).toBe(model.bones.length);
+    });
+  });
+
+  describe('its other outfits', () => {
+    afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+    const OUTFITS = readdirSync(new URL('../src/crew/storybook/outfits', import.meta.url)).filter((name) => name.startsWith(who)).map((name) => Number(name.slice(who.length, -4)) as Outfit);
+    const fileOf = (outfit: Outfit) => { const file = readFileSync(new URL(`../src/crew/storybook/outfits/${who}${outfit}.glb`, import.meta.url)); return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer; };
+
+    it.each(OUTFITS)('%i: the same bones and faces, with its own clips and no more to fetch than it has to', (outfit) => {
+      const source = modelSource('own');
+      const own = source.give(bytes());
+      const worn = source.give(fileOf(outfit), outfit);
+      expect(worn.bones).toEqual(own.bones);
+      expect(worn.shapes.map(({ name }) => name)).toEqual(own.shapes.map(({ name }) => name));
+      expect(worn.clips).toBe(own.clips);
+      expect(worn.places.length).toBeGreaterThan(1000);
+      expect([...worn.faces]).not.toEqual([...own.faces]);
+      // The animal's own file is some 300 kB, most of it clips.
+      expect(fileOf(outfit).byteLength).toBeLessThan(200_000);
+      // Nothing of it is lower than its own clothes go, and it is no taller by more than a hat.
+      const heights = (model: typeof own) => Array.from({ length: model.places.length / 3 }, (_, i) => model.places[i * 3 + 1]);
+      expect(Math.min(...heights(worn))).toBeGreaterThan(Math.min(...heights(own)) - 0.005);
+      expect(Math.max(...heights(worn)) - Math.max(...heights(own))).toBeLessThan(0.45);
+    });
+
+    it('is worn once both files are here, and its own if only the outfit\'s cannot be had', async () => {
+      const [first] = OUTFITS;
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const served = new Map<string, () => Response>([['own', () => new Response(bytes())], ['worn', () => new Response('', { status: 404 })]]);
+      vi.stubGlobal('fetch', async (url: string) => served.get(url)!());
+      const source = modelSource('own', (outfit) => (outfit === first ? 'worn' : undefined));
+      const own = await source.load();
+      source.wear(first);
+      expect(source.model, 'not its own while the outfit is on its way').toBeUndefined();
+      expect(await source.load()).toBe(own);
+      expect(source.model).toBe(own);
+      served.set('worn', () => new Response(fileOf(first)));
+      const worn = await source.load();
+      expect(worn).not.toBe(own);
+      expect(source.model).toBe(worn);
+      // An outfit that is not made yet, and its own again.
+      for (const outfit of [5, 2] as const) {
+        source.wear(first === outfit ? 3 : outfit);
+        expect(source.model).toBe(own);
+      }
     });
   });
 
