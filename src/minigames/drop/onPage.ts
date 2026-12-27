@@ -10,7 +10,6 @@ import type { Asked } from '../frame';
 import type { Friend, Minigame, Playing } from '../minigame';
 import { startDrop, type DropRun } from './drop';
 import { dropIn, type Drop } from './lay';
-import { onOval } from './space';
 import { leaning } from './seat';
 import { createDropEars } from './sounds';
 import { createDropView, type DropView } from './view';
@@ -96,7 +95,14 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
   return {
     round: drop.round,
     who: 'bat',
-    tick: (seconds, asked) => run.tick(seconds, { ...asked, right: across(asked) }),
+    tick(seconds, asked) {
+      const before = run.happenings.length;
+      run.tick(seconds, { ...asked, right: across(asked) });
+      // What comes down on the floor is heard by the castle's own guards too (#163).
+      for (const { thing, where, kind } of run.happenings.slice(before)) {
+        if (kind === 'missed' || kind === 'beside') globalThis.window?.dispatchEvent(new CustomEvent('heist-noise', { detail: { at: where, carries: thing!.carries } }));
+      }
+    },
     get body() {
       const { at, yaw } = run;
       return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: false, vy: 0, doing: { ...doing(), feels: feelingOf(run) } };
@@ -107,8 +113,9 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
       const left = drop.things.length - run.which;
       return { task: taskOf(run, friend.called), left: left > 0 ? `${left} to drop` : 'all dropped', ...(now && { now }) };
     },
-    intro: run.plain > 0 ? INTRO : undefined,
-    button: 'Let go',
+    intro: INTRO,
+    // Nothing to let go of while it falls, or is fetched.
+    get button() { return run.held ? 'Let go' : 'Wait'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.time; },
@@ -117,14 +124,7 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
     counts: { clean: ['one on the mark', 'on the mark'], mistakes: ['one off the mark', 'off the mark'], noises: ['heard once', 'times heard'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
-    get ends() {
-      // Down beside the friend, or where a guard was.
-      const by = drop.friend ?? { ...drop.guards[0].from, yaw: 0 };
-      const from = onOval(drop.oval, run.s);
-      const far = Math.hypot(from.x - by.x, from.z - by.z) || 1;
-      const reach = Math.min(metres(1.1), far);
-      return { x: by.x + ((from.x - by.x) / far) * reach, y: by.y, z: by.z + ((from.z - by.z) / far) * reach, yaw: Math.atan2(from.x - by.x, from.z - by.z) };
-    },
+    ends: drop.ends,
     get others() { return others(); },
     get friends() { return friends(); },
     // By the lantern at their feet.

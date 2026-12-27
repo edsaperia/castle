@@ -6,17 +6,18 @@ import type { Round } from '../frame';
 /** Where it can be flown: round and round a tall room or a court. */
 export const ROUNDS_OF_AIR = {
   /** How high over the floor the bat flies, the best first. */
-  heights: [metres(4.6), metres(5.4), metres(3.9)],
-  /** The way round is an oval: half its length at most and at least. */
+  heights: [metres(4.6), metres(5.4), metres(3.9), metres(6.4)],
+  /** The way round is an oval: half its length at most. */
   longest: metres(13),
-  shortest: metres(3.4),
   /**
    * Free air all round it, which is half the bat's wings and a margin; the tightest turn; and how far it keeps from the
-   * middle of a chandelier, which is nothing to walk into, but is to a bat. Where there is no such way round, the second will do.
+   * middle of a chandelier, which is nothing to walk into, but is to a bat; and half the oval's length at least. Where there is
+   * no such way round, the second will do, and then the third, which is for the smaller halls.
    */
   rooms: [
-    { air: metres(1.15), turns: metres(3), chandelier: metres(1.9) },
-    { air: metres(0.85), turns: metres(2.1), chandelier: metres(1.5) },
+    { air: metres(1.15), turns: metres(3), chandelier: metres(1.9), shortest: metres(3.4) },
+    { air: metres(0.85), turns: metres(2.1), chandelier: metres(1.5), shortest: metres(3.4) },
+    { air: metres(0.7), turns: metres(1.7), chandelier: metres(1.2), shortest: metres(2.8) },
   ],
 } as const;
 
@@ -43,7 +44,7 @@ export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
   2: { speed: metres(4.1), drops: ['guard', 'friend', 'guard'], walks: metres(0.8), walking: metres(0.2), mark: 1, head: metres(1.02), paws: metres(1.12), wind: 0, planned: 0.9 },
   3: { speed: metres(5), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.84), paws: metres(0.95), wind: metres(0.25), planned: 1.15 },
   4: { speed: metres(5.4), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.8), paws: metres(0.9), wind: metres(0.4), planned: 1.35 },
-  5: { speed: metres(5.8), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0, head: metres(0.76), paws: metres(0.85), wind: metres(0.55), planned: 1.6 },
+  5: { speed: metres(5.8), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0.18, head: metres(0.76), paws: metres(0.85), wind: metres(0.55), planned: 1.6 },
 };
 
 export const FLYING = {
@@ -83,4 +84,4 @@ export const HELP = { after: 2, wider: 1.5, gives: 6, laps: 6 } as const;
 /** How long it goes on after the last has come down, for the catch or the stars to be seen. */
 export const ENDS = 1.6;
 /** Where somebody may stand: this much room, and this far from anybody else. */
-export const STANDS = { radius: metres(0.55), height: metres(1.8), apart: metres(3) } as const;
+export const STANDS = { radius: metres(0.55), height: metres(1.8), apart: metres(3), /** Bat comes down so far from them. */ beside: metres(1.2) } as const;

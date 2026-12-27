@@ -19,6 +19,6 @@ export const under = (s: number, name: ThingName, round: Round = 1) => {
 export function dropOf(more: Partial<Drop> = {}): Drop {
   return {
     round: 1, seed: 1, oval: OVAL, room: Array.from({ length: STEPS }, () => ({ left: FLYING.furthest, right: FLYING.furthest })), from: 0,
-    things: [thing('key')], friend: { ...under(4, 'key'), yaw: 0 }, guards: [], seat: { x: 0, y: 5, z: 7, yaw: 0, pitch: -0.6 }, ...more,
+    things: [thing('key')], friend: { ...under(4, 'key'), yaw: 0 }, guards: [], ends: { ...under(4, 'key'), yaw: 0 }, seat: { x: 0, y: 5, z: 7, yaw: 0, pitch: -0.6 }, ...more,
   };
 }

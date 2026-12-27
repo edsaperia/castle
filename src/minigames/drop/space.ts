@@ -16,6 +16,8 @@ export interface OnOval { readonly x: number; readonly z: number; readonly yaw: 
 const GRID = 0.4;
 const ANGLES = 8;
 const SAMPLES = 48;
+/** So many ovals are tried between two stops. */
+const TRIES = 4000;
 /** An oval's edge, near enough (Ramanujan's). */
 const edgeOf = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
 
@@ -28,8 +30,8 @@ function atAngle({ x, z, half: [a, b], along }: Pick<Oval, 'x' | 'z' | 'half' | 
 }
 
 /** Every sort of oval to be tried, the longest first, but none much longer than wide enough to turn in. */
-const SHAPES = ROUNDS_OF_AIR.rooms.map(({ turns }) => {
-  const { longest, shortest } = ROUNDS_OF_AIR;
+const SHAPES = ROUNDS_OF_AIR.rooms.map(({ turns, shortest }) => {
+  const { longest } = ROUNDS_OF_AIR;
   const shapes: { half: [number, number]; length: number }[] = [];
   for (let a = longest; a >= shortest; a -= 0.5) for (let b = a; b >= 1; b -= 0.4) if ((b * b) / a >= turns) shapes.push({ half: [a, b], length: edgeOf(a, b) });
   return shapes.sort((one, other) => other.length - one.length);
@@ -64,7 +66,9 @@ export function* ovalIn(storeys: Storeys, lamps: DressedCastle['lamps'], level: 
     for (const { half, length } of SHAPES[tier]) {
       if (Math.min(x1 - x0, z1 - z0) < half[1] * 2 || Math.hypot(x1 - x0, z1 - z0) < half[0] * 2) continue;
       yield;
-      for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) for (let k = 0; k < ANGLES; k++) {
+      for (let n = 0; n < deep * wide * ANGLES; n++) {
+        if (n % TRIES === TRIES - 1) yield;
+        const [k, i, j] = [n % ANGLES, Math.floor(n / ANGLES) % wide, Math.floor(n / ANGLES / wide)];
         const oval = { x: x0 + i * GRID, z: z0 + j * GRID, half, along: (k * Math.PI) / ANGLES };
         let isFree = true;
         // Far apart first, so that most are soon given up.

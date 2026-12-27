@@ -153,7 +153,7 @@ describe('the drop', () => {
 
   it('gets easier when it goes badly, and then goes on without, but not as if it had gone well', () => {
     const run = startDrop(dropOf({ round: 5 }));
-    expect(run.plain).toBe(0);
+    expect(run.plain).toBeLessThan(0.3);
     const plain: number[] = [];
     playOut(run, (own) => {
       plain[own.misses] = own.plain;
@@ -161,7 +161,7 @@ describe('the drop', () => {
     });
     expect(kinds(run).filter((kind) => kind === 'missed')).toHaveLength(HELP.gives);
     expect(kinds(run).filter((kind) => kind !== 'draught').at(-1)).toBe('done without');
-    expect(plain).toEqual(Array.from({ length: HELP.gives }, (_, misses) => (misses < HELP.after ? 0 : 1)));
+    expect(plain).toEqual(Array.from({ length: HELP.gives }, (_, misses) => (misses < HELP.after ? MEASURES[5].mark : 1)));
     expect(run.result!.grade).toBe('badly');
   });
 

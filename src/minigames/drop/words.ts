@@ -3,9 +3,7 @@ import type { MinigameResult } from '../frame';
 import { HELP } from './measures';
 import type { DropRun } from './drop';
 
-/** Where there is no mark, it is not spoken of. */
-const NO_MARK = 'It falls on ahead of you. Let go sooner than you’d think.';
-export const INTRO = 'It falls on ahead of you. Let go when the mark turns green.';
+export const INTRO = 'You fly round by yourself. Let go when the mark turns green.';
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.7;
 
@@ -17,7 +15,7 @@ export function taskOf({ held, drop, which }: DropRun, friend: string): string {
   return thing.for === 'friend' ? `Drop ${thing.called} into ${friend}’s paws.` : `Drop ${thing.called} on a guard’s head.`;
 }
 
-export function saysNow({ time, happenings, held, misses, plain }: DropRun, friend: string): string | undefined {
+export function saysNow({ time, happenings, held, misses }: DropRun, friend: string): string | undefined {
   const last = happenings.filter(({ kind }) => kind !== 'next' && kind !== 'lets go' && kind !== 'looks up').at(-1);
   if (last && time - last.at < SAID_FOR) {
     if (last.kind === 'caught') return `Caught! ${friend} has ${last.thing!.called}.`;
@@ -30,7 +28,7 @@ export function saysNow({ time, happenings, held, misses, plain }: DropRun, frie
     if (last.kind === 'nothing to drop') return undefined;
   }
   if (happenings.some(({ kind, at }) => kind === 'looks up' && time - at < SAID_FOR)) return '“What was that?”';
-  if (time < 4) return plain > 0 ? INTRO : NO_MARK;
+  if (time < 4) return INTRO;
   if (held && misses >= HELP.after) return 'Anywhere near will do.';
   return undefined;
 }
