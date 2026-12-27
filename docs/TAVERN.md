@@ -10,7 +10,7 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 4. **The flight** (11 s, one shot): the lines fade from the castle as the camera backs off, goes round it, passes the other three where they wait (the mouse in a chest on a cart at the gate, the bat on the battlements, the dachshund digging at the foot of the wall, each with a lantern), and comes in to the fox on the wall. *Press to skip* goes straight there. Whoever has asked their device for less motion gets a cut.
 5. **The wall.** The fox stands on a ledge at the foot of the wall, and the player climbs it by the minigame of the climb ([HEIST.md](HEIST.md), *Minigames*). In a castle with no wall for that, it is a plain climb: the player has the fox part of the way up. The camera is straight out from the wall, with the top in sight, and the words by the stick are *Push up to climb*. Nobody falls. At the top the heist's clock starts, and they walk. It is always the fox on the wall. In a castle with no room for the fox's first beat, somebody else's is first: the fox is left at the top, and the picture cuts to them at their own way in, by an iris, as the heist's cuts do on a first meeting ([HEIST.md](HEIST.md), *Cast and cuts*). The clock starts as they set out.
 
-**Home.** After the crown comes the heist's last look at each of the others, and two seconds after the last of them they are back at the table; after leaving at an offer between rounds, or a blown plan scrambled out of, in five seconds ([HEIST.md](HEIST.md), *Rounds*). Whatever was carried out is on the plan, and they are glad. If nothing was, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: what came of it, what was carried out with its worth and the worth of it all, what each of the crew did, and each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
+**Home.** Once each of the crew has been seen to get away, the finished plan is held on the picture and they are back at the table under it ([HEIST.md](HEIST.md), *Getting away*). Whatever was carried out is on the plan, and they are glad. If nothing was, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: what came of it, what was carried out with its worth and the worth of it all, what each of the crew did, and each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
 
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 
@@ -78,6 +78,8 @@ node art/tavern/crew.ts /tmp/crew.obj                                   # the cr
 blender/bin/python art/tavern/room.py /tmp/tavern --wide 2200 --front-wide 4000 --samples 20 --crew /tmp/crew.obj
 blender/bin/python art/tavern/paint.py /tmp/tavern
 ```
+
+The table from straight above, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), is made by itself, in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 64`, then `paint.py /tmp/above`, which writes `above.webp`.
 
 To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.test.ts` fails when the pictures were made with the camera somewhere else.
 
