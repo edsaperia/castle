@@ -78,7 +78,7 @@ const FRAGMENT = `
   varying vec3 vPlace;
   varying vec2 vSheet;
   ${SHADOWS}
-  vec3 light(sampler2D picture, vec2 at, float brightest) { vec3 root = texture2D(picture, at).rgb * brightest; return root * root; }
+  vec3 light(sampler2D picture, vec2 at, float brightest) { vec3 root = texture2D(picture, at).rgb * brightest; return root * root * root; }
   void main() {
     vec2 at = ((vPainted.xy / vPainted.w * 0.5 + 0.5) - box.xy) / (box.zw - box.xy);
     float candle = strengths.x;
@@ -93,7 +93,7 @@ const FRAGMENT = `
     #ifdef SHEET
       vec3 drawn = texture2D(sheet, vSheet).rgb;
       // Paler than it would be, for it is what the scene is about.
-      colour *= drawn * drawn * 1.7;
+      colour *= drawn * drawn * 1.9;
     #endif
     gl_FragColor = vec4(colour, 1.0);
   }`;

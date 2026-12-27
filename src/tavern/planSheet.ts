@@ -10,7 +10,7 @@ const HIGH = Math.round((WIDE * PLAN.high) / PLAN.wide);
 const DRAWN_IN = 14;
 /** It moves on this many times a second, for each time the whole sheet goes to the graphics again. */
 const PACE = 15;
-const BLUE = '#5b8ab8';
+const BLUE = '#3d70aa';
 
 export interface PlanSheet {
   readonly texture: THREE.Texture;

@@ -124,7 +124,7 @@ OAK = stuff('oak', 0x1d110a, 0x6b4526, 0.55, scale=5, stretch=(1, 9, 9), bump=0.
 OAK_UP = stuff('oak upright', 0x1d110a, 0x6b4526, 0.6, scale=5, stretch=(9, 9, 1), bump=0.5, accent=0x3d2514)
 OAK_DEEP = stuff('oak, along the depth', 0x170e08, 0x563720, 0.65, scale=5, stretch=(9, 1, 9), bump=0.5, accent=0x301d10)
 TABLE_TOP = stuff('table top', 0x2a170b, 0x8a5a30, 0.62, scale=4, stretch=(1, 11, 4), bump=0.25, accent=0x55331a)
-TABLE_TOP.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.12  # or the candle's glare hides it
+TABLE_TOP.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.0  # or the candle's glare hides it
 PLASTER = stuff('plaster', 0x6d5a40, 0xb39c74, 0.92, scale=2.2, bump=0.35, accent=0x937c58, wear=0.7, grime=0.7)
 FLOOR = stuff('floor', 0x1e140d, 0x5a412a, 0.7, scale=5, stretch=(9, 1, 9), bump=0.5, accent=0x38261a)
 PEWTER = stuff('pewter', 0x5b5a57, 0xb9b6ad, 0.32, metallic=1, scale=6, bump=0.08)
@@ -482,7 +482,7 @@ def table():
             u, v = i / across - 0.5, j / up - 0.5
             corner = max(0, (u + 0.5) + (0.5 - v) - 1.72) / 0.28  # the near right corner
             other = max(0, (0.5 - u) + (v + 0.5) - 1.8) / 0.2  # the far left
-            lift = 0.003 + 0.055 * corner ** 1.7 + 0.03 * other ** 1.6
+            lift = 0.003 + 0.026 * corner ** 1.7 + 0.03 * other ** 1.6
             # The folds it was carried in, and a little life in the paper.
             lift += 0.0035 * abs(math.sin(math.pi * (u + 0.5) * 3)) * (1 - corner) + 0.003 * (noise.noise((u * 4, v * 4, 1)) + 0.4)
             place = on_table((u - 0.05 * corner ** 2) * PLAN['wide'], (v + 0.05 * corner ** 2) * PLAN['high'])

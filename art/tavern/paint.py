@@ -116,12 +116,14 @@ for layer in ('room', 'front'):
     whole = sum(cut[light] * MIX[light] for light in LIGHTS)
     guide = np.sqrt(np.clip(whole @ np.array([0.3, 0.55, 0.15], np.float32), 0, 1.5))
     # In several goes, or the memory runs short.
-    stack = np.dstack([np.sqrt(np.maximum(cut[light], 0)) for light in LIGHTS])
-    radius = args.strokes * wide / (box[2] - box[0]) / 2048 * (0.55 if layer == 'front' else 1)
+    # Cube roots, for most of the picture is dark, and a file has as many steps for the light as for the dark.
+    stack = np.dstack([np.cbrt(np.maximum(cut[light], 0)) for light in LIGHTS])
+    radius = args.strokes * wide / (box[2] - box[0]) / 2048 * (0.32 if layer == 'front' else 0.9)
     painted = np.dstack([strokes(stack[..., k:k + 3], guide, radius) for k in range(0, 9, 3)])
     for k, light in enumerate(LIGHTS):
         root = painted[..., k * 3:k * 3 + 3]
-        most = float(np.quantile(root.max(axis=2), 0.9985))
+        # The candle's own wax would take all the steps, so it is cut off where it is white anyway.
+        most = min(1.15, float(np.quantile(root.max(axis=2), 0.9985)))
         meta['pictures'][layer]['most'][light] = round(most, 4)
         flat = np.clip(root / most, 0, 1)
         if SHARE[light] < 1:
