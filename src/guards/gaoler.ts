@@ -1,0 +1,83 @@
+// The gaoler at the dungeon's table (docs/GUARDS.md, *The gaoler*): asleep, unless somebody makes a noise. Plain data, no
+// drawing: a scene tells him what he hears and what is done to him, and `body` is what is drawn. What comes of his waking
+// is the scene's to say.
+import type { Spot } from '../castle/dungeon';
+import type { GuardBody } from './guards';
+
+export type GaolerState = 'asleep' | 'stirring' | 'awake' | 'up' | 'down';
+
+export interface Gaoler {
+  readonly state: GaolerState;
+  /** How near he is to waking, 0 to 1. */
+  readonly roused: number;
+  /** Whether the keys are on his belt. */
+  readonly hasKeys: boolean;
+  readonly body: GuardBody;
+  /** A noise, as loud as he has it at his table, 0 to 1. Noises add up, and are forgotten in a while. */
+  hears(loud: number): void;
+  /** By hand from behind, or by something dropped: he sleeps on, and nothing wakes him. */
+  knockDown(): void;
+  takeKeys(): void;
+  /** Up from his stool, if he is awake. He then stands where the dungeon has him, and is any guard. */
+  rise(): void;
+  tick(seconds: number): void;
+  reset(): void;
+}
+
+export interface GaolerSetting {
+  /** Where the dungeon has him: behind his stool, facing his table. */
+  readonly at: Spot;
+  /** How soundly he sleeps, 0 to 1. At 1 nothing wakes him: he only stirs. */
+  readonly soundness: number;
+  readonly hasKeys?: boolean;
+}
+
+/** He stirs at half of what wakes him. */
+const STIRS_AT = 0.5;
+/** How much of a noise he forgets in a second. */
+const FORGETS = 0.12;
+/** As long as his movements of those names take (art/guards/moves.py). */
+export const GAOLER_TAKES = { stirs: 2.4, snorts: 1.5, 'nods off': 2.6, slumps: 0.5, rises: 1 } as const;
+/** Awake, with nothing to hear, he is asleep again after so long. */
+const NODS_AFTER = 9;
+
+export function createGaoler({ at, soundness, hasKeys: carries = false }: GaolerSetting): Gaoler {
+  let state: GaolerState = 'asleep';
+  let clip = 'seated asleep';
+  let [roused, since, hasKeys] = [0, 0, carries];
+  const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
+  return {
+    get state() { return state; },
+    get roused() { return roused; },
+    get hasKeys() { return hasKeys; },
+    get body(): GuardBody {
+      return {
+        x: at.x, y: at.y, z: at.z, yaw: at.yaw, state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
+        hasLantern: false, isByCandle: true, isBareheaded: true, hasKeys, act: { clip },
+      };
+    },
+    hears(loud) {
+      if (state === 'up' || state === 'down') return;
+      if (state === 'awake') { if (loud > 0) since = Math.min(since, GAOLER_TAKES.snorts); return; }
+      // The sounder he sleeps, the less of it he has; and one who sleeps like a stone never has enough.
+      const most = soundness >= 1 ? STIRS_AT + 0.25 : 1;
+      roused = Math.min(most, roused + Math.max(0, loud) * (1.25 - soundness));
+      if (roused >= 1) go('awake', 'snorts');
+      else if (roused >= STIRS_AT && state === 'asleep') go('stirring', 'stirs');
+    },
+    knockDown() { if (state !== 'down') go('down', state === 'awake' ? 'slumps' : state === 'up' ? 'fall' : 'seated asleep'); },
+    takeKeys() { hasKeys = false; },
+    rise() { if (state === 'awake') go('up', 'rises'); },
+    tick(seconds) {
+      since += seconds;
+      if (state === 'asleep' || state === 'stirring') roused = Math.max(0, roused - FORGETS * seconds);
+      // Stirred, he is asleep again; if the noise goes on he wakes the next time.
+      if (state === 'stirring' && since >= GAOLER_TAKES.stirs) go('asleep', 'seated asleep');
+      if (state === 'awake' && since >= NODS_AFTER) { go('asleep', 'nods off'); roused = 0; }
+    },
+    reset() {
+      go('asleep', 'seated asleep');
+      [roused, hasKeys] = [0, carries];
+    },
+  };
+}

@@ -1,5 +1,6 @@
 // The guards at work on the page, for their drawing to find: the page sets them going (play.ts) and the castle's drawing
 // of them (the `guards` feature's view) reads them, each knowing nothing else of the other.
+import type { Gaoler } from './gaoler';
 import type { GuardBody } from './guards';
 
 export interface GuardsInPlay {
@@ -15,3 +16,9 @@ let current: GuardsInPlay | undefined;
 export const setGuardsInPlay = (play: GuardsInPlay | undefined): void => { current = play; };
 /** The guards at work in this castle, if any are. */
 export const guardsInPlay = (dressed: object): GuardsInPlay | undefined => (current?.dressed === dressed ? current : undefined);
+
+/** The gaoler that a scene plays with, in the castle whose dungeon is his: the drawing has him asleep where none does. */
+let gaoler: { readonly dressed: object; readonly gaoler: Gaoler } | undefined;
+
+export const setGaolerInPlay = (dressed: object, own: Gaoler | undefined): void => { gaoler = own && { dressed, gaoler: own }; };
+export const gaolerInPlay = (dressed: object): Gaoler | undefined => (gaoler?.dressed === dressed ? gaoler.gaoler : undefined);

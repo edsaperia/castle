@@ -39,6 +39,14 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
   };
   const shutAll = () => { for (const { door, breach } of dungeon.cells) { door.open(0); breach?.open(0); } };
 
+  it('has the gaoler’s place so far behind their stool as their movements reach to it (art/guards/moves.py, STOOL)', () => {
+    const { gaoler, table } = places;
+    const [ahead, aside] = [-Math.sin(gaoler.yaw) * (table.x - gaoler.x) - Math.cos(gaoler.yaw) * (table.z - gaoler.z), Math.cos(gaoler.yaw) * (table.x - gaoler.x) - Math.sin(gaoler.yaw) * (table.z - gaoler.z)];
+    // The stool is 0.81 m out from the wall, and the place on the table 0.33 m.
+    expect(ahead * 2 + 0.33 - 0.81).toBeCloseTo(0.51, 1);
+    expect(Math.abs(aside * 2)).toBeCloseTo(0.36, 1);
+  });
+
   it('has one to three cells beside the gaoler’s room, each a room of one cell that no way of the plan goes into', () => {
     const { plan } = planned;
     const { room, floor, cells } = plan.dungeon!;
