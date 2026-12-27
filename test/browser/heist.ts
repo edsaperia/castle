@@ -70,8 +70,12 @@ await page.evaluate(() => {
   (window as any).heard = [];
   addEventListener('heist-cue', (event) => (window as any).heard.push((event as CustomEvent).detail));
   (window as any).cuts = [];
-  (window as any).added = [];
-  addEventListener('heist-countdown', (event) => (window as any).added.push((event as CustomEvent).detail));
+  [(window as any).added, (window as any).faces] = [[], []];
+  // Each addition, and the countdown as it shows in the next picture, "+" and all: a slow machine's pictures are far apart.
+  addEventListener('heist-countdown', (event) => {
+    (window as any).added.push((event as CustomEvent).detail);
+    requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
+  });
   addEventListener('heist-cut', (event) => (window as any).cuts.push({ ...(event as CustomEvent).detail, state: (window as any).castleChecks.heist.clock.state }));
 });
 // A few steps along from the start on the wall-walk.
@@ -83,7 +87,8 @@ await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist
 assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of \d+: to /);
 await picture('heist-1-setting-out');
 // The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
-const face = await (await page.waitForFunction(() => { const one = document.querySelector('#heist-countdown'); return one && !(one as HTMLElement).hidden && /^\d+:\d\d\+\d+:\d\d$/.test(one.textContent ?? '') && one.textContent; }, null, { timeout: 10_000 })).jsonValue() as string;
+const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
+assert.match(face, /^\d+:\d\d\+\d+:\d\d$/);
 const countdownClear = await page.evaluate(() => {
   const box = document.querySelector('#heist-countdown')!.getBoundingClientRect();
   return ['#cog', '#move-stick', '#jump', '#crouch', '#heist'].filter((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom; });
