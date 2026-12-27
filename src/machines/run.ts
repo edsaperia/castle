@@ -28,15 +28,16 @@ export interface MachineRun {
   readonly happenings: readonly MachineHappening[];
 }
 
-interface Going { readonly part: Part; fault?: Fault; isGoing: boolean; /** Seconds it has been about to change. */ waits: number; speed: number; moved: number }
+interface Going { readonly part: Part; fault?: Fault; isGoing: boolean; /** Seconds it has been about to change. */ waits: number; speed: number; moved: number; /** For one that goes to and fro: whether it is on its way back, and for how long it still waits. */ isBack: boolean; rests: number }
 
 /** A machine as one finds it: whatever nothing stops has been going all along. */
 export function startMachine(machine: Machine): MachineRun {
   const all = new Map<string, Going>();
   for (const part of drivenOrder(machine.parts)) {
     const isGoing = !part.fault && (part.by ?? []).every((one) => all.get(one)!.isGoing);
-    const moved = part.starts ?? (part.ends && isGoing ? 1 : 0);
-    all.set(part.id, { part, fault: part.fault, isGoing, waits: 0, speed: isGoing && !(part.ends && moved >= 1) ? 1 : 0, moved });
+    const isToAndFro = part.rests !== undefined;
+    const moved = part.starts ?? (part.ends && isGoing && !isToAndFro ? 1 : 0);
+    all.set(part.id, { part, fault: part.fault, isGoing, waits: 0, isBack: false, rests: 0, speed: isGoing && !(part.ends && moved >= 1) ? 1 : 0, moved });
   }
   const of = (id: string): Going => {
     const own = all.get(id);
@@ -57,15 +58,17 @@ export function startMachine(machine: Machine): MachineRun {
         [own.isGoing, own.waits] = [wants, 0];
         tell(wants ? 'goes' : 'rests', part.id);
       }
-      const isDone = part.ends && own.moved >= 1;
+      own.rests = own.isGoing ? Math.max(0, own.rests - seconds) : own.rests;
+      const isDone = part.rests === undefined ? part.ends && own.moved >= 1 : own.rests > 0;
       own.speed = own.isGoing && !isDone ? Math.min(1, own.speed + seconds / EASES.goes) : Math.max(0, own.speed - seconds / EASES.rests);
       const before = own.moved;
-      own.moved += part.rate * own.speed * seconds;
+      own.moved += (own.isBack ? -1 : 1) * part.rate * own.speed * seconds;
       if (!part.ends) continue;
       if (!own.isGoing && part.back) own.moved -= part.back * seconds;
       own.moved = Math.min(1, Math.max(0, own.moved));
       if (own.moved === 1 && before < 1) { own.speed = 0; tell('there', part.id); }
       if (own.moved === 0 && before > 0) tell('back', part.id);
+      if (part.rests !== undefined && own.moved !== before && (own.moved === 1 || own.moved === 0)) [own.isBack, own.rests, own.speed] = [own.moved === 1, part.rests, 0];
     }
   }
 

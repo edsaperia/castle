@@ -14,6 +14,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `after` | seconds until it answers: so a change runs along the machine, and can be followed |
 | `rate` | how far it moves in a second: radians, one way or the other |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
+| `rests` | with `ends`: it goes to and fro between them for as long as it is driven, waiting so many seconds at each: a dumb waiter, a lift |
 | `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
 
 `machineRefusals` says what is wrong with a machine as written; a castle is not made with one that it refuses.
