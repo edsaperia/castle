@@ -1,8 +1,9 @@
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { brushwork } from './brushwork';
-import { houseOf } from '../houses';
+import { houseOf, type HouseName } from '../houses';
 import { BEAST_SIZE, HOUSE_ARMS } from './houseArms';
+import { deeper } from './livery';
 import { FIGURES, HERALDIC_COLOURS, HERALDIC_METALS, type Figure } from './heraldry';
 import { deriveSeed, noiseField } from './noise';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
@@ -39,6 +40,20 @@ function beastFigure(bits: string): Figure {
   };
 }
 
+/**
+ * One of the three forms of a house's arms (#213): 0, the beast large with a stripe of the second colour down each side,
+ * as its guards are striped; 1, the field in two tones with four small beasts; 2, the beast large on the plain field.
+ */
+export function liveryArms(house: HouseName, form: number): Arms {
+  const { field, second, metal, beast } = HOUSE_ARMS[house];
+  const one = beastFigure(beast);
+  if (form % HOUSES === 1) {
+    const many: Figure = (x, y) => one((x - Math.sign(x) * 0.5) / 0.46, (y - Math.sign(y) * 0.5) / 0.46);
+    return { field, second: deeper(field, 0.8), metal, figure: many, division: 'stripe', tail: 'forked' };
+  }
+  return { field, second, metal, figure: one, division: form % HOUSES === 0 ? 'sides' : 'plain', tail: 'forked' };
+}
+
 export function housesOf(seed: number): Arms[] {
   const rng = createRng(deriveSeed(seed, 'houses'));
   const arms: Arms[] = [];
@@ -53,13 +68,11 @@ export function housesOf(seed: number): Arms[] {
       tail: pick(TAILS, rng()),
     });
   }
-  // A castle that is somebody's has their arms first, and its guests' are the same as they would be.
+  // A castle that is somebody's carries their arms alone, in three forms so that it is not one picture everywhere (#213):
+  // the beast large with a stripe of the second colour down each side; the field in two tones with four small beasts; and
+  // the beast large on the plain field. Each keeps the tail it would have had.
   const house = houseOf(seed);
-  if (house) {
-    const { field, second, metal, beast } = HOUSE_ARMS[house];
-    arms[0] = { field, second, metal, figure: beastFigure(beast), division: 'sides', tail: arms[0].tail };
-  }
-  return arms;
+  return house ? arms.map(({ tail }, form) => ({ ...liveryArms(house, form), tail })) : arms;
 }
 
 /** How high the cut edge of a banner's tail is, -1 to 1 up the tail, at a place -1 to 1 across it. */

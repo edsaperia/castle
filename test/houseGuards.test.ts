@@ -242,12 +242,15 @@ describe('the gaoler', () => {
 describe('whose castle it is', () => {
   afterEach(() => { for (const [seed] of namedHouses()) nameHouse(seed); });
 
-  it('is in the arms of its seed, and its guests keep theirs', () => {
+  // Before #213 the guests kept their own arms, rolled from the seed. Ed, 2026-12-27: "We should stick to one livery
+  // (flags, banners, etc) for each castle (that of the animal)": so they are now the house's own, in its other forms.
+  it('is in the arms of its seed, and its guests carry those too', () => {
     const before = housesOf(7);
     nameHouse(7, 'crumb');
     const [own, ...guests] = housesOf(7);
     expect(own).toMatchObject({ field: [79, 168, 224], metal: [255, 255, 255], division: 'sides' });
-    expect(guests).toEqual(before.slice(1));
+    for (const guest of guests) expect(guest).toMatchObject({ field: [79, 168, 224], metal: [255, 255, 255] });
+    expect(guests.map(({ division }) => division)).toEqual(['stripe', 'plain']);
     expect(housesOf(8)).toEqual(housesOf(8));
     nameHouse(7, 'none');
     expect(housesOf(7)).toEqual(before);
