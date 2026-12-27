@@ -1,157 +1,190 @@
 import { describe, expect, it } from 'vitest';
-import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
+import { NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
+import { DONE, FINGER, HELP, POT, POURS, RACK, RECIPE, ROW, SLATE } from '../src/minigames/recipe/measures';
+import { answerFor, inRack, inRow, smokeOf, startRecipe, together, type RecipeRun, type Smoke } from '../src/minigames/recipe/recipe';
+import { resultWords, saysNow, taskOf } from '../src/minigames/recipe/words';
+import { POTIONS } from '../src/props/potions';
 
-/** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { ground: 'any', house: 'none', size: 24, rounds: 3, watches: 3, loot: 'chance', frees: null, climbingTower: 'none', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
+const TICK = 1 / 60;
+const SEEDS = Array.from({ length: 60 }, (_, seed) => seed);
+const start = (round: Round, answer?: number[], seed = 1) => startRecipe(round, seed, (place) => place, answer);
+const tick = (run: RecipeRun, seconds: number, asked: Partial<Asked> = {}) => { run.tick(TICK, { ...NOTHING_ASKED, ...asked }); for (let i = 1; i < Math.round(seconds / TICK); i++) run.tick(TICK, NOTHING_ASKED); };
+const finger = (kind: 'down' | 'move' | 'up' | 'lost', { x, y }: { x: number; y: number }, id = 1) => ({ kind, id, x, y, isFinger: true });
+const tap = (run: RecipeRun, at: { x: number; y: number }, seconds = 0.4) => tick(run, seconds, { touches: [finger('down', at), finger('up', at)] });
+function drag(run: RecipeRun, from: { x: number; y: number }, to: { x: number; y: number }) {
+  tick(run, TICK, { touches: [finger('down', from)] });
+  tick(run, TICK, { touches: [finger('move', { x: to.x, y: to.y - FINGER.over })] });
+  tick(run, 0.4, { touches: [finger('up', { x: to.x, y: to.y - FINGER.over })] });
+}
+/** Has the rack hold just this order, and pours it. */
+function pour(run: RecipeRun, order: readonly number[]) {
+  run.rack.forEach((bottle, k) => { if (bottle !== undefined && !run.given.has(k)) tap(run, inRack(k)); });
+  for (const bottle of order) if (!run.rack.includes(bottle)) tap(run, inRow(bottle));
+  tap(run, POT, POURS.over + 0.05);
+}
 
-const refusals = (request: object) => {
-  const reading = readRecipe(request as RecipeRequest);
-  return reading.ok ? 'accepted' : reading.refusals;
-};
-
-describe('the castle recipe', () => {
-  it('fills in what is left out', () => {
-    expect(readRecipe({})).toEqual({
-      ok: true,
-      recipe: { floors: 4, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'none', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
-    });
-    expect(readRecipe({ floors: 2, symmetry: 'mirror' })).toEqual({
-      ok: true,
-      recipe: { floors: 2, otherDestinationRooms: 4, pathsToTopRoom: 3, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
-    });
+describe('the smoke', () => {
+  it('is gold for a bottle in its place, blue for one that belongs in another, and none for the rest', () => {
+    expect(smokeOf([2, 0, 3], [2, 3, 1])).toEqual(['gold', 'blue', 'none']);
+    expect(smokeOf([2, 0, 3], [0, 2, 1])).toEqual(['blue', 'blue', 'none']);
+    expect(smokeOf([2, 0, 3], [2, 0, 3])).toEqual(['gold', 'gold', 'gold']);
   });
 
-  it('reads a recipe saved before there were site kinds as a castle in a valley', () => {
-    const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror"}') as RecipeRequest;
-    expect(readRecipe(saved)).toEqual({
-      ok: true,
-      recipe: { floors: 5, otherDestinationRooms: 3, pathsToTopRoom: 2, symmetry: 'mirror', symmetryDegree: 'full', curtainWall: 'square', siteKind: 'valley', entrance: 'plain', ...NOTHING_GRAND },
-    });
+  it('says nothing of whose is whose where it all comes up together', () => {
+    expect(together(['none', 'blue', 'gold', 'blue'])).toEqual(['gold', 'blue', 'blue', 'none']);
+  });
+});
+
+describe.each(ROUNDS)('the recipes of round %i', (round) => {
+  const { bottles, takes, isEachSeen } = RECIPE[round];
+
+  it('take as many different bottles as they say, never just the first ones in their order', () => {
+    for (const seed of SEEDS) {
+      const answer = answerFor(round, seed);
+      expect(answer).toHaveLength(takes);
+      expect(new Set(answer).size).toBe(takes);
+      for (const bottle of answer) { expect(bottle).toBeGreaterThanOrEqual(0); expect(bottle).toBeLessThan(bottles); }
+      expect(answer).not.toEqual([...Array(takes).keys()]);
+    }
+    expect(new Set(SEEDS.map((seed) => answerFor(round, seed).join())).size).toBeGreaterThan(8);
+    expect(answerFor(round, 7)).toEqual(answerFor(round, 7));
   });
 
-  it.each(['valley', 'crag', 'coast'] as const)('accepts a castle on the site kind %s', (siteKind) => {
-    const reading = readRecipe({ siteKind });
-    expect(reading.ok && reading.recipe.siteKind).toBe(siteKind);
+  it('are found in a handful of tries by whoever tries only what the smoke allows, in the plan’s time', () => {
+    const orders: number[][] = [];
+    const go = (order: number[]) => { if (order.length === takes) orders.push(order); else for (let bottle = 0; bottle < bottles; bottle++) if (!order.includes(bottle)) go([...order, bottle]); };
+    go([]);
+    const seen = (smoke: readonly Smoke[]) => (isEachSeen ? smoke : together(smoke)).join();
+    const tries: number[] = [];
+    for (const seed of SEEDS.slice(0, 20)) {
+      const run = start(round, undefined, seed);
+      while (run.since === undefined) {
+        // So long to think about each.
+        tick(run, 5);
+        pour(run, orders.find((order) => run.tries.every((one) => seen(smokeOf(order, one.order)) === seen(one.smoke)))!);
+      }
+      tick(run, DONE.over + 0.1);
+      expect(run.result).toMatchObject({ mistakes: 0, clean: run.tries.length });
+      tries.push(run.tries.length);
+      expect(run.result!.seconds).toBeLessThan(RECIPE[round].par * HELP.after);
+    }
+    expect(Math.max(...tries)).toBeLessThanOrEqual(SLATE.rows + 1);
+    expect(tries.reduce((sum, one) => sum + one, 0) / tries.length).toBeLessThan(5);
+  });
+});
+
+describe('a run at the recipe', () => {
+  it('has a tapped bottle go to the first free place, and one tapped in the rack back to its own', () => {
+    const run = start(1, [2, 1, 3]);
+    tap(run, inRow(3));
+    tap(run, inRow(0));
+    expect(run.rack).toEqual([3, 0, undefined]);
+    expect(run.at[3]).toEqual(inRack(0));
+    tap(run, inRack(0));
+    expect(run.rack).toEqual([undefined, 0, undefined]);
+    expect(run.at[3]).toEqual(inRow(3));
+    tap(run, inRow(1));
+    expect(run.rack).toEqual([1, 0, undefined]);
   });
 
-  it('has a plain gate unless it asks for more, so that recipes saved before there were entrances mean what they did', () => {
-    const reading = readRecipe({ floors: 5 });
-    expect(reading.ok && reading.recipe.entrance).toBe('plain');
-    for (const entrance of ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] as const) expect(refusals({ entrance })).toBe('accepted');
+  it('has a dragged one go where it is let go, changing places with what is there', () => {
+    const run = start(1, [2, 1, 3]);
+    drag(run, inRow(2), inRack(2));
+    drag(run, inRow(0), inRack(0));
+    expect(run.rack).toEqual([0, undefined, 2]);
+    drag(run, inRack(0), inRack(2));
+    expect(run.rack).toEqual([2, undefined, 0]);
+    // From the row onto a full place: the one that was there goes back.
+    drag(run, inRow(3), inRack(0));
+    expect([run.rack, run.at[2]]).toEqual([[3, undefined, 0], inRow(2)]);
+    drag(run, inRack(0), { x: 6, y: 5 });
+    expect(run.rack).toEqual([undefined, undefined, 0]);
   });
 
-  it('accepts the smallest and the largest castle', () => {
-    expect(refusals({ floors: 2, otherDestinationRooms: 0, pathsToTopRoom: 1 })).toBe('accepted');
-    expect(refusals({ floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8 })).toBe('accepted');
+  it('pours only a full rack, smokes, and keeps every try', () => {
+    const run = start(1, [2, 1, 3]);
+    tap(run, inRow(0));
+    tap(run, POT);
+    expect([run.tries.length, saysNow(run)]).toEqual([0, 'Fill the rack first.']);
+    pour(run, [0, 1, 2]);
+    expect(run.tries.map(({ order, smoke }) => ({ order, smoke }))).toEqual([{ order: [0, 1, 2], smoke: ['none', 'gold', 'blue'] }]);
+    expect(run.pouring).toBeUndefined();
+    expect(run.since).toBeUndefined();
+    pour(run, [2, 1, 3]);
+    expect(run.since).toBeGreaterThanOrEqual(0);
+    tick(run, DONE.over + 0.1);
+    expect(run.result).toMatchObject({ grade: 'well', mistakes: 0, clean: 2 });
+    expect(resultWords(run.result!)).toBe('Brewed in 2 tries. A born cook.');
   });
 
-  it.each([
-    [{ size: 13 }, 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms. This recipe asks for 13.'],
-    [{ size: 33 }, 'The generator makes at most 32 units from its middle to its edge for now. This recipe asks for 33.'],
-    [{ size: 15, curtainWall: 'octagonal' }, 'An eight-sided wall needs a castle that reaches at least 16 units from its middle. This recipe asks for 15.'],
-    [{ size: 18, siteKind: 'river' }, 'A river needs a castle that reaches at least 19 units from its middle. This recipe asks for 18.'],
-    [{ rounds: 0 }, 'A heist has at least 1 round. This recipe asks for 0.'],
-    [{ watches: -1 }, 'A heist can’t have fewer than no scenes past the guards. This recipe asks for -1.'],
-    [{ watches: 4 }, 'The generator makes at most 3 scenes past the guards for now. This recipe asks for 4.'],
-    [{ rounds: 4 }, 'The generator makes at most 3 rounds for now. This recipe asks for 4.'],
-    [{ floors: 1 }, 'A castle needs at least 2 floors, so that the top room is above the entrance. This recipe asks for 1.'],
-    [{ floors: 13 }, 'The generator makes at most 12 floors for now. This recipe asks for 13.'],
-    [{ floors: 2.5 }, 'The number of floors must be a whole number. This recipe asks for 2.5.'],
-    [{ floors: Number.NaN }, 'The number of floors must be a whole number.'],
-    [{ floors: '3' }, 'The number of floors must be a whole number.'],
-    [{ pathsToTopRoom: 0 }, 'A castle needs at least 1 path to the top room, or nobody could reach it. This recipe asks for 0.'],
-    [{ pathsToTopRoom: 9 }, 'The generator makes at most 8 paths to the top room for now. This recipe asks for 9.'],
-    [{ otherDestinationRooms: -1 }, 'A castle cannot have fewer than 0 other destination rooms. This recipe asks for -1.'],
-    [{ otherDestinationRooms: 25 }, 'The generator makes at most 24 other destination rooms for now. This recipe asks for 25.'],
-    [{ symmetry: 'threefold' }, 'The symmetry must be "none", "mirror", "axisMirror", "halfTurn", "quarterTurn", "twoMirrors", "fourMirrors" or "eightfold". This recipe asks for "threefold".'],
-    [{ symmetryDegree: 'half' }, 'The degree of symmetry must be "outline", "routes", "core", "nearly" or "full". This recipe asks for "half".'],
-    [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
-    [{ siteKind: 'island' }, 'The site kind must be "valley", "crag", "coast", "river" or "gorge". This recipe asks for "island".'],
-    [{ entrance: 'tunnel' }, 'The entrance must be "plain", "gatehouse", "moat", "barbican", "porch" or "any". This recipe asks for "tunnel".'],
-    [{ buttresses: 'few' }, 'The buttresses must be "none", "some" or "many". This recipe asks for "few".'],
-    [{ chapel: 'large' }, 'The chapel must be "any" or "long". This recipe asks for "large".'],
-    [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
-  ])('refuses %j and says why', (request, reason) => {
-    expect(refusals(request)).toEqual([reason]);
+  it('heeds nothing while it pours, and leaves no bottle held by a finger that is gone', () => {
+    const run = start(1, [2, 1, 3]);
+    for (const bottle of [0, 1, 2]) tap(run, inRow(bottle));
+    tap(run, POT, 0.2);
+    tap(run, inRack(0), 0.2);
+    expect(run.rack).toEqual([0, 1, 2]);
+    tick(run, 2);
+    tick(run, TICK, { touches: [finger('down', inRow(3))] });
+    expect(run.held).toBe(3);
+    tick(run, TICK, { touches: [finger('down', inRack(1), 2)] });
+    expect(run.held).toBe(1);
   });
 
-  it('reads a recipe saved before there were degrees and wall shapes as a wholly symmetric castle with a square wall', () => {
-    const saved = JSON.parse('{"floors":5,"otherDestinationRooms":3,"pathsToTopRoom":2,"symmetry":"mirror","siteKind":"crag"}') as RecipeRequest;
-    const reading = readRecipe(saved);
-    expect(reading.ok && [reading.recipe.symmetryDegree, reading.recipe.curtainWall]).toEqual(['full', 'square']);
+  it('is played by keys', () => {
+    const run = start(1, [2, 1, 3]);
+    const key = (asked: Partial<Asked>) => tick(run, 0.3, asked);
+    key({ press: true });
+    key({ press: true });
+    key({ right: 1 });
+    key({ press: true });
+    key({ right: 1 });
+    key({ press: true });
+    expect(run.rack).toEqual([0, 1, 2]);
+    // Up to the rack, and along it to the pot.
+    key({ up: 1 });
+    key({ right: 1 });
+    expect(run.cursor).toEqual({ x: POT.x, y: POT.y });
+    tick(run, 1.5, { press: true });
+    expect(run.tries).toHaveLength(1);
   });
 
-  /** The numbers of paths, from 1 to 8, that a kind of symmetry can have. */
-  it.each([
-    ['none', [1, 2, 3, 4, 5, 6, 7, 8]],
-    ['mirror', [1, 2, 3, 4, 5, 6, 7, 8]],
-    ['axisMirror', [2, 4, 6, 8]],
-    ['halfTurn', [2, 4, 6, 8]],
-    ['quarterTurn', [4, 8]],
-    ['twoMirrors', [2, 4, 6, 8]],
-    ['fourMirrors', [4, 8]],
-    ['eightfold', [4, 8]],
-  ] as const)('accepts the symmetry %s with %j paths', (symmetry, possible) => {
-    const accepted = (symmetryDegree: 'full' | 'outline') =>
-      [1, 2, 3, 4, 5, 6, 7, 8].filter((pathsToTopRoom) => refusals({ symmetry, symmetryDegree, pathsToTopRoom, curtainWall: 'octagonal' }) === 'accepted');
-    expect(accepted('full')).toEqual(possible);
-    // With only the outline symmetric, the paths are free.
-    expect(accepted('outline')).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  it('gives one bottle after another away to whoever is stuck, and in the end pours them too', () => {
+    for (const round of ROUNDS) {
+      const run = start(round, undefined, 5);
+      // Wrong ones in the way.
+      pour(run, [...answerFor(round, 5)].reverse());
+      tick(run, RECIPE[round].par * HELP.after - run.time - 1);
+      expect(run.given.size).toBe(0);
+      tick(run, 5 + (HELP.quiet + 1) * (RECIPE[round].takes + 1) + DONE.over);
+      expect(run.rack).toEqual(run.answer);
+      expect(run.result).toMatchObject({ mistakes: RECIPE[round].takes });
+      // Each bottle in one place only, all along.
+      expect(new Set(run.rack).size).toBe(RECIPE[round].takes);
+    }
   });
 
-  it.each([
-    [{ symmetry: 'axisMirror', pathsToTopRoom: 3 }, 'A mirror across an axis needs an even number of paths, because the grid has no corridor along its axes for a middle one. This recipe asks for 3.'],
-    [{ symmetry: 'halfTurn', pathsToTopRoom: 3 }, 'A half turn swaps the paths in pairs, so it needs an even number of them. This recipe asks for 3.'],
-    [{ symmetry: 'quarterTurn', pathsToTopRoom: 6 }, 'A quarter turn moves each path on to the next in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
-    [{ symmetry: 'twoMirrors', pathsToTopRoom: 5 }, 'Two mirrors give each path an image across the castle, so they need an even number of paths. This recipe asks for 5.'],
-    [{ symmetry: 'eightfold', curtainWall: 'octagonal', pathsToTopRoom: 6 }, 'An eightfold castle repeats each path in fours, so the number of paths must be 4 or 8. This recipe asks for 6.'],
-    [{ symmetry: 'eightfold', pathsToTopRoom: 4 }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "square".'],
-    [{ symmetry: 'eightfold', symmetryDegree: 'outline', curtainWall: 'irregular' }, 'An eightfold castle needs an eight-sided curtain wall: "octagonal" or "concentric". This recipe asks for "irregular".'],
-    [{ symmetry: 'fourMirrors', pathsToTopRoom: 2 }, 'Four mirrors repeat each path in fours or eights, so the number of paths must be 4 or 8. This recipe asks for 2.'],
-    [{ symmetry: 'halfTurn', pathsToTopRoom: 2, floors: 2, otherDestinationRooms: 3 },
-      'With this symmetry other destination rooms come in pairs, except one in the middle of each floor between the first and the last. This recipe asks for 3, which would need 1 there, and has no such floor.'],
-    [{ symmetry: 'quarterTurn', pathsToTopRoom: 4, floors: 3, otherDestinationRooms: 6 },
-      'With this symmetry other destination rooms come in fours, except one in the middle of each floor between the first and the last. This recipe asks for 6, which would need 2 there, and has 1 such floor.'],
-    [{ symmetry: 'fourMirrors', pathsToTopRoom: 4, floors: 4, otherDestinationRooms: 7 },
-      'With this symmetry other destination rooms come in fours, except one in the middle of each floor between the first and the last. This recipe asks for 7, which would need 3 there, and has 2 such floors.'],
-  ])('refuses the impossible symmetry in %j and says why', (request, reason) => {
-    expect(refusals(request)).toEqual([reason]);
+  it('keeps one that was given away where it is', () => {
+    const run = start(1, [2, 1, 3]);
+    tick(run, RECIPE[1].par * HELP.after + 0.5);
+    expect([...run.given]).toEqual([0]);
+    tap(run, inRack(0));
+    drag(run, inRow(0), inRack(0));
+    expect(run.rack[0]).toBe(2);
+  });
+});
+
+describe('the bench', () => {
+  it('has room for every bottle, the rack, the pot and the slate, with none over another', () => {
+    const most = Math.max(...ROUNDS.map((round) => RECIPE[round].bottles));
+    expect(POTIONS.length).toBe(most);
+    expect(new Set(POTIONS.map(({ colour }) => colour)).size).toBe(most);
+    for (const { glass } of POTIONS) expect(Math.max(...glass.map(([radius]) => radius)) * 2).toBeLessThan(ROW.each);
+    expect(inRow(most - 1).x + ROW.each / 2).toBeLessThan(SLATE.from);
+    expect(inRack(Math.max(...ROUNDS.map((round) => RECIPE[round].takes)) - 1).x + RACK.each / 2).toBeLessThan(POT.x - POT.size);
+    expect(POT.x + POT.size).toBeLessThan(SLATE.from);
   });
 
-  it.each([
-    [{ greatTowers: 9 }, 'The generator makes at most 8 great towers for now. This recipe asks for 9.'],
-    [{ towerRise: 0 }, 'A great tower rises at least 1 storey over the rest of the castle. This recipe asks for 0.'],
-    [{ greatArches: -1 }, 'A castle cannot have fewer than 0 great arches. This recipe asks for -1.'],
-    [{ scales: 4, curtainWall: 'octagonal' }, 'The generator makes at most 3 scales for now. This recipe asks for 4.'],
-    [{ magic: 1.5 }, 'The number of steps of magic must be a whole number. This recipe asks for 1.5.'],
-    [{ roomSizes: 'huge' }, 'The room sizes must be "usual", "large" or "grand". This recipe asks for "huge".'],
-    [{ stairwells: 1, floors: 2 }, 'An open stairwell climbs at least 3 floors. This recipe has 2.'],
-    [{ greatArches: 1, floors: 3 }, 'Great arches carry rooms over at least 2 floors of open space, so a castle needs at least 4 floors for them. This recipe has 3.'],
-    [{ stairwells: 2, pathsToTopRoom: 1 }, 'Each open stairwell is one path’s way up, and only 1 path of this recipe can have one. It asks for 2.'],
-    [{ stairwells: 1, pathsToTopRoom: 1, symmetry: 'mirror' }, 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'],
-    [{ stairwells: 1, pathsToTopRoom: 4, symmetry: 'fourMirrors' }, 'An open stairwell needs a path that does not run along a mirror line, and this recipe has none.'],
-    [{ scales: 2 }, 'The shape that repeats at several scales has eight sides, so the curtain wall must be "octagonal" or "concentric". This recipe asks for "square".'],
-    [{ scales: 3, curtainWall: 'concentric', symmetry: 'halfTurn', pathsToTopRoom: 2 }, 'Inside two rings there is no space for great towers round a keep in the very middle. A castle with this symmetry can repeat its shape at 3 scales only within one wall, "octagonal".'],
-    [{ scales: 3, curtainWall: 'octagonal', symmetry: 'fourMirrors', pathsToTopRoom: 4 }, 'Between four mirrors there is no space for eight-sided great towers, so the shape can repeat at 2 scales at most. This recipe asks for 3.'],
-    [{ descents: -1 }, 'A route cannot go down fewer than 0 times. This recipe asks for -1.'],
-    [{ descents: 4, floors: 8 }, 'The generator makes at most 3 times a route goes down for now. This recipe asks for 4.'],
-    [{ descents: 1, floors: 3 }, 'A route can go down once from each floor between the second and the top one, so going down once needs at least 4 floors. This recipe has 3.'],
-    [{ descents: 3, floors: 5 }, 'A route can go down once from each floor between the second and the top one, so going down 3 times needs at least 6 floors. This recipe has 5.'],
-    [{ descents: 1, pathsToTopRoom: 1, symmetry: 'mirror' }, 'A path along a mirror line cannot turn aside to go down, and this recipe has no other.'],
-    [{ descents: 1, stairwells: 2, pathsToTopRoom: 2 }, 'A path that climbs by an open stairwell does not go down again, so at least one path must be left without. This recipe gives a stairwell to all of them.'],
-    [{ magic: 1 }, 'Magic holds up what could not stand by itself, so it needs great arches, open stairwells or great towers to work on.'],
-    [{ siteKind: 'river', floors: 2 }, 'A castle crosses a river on its second floor or higher, and has its top room above that, so it needs at least 3 floors. This recipe has 2.'],
-    [{ siteKind: 'gorge', curtainWall: 'concentric' }, 'A gorge would cut the bailey between two rings in half, with no way across, so the curtain wall must be a single one. This recipe asks for "concentric".'],
-    [{ siteKind: 'river', symmetry: 'halfTurn', pathsToTopRoom: 2 }, 'A castle with this symmetry has a hall at ground level from gate to gate, right where the river runs. It can stand over a gorge, or have a symmetric outline only.'],
-    [{ siteKind: 'gorge', symmetry: 'quarterTurn', pathsToTopRoom: 4 }, 'A gorge runs straight through the castle, which no quarter turn or slanting mirror leaves where it is. With this symmetry, only the outline can be symmetric there.'],
-  ])('refuses the grand thing in %j and says why', (request, reason) => {
-    expect(refusals(request)).toEqual([reason]);
-  });
-
-  it('gives every reason at once', () => {
-    expect(refusals({ floors: 1, pathsToTopRoom: 0 })).toEqual([
-      'A castle needs at least 2 floors, so that the top room is above the entrance. This recipe asks for 1.',
-      'A castle needs at least 1 path to the top room, or nobody could reach it. This recipe asks for 0.',
-    ]);
+  it('says how many are wanted', () => {
+    expect([taskOf(1), taskOf(5)]).toEqual(['Find the right three bottles, in order.', 'Find the right four bottles, in order.']);
   });
 });

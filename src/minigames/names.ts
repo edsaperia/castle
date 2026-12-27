@@ -16,6 +16,7 @@ export const NAMED = [
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
   { name: 'box', label: 'The puzzle box', words: 'Mouse, with a box of sliding bolts, and the gold one to get out.' },
   { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
+  { name: 'recipe', label: 'The recipe', words: 'Mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
