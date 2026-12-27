@@ -193,8 +193,8 @@ export class LayoutMaker {
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
     // Whichever of a place's images is the one that is laid out, it is for the same.
     this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
-    this.crossings = new Map(topology.places.flatMap(({ id, stop }) => (stop?.squares ? [[id, stop.squares] as const] : [])));
     this.featureOf = new Map(topology.places.flatMap(({ id, stop }) => (stop?.is ? [[id, stop.is] as const] : [])));
+    this.crossings = new Map(topology.places.flatMap(({ id, stop }) => (stop?.squares ? [[id, stop.squares] as const] : [])));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());

@@ -6,6 +6,8 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 
 Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-12-27, #161: "Each castle has a nicer and nicer tavern nearby where the heist is planned."). In all of them the plan, the table's size, the seats, the window and the camera are where `places.json` has them, so everything below works in each. The room, what is on the table and the light are its own.
 
+**Nobody is in them but the crew** (Ed, 2026-12-27, #219: "Please remove the background characters in the taverns."): no guest, landlord or animal, nor a part of one, a shadow or a voice near by. What is in a room is things. A painted portrait, a carved owl or a cooked fish may stay; whatever could be taken for a live person may not.
+
 - **`tables.ts`** says whose table it is: `tableAt('mousehold')` gives the tavern, who sits there, the friend whom that heist sets free, and what they wear. Who goes and who is freed comes from the campaign's own list (`src/campaign/castles.ts`, [CAMPAIGN.md](CAMPAIGN.md)); the tavern and the outfit are said in `tables.ts` ([CREW.md](CREW.md), *Outfits*). Any other castle has the smoky corner, with all four.
 - **Empty places.** Whoever is not in a table's `crew` is not drawn, looked at or spoken to, and does not wait outside in the flight; their seat stands empty. The freed friend sits down with the others at home, after a win only, which the campaign's verdict decides (`isWon` in `src/campaign/onCastlePage.ts`), and is not there yet if the castle is tried again.
 - **`taverns.ts`** has a line for each tavern: how strong its lights burn, and what it looks like in words.
@@ -13,13 +15,13 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 
 | Castle | Tavern | Who sits there | Outfit | kB |
 |---|---|---|---|---|
-| Mousehold | `barn`: a leaking barn, with a cow; a candle in a turnip | Fox; Mouse after a win | 1 | 511 |
+| Mousehold | `barn`: a leaking barn, with an empty stall; a candle in a turnip | Fox; Mouse after a win | 1 | 495 |
 | Belfry Crag | `corner`: the smoky corner, a roadside alehouse here | Fox and Mouse; Bat after a win | 2 | 475 |
-| Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and a sheep with a wolf's teeth | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 462 |
-| Goosemere | `harbour`: a fishermen's inn over the water, with an ear trumpet through the curtain, a lobster on the plan and a seal in a hatch | all four | 3 | 441 |
-| Bearbridge | `inn`: a coaching inn, with a good fire, socks over it, and the coachman asleep, who is a tortoise | all four | 4 | 481 |
-| Owlscar | `lodge`: logs, furs and snow, an owl in the clock, a moose who has put its head in through the wall, and a bear asleep | all four | 4 | 435 |
-| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill, which reaches the floor | all four | 5 | 429 |
+| Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and an empty chair with a fleece over it | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 444 |
+| Goosemere | `harbour`: a fishermen's inn over the water, with a red curtain across it, an anchor on the plan and an empty lobster pot | all four | 3 | 412 |
+| Bearbridge | `inn`: a coaching inn, with a good fire, socks over it, and somebody's coat over a trunk | all four | 4 | 457 |
+| Owlscar | `lodge`: logs, furs and snow, a carved owl in the clock, skis on the wall and a pile of logs | all four | 4 | 421 |
+| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill, which hangs from the table and goes on along the floor to the door | all four | 5 | 419 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
 To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.
@@ -92,7 +94,7 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 
 ## Its sound
 
-The theme as a band in the corner plays it, the fire, and a few people talking, from the first tap: [MUSIC.md](MUSIC.md), *The opening*, which also has the calls for the candle and the flight.
+The theme as a band in the corner plays it, the fire, and a murmur from the next room, from the first tap: [MUSIC.md](MUSIC.md), *The opening*, which also has the calls for the candle and the flight.
 
 ## Making the pictures again
 

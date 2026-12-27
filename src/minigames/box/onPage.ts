@@ -1,33 +1,25 @@
 // The puzzle box as the page plays it: the run on a box in a real room, an eye that goes from behind Mouse's shoulder to
 // over the lid and back, and words.
-import type { View } from '../../player/walk';
-import { ease, underFinger } from '../crane';
+import { onBench } from '../bench';
+import { ease, evenly } from '../crane';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Seen } from '../minigame';
 import { startBox, type BoxRun, type OnLid } from './box';
 import { lidFor } from './chosen';
 import { WIDE, type Lid } from './lid';
 import { OPENS, SQUARE, TOP } from './measures';
-import { boxPlaceIn, type BoxPlace } from './place';
+import { BENCH, boxPlaceIn, type BoxPlace } from './place';
 import { createBoxEars } from './sounds';
 import { createBoxView, type BoxView } from './view';
 import { INTRO, resultWords, saysNow, TASK } from './words';
 
 const [WAITS, COMES_IN, GOES_BACK] = [0.5, 0.8, 0.9];
 
-/** From one view to another, looking the same way in the end: the eye goes evenly, and turns as it goes. */
-function between(from: View, to: View, k: number): View {
-  const mix = (a: number, b: number) => a + (b - a) * k;
-  return { x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z), yaw: from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * k, pitch: mix(from.pitch, to.pitch) };
-}
-
 export function opening(place: BoxPlace, lid: Lid, round: Round, seed: number): Playing & { run: BoxRun; place: BoxPlace } {
-  const { at, right, away, over, behind, stand } = place;
+  const { at, over, behind, stand } = place;
   const onLid = (on: { x: number; y: number }): OnLid | undefined => {
-    const under = underFinger(over, on, at.y + TOP);
-    if (!under) return undefined;
-    const [dx, dz] = [under.x - at.x, under.z - at.z];
-    return { x: (dx * right.x + dz * right.z) / SQUARE + WIDE / 2, y: (dx * away.x + dz * away.z) / SQUARE + WIDE / 2 };
+    const own = onBench(place, BENCH, on);
+    return own && { x: own.x / SQUARE + WIDE / 2, y: own.y / SQUARE + WIDE / 2 };
   };
   const run = startBox(lid, round, seed, onLid);
   const ears = createBoxEars(run, { x: at.x, y: at.y + TOP, z: at.z });
@@ -39,7 +31,7 @@ export function opening(place: BoxPlace, lid: Lid, round: Round, seed: number): 
     const back = run.since === undefined ? 0 : ease((run.since - (OPENS.over - GOES_BACK)) / GOES_BACK);
     const k = Math.min(ease((waited - WAITS) / COMES_IN), 1 - back);
     // From part of the way in, the eye is where Mouse's own head is.
-    return { ...between(behind, over, k), ...(k > 0.2 && { distance: 0 }) };
+    return { ...evenly(behind, over, k), ...(k > 0.2 && { distance: 0 }) };
   }
   return {
     round,

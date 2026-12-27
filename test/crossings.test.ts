@@ -13,7 +13,7 @@ import { createTopology } from '../src/topology/createTopology';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
-const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, 'none', false, crossings);
+const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
 const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
@@ -33,7 +33,7 @@ describe('a heist that asks for the crew to cross', () => {
 
   it('leaves something to take in every round that was to have it, and never in a room that both stop in before the second of them', () => {
     for (const seed of SEEDS) {
-      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 'none', false, 1);
+      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 1);
       const [first, second] = places![0].by;
       if ('at' in first && 'at' in second) expect(stops.find(({ id }) => id === first.at)!.thing, `seed ${seed}`).toBeUndefined();
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
@@ -61,7 +61,7 @@ describe('a heist that asks for the crew to cross', () => {
 describe('a crossing where somebody is sprung', () => {
   it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
     const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
-      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 'none', false, 1);
+      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
       const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
       return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
     }));
@@ -87,8 +87,10 @@ describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall',
   });
 
   it('is come to by both of them, one after the other, in the plan’s own beats', () => {
-    expect(plan.places).toHaveLength(1);
-    const [{ room, by }] = plan.places!;
+    // Goosemere's cloister is a place of the heist's too, and no crossing.
+    const crossings = plan.places!.filter(({ is }) => is === 'crossing');
+    expect(crossings).toHaveLength(1);
+    const [{ room, by }] = crossings;
     expect(by.map(({ who }) => who)).toEqual(made.critical!.places![0].asked.by.map(({ who }) => who));
     expect(by[1].beat).toBeGreaterThan(by[0].beat);
     for (const { beat } of by) expect(plan.beats[beat].route.path.some((node) => graph.room[node] === room)).toBe(true);

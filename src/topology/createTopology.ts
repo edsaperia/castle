@@ -117,9 +117,9 @@ class TopologyMaker {
 
   /** Puts each of the crew's stops on their path, or beside it, and joins the path to the next one before and after a second way. */
   private addStops() {
-    const pathOf = new Map([...this.crew].map(([path, { who }]) => [who, path]));
     // A place that is a room of somebody's own stop, and no crossing, is what that room is to be.
     const features = new Map((this.recipe.criticalRoute?.places ?? []).filter(({ is }) => is !== 'crossing').flatMap(({ is, by }) => by.flatMap((use) => ('at' in use ? [[use.at, is] as const] : []))));
+    const pathOf = new Map([...this.crew].map(([path, { who }]) => [who, path]));
     /** Both sides of each crossing, to be joined once both are there: the room, and a place on the path beside it. */
     const [rooms, doors] = [new Map<Crossing, Draft>(), new Map<Crossing, Draft>()];
     for (const [path, { who, stops, loops }] of this.crew) {

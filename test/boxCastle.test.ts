@@ -54,6 +54,7 @@ describe.each([1, 3, 8])('a puzzle box in the heist of castle %i', (seed) => {
   it('is seen first from well behind Mouse, in every room that has a place for it', () => {
     const places = castle.dressed.storeys.plan.rooms.flatMap(({ id }) => boxPlaceIn(castle, 5, id) ?? []);
     expect(places.length).toBeGreaterThan(5);
+    for (const { at } of places) expect(castle.level.nearest(at.x, at.z, at.y + metres(0.1), at.y + TOP, metres(0.35))).toBeUndefined();
     for (const { stand, behind } of places) expect(Math.hypot(behind.x - stand.x, behind.z - stand.z)).toBeGreaterThan(metres(1.1));
   });
 
