@@ -53,9 +53,10 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   let [time, lit, size] = [0, 1, ''];
   let isLit = true;
   let view: View = 'all';
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   const [eye, target] = [new THREE.Vector3(...CAMERA), new THREE.Vector3(...LOOK_AT)];
   /** How large a part of the scene is seen, beside the whole of it. */
-  let close = OPENING.from;
+  let close = still.matches ? 1 : OPENING.from;
 
   /** Where a view is seen from, what it looks at, and how much of the scene it takes in. */
   function placed(at: View): { eye: THREE.Vector3; target: THREE.Vector3; close: number } {
@@ -81,8 +82,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     eye.lerp(goal.eye, share);
     target.lerp(goal.target, share);
     close += (goal.close - close) * (1 - Math.exp(-seconds * (time < OPENING.seconds && view === 'all' ? 3 / OPENING.seconds : 1.3)));
-    // It breathes, as somebody does who holds still.
-    const sway: Place = [0.035 * Math.sin(time * 0.23) + 0.012 * Math.sin(time * 0.61), 0.02 * Math.sin(time * 0.31 + 1), 0.03 * Math.sin(time * 0.17)];
+    // It breathes, as somebody does who holds still, unless the device asks for less motion.
+    const much = still.matches ? 0 : 1;
+    const sway: Place = [much * (0.035 * Math.sin(time * 0.23) + 0.012 * Math.sin(time * 0.61)), much * 0.02 * Math.sin(time * 0.31 + 1), much * 0.03 * Math.sin(time * 0.17)];
     camera.position.set(eye.x + sway[0], eye.y + sway[1], eye.z + sway[2]);
     camera.lookAt(target.x + sway[0] * 0.3, target.y + sway[1] * 0.3, target.z);
     sheet.advance(seconds);

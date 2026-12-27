@@ -50,6 +50,8 @@ async function open() {
   let before = performance.now();
   const frame = (now: number) => {
     requestAnimationFrame(frame);
+    // Thirty pictures a second are enough by candlelight, and leave a phone its time and its battery.
+    if (now - before < 1000 / 31 - 4) return;
     // After a pause, such as another tab, it goes on from where it was.
     const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
     before = now;
