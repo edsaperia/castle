@@ -165,6 +165,12 @@ function mown({ heightAt, isClear, trees }: Lawnable, [mu, mv]: Point): Uint8Arr
   return Uint8Array.from(share, (value) => Math.round(value * 255));
 }
 
+/** The same grounds with less of their lawn mown: `left` says how much, from 0 to 1, by place in the front gate's frame. */
+export function lessMown(grounds: Grounds, left: (u: number, v: number) => number): Grounds {
+  const { lawn, middle: [mu, mv] } = grounds;
+  return { ...grounds, lawn: lawn.map((mown, i) => (mown === 0 ? 0 : Math.round(mown * left((i % NET) - (NET - 1) / 2 + mu, Math.floor(i / NET) - (NET - 1) / 2 + mv)))) };
+}
+
 /** How much of the land round a place is mown, 0 to 1, between the places of the net. */
 export function mownAt({ lawn, middle }: Grounds, u: number, v: number): number {
   const [x, y] = [u - middle[0] + (NET - 1) / 2, v - middle[1] + (NET - 1) / 2];

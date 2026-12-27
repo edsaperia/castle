@@ -4,6 +4,7 @@
 import type { FloorPlan, WayUnder } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { metres } from '../scale';
+import type { Covered } from './garden';
 import { FLOOR, HALF_WALL } from './measures';
 import type { MeshMaker, Place } from './meshData';
 import { fallenStone, growTuft } from './ruins';
@@ -27,7 +28,7 @@ const ROUGH = 0.025;
 const KERB = { wide: 0.14, high: 0.05 };
 /** It comes up this far past the wall at least, and no further than the second. */
 const NEAREST = 2;
-const FURTHEST = 17;
+const FURTHEST = 24;
 /** The land is looked at this far apart. */
 const LOOK = 0.25;
 /** Where nothing comes up, it ends this far from the cellar: 7 m. */
@@ -45,7 +46,9 @@ const OFF_TREES = 0.75;
 export interface PassageLand {
   heightAt(x: number, y: number): number;
   isWet(x: number, y: number): boolean;
-  /** Whether nobody has laid anything there: no road, lawn or garden. */
+  /** Whether it is a plot of a garden, or a path beside one. */
+  isPlanted(x: number, y: number): boolean;
+  /** Whether nobody has laid anything there: no road and no lawn. */
   isWild(x: number, y: number): boolean;
   trees: readonly Point[];
 }
@@ -119,6 +122,7 @@ function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => numb
     if (steps.some((s, k) => s > roofed && s < end && ground[k] < floorAt(s, low) + 0.02)) continue;
     const beside = (by: number) => [[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].map(([a, b]) => placeOn(line, end + a, b));
     if (beside(dry).some(([x, y]) => land.isWet(x, y))) continue;
+    if ([roofed, (roofed + end) / 2, end, end + 1].some((s) => land.isPlanted(...placeOn(line, s, 0)))) continue;
     const [ax, ay] = placeOn(line, (roofed + end) / 2, 0);
     const nearTree = Math.min(...land.trees.map(([x, y]) => Math.hypot(x - ax, y - ay)), 20);
     // One can walk on from it: over no steep ground, and past no tree.
@@ -128,7 +132,7 @@ function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => numb
     if (!isByTrees && (land.trees.some(([x, y]) => onward.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < OFF_TREES)) || nearTree < OFF_TREES + (end - roofed) / 2)) continue;
     const isHillside = (ground[i - 2] - ground[i + 4]) / (6 * LOOK) > HILLSIDE;
     // Out of a hillside, in the wild, by a tree, and not a long way off.
-    const cost = (isHillside ? 0 : 3) + (beside(1.2).every(([x, y]) => land.isWild(x, y)) ? 0 : 4) + Math.min(nearTree, 6) * 0.4 + (end - clearAt) * 0.12 + (end - roofed) * 0.6 + chance(`mouth ${i}`) * 0.8;
+    const cost = (isHillside ? 0 : 3) + (beside(1.2).every(([x, y]) => land.isWild(x, y)) ? 0 : 2.5) + Math.min(nearTree, 6) * 0.4 + (end - clearAt) * 0.12 + (end - roofed) * 0.6 + chance(`mouth ${i}`) * 0.8;
     if (!best || cost < best.cost) best = { cost, end, low, roofed, isHillside };
   }
   if (!best) return null;
@@ -158,12 +162,27 @@ export function passagePits(passage: SecretPassage): Point[][] {
   return [[at(passage.roofed - KERB.wide / 2, wide), at(passage.end, wide), at(passage.end, -wide), at(passage.roofed - KERB.wide / 2, -wide)]];
 }
 
+/** A lawn is left unmown this far round its mouth, and thins out over as much again. */
+const UNMOWN = 1.6;
+
+/** How much of a lawn is left at a place, from 0 to 1: none round the mouth, where the grass and the brambles hide it. */
+export function lawnLeft({ from, out, roofed, end, mouth }: SecretPassage, x: number, y: number): number {
+  if (mouth === 'fallen') return 1;
+  const [dx, dy] = [x - from[0], y - from[1]];
+  const along = Math.min(end, Math.max(roofed, dx * out[0] + dy * out[1]));
+  return Math.min(1, Math.max(0, Math.hypot(dx - out[0] * along, dy - out[1] * along) / UNMOWN - 1));
+}
+
 /** Whether a tree would stand in its way out, or in the ground over it. */
 export function isFelledFor({ from, out, roofed, end }: SecretPassage, x: number, y: number): boolean {
   const [dx, dy] = [x - from[0], y - from[1]];
   const along = Math.min(end + 1.5, Math.max(roofed - 0.4, dx * out[0] + dy * out[1]));
   return Math.hypot(dx - out[0] * along, dy - out[1] * along) < OFF_TREES + 0.1;
 }
+
+/** The ground that its open steps and the stone round them take up, where no grass grows. */
+export const passageCover = (passage: SecretPassage | null): Covered[] =>
+  (!passage || passage.mouth === 'fallen' ? [] : [{ from: placeOn(passage, passage.roofed, 0), to: placeOn(passage, passage.end - 0.1, 0), radius: HALF_WIDTH + KERB.wide }]);
 
 /** The sky's light at a place in it: least far in, and more on the open steps. Undefined for what is not in it. */
 export function passageLight(passage: SecretPassage, x: number, y: number, z: number): number | undefined {
@@ -222,12 +241,14 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
 
   // Closed round its two ends: against the back of the cellar's doorway, and under the edge of the ground.
   const close = (ring: readonly Place[], along: number, [low, high]: readonly [number, number], wide: number, isFacingOut: boolean) => {
-    const put = (corners: Place[]) => maker.face('Rubble wall', isFacingOut ? corners : corners.reverse());
+    const put = (corners: Place[]) => maker.face('Rubble wall', isFacingOut ? corners.reverse() : corners);
     const [right, left] = [at(along, wide, low), at(along, -wide, low)];
     const top = (k: number): Place => at(along, OUTLINE[k][0] * (wide / HALF_WIDTH), high);
     // Beside it, up to where the vault starts, and then over each piece of its outline.
     put([ring[0], right, [right[0], right[1], ring[1][2]], ring[1]]);
     put([left, ring[6], ring[5], [left[0], left[1], ring[5][2]]]);
+    put([ring[1], [right[0], right[1], ring[1][2]], top(1)]);
+    put([ring[5], top(5), [left[0], left[1], ring[5][2]]]);
     for (let k = 1; k < 5; k++) put([ring[k], top(k), top(k + 1), ring[k + 1]]);
   };
   close(rings[0], 0, [-FLOOR - 0.05, -0.25], 0.62, false);

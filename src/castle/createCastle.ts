@@ -18,14 +18,14 @@ import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
 import type { Block, Furnishing } from './furnish';
 import type { Approach } from './approach';
-import { groundFall, startOut } from './entrances';
+import { entrancesOf, groundFall, outOfFrame, startOut } from './entrances';
 import { ROAD } from './entranceStone';
-import { groundsMap, type Grounds } from './grounds';
+import { groundsMap, lessMown, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
 import { landWithout, pitsMap, pitsOf } from './pits';
-import { isFelledFor } from './secretPassage';
+import { isFelledFor, lawnLeft } from './secretPassage';
 import { Storeys, type Grille } from './storeys';
 import { watersIn, type Waters } from './waters';
 
@@ -169,12 +169,14 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
   const chance = chanceOf(plan.seed);
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, FEATURES.flatMap(({ land }) => land?.level?.({ plan, storeys, chance }) ?? []));
   const onLand = Object.fromEntries(FEATURES.flatMap(({ name, land }) => (land?.make ? [[name, land.make({ plan, storeys, chance, ground })]] : []))) as unknown as MadeOnLand;
-  // Trees make way for the secret passage's mouth.
+  // Trees make way for the secret passage's mouth, and nobody mows the grass that hides it.
   const passage = onLand['secret passage'];
   if (passage && passage.mouth !== 'fallen') {
     const at = new THREE.Vector3();
     const { trees } = ground.terrain;
     ground.terrain = { ...ground.terrain, trees: trees.filter(({ x, y }) => { at.set(x, 0, -y).applyMatrix4(ground.toPlan); return !isFelledFor(passage, at.x, -at.z); }) };
+    const [front] = entrancesOf(plan);
+    if (ground.grounds) ground.grounds = lessMown(ground.grounds, (u, v) => lawnLeft(passage, ...(outOfFrame(front, u, v) as [number, number])));
   }
   const [land, ...others] = [groundGeometry(ground.terrain), barriers(boundsOf(ground, storeys), ground.terrain.site.channel && LOW_BARRIER), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
   const pits = [...pitsOf(storeys), ...FEATURES.flatMap((one) => one.land?.pits?.(madeBy(onLand, one)) ?? [])];

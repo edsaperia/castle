@@ -62,7 +62,7 @@ export function landWithout(land: THREE.BufferGeometry, pits: readonly (readonly
 }
 
 /** A map of the holes for drawing the ground: so many points each way, over so much of the plan round its middle. */
-export const PITS_MAP = { points: 1280, across: 72 } as const;
+export const PITS_MAP = { points: 1536, across: 96 } as const;
 
 /** Takes x and z on the land to that map, from 0 to 1. */
 export function toPitsMap(toPlan: THREE.Matrix4): THREE.Matrix3 {
