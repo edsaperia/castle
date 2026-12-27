@@ -1,0 +1,185 @@
+// The holds of a climb, laid on a wall for a round and a seed: a way up in which each hold can be leapt to from the one
+// before, with ledges to rest on, beams for the hook, and a few other holds beside it. Always the same for the same wall,
+// round and seed.
+import { createRng, type Rng } from '../../rng';
+import { metres } from '../../scale';
+import type { Round } from '../frame';
+import { CLIMB, DOWNHILL, LEAP, PAWS_UP, REACH, SPRING, UPHILL, type ClimbRound } from './measures';
+import { isBare, type ClimbWall, type Top } from './wall';
+
+/**
+ * - `stone`: a good hold, that stands out of the wall.
+ * - `ledge`: a slab to stand and rest on. A fall ends on the last one.
+ * - `loose`: a stone that falls a moment after it is touched. The hole it leaves is as good a hold.
+ * - `ivy`: gives, sliding down, and then tears.
+ * - `beam`: for the hook. One swings under it.
+ * - `top`: the edge of the battlements.
+ */
+export type HoldKind = 'stone' | 'ledge' | 'loose' | 'ivy' | 'beam' | 'top';
+
+export interface Hold {
+  readonly kind: HoldKind;
+  /** Where the paws are on it, along the wall and up. A ledge is under the feet, `PAWS_UP` lower. */
+  readonly u: number;
+  readonly v: number;
+  /** Whether it is on the way up that can always be climbed. */
+  readonly isOnWay: boolean;
+}
+
+export interface Climb { readonly wall: ClimbWall; readonly round: Round; readonly seed: number; readonly holds: readonly Hold[]; readonly top: Top; readonly length: number }
+
+/** How long a leap is, for what it takes: up counts for more and down for less. */
+export const effort = (du: number, dv: number): number => Math.hypot(du, dv * (dv > 0 ? UPHILL : DOWNHILL));
+
+/** Holds are no nearer to each other than this. */
+const APART = metres(0.58);
+/** The way up keeps so far from the wall's ends. */
+const MARGIN = metres(0.7);
+/** The feet are so far over the ground at the start. */
+const FIRST_STEP = metres(0.7);
+/** The most tries at a way up. It nearly always takes a few. */
+const TRIES = 400;
+/** A swing: how far aside and up the beam is, and how far on and up the hold beyond it. */
+const SWING = { aside: metres(1.75), up: metres(1.7), beyond: metres(3.5), rise: metres(0.25) } as const;
+
+const between = (rng: Rng, [low, high]: readonly [number, number]) => low + rng() * (high - low);
+
+type Laid = { -readonly [K in keyof Hold]: Hold[K] };
+
+/** The last leg is so far under the top. */
+const LAST_RISE = metres(1.7);
+/** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
+const LEGS_APART = (LEAP * SPRING.further * 1.04) / UPHILL;
+/** No leap of the way skips more than this much of it. */
+const MOST_SKIPPED = LEAP * 3;
+
+function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: Laid[]; length: number } | undefined {
+  const isGood = (u: number, v: number) => u >= MARGIN && u <= wall.width - MARGIN && isBare(wall, u, v, metres(0.2));
+  const isFree = (holds: readonly Laid[], u: number, v: number) => holds.every((one) => Math.hypot(one.u - u, one.v - v) >= APART);
+  const lowest = wall.foot + FIRST_STEP + PAWS_UP;
+  const rise = top.v - lowest;
+  const legs = Math.max(1, Math.floor((rise - LAST_RISE) / LEGS_APART) + 1);
+  const apart = legs > 1 ? (rise - LAST_RISE) / (legs - 1) : 0;
+  let way = rng() < 0.5 ? 1 : -1;
+  // The legs are as wide as the way is to be long, and the last ends under the top.
+  const wide = Math.max(metres(3), (own.length - rise) / legs);
+  const isLastRight = legs % 2 ? way > 0 : way < 0;
+  const left = isLastRight ? top.u - wide : top.u;
+  const right = left + wide;
+  if (left < MARGIN || right > wall.width - MARGIN) return undefined;
+  let [u, v] = [way > 0 ? left : right, lowest];
+  if (!isGood(u, v - PAWS_UP)) return undefined;
+  const holds: Laid[] = [{ kind: 'ledge', u, v, isOnWay: true }];
+  /** Which leg it is on, how high that is, and whether it is on its way up to it. */
+  let [leg, level, isTurning] = [0, lowest, false];
+  /** Swings are spread over the legs. */
+  const swingLegs = new Set(Array.from({ length: own.swings }, (_, i) => Math.min(legs - 1, Math.floor(((i + rng()) / own.swings) * legs))));
+  let length = 0;
+  let sinceLedge = 0;
+  let wasSoft = false;
+  const add = (kind: HoldKind, nu: number, nv: number) => {
+    length += Math.hypot(nu - u, nv - v);
+    [u, v] = [nu, nv];
+    holds.push({ kind, u, v, isOnWay: true });
+  };
+  for (let step = 0; step < 60; step++) {
+    if (leg === legs - 1 && swingLegs.size === 0 && effort(top.u - u, top.v - v) <= LEAP * 0.96 && top.v > v) {
+      add('top', top.u, top.v);
+      return { holds, length };
+    }
+    const room = way > 0 ? right - u : u - left;
+    if (!isTurning && swingLegs.has(leg) && room >= SWING.beyond - metres(0.3)) {
+      // A swing starts from a ledge, which a fall from it ends on.
+      const last = holds.at(-1)!;
+      const [beam, land] = [[u + way * SWING.aside, v + SWING.up], [u + way * SWING.beyond, v + SWING.rise]];
+      if (beam[1] < wall.walk - metres(0.1) && isGood(beam[0], beam[1]) && isGood(land[0], land[1]) && isGood(u, v - PAWS_UP) && last.kind !== 'beam') {
+        last.kind = 'ledge';
+        holds.push({ kind: 'beam', u: beam[0], v: beam[1], isOnWay: true });
+        add('stone', land[0], land[1]);
+        swingLegs.delete(leg);
+        [sinceLedge, wasSoft] = [1, false];
+        continue;
+      }
+    }
+    if (!isTurning && room < LEAP * 0.5) {
+      if (swingLegs.has(leg)) return undefined;
+      // Up to the next leg, or to the top.
+      leg = Math.min(legs - 1, leg + 1);
+      level = Math.min(level + apart, top.v - metres(0.5));
+      isTurning = true;
+      way = -way;
+    }
+    const isNear = rng() < own.near;
+    let placed: Point2 | undefined;
+    for (let k = 0; k < 30 && !placed; k++) {
+      // Where nothing else will do, as over a buttress, as far as a leap goes.
+      const far = k > 15 ? LEAP * between(rng, [0.6, 0.97]) : isNear ? REACH * between(rng, [0.8, 0.97]) : LEAP * between(rng, own.gaps);
+      // Along a leg it goes a little up and down; at its end, steeply up.
+      const lift = isTurning ? 1.35 - rng() * 0.75 : Math.max(-0.5, Math.min(0.7, (level - v) * 0.9)) + (rng() - 0.5) * 0.8;
+      const size = far / effort(Math.cos(lift), Math.sin(lift));
+      const [nu, nv] = [u + (isTurning && k % 2 ? -way : way) * Math.cos(lift) * size, v + Math.sin(lift) * size];
+      if (nv < top.v - metres(0.35) && nv > lowest - metres(0.3) && isGood(nu, nv) && isFree(holds, nu, nv)) placed = { u: nu, v: nv };
+    }
+    if (!placed) return undefined;
+    let kind: HoldKind = 'stone';
+    const roll = rng();
+    sinceLedge++;
+    if (sinceLedge >= own.ledgeEvery && isGood(placed.u, placed.v - PAWS_UP)) kind = 'ledge';
+    else if (!wasSoft || own.loose > 0.25) {
+      if (roll < own.loose) kind = 'loose';
+      else if (roll < own.loose + own.ivy) kind = 'ivy';
+    }
+    if (kind === 'ledge') sinceLedge = 0;
+    wasSoft = kind === 'loose' || kind === 'ivy';
+    add(kind, placed.u, placed.v);
+    if (isTurning && v > level - metres(0.35)) isTurning = false;
+  }
+  return undefined;
+}
+
+interface Point2 { u: number; v: number }
+
+/** How far along the way each of its holds is. */
+function along(holds: readonly Laid[]): number[] {
+  let far = 0;
+  return holds.map(({ u, v }, i) => (far += i ? Math.hypot(u - holds[i - 1].u, v - holds[i - 1].v) : 0));
+}
+/** Whether no leap skips much of the way. */
+function isUnbroken(holds: readonly Laid[]): boolean {
+  const far = along(holds);
+  return holds.every((from, i) => from.kind === 'beam' || holds.every((to, j) => j <= i || to.kind === 'beam' || far[j] - far[i] <= MOST_SKIPPED || effort(to.u - from.u, to.v - from.v) > LEAP));
+}
+
+export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | undefined {
+  const own = CLIMB[round];
+  const rng = createRng((seed * 6151 + round * 104729) ^ 0x51c7);
+  let best: { holds: Laid[]; length: number; top: Top } | undefined;
+  for (let i = 0, good = 0; i < TRIES && good < 12; i++) {
+    const top = wall.tops[Math.floor(rng() * wall.tops.length)];
+    const found = tryWay(wall, own, top, rng);
+    if (!found || !isUnbroken(found.holds)) continue;
+    good++;
+    if (!best || Math.abs(found.length - own.length) < Math.abs(best.length - own.length)) best = { ...found, top };
+  }
+  if (!best) return undefined;
+  const { holds, top, length } = best;
+  // Other holds, each a leap from one of the way's. One of them may be a short cut; the rest lead nowhere much.
+  const steps = holds.length;
+  const far = along(holds);
+  let isCut = false;
+  for (let i = 0, added = 0; i < 120 && added < own.others; i++) {
+    const near = holds[Math.floor(rng() * steps)];
+    const [angle, off] = [rng() * 2 * Math.PI, LEAP * (0.6 + rng() * 0.4)];
+    const [u, v] = [near.u + Math.cos(angle) * off, near.v + Math.sin(angle) * off];
+    if (near.kind === 'beam' || v < holds[0].v || v > top.v - metres(0.5) || u < MARGIN || u > wall.width - MARGIN || !isBare(wall, u, v, metres(0.2))) continue;
+    if (holds.some((one) => Math.hypot(one.u - u, one.v - v) < metres(1))) continue;
+    const joins = holds.slice(0, steps).flatMap((one, k) => (one.kind !== 'beam' && effort(u - one.u, v - one.v) <= LEAP * SPRING.further ? [k] : []));
+    if (far[joins.at(-1)!] - far[joins[0]] > MOST_SKIPPED) {
+      if (isCut) continue;
+      isCut = true;
+    }
+    holds.push({ kind: rng() < own.loose ? 'loose' : 'stone', u, v, isOnWay: false });
+    added++;
+  }
+  return { wall, round, seed, holds, top, length };
+}
