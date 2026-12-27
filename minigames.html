@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: minigames</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/minigamesPage.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Minigames</h1>
+      <form id="choose">
+        <fieldset id="which">
+          <legend>Which</legend>
+        </fieldset>
+        <fieldset id="rounds">
+          <legend>Round</legend>
+        </fieldset>
+        <fieldset id="castle">
+          <legend>Castle</legend>
+          <label for="seed">Seed</label>
+          <input id="seed" type="number" inputmode="numeric" step="1" min="0" />
+          <button type="button" id="any">Any castle</button>
+          <label for="time">Time of day</label>
+          <select id="time">
+            <option value="">As the castle has it</option>
+            <option value="night">Night</option>
+            <option value="dawn">Dawn</option>
+            <option value="noon">Noon</option>
+            <option value="dusk">Dusk</option>
+          </select>
+        </fieldset>
+        <button type="submit" id="play">Play</button>
+      </form>
+      <p id="how">Hold a phone sideways: the left thumb points, the right thumb presses. On a computer, W A S D or the arrow keys point, and Space presses.</p>
+    </main>
+    <script type="module" src="/src/minigamesPage.ts"></script>
+  </body>
+</html>
