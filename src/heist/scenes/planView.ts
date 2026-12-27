@@ -198,14 +198,15 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       stroke(at, [partOf(offer.deeper, deeper * DEEPER)], GOLD, thick * 1.7, 0.95);
       pen.setLineDash([]);
       for (const [words, line, far, colour] of [['Leave', offer.out, out, LINE], ['Go deeper', offer.deeper, deeper * DEEPER, GOLD]] as const) {
-        const end = far > 0 ? at(partOf(line, far).at(-1)!) : undefined;
+        // Beside the middle of what is drawn of it, clear of the words at the picture's foot.
+        const end = far > 0 ? at(partOf(line, far / 2).at(-1)!) : undefined;
         if (!end || !hasMarks) continue;
-        pen.font = `italic ${Math.max(15, end.unit * 1.5)}px Georgia, serif`;
-        [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = ['center', words === 'Leave' ? 'top' : 'bottom', 4, Math.min(1, far * 2)];
+        pen.font = `italic ${Math.max(17, end.unit * 1.8)}px Georgia, serif`;
+        [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 5, Math.min(1, far * 4)];
         [pen.strokeStyle, pen.fillStyle] = ['#142a4a', colour];
-        const y = end.at[1] + (words === 'Leave' ? 6 : -6);
-        pen.strokeText(words, end.at[0], y);
-        pen.fillText(words, end.at[0], y);
+        const x = end.at[0] + (words === 'Leave' ? 12 : -12);
+        pen.strokeText(words, x, end.at[1]);
+        pen.fillText(words, x, end.at[1]);
       }
     }
     if (hasMarks) column(at, marks, tick, on, time);
@@ -377,7 +378,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const drift = inked.on + inked.way;
       const whole = Math.min(FRAMED, (FRAMED * 2.1 * high) / wide) * (1 - 0.025 * Math.max(0, drift));
       const camera: TableCamera = {
-        at: [(to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.012 * (1 - goes)],
+        at: [(to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
         pitch: mix(PITCH.slant, PITCH.above, tips),
         tall: Math.exp(mix(Math.log(whole), Math.log(NEAR * scale), k)),
       };

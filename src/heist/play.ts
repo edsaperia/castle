@@ -438,7 +438,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isChanging() { return changing !== undefined; },
     changeWith(extent) {
       if (!changing || changing.isOn || changing.end?.isOver || !plan || !playing || !graph || !names || !changing.player.standing) return undefined;
-      const { beat, end } = changing;
+      const { beat, end, player } = changing;
+      /** Where each of them is: the one played as they are, and the rest where they were left. */
+      const standsAt = (who: CrewName) => (who === playing ? player : spots.get(who));
       const isBlown = leaving?.isBlown ?? false;
       if (end) {
         const { item } = plan.beats[beat];
@@ -450,17 +452,19 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           isSeen: changing.isSeen,
         thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayWords(who, isBlown) })),
-          progress: progressOf({ ...plan, beats }, plan.beats.length, graph, (who) => spots.get(who), extent, { blownOn: leaving?.blownOn }),
+          progress: progressOf({ ...plan, beats }, plan.beats.length, graph, standsAt, extent, { blownOn: leaving?.blownOn }),
           words: [endingHeadline(held(), isBlown, leaving?.round ?? 1, leaving?.rounds ?? 1), homeWords(how, held().length)],
         };
       }
       if (changing.isOffer && offer) {
         const { item } = plan.beats[beat];
         const line = ({ path }: PlanRoute) => path.map((id) => onSheet(graph!.x[id], graph!.y[id]));
+        // Nobody is next yet: the same one goes on, one way or the other.
+        const { next: _, ...far } = progressOf(plan, beat + 1, graph, standsAt, extent);
         return {
           from: playing, to: playing, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'wipe', isOffer: true,
           thing: item && things.find((one) => one.at === item.at),
-          progress: { ...progressOf(plan, beat + 1, graph, () => changing?.player, extent, {}), offer: { who: playing, out: line(offer.out), deeper: line(offer.deeper) } },
+          progress: { ...far, offer: { who: playing, out: line(offer.out), deeper: line(offer.deeper) } },
           words: [doneWords(plan, beat, names), offer.words],
         };
       }
@@ -475,7 +479,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
-        progress: progressOf(plan, beat + 1, graph, (who) => spots.get(who), extent),
+        progress: progressOf(plan, beat + 1, graph, standsAt, extent),
         words: [doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
       };
     },
