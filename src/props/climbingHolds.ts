@@ -8,7 +8,7 @@ import { metres } from '../scale';
 import { box, post } from './parts';
 
 const STONE = 0xf0dcae;
-const LOOSE = 0x9c7b5c;
+const LOOSE = 0x8a8478;
 const CRACK = 0x2e251d;
 const SLAB = 0xf2e4c2;
 const MOSS = 0x7d8f4a;

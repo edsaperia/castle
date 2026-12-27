@@ -112,9 +112,10 @@ describe('the climb', () => {
     expect(kinds(run)).toContain('fumble');
     run.tick(TICK, LEAP);
     expect(isOn(run, 1)).toBe(true);
-    pass(run, 0.5);
-    run.tick(TICK, LEAP);
-    expect(run.doing.kind).toBe('leaps');
+    // The press waits until they are ready.
+    pass(run, 0.3, RIGHT);
+    expect(isOn(run, 1)).toBe(true);
+    until(run, () => run.doing.kind === 'leaps', RIGHT);
     expect(run.clean).toBe(0);
   });
 

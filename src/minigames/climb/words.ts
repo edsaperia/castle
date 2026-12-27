@@ -34,7 +34,7 @@ export function saysNow(run: ClimbRun): string | undefined {
     if (run.aim && climb.holds[run.aim.hold].kind === 'beam') return 'A beam. Throw the hook at it.';
     if (run.aim?.needsSpring) return 'Only a clean spring gets that far.';
   }
-  if (guard && (run.spot.u - guard.u) * guard.way > 0) return 'A guard’s coming. Be still when his light’s on you.';
+  if (latest('guard')) return 'A guard’s coming. Be still when his light’s on you.';
   // The first time up, the two things to know.
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   if (climb.round <= 2 && run.clean === 0) return has('leap') || run.leaps > 0 ? (run.leaps >= 2 ? THE_SPRING : THE_BUTTON) : THE_BUTTON;

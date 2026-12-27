@@ -284,10 +284,12 @@ export function startClimb(climb: Climb): ClimbRun {
         const { hold, since } = doing;
         const { kind } = holds[hold];
         const isLocked = time < fumbledUntil;
+        // A press while the paws are not ready waits until they are.
+        if (isLocked && asked.press) kept = 'leap';
         if (!isLocked) {
           if (fumbledUntil !== Infinity) fumbledUntil = -1;
-          if (asked.press) {
-            leap(push, time - since <= own.late * kindness());
+          if (asked.press || kept) {
+            leap(push, asked.press && time - since <= own.late * kindness());
             break;
           }
         }
