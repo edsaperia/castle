@@ -324,7 +324,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
 }
 
 /** What a room has to offer, measured from the plan. */
-export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, cells, openToSky }: Room, octagons: ReadonlySet<string> = octagonsOf(plan)): PlaceGiven['offers'] {
+export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, rises = 0, cells, openToSky }: Room, octagons: ReadonlySet<string> = octagonsOf(plan)): PlaceGiven['offers'] {
   // A tilted square is a cell that is no octagon and has none beside it.
   const isSquare = (cell: string) => !octagons.has(cell) && besides(cell).every((one) => !octagons.has(one));
   const at = (cell: string) => { const [u, v] = cornerOf(cell); return [(u + v) / 2, (u - v) / 2] as const; };
@@ -344,7 +344,7 @@ export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, cells, openTo
   }
   const overlookedFrom = [...new Set(plan.walkways.filter(({ over, floor: on }) => over === id && on > floor).flatMap(({ doors }) => doors.flatMap(({ floor: on, between: [inner] }) =>
     plan.rooms.filter((room) => room.id !== id && on >= room.floor && on < room.floor + room.floorsHigh && room.cells.includes(inner)).map((room) => room.id))))];
-  return { cells: cells.length, squares, high: floorsHigh, isOpenToSky: openToSky, isOverWater: cells.some((cell) => plan.channel?.cells.includes(cell)), overlookedFrom };
+  return { cells: cells.length, squares, high: floorsHigh + rises, isOpenToSky: openToSky, isOverWater: cells.some((cell) => plan.channel?.cells.includes(cell)), overlookedFrom };
 }
 
 /** Rooms that join the paths of two of the crew: a destination room with a way in from each, or a room on a link. */

@@ -27,7 +27,7 @@ describe('the heist of a castle with a feasting hall', () => {
       const [{ id, who, where: { height }, thing, rank }] = halls;
       expect({ thing, rank }).toEqual({ thing: 'Salt cellar', rank: 'must' });
       expect(['ground', 'low']).toContain(height);
-      expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { squares: [3, 5], high: 2 }, rank: 'must' }]);
+      expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { high: 2 }, rank: 'must' }]);
     }
   });
 
@@ -142,6 +142,15 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.includes(way[inside].cell) && between.includes(way[inside - 1].cell))!;
     expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(8);
   });
+});
+
+it.each([['belfry-crag', 6], ['houndsmoor', 2], ['goosemere', 1]] as const)('answers that the feature is there, and how high it is: %s', (id, high) => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { critical } = heistPlan(id, seed);
+    const place = critical!.places!.find(({ asked }) => asked.id === 'feature')!;
+    if (!place.given) throw new Error(`seed ${seed}: ${place.why}`);
+    expect(place.offers.high, `seed ${seed}`).toBe(high);
+  }
 });
 
 describe.each([['owlscar', 3, 5], ['foxhall', 5, 7]] as const)('the heist of a castle with an open stairwell: %s', (id, least, most) => {
