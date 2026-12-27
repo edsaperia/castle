@@ -57,11 +57,11 @@ All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB),
 
 ### Outfits
 
-The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, #161). There are five outfits: threadbare, patched, mended, prosperous and finery. **Patched**, the second, is what they have always worn, and is in each animal's own file. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
+The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, #161). There are five outfits, which "start as rags and end as fine leather armour; they're still thieves after all": rags, patched, first leathers, boiled leather and fine leather armour. **Patched**, the second, is what they have always worn, and is in each animal's own file. Each other one is a file in `src/crew/storybook/outfits/`, such as `fox1.glb`: the same bones and faces in other clothes, and no clips, for it takes those from the animal's own file.
 
 - **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
-- **It is fetched only when it is worn**, some 145 kB an animal. If it cannot be had, the animal comes in its own clothes.
-- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours, patches or braid, torn hems, and a few pieces added. The dachshund's top hat, in the fifth, has a bone of its own (`hat`), the last of its bones: `modelFigure.ts` takes the hat off where there is little room over its head, and for a crown.
+- **It is fetched only when it is worn**, 135 to 200 kB an animal. If it cannot be had, the animal comes in its own clothes.
+- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours for the cloth, torn hems, patches and holes, and pieces of leather. Those are a **jacket** that stands off the body, **shoulders** of plates, **arm guards** and **leg guards**, a skirt of straps (**tassets**), pouches and studs. The leather is each one's own: brown for Fox, tan for Mouse, plum for Bat and oxblood for Dog, and the finest is dark, tooled and laced in its owner's colour, with nothing on it that shines: a quiver for Fox, pockets all round and picks for Mouse, panelled wings for Bat and a digger's harness for Dog.
 - **To see one:** `crew.html#outfit=1`.
 
 ### Movements for the scenes

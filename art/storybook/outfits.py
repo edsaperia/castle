@@ -1,7 +1,8 @@
-"""The crew's outfits, from threadbare to finery: five of them, one to go with each tavern. The second is what they have always worn.
+"""The crew's outfits, from rags to fine leather armour (Ed: "they're still thieves after all"). There are five of them, and the
+second is what they have always worn.
 
-An outfit is the same body on the same bones: other colours for the cloth, more or fewer patches, a torn or a braided hem, and
-a few pieces added. `dressed(F, 4)` makes an animal's `make` give it that outfit; `python export.py fox fox4.glb --outfit 4` writes it.
+An outfit is the same body on the same bones: other colours for the cloth, more or fewer patches, a torn or a stitched hem, and
+pieces of leather added. `dressed(F, 4)` makes an animal's `make` give it that outfit; `python export.py fox fox4.glb --outfit 4` writes it.
 """
 import colorsys
 import math
@@ -10,9 +11,7 @@ import crewkit
 from crewkit import *
 from guild import *
 
-STEPS = ('threadbare', 'patched', 'mended', 'prosperous', 'finery')
-GOLDEN, GOLDEN_D, PEARL, RUBY, EMERALD, SAPPHIRE = '#ffc93f', '#d99a1f', '#fff6e8', '#e0213f', '#1fc07a', '#3f7bff'
-ERMINE, SPOT = '#fffaf0', '#2a2230'
+STEPS = ('rags', 'patched', 'first leathers', 'boiled leather', 'fine leather armour')
 CLOTHS = {
     'fox': (TEAL, TEAL_D, TEAL_L, INK, INK_D, '#efe0bd'),
     'mouse': (GOLD, GOLD_D, GOLD_L, INK, INK_D),
@@ -20,11 +19,20 @@ CLOTHS = {
     'dachshund': (BRICK, BRICK_D, INK, INK_D, '#2f3654', TEAL, TEAL_D, '#8a3526', '#8a5b36', '#a9824f', '#86643b'),
 }
 #            saturation, lightness: of each outfit's cloth, beside the second's
-FADE = {1: (.52, .86), 2: (1, 1), 3: (1.10, 1.02), 4: (1.22, .88), 5: (1.35, .84)}
-LEATHERS = {1: ('#a58d62', '#8b754e'), 3: (LEATHER, LEATHER_D), 4: ('#5a2f22', '#3c1f1a'), 5: ('#4a1626', '#35101d')}
-METALS = {1: '#75695a', 3: '#e0ab45', 4: '#f2b93f', 5: GOLDEN}
-SIGNS = {1: '#cbbd9e', 3: CREAM, 4: '#ffe19a', 5: GOLDEN}
-THREADS = {1: '#b7a888', 3: '#f2cf7a', 4: GOLDEN, 5: GOLDEN}
+FADE = {1: (.45, .80), 2: (1, 1), 3: (1.0, .94), 4: (1.05, .82), 5: (1.05, .56)}
+LEATHERS = {1: ('#8f7a56', '#6f5c40'), 3: (LEATHER, LEATHER_D), 4: ('#6a4330', '#472c24'), 5: ('#2b2220', '#1b1515')}
+METALS = {1: '#6b6156', 3: '#b98f45', 4: '#cf9f45', 5: '#8d7450'}
+SIGNS = {1: '#b3a483', 3: CREAM, 4: '#ecd9ac', 5: '#a58c5e'}
+THREADS = {1: '#a89a7c', 3: THREAD, 4: '#e0c48a', 5: '#94784c'}
+# each one's own hide, by outfit: its face, and the darker of its straps and edges
+HIDES = {
+    'fox': {3: ('#8d5f3c', '#5f3d28'), 4: ('#734a30', '#452b22'), 5: ('#42342e', '#231b19')},
+    'mouse': {3: ('#a97a45', '#6f4c2a'), 4: ('#94642f', '#573719'), 5: ('#503a24', '#2b1e12')},
+    'bat': {3: ('#76505f', '#4d3342'), 4: ('#6d4963', '#412c42'), 5: ('#3f2e4a', '#21172a')},
+    'dachshund': {3: ('#93553a', '#5f3324'), 4: ('#823c2a', '#4c2019'), 5: ('#4d221d', '#29120f')},
+}
+# what the finest is laced with: its owner's own colour, quietly
+PIPING = {'fox': '#1f7b74', 'mouse': '#b98423', 'bat': '#7f539a', 'dachshund': '#a4482f'}
 
 
 def tone(col, step):
@@ -72,20 +80,9 @@ class Dress:
             k = by * (1 if c % every else .12) * (1 if c % 3 else 1.35)
             self.M.V[I[row, c]] = lerp(np.array(self.M.V[I[row, c]]), np.array(self.M.V[I[step, c]]), k)
 
-    def braid(self, s, row, width=.10, col=GOLDEN, aspect=1.25, lift=.0035):
+    def braid(self, s, row, width=.10, col=THREAD, aspect=1.25, lift=.0035):
         n = s.idx.shape[1] - (0 if s.closed else 1)
         self.M.line(s, [(x + (.02 if x == 0 else -.02 if x == n else 0), row) for x in range(n + 1)], width, col, lift, aspect=aspect, taper=False)
-
-    def motif(self, s, c, r, size, col, aspect=1.25):
-        """A small lily, for brocade: four diamonds."""
-        for x, y, w, h in ((0, -.30, .22, .46), (-.32, -.04, .15, .26), (.32, -.04, .15, .26), (0, .36, .12, .24)):
-            q = np.array([(x - w, y), (x, y - h), (x + w, y), (x, y + h)]) * size / 2
-            self.M.decal(s, q / A(1, aspect) + A(c, r), col, .003)
-
-    def star(self, s, c, r, size, col, aspect=1.3):
-        a = np.arange(8) * math.pi / 4
-        k = np.where(np.arange(8) % 2, .30, 1) * size / 2
-        self.M.decal(s, np.stack([np.sin(a) * k, np.cos(a) * k], 1) / A(1, aspect) + A(c, r), col, .003)
 
     def hole_in(self, s, c, r, size, aspect=1.25, col='#231d22'):
         """Where a moth has been."""
@@ -93,296 +90,328 @@ class Dress:
         k = np.array([1, .7, 1.1, .8, 1, .65, .95]) * size / 2
         self.M.decal(s, np.stack([np.cos(a) * k, np.sin(a) * k], 1) / A(1, aspect) + A(c, r), col, .003)
 
-    def fur(self, at, wide, deep, thick, w, tilt=0., spots=True, n=14, gap=0., col=ERMINE, lift=0.):
-        """A roll of fur round something; `gap`, in degrees, is left open in front."""
-        a = np.radians(np.linspace(gap, 360 - gap, n + 1 if gap else n, endpoint=bool(gap)))
-        m, P = 6, []
-        R = rx(tilt)
-        for j, t in enumerate(a):
-            d = A(math.sin(t), -math.cos(t), 0)
-            k = thick * (1.10 if j % 2 else .90)
-            P.append([A(*at) + R @ (d * A(wide, deep, 0) + d * math.cos(x) * k + A(0, 0, math.sin(x) * k * .92 + lift * (1 - math.cos(t)) / 2)) for x in np.arange(m) * 2 * math.pi / m])
-        P = np.array(P)
-        s = self.M.grid(P.transpose(1, 0, 2), w, col, not gap, FUR, soft=.7)
-        I = s.idx
-        for c in range(I.shape[1] - (1 if gap else 0)):
-            q = I[m - 1][c], I[m - 1][(c + 1) % I.shape[1]], I[0][(c + 1) % I.shape[1]], I[0][c]
-            self.M.tri(q[0], q[1], q[2], col, FUR, .7), self.M.tri(q[0], q[2], q[3], col, FUR, .7)
-        if spots:
-            for j in range(0, len(a), 2):
-                d = R @ A(math.sin(a[j]), -math.cos(a[j]), 0)
-                o = P[j].mean(0) + d * thick * .92 + A(0, 0, thick * .28)
-                self.M.ball(o, (thick * .20, thick * .20, thick * .34), w, SPOT, n=4, rows=3)
+    # -- leather
+    def jacket(self, body, r0, r1, off, col, edge, skip=(), w=None):
+        """A shell of leather over a body's rows r0 to r1, standing off it, with an edge above and below."""
+        M, I = self.M, body.idx
+        P, W = [], []
+        for r in range(r0, r1 + 1):
+            ring = np.array([M.V[i] for i in I[r]])
+            c = ring.mean(0)
+            d = ring - c
+            d[:, 2] = 0
+            d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
+            P.append(ring + d * off)
+            W.append([M.W[i] for i in I[r]])
+        s = M.grid(np.array(P), lambda r, c: W[r][c], lambda r, c: edge if r in (0, r1 - r0 - 1) and r1 - r0 > 3 and edge == 'never' else col, True, CLOTH, skip=skip, soft=.35)
+        n = I.shape[1]
+        for r in (0, r1 - r0):
+            self.cord([P[r][c % n] for c in range(n + 1)], [W[r][c % n] for c in range(n + 1)], off * .62, edge)
+        return s
 
-    def gem(self, at, r, w, col, normal=(0, -1, 0), rim=GOLDEN):
-        self.M.disc(at, r, 8, w, rim, normal=normal, thick=r * .35)
+    def cord(self, path, w, r, col, n=4):
+        if self.step == 5:
+            col = PIPING[self.who]
+        self.M.tube(path, [r] * len(path), w, col, n=n, mat=CLOTH, soft=.6)
+
+    def shoulder(self, s, size, plates, col, edge, stud=None, drop=.62, up=.0):
+        """Plates over a shoulder, one under another down the arm."""
+        F, sg = self.F, 1 if s == 'L' else -1
+        a, b = F.RIG.at(f'arm{s}'), F.RIG.at(f'fore{s}')
+        down = unit(b - a)
+        out = unit(A(sg * .62, 0, .78))
+        front = A(0, -1, 0)
+        third = unit(np.cross(out, front))
+        for k in range(plates - 1, -1, -1):
+            r = size * (1 - .10 * k)
+            c = a + A(-sg * size * .10, 0, up) + down * size * drop * k
+            w = {f'arm{s}': .55 + .2 * k, 'chest': .45 - .2 * k}
+            P = []
+            for v in (-62, -30, 5, 38):
+                row = []
+                for u in (-74, -38, 0, 38, 74):
+                    p = out * math.cos(rad(u)) * math.cos(rad(v)) + front * math.sin(rad(u)) + third * -sg * math.sin(rad(v)) * math.cos(rad(u))
+                    row.append(c + p * r)
+                P.append(row)
+            P = np.array(P)
+            self.M.grid(P, w, col, False, CLOTH, soft=.5, flip=sg < 0)
+            low = P[3] if (P[3][2][2] < P[0][2][2]) else P[0]
+            self.cord(list(low), w, r * .075, edge)
+            if stud:
+                for i in (1, 3):
+                    self.M.ball(low[i] + unit(low[i] - c) * r * .06, r * .085, w, stud, n=5, rows=3, mat=METAL)
+
+    def guard(self, a, b, r0, r1, w, col, edge, straps=2, metal=None, oval=1.0):
+        """A tube of leather round a limb between two places, laced or buckled."""
+        path = [a, lerp(a, b, .5), b]
+        self.M.tube(path, [(r0, r0 * oval), ((r0 + r1) / 2 * 1.02, (r0 + r1) / 2 * oval), (r1, r1 * oval)], w, col, n=7, mat=CLOTH, soft=.4)
+        for t, r in ((0, r0), (1, r1)):
+            self.M.tube([lerp(a, b, t - .035), lerp(a, b, t + .035)], [r * 1.09, r * 1.09], w, edge, n=7, mat=CLOTH, soft=.4)
+        for k in range(straps):
+            t = (k + 1) / (straps + 1)
+            r = r0 + (r1 - r0) * t
+            self.M.tube([lerp(a, b, t - .05), lerp(a, b, t + .05)], [r * 1.07, r * 1.07], w, edge, n=7, mat=CLOTH, soft=.3)
+            if metal:
+                self.M.box(lerp(a, b, t) + A(0, -r * oval * 1.12, 0), (r * .42, r * .16, r * .42), w, metal, mat=METAL)
+
+    def arms(self, r0, r1, col, edge, straps=2, metal=None, up=.20, to=.74):
+        for s in 'LR':
+            a, b = self.F.RIG.at(f'fore{s}'), self.F.RIG.at(f'hand{s}')
+            self.guard(lerp(a, b, up), lerp(a, b, to), r0, r1, f'fore{s}', col, edge, straps, metal)
+
+    def legs(self, r0, r1, col, edge, straps=1, metal=None, up=.12, to=.74):
+        for s in 'LR':
+            a, b = self.F.RIG.at(f'shin{s}'), self.F.RIG.at(f'foot{s}')
+            self.guard(lerp(a, b, up), lerp(a, b, to), r0, r1, f'shin{s}', col, edge, straps, metal)
+
+    def tassets(self, z, wide, front, back, long, n, col, edge, stud=None, flare=1.25):
+        """A skirt of straps from the belt."""
+        for k in range(n):
+            a = 2 * math.pi * (k + .5) / n
+            if abs(a - math.pi) < math.pi / n * 1.2:
+                continue            # where a tail comes out
+            half = math.pi / n * .82
+            x = math.sin(a)
+            w = {'hips': .5, 'thighL': .5 * (.5 + .5 * x), 'thighR': .5 * (.5 - .5 * x)}
+            P = []
+            for t in (0, .5, 1):
+                f = 1 + (flare - 1) * t
+                P.append([A(math.sin(q) * wide * f, -math.cos(q) * (front if math.cos(q) > 0 else back) * f, z - long * t) for q in (a - half, a, a + half)])
+            self.M.grid(np.array(P), [{'hips': 1}, w, w], [col, col], False, CLOTH, soft=.3)
+            self.cord(P[2], w, .0075, edge, n=4)
+            if stud:
+                p = P[2][1]
+                self.M.ball(p + A(0, 0, long * .16) + unit(p * A(1, 1, 0)) * .008, .0115, w, stud, n=5, rows=3, mat=METAL)
+
+    def pouch(self, at, size, w, col, flap, metal, normal=(0, -1, 0)):
         n = unit(A(*normal))
-        self.M.ball(A(*at) + n * r * .38, r * .60, w, col, n=6, rows=4, mat=EYE, soft=.05)
+        yaw = math.degrees(math.atan2(n[0], -n[1]))
+        self.M.box(at, (size, size * .5, size * .9), w, col, rz(yaw), mat=CLOTH, taper=.92)
+        self.M.box(A(*at) + n * size * .05 + A(0, 0, size * .26), (size * 1.08, size * .52, size * .44), w, flap, rz(yaw), mat=CLOTH, taper=.9)
+        self.M.ball(A(*at) + n * size * .33 + A(0, 0, size * .1), size * .1, w, metal, n=5, rows=3, mat=METAL)
 
-    def pearls(self, path, r, w, col=PEARL):
-        for p in path:
-            self.M.ball(p, r, w, col, n=5, rows=3, mat=EYE, soft=.7)
+    def seams(self, s, cols, r0, r1, width, col, aspect=1.0):
+        for c in cols:
+            self.M.line(s, [(c, r0), (c, (r0 + r1) / 2), (c, r1)], width, col, .0025, aspect=aspect, taper=False)
 
-    def feather(self, at, way, side, L, wide, w, col, tip, n=6):
-        """A plume that curls over at its end."""
-        way, side = unit(A(*way)), unit(A(*side))
-        over = unit(np.cross(side, way))
-        P = []
-        for i in range(n + 1):
-            t = i / n
-            mid = A(*at) + way * L * (t - .22 * t ** 3) + over * L * .42 * t ** 2.4
-            k = wide * (math.sin(math.pi * min(1, t * .9 + .06)) ** .7) * (1.08 if i % 2 else .92)
-            P.append([mid - side * k, mid + over * .006, mid + side * k])
-        self.M.grid(np.array(P), w, lambda r, c: tip if r >= n - 2 else col, False, CLOTH, soft=.4)
+    def tooled(self, s, c, r, size, col, aspect=1.0):
+        """What is cut into good leather: a leaf each way from a dot."""
+        for x, y, w, h in ((0, -.30, .10, .20), (0, .30, .10, .20), (-.30, 0, .20, .10), (.30, 0, .20, .10), (0, 0, .07, .07)):
+            q = np.array([(x - w, y), (x, y - h), (x + w, y), (x, y + h)]) * size
+            self.M.decal(s, q / A(1, aspect) + A(c, r), col, .003)
 
 
 # ---------------------------------------------------------------- each of them
 def fox(d):
     M, F, k = d.M, d.F, d.step
-    cape, scarf = M.cape, M.scarf
-    sock = d.sock
+    cape, scarf, sock = M.cape, M.scarf, d.sock
     neck = {'chest': .35, 'neck': .65}
-    front = {'chest': .8, 'neck': .2}
     if k == 1:
-        d.torn(cape), d.torn(scarf, .5)
-        M.patch(cape, (2.2, 3.2), 1.25, '#8f8468', 8, aspect=1.25), M.patch(cape, (6.2, 3.95), 1.0, '#6d7f8c', -14, aspect=1.25)
-        d.hole_in(cape, 3.9, 4.1, .62), d.hole_in(cape, 9.0, 2.6, .5), d.hole_in(cape, 1.0, 4.2, .5)
+        d.torn(cape, .62), d.torn(scarf, .7), d.torn(d.skirt, .55)
+        M.patch(cape, (2.2, 3.0), 1.35, '#8f8468', 8, aspect=1.25), M.patch(cape, (6.2, 3.7), 1.1, '#6d7f8c', -14, aspect=1.25), M.patch(cape, (7.2, 1.7), .9, '#8b6a52', 9, aspect=1.25)
+        d.hole_in(cape, 3.9, 3.7, .85), d.hole_in(cape, 9.0, 2.6, .7), d.hole_in(cape, 1.0, 3.6, .65), d.hole_in(cape, 5.6, 1.1, .5)
         M.patch(sock, (1.2, 7.5), 1.0, '#8b7a92', -8, aspect=.8), M.patch(sock, (5.6, 8.2), .9, '#a06a4c', 10, aspect=.8)
-    if k >= 3:
-        d.braid(cape, 4.72, .11 if k == 3 else .16)
-        d.braid(d.skirt, 2.72, .10 if k == 3 else .15, d.brass, 1.2)
-        for z in (.80, .87, .94):        # buttons
-            M.disc((0, -.125 if z < .9 else -.128, F.low(z)), .015 if k < 5 else .018, 7, {'spine': .5, 'chest': .5}, d.brass, thick=.008)
+        d.hole_in(sock, 4.3, 7.4, .6, .8)
+        return
+    hide, edge = HIDES['fox'][k]
+    body = next(s for s in M.S if s.closed and s.idx.shape == (9, 12))
+    d.arms(.066, .068, hide, edge, 2, d.brass if k > 3 else None)
+    d.pouch((-.118, -.098, F.low(.665)), .060, {'hips': 1}, hide, edge, d.brass, (-.55, -.8, 0))
     if k == 3:
-        d.cells(cape, lambda r, c: r == 4, d.col[INK]), d.braid(cape, 4.0, .08, d.brass)
-        M.disc((0, -.150, F.low(1.045)), .034, 9, neck, d.brass, thick=.014, hole='#3a2418')
-        d.feather((.165, .04, F.low(1.50)), (.25, .45, 1), (0, 1, -.35), .30, .036, 'head', TEAL_L, CREAM)
-    if k >= 4:
-        d.braid(cape, 4.38, .06)
-        d.fur((0, .012, F.low(1.10)), .128, .124, .052 if k == 4 else .062, neck, tilt=-9, spots=k == 5)
-        d.gem((0, -.196 if k == 4 else -.204, F.low(1.062)), .036 if k == 4 else .044, neck, EMERALD)
-        d.feather((.165, .04, F.low(1.50)), (.25, .45, 1), (0, 1, -.35), .36 if k == 4 else .46, .044 if k == 4 else .058, 'head', TEAL_L if k == 4 else ERMINE, GOLDEN)
-        for r, off in ((1.0, 1.0), (2.35, 1.0), (3.6, 0)):
-            for c in np.arange(.9 + off * .9, 9.6, 1.8 if k == 5 else 3.6):
-                if abs(c - 5) > 1.2 or r > 3:
-                    d.motif(cape, c, r, .82, GOLDEN if k == 5 else tone(TEAL_L, 3))
-        # a band round the sock, and a bow that nobody could miss
-        for r in (7.5,) if k == 4 else (6.7, 7.5, 9.3):
-            d.braid(sock, r, .16, GOLDEN, .8)
+        # a jerkin that was somebody else's, and a yoke of leather on the cape
+        s = d.jacket(body, 3, 7, .012, hide, edge, skip={(r, c) for r in (2, 3) for c in (2, 3, 8, 9)})
+        M.stitches(s, (0, .3), (0, 3.7), 9, THREAD, .10, aspect=1.0)
+        d.cells(cape, lambda r, c: r == 0, hide)
+    else:
+        s = d.jacket(body, 3, 7, .017, hide, edge, skip={(r, c) for r in (2, 3) for c in (2, 3, 8, 9)})
+        d.seams(s, (1.5, 10.5, 4.5, 7.5), 0, 4, .07, edge)
+        for z in (.77, .84, .91):         # three buckles down the front
+            M.box((0, -.128, F.low(z)), (.062, .012, .018), {'spine': .5, 'chest': .5}, edge, mat=CLOTH)
+            M.box((.012, -.137, F.low(z)), (.022, .010, .026), {'spine': .5, 'chest': .5}, d.brass, mat=METAL)
+        for q in 'LR':
+            d.shoulder(q, .100 if k == 4 else .106, 2, hide, edge, d.brass)
+        d.tassets(F.low(.70), .168, .146, .160, .20, 7, hide, edge, d.brass)
+        d.legs(.056, .050, hide, edge, 1, d.brass)
+        d.cells(cape, lambda r, c: r == 4, hide)
+        d.braid(cape, 4.06, .10, d.col[THREAD])
     if k == 5:
-        d.cells(cape, lambda r, c: r == 4, ERMINE)
-        d.M.D = [q for q in d.M.D if not (q[0] is cape and q[1][:, 1].min() > 4.0)]
-        d.braid(cape, 4.02, .13)
+        for c, r in ((0, .75), (0, 2.6), (3.0, 1.0), (9.0, 1.0)):
+            d.tooled(s, c, r, .62, d.brass)
         for c in np.arange(.5, 10, 1):
-            M.decal(cape, np.array([(c - .10, 4.4), (c, 4.28), (c + .10, 4.4), (c, 4.76)]), SPOT, .003)
-        # a gold chain over its tunic
-        P = [A(.115 * math.sin(a), -.112 - .012 * math.cos(a), F.low(.905) + .060 * (1 - math.cos(a * 1.0)) * 1.4) for a in np.linspace(-1.35, 1.35, 11)]
-        d.pearls(P, .0125, {'chest': 1}, GOLDEN)
-        # the bow lies on the sock, one loop each way round the tail
-        t = d.where(sock, 7.5, 3)
-        out = unit(t - np.mean([d.where(sock, 7.5, c) for c in range(8)], 0))
-        way = unit(d.where(sock, 7.5, 4) - d.where(sock, 7.5, 2))
-        t = t + out * .012
-        for sd in (1, -1):
-            M.tube([t, t + way * sd * .045 + out * .012, t + way * sd * .098 - out * .004], [(.014, .014), (.024, .040), (.020, .052)], d.on(sock, 7.5), RUBY, n=6, up=out, base=True, tip=.004, mat=CLOTH)
-        M.ball(t + out * .012, .026, d.on(sock, 7.5), GOLDEN, n=7, rows=4, mat=EYE)
+            d.tooled(cape, c, 4.5, .36, d.brass, 1.25)
+        d.braid(sock, 7.5, .14, hide, .8), d.braid(sock, 7.5, .045, d.brass, .8)
+        M.disc((0, -.166, F.low(1.045)), .036, 10, neck, d.brass, thick=.014, hole='#1e1414')
+        # a hunter's quiver, slung low over the cape so that a paw finds a bolt without looking
+        foot, mouth, w = A(-.030, .215, F.low(.735)), A(.128, .190, F.low(1.02)), {'chest': .7, 'spine': .3}
+        up = unit(mouth - foot)
+        M.tube([foot, lerp(foot, mouth, .5), mouth], [.034, .043, .047], w, hide, n=7, mat=CLOTH, soft=.4)
+        for q, z in ((0, .037), (.72, .049), (1, .051)):
+            M.tube([lerp(foot, mouth, q) - up * .010, lerp(foot, mouth, q) + up * .010], [z, z], w, PIPING['fox'] if q == .72 else edge, n=7, mat=CLOTH, soft=.4)
+        for x, y, z in ((.018, .012, .075), (-.018, .010, .060), (.002, -.018, .068)):
+            p = mouth + A(x, y, 0)
+            M.box(p + up * z * .5, (.007, .007, z), w, '#8b7455', euler(0, 29, 0), CLOTH), M.box(p + up * z, (.024, .006, .036), w, '#c9bfa4', euler(0, 29, 0), CLOTH)
 
 
 def mouse(d):
     M, F, k = d.M, d.F, d.step
-    cape, H = M.cape, F.H + A(0, 0, F.LIFT)
-    hood = d.surf(d.col[GOLD_L.lower()] if k != 2 else GOLD_L)[0]
+    cape, H, t = M.cape, F.H + A(0, 0, F.LIFT), F.tall
+    hood = d.surf(d.col[GOLD_L.lower()])[0]
     neck = {'chest': .6, 'neck': .4}
     if k == 1:
-        d.torn(cape)
-        M.patch(cape, (3.0, 3.3), 1.35, '#7b8570', -8, aspect=1.3), M.patch(cape, (6.4, 4.3), 1.0, '#94685a', 10, aspect=1.3)
-        d.hole_in(cape, 1.4, 3.9, .6), d.hole_in(cape, 10.8, 2.6, .55), d.hole_in(cape, 7.9, 3.9, .45)
+        d.torn(cape, .62)
+        M.patch(cape, (3.0, 3.0), 1.45, '#7b8570', -8, aspect=1.3), M.patch(cape, (6.4, 3.9), 1.1, '#94685a', 10, aspect=1.3), M.patch(cape, (8.6, 1.6), .95, '#7d7488', 8, aspect=1.3)
+        d.hole_in(cape, 1.4, 3.6, .85), d.hole_in(cape, 10.8, 2.6, .75), d.hole_in(cape, 7.9, 3.4, .65), d.hole_in(cape, 4.6, 1.3, .55)
         M.patch(hood, (4.6, 3.0), 1.1, '#7d7488', -10, aspect=1.0), M.patch(hood, (7.2, 2.6), .9, '#94685a', 14, aspect=1.0)
-        d.hole_in(hood, 5.9, 3.7, .55)
+        d.hole_in(hood, 5.9, 3.7, .75), d.hole_in(hood, 9.0, 1.7, .55)
+        return
+    hide, edge = HIDES['mouse'][k]
+    body = next(s for s in M.S if s.closed and s.idx.shape == (7, 12))
+    gaps = {(r, c) for r in (1, 2) for c in (2, 3, 8, 9)}
+    d.arms(.054, .057, hide, edge, 1 if k == 3 else 2, d.brass if k > 3 else None, .22, .80)
+    # the hood's edge is bound in leather, and in the end tooled
+    d.cells(hood, lambda r, c: r == 0 or r == 1 and k > 3, hide)
+    s = d.jacket(body, 2, 5, .011 if k == 3 else .015, hide, edge, skip=gaps)
+    # a pocket, and in the end one for everything
+    for a in {3: (-38,), 4: (-38, 38), 5: (-62, -34, 34, 62)}[k]:
+        q = rad(a)
+        d.pouch((math.sin(q) * .150, -math.cos(q) * .140, t(.262)), .046, {'hips': 1}, hide if k < 5 else edge, edge if k < 5 else hide, d.brass, (math.sin(q), -math.cos(q), 0))
     if k == 3:
-        # a good red bow, tied by somebody else
-        o = H + A(0, -.160, -.200)
-        for sd in (1, -1):
-            M.tube([o, o + A(sd * .035, -.004, .008), o + A(sd * .075, .010, .006)], [(.012, .012), (.014, .024), (.012, .036)], neck, '#c23a3a', n=6, base=True, tip=.004, mat=CLOTH)
-        M.ball(o + A(0, -.010, 0), .016, neck, '#9c2830', n=6, rows=4, mat=CLOTH)
-        d.cells(hood, lambda r, c: r == 0, '#fff0cf')
-    if k >= 3:
-        d.braid(cape, 4.7, .12 if k == 3 else .16, aspect=1.3)
-        d.braid(hood, 1.5 if k == 3 else 2.0, .10, aspect=1.0)
-    if k >= 4:
-        # fur round the hood's edge
-        n, m = 16, 5
-        a = np.arange(n) * 2 * math.pi / n
-        P = []
-        for j, t in enumerate(a):
-            c = math.cos(t)
-            o = A(math.sin(t) * .200, -.108 + .055 * max(0, c) - .045 * max(0, -c) ** 2, .02 - c * (.195 if c > 0 else .181))
-            out = unit(A(math.sin(t), 0, -c))
-            r = (.026 if k == 4 else .031) * (1.1 if j % 2 else .9)
-            P.append([H + o + out * math.cos(x) * r + A(0, -1, 0) * math.sin(x) * r for x in np.arange(m) * 2 * math.pi / m])
-        P.append(P[0])
-        P = np.array(P)
-        s = M.grid(P[:, list(range(m)) + [0]], 'head', ERMINE, False, FUR, soft=.7)
-        if k == 5:
-            for j in range(1, n, 2):
-                M.ball(P[j].mean(0) + A(0, -.026, 0), (.008, .008, .012), 'head', SPOT, n=4, rows=3)
-        d.gem(H + A(0, -.160, -.196), .030 if k == 4 else .038, neck, SAPPHIRE)
-        for r, off in ((1.25, 1), (2.75, 1), (3.55, 0)):
-            for c in np.arange(.9 + off * .9, 11.6, 1.8 if k == 5 else 3.6):
-                if abs(c - 6) > 1.5:
-                    d.motif(cape, c, r, .86, '#fff0b8' if k == 5 else tone(GOLD_L, 3), 1.3)
+        M.stitches(s, (0, .3), (0, 2.7), 7, THREAD, .10, aspect=1.0)
+        d.cells(cape, lambda r, c: r == 0, hide)
+    else:
+        d.seams(s, (1.5, 10.5), 0, 3, .08, edge)
+        d.tassets(t(.268), .146, .128, .126, .095, 9, hide, edge, d.brass, 1.2)
+        for q in 'LR':
+            d.shoulder(q, .070 if k == 4 else .075, 2, hide, edge, d.brass)
+        d.legs(.038, .034, hide, edge, 1, d.brass, .1, .7)
+        d.cells(cape, lambda r, c: r == 4, hide)
+        d.braid(cape, 4.06, .10, d.col[THREAD], 1.3)
+        # a strap over her shoulder, with a pick in each loop
+        way = [A(-.085, -.090, t(.455)), A(-.03, -.123, t(.39)), A(.035, -.130, t(.33)), A(.088, -.108, t(.285))]
+        M.tube(way, [(.017, .006)] * 4, {'chest': .5, 'spine': .5}, edge, n=6, up=(0, -1, 0), mat=CLOTH)
+        for j in range(4):
+            p = lerp(way[0], way[3], .16 + .22 * j) + A(0, -.036 + .010 * abs(j - 1.5), 0)
+            M.box(p, (.009, .009, .062), {'chest': .5, 'spine': .5}, '#cfd3da' if j % 2 else d.brass, euler(0, 24, 0), METAL)
     if k == 5:
-        # a coronet, which it says was a present
-        o = H + A(0, .01, .252)
-        n = 10
-        a = np.arange(n) * 2 * math.pi / n
-        R = rx(-10)
-        ring = lambda r, z: np.array([o + R @ A(math.sin(t) * r, -math.cos(t) * r, z + (.034 if z > .03 and j % 2 == 0 else 0)) for j, t in enumerate(a)])
-        M.grid(np.array([ring(.088, 0), ring(.094, .012), ring(.094, .042), ring(.086, .040), ring(.080, 0)]), 'head', GOLDEN, True, METAL, soft=.2)
-        for j in range(0, n, 2):
-            M.ball(o + R @ A(math.sin(a[j]) * .093, -math.cos(a[j]) * .093, .084), .0125, 'head', PEARL, n=6, rows=4, mat=EYE)
-        for j, col in ((0, RUBY), (1, EMERALD), (n - 1, SAPPHIRE)):
-            M.ball(o + R @ A(math.sin(a[j]) * .095, -math.cos(a[j]) * .095, .024), .0125, 'head', col, n=6, rows=4, mat=EYE)
-        c = d.keys
-        M.ball(c + A(0, -.012, -.105), .017, 'keys', RUBY, n=6, rows=4, mat=EYE)
-        d.recolour({'#cfd3da': GOLDEN, '#c57b45': GOLDEN_D})
+        for c in np.arange(.7, 14, 1.4):
+            d.tooled(hood, c, 1.5, .40, d.brass)
+        for c in np.arange(.5, 12, 1):
+            d.tooled(cape, c, 4.5, .36, d.brass, 1.3)
+        d.tooled(s, 0, 1.5, .6, d.brass)
+        M.disc(H + A(0, -.158, -.196), .032, 9, neck, d.brass, thick=.014, hole='#2a1a10')
 
 
 def bat(d):
     M, F, k = d.M, d.F, d.step
-    cape, H = M.cape, F.H
+    cape = M.cape
     wings = [s for s in M.S if s.idx.shape == (F.NR, F.NC) and not s.closed][-2:]
     neck = {'chest': .6, 'neck': .4}
     collar = M.S[M.S.index(cape) + 1]
     if k == 1:
-        d.torn(cape, .35)
+        d.torn(cape, .5)
         for i, w in enumerate(wings):
-            d.torn(w, .5)
-            M.patch(w, (6.6, 2.6 - i * .5), 1.0, '#7c8478', 12, aspect=1.3), M.patch(w, (3.0 + i * 1.9, 1.35), .85, '#8f6a58', -10, aspect=1.3)
-            d.hole_in(w, 5.4, 3.35, .55, 1.3), d.hole_in(w, 1.5, 2.6 + i * .4, .6, 1.3), d.hole_in(w, 7.4, 1.5, .4, 1.3)
-        M.patch(cape, (8.2, 1.7), 1.0, '#7c8478', 9, aspect=1.35)
-        d.torn(collar, .4)
-    if k >= 3:
-        # a waistcoat
-        body = next(s for s in M.S if s.closed and s.idx.shape == (7, 12))
-        d.cells(body, lambda r, c: 1 <= r <= 4 and c in (0, 1, 2, 9, 10, 11), {3: '#c9952e', 4: '#b3263c', 5: '#fff4de'}[k])
-        d.cells(body, lambda r, c: r == 1 and c in (0, 11), {3: '#a87a22', 4: '#8c1a30', 5: '#ffe7b0'}[k])
-        if k == 5:
-            for c in (1.2, 2.2, 9.8, 10.8):
-                for r in (2.4, 3.6):
-                    d.motif(body, c, r, .6, GOLDEN, 1.0)
-        d.braid(cape, 2.78, .10 if k == 3 else .15, aspect=1.35)
-        for w in wings:
-            d.braid(w, 3.72, .09, d.brass if k == 3 else GOLDEN, 1.3)
-    if k >= 4:
-        for w in wings:
-            for c in (2, 4, 6):
-                M.line(w, [(c, .02), (c, 1), (c, 2), (c, 3), (c, 3.7)], .17, GOLDEN if k == 5 else '#d9c5a0', .0045, taper=True)
-        d.braid(collar, 1.86, .12, GOLDEN, .9)
-        for sd in (1, -1):        # a clasp of two moons
-            d.gem(A(sd * .072, -.176, .640), .024, neck, SAPPHIRE if k == 4 else RUBY)
-        d.pearls([A(x, -.190, .640 - .020 * (1 - (x / .05) ** 2)) for x in (-.034, 0, .034)], .0095, neck, GOLDEN)
+            d.torn(w, .66)
+            M.patch(w, (6.6, 2.5 - i * .5), 1.1, '#7c8478', 12, aspect=1.3), M.patch(w, (3.0 + i * 1.9, 1.35), .95, '#8f6a58', -10, aspect=1.3)
+            d.hole_in(w, 5.4, 3.0, .8, 1.3), d.hole_in(w, 1.5, 2.4 + i * .4, .85, 1.3), d.hole_in(w, 7.4, 1.5, .6, 1.3), d.hole_in(w, 3.6, 2.7, .55, 1.3)
+        M.patch(cape, (8.2, 1.7), 1.0, '#7c8478', 9, aspect=1.35), d.hole_in(cape, 2.4, 1.5, .6, 1.35)
+        d.torn(collar, .5)
+        return
+    hide, edge = HIDES['bat'][k]
+    body = next(s for s in M.S if s.closed and s.idx.shape == (7, 12))
+    gaps = {(r, c) for r in (2, 3) for c in (2, 3, 8, 9)}
+    s = d.jacket(body, 1, 5, .012 if k == 3 else .016, hide, edge, skip=gaps)
+    d.recolour({LEATHERS[k][0]: edge})
+    # his harness goes over it
+    for sd in (1, -1):
+        M.line(s, [(x if sd > 0 else 12 - x, y) for x, y in ((2.6, 3.9), (1.6, 3.2), (.6, 2.4), (-.6, 1.5), (-1.9, .7))], .42, edge, .006, aspect=1.0, taper=False)
+    M.disc((0, -.186, .474), .042, 10, {'spine': .5, 'chest': .5}, d.brass, hole='#1e1420')
+    if k == 3:
+        d.cells(collar, lambda r, c: r == 1, hide)
+        d.arms(.045, .046, hide, edge, 1, None, .30, .66)
+        return
+    d.arms(.047, .048, hide, edge, 2, d.brass, .26, .68)
+    d.tassets(.325, .200, .182, .176, .110, 10, hide, edge, d.brass, 1.12)
+    d.cells(collar, lambda r, c: True, hide)
+    d.braid(collar, 1.84, .10, d.brass if k == 5 else edge, .9)
+    d.braid(cape, 2.72, .20, edge, 1.35), d.braid(cape, 2.72, .05, d.brass, 1.35)
+    # the leading edge of each wing is bound, and the ribs are cased
+    for w in wings:
+        for c in (2, 4, 6):
+            M.line(w, [(c, .02), (c, 1), (c, 2), (c, 3), (c, 3.7)], .22, hide, .0045, taper=True)
+        d.braid(w, 3.66, .13, hide, 1.3)
+        M.line(w, [(7.72, .05), (7.72, 1.3), (7.72, 2.6), (7.72, 3.6)], .34, hide, .0045, aspect=1.3, taper=False)
+    for q in 'LR':
+        d.shoulder(q, .078, 2, hide, edge, d.brass, up=.012)
+    d.recolour({tone('#241932', k): edge})
     if k == 5:
-        for i, w in enumerate(wings):
-            for c, r, z in ((1, .9, .62), (3, 1.4, .72), (5, .8, .6), (7, 1.6, .66), (1, 2.4, .6), (3, 2.9, .62), (5, 2.2, .78), (7, 3.0, .56), (.6, 3.3, .42), (6.1, 1.5, .34), (2.0, 1.9, .3), (4.2, 3.3, .34)):
-                d.star(w, c, r, z, GOLDEN)
-        for c, r in ((1.2, 1.2), (2.6, 2.1), (8.8, 1.2), (7.4, 2.1), (.8, 2.2), (9.2, 2.2)):
-            d.star(cape, c, r, .62, GOLDEN, 1.35)
-        # a pleated ruff under its own, as stiff as a plate
-        n = 36
-        a = np.arange(n) * 2 * math.pi / n
-        P = []
-        for r, wave in ((.115, .004), (.215, .020), (.250, .026)):
-            P.append(np.stack([np.sin(a) * r * 1.05, -np.cos(a) * r * .98, .660 + wave * np.where(np.arange(n) % 2, 1, -1) - .05 * (r - .115) * (1 + np.cos(a)) * 2], 1))
-        M.grid(np.array(P), neck, lambda r, c: ERMINE if r == 0 else '#ffffff', True, CLOTH, flip=True, soft=.15)
-        # the mask is for the opera now
-        for sd in (1, -1):
-            o = H + A(sd * .188, -.075, .100)
-            for j, (x, z, L) in enumerate(((1.0, .75, .17), (1.0, .25, .15), (.75, 1.2, .16))):
-                d.feather(o, (sd * x, .25, z), (0, .5, 1) if j < 2 else (0, 1, 0), L, .022, 'head', (PLUM_L, '#4fc3c0', GOLDEN)[j], GOLDEN, n=4)
-            M.ball(o, .017, 'head', RUBY, n=6, rows=4, mat=EYE)
-        d.recolour({'#cfd3da': GOLDEN})
+        for w in wings:
+            for c, r in ((1, 1.2), (3, 1.7), (5, 1.1), (3, 2.9), (5, 2.5), (1, 2.7)):
+                d.tooled(w, c, r, .40, d.brass, 1.3)
+        for c in (1.2, 2.8, 7.2, 8.8):
+            d.tooled(cape, c, 1.7, .5, d.brass, 1.35)
+        d.tooled(s, 1.7, 2.9, .5, d.brass), d.tooled(s, 10.3, 2.9, .5, d.brass)
 
 
 def dachshund(d):
     M, F, k = d.M, d.F, d.step
+    t = F.tall
     coat = next(s for s in M.S if s.idx.shape == (11, 16))
-    H = A(0, -.01, F.tall(1.095))
-    on = lambda p: A(0, 0, F.tall(.955)) + (A(*p) + H - A(0, 0, F.tall(.955))) * F.BIG       # on the head
-    neck = {'chest': .6, 'neck': .4}
+    H = A(0, -.01, t(1.095))
+    on = lambda p: A(0, 0, t(.955)) + (A(*p) + H - A(0, 0, t(.955))) * F.BIG       # on the head
     if k == 1:
-        d.torn(coat, .45, row=0)
-        for c, r, z, col, t in ((2.1, 6.0, 1.35, '#7d8a7a', 9), (6.4, 3.6, 1.4, '#8d8171', -8), (9.7, 5.3, 1.2, '#70788c', 12), (11.2, 2.2, 1.3, '#927a55', -10), (7.0, 7.4, 1.0, '#7d8a7a', 6)):
-            M.patch(coat, (c, r), z, col, t, aspect=-1.05, lift=.003)
-        d.hole_in(coat, 8.9, 3.0, .7, 1.05), d.hole_in(coat, 5.1, 7.2, .6, 1.05), d.hole_in(coat, 12.2, 5.0, .6, 1.05)
-    if k >= 3:
-        new = tone(INK, k)
-        d.recolour({tone('#8a5b36', k): new, tone(TEAL, k): new, tone(TEAL_D, k): tone(INK_D, k), LEATHERS[k][1]: tone(INK_D, k)}, cloth=True)
-        d.braid(coat, .62, .16, d.brass if k == 3 else GOLDEN, 1.0)
-        d.braid(coat, .30, .08, d.brass, 1.0)
+        d.torn(coat, .62, row=0)
+        for c, r, z, col, a in ((2.1, 6.0, 1.45, '#7d8a7a', 9), (6.4, 3.6, 1.5, '#8d8171', -8), (9.7, 5.3, 1.3, '#70788c', 12), (11.2, 2.2, 1.4, '#927a55', -10), (7.0, 7.4, 1.1, '#7d8a7a', 6), (14.6, 1.7, 1.2, '#8d8171', 10)):
+            M.patch(coat, (c, r), z, col, a, aspect=-1.05, lift=.003)
+        for c, r, z in ((8.9, 3.0, .95), (5.1, 7.2, .8), (12.2, 5.0, .85), (1.2, 2.6, .8), (6.0, 1.7, .9)):
+            d.hole_in(coat, c, r, z, 1.05)
+        return
+    hide, edge = HIDES['dachshund'][k]
+    brick, dark = tone(BRICK, k), tone(BRICK_D, k)
+    d.arms(.077, .079, hide, edge, 2, d.brass if k > 3 else None, .46, .90)
+    # her cap in leather, with a brass rim to its candle
+    d.recolour({tone('#a9824f', k): hide, tone('#86643b', k): edge})
+    d.braid(d.cap, 1.06, .10, d.col[THREAD], .8)
     if k == 3:
-        # a cap that was bought, and a feather for it
-        new = tone(TEAL, 3)
-        d.recolour({tone('#a9824f', 3): new, tone('#86643b', 3): tone(TEAL_D, 3)})
-        d.feather(on(A(.150, .02, .175)), (.35, .55, 1), (0, 1, -.4), .30, .042, 'head', RUBY, '#fff0cf')
-        o = A(0, -.196, F.tall(.905))
-        for sd in (1, -1):
-            M.tube([o, o + A(sd * .04, -.004, .010), o + A(sd * .080, .012, .008)], [(.014, .012), (.016, .026), (.014, .038)], neck, '#f0dfb4', n=6, base=True, tip=.004, mat=CLOTH)
-        M.ball(o + A(0, -.010, 0), .018, neck, tone(TEAL, 3), n=6, rows=4, mat=CLOTH)
-    if k == 4:
-        d.fur((0, -.012, F.tall(.945)), .150, .135, .050, neck, spots=False, col='#3a3040')
-    if k >= 4:
-        d.recolour({tone('#8a3526', k): GOLDEN_D})
-        d.recolour({'#b9bec8': '#eef1f5' if k == 4 else GOLDEN, '#a8764a': '#5a2f22'})
-        # the plan's ribbon, and a watch chain from button to pocket
-        z = F.tall(.47)
-        d.pearls([A(.02 + .115 * t, -.226 + .05 * t ** 2, z - .045 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 8)], .0095, {'belly': .6, 'spine': .4}, GOLDEN)
-        hat = tone(INK, k) if k == 4 else '#2a2338'
-        d.drop(lambda t: t[3] in (tone('#a9824f', k), tone('#86643b', k)))
-        d.drop(lambda t: all('head' in M.W[i] for i in t[:3]) and t[3] in (METALS[k], '#fbf0d2', '#ffb63d'))
-        M.D = [q for q in M.D if q[0] is not d.cap]
-        # The top hat has a bone of its own, by which the game takes it off where there is no room for it.
-        hatted = 'hat' if k == 5 else 'head'
-        R = rx(-8)
-        c = A(0, .01, .06)
-        n = 14
-        a = np.arange(n) * 2 * math.pi / n
-        rows = ((.094, .118), (.104, .196), (.113, .200), (.118, .128), (.140, .124), (.170, .116), (.196, .078)) if k == 4 else \
-               ((.094, .112), (.104, .200), (.113, .204), (.118, .120), (.142, .118), (.250, .126), (.292, .136))
-        ring = lambda z, w: np.array([on(c + R @ A(math.sin(t) * w, -math.cos(t) * w * 1.03, z + (.018 * abs(math.sin(t)) ** 3 if w > .19 else 0))) for t in a])
-        s = M.grid(np.array([ring(*q) for q in rows]), hatted, lambda r, j: (d.brass if k == 4 else RUBY) if r == 3 else hat, True, CLOTH, soft=.45)
-        top = rows[-1][0] + (.014 if k == 4 else .002)
-        M.cap(s.row(-1), on(c + R @ A(0, 0, top)), hatted, hat, CLOTH, soft=.45)
-        M.cap(s.row(0), on(c + R @ A(0, 0, .096)), hatted, hat, CLOTH, flip=True)
-
-        def light(o, r=.0165, high=.056):
-            up = R @ A(0, 0, 1)
-            M.tube([on(o), on(o + up * .010), on(o + up * .020)], [r * 1.5, r * 2.0, r * 2.1], hatted, GOLDEN, n=6, base=True, mat=METAL, soft=.2)
-            M.tube([on(o + up * .012), on(o + up * high)], [r * 1.25, r * 1.1], hatted, '#fbf0d2', n=6, tip=0, soft=.4)
-            M.tube([on(o + up * (high + .003)), on(o + up * (high + .016)), on(o + up * (high + .040))], [.006, .017, .009], hatted, '#ffb63d', n=6, tip=.026, base=True, mat=GLOW, soft=1)
-        if k == 4:
-            light(c + R @ A(0, -.172, .116))
-        else:
-            # a branch of three, on the crown of the hat
-            o = c + R @ A(0, 0, .292)
-            M.tube([on(o), on(o + R @ A(0, 0, .03))], [.045, .018], hatted, GOLDEN, n=8, base=True, mat=METAL, soft=.2)
-            M.tube([on(o + R @ A(x, 0, z)) for x, z in ((-.105, .046), (-.095, .024), (-.05, .014), (0, .034), (.05, .014), (.095, .024), (.105, .046))], [.0125] * 7, hatted, GOLDEN, n=5, mat=METAL, soft=.2)
-            for x, z in ((-.105, .046), (0, .040), (.105, .046)):
-                light(o + R @ A(x, 0, z))
-    if k == 5:
+        # leather where it wears: the hem, the shoulders, and pockets that match
+        d.cells(coat, lambda r, c: r <= 1 or r >= 8, hide)
+        M.stitches(coat, (0, 2.12), (16, 2.12), 30, THREAD, .08, aspect=1.0)
+    else:
+        d.cells(coat, lambda r, c: r >= 1, hide)
+        d.recolour({tone('#8a3526', k): edge})
+        d.braid(coat, .62, .13, d.brass, 1.0)
+        for q in 'LR':
+            d.shoulder(q, .104 if k == 4 else .110, 2 if k == 4 else 3, hide, edge, d.brass)
+        # studs where the quilting crosses
         I = coat.idx
-        for r in (3, 5, 7):
+        for r in (3, 5, 7) if k == 5 else (3, 7):
             for c in range(16):
-                if (r + c) % 2 and (r < 7 or c not in (3, 4, 5, 11, 12, 13)):
+                if (r + c) % 2 and c not in (3, 4, 5, 11, 12, 13):
                     i = I[r, c]
                     p = np.array(M.V[i])
-                    M.ball(p + unit(p * A(1, 1, 0)) * .006, .0115, M.W[i], PEARL, n=4, rows=3, mat=EYE, soft=.7)
-        d.fur((0, -.012, F.tall(.945)), .150, .135, .058, neck)
-        # a white bow under the chin
-        o = A(0, -.212, F.tall(.905))
-        for sd in (1, -1):
-            M.tube([o, o + A(sd * .05, -.004, .012), o + A(sd * .098, .012, .010)], [(.016, .014), (.018, .032), (.016, .046)], neck, '#ffffff', n=6, base=True, tip=.004, mat=CLOTH)
-        M.ball(o + A(0, -.012, 0), .021, neck, RUBY, n=7, rows=4, mat=EYE)
+                    M.ball(p + unit(p * A(1, 1, 0)) * .005, .0135, M.W[i], d.brass, n=5, rows=3, mat=METAL)
+        # a broad belt, with a buckle, her spade on it as before
+        ring = [np.array(M.V[I[4, c % 16]]) for c in range(17)]
+        mid = np.mean(ring[:16], 0)
+        W = [M.W[I[4, c % 16]] for c in range(17)]
+        M.grid(np.array([[p + unit((p - mid) * A(1, 1, 0)) * o + A(0, 0, z) for p in ring[:16]] for o, z in ((.006, .040), (.018, .034), (.018, -.034), (.006, -.040))]), lambda r, c: W[c], edge, True, CLOTH, soft=.3)
+        front = ring[0] + unit((ring[0] - mid) * A(1, 1, 0)) * .024
+        M.box(front, (.088, .014, .078), W[0], d.brass, mat=METAL), M.box(front + A(0, -.006, 0), (.054, .012, .044), W[0], edge, mat=CLOTH)
+        if k == 5:
+            # a digger's harness: two straps over the shoulders, and one across
+            for c in (1.9, 14.1):
+                M.line(coat, [(c, y) for y in (4.2, 5.4, 6.6, 7.8, 8.9)], .60, '#6b4a34', .012, aspect=1.0, taper=False)
+            for c in (6.4, 9.6):
+                M.line(coat, [(c + (8 - c) * .5 * (y - 4.2) / 4.7, y) for y in (4.2, 5.4, 6.6, 7.8, 8.9)], .60, '#6b4a34', .012, aspect=1.0, taper=False)
+            for c in (1.9, 14.1):
+                M.box(d.where(coat, 6.0, int(c)) * A(1, 1.10, 1) + A(0, 0, 0), (.036, .012, .030), M.W[coat.idx[6, int(c)]], d.brass, mat=CLOTH)
+    new = edge if k > 3 else hide
+    d.recolour({tone('#8a5b36', k): new, tone(TEAL, k): new, tone(TEAL_D, k): edge, tone(INK, k) if k > 3 else '#none': new}, cloth=True)
+    if k == 5:
+        for c, r in ((8, 2.3), (6.2, 8.2), (9.8, 8.2)):
+            d.tooled(coat, c, r, .8, d.brass)
+        for c in np.arange(1, 12, 2):
+            d.tooled(d.cap, c, 2.4, .42, d.brass, .8)
+        d.recolour({'#b9bec8': '#dfe3e8', '#a8764a': '#5a2f22'})
 
 
 WEAR = {'fox': fox, 'mouse': mouse, 'bat': bat, 'dachshund': dachshund}
@@ -393,14 +422,12 @@ def dressed(F, step):
     if step == 2:
         return
     who = F.__name__.split('_')[0]
-    if who == 'dachshund' and step == 5:
-        # The last of its bones, so that the others keep their numbers, by which the clips know them.
-        F.RIG.bones['hat'] = ('head', A(0, -.01, F.tall(1.095) + .15))
     plain, patch, stitches = F.make, crewkit.Model.patch, crewkit.Model.stitches
 
     def make(*a, **o):
         if step >= 3:
             crewkit.Model.patch = lambda *a, **o: None
+        if step == 1 or step >= 4:      # rags are past sewing, and leather is stitched along its own edges
             crewkit.Model.stitches = lambda *a, **o: None
         try:
             M = plain(*a, **o)
@@ -428,5 +455,8 @@ def dressed(F, step):
         d.on = lambda s, r: M.W[s.idx[int(r), 0]]
         recolour(d.col)
         WEAR[who](d)
+        if step == 5:       # nothing on it shines
+            M.T = [(*t[:4], CLOTH, *t[5:]) if t[4] == METAL and t[3] == d.brass else t for t in M.T]
+            M.D = [(s, p, c, l, CLOTH if c == d.brass else mat) for s, p, c, l, mat in M.D]
         return M
     F.make = make

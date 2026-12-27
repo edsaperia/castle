@@ -726,9 +726,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const source = modelSource('own');
       const own = source.give(bytes());
       const worn = source.give(fileOf(outfit), outfit);
-      // The animal's own bones, in their order; only the dachshund's top hat has one more.
-      expect(worn.bones.slice(0, own.bones.length)).toEqual(own.bones);
-      expect(worn.bones.slice(own.bones.length).map(({ name }) => name)).toEqual(who === 'dachshund' && outfit === 5 ? ['hat'] : []);
+      expect(worn.bones).toEqual(own.bones);
       expect(worn.shapes.map(({ name }) => name)).toEqual(own.shapes.map(({ name }) => name));
       expect(worn.clips).toBe(own.clips);
       expect(worn.places.length).toBeGreaterThan(1000);
@@ -855,40 +853,6 @@ describe('the storybook dachshund, which goes on all fours', () => {
       expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.5);
     }
-  });
-});
-
-describe('the dachshund\'s top hat', () => {
-  const read = (name: string) => { const file = readFileSync(new URL(`../src/crew/storybook/${name}.glb`, import.meta.url)); return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer; };
-  const model = modelSource('dachshund', (outfit) => (outfit === 5 ? 'finery' : undefined));
-  model.give(read('dachshund'));
-  model.give(read('outfits/dachshund5'), 5);
-  model.wear(5);
-  const dachshund = { ...animalNamed('dachshund'), model };
-  const habits = { ...dachshund.habits, clips: () => model.model?.clips };
-  /** How large the hat is after a second and a half of something, and with a crown on. */
-  function hatAfter(more: Partial<Player>, doing: Doing, hasCrown = false) {
-    const figure = createFigure(dachshund);
-    if (hasCrown) figure.attach('head').add(new THREE.Object3D());
-    const motion = createMotion(0, habits);
-    for (let i = 0; i < 90; i++) motion.advance({ ...placePlayer(0, 0, 0), standing: true, ...more }, 1 / 60, undefined, doing);
-    figure.place(0, 0, 0, 0);
-    figure.apply(motion.pose());
-    let hat: THREE.Object3D | undefined;
-    figure.object.traverse((one) => { if (one.name === 'hat') hat = one; });
-    return hat!.scale.y;
-  }
-
-  it('is on to stand, and to carry a thing', () => {
-    expect(hatAfter({}, {})).toBeGreaterThan(0.98);
-    expect(hatAfter({}, { isCarrying: true })).toBeGreaterThan(0.98);
-  });
-
-  it('is off where there is little room over it, and under a crown', () => {
-    expect(hatAfter({ crouching: true }, {})).toBeLessThan(0.05);
-    expect(hatAfter({ standing: false }, { hold: { on: 'ceiling' } } as Doing)).toBeLessThan(0.05);
-    expect(hatAfter({}, { play: 'out of the hole' })).toBeLessThan(0.05);
-    expect(hatAfter({}, {}, true)).toBeLessThan(0.01);
   });
 });
 
