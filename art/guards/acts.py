@@ -89,6 +89,18 @@ def swivelled(B, hs, tail=None):
     at['more'] = [moved(M.finish(Pose(PROP)), rx(14), c)]; return p, at
 
 
+RUBS = .34      # how far behind his place the wall, the pillar or the door-post is
+
+
+def scratching(B, hs, tail=None):
+    """Against a door-post, eyes shut."""
+    p = Pose(B.rig, at=(.02, RUBS - B.b['d'] * 1.12, -.07), turn=(-5, 0, 4), chest=(-6, 5, 0), neck=(-6, 0, 0), head=(-16, 8, -8)); p.solve()
+    for S, g in (('L', 1), ('R', -1)): p.reach((f'thigh{S}', f'shin{S}', f'foot{S}'), A(g * B.x * 1.25, -.14, .05), (g * .35, -1, .1), rz(g * 14))
+    x = B.b['w'] + B.b['arm']; grip(p, 'R', p.where('spine') + A(-.07, -B.b['d'] * 1.36, .02), (-1, -.2, -.4), (.9, -.1, .2), (0, 1, 0)); l = A(x * 1.02, -.10, B.sh - B.b['arm'] * 1.35); grip(p, 'L', l, (.2, .8, 0), (0, 0, -1), (-1, 0, -.2))
+    M = Model(PROP); M.box((0, RUBS + .10, 1.10), (.20, .20, 2.2), 'root', '#d9d4c6'); M.box((0, RUBS + .10, 2.26), (.30, .30, .14), 'root', '#e6e1d4')
+    return p, dict(pole=(rz(180), A(-x - .12, -.05, 0)), lamp=(np.eye(3), l), more=[M.finish(Pose(PROP))])
+
+
 def swaggering(B, hs, tail=None):
     p, at = attention(B, hs, chin=-26, lean=-8, tail=tail); x = B.b['w'] + B.b['arm']
     p.reach(('thighL', 'shinL', 'footL'), A(B.x, -.44, .36), (0, -.4, 1), rx(-52)); p.reach(('thighR', 'shinR', 'footR'), A(-B.x, .06, .05), (0, -1, 0), np.eye(3)); return p, at
@@ -105,6 +117,15 @@ def on_front(B, hs, tail=None):
     d = B.b['d']; p = Pose(B.rig, at=(0, 0, d * 1.1 - B.b['leg']), turn=(87, 0, 0), neck=(-12, 0, 0), head=(-58, 0, 0), thighL=(6, 0, 4), thighR=(-2, 0, -6)); p.solve(); c = p.where('chest')
     for S, g in (('L', 1), ('R', -1)): p.reach((f'arm{S}', f'fore{S}', f'hand{S}'), c + A(g * (B.b['w'] + B.b['arm'] * .9), -.30, -.08), (g, .2, .3), p.paw(S, (g * .3, -1, 0), (0, 0, -1)))
     return p, dict(pole=None, lamp=(rz(-20) @ ry(-90), A(.66, -.30, .10)), more=stars(p.where('head') + A(0, -.04, .46), .25))
+
+
+def as_a_rug(B, hs, tail=None):
+    """Flat on his front with everything out to the sides, as in front of a fire."""
+    p, at = on_front(B, hs); p.solved = None; p.rots['head'] = euler(-70, 0, 0)
+    for S, g in (('L', 1), ('R', -1)): p.rots[f'thigh{S}'] = euler(0, -g * 34, 0); p.rots[f'shin{S}'] = euler(0, g * 6, 0); p.rots[f'foot{S}'] = euler(50, 0, g * 20)
+    p.solve(); c = p.where('chest')
+    for S, g in (('L', 1), ('R', -1)): p.reach((f'arm{S}', f'fore{S}', f'hand{S}'), c + A(g * (B.b['w'] + B.b['arm'] * 1.3), -.20, -.10), (g * .3, .6, .3), p.paw(S, (g, -.5, 0), (0, 0, -1)))
+    return p, at
 
 
 def sat_down(B, hs, tail=None, neck=(0, 0, 0), neck2=(0, 0, 0), head=(16, 14, 0), lean=-10, ring=(0, 0, .42)):
@@ -134,7 +155,7 @@ ACTS = {
     'nod': (dict(pose=dozing, face='asleep'), dict(pose=curled, face='asleep')),
     'fleece': (dict(pose=marching, face='proud'), dict(pose=lambda B, hs, tail=None: on_back(B, hs, tail, legs=92, knee=0), face='asleep')),
     'hoot': (dict(pose=swivelled, face='awake'), dict(pose=lambda B, hs, tail=None: sat_down(B, hs, tail, head=(0, 34, 0), ring=(.06, 0, .40)), face='dazed')),
-    'preen': (dict(pose=attention, face='pleased', make_=dict(fan=True), look=0), dict(pose=on_front, face='asleep', make_=dict(fan=True))),
+    'scratch': (dict(pose=scratching, face='pleased'), dict(pose=as_a_rug, face='asleep')),
     'swank': (dict(pose=swaggering, face={**heads.FACES['proud'], 'up': 4, 'low': -20}), dict(pose=sat_down, face='dazed')),
 }
 

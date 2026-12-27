@@ -26,7 +26,7 @@ const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
   'belfry-crag': { at: 'corner', outfit: 2 },
   houndsmoor: { at: 'shepherds', outfit: 2 },
   goosemere: { at: 'harbour', outfit: 2 },
-  'peacock-bridge': { at: 'inn', outfit: 2 },
+  bearbridge: { at: 'inn', outfit: 2 },
   owlscar: { at: 'lodge', outfit: 2 },
   foxhall: { at: 'hotel', outfit: 2 },
 };
