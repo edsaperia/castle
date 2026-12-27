@@ -47,15 +47,17 @@ export interface RoundMeasures {
   readonly aside: number;
   /** How fast it goes with nothing gained or lost. */
   readonly cruise: number;
+  /** The plan reckons on so many times that. */
+  readonly planned: number;
   readonly flaps: number;
 }
 
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { length: metres(215), hoop: metres(2.6), apart: metres(19), moving: 0, moves: 0, takes: 5, wind: 0, bends: 0.5, aside: metres(2), cruise: metres(8.5), flaps: 5 },
-  2: { length: metres(240), hoop: metres(2.3), apart: metres(20), moving: 0, moves: 0, takes: 5, wind: metres(1.2), bends: 0.45, aside: metres(2.2), cruise: metres(9.2), flaps: 5 },
-  3: { length: metres(265), hoop: metres(2.0), apart: metres(21), moving: 0.3, moves: metres(1.4), takes: 4.6, wind: metres(1.8), bends: 0.4, aside: metres(2.2), cruise: metres(9.9), flaps: 4 },
-  4: { length: metres(290), hoop: metres(1.75), apart: metres(23), moving: 0.4, moves: metres(1.7), takes: 4.2, wind: metres(2.4), lantern: 9, bends: 0.35, aside: metres(2.4), cruise: metres(10.6), flaps: 4 },
-  5: { length: metres(320), hoop: metres(1.5), apart: metres(25), moving: 0.5, moves: metres(2), takes: 3.8, wind: metres(3), lantern: 7, bends: 0.3, aside: metres(2.8), cruise: metres(11.3), flaps: 3 },
+  1: { length: metres(215), hoop: metres(2.6), apart: metres(19), moving: 0, moves: 0, takes: 5, wind: 0, bends: 0.5, aside: metres(2), cruise: metres(8.5), planned: 1.12, flaps: 5 },
+  2: { length: metres(240), hoop: metres(2.3), apart: metres(20), moving: 0, moves: 0, takes: 5, wind: metres(1.2), bends: 0.45, aside: metres(2.2), cruise: metres(9.2), planned: 1.12, flaps: 5 },
+  3: { length: metres(265), hoop: metres(2.0), apart: metres(21), moving: 0.3, moves: metres(1.4), takes: 4.6, wind: metres(1.8), bends: 0.4, aside: metres(2.2), cruise: metres(9.9), planned: 1.1, flaps: 4 },
+  4: { length: metres(290), hoop: metres(1.75), apart: metres(23), moving: 0.4, moves: metres(1.7), takes: 4.2, wind: metres(2.4), lantern: 9, bends: 0.35, aside: metres(2.4), cruise: metres(10.6), planned: 1.05, flaps: 4 },
+  5: { length: metres(320), hoop: metres(1.5), apart: metres(25), moving: 0.5, moves: metres(2), takes: 3.8, wind: metres(3), lantern: 7, bends: 0.3, aside: metres(2.8), cruise: metres(11.3), planned: 1, flaps: 3 },
 };
 
 export const FLYING = {
@@ -77,8 +79,8 @@ export const FLYING = {
   sinks: metres(2.2),
   /** What a hoop gives, through its middle and just inside it, and what a missed one takes: shares of the usual speed. */
   middle: 0.2,
-  inside: 0.12,
-  missed: 0.2,
+  inside: 0.16,
+  missed: 0.3,
   /** Each middle in a row gives so much more, up to so many. */
   inARow: 0.02,
   most: 6,
@@ -94,8 +96,8 @@ export const FLAP = { takes: 0.55, speed: 0.2, lifts: metres(4.6) } as const;
 /** It keeps so far from stone, and leaves the way by no more than this however much air there is. */
 export const KEEPS_OFF = metres(0.75);
 export const FURTHEST_OFF = metres(6);
-/** Against stone, or in the lantern's light: what that takes, and how long before it can happen again. */
-export const BRUSH = { takes: 0.3, again: 2 } as const;
+/** Against stone, flown at by so much of its speed, or in the lantern's light: what that takes, and how long before it can happen again. */
+export const BRUSH = { towards: 0.22, takes: 0.3, again: 2 } as const;
 export const LIGHT = { wide: metres(1.9), again: 3, reach: metres(3.4) } as const;
 /** In at the window, and on to its feet. */
 export const COMES_IN = 0.95;

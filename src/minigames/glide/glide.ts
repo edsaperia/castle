@@ -49,8 +49,8 @@ export interface GlideRun {
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** What the plan gives it: flown at a little over its usual speed. */
-export const parOf = ({ course: { round, length } }: Glide): number => Math.round(length / (MEASURES[round].cruise * 1.12) + COMES_IN);
+/** What the plan gives it. */
+export const parOf = ({ course: { round, length } }: Glide): number => Math.round(length / (MEASURES[round].cruise * MEASURES[round].planned) + COMES_IN);
 
 export function startGlide(glide: Glide): GlideRun {
   const { course, hoops, beams, tube } = glide;
@@ -156,7 +156,9 @@ export function startGlide(glide: Glide): GlideRun {
       if (up * offSlope > 0) offSlope -= offSlope * k * Math.abs(up / off);
     }
     if (off <= room) return;
-    const isStone = course.air[i] < 3 && course.length - s > GIVEN;
+    // Only what flies at it touches it: one who goes along by it slides past.
+    const towards = (right * -Math.sin(offYaw) + up * Math.sin(offSlope)) / off;
+    const isStone = towards > BRUSH.towards && course.air[i] < 3 && course.length - s > GIVEN;
     if (isStone && brushAgain <= 0 && off > room + 0.002) {
       brushAgain = BRUSH.again;
       brushes++;

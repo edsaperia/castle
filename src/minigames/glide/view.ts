@@ -102,7 +102,7 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
   glow.position.copy(opened.position).add(new THREE.Vector3(window.out[0] * 0.12, 0, window.out[1] * 0.12));
   own.add(opened, glow);
 
-  const beamLight = new THREE.MeshBasicMaterial({ map: maps.beam, color: 0xffcf7a, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...clear });
+  const beamLight = new THREE.MeshBasicMaterial({ map: maps.beam, color: 0xffcf7a, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...clear });
   // A sheet turned to the camera about its own length, along +y from the lantern.
   const sheet = new THREE.PlaneGeometry(LIGHT.wide * 2 * REACHES, 1).translate(0, 0.5, 0);
   const shafts = beams.map(({ from }) => {
@@ -218,7 +218,9 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
       const far = Math.max(0, course.length - s);
       // As large to the eye from far off as from near by, until it is close.
       glow.scale.setScalar(metres(4.4) * Math.min(3.2, 0.5 + far / 26) * (1 + 0.05 * Math.sin(time * 2.3)));
-      glow.visible = light.visible = now.doing === 'flies' || now.landing < 0.15;
+      // Through its light and in: it hides the glass until one is by it.
+      light.visible = now.doing !== 'done';
+      glow.visible = now.doing === 'flies';
 
       beams.forEach((beam, i) => {
         const { shaft, lamp } = shafts[i];
