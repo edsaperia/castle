@@ -79,7 +79,7 @@ def build(e=None):
     # the blade again in front: a narrow tabard to the knee
     rows = [(.915, .05, .108), (.80, .07, .13), (.62, .056, .142), (.42, .0, .135)]
     m.sheet([[(x, f - .012, z), (0, f + .012, z - .008), (-x, f - .012, z)] for z, x, f in rows], lambda i, j: 'teal', 'teal2', .01, lambda i, j: {'root': 1 - .25 * i, ('thighL', 'root', 'thighR')[j]: .25 * i} if j != 1 else {'root': 1 - .16 * i, 'thighL': .08 * i, 'thighR': .08 * i}, trim='brass')
-    back_mark(m, (0, -.248, 1.03), (0, -1, .22), (0, .2, 1), 'spade', .115, {'ckB': .75, 'ckB2': .25})
+    back_mark(m, (0, -.236, 1.03), (0, -1, .18), (0, .17, 1), 'spade', .115, {'ckB': .67, 'ckB2': .18, 'chest': .15})
     # daggers at the small of the back
     for s in (1, -1):
         R = rot(0, s * 58, 0)

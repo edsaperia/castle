@@ -68,10 +68,10 @@ def build(e=None):
     nose(m, tuple(p['nt'] + np.array([0, .004, .0])), (.05, .036, .05))
     for s in (1, -1):
         eye(m, s, at(.108, .138, .082), (.52, .84, .14), (0, 0, 1), DROOP, (.064 * S, .058 * S), e, dict(ball='white', iris='hazel', iris_r=(.62, .68)), dome=.014, pupil_r=(.38, .42), lid_col='dog2', low_col='dog', liner=1.14,
-            brow=dict(len=.62, thick=.44, off=1.42, rest=-8, col='grey', gain=.16, lift=.02, u=-.05))
+            brow=dict(len=.62, thick=.44, off=1.34, rest=-8, col='grey', gain=.05, lift=.02, u=-.05))
     def ears(m):
-        ear(m, (.182, -.005, 1.515), (.34, .93, .06), (.26, -.04, -.96), (-.92, .30, -.26), [(-.085, .015), (-.175, .14), (-.20, .32), (-.13, .46), (.02, .50), (.125, .43), (.15, .28), (.125, .13), (.07, .015)], .02, .075,
-            dict(out='dog2', inn='tan', rim='dog2'), ('ear1L', 'ear2L'), rim=.8)
+        ear(m, (.182, -.005, 1.515), (.34, .93, .06), (.26, -.04, -.96), (-.92, .30, -.26), [(-.085, .05), (-.175, .14), (-.20, .32), (-.13, .46), (.02, .50), (.125, .43), (.15, .28), (.125, .13), (.07, .05)], .02, .075,
+            dict(out='dog2', inn='tan', rim='dog2'), ('ear1L', 'ear2L'), rim=.8, root=.15)
     m.mirror(ears)
     m.done = False
     spade(m)

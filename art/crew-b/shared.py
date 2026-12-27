@@ -444,7 +444,7 @@ DROOP = [(-.95, -.1), (-.6, -.72), (.0, -.92), (.62, -.72), (1.0, -.2), (.78, .4
 
 
 # --------------------------------------------------------------------------- ears
-def ear(m, base, U, V, N, outline, fold, bulge, cols, bones, rim=.72, thick=.012, ribs=False):
+def ear(m, base, U, V, N, outline, fold, bulge, cols, bones, rim=.72, thick=.012, ribs=False, root=1.05):
     """A folded leaf. outline: 2D points from the inner base round the tip to the outer base (left side).
     bones: (lower, upper): the ear bends between them. cols: out, inn, rim."""
     b, U, V, N = P(base), unit(P(U)), unit(P(V)), unit(P(N))
@@ -465,7 +465,7 @@ def ear(m, base, U, V, N, outline, fold, bulge, cols, bones, rim=.72, thick=.012
         m.face((O[i], O[i + 1], I[i + 1], I[i]), cols['rim'])
         m.face((I[i], I[i + 1], fo), cols['inn'] if not ribs or i % 2 else cols.get('inn2', cols['inn']))
     m.face((I[-1], I[0], fo), cols['inn'])
-    bk = m.raw(pt(cu, vmax * .3, -bulge), w(vmax * .3)); bk2 = m.raw(pt(cu, vmax * .02, -bulge * 1.05), w(0))
+    bk = m.raw(pt(cu, vmax * .3, -bulge), w(vmax * .3)); bk2 = m.raw(pt(cu, vmax * .02, -bulge * root), w(0))
     for i in range(n - 1):
         m.face((O[i + 1], O[i], bk), cols['out'])
     m.face((O[0], O[-1], bk), cols['out'])
