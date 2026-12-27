@@ -152,7 +152,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
   seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
   seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
-  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=13` (for Bat).
+  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=10` (for Mouse), `goosemere&seed=1` (for Bat).
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
@@ -212,7 +212,7 @@ both once, at the start.
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
 - `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
   has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
-- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:13` for another castle in the table): Bearbridge at
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:10` for another castle in the table): Bearbridge at
   seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
   the cells and Mouse through after; with `push`, only as far as the push.
 - `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
