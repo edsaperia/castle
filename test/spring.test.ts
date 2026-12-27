@@ -1,0 +1,219 @@
+// Springing a friend from the jail (docs/HEIST.md): in the first three castles of the campaign that ends round 1, it can be
+// done by the player's own movement, and whoever is let out goes home with the rest, whatever becomes of round 2.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { CASTLES } from '../src/campaign/castles';
+import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
+import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
+import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { checkPlan } from '../src/heist/checkPlan';
+import { atTheBars, comingOut, FRIENDS, letOut, REACH } from '../src/heist/friend';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { nameRooms } from '../src/heist/places';
+import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
+import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
+import { everyGoal, goalOf } from '../src/heist/scenes/goals';
+import { progressOf } from '../src/heist/scenes/progress';
+import { shotOfTwo } from '../src/heist/scenes/shots';
+import { FREED, timelineOf } from '../src/heist/scenes/timeline';
+import { doneWords } from '../src/heist/scenes/words';
+import { writeAsk } from '../src/heist/writeAsk';
+import type { Level } from '../src/player/level';
+import { openMeshLevel } from '../src/player/meshLevel';
+import type { Point } from '../src/grid/grid';
+import { placePlayer, type Player } from '../src/player/movement';
+import { walkTo, type Waypoint } from './helpers/walkRoutes';
+
+const FIRST_THREE = CASTLES.slice(0, 3);
+
+it('is asked of the first three castles, each of a friend who has not come yet, and of no other', () => {
+  expect(FIRST_THREE.map(({ recipe }) => recipe.frees)).toEqual(['mouse', 'bat', 'dachshund']);
+  for (const { frees, recipe } of CASTLES) expect(recipe.frees).toBe(frees);
+});
+
+describe('the ask', () => {
+  it('ends round 1 in the jail, which must be there, and has the friend play the first of round 2 if there is another', () => {
+    for (const { recipe } of FIRST_THREE) {
+      const frees = recipe.frees!;
+      for (let seed = 1; seed <= 40; seed++) {
+        const beats = writeAsk(recipe.pathsToTopRoom!, 2, seed, 'everyRound', frees).stops.filter(({ wayIn }) => !wayIn);
+        const first = beats.filter(({ round }) => round === 1);
+        expect(first.map(({ purpose }) => purpose).indexOf('dungeon'), `${seed}`).toBe(first.length - 1);
+        expect(first.at(-1)).toMatchObject({ purpose: 'dungeon', rank: 'must' });
+        const second = beats.filter(({ round }) => round === 2);
+        expect(second.map(({ playedBy }) => playedBy)).toEqual(second.map((_, i) => (i === 0 && second.length > 1 ? frees : undefined)));
+      }
+    }
+  });
+  it('is as it always was where nobody is to be sprung', () => {
+    for (let seed = 1; seed <= 40; seed++) for (const crew of [1, 2, 3, 4]) {
+      const { stops } = writeAsk(crew, 3, seed);
+      expect(stops.some(({ purpose, playedBy }) => purpose === 'dungeon' || playedBy)).toBe(false);
+    }
+  });
+});
+
+// Of each: the first seed, and those whose way to the jail was once shut: by an outside stair, and by goods in the jail's
+// own doorway. 240 seeds were tried when it was made, and all of them have their jail (docs/HEIST.md).
+describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as const)('campaign castle %i, seed %i', (which, seed) => {
+  const { frees, recipe: wish } = FIRST_THREE[which];
+  const recipe = settle(wish, seed);
+  let planned: Planned;
+  let stone: Stone;
+  let land: Outdoors;
+  let level: Level;
+  let dungeon: Dungeon;
+  let graph: NavGraph;
+  let plan: Plan;
+  let beat: Beat;
+  beforeAll(() => { planned = planFor(recipe, seed, true); });
+  beforeAll(() => { stone = buildStone(recipe, seed, planned); });
+  beforeAll(() => { land = buildLand(recipe, seed, planned); });
+  beforeAll(() => {
+    const { places } = stone.dressed.dungeon!;
+    dungeon = openDungeon(places)!;
+    level = withDungeonWays(bothLevels(openMeshLevel(stone.level), openMeshLevel(land.level)), places, dungeon);
+    graph = buildNavGraph(stone.dressed.storeys);
+    while (!clearJoins(graph, level)(1000));
+  });
+  beforeAll(() => {
+    plan = planFromAnswer(stone.dressed, graph, level)!.plan;
+    beat = plan.beats.find(({ friend }) => friend)!;
+  });
+
+  it('has a plan that can be carried out, whose first round ends with the friend out', () => {
+    expect(checkPlan(plan, stone.dressed, graph, level)).toEqual([]);
+    expect(plan.friend).toBe(frees);
+    expect(plan.crew).not.toContain(frees);
+    expect(plan.beats.filter(({ round }) => round === 1).at(-1)).toBe(beat);
+    expect(plan.beats.some(({ round }) => round === 2)).toBe(true);
+    expect(beat.words).toContain(FRIENDS[frees!]);
+  });
+
+  it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
+    dungeon.reset();
+    const { friend, route } = beat;
+    const at = (id: number): Waypoint => ({ at: [graph.x[id], graph.y[id]], height: NaN, name: `place ${id}` });
+    const spot = ({ x, z, yaw }: { x: number; z: number; yaw: number }, out: number): Waypoint => ({ at: [x - Math.sin(yaw) * out, -(z - Math.cos(yaw) * out)], height: NaN, name: 'in the jail' });
+    const goes = (from: Player, to: Waypoint[]) => walkTo(level, from, to).player;
+    const path = route.path.filter((id) => graph.room[id] === beat.where.room || id === route.path.at(-1));
+    let player = goes(placePlayer(graph.x[path[0]], graph.height[path[0]] + 0.05, -graph.y[path[0]], 0), path.map(at));
+    const { door } = dungeon.cells[friend!.cell];
+    // At the door with no keys, nothing happens.
+    player = goes(player, [spot(door, 0.4)]);
+    expect(letOut(dungeon, friend!, player, 5)).toBe(dungeon.keys.isTaken && door.share >= 1);
+    dungeon.reset();
+    // Up to the keys, and back to the door, over whatever floor of the jail is open.
+    player = goes(player, wayOver(level, player, spot(dungeon.keys, 0.32).at));
+    expect(Math.hypot(player.x - dungeon.keys.x, player.z - dungeon.keys.z)).toBeLessThan(REACH.keys);
+    expect(letOut(dungeon, friend!, player, 0.02)).toBe(false);
+    expect(dungeon.keys.isTaken).toBe(true);
+    player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+    let took = 0;
+    while (!letOut(dungeon, friend!, player, 0.05) && took < 5) took += 0.05;
+    expect(took).toBeLessThan(2);
+
+    // And whoever is let out can walk from behind the bars to where they go on from, and back out of the jail.
+    const { from, to, stands } = comingOut(dungeon, friend!, level);
+    expect(from).toEqual(atTheBars(dungeon, friend!.cell, level));
+    const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
+    expect(() => goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands), at(friend!.node), ...[...path].reverse().map(at)])).not.toThrow();
+  });
+
+  it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
+    dungeon.cells[beat.friend!.cell].door.open(1);
+    const { to, stands, side } = comingOut(dungeon, beat.friend!, level);
+    const shot = shotOfTwo(level, { who: beat.who, at: stands, facing: stands.yaw }, { who: beat.friend!.who, at: to, facing: to.yaw }, side);
+    for (const share of [0, 0.5, 1]) {
+      const { x, y, z } = shot(share);
+      for (const one of [to, stands]) {
+        const [dx, dy, dz] = [one.x - x, one.y + 0.42 - y, one.z - z];
+        const far = Math.hypot(dx, dy, dz);
+        expect(far).toBeGreaterThan(0.4);
+        expect(level.cast!(x, y, z, dx / far, dy / far, dz / far, far - 0.06)?.distance).toBeUndefined();
+      }
+    }
+    dungeon.reset();
+  });
+
+  it('takes everybody home once the friend is out, whatever comes after', () => {
+    const at = plan.beats.indexOf(beat);
+    for (let done = at + 1; done <= plan.beats.length; done++) {
+      for (const kind of ['left early', 'crown', 'blown'] as const) {
+        const { escapes } = endOf(plan, done, [], kind, 2, kind === 'blown' && done > at + 1 ? done - 1 : undefined);
+        expect(escapes.map(({ who }) => who)).toEqual([...plan.crew, frees]);
+      }
+    }
+    // Blown before that, or on the way to it, they are not.
+    for (let done = 0; done <= at + 1; done++) expect(endOf(plan, done, [], 'blown', 1, done - 1).escapes.map(({ who }) => who)).toEqual(plan.crew);
+  });
+
+  it('puts their pawn on the plan as they join, and not before', () => {
+    const at = plan.beats.indexOf(beat);
+    const pawns = (done: number) => progressOf(plan, done, graph, () => ({ x: 0, y: 0, z: 0 }), { left: -9, right: 9, low: -9, top: 9 });
+    expect(pawns(at).pawns.map(({ who }) => who)).not.toContain(frees);
+    expect(pawns(at).joins).toBeUndefined();
+    expect(pawns(at + 1).pawns.map(({ who }) => who)).toContain(frees);
+    expect(pawns(at + 1).joins).toBe(frees);
+  });
+
+  it('is told by Fox', () => {
+    const names = nameRooms(stone.dressed);
+    const goal = goalOf(plan, plan.beats.indexOf(beat), names);
+    const name = FRIENDS[frees!];
+    expect(goal.words).toMatch(beat.who === 'fox' ? new RegExp(` I spring ${name} from the dungeon\\.$`) : new RegExp(` springs ${name} from the dungeon\\.$`));
+    expect(everyGoal([], [])).toContain(goal.words);
+    expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`${name} is with us.`);
+  });
+});
+
+/** The shortest way over the open floor to within a step of a place, by places 10 cm apart that a player fits on, with a little to spare. */
+function wayOver(level: Level, { x, y, z }: Player, [toX, toY]: Point): Waypoint[] {
+  const [step, body] = [0.05, 0.14];
+  const key = (i: number, j: number) => `${i} ${j}`;
+  const before = new Map<string, string | null>([[key(0, 0), null]]);
+  for (const [at] of before) {
+    const [i, j] = at.split(' ').map(Number);
+    const [px, pz] = [x + i * step, z + j * step];
+    if (Math.hypot(px - toX, -pz - toY) < 0.12) {
+      const way: Waypoint[] = [];
+      for (let one: string | null = at; one !== null; one = before.get(one)!) {
+        const [a, b] = one.split(' ').map(Number);
+        way.unshift({ at: [x + a * step, -(z + b * step)], height: NaN, name: 'over the floor' });
+      }
+      return way.slice(1);
+    }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [ni, nj] = [i + di, j + dj];
+      const [nx, nz] = [x + ni * step, z + nj * step];
+      if (before.has(key(ni, nj)) || Math.hypot(nx - x, nz - z) > 12) continue;
+      if (level.surfaceBelow(nx, nz, y + 0.1, y - 0.1) === undefined || level.nearest(nx, nz, y + 0.1, y + 0.85, body)) continue;
+      before.set(key(ni, nj), at);
+    }
+  }
+  throw new Error(`no floor leads from ${x.toFixed(2)}, ${(-z).toFixed(2)} to ${toX.toFixed(2)}, ${toY.toFixed(2)}`);
+}
+
+describe('the words of it', () => {
+  const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
+  const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
+  it('begin with the friend, at the offer and at the end', () => {
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('Leave now with Mouse, or go deeper for the crown, worth 200 more. 40 s in hand.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('Leave now with Bat, and the silver ewer, worth 10, or go deeper. 40 s in hand.');
+    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver ewer, worth 10']);
+    expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
+    expect(endingHeadline([], true, 2, 2, 'mouse')).toBe('Blown in round 2, but Mouse is out.');
+    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');
+  });
+  it('say what each did, and who is still in the dungeon', () => {
+    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['The fox let the mouse out of the dungeon, and went ahead to one place.', 'The mouse came out of the dungeon, and took the crown.']);
+    expect(crewDeeds(plan, 2, [], 1)).toEqual(['The fox went ahead to one place.', 'The mouse is still in the dungeon.']);
+  });
+  it('count them as one of the crew from the beat that lets them out', () => {
+    expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);
+    expect(crewAfter(plan, 2, 1)).toEqual(['fox']);
+  });
+  it('have time to be said', () => {
+    expect(timelineOf({ hasThing: false, hasFriend: true, isLate: false }).pieces[0]).toMatchObject({ part: 'closing', seconds: FREED });
+  });
+});

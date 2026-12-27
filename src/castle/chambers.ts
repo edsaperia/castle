@@ -133,7 +133,9 @@ export class RoomFloor {
       });
     }
     this.area = area;
-    if (isWhole) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
+    // In a jail that somebody is to be sprung from, whoever comes goes to its keys, too, wherever those hang.
+    const isJail = room.purpose === 'dungeon' && storeys.plan.recipe.frees !== null;
+    if (isWhole || isJail) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
     const { doorways, necks, between } = lanesOf(storeys, room);
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
@@ -162,8 +164,8 @@ export class RoomFloor {
         }
       });
     }
-    // In a jail that somebody is to be sprung from, along every way in and across it: whoever comes goes to its keys, too.
-    if (room.purpose === 'dungeon' && storeys.plan.recipe.frees) {
+    // And along every way into a jail and across it.
+    if (isJail) {
       for (const { floor: on, between, edge: [from, to] } of storeys.plan.openings) {
         if (on === floor) for (const id of between) if (cells.has(id)) this.kept.push(strip([...storeys.cells.get(id)!.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], ROUTE));
       }

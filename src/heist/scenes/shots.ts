@@ -152,9 +152,12 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
   for (const high of [0.12, 0.3, 0.5, 0.75, 1]) {
     for (let i = 0; i < 24; i++) {
       const round = across + ((i + 0.5) / 24) * 2 * Math.PI;
-      const far = Math.min(...[-0.12, 0, 0.12].map((on) => clearTo(level, about, round + on, high, OF_TWO)));
-      const at = viewOf({ about, round, high, far });
-      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (sees(at, a) ? 0 : 1) - (sees(at, b) ? 0 : 1) - (far < TOO_NEAR ? 1.5 : 0);
+      // As it is at both ends of its way round, and at its middle.
+      const views = [-0.12, 0, 0.12].map((on) => { const free = clearTo(level, about, round + on, high, OF_TWO); return { free, at: viewOf({ about, round: round + on, high, far: free }) }; });
+      const far = Math.min(...views.map(({ free }) => free));
+      const { at } = views[1];
+      const isSeen = (face: Spot) => views.every((view) => sees(view.at, face));
+      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 1) - (isSeen(b) ? 0 : 1) - (far < TOO_NEAR ? 1.5 : 0);
       if (worth > most) [best, most] = [{ round, high }, worth];
     }
   }
