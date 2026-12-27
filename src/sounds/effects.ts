@@ -16,7 +16,7 @@ export type EffectName =
   | `step on ${Surface}` | 'claws' | 'board creaks' | 'landing' | 'jump'
   | 'climbing' | 'hook thrown' | 'hook bites' | 'rope creaks'
   | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
-  | 'taken' | 'put down'
+  | 'taken' | 'put down' | 'strains' | 'catches a breath'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
   | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
@@ -32,7 +32,7 @@ export const mapped = <T>(of: (own: (typeof HOUSE_SOUNDS)[HouseSound]) => T): Re
 export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'step on stone': 5, 'step on tile': 5, 'step on wood': 5, 'step on rug': 4, 'step on grass': 5, 'step on gravel': 5, claws: 4, 'board creaks': 3, landing: 2, jump: 2,
   climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
-  taken: 2, 'put down': 2,
+  taken: 2, 'put down': 2, strains: 3, 'catches a breath': 3,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
   'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
@@ -297,6 +297,18 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
     case 'breath out': {
       const out = blank(0.6, rate);
       sigh(out, rate, rng, 0.01, about(0.5), [1500, 800], 1);
+      return out;
+    }
+    // Shut-mouthed, and let go: whoever it is, by the pitch it is played at.
+    case 'strains': {
+      const out = grunts(rate, rng, about(128, 0.05), [[about(0.16), 0.95, 1.12, MM, 0.8, 0.01], [about(0.1), 1.1, 0.8, EH, 0.6, 0.12]], 0.14);
+      sigh(out, rate, rng, 0.24, 0.13, [900, 600], 0.5);
+      return out;
+    }
+    // In, quick and small, and held.
+    case 'catches a breath': {
+      const out = blank(0.34, rate);
+      sigh(out, rate, rng, 0.01, about(0.17), [about(900), about(2100)], 1);
       return out;
     }
     case 'gasps': {
