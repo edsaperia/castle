@@ -5,12 +5,15 @@ import { createRng } from '../../rng';
 import type { Minigame, Playing, Spot } from '../minigame';
 import type { Round } from '../frame';
 import { PUSH } from './measures';
-import { pushFloorIn, squareAt, type PushFloor } from './place';
+import { hangersOf, pushFloorIn, squareAt, type PushFloor } from './place';
 import { AHEAD, makePuzzle, type Way } from './puzzle';
 import { startPush, type PushRun } from './run';
 import { createPushEars } from './sounds';
 import { createPushView, type PushView } from './view';
 import { leftOf, resultWords, saysNow, taskOf } from './words';
+
+/** How far the dog leans into a push, in radians. */
+const LEAN = 0.35;
 
 /** The world's yaw for a way on the floor. */
 const yawOf = (floor: PushFloor, way: Way) => {
@@ -38,9 +41,10 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       const isWorking = moving && moving.what !== 'walk';
       return {
         ...spot(), standing: true, vy: 0,
+        // Leaning into a push with the whole body, and back from a pull, until there are clips of its own.
         doing: isDone ? { feels: 'delighted' as const, play: 'preen' }
-          : isWorking ? { feels: 'straining' as const, play: 'creep' }
-          : holding ? { feels: 'straining' as const, isCarrying: true } : {},
+          : isWorking ? { feels: 'straining' as const, play: 'creep', flies: { left: 0, up: moving.what === 'push' ? -LEAN : LEAN * 0.8 } }
+          : holding ? { feels: 'straining' as const, isCarrying: true, flies: { left: 0, up: LEAN * 0.4 } } : {},
       };
     },
     camera: () => floor.camera,
@@ -56,7 +60,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     },
     get actions() {
       return [
-        { name: 'again', label: 'Begin again', key: 'KeyR' },
+        { name: 'again', label: 'Again', key: 'KeyR' },
         { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
       ];
     },
@@ -102,7 +106,7 @@ export const push: Minigame = {
   name: 'push',
   label: 'The push',
   begin(castle: OpenCastle, round, seed, room) {
-    const floor = pushFloorIn(castle.dressed.storeys, castle.dressed.workRooms, castle.level, round, seed, room);
+    const floor = pushFloorIn(castle.dressed.storeys, castle.dressed.workRooms, castle.level, round, seed, room, hangersOf(castle.dressed.lamps));
     const puzzle = floor && puzzleOn(floor, round, seed);
     return floor && puzzle && pushing(floor, startPush(puzzle, round, PUSH[round].par));
   },

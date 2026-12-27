@@ -196,6 +196,14 @@ describe('the push played', () => {
     expect(run).toMatchObject({ holding: true, facing: LEFT, moving: undefined, state });
   });
 
+  it('says so when a tap finds no crate beside the dog', () => {
+    const { board, state } = boardOf(['#####', '#D..#', '#..C#', '#####']);
+    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
+    run.tick(TICK, tap());
+    expect(run.holding).toBe(false);
+    expect(run.happenings.at(-1)?.kind).toBe('nothing to hold');
+  });
+
   it('undoes the last move of a crate, once, and begins again from the start', () => {
     const run = lane();
     go(run, LEFT);
@@ -208,6 +216,8 @@ describe('the push played', () => {
     expect(run.state.crates).toEqual(lane().state.crates);
     expect(run.state.dog).not.toBe(after.dog);
     expect(run.canUndo).toBe(false);
+    // An undone move still counts: it is never "in the fewest" after one.
+    expect(run.moves).toBe(1);
     run.beginAgain();
     expect(run.state).toEqual(lane().puzzle.start);
     expect(run.again).toBe(1);

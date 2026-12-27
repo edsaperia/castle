@@ -236,7 +236,8 @@ body.minigame #help {
   }
 }
 
-/* A minigame's own small buttons, at the foot of the picture between the two thumbs, clear of both and of the words. */
+/* A minigame's own small buttons: with a mouse, at the foot of the picture in the middle; on a phone, small and round, just
+   over the big button by the right thumb (below). */
 #minigame-actions {
   position: fixed;
   z-index: 2;
@@ -245,6 +246,27 @@ body.minigame #help {
   display: flex;
   gap: 8px;
   transform: translateX(-50%);
+}
+
+@media (pointer: coarse) {
+  body.minigame:not(.making) #minigame-actions {
+    right: calc(20px + var(--safe-right));
+    bottom: calc(20px + 92px + 10px + var(--safe-bottom));
+    left: auto;
+    flex-direction: row-reverse;
+    transform: none;
+  }
+
+  body.minigame:not(.making) #minigame-actions button {
+    width: 52px;
+    min-width: 0;
+    height: 52px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px;
+    line-height: 1.1;
+  }
 }
 
 #minigame-actions[hidden],

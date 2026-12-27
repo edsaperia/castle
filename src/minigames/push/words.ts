@@ -29,6 +29,7 @@ export function saysNow(run: PushRun): string | undefined {
   if (just('plate')) return 'That one’s held.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Back one.';
+  if (just('nothing to hold')) return 'Nothing to hold here: stand beside a crate.';
   if (help) return 'Follow the paw prints: they show the next move.';
   if (just('blocked')) {
     const ahead = next(run.puzzle.board, run.state.dog, run.facing);

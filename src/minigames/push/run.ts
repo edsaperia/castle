@@ -5,7 +5,7 @@ import { judge, type Asked, type Happening, type MinigameResult, type Round } fr
 import { HELP_AFTER, STEP } from './measures';
 import { backOf, isSolved, next, solve, step, stepsOf, WAYS, type Move, type Puzzle, type PushState, type StepKind, type Way } from './puzzle';
 
-export type PushKind = 'walk' | 'push' | 'pull' | 'blocked' | 'hold' | 'let go' | 'plate' | 'again' | 'undo' | 'help' | 'done';
+export type PushKind = 'walk' | 'push' | 'pull' | 'blocked' | 'hold' | 'let go' | 'nothing to hold' | 'plate' | 'again' | 'undo' | 'help' | 'done';
 
 export interface PushRun {
   readonly puzzle: Puzzle;
@@ -19,7 +19,7 @@ export interface PushRun {
   readonly time: number;
   /** How long it has taken: it stands still once every plate is held. */
   readonly took: number;
-  /** Moves of crates made, since the start or the last time it began again. */
+  /** Moves of crates made since the start or the last time it began again, those undone too: an undo is not free. */
   readonly moves: number;
   readonly again: number;
   /** The next move of the best solution from here, once help is shown. */
@@ -145,6 +145,7 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
             // Pointing at it to take hold is not a push.
             return;
           }
+          tell('nothing to hold');
         }
       }
       if (way === undefined) return;
@@ -189,7 +190,6 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
       if (!last || solvedAt !== undefined) return;
       [state, holding, moving] = [last, false, undefined];
       last = undefined;
-      moves = Math.max(0, moves - 1);
       if (isHelped) helpNow();
       tell('undo');
     },

@@ -9,7 +9,6 @@ const DARK_PLANK = 0x5e4228;
 const IRON = 0x3d3b39;
 const PLATE = 0x9c968a;
 const PLATE_LIT = 0xd9b45a;
-const CHALK = 0xf2ecdc;
 const PAW = 0xf3d27a;
 
 function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
@@ -65,28 +64,6 @@ export function plateShape(size: number, isHeld: boolean): THREE.BufferGeometry 
   return joined([ring, slab, pad, ...toes]);
 }
 
-/** The chalk lines between the squares that are played on: `open` says which, in rows of `width`, each `size` across. */
-export function chalkShape(open: Uint8Array, width: number, size: number): THREE.BufferGeometry {
-  const height = open.length / width;
-  const line = metres(0.025);
-  const isOpen = (column: number, row: number) => column >= 0 && row >= 0 && column < width && row < height && open[row * width + column] === 1;
-  const parts: THREE.BufferGeometry[] = [];
-  // Rows go away along -z here; the drawing turns the whole to the floor's way.
-  for (let row = 0; row <= height; row++) {
-    for (let column = 0; column < width; column++) {
-      if (!isOpen(column, row) && !isOpen(column, row - 1)) continue;
-      parts.push(tinted(new THREE.PlaneGeometry(size, line).rotateX(-Math.PI / 2).translate(column * size, 0, -(row - 0.5) * size), CHALK));
-    }
-  }
-  for (let column = 0; column <= width; column++) {
-    for (let row = 0; row < height; row++) {
-      if (!isOpen(column, row) && !isOpen(column - 1, row)) continue;
-      parts.push(tinted(new THREE.PlaneGeometry(line, size).rotateX(-Math.PI / 2).translate((column - 0.5) * size, 0, -row * size), CHALK));
-    }
-  }
-  return joined(parts);
-}
-
 /** Three paw prints leading along -z from the origin, for the next move once help comes. */
 export function pawsShape(size: number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -111,4 +88,34 @@ export function frameShape(size: number): THREE.BufferGeometry {
     tinted(new THREE.PlaneGeometry(line, size - 2 * line).rotateX(-Math.PI / 2).translate(half - line / 2, 0, 0), PAW),
     tinted(new THREE.PlaneGeometry(line, size - 2 * line).rotateX(-Math.PI / 2).translate(-half + line / 2, 0, 0), PAW),
   ]);
+}
+
+/**
+ * Flagstones for the squares that are played on, one to a square, each a little lower than the square with a joint round
+ * it, and each its own tone of the stone: `open` says which, in rows of `width`, each `size` across. The squares go along
+ * x and back along -z, as the floor's lattice does. It has texture coordinates for a material laid on it at `span` a repeat.
+ */
+export function flagstonesShape(open: Uint8Array, width: number, size: number, span: number, tone: (square: number) => number): THREE.BufferGeometry {
+  const slab = size * 0.95;
+  const thick = metres(0.03);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let square = 0; square < open.length; square++) {
+    if (!open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    const box = new THREE.BoxGeometry(slab, thick, slab).translate(column * size, thick / 2, -row * size).toNonIndexed();
+    // The stone's picture laid flat, at its own scale, and a little turned from one slab to the next.
+    const position = box.getAttribute('position');
+    const uvs = new Float32Array(position.count * 2);
+    const turn = (square * 1.7) % (Math.PI * 2);
+    for (let i = 0; i < position.count; i++) {
+      const [x, z] = [position.getX(i), position.getZ(i)];
+      uvs[i * 2] = (x * Math.cos(turn) - z * Math.sin(turn)) / span + square * 0.37;
+      uvs[i * 2 + 1] = (x * Math.sin(turn) + z * Math.cos(turn)) / span + square * 0.61;
+    }
+    box.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    const k = tone(square);
+    box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(position.count * 3).fill(k), 3));
+    parts.push(box);
+  }
+  return joined(parts);
 }

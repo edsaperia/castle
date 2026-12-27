@@ -3,6 +3,7 @@
 // them all. The stone is asked for all of it, so nothing here knows how a room was built.
 import type { Storeys } from '../../castle/storeys';
 import { isRoom } from '../../castle/storeys';
+import type { Lamp } from '../../castle/lamps';
 import type { WorkRooms } from '../../castle/workRooms';
 import type { Room } from '../../floorplan/floorPlan';
 import { castIn } from '../../play/bolts';
@@ -44,9 +45,6 @@ const ENOUGH = 0.72;
 const HIGHEST = metres(7);
 const LOWEST = metres(2.6);
 const BACK = [3.6, 3, 2.4, 1.8, 1.2, 0.6];
-/** The picture is 60° high: the floor goes below the words at its top, and above the small buttons at its foot. */
-const UNDER_WORDS = (15 * Math.PI) / 180;
-const OVER_FOOT = (8 * Math.PI) / 180;
 
 /** So many rooms with a floor are compared. */
 const ROOMS_TRIED = 5;
@@ -69,7 +67,7 @@ export const squareAt = (floor: Pick<PushFloor, 'origin' | 'right' | 'away' | 'w
   };
 };
 
-function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, isLoose: boolean, size: readonly [number, number]): PushFloor | undefined {
+function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, isLoose: boolean, size: readonly [number, number], hangers: readonly Hanger[]): PushFloor | undefined {
   const cast = castIn(level);
   const height = (room.floor - 1) * 2;
   const cells = room.cells.map((id) => storeys.cells.get(id)!.centre);
@@ -135,13 +133,28 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
     const origin = { x: at(i, j).x, y, z: at(i, j).z };
     const { away, right } = LAYS[lay];
     const floor = { width, height: depth, origin, away, right, open: joined };
-    const found = cameraFor(level, cast, floor, isLoose);
+    const found = cameraFor(level, cast, floor, isLoose, hangers);
     if (!found || !found.seen[entry]) continue;
     const played = joinedFrom(found.seen, width, depth, entry);
     if (played.reduce((sum, one) => sum + one, 0) < ENOUGH * width * depth * 0.9) continue;
     return { round, seed, room: room.id, width, height: depth, open: played, entry, origin, right, away, camera: found.view };
   }
   return undefined;
+}
+
+/** What hangs in a room and is not in the level, but hides what is behind it: a chandelier, as a ball. */
+export interface Hanger { readonly x: number; readonly y: number; readonly z: number; readonly radius: number }
+
+/** The castle's chandeliers, each as a ball round its candles and arms. */
+export const hangersOf = (lamps: readonly Lamp[]): Hanger[] => lamps
+  .filter(({ kind }) => kind === 'Chandelier')
+  .map(({ at: [x, y, z] }) => ({ x, y: z - metres(0.6), z: -y, radius: metres(1) }));
+
+/** Whether a line from `from` along `unit`, `far` long, passes through a ball. */
+function passesBy(from: Vec, unit: Vec, far: number, { x, y, z, radius }: Hanger): boolean {
+  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
+  const along = Math.max(0, Math.min(far, dx * unit.x + dy * unit.y + dz * unit.z));
+  return Math.hypot(dx - unit.x * along, dy - unit.y * along, dz - unit.z * along) < radius;
 }
 
 /** The squares of `open` that can be walked to from `from`. */
@@ -165,15 +178,23 @@ function joinedFrom(open: Uint8Array, width: number, height: number, from: numbe
   return joined;
 }
 
-/** How wide the picture is for its height: a phone held sideways is wider, a tablet less so. */
+/** How wide the picture is for its height, at least: a phone held sideways is wider still, a tablet about so. */
 const WIDE = 1.75;
+/**
+ * Where on the picture the floor may be, as shares of half its height from its middle: below the task and the words at its
+ * top, and out of its two lower corners, where the stick, the button and the small buttons are. Looser where nothing fits.
+ */
+const FRAME = {
+  tight: { top: 0.6, foot: -0.94, side: WIDE * 0.96, corner: 1.2, cornerTop: -0.08 },
+  loose: { top: 0.78, foot: -0.97, side: WIDE * 0.98, corner: 1.4, cornerTop: -0.35 },
+} as const;
 
 /**
- * The pitch at which every point is in a picture 60° high and `WIDE` times as wide, at least `top` under its top and
- * `foot` over its foot, with the most room to spare; undefined if there is none.
+ * The pitch at which every point is in the picture, within `FRAME`, with the most room to spare; undefined if there is none.
  */
-function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, top: number, foot: number): number | undefined {
-  const across = Math.tan(half) * WIDE * 0.94;
+function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, isLoose: boolean): number | undefined {
+  const frame = isLoose ? FRAME.loose : FRAME.tight;
+  const tan = Math.tan(half);
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
   let best: { pitch: number; room: number } | undefined;
   for (let pitch = -1.4; pitch <= -0.3; pitch += 0.02) {
@@ -181,7 +202,7 @@ function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, to
     let room = Infinity;
     for (const { x, y, z } of points) {
       const [dx, dy, dz] = [x - eye.x, y - eye.y, z - eye.z];
-      // Into the camera's own frame: right, up and ahead.
+      // Into the camera's own frame: right, up and ahead; then on to the picture.
       const right = dx * cos - dz * sin;
       const level = -dx * sin - dz * cos;
       const ahead = level * pc + dy * ps;
@@ -190,8 +211,9 @@ function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, to
         room = -Infinity;
         break;
       }
-      const angle = Math.atan2(up, ahead);
-      room = Math.min(room, half - top - angle, angle + half - foot, (across - Math.abs(right / ahead)) * 0.5);
+      const [across, high] = [right / ahead / tan, up / ahead / tan];
+      const inCorner = Math.max(frame.corner - Math.abs(across), high - frame.cornerTop);
+      room = Math.min(room, frame.top - high, high - frame.foot, frame.side - Math.abs(across), inCorner);
     }
     if (room >= 0 && (!best || room > best.room)) best = { pitch, room };
   }
@@ -199,7 +221,7 @@ function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, to
 }
 
 /** A place above the near end that sees all the floor, under the ceiling and clear of the walls; undefined if there is none. */
-function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, isLoose: boolean): { view: View; seen: Uint8Array } | undefined {
+function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, isLoose: boolean, hangers: readonly Hanger[]): { view: View; seen: Uint8Array } | undefined {
   const { width, height, origin, away, right, open } = floor;
   const point = (column: number, row: number, up = 0) => ({
     x: origin.x + (right.x * column + away.x * row) * SQUARE,
@@ -213,7 +235,8 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
     if (!open[square]) continue;
     const [column, row] = [square % width, Math.floor(square / width)];
     for (const [dc, dr] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) corners.push(point(column + dc, row + dr));
-    if (row === height - 1) corners.push(point(column, row, metres(0.85)));
+    // The dog standing on the far row, up to its middle, and the crates there.
+    if (row === height - 1) corners.push(point(column, row, metres(0.9)));
   }
   const half = (FIELD_OF_VIEW * Math.PI) / 360;
   // How high the room is over the near end of the floor, where the camera goes.
@@ -233,15 +256,15 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
       if (cast(eye, { x: 0, y: 1, z: 0 }, metres(0.3))) continue;
       // Every corner of every square on the floor, and the tops of crates on the far row, in the picture, clear of the words
       // at its top and the buttons at its foot: the camera's pitch with the most room to spare.
-      const [top, foot] = isLoose ? [UNDER_WORDS / 2, OVER_FOOT / 2] : [UNDER_WORDS, OVER_FOOT];
-      const pitch = framing(eye, yaw, corners, half, top, foot);
+      const pitch = framing(eye, yaw, corners, half, isLoose);
       if (pitch === undefined) continue;
       // Every square in sight, at the height of a crate's middle and of its top: a pillar outside the floor can hide it.
       const isSeen = (column: number, row: number, up: number) => {
         const at = point(column, row, up);
         const way = { x: at.x - eye.x, y: at.y - eye.y, z: at.z - eye.z };
         const size = Math.hypot(way.x, way.y, way.z);
-        return !cast(eye, { x: way.x / size, y: way.y / size, z: way.z / size }, size - metres(0.25));
+        const unit = { x: way.x / size, y: way.y / size, z: way.z / size };
+        return !cast(eye, unit, size - metres(0.25)) && !hangers.some((hanger) => passesBy(eye, unit, size, hanger));
       };
       // What it cannot see is not played on: it is stone, for the puzzle. Too much of that, and this place will not do.
       const seen = new Uint8Array(open.length);
@@ -260,7 +283,7 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
 }
 
 /** The floor a castle has for a round and a seed, in `room` if one is named. The same castle, round and seed always give the same. */
-export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string): PushFloor | undefined {
+export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string, hangers: readonly Hanger[] = []): PushFloor | undefined {
   if (!level.cast) return undefined;
   const rng = createRng((seed * 6113 + round * 3307) ^ 0x51d0);
   const kindOf = (room: Room) => (workRooms.get(room.id)?.use === 'store room' ? 'store room' : room.kind);
@@ -277,7 +300,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
     for (const isLoose of [false, true]) {
       let found = 0;
       for (const { room } of rooms.slice(0, 16)) {
-        const floor = tryRoom(storeys, level, room, round, seed, rng, isLoose, size);
+        const floor = tryRoom(storeys, level, room, round, seed, rng, isLoose, size, hangers);
         if (!floor) continue;
         const clear = floor.open.reduce((sum, one) => sum + one, 0) / floor.open.length;
         const worth = clear * 10 + (floor.camera.y - floor.origin.y) * 2 - KINDS.indexOf(kindOf(room)) * 0.2;
