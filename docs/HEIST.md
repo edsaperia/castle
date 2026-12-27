@@ -68,6 +68,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 | `clock.ts` | The clock: it waits for the fox to set out, and keeps one running total. Beats done count in full; the one being played counts once it is over its target |
 | `measures.ts` | Every number: the walking pace targets are worked out at (1.4 m/s), each kind's allowance (12 s to walk, 18 s to pick up, 6 s to find the way out), how far behind is blown (30 s), the reach, how many beats, the rounds,  |
 | `play.ts`, `hud.ts`, `live.ts`, `heist.css` | On the page: the switch, the plan made once the castle can be walked in (its graph cleared of furniture a few milliseconds a picture, as the guards' is), the clock, things taken by walking up to them, the one line at a time |
+| `spoken.ts` | What Fox says of it aloud: which step a line is about, and the brief line for one who walks ([NARRATOR.md](NARRATOR.md)) |
 | `src/castle/features/heist.ts` | Draws the things to pick up where the plan says, and takes them away once taken. The crown is the castle's own |
 
 **Target times** come from the castle: the length of the way on the graph at the walking pace, plus the beat's allowance. A player who runs has time in hand.

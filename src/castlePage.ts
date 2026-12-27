@@ -772,6 +772,7 @@ Object.assign(window, {
     seekCut(t: number) { cutView.seek(t); },
     minigames,
     music: heistMusic,
+    narrator,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
     hold(on: boolean) { isHeld = on; },
     /** Where the player is and which way it faces, for a playtest to turn it by. */

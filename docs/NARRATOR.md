@@ -1,25 +1,45 @@
-# The narrator's voice
+# Fox's voice
 
-A heist's lines are said aloud, for the directions are easier to follow by ear than to read on the run (Ed, 2026-12-27: "Actual spoken instructions would be easier than text"). The words are the same ones the page shows ([HEIST.md](HEIST.md), [TAVERN.md](TAVERN.md)).
+The narrator is Fox, telling his own plan (Ed, 2026-12-27: "Actual spoken instructions would be easier than text", and "Northern friend is the voice of the fox"). One voice carries all the directions, whoever of the crew is played, and the lines of the plan at the table and between scenes. The words are the ones the page shows ([HEIST.md](HEIST.md), [TAVERN.md](TAVERN.md)).
 
-*Narrator*, in the cog, has three choices, kept on the device: **voice and words** (at first; the words are smaller), **voice only**, and **words only**. With *voice only* the words are still shown for as long as nothing can be heard. An iPhone lets no sound out before the first tap, and none with its silent switch on.
+Two switches in the cog, kept on the device and both on at first: *Fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap, and none with its silent switch on.
 
-## When it speaks
+## When he speaks
 
 `src/narrator/turns.ts`, fed each picture by what `src/heist/spoken.ts` says the line is about:
 
 - **Once for each step.** A step is a room of the way, or a floor passed on a stair. The words on the page follow the player ("ahead on your left", then "just here"); the voice does not say them again.
-- **Again** when the player has stood still for 5 seconds, and once more at 14, as the line is by then, with the help it has grown. And at once when they press the words.
-- **A wrong turn cuts in** on whatever is being said. Any other new step waits for the end of the phrase, and the rest of the old line is dropped.
-- **Over a cut** to another of the crew, only the cut's own line.
-- At the table, each line of the briefing as it is shown; a press goes on, and stops it.
+- **Briefly to one who walks** (`forTheEar`). A room is crossed in about two seconds and a whole line takes four, so a way out close by is only which and where: *"The door on your left."*
+- **The whole line** when the player has stood still for 5 seconds, and once more at 14, as it is by then, with the help it has grown. And at once when they press the words.
+- **A new line cuts off the old one**, but for a phrase that ends within half a second; a wrong turn cuts off even that. A line that comes a second late is dropped. Late or wrong is worse than silent.
+- **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
+- **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
 
 ## How a line is made
 
-Each line is cut at its stops into **phrases** (`phrases.ts`): *just here on your left,* / *the spiral stair,* / *up one floor,* / *to the second floor.* Each phrase is one recording, made once with the voice falling as at a sentence's end or held up as before more, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have a recording of its own is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
+Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on your left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
 
-All the recordings are in one file, `src/narrator/recordings.pack` (a list, then the recordings one after another), fetched when a heist begins and kept for playing offline with the rest of the site. Each phrase is opened when it is first said.
+All of them are in one file, `src/narrator/recordings.pack`: a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
 
-Until the file has come (a line waits 3 seconds for it), and for a line with a phrase it does not have, the device's own voice speaks, British if it has one.
+## Making the recordings
+
+The voice is made by [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), whose code and models are under the [Apache 2.0 licence](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base): what it makes may be used in a public game. It was asked for by a written description, so it is nobody's:
+
+> A man of about forty-five with a deep, warm, steady voice. British English with a gentle Yorkshire accent. Plain-spoken, dry humour, reassuring, like a friend in your ear on a dangerous night. Calm, clear and quite close to the microphone.
+
+`tools/narrator/voices/fox.flac` is what came of that, and every phrase is made in the same voice from it. The models (some 9 GB) are never kept here. After a change to the heist's words:
+
+1. `npx vitest run lines --config tools/narrator/vitest.config.ts` writes the lines of 40 castles, told from many places in each room (`LINES_COUNT`; about 30 s a castle).
+2. `npx vitest run choose --config tools/narrator/vitest.config.ts` chooses the phrases, `tools/narrator/phrases.json`, and says how many lines of castles it did not look at would go unsaid. What is said in every castle is in `always.ts`.
+3. `python tools/narrator/make.py <models> <folder>` records those not in the folder yet, some 10 s each on four cores. It needs `qwen-tts` and `transformers`. Each is listened to by a speech recogniser and made again until its words are right; look in its output for `LOOK`.
+4. `CLIPS=<folder> npx vitest run pack --config tools/narrator/vitest.config.ts` packs them. It needs `ffmpeg`.
+
+`WALK_SEED=12 npx vitest run walk --config tools/narrator/vitest.config.ts` writes what he says over each beat of a castle's heist, and when.
+
+## Checks
+
+- `test/narratorTurns.test.ts`: when he speaks, and the brief lines. `test/narratorVoice.test.ts`: the file, phrases made of others, what cuts off what, the switches.
+- `test/narratorRecordings.test.ts`: he has recorded all that two castles' heists ask of him, and any way to anything a room can be known by.
+- `node test/browser/narrator.ts [folder]`: him in the real castle. CI does not run it.
