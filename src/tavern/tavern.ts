@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Sitter } from './crewAtTable';
-import { createTavernCrew } from './crew';
+import { createTavernCrew, readyCrew } from './crew';
 import { createFinish } from './finish';
 import { flicker, type Strengths } from './lights';
 import { BACK_WALL, CAMERA, CANDLE, LOOK_AT, PLAN, TABLE, WINDOW, type Place } from './places';
@@ -60,7 +60,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   // A phone makes a castle beside this, and has little memory; under the brush nobody sees the difference.
   const isPhone = matchMedia('(pointer: coarse)').matches;
   const sheet = createPlanSheet();
-  const room = await openRoom(sheet.texture);
+  const [room] = await Promise.all([openRoom(sheet.texture), readyCrew()]);
   const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(isPhone ? 2 : 4), createSkyline()];
   const scene = new THREE.Scene();
   scene.add(room.object, crew.object, air.object, skyline.object);

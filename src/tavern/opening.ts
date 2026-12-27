@@ -41,8 +41,10 @@ export interface OpeningPage {
   draw(view: View): void;
   /** Has something stand in the castle's scene, lit as the player is. */
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
-  /** Puts the player somewhere. */
+  /** Puts the player somewhere, as the fox. */
   place(player: Player): void;
+  /** The fox is in. Whether the player goes on as the fox: else the heist has just cut to whoever goes first. */
+  arrive(): boolean;
   /** A short sound that falls into the heist's music. */
   cue(name: CueName): void;
 }
@@ -51,7 +53,7 @@ export interface Opening {
   /** What the page is making now: a castle of this seed; its floor plan; the castle itself; or nothing, and why. */
   making(seed: number): void;
   planned(plan: FloorPlan): void;
-  /** `inside` is where the heist has the player start, for the wall to be climbed near there. */
+  /** `inside` is where the heist has the fox start, for the wall to be climbed near there. */
   ready(castle: OpenCastle, inside?: { x: number; z: number }): void;
   failed(words: string): void;
   /** Lets time pass. While it is true the table has the picture, and the page neither walks nor draws. */
@@ -407,6 +409,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         } else {
           close();
           go(foothold ? 'wall' : 'over');
+          if (!foothold) page.arrive();
         }
         return false;
       }
@@ -417,7 +420,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage !== 'air' && stage !== 'wall') return false;
       if (stage === 'wall' && !grip) {
         go('over');
-        back = 1;
+        back = page.arrive() ? 1 : 0;
         return false;
       }
       const isHeld = stage === 'air';
@@ -464,6 +467,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         waiting?.dispose();
         waiting = undefined;
         go(foothold ? 'wall' : 'over');
+        if (!foothold) page.arrive();
         return own;
       }
       // On the road, where there is no wall to climb, the page's own camera follows on from it.

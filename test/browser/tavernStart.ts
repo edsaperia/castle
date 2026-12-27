@@ -117,17 +117,27 @@ await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.
 await page.waitForTimeout(500);
 await picture('start-wall');
 const low = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
+const playedAs = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
+assert.equal(await playedAs(), 'fox');
 step('*Let’s go*: down to the plan, into the air, and a press goes straight to the wall');
 
 // Up with the stick, as a thumb does it.
 const cdp = await context.newCDPSession(page);
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+await page.evaluate(() => {
+  const at = () => { const w = window as any; if (w.castleChecks.opening.stage === 'wall') w.highest = Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]); requestAnimationFrame(at); };
+  at();
+});
 await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'over', null, limit);
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-const high = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
-assert.ok(high > low + 0.5, `from ${low} to ${high}`);
+const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
+assert.equal(await playedAs(), first);
+if (first !== 'fox') console.log(`    the heist cuts to the ${first}, whose beat is first`);
+// Whoever it is sets out.
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+const high = await page.evaluate(() => (window as any).highest) as number;
+assert.ok(high > low + 0.5, `from ${low} to ${high}`);
 await picture('start-over');
 step(`the stick takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
 assert.equal(await page.isVisible('#cog'), true);
@@ -135,6 +145,7 @@ assert.equal(await page.isVisible('#cog'), true);
 await page.tap('#cog');
 await page.tap('#start-again');
 await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'wall' && (window as any).castleChecks.heist.clock.state === 'waiting', null, limit);
+assert.equal(await playedAs(), 'fox');
 step('*Start again* puts the fox back on the wall');
 assert.deepEqual(errors, []);
 await browser.close();

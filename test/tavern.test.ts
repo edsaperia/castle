@@ -1,11 +1,12 @@
 // The tavern (docs/TAVERN.md): its files, how the four sit, where they look, and how its lights burn.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import info from '../src/tavern/pictures/shapes.json';
 import places from '../src/tavern/places.json';
-import { createTavernCrew } from '../src/tavern/crew';
-import { createRegards, nodding, SITTERS, type Sitter } from '../src/tavern/crewAtTable';
+import { animalNamed } from '../src/crew/crew';
+import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
+import { createRegards, faceOf, nodding, SITTERS, type Sitter } from '../src/tavern/crewAtTable';
 import { flicker } from '../src/tavern/lights';
 import { readShapes } from '../src/tavern/room';
 
@@ -53,13 +54,27 @@ describe('the pictures of the room', () => {
   });
 });
 
-describe('the four at the table', () => {
-  const crew = createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } }, 1);
-  const viewer = new THREE.Vector3(0.2, 1.86, 3.95);
-  const lights = { candle: 1, fire: 1, moon: 1 };
-  for (let time = 0; time < 2; time += 0.1) crew.advance(time, 0.1, lights, viewer);
-  crew.object.updateMatrixWorld(true);
-  const figures = crew.object.children[0].children;
+// The plain fox first: once the storybook fox's file is given, everyone after has it.
+describe.each(['plain', 'storybook'] as const)('the four at the table, with the %s fox', (kind) => {
+  let crew: TavernCrew;
+  let figures: THREE.Object3D[];
+  beforeAll(() => {
+    if (kind === 'storybook') {
+      const glb = readFileSync('src/crew/storybook/fox.glb');
+      animalNamed('fox').model!.give(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer);
+    }
+    crew = createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } }, 1);
+    for (let time = 0; time < 2; time += 0.1) crew.advance(time, 0.1, { candle: 1, fire: 1, moon: 1 }, new THREE.Vector3(0.2, 1.86, 3.95));
+    crew.object.updateMatrixWorld(true);
+    figures = crew.object.children[0].children;
+  });
+
+  it('is with that fox: the storybook fox has a brush of eight bones, the plain one of three', () => {
+    const tail = new Set<string>();
+    figures[0].traverse(({ name }) => { if (/^tail\d$/.test(name)) tail.add(name); });
+    expect(tail.size).toBe(kind === 'plain' ? 3 : 8);
+  });
+
   const bone = (who: Sitter, name: string) => {
     let found: THREE.Object3D | undefined;
     figures[SITTERS.indexOf(who)].traverse((one) => { if (one.name === name) found = one; });
@@ -158,5 +173,18 @@ describe('small motions', () => {
     expect(Math.max(...sunk)).toBeGreaterThan(0.5);
     for (let i = 1; i < sunk.length; i++) expect(Math.abs(sunk[i] - sunk[i - 1])).toBeLessThan(0.05);
     expect(sunk.filter((value) => value === 0).length).toBeGreaterThan(1500);
+  });
+});
+
+describe('the face of one that has a face', () => {
+  it('blinks, and shuts its eyes for a moment only; its mouth moves only when it speaks; and nothing goes past its shape', () => {
+    const over = (isSpeaking: boolean) => Array.from({ length: 1200 }, (_, i) => faceOf('fox', i / 20, isSpeaking));
+    const quiet = over(false);
+    const shut = quiet.filter(({ blink }) => blink > 0.5).length;
+    expect(shut).toBeGreaterThan(12);
+    expect(shut).toBeLessThan(60);
+    expect(Math.max(...quiet.map(({ speak }) => speak))).toBe(0);
+    expect(Math.max(...over(true).map(({ speak }) => speak))).toBeGreaterThan(0.4);
+    for (const face of [...quiet, ...over(true)]) for (const [name, much] of Object.entries(face)) expect(much >= 0 && much <= 1, `${name} ${much}`).toBe(true);
   });
 });

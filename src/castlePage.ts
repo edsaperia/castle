@@ -71,8 +71,8 @@ const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 const hardness = createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
-  fox.become(animalNamed(who ?? settings.playAs));
-  // On the way in, over the wall, the opening has them.
+  // On the way in, over the wall, the opening has the player, as the fox, whoever's beat is first.
+  fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness);
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
@@ -162,7 +162,11 @@ const opening = createOpening({
   controls: () => openPanel(true),
   draw: (from) => view?.draw(from, 0),
   addFigure: (object, material) => view?.addFigure(object, material),
-  place: (player) => startWalk(player),
+  place(player) {
+    startWalk(player);
+    fox.become(animalNamed('fox'));
+  },
+  arrive: () => heistPlay.arrive('fox', walk!.player),
   cue: (name) => heistMusic.cue(name),
 });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -252,7 +256,7 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     heistPlay.open(castle);
-    opening.ready(castle, heistPlay.start);
+    opening.ready(castle, heistPlay.spotOf('fox'));
   } catch (error) {
     if (own !== latest) return;
     sheet.end();

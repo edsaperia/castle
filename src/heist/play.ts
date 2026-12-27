@@ -26,8 +26,10 @@ export interface HeistPlay {
   open(castle: OpenCastle): void;
   /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. */
   advance(seconds: number, player: Player, before?: string): void;
-  /** Where whoever plays first starts, inside. */
-  readonly start: Spot | undefined;
+  /** Where one of the crew starts, inside, or has been left since. */
+  spotOf(who: CrewName): Spot | undefined;
+  /** One of the crew has got in, and stands here. Whether the player goes on as them: else they are left there, and the player is whoever's beat it is. */
+  arrive(who: CrewName, at: Player): boolean;
   /** The plan from the start, the clock waiting at the gate, every thing back where it was. */
   reset(): void;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
@@ -161,7 +163,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       castle = next;
       start();
     },
-    get start() { return playing && spots.get(playing); },
+    spotOf: (who) => spots.get(who),
+    arrive(who, { x, y, z, yaw }) {
+      if (!playing || playing === who) return true;
+      if (spots.has(who)) spots.set(who, { x, y, z, yaw });
+      playAs(playing, spots.get(playing));
+      return false;
+    },
     advance(seconds, player, before) {
       seen = player;
       if (!mode.isOn() || !castle?.plan.critical) return;
