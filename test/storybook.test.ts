@@ -10,7 +10,7 @@ import { feelingOfGuards } from '../src/crew/storybook/ofGuards';
 import { createPerformer } from '../src/crew/storybook/performer';
 import { readModel } from '../src/crew/storybook/readModel';
 import type { Outfit } from '../src/crew/storybook/outfits';
-import { BARS_AHEAD, HUG_APART, tallerBy } from '../src/crew/storybook/together';
+import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, tallerBy } from '../src/crew/storybook/together';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
 
@@ -135,6 +135,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: true } } }), note);
       play(60, () => ({ player: at(0, 0, 0), doing: { play: 'take', tableAt: 0.9 } }), note);
       for (const beside of [0.48, -0.48]) play(60, () => ({ player: at(0, 0, 0), doing: { play: 'hug', beside } }), note);
+      play(60, () => ({ player: at(0, 0, 0), doing: { play: 'bonk', strikesAt: 1.75 } }), note);
       for (const banks of [1, -1]) play(90, () => ({ player: at(0, 0, 0), doing: { play: 'glide laden', banks } }), note);
       for (const doing of [WALL_AHEAD, CEILING, ROPE]) play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing }), note);
       expect(Object.keys(model.clips).filter((clip) => !played.has(clip))).toEqual([]);
@@ -334,11 +335,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const turns = new Map<string, THREE.Quaternion>();
       let most = { by: 0, what: '' };
       const motion = createMotion(0, fox.habits);
-      const own = ['take', 'put away', 'wave on', 'fly', 'glide', 'out over the sill', 'on to the sill', 'out of the hole', 'behind bars', 'waves through', 'behind bars', 'hug', 'look up for it', 'caught it', 'look up for it', 'missed it',
+      const own = ['take', 'put away', 'wave on', 'fly', 'glide', 'out over the sill', 'on to the sill', 'out of the hole', 'behind bars', 'waves through', 'behind bars', 'hug', 'look up for it', 'caught it', 'look up for it', 'missed it', 'held by the scruff', 'bonk',
         'fly laden', 'glide laden', 'let go', 'glide', 'bow', 'at a lock', 'it gives', 'lean on it', 'proud'].filter((clip) => clip in model.clips);
       for (const clip of own) {
         const { seconds, isAway } = model.clips[clip];
-        play(pictures(seconds) + 20, () => ({ player: at(0, 0, 0), doing: { play: clip, banks: 1, beside: 0.2 } }), (pose, i) => {
+        play(pictures(seconds) + 20, () => ({ player: at(0, 0, 0), doing: { play: clip, banks: 1, beside: 0.2, strikesAt: 1.42 } }), (pose, i) => {
           for (const bone of meshOf(posed(pose)).skeleton.bones) {
             const { name } = bone;
             const seen = model.hangs.includes(name) ? bone.getWorldQuaternion(new THREE.Quaternion()) : bone.quaternion.clone();
@@ -412,6 +413,35 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
         expect(apart).toBeLessThan(0.25);
         expect(-metresOf(figure.pawsAt()).z).toBeGreaterThan(0.15);
       });
+    });
+
+    it('hangs by its scruff from where a fist is, its feet drawn up', () => {
+      play(pictures(4), () => ({ player: at(0, 0, 0, { standing: false }), doing: { play: 'held by the scruff' } }), (pose, i) => {
+        if (i < 60 || i % 12 > 0) return;
+        const all = corners(posed(pose));
+        expect(Math.abs(least(all.map(({ y }) => y)))).toBeLessThan(0.05);
+        // The back of its neck, or of what it has round it, is there.
+        const fist = new THREE.Vector3(0, SCRUFF_AT[who], 0);
+        expect(least(corners(figure, /^(neck|chest|head|cape|scarf)/).map((corner) => corner.distanceTo(fist)))).toBeLessThan(0.09);
+      });
+    });
+
+    it.each([1.2, 1.42, 1.75])('brings what it swings down on a helmet %s m up, and is back where it was', (strikesAt) => {
+      const { lands } = model.clips.bonk.marks;
+      const end = new THREE.Object3D();
+      end.position.y = 0.24 / 2;
+      figure.attach('grip').add(end);
+      play(pictures(1), () => ({ player: at(0, 0, 0), doing: { play: 'bonk', strikesAt } }), (pose, i) => {
+        posed(pose).object.updateMatrixWorld(true);
+        const now = metresOf(end.getWorldPosition(new THREE.Vector3()));
+        if (i === pictures(lands)) {
+          expect(Math.abs(now.y - strikesAt)).toBeLessThan(0.12);
+          expect(Math.abs(now.z + BONKS_FROM)).toBeLessThan(0.15);
+          expect(Math.abs(now.x)).toBeLessThan(0.12);
+        }
+      });
+      end.removeFromParent();
+      expect(Math.abs(least(corners(figure).map(({ y }) => y)))).toBeLessThan(0.02);
     });
 
     if (who === 'bat') it('has its feet under it for what it carries, and behind it once that is let go', () => {
@@ -696,7 +726,9 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const source = modelSource('own');
       const own = source.give(bytes());
       const worn = source.give(fileOf(outfit), outfit);
-      expect(worn.bones).toEqual(own.bones);
+      // The animal's own bones, in their order; only the dachshund's top hat has one more.
+      expect(worn.bones.slice(0, own.bones.length)).toEqual(own.bones);
+      expect(worn.bones.slice(own.bones.length).map(({ name }) => name)).toEqual(who === 'dachshund' && outfit === 5 ? ['hat'] : []);
       expect(worn.shapes.map(({ name }) => name)).toEqual(own.shapes.map(({ name }) => name));
       expect(worn.clips).toBe(own.clips);
       expect(worn.places.length).toBeGreaterThan(1000);
@@ -823,6 +855,40 @@ describe('the storybook dachshund, which goes on all fours', () => {
       expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe('the dachshund\'s top hat', () => {
+  const read = (name: string) => { const file = readFileSync(new URL(`../src/crew/storybook/${name}.glb`, import.meta.url)); return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer; };
+  const model = modelSource('dachshund', (outfit) => (outfit === 5 ? 'finery' : undefined));
+  model.give(read('dachshund'));
+  model.give(read('outfits/dachshund5'), 5);
+  model.wear(5);
+  const dachshund = { ...animalNamed('dachshund'), model };
+  const habits = { ...dachshund.habits, clips: () => model.model?.clips };
+  /** How large the hat is after a second and a half of something, and with a crown on. */
+  function hatAfter(more: Partial<Player>, doing: Doing, hasCrown = false) {
+    const figure = createFigure(dachshund);
+    if (hasCrown) figure.attach('head').add(new THREE.Object3D());
+    const motion = createMotion(0, habits);
+    for (let i = 0; i < 90; i++) motion.advance({ ...placePlayer(0, 0, 0), standing: true, ...more }, 1 / 60, undefined, doing);
+    figure.place(0, 0, 0, 0);
+    figure.apply(motion.pose());
+    let hat: THREE.Object3D | undefined;
+    figure.object.traverse((one) => { if (one.name === 'hat') hat = one; });
+    return hat!.scale.y;
+  }
+
+  it('is on to stand, and to carry a thing', () => {
+    expect(hatAfter({}, {})).toBeGreaterThan(0.98);
+    expect(hatAfter({}, { isCarrying: true })).toBeGreaterThan(0.98);
+  });
+
+  it('is off where there is little room over it, and under a crown', () => {
+    expect(hatAfter({ crouching: true }, {})).toBeLessThan(0.05);
+    expect(hatAfter({ standing: false }, { hold: { on: 'ceiling' } } as Doing)).toBeLessThan(0.05);
+    expect(hatAfter({}, { play: 'out of the hole' })).toBeLessThan(0.05);
+    expect(hatAfter({}, {}, true)).toBeLessThan(0.01);
   });
 });
 

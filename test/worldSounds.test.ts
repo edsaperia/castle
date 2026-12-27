@@ -1,3 +1,4 @@
+import { HOUSE_NAMES } from '../src/houses';
 import { describe, expect, it } from 'vitest';
 import { CREW } from '../src/crew/crew';
 import { spectrum } from '../src/music/measure';
@@ -57,7 +58,8 @@ describe('what a phone has to hold', () => {
 
   it('is each sound in one group, and under 5 MB of those that every castle has', () => {
     const groups = (['always', 'minigames', 'guards', 'storm', 'clatter'] as const).map(effectsIn);
-    expect(groups.flat().sort()).toEqual([...NAMES].sort());
+    const houses = HOUSE_NAMES.flatMap((house) => effectsIn(`guards of ${house}`));
+    expect([...groups.flat(), ...houses].sort()).toEqual([...NAMES].sort());
     const [always, minigames, guards, storm, clatter] = groups.map(megabytes);
     expect(always).toBeLessThan(5);
     expect(minigames).toBeLessThan(3);

@@ -3,8 +3,8 @@ import { metres } from '../scale';
 import { placePlayer, type Player } from '../player/movement';
 import type { Doing } from './acts';
 
-/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, a thing carried, a table with one on it, a sill ahead or under it, a cell's bars, a lock too high, a crate, a thing in its feet, or another of them. */
-export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | 'table' | 'sill ahead' | 'sill under' | 'bars' | 'lock' | 'crate' | 'underneath' | 'friend' | undefined;
+/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, a thing carried, a table with one on it, a sill ahead or under it, a cell's bars, a lock too high, a crate, a thing in its feet, a thing to swing, a guard who has it by the scruff, or another of them. */
+export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | 'table' | 'sill ahead' | 'sill under' | 'bars' | 'lock' | 'crate' | 'underneath' | 'swung' | 'guard' | 'friend' | undefined;
 export interface Showing {
   readonly name: string;
   readonly set?: Set;
@@ -67,6 +67,9 @@ function dropsIt(t: number): ReturnType<Showing['at']> {
   return { player: player({ z: metres(-5) * t, standing: false }), doing: { play, banks }, up: OFF, holds: into < 3.42 };
 }
 
+/** How often the page's guard is bonked, and when in that it lands. */
+export const [BONKS_EVERY, BONK_LANDS] = [3, 0.34];
+
 export const SHOWINGS: readonly Showing[] = [
   { name: 'Standing', at: () => ({ player: player() }) },
   { name: 'Walking', at: going(metres(1.4)) },
@@ -96,6 +99,8 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Out of a hole (dachshund)', at: plays('out of the hole', 2.9) },
   { name: 'Behind bars', set: 'bars', at: (t) => ({ player: player(), doing: t % 7 < 4 ? { play: 'behind bars' } : t % 7 < 5.8 ? { play: 'waves through', feels: 'delighted' } : { play: 'behind bars' } }) },
   { name: 'A hug', set: 'friend', at: (t) => ({ player: player(), doing: t % 3.4 < 2.2 ? { play: 'hug', beside: 0, feels: 'delighted' } : {} }) },
+  { name: 'Held by the scruff', set: 'guard', at: () => ({ player: player(), doing: { play: 'held by the scruff', feels: 'afraid' } }) },
+  { name: 'A bonk', set: 'swung', at: (t) => ({ player: player(), doing: t % BONKS_EVERY < 1.8 ? { play: 'bonk', feels: t % BONKS_EVERY < BONK_LANDS ? 'straining' : 'delighted' } : {}, holds: true }) },
   { name: 'Catching it', set: 'thing', at: waitsFor('caught it') },
   { name: 'Missing it', at: waitsFor('missed it') },
   { name: 'Dropping it (bat)', set: 'underneath', at: dropsIt },

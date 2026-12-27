@@ -793,7 +793,15 @@ def _dress(a, t, glad, wag, bars=False):
     return a.cloak(.55, sway=(0, .02, 0))
 
 
-friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.28, .93), near=-.12, girth=.14, arm=.401, yaw=-6, squat=.10), stand)
+def _hung(a, t, kick):
+    # Wrapped, as far as that goes.
+    a.swivel((30 + 8 * kick, 10), (30 + 8 * kick, 10), 14)
+    for s in 'LR':
+        a.fan(s, (.12, .40, -1), (.34, .26, -1), (.22 + .3 * kick, .04, -1), (.12 + .3 * kick, -.02, -1), (-.10 + .3 * kick, -.02, -1), bend=(-.35, -.30, 0))
+    return a
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.28, .93), near=-.12, girth=.14, arm=.401, yaw=-6, squat=.10, held=.76, hung=_hung), stand)
 
 
 # ---------------------------------------------------------------- with something in its feet
@@ -828,9 +836,9 @@ def gliding_laden(t, bank=0.):
     return holds(a, .020 * wave(t, .1, 2), -.050 * bank + .012 * wave(t, 0, 1), 0, .6)
 
 
-clip('glide laden', 3.2, 32, loops=True, near=3)(gliding_laden)
-clip('bank left laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, 1))
-clip('bank right laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, -1))
+clip('glide laden', 3.2, 32, loops=True, near=6)(gliding_laden)
+clip('bank left laden', 3.2, 32, loops=True, near=6)(lambda t: gliding_laden(t, 1))
+clip('bank right laden', 3.2, 32, loops=True, near=6)(lambda t: gliding_laden(t, -1))
 
 
 @clip('let go', .70, 24, marks={'gone': .22}, near=3)
@@ -849,7 +857,7 @@ def let_go(t):
     return through(t, F.RIG, (0, gliding_laden(0)), (.20, loosed(-.02, 0, 26, .2)), (.32, loosed(.02, 1, 26, -.5)), (.62, loosed(.09, .6, 4, -.2)), (1, gliding(0)))
 
 
-@clip('bow', 1.8, 48, near=3)
+@clip('bow', 1.8, 48, near=5)
 def bow(t):
     """For whoever it is too grand to hug, though not to have fetched: one wing swept right out, the other across its middle, down
     it goes, and one eye up to see how that was taken."""

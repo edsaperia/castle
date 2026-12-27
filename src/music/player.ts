@@ -61,7 +61,8 @@ export interface MusicPlayer {
   stop(): void;
   /** Brings a player in or takes them out, softly: now, or as the next bar starts. */
   setPart(name: InstrumentName, on: boolean, onTheBar?: boolean): void;
-  setVolume(volume: number): void;
+  /** `within` is how gradually, as a time constant in seconds. */
+  setVolume(volume: number, within?: number): void;
   /** Where the band is: all round the listener, or small and dull in a `corner` of another room; within some seconds. */
   setPlace(place: Place, seconds?: number): void;
   /** The bar being heard, and how far through it (0 to 1); undefined when nothing is heard yet or any more. */
@@ -244,9 +245,9 @@ export function createMusicPlayer({ onSilent, speaker = createSpeaker({ onSilent
       waiting.delete(name);
       turn(name, on, context?.currentTime ?? 0);
     },
-    setVolume(next) {
+    setVolume(next, within = 0.03) {
       volume = next;
-      if (context) master.gain.setTargetAtTime(volume, context.currentTime, 0.03);
+      if (context) master.gain.setTargetAtTime(volume, context.currentTime, within);
     },
     setPlace(next, seconds = 0) {
       place = next;
