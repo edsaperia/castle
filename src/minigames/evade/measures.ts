@@ -42,6 +42,8 @@ export const EVADE = {
   hearRunning: metres(7),
   hearWalking: metres(2.2),
   hearCreeping: metres(0.9),
+  /** Sure that there was something, he looks that way for so long after he last saw or heard it. */
+  searches: 3,
   /** Caught: how long he holds them up by the scarf, and what is lost on the clock beside it. */
   heldFor: 2.1,
   caughtCosts: 6,
@@ -59,5 +61,6 @@ export const tuningOf = (round: Round): GuardTuning => {
     // Right beside him, facing away, he hears them rather than knows it.
     catchReach: metres(0.6),
     forgetRate: 0.4,
+    searchFor: EVADE.searches,
   };
 };

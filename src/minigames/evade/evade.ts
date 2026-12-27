@@ -47,6 +47,8 @@ export interface EvadeRun {
   /** They went round by some other way, and never got past. */
   readonly wentRound: boolean;
   tick(seconds: number, asked: Asked): void;
+  /** Something falls over, or makes any other noise, at a place: every guard within `carries` (grid units, half as far through a wall) turns to look there. It never shows them who did it. */
+  noise(at: Spot, carries: number): void;
   /** Lets somebody who walks already go on from where they are, if that is at the way in. */
   joins(player: Pick<Player, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>): void;
 }
@@ -182,6 +184,18 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         left -= STEP;
         once(first ? asked : { ...asked, turnLeft: 0, turnUp: 0, press: false });
       }
+    },
+    noise(at, carries) {
+      if (held || result) return;
+      lookers().forEach((guard, i) => {
+        const isInTheOpen = isClear({ x: guard.x, y: guard.y + tuning.eyeHeight, z: guard.z }, { x: at.x, y: at.y + tuning.chestHeight, z: at.z });
+        if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
+        if (minds[i].state === 'patrolling') {
+          noises++;
+          happens('unsure');
+        }
+        minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };
+      });
     },
     joins({ x, y, z, yaw, pitch }) {
       if (Math.hypot(x - start.x, z - start.z) < metres(4) && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw, pitch };

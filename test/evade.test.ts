@@ -140,6 +140,26 @@ describe('past the guards', () => {
     expect(run.result).toBeUndefined();
   });
 
+  it('has a guard who hears something fall turn to look there, and go back to his round, and one too far off not', () => {
+    const run = start();
+    while (run.time < 1) run.tick(TICK, STILL);
+    const [{ x, y, z }] = run.guards;
+    // On the far side of him: turning to one nearer them, he may well see who did it.
+    const away = Math.atan2(x - run.player.x, z - run.player.z);
+    const at = { x: x + Math.sin(away) * 1.5, y, z: z + Math.cos(away) * 1.5 };
+    run.noise(at, 1);
+    expect(run.guards[0].state).toBe('patrolling');
+    run.noise(at, 5);
+    while (run.time < 3) run.tick(TICK, STILL);
+    expect(run.guards[0].state).toBe('searching');
+    const looks = run.guards[0].yaw + run.guards[0].head!;
+    expect(Math.cos(looks - Math.atan2(x - at.x, z - at.z))).toBeGreaterThan(0.95);
+    while (run.time < 8) run.tick(TICK, STILL);
+    expect(run.guards[0].state).toBe('patrolling');
+    // Nobody is caught for a noise.
+    expect(run.timesCaught).toBe(0);
+  });
+
   it('ends as another way round for whoever goes off somewhere else', () => {
     const run = startEvade({ ...watch, places: [{ x: 500, y: watch.start.y, z: 0 }] }, castle.level);
     run.tick(TICK, STILL);
