@@ -264,7 +264,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        return { ...own, distance: 10, isFirstPerson: false, ...last };
+        // Drawn whole unless the minigame's camera says otherwise, as the follow camera of one walked behind the shoulder does.
+        return { ...own, distance: 10, isFirstPerson: false, body: 1, ...last };
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.
@@ -272,7 +273,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (!last || back <= 0) return own;
       back = Math.max(0, back - seconds / HAND_BACK);
       const k = 1 - back * back * (3 - 2 * back);
-      return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false };
+      return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
     heard: (animal) => playing?.heard?.(animal) ?? [],
     draw(seconds, paws) {

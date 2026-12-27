@@ -14,6 +14,7 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | Climbing | every 0.6 m along a wall or a ceiling | |
 | The hook | thrown, bites, and then the rope creaks | |
 | The crossbow | looses, and is wound again | a bolt strikes stone or a target, where it strikes |
+| A grunt, a gasp | whoever is played, at most once in half a minute: a grunt at a crate or a hard landing, a gasp at a slip or when a guard near by has heard something (`smallSounds.ts`) | who it is: the mouse and the dachshund high, the fox low |
 | Something taken or put down | carried, or taken in the heist | |
 | Fires, torches | the nearest two fires (14 m) and three torches (7 m) | how far, which side, and duller through a wall |
 | The wind | always, but in a mist | the weather, how high the player is, and whether indoors |

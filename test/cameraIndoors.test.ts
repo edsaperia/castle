@@ -30,15 +30,17 @@ describe('the camera on the spiral stairs of castle 102', () => {
   }, 60_000);
 
   it('has far more pictures with a view than the usual place behind the shoulder would give', () => {
-    let [near, usuallyNear] = [0, 0];
+    let [near, usuallyNear, atEye, steep] = [0, 0, 0, 0];
     for (const eye of eyes) {
       const seen = createFollowCamera(level).follow(eye, 0);
-      // Nearer than 1.2 m (0.6) the head fills the picture, or it is at the eye.
-      if (seen.isFirstPerson || seen.distance < 0.6) near++;
+      // Nearer than 1.2 m (0.6) the head fills the picture, unless the camera has thinned it out (#201); or it is at the eye.
+      if (seen.isFirstPerson || (seen.distance < 0.6 && (seen.body ?? 1) > 0.5)) near++;
+      if (seen.isFirstPerson) atEye++;
+      if (seen.pitch < -0.4364) steep++;
       if (1.432 * freeShare(level, [eye.x, eye.y - 0.025, eye.z], [Math.sin(eye.yaw) * 1.4 + Math.cos(eye.yaw) * 0.2, 0.225, Math.cos(eye.yaw) * 1.4 - Math.sin(eye.yaw) * 0.2]) < 0.6) usuallyNear++;
       if (!seen.isFirstPerson) expect(level.nearest(seen.x, seen.z, seen.y - 0.05, seen.y + 0.05, 0.05)).toBeUndefined();
     }
-    console.log(`${eyes.length} looks about on spiral stairs: at the eye or right behind the head ${near}, and by the usual line alone ${usuallyNear}`);
+    console.log(`${eyes.length} looks about on spiral stairs: at the eye or right behind the head ${near} (at the eye ${atEye}), more than 25° down ${steep}, and by the usual line alone ${usuallyNear}`);
     expect(eyes.length).toBeGreaterThan(300);
     expect(near).toBeLessThan(usuallyNear / 3);
   });

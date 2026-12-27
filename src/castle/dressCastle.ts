@@ -9,7 +9,7 @@ import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { walkToo } from './askedRooms';
 import { chapelRooms } from './chapel';
-import { chooseClimbWindow, isUnderIt, type ClimbWindow } from './climbWindow';
+import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
 import { cloisterArches } from './cloisters';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
@@ -171,7 +171,7 @@ class Dresser {
       return !this.isBlind(this.storeys, room.floor, cell.id, i) && !this.hasWay(room.floor, cell.id, side) && !this.along.isAlong(this.storeys, room.floor, cell.id, i)
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     });
-    if (this.climbTo) walkToo(this.storeys.plan, [...this.climbTo.way]);
+    if (this.climbTo) for (const way of plan.climbingTower ? roundStops(this.storeys, this.climbTo.way) : [[...this.climbTo.way]]) walkToo(this.storeys.plan, way);
     this.chooseWindows();
     this.castle = this.building();
     // No banner hangs over the wall that is climbed.
