@@ -2,7 +2,7 @@
 
 A caper film's score played by a mediaeval band, made entirely by code: the tunes, the players and the instruments' sounds. Ed, 2026-12-27: "Let's have a builder make some mediaeval heist music". The brief is on [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8109211359).
 
-**So far:** three themes to choose from, on `music.html`. The castle itself has no music yet; the theme Ed picks goes in next, following the heist's plan.
+The castle plays *On Soft Paws* during a heist (Ed, 2026-12-27, for now: he had not yet listened). The other two themes are kept, and all three can be heard on `music.html`.
 
 There are no recordings or samples. The tunes were written for this game and quote no other.
 
@@ -20,7 +20,7 @@ Each begins with two to four players, ends with the whole band, and stops dead b
 
 Ed, 2026-12-27: "It should have a few different levels of tension depending how far ahead/behind you are and maybe themes for each character". `music.html` plays each theme this way under *Play the heist*, with a slider from ahead to behind. In `src/music/game/`:
 
-- **Eight bars go round**, on one bass and one set of chords. Over them the fox has a tune on the lute (sly and smooth) and the mouse one on the recorder (quick, nervous, in small steps). Either can take over at any bar, and both fit together. The bat's and the dachshund's follow once a theme is picked (`tunes.ts`).
+- **Eight bars go round**, on one bass and one set of chords. Over them each of the crew has a tune on their own instrument: the fox's on the lute (sly and smooth), the mouse's on the recorder (quick, nervous, in small steps), the bat's on the vielle (long notes and sudden drops) and the dachshund's on the bombard (low, dogged, dignified). Any can take over at any bar, and any of them fit together. *On Soft Paws* has all four; the other themes have the fox's and the mouse's (`tunes.ts`).
 - **Five levels** (`tension.ts`), whose edges are shares of the time that blows the plan (`HEIST.blownAfter`, 30 s now), so they move with it:
 
 | Level | From | Pace | What changes (`atLevel.ts`) |
@@ -32,7 +32,25 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 | Blown | 30 s behind | 1.27 | two bars in which it all falls down, then the whole tune at a scramble |
 
 - The levels are made from the written tunes **by rule**, so a new character's tune can be played at every level without writing it five times.
-- **A change waits for the bar line** and carries on from the same place in the eight bars. Coming back down needs 2 s past the edge, so it does not flicker (`programme.ts`).
+- **A change waits for the bar line** and carries on from the same place in the eight bars. Coming back down needs 2 s past the edge, so it does not flicker (`tension.ts`).
+
+## In the castle
+
+`heistMusic.ts` watches the heist (`src/heist/play.ts`) from outside, once a picture, and says what the band should play. Without a heist there is no music. The one being played as (*Play as*) has the tune.
+
+| Where the heist is | Scene (`game/scenes.ts`) | What is heard |
+|---|---|---|
+| before the gate | *The road* | a drone, and one player who thinks about it between phrases |
+| the clock running | the five levels | as above, by how far behind the plan |
+| in the crown room for the last beat | *The crown room* | a hush: no drum and no tune, only something that glitters. Not when nearly blown |
+| the plan blown | *It all falls down*, then *Blown* | the collapse, the chase twice round, then nothing until *Start again* |
+| done | *Done* | everyone's tune at once with the whole band, twice round, then nothing |
+
+- **What comes next** is decided bar by bar in `game/score.ts`.
+- **Cues** (`game/cues.ts`) are short sounds that begin on the next step of the bar and take their notes from what the bass has there. The music itself plays *taken* and *beat done*. The rest are ready for the parts of the heist that will want them, by `heistMusic.cue(name)`: *stage done*, *wrong way*, and one for each film cut: *wipe*, *iris* and *straight cut*.
+- **Still to come, with those parts of the heist:** a lift for each round, a held moment at the offer between rounds, and music for the way out. Each is a scene to add: its theme in `scenes.ts`, and when it is heard in `score.ts`.
+- **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`.
+- **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It keeps quiet when an iPhone's silent switch is on, and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.
 
 ## From tune to sound
 
@@ -50,7 +68,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 
 **Added notes:** a theme may use a note from outside its mode only if it is listed with its reason, as mediaeval singers added them (*musica ficta*): c♯ leading up to d, b♭ falling to a.
 
-**On a phone:** sound starts only after a tap, stops while the page is hidden, and plays even when the phone is on silent. A phone's speaker gives little below 200 Hz, so the bass and drums are made to be heard by their overtones. A theme's sounds take 23 to 32 MB while it plays; the heist's, with every level ready, 22 to 36 MB.
+**On a phone:** sound starts only after a tap, and stops while the page is hidden. On `music.html` it plays even with the silent switch on. A phone's speaker gives little below 200 Hz, so the bass and drums are made to be heard by their overtones. A theme's sounds take at most some 30 MB there.
 
 ## Checking it without ears
 
@@ -58,6 +76,8 @@ It was made by an agent that cannot hear. Nothing here says that it *sounds* goo
 
 - `test/music.test.ts`: every note is in the mode or a listed added note, and within its instrument's reach; the same seed gives the same music; the tune survives any seed; each instrument is in tune, starts and ends in silence, and has the overtones its kind has; the themes are equally loud (about -17.5 LUFS) with 2 dB of room above; the tune stands out of the band; it goes round without a seam.
 - `test/musicGame.test.ts`: the fox's and the mouse's tunes never sound a semitone apart from each other or from the bass, at any level; each level is busier than the one before; changes come at the bar and the collapse comes once; every level is about as loud as the rest.
+- `test/heistMusic.test.ts`: every scene for each of the crew is in the mode, in reach and as loud as it should be; what follows what; the cues are never a semitone from the bass; and what the heist's clock makes the band do.
+- `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard. CI does not run it.
 - `node test/music/heist.ts <folder> <theme> [seed]` makes files of the characters and of the way through the levels.
 - `node test/music/render.ts <folder> [seed] [theme or all] [parts]` makes the WAV files and prints the loudness of each section and part.
 - `node test/music/instruments.ts` prints each instrument's loudness, overtones and decay.

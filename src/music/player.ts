@@ -3,9 +3,9 @@
 // the browser's own mixer a moment before it is due. The seats, levels and room are those of `mix.ts`.
 import { BAND, playerOf } from './band';
 import { fromDecibels, MASTER } from './levels';
-import { soundKey, type Performance, type Sound } from './perform';
+import { secondsAt, soundKey, type Performance, type Played, type Sound } from './perform';
 import type { SoundsMade, SoundsWanted } from './soundWorker';
-import type { InstrumentName } from './theme';
+import { stepsPerBar, type InstrumentName } from './theme';
 
 /** A bar of one of the performances of a programme. */
 export interface Bar {
@@ -16,6 +16,8 @@ export interface Bar {
 export interface Programme {
   /** Those most likely to be wanted first come first: their sounds are made in this order. */
   readonly performances: readonly Performance[];
+  /** Short ones that may be wanted at any moment (`cue`): their sounds are made before the rest. */
+  readonly cues?: readonly Performance[];
   /** What to play after a bar, or at the start; nothing ends it. `ready` says whether a performance's sounds are made. */
   next(last: Bar | undefined, ready: (which: number) => boolean): Bar | undefined;
 }
@@ -27,8 +29,20 @@ export const roundAndRound = (performance: Performance, once = false): Programme
 });
 
 export interface MusicPlayer {
-  /** Starts from the top. Call it from a tap: an iPhone lets no sound out before one. */
+  /** Starts from the top. Call it from a tap, or after `wake`: an iPhone lets no sound out before one. */
   play(programme: Programme): void;
+  /** Lets sound out from now on. Call it from a tap. */
+  wake(): void;
+  /** Whether a tap has let sound out. */
+  readonly isAwake: boolean;
+  readonly isPlaying: boolean;
+  /**
+   * Goes over to another programme at the next bar, without a break: it is asked what follows the bar being played. What
+   * it has that is not made yet is left out until it is.
+   */
+  turnTo(programme: Programme): void;
+  /** Plays one of the programme's cues on the next step (an eighth note), or nothing if it is not made yet. `choose` is told how many steps into its performance the bar being played has got. */
+  cue(choose: (step: number) => Performance): void;
   stop(): void;
   /** Brings a player in or takes them out, softly: now, or as the next bar starts. */
   setPart(name: InstrumentName, on: boolean, onTheBar?: boolean): void;
@@ -39,13 +53,25 @@ export interface MusicPlayer {
   onChange?: (state: 'getting ready' | 'playing' | 'stopped') => void;
 }
 
-/** How long before a bar it is handed over, and how often that is looked at, in seconds. */
-const AHEAD = 0.35;
+/** How often it is looked at whether a bar is due to be handed over, in seconds. */
 const EVERY = 0.1;
+/**
+ * How long before a bar it is handed over, in seconds, between a least and a most. The longer it is, the later a change is
+ * heard; the shorter, the sooner a page too busy to look leaves a hole in the music.
+ */
+const [AHEAD, FURTHEST_AHEAD] = [0.4, 1.6];
+
+/** The next lead, from the one before and how long it is since the last look: at once longer after a stall, and slowly shorter again. */
+export const leadAfter = (lead: number, since: number): number => Math.min(FURTHEST_AHEAD, Math.max(AHEAD, since * 1.6, AHEAD + (lead - AHEAD) * 0.995));
 /** It begins once the sounds for its first few seconds are made; the rest are made faster than they are played. */
 const READY = 6;
 
-export function createMusicPlayer(): MusicPlayer {
+export interface PlayerOptions {
+  /** With an iPhone's silent switch on: `play` all the same, as a music page should, or keep `quiet`, as a game should. */
+  readonly onSilent?: 'play' | 'quiet';
+}
+
+export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): MusicPlayer {
   let context: AudioContext | undefined;
   let master: GainNode;
   let toRoom: GainNode;
@@ -54,6 +80,8 @@ export function createMusicPlayer(): MusicPlayer {
   let volume = 1;
   let request = 0;
   let roomMade = false;
+  let lead = AHEAD;
+  let lastLook = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
   let playing: {
     programme: Programme;
@@ -74,7 +102,44 @@ export function createMusicPlayer(): MusicPlayer {
   /** Changes that wait for the bar. */
   const waiting = new Map<InstrumentName, boolean>();
 
+  const firstSounds = ({ played }: Performance): Set<string> => new Set(played.filter(({ at }) => at < READY).map(({ sound: own }) => soundKey(own)));
+
+  /** Asks for what is not made yet, the most wanted first, and lets go of what is no longer wanted. */
+  function order(programme: Programme, first: number, audio: AudioContext): { opening: Performance; keys: Map<number, string[]> } {
+    const wanted = new Map<string, Sound>();
+    const [opening, ...others] = [programme.performances[first], ...programme.performances.filter((_, which) => which !== first)];
+    for (const { played } of [opening, ...programme.cues ?? [], ...others]) for (const { sound } of played) wanted.set(soundKey(sound), sound);
+    for (const key of sounds.keys()) if (!wanted.has(key)) sounds.delete(key);
+    const message: SoundsWanted = { request: ++request, rate: audio.sampleRate, sounds: [...wanted].filter(([key]) => !sounds.has(key)).map(([, sound]) => sound), room: !roomMade };
+    worker.postMessage(message);
+    return { opening, keys: new Map(programme.performances.map(({ played }, which) => [which, [...new Set(played.map(({ sound }) => soundKey(sound)))]])) };
+  }
+
   const player: MusicPlayer = {
+    wake() { open(); },
+    get isAwake() { return context !== undefined; },
+    get isPlaying() { return playing !== undefined; },
+    turnTo(programme) {
+      if (!playing || !context) return;
+      const { opening, keys } = order(programme, playing.last?.which ?? programme.next(undefined, () => true)?.which ?? 0, context);
+      [playing.programme, playing.keys] = [programme, keys];
+      // Not begun yet: it waits for the new one's first seconds instead.
+      if (playing.next === undefined) playing.needed = firstSounds(opening);
+    },
+    cue(choose) {
+      if (!context || !playing) return;
+      const now = context.currentTime;
+      const bar = playing.bars.find(({ at, until }) => now >= at && now < until);
+      if (!bar) return;
+      const performance = playing.programme.performances[bar.which];
+      const perBar = stepsPerBar(performance.theme);
+      const from = bar.at - (bar.bar * performance.seconds) / performance.bars;
+      // The next step that is far enough off to be handed over in time; swung, as the band plays it.
+      let step = bar.bar * perBar;
+      while (from + secondsAt(performance.theme, step) < now + 0.03) step++;
+      const start = from + secondsAt(performance.theme, step);
+      for (const one of choose(step).played) sound(one, start + one.at);
+    },
     play(programme) {
       const audio = open();
       silence();
@@ -89,18 +154,11 @@ export function createMusicPlayer(): MusicPlayer {
         gain.connect(new GainNode(audio, { gain: fromDecibels(send) })).connect(room);
         parts.set(name, gain);
       }
-      const wanted = new Map<string, Sound>();
-      const first = programme.next(undefined, () => true)?.which ?? 0;
-      const [opening, ...others] = [programme.performances[first], ...programme.performances.filter((_, which) => which !== first)];
-      for (const { played } of [opening, ...others]) for (const { sound } of played) wanted.set(soundKey(sound), sound);
-      for (const key of sounds.keys()) if (!wanted.has(key)) sounds.delete(key);
+      const { opening, keys } = order(programme, programme.next(undefined, () => true)?.which ?? 0, audio);
       playing = {
-        programme, bars: [], ringing: [], ending: false,
-        needed: new Set(opening.played.filter(({ at }) => at < READY).map(({ sound }) => soundKey(sound))),
-        keys: new Map(programme.performances.map(({ played }, which) => [which, [...new Set(played.map(({ sound }) => soundKey(sound)))]])),
+        programme, keys, bars: [], ringing: [], ending: false,
+        needed: firstSounds(opening),
       };
-      const message: SoundsWanted = { request: ++request, rate: audio.sampleRate, sounds: [...wanted].filter(([key]) => !sounds.has(key)).map(([, sound]) => sound), room: !roomMade };
-      worker.postMessage(message);
       timer = setInterval(schedule, EVERY * 1000);
       player.onChange?.('getting ready');
       schedule();
@@ -141,9 +199,9 @@ export function createMusicPlayer(): MusicPlayer {
       void context.resume();
       return context;
     }
-    // Without this an iPhone on silent plays nothing at all.
+    // How an iPhone treats it: `playback` is heard with the silent switch on, and `ambient` is not.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
+    if (session) session.type = onSilent === 'play' ? 'playback' : 'ambient';
     const audio = new AudioContext({ latencyHint: 'playback' });
     context = audio;
     void audio.resume();
@@ -159,7 +217,7 @@ export function createMusicPlayer(): MusicPlayer {
         roomMade = true;
       } else if ('key' in data) {
         // One from an older request still fits if it is wanted; if not, the next play lets it go.
-        const buffer = new AudioBuffer({ length: data.samples.length, numberOfChannels: 1, sampleRate: audio.sampleRate });
+        const buffer = new AudioBuffer({ length: data.samples.length, numberOfChannels: 1, sampleRate: data.rate });
         buffer.copyToChannel(data.samples, 0);
         sounds.set(data.key, buffer);
       }
@@ -171,6 +229,7 @@ export function createMusicPlayer(): MusicPlayer {
 
   function silence(): void {
     clearInterval(timer);
+    lastLook = 0;
     playing = undefined;
     for (const [name, on] of waiting) if (on) off.delete(name); else off.add(name);
     waiting.clear();
@@ -183,10 +242,26 @@ export function createMusicPlayer(): MusicPlayer {
     bus = undefined;
   }
 
+  /** Hands one sound over to the mixer, if it is made. */
+  function sound({ instrument, loud, sound: own }: Played, at: number, ringing?: { gain: GainNode; until: number }[]): void {
+    const buffer = sounds.get(soundKey(own));
+    if (!buffer || !context) return;
+    const when = Math.max(context.currentTime, at);
+    const source = new AudioBufferSourceNode(context, { buffer });
+    const gain = new GainNode(context, { gain: loud });
+    source.connect(gain).connect(parts.get(instrument)!);
+    source.start(when);
+    ringing?.push({ gain, until: when + buffer.duration });
+  }
+
   function schedule(): void {
     if (!playing || !context) return;
     const { programme, needed, keys } = playing;
     const now = context.currentTime;
+    // By the page's own clock, but not over a time when it was hidden.
+    const look = performance.now() / 1000;
+    if (lastLook) lead = leadAfter(lead, Math.min(2, look - lastLook));
+    lastLook = look;
     if (playing.next === undefined) {
       for (const key of needed) if (sounds.has(key)) needed.delete(key);
       if (needed.size || !roomMade || context.state !== 'running') return;
@@ -199,7 +274,7 @@ export function createMusicPlayer(): MusicPlayer {
     }
     playing.bars = playing.bars.filter(({ until }) => until > now - 0.5);
     playing.ringing = playing.ringing.filter(({ until }) => until > now);
-    while (playing.next < now + AHEAD) {
+    while (playing.next < now + lead) {
       // After a pause of the page's: it goes on from here rather than hurrying to catch up.
       const start = Math.max(playing.next, now + 0.03);
       const bar = programme.next(playing.last, (which) => keys.get(which)!.every((key) => sounds.has(key)));
@@ -213,17 +288,10 @@ export function createMusicPlayer(): MusicPlayer {
         for (const { gain } of playing.ringing) gain.gain.setTargetAtTime(0, start, 0.05);
         playing.ringing = [];
       }
-      const performance = programme.performances[bar.which];
-      const seconds = performance.seconds / performance.bars;
-      for (const { instrument, bar: own, at, loud, sound } of performance.played) {
-        const buffer = own === bar.bar && sounds.get(soundKey(sound));
-        if (!buffer) continue;
-        const when = Math.max(now, start + at - bar.bar * seconds);
-        const source = new AudioBufferSourceNode(context, { buffer });
-        const gain = new GainNode(context, { gain: loud });
-        source.connect(gain).connect(parts.get(instrument)!);
-        source.start(when);
-        playing.ringing.push({ gain, until: when + buffer.duration });
+      const own = programme.performances[bar.which];
+      const seconds = own.seconds / own.bars;
+      for (const one of own.played) {
+        if (one.bar === bar.bar) sound(one, start + one.at - bar.bar * seconds, playing.ringing);
       }
       playing.bars.push({ ...bar, at: start, until: start + seconds });
       playing.last = bar;
