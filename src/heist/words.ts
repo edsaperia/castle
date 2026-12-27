@@ -1,0 +1,54 @@
+// What the player is told for a beat: the place, by name, what is on the way there, and how to know it on arrival. Never
+// a turn, an arrow, a marker, a distance or a map (Ed, 2026-12-27). Everything named is on the route, or in the room.
+import type { NavGraph } from '../guards/navigation';
+import { HEIST } from './measures';
+import type { PlanRoute } from './plan';
+import { called, type NamedRoom } from './places';
+import { wayThrough } from './route';
+
+/** One thing on the way, and how the way goes by it. */
+interface OnTheWay { room: string; words: string; weight: number }
+
+const STAIRS: ReadonlySet<NamedRoom['kind']> = new Set(['stairTower', 'straightStair', 'stairwell']);
+
+/** What the way passes that is worth saying, in order, at most `HEIST.mostOnTheWay` of them. */
+export function onTheWay(graph: NavGraph, route: PlanRoute, names: ReadonlyMap<string, NamedRoom>): OnTheWay[] {
+  const said: OnTheWay[] = [];
+  for (const room of route.through) {
+    const place = names.get(room);
+    if (!place?.isNotable) continue;
+    if (STAIRS.has(place.kind)) {
+      const way = wayThrough(graph, route, room);
+      if (way === 'level') continue;
+      // Two stairs one after the other, the same way, are one climb.
+      const before = said.at(-1);
+      if (before && before.weight === 3 && before.words.split(' ')[0] === way) {
+        before.words = `${way} the stairs`;
+        continue;
+      }
+      said.push({ room, words: `${way} ${called(place, true)}`, weight: 3 });
+      continue;
+    }
+    const verb = { courtyard: 'across', bridge: 'over', wallWalk: 'along' }[place.kind as string] ?? 'through';
+    said.push({ room, words: `${verb} ${called(place, true)}`, weight: place.isOnlyShort ? 2 : 1 });
+  }
+  // The weightiest few, kept in the order they come.
+  const kept = new Set([...said].sort((a, b) => b.weight - a.weight).slice(0, HEIST.mostOnTheWay));
+  const shown: OnTheWay[] = [];
+  for (const one of said.filter((own) => kept.has(own))) {
+    const before = shown.at(-1);
+    // Climbs that end up side by side, once what was between is left out, are one climb.
+    if (before && before.weight === 3 && one.weight === 3 && before.words.split(' ')[0] === one.words.split(' ')[0]) before.words = `${one.words.split(' ')[0]} the stairs`;
+    else shown.push({ ...one });
+  }
+  return shown;
+}
+
+const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
+
+/** "Through the great hall and up the spiral stair to the library: look for the tall bookcases." */
+export function wordsFor(graph: NavGraph, route: PlanRoute, place: NamedRoom, act: string, names: ReadonlyMap<string, NamedRoom>): { words: string; named: string[] } {
+  const way = onTheWay(graph, route, names);
+  const lead = way.length ? capital(`${way.map(({ words }) => words).join(' and ')} to ${called(place)}`) : `On to ${called(place)}`;
+  return { words: `${lead}: ${act}.`, named: [...way.map(({ room }) => room), place.room] };
+}
