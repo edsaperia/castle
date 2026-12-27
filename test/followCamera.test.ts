@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
-import { createFollowCamera, type FollowView } from '../src/player/followCamera';
+import { createFollowCamera, freeShare, type FollowView } from '../src/player/followCamera';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { createWalk, type View } from '../src/player/walk';
@@ -49,6 +49,9 @@ function solidsOf(geometries: THREE.BufferGeometry[]) {
     },
   };
 }
+/** How far out the camera can be on its usual line, 1.4 behind, 0.2 to the right and 0.225 above, for a player who looks level. */
+const usualRoom = (level: ReturnType<typeof createMeshLevel>, { x, y, z, yaw }: View) =>
+  1.432 * freeShare(level, [x, y - 0.8 + 0.775, z], [Math.sin(yaw) * 1.4 + Math.cos(yaw) * 0.2, 0.225, Math.cos(yaw) * 1.4 - Math.sin(yaw) * 0.2]);
 const pivotOf = (eye: View) => new THREE.Vector3(eye.x, eye.y - 0.8 + 0.775, eye.z);
 const placeOf = (seen: View) => new THREE.Vector3(seen.x, seen.y, seen.z);
 
@@ -192,7 +195,7 @@ describe('the camera on a spiral stair', () => {
     const solids = solidsOf(tower);
     const camera = createFollowCamera(level);
     let player: Player = placePlayer(0, 0, 0.6);
-    let [near, pictures] = [0, 0];
+    let [further, pictures] = [0, 0];
     for (let i = 0; i < 12 * 60; i++) {
       const angle = Math.atan2(-player.z, player.x);
       player = tick(level, { ...player, yaw: angle }, { right: 0, forward: 1, fast: false });
@@ -203,13 +206,97 @@ describe('the camera on a spiral stair', () => {
       expect(Math.hypot(at.x, at.z)).toBeLessThan(H * 1.0824);
       expect(solids.clearance(at)).toBeGreaterThan(0.06);
       if (!seen.isFirstPerson) expect(solids.blocks(pivotOf(eye), at)).toBe(false);
-      if (seen.isFirstPerson || seen.distance < 1) near++;
+      // How far out it is by the usual line alone, over the right shoulder.
+      const usual = usualRoom(level, eye);
+      expect(seen.distance).toBeGreaterThan(Math.min(usual, 0.35) - 0.02);
+      if (seen.distance > usual + 0.05) further++;
       pictures++;
     }
     expect(player.y).toBeGreaterThan(1.9);
-    // The line out behind leaves the circle about 1.05 along it when the fox is half way across the stair: 1.0 or less of
-    // the 1.432 is clear, less the 0.1 kept from the wall.
-    expect(near / pictures).toBeGreaterThan(0.9);
+    // The usual line leaves the circle about 1.05 along it when the fox is half way across the stair, and less by the wall:
+    // for much of the way there is a better place than on it.
+    expect(further / pictures).toBeGreaterThan(0.4);
+  });
+});
+
+describe('the camera under a roof', () => {
+  const roof = box(-20, 3, -20, 20, 3.1, 20);
+  /** Its place about the pivot: how far behind it, to its right and above, for a player who faces north (-z). */
+  const asideOf = (eye: View, seen: FollowView) => ({ behind: seen.z - eye.z, right: seen.x - eye.x, above: seen.y - (eye.y - 0.8 + 0.775) });
+  // A pillar close behind the right shoulder: 0.45 back, from just right of the player's middle to 0.6.
+  const pillar = box(0.08, 0, 0.45, 0.6, 3, 0.75);
+
+  it('is where it always is in the open sky, however short that is, and with space enough under a roof', () => {
+    const eye = eyeOf(0, 0, 0);
+    // With no roof the pillar only pulls it in: still on the line out to (0.2, 0.225, 1.4).
+    const outside = asideOf(eye, settle([floor, pillar], eye));
+    expect(outside.right / outside.behind).toBeCloseTo(0.2 / 1.4, 3);
+    expect(outside.above / outside.behind).toBeCloseTo(0.225 / 1.4, 3);
+    const roomy = settle([floor, roof], eye);
+    expect(asideOf(eye, roomy)).toMatchObject({ behind: expect.closeTo(1.4, 3), right: expect.closeTo(0.2, 3), above: expect.closeTo(0.225, 3) });
+    expect(roomy.pitch).toBeCloseTo(-0.12, 9);
+  });
+
+  it('goes over the other shoulder from a pillar behind the right one, under a ceiling too low to be over the head', () => {
+    const eye = eyeOf(0, 0, 0);
+    const low = box(-20, 1.4, -20, 20, 1.5, 20);
+    const level = createMeshLevel([floor, low, pillar]);
+    expect(usualRoom(level, eye)).toBeLessThan(0.4);
+    const seen = settle([floor, low, pillar], eye);
+    expect(seen.isFirstPerson).toBe(false);
+    expect(seen.distance).toBeGreaterThan(1);
+    expect(asideOf(eye, seen).right).toBeLessThan(0);
+  });
+
+  it('goes over the head with a wall close behind, and looks down, and not to the eye', () => {
+    // 0.33 behind: 0.23 of the usual line is clear, 0.235 long.
+    const wall = box(-3, 0, 0.33, 3, 3, 0.5);
+    const eye = eyeOf(0, 0, 0);
+    expect(settle([floor, wall], eye).isFirstPerson).toBe(true);
+    const seen = settle([floor, roof, wall], eye);
+    expect(seen.isFirstPerson).toBe(false);
+    expect(asideOf(eye, seen).above).toBeGreaterThan(0.6);
+    expect(seen.pitch).toBeLessThan(-0.4);
+  });
+
+  it('glides from place to place, never through anything, and does not flit between them', () => {
+    // Past a row of pillars behind the right shoulder, 1.2 apart, at a walk (0.7 a second).
+    const row = Array.from({ length: 6 }, (_, i) => box(i * 1.2 - 3, 0, 0.45, i * 1.2 - 2.4, 3, 0.75));
+    const level = createMeshLevel([floor, roof, ...row]);
+    const solids = solidsOf([floor, roof, ...row]);
+    const camera = createFollowCamera(level);
+    let before: { aside: ReturnType<typeof asideOf>; seen: FollowView } | undefined;
+    let [turns, way] = [0, 0];
+    for (let i = 0; i < 6 * 60; i++) {
+      const eye = eyeOf(-3 + (i / 60) * 0.7, 0, 0);
+      const seen = camera.follow(eye, 1 / 60);
+      const aside = asideOf(eye, seen);
+      if (!seen.isFirstPerson) {
+        expect(solids.blocks(pivotOf(eye), placeOf(seen))).toBe(false);
+        expect(solids.clearance(placeOf(seen))).toBeGreaterThan(0.06);
+      }
+      if (before && !seen.isFirstPerson && !before.seen.isFirstPerson) {
+        // Out it eases as it always has: at 3 times what is left of 1.432 a second, so 4.3 a second at the most. In is at once.
+        expect(aside.behind - before.aside.behind).toBeLessThan(4.3 / 60);
+        expect(Math.abs(seen.pitch - before.seen.pitch)).toBeLessThan(3 / 60);
+        const now = Math.sign(Math.round((aside.right / aside.behind - before.aside.right / before.aside.behind) * 1000));
+        if (now && way && now !== way) turns++;
+        if (now) way = now;
+      }
+      before = { aside, seen };
+    }
+    // Six pillars passed: no more than over and back again for each.
+    expect(turns).toBeLessThanOrEqual(12);
+  });
+
+  it('aims from where it always does', () => {
+    const eye = eyeOf(0, 0, 0);
+    const camera = createFollowCamera(createMeshLevel([floor, roof, box(-3, 0, 0.9, 3, 3, 1.1)]));
+    for (let i = 0; i < 60; i++) camera.follow(eye, 1 / 60);
+    let seen = camera.follow(eye, 1 / 60, true);
+    for (let i = 0; i < 150; i++) seen = camera.follow(eye, 1 / 60, true);
+    expect(asideOf(eye, seen)).toMatchObject({ behind: expect.closeTo(0.6, 2), right: expect.closeTo(0.25, 2), above: expect.closeTo(0.1, 2) });
+    expect(seen.pitch).toBeCloseTo(0, 4);
   });
 });
 
@@ -222,6 +309,56 @@ describe('the camera anywhere in a cluttered place', () => {
     const [w, d, h] = [0.1 + rng() * 0.8, 0.1 + rng() * 0.8, 0.2 + rng() * 1.7];
     clutter.push(box(x, 0, z, x + w, h, z + d));
   }
+
+  it('never sees through anything as the player walks and turns about there', () => {
+    const level = createMeshLevel(clutter);
+    const solids = solidsOf(clutter);
+    const walk = createWalk(level, placePlayer(0, 0.3, 0));
+    const camera = createFollowCamera(level);
+    const turns = createRng(7);
+    let turning = 0;
+    for (let i = 0; i < 20 * 60; i++) {
+      if (i % 40 === 0) turning = (turns() - 0.5) * 0.12;
+      walk.look(turning, 0);
+      walk.advance(1 / 60, { right: 0, forward: 1, fast: false });
+      const eye = walk.view();
+      const seen = camera.follow(eye, 1 / 60);
+      if (seen.isFirstPerson) continue;
+      expect(solids.blocks(pivotOf(eye), placeOf(seen))).toBe(false);
+      expect(solids.clearance(placeOf(seen))).toBeGreaterThan(0.06);
+    }
+  });
+
+  it('stays half a second at least with each place it goes to', () => {
+    const level = createMeshLevel(clutter);
+    const walk = createWalk(level, placePlayer(0, 0.3, 0));
+    const camera = createFollowCamera(level);
+    const rng = createRng(7);
+    let turning = 0;
+    // How much further down it looks tells one place from another: it changes only on the way over.
+    let [down, going, since] = [0.12, 0, Infinity];
+    let changes = 0;
+    for (let i = 0; i < 40 * 60; i++) {
+      if (i % 40 === 0) turning = (rng() - 0.5) * 0.12;
+      walk.look(turning, 0);
+      walk.advance(1 / 60, { right: 0, forward: 1, fast: false });
+      const eye = walk.view();
+      const seen = camera.follow(eye, 1 / 60);
+      since += 1 / 60;
+      if (seen.isFirstPerson) { [down, going, since] = [NaN, 0, Infinity]; continue; }
+      const now = eye.pitch - seen.pitch;
+      const way = Math.abs(now - down) < 1e-4 || Number.isNaN(down) ? 0 : Math.sign(now - down);
+      if (way && going && way !== going) {
+        expect(since).toBeGreaterThan(0.49);
+        since = 0;
+        changes++;
+      }
+      // Its first way after the eye was chosen some time before it was seen: since then is not known.
+      if (way) going = way;
+      down = now;
+    }
+    expect(changes).toBeGreaterThan(3);
+  });
 
   it('keeps 0.06 from every face, and a clear line to the head, from 300 places and ways of looking', () => {
     const level = createMeshLevel(clutter);

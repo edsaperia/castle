@@ -3,7 +3,7 @@
 // It turns about a point at the fox's shoulders and wants to stand behind it, a little above and over the right
 // shoulder. The straight line out to there is tried with the same collision the player walks with, a little at a time;
 // where it meets anything the camera stops short, so that it never sees through a wall. Under a roof, where that line is
-// short, it looks for a better place among a few more (the other shoulder, over the head) by how far out it can be there
+// short, it looks for a better place among a few more (the other shoulder, higher, over the head) by how far out it can be there
 // and how far it sees, and goes over to it smoothly. Where there is no room in any, it is at the fox's eye instead, which
 // is the first-person view.
 import { metres } from '../scale';
@@ -31,6 +31,7 @@ export const FOLLOW = {
     { behind: metres(2.8), right: metres(-0.4), above: metres(0.45), tilt: 0.12 },
     { behind: metres(2.6), right: 0, above: metres(1), tilt: 0.24 },
     { behind: metres(1.3), right: metres(0.2), above: metres(1.5), tilt: 0.55 },
+    { behind: metres(0.45), right: 0, above: metres(1.75), tilt: 0.7 },
   ],
   /** It looks for one when the usual line has less room than this, and goes back once that has `enough`. */
   short: metres(1.9),
@@ -42,8 +43,10 @@ export const FOLLOW = {
   /** Another place must be so much better, and is not left again for so many seconds. */
   better: 0.15,
   settled: 0.5,
-  /** How quickly it goes over: the share still to go after a second. And how often one more place is tried, in seconds. */
-  goOver: Math.exp(-6),
+  /** How quickly it goes over: the share still to go after a second, but no faster than so much a second. */
+  goOver: Math.exp(-5),
+  goFastest: metres(6),
+  /** One more place is tried so often, in seconds. */
   tryEvery: 0.04,
   /** Under a roof: something within this overhead. */
   roof: metres(14),
@@ -104,6 +107,8 @@ const PLACES: readonly Place[] = [HOME, ...FOLLOW.others];
 const GLANCES = [0, 0.4, -0.4, 0.8, -0.8];
 const GLANCE_DOWN = 0.3;
 
+const lengthOf = ({ behind, right, above }: Place) => Math.hypot(behind, right, above);
+
 /** The line out from the pivot to a place, for a player who looks along yaw and pitch. */
 function lineTo({ behind, right, above }: Place, yaw: number, pitch: number): readonly [number, number, number] {
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
@@ -148,9 +153,12 @@ export function createFollowCamera(level: Level): FollowCamera {
     const way = lineTo(HOME, yaw, pitch);
     const share = freeShare(level, pivot, way);
     const room = share * Math.hypot(...way);
-    const isShort = room < (chosen ? FOLLOW.enough : FOLLOW.short) && level.cast!(pivot[0], pivot[1], pivot[2], 0, 1, 0, FOLLOW.roof) !== undefined;
+    const isRoofed = () => level.cast!(pivot[0], pivot[1], pivot[2], 0, 1, 0, FOLLOW.roof) !== undefined;
+    const isShort = room < (chosen ? FOLLOW.enough : FOLLOW.short) && isRoofed();
+    const isSettled = isFirst || sinceChosen > FOLLOW.settled;
     if (!isShort) {
-      chosen = 0;
+      // Out in the open at once.
+      if (chosen && (isSettled || !isRoofed())) [chosen, sinceChosen] = [0, 0];
       scores.fill(0);
       return;
     }
@@ -159,7 +167,7 @@ export function createFollowCamera(level: Level): FollowCamera {
     for (let k = 1; k < PLACES.length; k++) if (isFirst || k === next) scores[k] = scoreOf(PLACES[k], pivot, yaw, pitch);
     next = (next % (PLACES.length - 1)) + 1;
     const best = scores.indexOf(Math.max(...scores));
-    if (best !== chosen && (isFirst || (sinceChosen > FOLLOW.settled && scores[best] > scores[chosen] + FOLLOW.better))) [chosen, sinceChosen] = [best, 0];
+    if (best !== chosen && isSettled && (isFirst || scores[best] > scores[chosen] + FOLLOW.better)) [chosen, sinceChosen] = [best, 0];
   }
 
   return {
@@ -172,9 +180,15 @@ export function createFollowCamera(level: Level): FollowCamera {
       const to = PLACES[chosen];
       if (at !== to) {
         const left = shown === undefined ? 0 : FOLLOW.goOver ** seconds;
-        const near = (key: keyof Place) => to[key] + (at[key] - to[key]) * left;
+        // By a share of what is left, but all of it no faster than so much a second.
+        const most = Math.max(Math.abs(to.behind - at.behind), Math.abs(to.right - at.right), Math.abs(to.above - at.above));
+        const share = shown === undefined ? 1 : Math.min(1 - left, (FOLLOW.goFastest * seconds) / Math.max(1e-9, most));
+        const near = (key: keyof Place) => at[key] + (to[key] - at[key]) * share;
         const on = { behind: near('behind'), right: near('right'), above: near('above'), tilt: near('tilt') };
+        const before = at;
         at = Math.abs(on.behind - to.behind) + Math.abs(on.right - to.right) + Math.abs(on.above - to.above) + Math.abs(on.tilt - to.tilt) < 1e-3 ? to : on;
+        // As far out as it was, on a line that is longer or shorter now.
+        if (shown !== undefined) shown = Math.min(1, (shown * lengthOf(before)) / lengthOf(at));
       }
       const between = (out: number, closer: number) => out + (closer - out) * aim;
       const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right, FOLLOW.aim.right), above: between(at.above, FOLLOW.aim.above), tilt: 0 }, yaw, pitch);
