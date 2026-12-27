@@ -61,7 +61,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(`http://localhost:4389/castle/tavern.html?seed=12&still=20&drawn${asked}`);
+  await page.goto(`http://localhost:4389/castle/tavern.html?seed=54&still=20&drawn${asked}`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.shown, null, { timeout: 60_000 });
   const light = await lightness(page);
   found.set(name, light);
@@ -70,7 +70,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
   assert.equal(await page.isVisible('#note'), false, name);
   if (name !== 'candle-out') assert.ok(light.mean > 18 && light.spread > 12, `${name}: ${JSON.stringify(light)}`);
   if (name === 'phone-sideways') {
-    assert.equal(await page.getAttribute('#view', 'data-seed'), '12');
+    assert.equal(await page.getAttribute('#view', 'data-seed'), '54');
     const { triangles, draws } = await page.evaluate(() => (window as any).tavern.effort);
     // The room's shapes, the crew twice (once for their shadows), the smoke, the flame and the finish.
     assert.ok(triangles < 45_000 && draws < 25, `${triangles} triangles in ${draws} draws`);
