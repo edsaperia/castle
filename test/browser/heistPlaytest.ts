@@ -31,19 +31,7 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, 
 // The keys' help is for the first look; a playtester moves by command.
 await page.addStyleTag({ content: '#help { display: none !important; }' });
 
-// Into the gate hall, facing on into the castle from the gate: the walk up the road is not what is being tried.
-await page.evaluate(() => {
-  const { castle, placePlayer } = (window as any).castleChecks;
-  const { storeys, plan } = castle().dressed;
-  const gate = storeys.cells.get(plan.gate.cell).centre;
-  const hall = storeys.at(plan.gate.floor, plan.gate.cell);
-  const cells = hall.cells.map((id: number) => storeys.cells.get(id).centre);
-  const middle = cells.reduce(([x, y]: number[], [cx, cy]: number[]) => [x + cx / cells.length, y + cy / cells.length], [0, 0]);
-  // Facing from the gate's cell towards the middle of the hall (plan y is the drawing's -z).
-  const yaw = Math.atan2(-(middle[0] - gate[0]), middle[1] - gate[1]);
-  placePlayer(gate[0], 0.02, -gate[1], Number.isFinite(yaw) ? yaw : 0);
-});
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 30_000 });
+// Where the game puts them: the heist's own start, from which its first line is told. The clock starts as they set out.
 await page.waitForTimeout(500);
 await page.evaluate(() => (window as any).castleChecks.hold(true));
 

@@ -150,6 +150,9 @@ describe('the colours of the signs', () => {
     const [usual, withoutRed] = lightnesses(0xff0000);
     expect(usual).toBeCloseTo(53.2, 0);
     expect(withoutRed).toBeLessThan(usual - 5);
+    // By candlelight red is lighter than by day, and blue darker.
+    expect(lightnesses(0xff0000)[3]).toBeGreaterThan(usual + 5);
+    expect(lightnesses(0x1f55d6)[3]).toBeLessThan(lightnesses(0x1f55d6)[0] - 5);
   });
 
   it('hold a pair apart by lightness, not by hue', () => {
