@@ -10,7 +10,8 @@ import type { Point } from '../src/grid/grid';
 import type { CriticalRoute } from '../src/recipe/criticalRoute';
 import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
-import { placePlayer } from '../src/player/movement';
+import { placePlayer, tick } from '../src/player/movement';
+import { metres } from '../src/scale';
 import { walkTo, type Waypoint } from './helpers/walkRoutes';
 
 describe.each([['below the ground, with a loose wall', 7, true], ['below the ground, on a river', 19, true], ['high up, for want of anything below', 14, false]] as const)('a dungeon %s, of seed %i', (_, seed, isBelow) => {
@@ -38,6 +39,23 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
     } catch { return undefined; }
   };
   const shutAll = () => { for (const { door, breach } of dungeon.cells) { door.open(0); breach?.open(0); } };
+
+  it('lets nobody walk through whoever sits on the gaoler’s stool: the table is solid as far as that', () => {
+    const { gaoler } = places;
+    const [dx, dz] = [-Math.sin(gaoler.yaw), -Math.cos(gaoler.yaw)];
+    // The middle of the stool, 0.51 m on from their place.
+    const [x, z] = [gaoler.x + dx * metres(0.51), gaoler.z + dz * metres(0.51)];
+    for (const [aside, turn] of [[0, 0], [0.5, 0.6], [-0.5, -0.6], [0.5, 0], [-0.5, 0]]) {
+      let player = placePlayer(gaoler.x - dx * 0.1 + dz * aside * 0.5, gaoler.y + 0.02, gaoler.z - dz * 0.1 - dx * aside * 0.5, gaoler.yaw + turn);
+      let nearest = Infinity;
+      for (let k = 0; k < 120; k++) {
+        player = tick(level, player, { right: 0, forward: 1, fast: true, jump: false });
+        nearest = Math.min(nearest, Math.hypot(player.x - x, player.z - z));
+      }
+      // Two bodies side by side: 0.25 m of the player, and 0.2 m of the gaoler.
+      expect(nearest, `from ${aside}, turned ${turn}`).toBeGreaterThan(metres(0.4));
+    }
+  });
 
   it('has the gaoler’s place so far behind their stool as their movements reach to it (art/guards/moves.py, STOOL)', () => {
     const { gaoler, table } = places;

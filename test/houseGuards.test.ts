@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
 import { newStance, readModel, sampleClip, type Model } from '../src/crew/storybook/readModel';
 import type { GuardBody } from '../src/guards/guards';
-import { createGaoler, GAOLER_TAKES } from '../src/guards/gaoler';
+import { createGaoler, GAOLER_TAKES, loudnessOf } from '../src/guards/gaoler';
 import { createGuardActing } from '../src/guards/storybook/acting';
 import { GUARD_MODELS } from '../src/guards/storybook/houses';
 import { createHouseGuard } from '../src/guards/storybook/view';
@@ -187,6 +187,19 @@ describe('the gaoler', () => {
     expect([one.state, one.body.act!.clip]).toEqual(['up', 'rises']);
     one.reset();
     expect([one.state, one.roused]).toEqual(['asleep', 0]);
+  });
+
+  it('has a crash as loud as it is near: one in his room makes the soundest sleeper stir, and one out of reach does not', () => {
+    const crash = (x: number) => ({ at: { x: at.x + x, y: at.y, z: at.z }, carries: metres(12) });
+    expect(loudnessOf(crash(0), at)).toBe(1);
+    expect(loudnessOf(crash(metres(6)), at)).toBeCloseTo(0.7);
+    expect(loudnessOf(crash(metres(12.1)), at)).toBe(0);
+    const one = createGaoler({ at, soundness: 0.25 });
+    one.hears(loudnessOf(crash(metres(13)), at));
+    expect(one.state).toBe('asleep');
+    const sound = createGaoler({ at, soundness: 1 });
+    sound.hears(loudnessOf(crash(metres(2)), at));
+    expect(sound.state).toBe('stirring');
   });
 
   it('forgets a small noise, and nods off again when nothing follows', () => {

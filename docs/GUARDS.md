@@ -68,6 +68,8 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 
 `soundness` is how much of a noise he misses. At 1 nothing wakes him, ever: he only stirs. What comes of his waking is the scene's to say.
 
+**A crash** (the page's `heist-noise`, `{ at, carries }`) within its reach is a noise to him, as loud as it is near (`loudnessOf`). Asleep by himself he hears it without being told; a scene that has him passes it on. **He is solid**, for the table is, as far as his stool.
+
 ## How a guard behaves
 
 | State | What it does | What changes it |

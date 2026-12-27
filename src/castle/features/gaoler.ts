@@ -1,7 +1,7 @@
 // The gaoler at the dungeon's table (src/guards/gaoler.ts, docs/GUARDS.md): the castle's own house's guard without his
 // helmet, asleep, in every castle that has a dungeon and is somebody's. A scene can take him over (src/guards/live.ts).
 import * as THREE from 'three';
-import { createGaoler } from '../../guards/gaoler';
+import { createGaoler, loudnessOf, type Noise } from '../../guards/gaoler';
 import { gaolerInPlay } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
@@ -24,16 +24,24 @@ export const gaoler = feature({
     let guard: HouseGuard | undefined;
     let [isSeen, last] = [false, 0];
     void source.load();
+    // A crash near by makes him stir; one that a scene has is told by the scene.
+    const hears = ({ detail }: Event & { detail?: Noise }) => { if (detail) own.hears(loudnessOf(detail, dungeon.gaoler)); };
+    globalThis.window?.addEventListener('heist-noise', hears);
     return {
       object,
       showFor: ({ rooms }) => { isSeen = rooms.has(dungeon.room); },
       move(time) {
         // Not before the castle is shown, for whatever is in it by then is kept where it is.
         if (!guard && source.model) object.add((guard = createHouseGuard(source.model)).object);
-        guard?.show((gaolerInPlay(dressed) ?? own).body, Math.min(0.1, Math.max(0, time - last)), LAMP, isSeen);
+        const seconds = Math.min(0.1, Math.max(0, time - last));
+        own.tick(seconds);
+        guard?.show((gaolerInPlay(dressed) ?? own).body, seconds, LAMP, isSeen);
         last = time;
       },
-      dispose: () => guard?.dispose(),
+      dispose() {
+        globalThis.window?.removeEventListener('heist-noise', hears);
+        guard?.dispose();
+      },
     };
   },
 });
