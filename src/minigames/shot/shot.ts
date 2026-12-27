@@ -56,7 +56,7 @@ const LOOKED_AT = 0.105;
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
 /** How long it is meant to take: to look about, and for each to be aimed at and wound for. */
-export const parOf = ({ marks }: Range): number => 5 + marks.length * 4;
+export const parOf = ({ marks }: Range): number => 4 + marks.length * 3;
 
 export function startShot(range: Range, level: Level): ShotRun {
   const { marks, round, feet, seed } = range;

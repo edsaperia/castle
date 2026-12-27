@@ -2,7 +2,7 @@
 // and words.
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Minigame, Playing } from '../minigame';
-import { WIND } from './measures';
+import { SHOT, WIND } from './measures';
 import { rangeIn, type Range } from './place';
 import { startShot, type ShotRun } from './shot';
 import { createShotView, type ShotView } from './view';
@@ -25,7 +25,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
       const now = saysNow(run);
       return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
-    get button() { return run.winding > 0 ? 'Winding' : run.steady > 0.2 ? 'Let go' : 'Hold'; },
+    get button() { return run.winding > 0 ? 'Winding' : run.steady <= 0.2 ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
     get meter() { return run.breath; },
     meterName: 'Breath',
     get aim() { return { steady: run.steady, isOn: run.isOn, ready: 1 - run.winding / WIND }; },

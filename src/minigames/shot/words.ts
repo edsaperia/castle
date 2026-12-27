@@ -39,8 +39,8 @@ export function saysNow(run: ShotRun): string | undefined {
   if (latest('gasps')) return 'Out of breath. Wait, and hold again.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   if (SHOT[range.round].shows) {
-    // Until the first hit, what the ring says is said in words too.
-    if (hitAt.every((one) => one === undefined) && run.winding === 0) {
+    // Until the first hit, and all through the first round, what the ring says is said in words too.
+    if ((range.round === 1 || hitAt.every((one) => one === undefined)) && run.winding === 0) {
       if (run.isOn) return run.steady > 0.9 ? 'Gold: let go!' : 'Gold. Hold, to steady the bow.';
       if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
     }

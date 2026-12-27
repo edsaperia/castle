@@ -92,7 +92,7 @@ export function shooter(name: (typeof SHOOTERS)[number], range: Range, seed: num
     const point = { right: (-side / (gap || 1)) * push, up: (up / (gap || 1)) * push, press: false };
     const isReady = run.time - since > skill.looks && run.winding === 0;
     const wants = isReady && gap < 0.1;
-    seenFor = (range.round < 3 && skill.steadies ? run.isOn : gap < skill.near) ? seenFor + TICK : 0;
+    seenFor = (SHOT[range.round].shows && skill.steadies ? run.isOn : gap < skill.near) ? seenFor + TICK : 0;
     const looses = wants && isUp && seenFor >= skill.reacts && (!skill.steadies || run.steady > 0.95 || run.breath < 0.2);
     isUp = wants && !looses && run.breath > 0.05;
     return { ...point, isHeld: isUp };
