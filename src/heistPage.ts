@@ -10,8 +10,9 @@ import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer } from './heist/fromAnswer';
 import { withGames } from './heist/games';
-import { called, floorName, nameRooms } from './heist/places';
-import { guessesOf, roomMap } from './heist/stages';
+import { called, floorName, marksOf, nameRooms } from './heist/places';
+import { linesAlong } from './heist/guide';
+import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
@@ -38,7 +39,7 @@ function show(seed: number) {
     const { plan: told, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
     const names = nameRooms(dressed);
     const plan = withGames(told, dressed, level, names);
-    const map = roomMap(dressed.storeys);
+    const marks = marksOf(dressed);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
@@ -64,9 +65,10 @@ function show(seed: number) {
       facts.textContent = `round ${beat.round} · ${beat.who} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
       const stages = document.createElement('div');
       stages.className = 'stages';
-      const guesses = guessesOf(graph, beat.route, map, names, beat.stages);
-      guessed += guesses.length;
-      stages.textContent = `As it is told: ${beat.stages.map(({ words: own }) => own).join(' → ')}${guesses.length ? ` · a walker who knows only these words guesses ${guesses.length} time${guesses.length === 1 ? '' : 's'}, between ${guesses.join(', ')} ways` : ' · a walker who knows only these words never guesses'}`;
+      // As a player who follows the lines is told them, room by room, coming into each the way they walk.
+      const guesses = linesAlong({ graph, storeys: dressed.storeys, names, marks }, beat.route, kindOf(beat.kind).act(place, beat.item)).filter(({ isOne }) => !isOne).length;
+      guessed += guesses;
+      stages.textContent = `As it is told: ${beat.stages.map(({ words: own }) => own).join(' → ')}${guesses ? ` · a walker who knows only these words guesses ${guesses} time${guesses === 1 ? '' : 's'}` : ' · a walker who knows only these words never guesses'}`;
       item.append(words, stages, facts);
       list.append(item);
     });

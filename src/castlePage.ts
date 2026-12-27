@@ -24,7 +24,8 @@ import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
 import { EYE_HEIGHT } from './player/measures';
-import { placePlayer } from './player/movement';
+import { placePlayer, type Player } from './player/movement';
+import type { Doing } from './crew/acts';
 import { deviceStore, LIMITS, type ViewKind } from './player/settings';
 import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
@@ -33,9 +34,14 @@ import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
 import { createMinigamePlay } from './minigames/play';
-import { createHeistMusic, setUpMusicControls } from './music/heistMusic';
+import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
+import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
+import { createWorldSounds } from './sounds/world';
+import { toHear } from './castle/toHear';
+import { underfootIn, type Underfoot } from './castle/underfoot';
+import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
@@ -80,8 +86,21 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
 const speaker = createSpeaker({ onSilent: 'quiet' });
-const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
-wakeOnTouch(speaker, () => heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn));
+const tavernAir = createTavernAir(speaker);
+const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), tavernAir);
+/** The sounds of the world (src/sounds/): the player's own, fires and torches, the wind and the birds. */
+const sounds = createWorldSounds(deviceStore, speaker);
+sounds.onVolume((volume) => tavernAir.setVolume(volume));
+hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
+let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
+wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
+// The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
+// the music hears for itself, from the clock.
+addEventListener('heist-cue', (event) => {
+  const kind = (event as CustomEvent<string>).detail;
+  if (kind === 'right') heistMusic.cue('stage done');
+  else if (kind === 'wrong') heistMusic.cue('wrong way');
+});
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -188,6 +207,7 @@ async function build(seed: number) {
   seedNow = seed;
   const began = performance.now();
   sheet.begin();
+  sounds.close();
   lastFailure = '';
   reach('making the stone');
   [stages, firstTask] = [[], latest === 1 ? 0 : workshop.took.length];
@@ -233,6 +253,8 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     heistPlay.open(castle);
     minigames.open(castle, sky);
+    underfoot = underfootIn(castle);
+    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -341,7 +363,8 @@ for (const name of ['look', 'move'] as const) {
   });
 }
 setUpTurnedSliders(element('#sensitivities'), page);
-setUpMusicControls(element('#music-kind'), heistMusic);
+setUpSoundControls(element('#music-kind'), 'music', heistMusic);
+setUpSoundControls(element('#music-kind'), 'sounds', sounds);
 setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
@@ -401,6 +424,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 let before = performance.now();
 let pictures = 0;
+/** For the playtests (test/browser/heistPlaytest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
+let isHeld = false;
 function frame(now: number) {
   // Asked for first, so that one picture that fails is not the last.
   requestAnimationFrame(frame);
@@ -414,8 +439,18 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** Everything of this picture that can be heard, from where the player is and the way they look. */
+function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number) {
+  if (!underfoot) return;
+  sounds.advance({
+    seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
+  });
+}
 function walkAndDraw(now: number) {
-  const seconds = Math.max(0, now - before) / 1000;
+  // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
+  const shown = Math.max(0, now - before) / 1000;
+  const seconds = isHeld ? 0 : shown;
   before = now;
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
@@ -440,11 +475,12 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...acts.doing, feels } : acts.doing);
-    const seen = minigames.view(isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...acts.doing, feels } : acts.doing);
+    const seen = minigames.view(isThird ? follow!.follow(own, shown, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
+    hear(walk.player, seconds, acts.doing, seen.yaw);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
@@ -587,5 +623,10 @@ Object.assign(window, {
     heist: heistPlay,
     minigames,
     music: heistMusic,
+    /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
+    hold(on: boolean) { isHeld = on; },
+    /** Where the player is and which way it faces, for a playtest to turn it by. */
+    player: () => walk && { x: walk.player.x, y: walk.player.y, z: walk.player.z, yaw: walk.player.yaw },
+    sounds,
   },
 });
