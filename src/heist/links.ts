@@ -287,14 +287,19 @@ function doorWays(graph: NavGraph, doors: readonly LinkDoor[]): Set<number> {
 const KEY_FROM_DOOR = 4;
 
 /** Whether a place by a wall, in plan x and y at a floor's height, is clear for a key to hang over it (places.ts `clearOf`). */
-export type IsClear = (x: number, y: number, height: number) => boolean;
+export type IsClear = (x: number, y: number, height: number, isUnderWindow?: boolean) => boolean;
 
 /**
  * Where a key hangs by a doorway, inside the room of `inside`: on the wall beside the door, at hand height, on the first
  * stretch to either side that nothing stands in front of, or else on the nearest bare wall of the room that has such a
- * stretch, within `KEY_FROM_DOOR` of the door; undefined if there is none. Without `isClear`, halfway to the corner beside the door.
+ * stretch, within `KEY_FROM_DOOR` of the door: clear of low windows too if it can be. Undefined if there is none. Without `isClear`, halfway to the corner beside the door.
  */
 function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
+  // Clear of windows too where it can be, else under one, which hides less of it than anything else would.
+  return keyIn(graph, storeys, opening, way, inside, isClear) ?? (isClear && keyIn(graph, storeys, opening, way, inside, (x, y, height) => isClear(x, y, height, true)));
+}
+
+function keyIn(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
   const [[ax, ay], [bx, by]] = opening.edge;
   const long = Math.hypot(bx - ax, by - ay);
   const along = [(bx - ax) / long, (by - ay) / long];
