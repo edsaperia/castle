@@ -8,7 +8,7 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
 
 export interface HeistHud {
   show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told): void;
@@ -77,7 +77,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
         // Where the beat is going, so that every line is a step towards something named.
         const place = names()?.get(plan.beats[clock.beat].where.room);
-        const goal = place ? `: to ${called(place)}` : '';
+        const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
+        const goal = place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const before = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [

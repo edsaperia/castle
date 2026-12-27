@@ -336,6 +336,16 @@ describe('the words of a plan', () => {
     expect(told.cues).toEqual(['wrong']);
     expect(told.state.mood).toBe('wrong');
     expect(told.state.words).toMatch(new RegExp(`^Not that way\\. Back (through the (door|arch|way through) you came in by|out into |to the stair you came by)`));
+    // Where the graph has no way on at all (furniture can cut part of it off that a player can still walk out of), the same:
+    // back into the room they came from. Before, the line stuck on the old way, said as if from its first room.
+    const { heist: { graph }, guide, index, beat } = climbing();
+    const cut = { ...graph, next: graph.next.map((next, id) => (graph.room[id] === off ? [] : next)) };
+    const act = 'look';
+    let alone = guideOn({ ...guide, graph: cut }, undefined, index, beat.route, act, spotIn(segments[0].room, segments[0].floor), 0.5);
+    for (let i = 1; i <= k; i++) alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(segments[i].room, segments[i].floor), 0.5);
+    alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(off!, start.floor), 0.5);
+    expect(alone.state.segments[1].room).toBe(start.room);
+    expect(alone.state.words).toMatch(/^Not that way\. Back /);
     // Back on the way: right again, and the way goes on from there.
     told = step(told.state, spotIn(start.room, start.floor));
     expect(told.cues).toEqual(['right']);
@@ -443,7 +453,7 @@ describe('the words of a plan', () => {
   });
 
   it('let a walker who follows the lines never guess', () => {
-    let [beats, rooms, guesses, byMarks, bending] = [0, 0, 0, 0, 0];
+    let [beats, rooms, guesses, byMarks, bending, inside] = [0, 0, 0, 0, 0, 0];
     each(({ dressed, graph, plan }) => {
       const names = nameRooms(dressed);
       for (const beat of plan.beats) {
@@ -451,11 +461,14 @@ describe('the words of a plan', () => {
         beats++;
         byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
         bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round)( to the end)?, then (left|right): /.test(words)).length;
+        inside += lines.filter(({ words }) => / Then just inside, (on your (left|right)|back on yourself), /.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }
     });
-    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it, ${bending} round a bend`);
+    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it, ${bending} round a bend, ${inside} with the turn just inside the next room`);
+    // A turn a step inside the next room is said before its door, so that the player does not walk on past it.
+    expect(inside).toBeGreaterThan(0);
     // Something to see beside a way out is used where ways out of a kind are on the same side.
     expect(byMarks).toBeGreaterThan(0);
     expect(beats).toBeGreaterThan(20);

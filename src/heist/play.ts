@@ -170,7 +170,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A beat's place reached ends a walk at once: its own cue is the beat's.
         for (const one of told.cues) if (one !== 'arrived') cue(one);
       }
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words });
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 });
     },
     reset,
     endOf(i) {
