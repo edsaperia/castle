@@ -5,7 +5,7 @@ import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { Sightlines, type Sight } from '../src/castle/sight';
 import type { Grille } from '../src/castle/storeys';
-import type { Room } from '../src/floorplan/floorPlan';
+import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick } from '../src/player/movement';
@@ -18,7 +18,9 @@ interface Looked { plan: DressedCastle['plan']; dressed: DressedCastle; level: L
 const castles: Looked[] = [];
 const dressings: DressedCastle[] = [];
 for (const [recipe, seed] of [[DEMO_RECIPE, 1], [DEMO_RECIPE, 12], [{ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7]] as const) {
-  beforeAll(() => { dressings.push(dressCastle(firstPlan(recipe, seed))); });
+  let plan: FloorPlan;
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { dressings.push(dressCastle(plan)); });
   beforeAll(() => {
     const dressed = dressings.at(-1)!;
     // The courts' ground is the land's, which is level there.

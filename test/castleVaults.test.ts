@@ -4,6 +4,7 @@ import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
 import { isIndoors } from '../src/castle/storeys';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { RecipeRequest } from '../src/recipe/recipe';
@@ -43,7 +44,9 @@ describe.each(CASES)('the vaults between an octagon and the cells beside it: %s'
   let castle: DressedCastle;
   let junctions: Junction[];
   let level: ReturnType<typeof createMeshLevel>;
-  beforeAll(() => { castle = dressCastle(firstPlan(recipe, seed)); });
+  let plan: FloorPlan;
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { castle = dressCastle(plan); });
   beforeAll(() => {
     // Enough of them, and all where Ed stood and where the hunter looked.
     const all = junctionsOf(castle);
