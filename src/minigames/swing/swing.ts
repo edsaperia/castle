@@ -2,7 +2,8 @@
 // again near the next thing, he has it. He never falls: missed, his wings bring him to it, and only the flow is lost.
 // Along his way in metres, over its floor.
 import { judge, type Happening, type MinigameResult } from '../frame';
-import { along, armOf, paceAt, type Course, type Thing } from './course';
+import { along } from '../way';
+import { armOf, paceAt, type Course, type Thing } from './course';
 import { BODY, GIVES, MEASURES, PLANNED, SWINGING, WAY, WORTH } from './measures';
 
 /** `joined` is a thing let go of on its first swing; `swings back` one that was not. `turns` is a whole turn in the air, told as he is caught. */

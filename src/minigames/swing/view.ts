@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightByCarried } from '../../castle/carriedLight';
 import { metres as m } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { along, type ThingKind } from './course';
+import { along } from '../way';
+import type { ThingKind } from './course';
 import { BODY } from './measures';
 import type { SwingRun } from './swing';
 
