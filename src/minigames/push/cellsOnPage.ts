@@ -27,6 +27,8 @@ export interface CellFloor extends StickWays {
   readonly camera: View;
   readonly close: View;
   readonly grille?: PushGrille;
+  /** On the board's side of the grille, facing it, to see it go up at the end. */
+  readonly seen?: View;
 }
 
 /** The camera looks down so steeply, sees as narrowly as the square push's, and is no further off than this, in grid units. */
@@ -41,6 +43,10 @@ const BOARD_REACH = 1.3;
 const WALLS = 0.6;
 /** Low behind the dog as it comes in: so high and so far back. */
 const CLOSE = { high: metres(1.6), back: metres(2.4), pitch: -0.35 };
+/** Facing the grille at the end: so far back from it on the board's side, so high, looking up a little. */
+const SEES_GRILLE = { backs: [metres(4), metres(3), metres(5), metres(2.4), metres(6)], asides: [0, metres(0.6), -metres(0.6), metres(1.2), -metres(1.2)], high: metres(1.7), pitch: 0.12 };
+/** With a grille, the board is looked at so long after the crate lands, and then the picture cuts to it as it goes up, in seconds. */
+const TO_GRILLE = 0.5;
 /** How long the camera takes to rise as the lid comes off, and to come down at the end, in seconds; and the lid's share of the rise. */
 const RISE = 1.2;
 const DOWN_AGAIN = 0.9;
@@ -87,7 +93,26 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level'>, work: DogsWork): 
     x: entry.x - (dx / length) * CLOSE.back, y: floors[work.entry] + CLOSE.high, z: entry.z - (dz / length) * CLOSE.back,
     yaw: Math.atan2(-dx, -dz), pitch: CLOSE.pitch,
   };
-  return { room: work.room, floors, middle, right, away, yaw: view.yaw, board, walls, camera: view, close, grille: work.grille };
+  // Facing the grille from the board's side, from the nearest place that sees it past every pillar, as near the doorway's
+  // middle as can be.
+  const seen = work.grille && castle.level.cast && (() => {
+    const { at, yaw } = work.grille!;
+    const out = { x: Math.sin(yaw), z: Math.cos(yaw) };
+    const side = (middle.x - at.x) * out.x + (middle.z - at.z) * out.z >= 0 ? 1 : -1;
+    for (const sign of [side, -side]) for (const back of SEES_GRILLE.backs) for (const aside of SEES_GRILLE.asides) {
+      const along = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+      const eye = { x: at.x + out.x * back * sign + along.x * aside, y: at.y + SEES_GRILLE.high, z: at.z + out.z * back * sign + along.z * aside };
+      const isClear = [0.3, 0.8].every((up) => {
+        const [dx, dy, dz] = [at.x - eye.x, at.y + up - eye.y, at.z - eye.z];
+        const far = Math.hypot(dx, dy, dz);
+        const hit = castle.level.cast!(eye.x, eye.y, eye.z, dx / far, dy / far, dz / far, far);
+        return !hit || hit.distance > far - 0.15;
+      });
+      if (isClear) return { ...eye, yaw: Math.atan2(eye.x - at.x, eye.z - at.z), pitch: SEES_GRILLE.pitch };
+    }
+    return undefined;
+  })();
+  return { room: work.room, floors, middle, right, away, yaw: view.yaw, board, walls, camera: view, close, grille: work.grille, seen };
 }
 
 /** Where a view looks at the floor, and how far off that is. */
@@ -154,6 +179,12 @@ export function cellPushing(castle: Pick<OpenCastle, 'level'>, work: DogsWork, r
     },
     camera() {
       const done = run.took < run.time ? run.time - run.took : 0;
+      const { seen } = floor;
+      // With a grille, a cut to it as it begins to go up; without, the board is looked at a while first, and then down.
+      if (done > 0 && seen) {
+        off = done < TO_GRILLE ? 1 : 0;
+        return done < TO_GRILLE ? floor.camera : seen;
+      }
       const lift = done > 0 ? 1 - ease((done - (PROUD - DOWN_AGAIN)) / DOWN_AGAIN) : ease(run.time / RISE);
       off = ease(lift / LID_SHARE);
       if (lift >= 1) return floor.camera;

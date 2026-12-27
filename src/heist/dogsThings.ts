@@ -6,7 +6,7 @@ import type { DogsThings } from './live';
 import type { CellState } from '../minigames/push/cells';
 
 /** A crate or a pair of sacks is so wide and so high, in grid units, as Dog's push draws them. */
-const THING = { wide: 0.95, high: 0.6 };
+const THING = { wide: 1.1, high: 0.7 };
 /** A grille is so thick. */
 const GRILLE_THICK = 0.12;
 

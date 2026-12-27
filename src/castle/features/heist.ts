@@ -21,7 +21,7 @@ const MOST = 8;
 const MOST_SIGNS = 64;
 /** Dog's things (#94): at most so many of each, so wide in grid units as Dog's push draws them. */
 const MOST_DOGS = 4;
-const DOGS_THING = 0.95;
+const DOGS_THING = 1.1;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({

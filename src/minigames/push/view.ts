@@ -195,8 +195,10 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
 }
 
 /** On the castle's own cells: a crate or a pair of sacks is so wide, in grid units, and the dog's mark round it so wide. */
-export const CELL_THING = 0.95;
+export const CELL_THING = 1.1;
 const CELL_MARK = 0.55;
+/** A cell's outline is a band from its rim in to so much of the way to its middle. */
+const CELL_BAND = 0.9;
 
 /**
  * The drawing of Dog's push on the castle's own cells (#94): the plates, crates, sacks, a mark round the cell the dog is on
@@ -228,7 +230,21 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
     grille.rotation.y = floor.grille.yaw;
     coverWithLid(grille);
   }
-  group.add(grille, lamp, ...plates, crates, sacks, here, held, aim, paws);
+  // Each cell of the board outlined, a band just inside its rim, so that it is plain where a thing can stand.
+  const band: number[] = [];
+  board.cells.forEach(({ x, z, rim = [] }, i) => {
+    const y = floor.floors[i] + LIFT * 1.5;
+    const inner = rim.map(([rx, rz]) => [x + (rx - x) * CELL_BAND, z + (rz - z) * CELL_BAND] as const);
+    rim.forEach(([ax, az], k) => {
+      const [bx, bz] = rim[(k + 1) % rim.length];
+      const [[cx, cz], [dx, dz]] = [inner[(k + 1) % rim.length], inner[k]];
+      band.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz);
+    });
+  });
+  const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)),
+    new THREE.MeshBasicMaterial({ color: 0xf3d27a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  outlines.frustumCulled = false;
+  group.add(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
   const matrix = new THREE.Matrix4();
   const [place, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
   const up = new THREE.Vector3(0, 1, 0);
@@ -291,9 +307,9 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
     dispose() {
       setLid(undefined);
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
-      group.remove(grille, lamp, ...plates, crates, sacks, here, held, aim, paws);
+      group.remove(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
       lamp.dispose();
-      for (const mesh of [here, held, aim, paws]) {
+      for (const mesh of [here, held, aim, paws, outlines]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

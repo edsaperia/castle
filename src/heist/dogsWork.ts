@@ -125,8 +125,8 @@ function layWork(
   if (places.length < 6 || places.length > SIZE) return undefined;
   const index = new Map(places.map(({ cell }, i) => [cell, i]));
   const cells = places.map(({ cell }) => {
-    const [x, py] = storeys.cells.get(cell)!.centre;
-    return { id: cell, x, y: heightOf(floor), z: -py };
+    const { centre: [x, py], sides } = storeys.cells.get(cell)!;
+    return { id: cell, x, y: heightOf(floor), z: -py, rim: sides.map(({ from: [rx, ry] }) => [rx, -ry] as const) };
   });
   const walks = places.map(({ cell }) => neighbours(cell).filter((n) => index.has(n) && widthBetween(floor, cell, n) > 0).map((n) => index.get(n)!));
   const next = places.map(({ cell }) => neighbours(cell).filter((n) => index.has(n) && widthBetween(floor, cell, n) >= wide).map((n) => index.get(n)!));
