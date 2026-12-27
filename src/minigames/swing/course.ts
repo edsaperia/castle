@@ -1,41 +1,24 @@
 // The way that he swings along: a level stretch of a way through the castle, its corners rounded, with things hung from its
 // ceiling. They are laid out so that each can be reached from the one before, with a moment to let go in, by swinging it
 // out here. Along the way in metres; places in the drawing's coordinates. Plain data.
-import { distancesFrom, findPath, type NavGraph } from '../../guards/navigation';
+import type { NavGraph } from '../../guards/navigation';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
-import { metres, METRES_PER_UNIT } from '../../scale';
 import type { Round } from '../frame';
 import type { Spot } from '../minigame';
+import { along, findOnWays, levelWay, lowestAt, spotOn, startYaw, type LevelWay } from '../way';
 import { BODY, MEASURES, SWINGING, WAY } from './measures';
 
 export type ThingKind = 'chandelier' | 'beam' | 'rope' | 'bell rope';
 /** Something to swing on: how far along the way, how high over the floor what it hangs from is, how long it is, and how high the ceiling over it. */
 export interface Thing { readonly kind: ThingKind; readonly s: number; readonly top: number; readonly long: number; readonly ceiling: number; readonly phase: number }
 
-export interface Course {
+export interface Course extends LevelWay {
   readonly round: Round;
   readonly seed: number;
-  /** Its floor, in the drawing's coordinates. */
-  readonly floor: number;
-  /** A place every `STEP` metres along it, with how high the ceiling is over the floor there, in metres. */
-  readonly places: readonly { readonly x: number; readonly z: number; readonly ceiling: number }[];
-  readonly length: number;
   readonly things: readonly Thing[];
   readonly start: Spot;
   readonly ends: Spot;
-}
-export const STEP = 0.1;
-/** Flat ways are looked at up to this long. */
-const LONGEST = 46;
-
-export function along({ places }: Pick<Course, 'places'>, s: number): { x: number; z: number; yaw: number; ceiling: number } {
-  const i = Math.min(places.length - 1.001, Math.max(0, s / STEP));
-  const [a, b] = [places[Math.floor(i)], places[Math.floor(i) + 1]];
-  const k = i - Math.floor(i);
-  // The way it goes is taken over a little of it, for it to turn smoothly.
-  const [c, d] = [places[Math.max(0, Math.floor(i) - 3)], places[Math.min(places.length - 1, Math.floor(i) + 4)]];
-  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(-(d.x - c.x), -(d.z - c.z)), ceiling: a.ceiling };
 }
 
 /** From a thing's top to the middle of him, hanging from it. */
@@ -75,57 +58,14 @@ export function momentOf(from: Thing, to: Thing, reach: number, ceilingAt: (s: n
   return most;
 }
 
-/** The corners of a way rounded, and a place at every step of it. */
-export function rounded(corners: readonly { x: number; z: number }[]): { x: number; z: number }[] {
-  let points = corners.filter(({ x, z }, i) => i === 0 || Math.hypot(x - corners[i - 1].x, z - corners[i - 1].z) > 1e-3);
-  for (let again = 0; again < 4; again++) points = points.flatMap((to, i) => {
-    if (i === 0) return [to];
-    const from = points[i - 1];
-    const cut = (k: number) => ({ x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k });
-    return i === 1 && i === points.length - 1 ? [to] : i === 1 ? [cut(0.75)] : i === points.length - 1 ? [cut(0.25), to] : [cut(0.25), cut(0.75)];
-  });
-  const step = metres(STEP);
-  const every: { x: number; z: number }[] = [points[0]];
-  let left = step;
-  for (let i = 1; i < points.length; i++) {
-    const [from, to] = [points[i - 1], points[i]];
-    const far = Math.hypot(to.x - from.x, to.z - from.z);
-    let at = left;
-    for (; at <= far; at += step) every.push({ x: from.x + ((to.x - from.x) * at) / far, z: from.z + ((to.z - from.z) * at) / far });
-    left = at - far;
-  }
-  return every;
-}
-
-/** The first level stretch of a way on the guards' graph, from its beginning. */
-export function levelPart(graph: NavGraph, path: readonly number[]): number[] {
-  const isLevel = (node: number) => Number.isFinite(graph.height[node]) && graph.kind[node] !== 'stair';
-  if (path.length === 0 || !isLevel(path[0])) return [];
-  const end = path.findIndex((node) => !isLevel(node) || Math.abs(graph.height[node] - graph.height[path[0]]) > 0.05);
-  return path.slice(0, end < 0 ? undefined : end);
-}
-
-const heading = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
-
 /** Hangs things along a level way, or says that it is too short or too low. It stops every few milliseconds. */
 export function* hangOn(level: Level, graph: NavGraph, path: readonly number[], round: Round, seed: number): Generator<void, Course | undefined> {
-  const part = levelPart(graph, path);
-  if (part.length < 3) return undefined;
   const { things: [least, most], moment, reach } = MEASURES[round];
-  const floor = graph.height[part[0]];
-  const all = rounded(part.map((node) => ({ x: graph.x[node], z: -graph.y[node] }))).slice(0, LONGEST / STEP);
-  if (all.length * STEP < WAY.first + WAY.last + (least - 1) * WAY.apart) return undefined;
-  const places: Course['places'][number][] = [];
-  for (const [i, { x, z }] of all.entries()) {
-    if (i % 12 === 0) yield;
-    if (i % 2 === 0 && level.nearest(x, z, floor + metres(WAY.clear), floor + metres(2.2), metres(WAY.beside))) break;
-    const up = level.cast?.(x, floor + metres(1), z, 0, 1, 0, 12);
-    places.push({ x, z, ceiling: up ? 1 + up.distance * METRES_PER_UNIT : 12 });
-  }
-  const length = (places.length - 1) * STEP;
-  if (length < WAY.first + WAY.last + (least - 1) * WAY.apart) return undefined;
-  /** The lowest of it round there: an arch he goes under. */
-  const ceilingAt = (s: number) => { let low = 12; for (let k = -2; k <= 2; k++) low = Math.min(low, places[Math.min(places.length - 1, Math.max(0, Math.round(s / STEP) + k))].ceiling); return low; };
+  const shortest = WAY.first + WAY.last + (least - 1) * WAY.apart;
+  const way = yield* levelWay(level, graph, path, { shortest, from: WAY.clear, to: 2.2, beside: WAY.beside });
+  if (!way) return undefined;
+  const { places, length, floor } = way;
+  const ceilingAt = (s: number) => lowestAt(way, s);
   const rng = createRng(seed * 53 + round);
   /** Something that hangs there, if there is room under the ceiling for him to swing on it. */
   const hung = (s: number, kind: ThingKind): Thing | undefined => {
@@ -165,25 +105,9 @@ export function* hangOn(level: Level, graph: NavGraph, path: readonly number[], 
   }
   if (best.length < least) return undefined;
   const things = best.map((one, i): Thing => (i === best.length - 1 ? { ...one, kind: 'bell rope' } : one));
-  const way = { places };
-  const under = (s: number): Spot => { const { x, z, yaw } = along(way, s); return { x, y: floor, z, yaw }; };
-  return { round, seed, floor, places, length, things, start: { ...under(0), yaw: heading(places[0], places[Math.min(places.length - 1, 12)]) }, ends: under(things.at(-1)!.s) };
+  return { round, seed, floor, places, length, things, start: { ...spotOn(way, 0), yaw: startYaw(way) }, ends: spotOn(way, things.at(-1)!.s) };
 }
 
 /** A way for it by itself, from somewhere to somewhere else in the castle, by the seed. */
-export function* findCourse(level: Level, graph: NavGraph, round: Round, seed: number, wanted?: string): Generator<void, Course | undefined> {
-  const rng = createRng(seed * 11 + 3);
-  const cells = graph.kind.flatMap((kind, node) => (kind === 'cell' && graph.next[node].length > 0 && !/stair|court|wallWalk|bridge/i.test(graph.roomKind[node]) ? [node] : []));
-  const starts = cells.filter((node) => wanted === undefined || graph.room[node] === wanted);
-  for (let tries = 0; tries < 60 && starts.length > 0; tries++) {
-    yield;
-    const from = starts[Math.floor(rng() * starts.length)];
-    const near = distancesFrom(graph, from, LONGEST * metres(1));
-    const ends = cells.filter((node) => (near.get(node) ?? 0) > metres(17) && Math.abs(graph.height[node] - graph.height[from]) < 0.05);
-    if (ends.length === 0) continue;
-    const path = findPath(graph, from, ends[Math.floor(rng() * ends.length)]);
-    const course = path && (yield* hangOn(level, graph, path, round, seed + tries));
-    if (course) return course;
-  }
-  return undefined;
-}
+export const findCourse = (level: Level, graph: NavGraph, round: Round, seed: number, wanted?: string): Generator<void, Course | undefined> =>
+  findOnWays(graph, seed, wanted, (path, own) => hangOn(level, graph, path, round, own));

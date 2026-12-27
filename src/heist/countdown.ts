@@ -54,12 +54,19 @@ export function sceneSeconds(plan: Plan, start: number): number {
   return Math.round(seconds * COUNTDOWN.give);
 }
 
-/** The scene at beat `i` has begun: its time is added, once. */
-export function beginScene(countdown: Countdown, plan: Plan, i: number): Countdown {
+/** What is taken on of so many seconds left over at the end of a scene, where no more than `kept` may be. */
+export const takenOn = (left: number, kept: number): number => Math.min(left, kept);
+
+/**
+ * The scene at beat `i` has begun: its time is added, once, to what is left over, of which no more than `kept` is taken on.
+ * Three players had come home with 4 to 15 minutes in hand, and nothing they did had been against the clock (#161). Each
+ * scene has as much for itself as before: only what piles up is less.
+ */
+export function beginScene(countdown: Countdown, plan: Plan, i: number, kept = Infinity): Countdown {
   const start = sceneStart(plan, i);
   if (countdown.scenes.includes(start)) return countdown;
   const seconds = sceneSeconds(plan, start);
-  return { ...countdown, left: countdown.left + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
+  return { ...countdown, left: takenOn(countdown.left, countdown.scenes.length ? kept : Infinity) + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
 }
 
 /** The warning that time passing from `before` to `after` seconds left has crossed, if any: 30, or 10. */

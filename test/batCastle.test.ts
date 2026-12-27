@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { echo } from '../src/heist/games/echo';
 import { swing } from '../src/heist/games/swing';
 import { swoop } from '../src/heist/games/swoop';
 import { placeRough } from '../src/heist/games';
@@ -6,7 +7,10 @@ import type { HeistGame } from '../src/heist/games/game';
 import type { Beat, Plan } from '../src/heist/plan';
 import { NOTHING_ASKED, type Touch } from '../src/minigames/frame';
 import type { Playing, Spot } from '../src/minigames/minigame';
-import { along, type Course } from '../src/minigames/swing/course';
+import type { Course as EchoCourse } from '../src/minigames/echo/course';
+import { echoing } from '../src/minigames/echo/onPage';
+import type { Course } from '../src/minigames/swing/course';
+import { along } from '../src/minigames/way';
 import { swinging } from '../src/minigames/swing/onPage';
 import type { Hall } from '../src/minigames/swoop/hall';
 import { swooping } from '../src/minigames/swoop/onPage';
@@ -21,7 +25,7 @@ describe.each([2, 8])('Bat’s rough games in the heist of castle %i', (seed) =>
   const beats: Record<string, Beat> = {};
   heistInHooks(seed, (own) => { castle = own; });
   beforeAll(() => {
-    for (const game of [swoop, swing] as HeistGame[]) {
+    for (const game of [swoop, swing, echo] as HeistGame[]) {
       const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [game], graph: castle.graph });
       let plan: Plan | undefined;
       while (!plan) {
@@ -73,6 +77,33 @@ describe.each([2, 8])('Bat’s rough games in the heist of castle %i', (seed) =>
       all++;
       if (isIt) hidden++;
       if (run.doing === 'bows' && run.time - run.since > 0.4) bow.push(isIt);
+    }
+    expect(run.result).toMatchObject({ grade: 'well', mistakes: 0 });
+    expect(hidden / all).toBeLessThan(0.12);
+    bows(playing, bow);
+  });
+
+  it('the echo shows all that its cry rings in the picture, and he is hardly ever out of sight', () => {
+    const course = beats.echo.game!.laid as EchoCourse;
+    const playing = echoing(course, castle.level);
+    const { run } = playing;
+    let [hidden, all, isLow] = [0, 0, false];
+    const bow: boolean[] = [];
+    while (!run.result && run.time < 90) {
+      const thing = course.things[run.next];
+      if (thing && thing.s - run.s < 2) isLow = thing.hangs;
+      playing.tick(TICK, { ...NOTHING_ASKED, isHeld: isLow });
+      const eye = playing.camera(TICK);
+      const { x, z } = along(course, run.s);
+      const isIt = isHidden(eye, x, course.floor + metres(run.y), z);
+      all++;
+      if (isIt) hidden++;
+      if (run.doing === 'bows' && run.time - run.since > 0.4) bow.push(isIt);
+      run.rang.forEach((at, i) => {
+        if (at === undefined || run.passed[i] || Math.abs(run.time - at - 0.3) > TICK) return;
+        const seen = onPicture(eye, { ...along(course, course.things[i].s), y: course.floor + metres(1.7) });
+        expect(Math.abs(seen.x), `${i}`).toBeLessThan(844 / 390);
+      });
     }
     expect(run.result).toMatchObject({ grade: 'well', mistakes: 0 });
     expect(hidden / all).toBeLessThan(0.12);

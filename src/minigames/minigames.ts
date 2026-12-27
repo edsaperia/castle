@@ -12,6 +12,7 @@ import { glide } from './glide/onPage';
 import { paw } from './paw/onPage';
 import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
+import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
 import { brew } from './brew/onPage';
 import { shot } from './shot/onPage';
@@ -34,8 +35,9 @@ export const MINIGAMES: readonly Minigame[] = [
   drop,
   trap,
   swoop,
-  bank,
   swing,
+  echo,
+  bank,
   paw,
   box,
   cogs,
