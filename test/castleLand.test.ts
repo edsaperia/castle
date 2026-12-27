@@ -127,9 +127,9 @@ describe('the address of a castle', () => {
   });
 
   it('names the size and the rounds of a castle that has not the usual ones', () => {
-    const recipe = { ...PLAIN, size: 28, rounds: 2 } as const;
+    const recipe = { ...PLAIN, size: 28, rounds: 2, loot: 'everyRound' } as const;
     const address = writeAddress('', recipe, 9);
-    expect(address).toBe('size=28&rounds=2&symmetry=none&wall=square&seed=9');
+    expect(address).toBe('size=28&rounds=2&symmetry=none&wall=square&loot=everyRound&seed=9');
     expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
   });
 

@@ -26,7 +26,7 @@ export interface CampaignCastle {
 
 /** None of the grand things that the page's own recipe asks for. */
 const PLAIN = {
-  symmetry: 'none', roomSizes: 'usual', chapel: 'any', greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, magic: 0, cloisters: 0,
+  loot: 'everyRound', symmetry: 'none', roomSizes: 'usual', chapel: 'any', greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, magic: 0, cloisters: 0,
 } as const satisfies Wish;
 
 /** So many paths, so many of the crew: the fox alone, then the mouse, the bat and the dachshund (`heistRecipe`). */
@@ -64,7 +64,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
     id: 'foxhall', name: 'Foxhall', house: 'foxes', setting: 'on a crag, within two rings of walls', hardness: 'hard',
-    recipe: { size: 28, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
+    recipe: { loot: 'everyRound', size: 28, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },
 ];

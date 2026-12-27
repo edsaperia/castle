@@ -1,7 +1,7 @@
 // The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
-import { DEFAULT_RECIPE, readRecipe, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type LootChoice, type RecipeRequest } from '../recipe/recipe';
 import type { Climb, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
@@ -59,7 +59,7 @@ function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPu
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -90,8 +90,8 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       stops.push({ id, who, round, purpose, where: { height, near: 'the stop before' }, isOnly: purpose !== 'way', ...(thing ? { thing } : {}), rank: 'would like' });
     }
     putSomethingIn(stops.filter((stop) => stop.round === i + 1), (stop) => {
-      // Another room makes another castle, and the castles of heists with every round are to stay as they were.
-      if (rounds.length === ROUNDS.length) return undefined;
+      // Another room makes another castle, so where it is not asked for, the castles of heists with every round stay as they were.
+      if (rounds.length === ROUNDS.length && loot === 'chance') return undefined;
       const other = [...left].find((one) => rooms.includes(one) && THINGS[one] && (ONLY_ON[one]?.includes(stop.where.height) ?? true));
       if (other) left.delete(other);
       return other;
@@ -128,5 +128,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds) };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot) };
 }

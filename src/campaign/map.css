@@ -97,11 +97,34 @@ path {
   opacity: 0.85;
 }
 
+.road.is-lane {
+  stroke-width: 2.4;
+  stroke-dasharray: 7 7;
+  opacity: 0.6;
+}
+
 .road.is-far {
   stroke: #dbe9f5;
   stroke-width: 2.4;
   stroke-dasharray: 2 13;
   opacity: 0.3;
+}
+
+/* A press goes through the road to the castle it leads to. */
+.road,
+.jail {
+  pointer-events: none;
+}
+
+.window {
+  fill: #ffd98a;
+  stroke: #fff1cf;
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 5px #ffb84d);
+}
+
+.cell {
+  fill: #16283a;
 }
 
 .castle {
@@ -173,8 +196,8 @@ path {
 
 #free {
   position: absolute;
-  right: calc(var(--safe) + 34px);
-  bottom: 24px;
+  top: 24px;
+  right: calc(var(--safe) + 24px);
   padding: 10px 16px;
   border: 1.5px solid rgb(219 233 245 / 55%);
   border-radius: 4px;

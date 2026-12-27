@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CASTLES, castleNamed, crewOf } from '../src/campaign/castles';
-import { drawMap, pawnSpots, roadTo, SHEET, spotOf } from '../src/campaign/drawMap';
+import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
 import { setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
 import { settle } from '../src/castle/wish';
-import type { CrewName } from '../src/heist/ask';
+import type { CrewName, HeistAsk } from '../src/heist/ask';
+import { heistRecipe } from '../src/heist/writeAsk';
 import type { EndKind, HeistEnd } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
 import { readRecipe } from '../src/recipe/recipe';
@@ -24,6 +25,13 @@ describe('the campaign’s castles', () => {
       const recipe = settle(castle.recipe, seed);
       expect(readRecipe(recipe), castle.id).toMatchObject({ ok: true });
       expect(recipe).toMatchObject(castle.recipe);
+    }
+  });
+
+  it('have something to take in every round, at any seed', () => {
+    for (const castle of CASTLES) for (let seed = 1; seed <= 200; seed++) {
+      const { stops } = heistRecipe(settle(castle.recipe, seed), seed).criticalRoute as HeistAsk;
+      for (let round = 1; round <= castle.recipe.rounds!; round++) expect(stops.some((stop) => stop.round === round && stop.thing), `${castle.id}, seed ${seed}, round ${round}`).toBe(true);
     }
   });
 
@@ -157,13 +165,20 @@ describe('the map', () => {
     expect(draw({ mousehold: 1, 'belfry-crag': 1, houndsmoor: 1 }).match(/class="pawn"/g)).toHaveLength(4);
   });
 
+  it('has whoever is locked up behind bars until their castle is won', () => {
+    const locked = (map: string) => [...map.matchAll(/data-locked="(\w+)"/g)].map((match) => match[1]);
+    expect(locked(draw({}))).toEqual(['mouse', 'bat', 'dachshund']);
+    expect(draw({})).toContain('Mouse is locked up here.');
+    expect(locked(draw({ mousehold: 1 }))).toEqual(['bat', 'dachshund']);
+  });
+
   it('is the same at every visit, and all of it on the sheet', () => {
     const all = Object.fromEntries(CASTLES.map(({ id }) => [id, 1]));
     expect(draw(all)).toBe(draw(all));
     expect(draw(all)).not.toMatch(/NaN|undefined/);
     for (const [i, castle] of CASTLES.entries()) {
-      for (const [x, y] of [...pawnSpots(castle), spotOf(castle)]) {
-        expect(x > 12 && x < SHEET.wide - 12 && y > 10 && y < SHEET.high - 60, castle.id).toBe(true);
+      for (const [x, y] of [...pawnSpots(castle), spotOf(castle), tavernSpot(castle), ...roadPoints(i)]) {
+        expect(x > 12 && x < SHEET.wide - 12 && y > 10 && y < SHEET.high - 24, castle.id).toBe(true);
       }
       expect(roadTo(i)).toMatch(/^M[\d.]+ [\d.]+C/);
     }
