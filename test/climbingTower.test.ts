@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { buildLand, castleSolids, planFor } from '../src/castle/createCastle';
 import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
@@ -95,6 +95,19 @@ describe('the climbing tower', () => {
     const hall = plan.rooms.find(({ purpose }) => purpose === 'great hall')!;
     expect(climbTo!.way.filter(({ floor, cell }) => floor === hall.floor && hall.cells.includes(cell)).length).toBeGreaterThan(2);
     expect(pieces.filter(({ room, model }) => room === hall.id && models[model].kind === 'Trestle table')).toHaveLength(1);
+  });
+
+  it.each([1, 2, 3, 4])('is on the side that the road comes from, to be seen on the way in: Mousehold, seed %i', (seed) => {
+    const recipe = recipeOf('mousehold', seed);
+    const planned = planFor(recipe, seed, true);
+    const { ground } = buildLand(recipe, seed, planned);
+    const { climbingTower, gate: { edge: [p, q], inward: [ix, iy] } } = planned.plan;
+    /** How far to the right of the gate a place is, as one comes out. */
+    const aside = ([x, y]: readonly number[]) => (x - (p[0] + q[0]) / 2) * -iy + (y - (p[1] + q[1]) / 2) * ix;
+    const [a, b] = placeOf(climbingTower!.cells[4]);
+    // To where its first bend ends.
+    const { at } = ground.approach!.path[ground.approach!.posts];
+    expect(Math.sign(aside(at))).toBe(Math.sign(aside([a - b, a + b])));
   });
 
   describe('of Mousehold', () => {
