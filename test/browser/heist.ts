@@ -361,7 +361,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^You have the crown\. Away with .* and the crown, worth \d+\.Done, /);
+assert.match(result, /^We have the crown\. Away with .* and the crown, worth \d+\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);

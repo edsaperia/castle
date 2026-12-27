@@ -1,5 +1,6 @@
 // What stands over the tavern's picture while nothing is chosen there: the narrator's lines, one at a time, and at the end of
 // a heist how it went. A press anywhere goes on; a button of its own skips the rest.
+import { NAMES } from '../heist/crewNames';
 import type { Line } from './briefing';
 import './narration.css';
 
@@ -49,7 +50,7 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
       said.replaceChildren(make('p', 'tavern-hint', 'Nearly ready…'));
       return;
     }
-    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', `The ${now.who}`)] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', 'Press to go on'));
+    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', NAMES[now.who])] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', 'Press to go on'));
     on(now);
   }
   const next = () => {

@@ -4,6 +4,7 @@
 //
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
+import { NAMES } from '../heist/crewNames';
 import type * as THREE from 'three';
 import { blueprintOf, type Blueprint } from '../castle/blueprint';
 import type { OpenCastle } from '../castle/createCastle';
@@ -55,7 +56,7 @@ export interface OpeningPage {
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
 
 export interface Opening {
@@ -99,7 +100,7 @@ const BACK = 1.1;
 const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
-export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
+export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is ${NAMES[first]}’s turn`}.`;
 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
@@ -121,7 +122,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let outcome: Narration | undefined;
   /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
-  /** The fox is over the wall, and the camera stays there until the picture has cut to somebody else. */
+  /** The fox is over the wall, and the camera stays there until the change to somebody else has begun. */
   let isParting = false;
   let whole: HTMLElement | undefined;
   let lines: HTMLCanvasElement | undefined;
@@ -556,7 +557,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return between(onWall, onWall, 0);
       }
       // Until the picture is copied for the cut, which closes on the fox where it is.
-      if (isParting && page.heist.cut?.isPlaying) isParting = false;
+      if (isParting && (page.heist.cut?.isPlaying || page.heist.isChanging)) isParting = false;
       if (isParting && onWall) return between(onWall, onWall, 0);
       if (stage === 'over' && onWall && back > 0) {
         back = Math.max(0, back - lasted / BACK);

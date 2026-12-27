@@ -4,6 +4,7 @@
 // out of the ground, away from the walls, among the trees where there are any. Plain numbers: where the body, what it
 // carries, the cart and the camera are, at a time. Places are the drawing's: y up.
 import type { Approach } from '../../castle/approach';
+import type { SecretPassage } from '../../castle/secretPassage';
 import type { Doing } from '../../crew/acts';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
@@ -22,6 +23,8 @@ export interface Outside {
   /** The feet of the trees near by, and how far across the castle is. */
   readonly trees: readonly { readonly x: number; readonly z: number }[];
   readonly extent: { readonly left: number; readonly right: number; readonly low: number; readonly top: number };
+  /** The castle's own passage out under its walls, where it has one: its line from the cellar, and its floor along that. */
+  readonly passage?: Pick<SecretPassage, 'from' | 'out' | 'treads' | 'end' | 'mouth'> | null;
   /** Places under water, to be kept away from. */
   readonly isWet: (x: number, z: number) => boolean;
 }
@@ -291,6 +294,49 @@ export function mouseAway({ level, gate, road }: Outside): Escape | undefined {
 /** No tree's foot is nearer than this to the hole: 5 m, for a tree's branches go out 2 m. */
 const CLEARING = metres(5);
 
+/** The dachshund, where the castle has a secret passage: up its steps and out at its mouth, with what it has held before it. */
+export function dachshundByPassage({ level, passage }: Outside): Escape | undefined {
+  // One that has fallen in lets nobody out.
+  if (!passage || passage.mouth === 'fallen') return undefined;
+  const { from, out, treads, end } = passage;
+  const way = { x: out[0], z: -out[1] };
+  const place = (along: number) => ({ x: from[0] + out[0] * along, z: -(from[1] + out[1] * along) });
+  const [seconds, up] = [4.2, 2.6];
+  const [start, on] = [Math.max(0.2, end - metres(4)), metres(1.7)];
+  /** Its feet, so far along: on the treads, and then on the ground. */
+  const feet = (along: number): Spot => {
+    const { x, z } = place(along);
+    const y = along <= end ? (treads.find(({ to }) => along < to - 1e-9) ?? treads.at(-1)!).height : groundAt(level, x, z, treads.at(-1)!.height, 0.6, 0.8) ?? treads.at(-1)!.height;
+    return { x, y, z };
+  };
+  const yaw = Math.atan2(-way.x, -way.z);
+  const along = (time: number) => (time < up ? mix(start, end, time / up) : end + on * ease(share(up, seconds - 0.3, time)));
+  const at = (time: number): Acted => {
+    // From tread to tread smoothly.
+    const [a, b] = [feet(along(Math.max(0, time - 0.1))), feet(along(time + 0.1))];
+    const body = { x: feet(along(time)).x, y: (a.y + b.y) / 2, z: feet(along(time)).z, yaw, standing: true, vy: 0 };
+    return { body, doing: { isCarrying: true, feels: time < up ? 'alert' : 'delighted' }, load: 'paws' };
+  };
+  const mouth = feet(end);
+  for (const [far, aside] of [[4.2, 1.3], [4.2, -1.3], [3.4, 1.7], [3.4, -1.7], [3, 0.8], [3, -0.8], [2.6, 2.2], [2.6, -2.2]]) {
+    const x = mouth.x + way.x * metres(far) - way.z * metres(aside);
+    const z = mouth.z + way.z * metres(far) + way.x * metres(aside);
+    const ground = groundAt(level, x, z, mouth.y, 2, 3);
+    if (ground === undefined) continue;
+    const camera = { x, y: Math.max(ground + metres(1), mouth.y + metres(1.1)), z };
+    // It is seen from its head's coming over the edge to the end.
+    if (!isAiry(level, camera) || ![0.8, 1, 1.2, seconds / up].every((k) => { const { body } = at(Math.min(seconds, up * k)); return isClear(level, camera, { x: body.x, y: body.y + metres(1), z: body.z }); })) continue;
+    return {
+      who: 'dachshund', seconds, at,
+      camera(time) {
+        const { body } = at(time);
+        return lookAt({ ...camera, y: camera.y + 0.03 * time }, { x: mix(mouth.x, body.x, 0.6), y: Math.max(mouth.y + metres(0.45), body.y + metres(0.85)), z: mix(mouth.z, body.z, 0.6) });
+      },
+    };
+  }
+  return undefined;
+}
+
 /** The dachshund: up out of the ground well away from the walls, what it has held up before it, a shake, and off. */
 export function* dachshundAway({ level, trees, extent, isWet }: Outside): Generator<void, Escape | undefined> {
   const [u, v] = [(extent.left + extent.right) / 2, (extent.low + extent.top) / 2];
@@ -359,6 +405,6 @@ export function* findEscapes(outside: Outside): Generator<void, Escapes> {
   const mouse = mouseAway(outside);
   yield;
   const bat = yield* batAway(outside);
-  const dachshund = yield* dachshundAway(outside);
+  const dachshund = dachshundByPassage(outside) ?? (yield* dachshundAway(outside));
   return { ...(fox && { fox }), ...(mouse && { mouse }), ...(bat && { bat }), ...(dachshund && { dachshund }) };
 }
