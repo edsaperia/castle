@@ -93,8 +93,10 @@ for (const isBonked of [true, false]) {
   assert.deepEqual(await page.evaluate(() => (window as any).phases), ['led off', isBonked ? 'freed on the way' : 'got loose']);
   const [along, now, taken, stage] = await read<[number, number, number, string]>('[heist.capture.along, heist.countdown.left, minigames.playing?.run?.time ?? 0, heist.stage]');
   assert.ok(along >= from);
-  // With what it is given as they are freed.
-  assert.ok(now < left + 1);
+  // With what it is given as they are freed, for the walk back to where they were caught, too: that walk is still to come, at
+  // 1.4 m/s, and once it has been walked they are the worse for it.
+  const back = await read<number>(`heist.plan.beats[${own}].route.length * 2`) / 1.4;
+  assert.ok(now - back < left, `${left} s left at the cut, ${now} s now, and ${back} s to walk`);
   await page.waitForTimeout(1500);
   if (isBonked) await picture('free');
   // The other two may be too: but nobody twice.
