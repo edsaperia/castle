@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLAN, TABLE } from '../src/tavern/places';
 import { describe, expect, it } from 'vitest';
 import { bottleShape, LONG_SHOT_PIECES, LONG_SHOT_STAGES, longShotShape, luteShape, skisShape, umbrellaShape } from '../src/props/longShot';
 import { METRES_PER_UNIT } from '../src/scale';
@@ -58,5 +59,11 @@ describe('the five about the harbour beforehand', () => {
         expect(Math.hypot(places[a][0] - places[b][0], places[a][2] - places[b][2])).toBeGreaterThan(0.4);
     // On the floor (0), the table top (0.74), or hung on the wall.
     for (const s of Object.values(spots)) expect(s.isHung || s.at[1] === 0 || s.at[1] === 0.74).toBe(true);
+    // The bottle is on the table but off the plan, however the sheet is turned: further from the sheet's middle than
+    // its corners (half its diagonal, √(0.47² + 0.33²) = 0.574 m) and its own radius, 0.04 m; nearer the table's middle
+    // than its edge (0.8 m) less that radius.
+    const bottle = spots.bottle.at;
+    expect(Math.hypot(bottle[0] - PLAN.at[0], bottle[2] - PLAN.at[1])).toBeGreaterThan(Math.hypot(PLAN.wide, PLAN.high) / 2 + 0.04);
+    expect(Math.hypot(bottle[0], bottle[2])).toBeLessThan(TABLE.radius - 0.04);
   });
 });
