@@ -143,7 +143,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 
 Each stands at a bare, flat place on top of a piece of furniture, `SPOTS` in the same file: found by letting rays fall on the piece as it is made, as `test/loot.test.ts` does again for every size. The plan's last steps go straight to where the thing is in reach, on whichever side of its table, or round the table if they must (`bends`). In 104 castles, 5 of about 310 things besides the crown could not be reached, and those beats are walks.
 
-**Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. No castle has a passage from underneath yet, so the dachshund starts in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
+**Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. The dachshund starts in the cellar at the inside end of the secret passage ([UNDERGROUND.md](UNDERGROUND.md)), or, in a castle that has none, in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
 
 `makePlan` still makes a plan for a castle that was built round none. Only the tests use it now.
 

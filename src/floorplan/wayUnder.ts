@@ -23,7 +23,8 @@ const AMONG = 3;
 export function findWayUnder(plan: FloorPlan): WayUnder | null {
   const { cuts } = plan.floors[0];
   const cells = planCellsOf(cuts);
-  const below = new Set(plan.rooms.filter(({ floor }) => floor === 0).flatMap((room) => room.cells));
+  // On both floors down there, for it may go deeper to pass under a moat.
+  const below = new Set(plan.rooms.filter(({ floor }) => floor < 1).flatMap((room) => room.cells));
   const sunken = new Set((plan.underground?.sunkenHalls ?? []).flatMap(({ room }) => plan.rooms.find(({ id }) => id === room)!.cells));
   // All that stands on the ground, or over it on arches.
   const castle = new Set([...plan.rooms.flatMap((room) => room.cells), ...plan.floors.flatMap(({ solid }) => solid)]);

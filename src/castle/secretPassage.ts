@@ -26,6 +26,8 @@ const LENGTH = 0.6;
 const ROUGH = 0.025;
 /** The stone round its mouth: how wide, and how far it stands out of the ground. */
 const KERB = { wide: 0.14, high: 0.05 };
+/** Half the width of the stone that shuts the light out round it. */
+const CASING = 0.45;
 /** It comes up this far past the wall at least, and no further than the second. */
 const NEAREST = 2;
 const FURTHEST = 24;
@@ -239,6 +241,16 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
     maker.face('Rubble wall', [b, d, c]);
   }
 
+  // A casing round it in the earth, which nobody sees: the ground throws no shadow, and the sun would shine in by the walls' feet.
+  for (let i = 1; i < rings.length; i++) {
+    const [s, t] = [ringAt[i - 1], ringAt[i]];
+    const [high, next] = [base[i - 1], base[i]].map((z) => z + CROWN + COVER);
+    const foot = Math.min(lowest[i - 1], lowest[i]) - 0.3;
+    maker.face('Rubble wall', [at(s, CASING, high), at(t, CASING, next), at(t, -CASING, next), at(s, -CASING, high)]);
+    maker.face('Rubble wall', [at(s, CASING, foot), at(t, CASING, foot), at(t, CASING, next), at(s, CASING, high)]);
+    maker.face('Rubble wall', [at(t, -CASING, foot), at(s, -CASING, foot), at(s, -CASING, high), at(t, -CASING, next)]);
+  }
+
   // Closed round its two ends: against the back of the cellar's doorway, and under the edge of the ground.
   const close = (ring: readonly Place[], along: number, [low, high]: readonly [number, number], wide: number, isFacingOut: boolean) => {
     const put = (corners: Place[]) => maker.face('Rubble wall', isFacingOut ? corners.reverse() : corners);
@@ -261,7 +273,13 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
       fallenStone(maker, placeOn(passage, roofed - 0.12 - (1 - up / CROWN) * 0.9 * own('along'), off), -FLOOR + up - 0.12, 0.26 + 0.2 * own('size'), own('turn') * Math.PI, (own('tip') - 0.5) * 1.2);
     }
     const last = rings[count];
-    maker.face('Rubble wall', [...last].reverse());
+    maker.face('Rubble wall', last);
+    // The casing goes on past them, and is shut.
+    const [far, top, foot] = [roofed + 0.6, -FLOOR + CROWN + 0.25, -FLOOR - 0.3];
+    maker.face('Rubble wall', [at(roofed, CASING, top), at(far, CASING, top), at(far, -CASING, top), at(roofed, -CASING, top)]);
+    maker.face('Rubble wall', [at(roofed, CASING, foot), at(far, CASING, foot), at(far, CASING, top), at(roofed, CASING, top)]);
+    maker.face('Rubble wall', [at(far, -CASING, foot), at(roofed, -CASING, foot), at(roofed, -CASING, top), at(far, -CASING, top)]);
+    maker.face('Rubble wall', [at(far, CASING, foot), at(far, -CASING, foot), at(far, -CASING, top), at(far, CASING, top)]);
     return;
   }
   close(rings[count], roofed, [lowest[count] - 0.05, Math.min(...rim[0]) + KERB.high], HALF_WIDTH + 0.001, true);
@@ -309,4 +327,4 @@ function hide(maker: MeshMaker, passage: SecretPassage, chance: (name: string) =
 }
 
 /** Where someone stands who has come in by it, or is about to leave: in the cellar, before its doorway. */
-export const insideOf = ({ from, out }: Pick<SecretPassage, 'from' | 'out'>): Point => [from[0] - out[0] * (HALF_WALL + 0.35), from[1] - out[1] * (HALF_WALL + 0.35)];
+export const insideOf = ({ from, out }: Pick<SecretPassage, 'from' | 'out'>): Point => [from[0] - out[0] * (HALF_WALL + 0.2), from[1] - out[1] * (HALF_WALL + 0.2)];
