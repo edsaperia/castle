@@ -1,0 +1,83 @@
+// Fox has recorded what the heist can ask of him: the whole lines, and those for one who walks.
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids, planFor } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { kindOf } from '../src/heist/beats';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { linesAlong, type Guide } from '../src/heist/guide';
+import { EVERY_WORD, floorName, marksOf, nameRooms } from '../src/heist/places';
+import type { Plan } from '../src/heist/plan';
+import { LOOT } from '../src/heist/loot';
+import { endingHeadline, offerWords } from '../src/heist/rounds';
+import { everyGoal } from '../src/heist/scenes/goals';
+import { everyLastLine } from '../src/heist/scenes/words';
+import type { ThingKind } from '../src/play/carry';
+import { aloud, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
+import { overTheWall } from '../src/tavern/opening';
+import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { readPack, recordingsFor } from '../src/narrator/pack';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+
+const file = readFileSync('src/narrator/recordings.pack');
+const pack = readPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+const unsaid = (lines: readonly string[]) => lines.filter((line) => line && !recordingsFor(line, pack));
+
+describe('Fox’s recordings', () => {
+  it('are every phrase chosen for him, each of them a sound', () => {
+    const chosen = JSON.parse(readFileSync('tools/narrator/phrases.json', 'utf8')) as string[];
+    expect(chosen.filter((key) => !pack.has(key))).toEqual([]);
+    expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
+  });
+  it('are small enough for a phone’s first visit', () => {
+    expect(file.byteLength / 1e6).toBeLessThan(5);
+  });
+  it('tell any way, to anything a room can be known by', () => {
+    const sides = ['straight ahead', 'on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'behind you', 'at the far end'];
+    const colours = ['red', 'blue', 'green', 'gold', 'white', 'black'];
+    expect(unsaid([
+      ...['door', 'arch', 'stair', 'spiral stair', 'way through'].flatMap((what) => sides.flatMap((side) => [`The ${what} ${side}.`, ...colours.map((colour) => `The ${what} by the ${colour} shield ${side}.`)])),
+      ...EVERY_WORD.sights.flatMap((sight) => ['room', 'corridor'].map((what) => `The door straight ahead, into a ${what} with ${sight}.`)),
+      ...EVERY_WORD.marks.map((mark) => `The door by ${mark}, on your left, into a dark room.`),
+      ...EVERY_WORD.rooms.map(({ name }) => `The ${name}: look for the altar.`),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((floor) => `Off here, on the ${floorName(floor)}.`),
+      ...(['fox', 'mouse', 'bat', 'dachshund'] as const).map((who) => meanwhile(who).words), overTheWall(),
+    ])).toEqual([]);
+  });
+});
+
+it('tell every goal and every last line of the plan, every offer, and how it went', () => {
+  const kinds = Object.keys(LOOT) as ThingKind[];
+  const places = EVERY_WORD.rooms.map(({ name }) => `the ${name}`);
+  const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
+  const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
+  expect(offers.length).toBe(27);
+  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS)])).toEqual([]);
+});
+
+describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
+  let [floors, dressed, level, graph, plan, guide] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Plan, Guide];
+  beforeAll(() => { floors = planFor(settle({}, seed), seed, true).plan; });
+  beforeAll(() => { dressed = dressCastle(floors); });
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+  beforeAll(() => {
+    graph = buildNavGraph(dressed.storeys);
+    while (!clearJoins(graph, level)(1000));
+  });
+  beforeAll(() => {
+    plan = planFromAnswer(dressed, graph, level)!.plan;
+    guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
+  });
+
+  it('is recorded: its briefing, and each beat’s way, whole and for one who walks', () => {
+    const ways = plan.beats.flatMap(({ route, kind, where, item }) => linesAlong(guide, route, kindOf(kind).act(guide.names.get(where.room)!, item)).map(({ words }) => words));
+    expect(ways.length).toBeGreaterThan(20);
+    expect(unsaid([...theCastle(floors), ...whoDoesWhat(plan, guide.names, 30)].map(({ words }) => words))).toEqual([]);
+    expect(unsaid([...ways, ...ways.map(forTheEar)])).toEqual([]);
+  });
+});

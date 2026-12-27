@@ -5,7 +5,7 @@ import type { Beat, Plan, PlanLink } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
 import { alongWall, ropeFrom, shading } from '../src/heist/scenes/links';
 import { justDone, onSheet, progressOf } from '../src/heist/scenes/progress';
-import { planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
+import { createTelling, planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
 import { caughtWords, doneWords, everyLastLine, sprungWords } from '../src/heist/scenes/words';
 
 const beat = (who: Beat['who'], round: number, more: Partial<Beat> = {}) => ({ kind: 'walk', who, round, where: { room: 'hall', floor: 1 }, route: { path: [0, 1], length: 1 }, ...more }) as unknown as Beat;
@@ -78,6 +78,19 @@ describe('when it is told', () => {
   it('is none of the time where there is nothing to tell', () => {
     for (const share of [0, 0.5, 0.54, 1]) expect(planAt(share, 0).gives).toBe(0);
     expect(planAt(1, 0)).toMatchObject({ way: 1, tick: 1, on: 1 });
+  });
+  it('is over before the plan says who is next, however long a narrator takes', () => {
+    for (const isOffer of [false, true]) for (const told of [TOLD.gives, TOLD.leadsOff]) {
+      const telling = createTelling(isOffer, told);
+      const lines: number[] = [];
+      for (let share = 0; share <= 1; share += 0.002) {
+        telling.on(share);
+        lines.push(telling.line);
+        const { gives, tick } = planAt(share, told, isOffer);
+        if (telling.line) expect(Math.min(gives, tick), `${isOffer} ${share}`).toBe(1);
+      }
+      expect([lines[0], lines.at(-1)]).toEqual([0, 1]);
+    }
   });
   it('fits in the offer’s longer plan too', () => {
     const plan = timelineOf({ hasThing: true, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1];
