@@ -63,13 +63,15 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   }
   if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge });
   const topology = createTopology(reading.recipe, seed);
+  // Between four mirrors there is no space for one, and looking for it takes long.
+  const withChapel = reading.recipe.roomSizes === 'usual' || routeSymmetry(reading.recipe) === 'fourMirrors' ? null : chapelIn(topology, seed);
   const effort = { left: searches };
   // Looking for places for grand things is work too, and counts as so many searches.
   const grandWork = isGrand(reading.recipe) ? 120 : 0;
   try {
     for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
       effort.left -= grandWork;
-      const plan = tryFloorPlan(reading.recipe, topology, seed, { radius, edge }, attempt, effort);
+      const plan = tryFloorPlan(reading.recipe, withChapel && (attempt < CHAPEL_ATTEMPTS || attempt % 2 === 0) ? withChapel : topology, seed, { radius, edge }, attempt, effort);
       if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
     }
   } catch (error) {
@@ -77,6 +79,29 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   }
   throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms`
     + `${grandWork > 0 ? ', or fewer great towers, stairwells, arches or times to go down' : ''}.`);
+}
+
+/** So many tries with the long chapel, and after that every other one: a castle that has no place for it does without. */
+const CHAPEL_ATTEMPTS = 4;
+/** A room for it with fewer cells, or only one storey high, is no chapel. */
+const SMALLEST_CHAPEL = 6;
+
+/**
+ * The same castle, with one of its destination rooms to be a chapel, long and tall and with an apse, as a heist's castle
+ * has when it is asked for one (docs/CRITICAL_ROUTE.md). It is a room beside the paths, with one door if it can be and a
+ * floor over it, and not on a mirror line. Null if there is none. With a symmetry its images have its shape, but only one is the chapel.
+ */
+function chapelIn(topology: Topology, seed: number): Topology | null {
+  const { places, connections, paths, floors, mirror, round } = topology;
+  const walked = new Set(paths.flat());
+  const doors = (id: string) => connections.filter(({ from, to }) => from === id || to === id).length;
+  const isOnLine = (id: string) => mirror?.[id] === id || (round?.images.filter((image) => image[id] === id).length ?? 0) > 1;
+  const beside = places.filter(({ id, kind, floor }) => kind === 'destinationRoom' && floor < floors && !walked.has(id) && !isOnLine(id));
+  const fewest = Math.min(...beside.map(({ id }) => doors(id)));
+  const free = beside.filter(({ id }) => doors(id) === fewest);
+  if (free.length === 0 || fewest > 2) return null;
+  const { id: chosen } = free[Math.floor(createRng(seed * 6151 + 11)() * free.length)];
+  return { ...topology, places: places.map((place) => (place.id === chosen ? { ...place, stop: { id: 'chapel', purpose: 'chapel' } } : place)) };
 }
 
 /** So many tries with everything that is asked for, and then after each one that fails so many stops are given up: more and more, for the time it takes. */
@@ -303,7 +328,8 @@ class Writer {
       if (cells.length === 0) return '';
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
       const name = `${kind}-${counts.get(kind)}`;
-      const purpose = place === null ? undefined : purposes.get(place);
+      const asked = place === null ? undefined : purposes.get(place);
+      const purpose = !this.topology.crew && asked === 'chapel' && (cells.length < SMALLEST_CHAPEL || floorsHigh < 2) ? undefined : asked;
       rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}) });
       return name;
     });

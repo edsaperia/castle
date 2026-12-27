@@ -64,12 +64,13 @@ function longWay(storeys: Storeys, room: Room): { way: Point; length: number } {
 export function chapelRooms(plan: FloorPlan, storeys: Storeys): { candidates: Room[]; wanted: number } {
   // One that a heist's plan asked for is the chapel, whatever its size. No room asked for something else is.
   const asked = plan.rooms.filter(({ purpose }) => purpose === 'chapel');
-  if (asked.length > 0) return { candidates: asked, wanted: asked.length };
+  if (asked.length > 0 && plan.critical) return { candidates: asked, wanted: asked.length };
   const destinations = plan.rooms.filter(({ kind, purpose }) => kind === 'destinationRoom' && !purpose);
   const tierOf = (room: Room) => TIERS.findIndex((isFit) => isFit(room));
   const candidates = destinations.filter((room) => tierOf(room) >= 0)
     .sort((a, b) => tierOf(a) - tierOf(b) || longWay(storeys, b).length - longWay(storeys, a).length || a.id.localeCompare(b.id));
-  return { candidates, wanted: destinations.length >= 10 ? 2 : 1 };
+  // The one laid out as a chapel comes first.
+  return { candidates: [...asked, ...candidates], wanted: asked.length + destinations.length >= 10 ? 2 : 1 };
 }
 
 export interface ChapelOptions {
