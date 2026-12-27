@@ -4,13 +4,19 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Furnishing } from '../src/castle/furnish';
 import { MeshMaker, type MeshData } from '../src/castle/meshData';
-import { DEMO_RECIPE } from '../src/castle/createCastle';
+import { readAddress } from '../src/castle/address';
+import { buildLand, buildStone, planFor, type Planned, type Stone } from '../src/castle/createCastle';
+import { settle } from '../src/castle/wish';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { RecipeRequest } from '../src/recipe/recipe';
-import { huntCases } from '../tools/hunt/castles';
+import { huntAddress, huntCases, WISHES } from '../tools/hunt/castles';
 import type { Finding } from '../tools/hunt/finding';
-import { buildToHunt, huntCastle } from '../tools/hunt/hunt';
+import { heistFindings } from '../tools/hunt/heist';
+import { buildToHunt, checksOf, putTogether, type CheckName } from '../tools/hunt/hunt';
 import { propInDoorwayFindings, propInStoneFindings, propOverlapFindings, roadFindings } from '../tools/hunt/props';
-import { floatingFindings, vaultFindings, zFightingFindings } from '../tools/hunt/stone';
+import { floatingFindings, lookFindings, vaultFindings, zFightingFindings } from '../tools/hunt/stone';
+import { joinedToGate } from '../tools/hunt/walking';
+import { spotKey } from './helpers/floorPlans';
 
 const SMALL: RecipeRequest = { floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3, entrance: 'gatehouse' };
 
@@ -28,8 +34,7 @@ function box(material: 'Ashlar wall' | 'Carved stone', [x, y, z]: readonly numbe
 
 describe('the fault hunter finds what is planted in a castle', () => {
   let castle: ReturnType<typeof buildToHunt>;
-  // As other tests that make a castle give it (#69).
-  beforeAll(() => { castle = buildToHunt(SMALL, 1); }, 60_000);
+  beforeAll(() => { castle = buildToHunt(SMALL, 1); });
 
   it('a block of stone in the air, and not the castle’s own pieces near it', () => {
     const { plan: { gate: { edge: [p] } } } = castle;
@@ -97,6 +102,10 @@ describe('the fault hunter finds what is planted in a castle', () => {
     expect(isFoundAt(propOverlapFindings(withChest(one.at)), 'props overlap', one.at)).toBe(true);
   });
 
+  it('no heist to tell in a castle that should have one', () => {
+    expect(heistFindings(castle.built).map(({ kind, detail }) => `${kind}: ${detail}`)).toEqual(['heist plan: the castle was asked for a heist, and has no plan of one']);
+  });
+
   it('a tree on the road', () => {
     const { ground } = castle;
     const { path } = ground.approach!;
@@ -109,16 +118,68 @@ describe('the fault hunter finds what is planted in a castle', () => {
   });
 });
 
-describe.each([['the demo’s', 1, DEMO_RECIPE], ...huntCases(4, 3).filter(({ name }) => name !== 'demo').map(({ name, recipe, seed }): [string, number, RecipeRequest] => [name, seed, recipe])])('a castle with %s recipe, seed %i', (_, seed, recipe) => {
-  let found: Finding[];
-  beforeAll(() => {
-    const hunted = huntCastle('ci', recipe, seed, ['look', 'prop overlaps', 'props in stone', 'road']);
-    expect(hunted.errors).toEqual({});
-    found = hunted.findings;
-  }, 60_000);
+describe('what the hunter does not take for a fault', () => {
+  it('is a room with no way to it but along a gallery', () => {
+    const { plan } = planFor(settle({}, 36677), 36677);
+    const spots = (floor: number, cells: readonly string[]) => cells.map((cell) => spotKey({ floor, cell }));
+    // Nobody stands in an open stairwell's storeys but on its landings.
+    const cutOff = (own: FloorPlan) => {
+      const joined = joinedToGate(own);
+      return own.rooms.filter(({ kind, floor, cells }) => kind !== 'stairwell' && !spots(floor, cells).some((spot) => joined.has(spot))).map(({ id }) => id);
+    };
+    expect(cutOff(plan)).toEqual([]);
+    expect(cutOff({ ...plan, walkways: [] }).length).toBeGreaterThan(0);
+  });
+});
 
-  // None of the 191 castles of the first hunt had any of these (PR #70).
-  it.each(['hole', 'props overlap', 'prop in stone', 'prop on road'] as const)('has no %s', (kind) => {
-    expect(found.filter((one) => one.kind === kind).map(({ at, detail }) => `${at.join(', ')}: ${detail}`)).toEqual([]);
+describe('the castles that are hunted through', () => {
+  it('are half the page’s own, and by fourths round a heist and asked something of', () => {
+    const cases = huntCases(40, 5);
+    expect(cases.filter(({ name }) => name === 'page')).toHaveLength(20);
+    expect(cases.filter(({ isHeist }) => isHeist)).toHaveLength(10);
+    expect(new Set(cases.map(({ name }) => name))).toEqual(new Set(['page', 'heist', ...WISHES.map(({ name }) => name)]));
+    for (const { name, recipe, seed } of cases) if (name === 'page' || name === 'heist') expect(recipe).toEqual(settle({}, seed));
+    // What is asked for can be had, and is kept.
+    for (const { name, recipe } of cases) for (const { wish } of WISHES.filter((one) => one.name === name)) expect(recipe).toMatchObject(wish);
+  });
+
+  it('go on where a hunt ended', () => {
+    expect([...huntCases(8, 5), ...huntCases(8, 5, 8)]).toEqual(huntCases(16, 5));
+  });
+
+  it('are linked to by the address that gives them on the page', () => {
+    for (const one of huntCases(40, 5)) {
+      const address = huntAddress(one, one.seed);
+      const { recipe, seed } = readAddress(address);
+      expect(seed).toBe(one.seed);
+      expect(settle(recipe, one.seed)).toEqual(one.recipe);
+      expect(new URLSearchParams(address).has('heist')).toBe(one.isHeist);
+    }
+  });
+});
+
+// One of each sort: the page's own, one round a heist, and one that something was asked of.
+describe.each(huntCases(4, 1).filter(({ name }, i, all) => all.findIndex((one) => one.name === name) === i))('the castle hunted through, $name, seed $seed', ({ recipe, seed, isHeist }) => {
+  let planned: Planned;
+  let stone: Stone;
+  let castle: ReturnType<typeof putTogether>;
+  // Each step in a hook of its own, and each check a test of its own, for CI's machines are slow.
+  beforeAll(() => { planned = planFor(recipe, seed, isHeist); });
+  beforeAll(() => { stone = buildStone(recipe, seed, planned); });
+  beforeAll(() => { castle = putTogether(stone, buildLand(recipe, seed, planned)); });
+
+  const said = (found: readonly Finding[]) => found.map(({ at, detail }) => `${at.join(', ')}: ${detail}`);
+
+  it.each([0, 1, 2])('has no hole, in the rooms of share %i of 3', (share) => {
+    const { plan, dressed } = castle.built;
+    const rooms = plan.rooms.filter((_, i) => i % 3 === share);
+    expect(rooms.length).toBeGreaterThan(50);
+    expect(said(lookFindings({ dressed, plan: { ...plan, rooms } }).filter((one) => one.kind === 'hole'))).toEqual([]);
+  });
+
+  it.each<[Finding['kind'], CheckName]>([
+    ['props overlap', 'prop overlaps'], ['prop in stone', 'props in stone'], ['prop on road', 'road'], ['heist plan', 'heist'],
+  ])('has no %s', (kind, check) => {
+    expect(said(checksOf(castle)[check]().filter((one) => one.kind === kind))).toEqual([]);
   });
 });

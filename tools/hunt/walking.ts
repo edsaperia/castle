@@ -169,7 +169,7 @@ const NOT_WALKED_TO: ReadonlySet<string> = new Set(['stairTower', 'straightStair
  * Every place that the plan joins to the front gate, by its openings, its stairs either way and its walkways. The walker
  * takes neither walkways nor straight stairs down, so it does not get to all of these.
  */
-function joinedToGate(plan: FloorPlan): ReadonlySet<string> {
+export function joinedToGate(plan: FloorPlan): ReadonlySet<string> {
   const byWalkways = plan.walkways.flatMap(({ id, doors, kind, over }) => [
     ...doors.map(({ floor, between: [behind] }) => [spotKey({ floor, cell: behind }), id] as const),
     // An outside stair stands in its court.

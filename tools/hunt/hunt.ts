@@ -1,5 +1,5 @@
 // Hunts through one castle for faults, with every check (docs/HUNTER.md).
-import { bothLevels, buildLand, buildStone, planFor } from '../../src/castle/createCastle';
+import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Stone } from '../../src/castle/createCastle';
 import { propsOf } from '../../src/castle/features';
 import { openMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
@@ -18,8 +18,11 @@ export type CheckName = (typeof CHECKS)[number];
 /** `isHeist` builds it round the heist of its seed, as the page does. */
 export function buildToHunt(recipe: RecipeRequest, seed: number, isHeist = false) {
   const planned = planFor(recipe, seed, isHeist);
-  const { plan, dressed, level: stoneLevel } = buildStone(recipe, seed, planned);
-  const { ground, start, level: landLevel } = buildLand(recipe, seed, planned);
+  return putTogether(buildStone(recipe, seed, planned), buildLand(recipe, seed, planned));
+}
+
+/** The same from its stone and its land, for a test that makes each in a hook of its own. */
+export function putTogether({ plan, dressed, level: stoneLevel }: Stone, { ground, start, level: landLevel }: Outdoors) {
   const land = openMeshLevel(landLevel);
   const level = bothLevels(openMeshLevel(stoneLevel), land);
   const props = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ block }) => block).map(({ model, at }) => ({ kind: models[model].kind, at })));
