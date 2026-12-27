@@ -1,6 +1,6 @@
 // The sounds of the world in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/sounds.ts [folder for pictures]
-// Nothing sounds before a tap; steps are heard on what the player walks on, louder running than creeping; a fire is heard
+// Steps are heard on what the player walks on, louder running than creeping; a fire is heard
 // by it and not far off; the wind is louder up on the walls; birds sing by day; the cog turns it down and off, and it is
 // kept; and it takes next to nothing of the picture's time. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
