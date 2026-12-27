@@ -30,6 +30,8 @@ import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
 import type { Point } from '../src/grid/grid';
 import { placePlayer, type Player } from '../src/player/movement';
+import { onRing } from '../src/minigames/snatch/lay';
+import { RING } from '../src/minigames/snatch/measures';
 import { snatching } from '../src/minigames/snatch/onPage';
 import { fitter, FITTERS, TICK } from './helpers/fitters';
 import { snatcher, SNATCHERS } from './helpers/snatchers';
@@ -163,7 +165,15 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     } else if (friend!.by === 'snatch') {
       // Bat takes them on the wing: from where he stands in the jail, twice down and once back up, and never through stone.
       expect(beat.who).toBe('bat');
-      const flying = snatching(friend!.ring!, dungeon);
+      // His ring is in free air all round, and from each light the way on is straight at what he is after.
+      const own = friend!.ring!;
+      for (let k = 0; k < 24; k++) { const { x, y, z } = onRing(own, (k * Math.PI) / 12); expect(level.nearest(x, z, y - 0.1, y + 0.1, RING.airs[2] - 0.01), `the ring at ${k}`).toBeUndefined(); }
+      for (const { at: to, leaves } of [own.keys, own.lock]) {
+        const from = onRing(own, leaves);
+        const [dx, dz] = [to.x - from.x, to.z - from.z];
+        expect((-Math.sin(leaves) * dx + Math.cos(leaves) * dz) * own.way / Math.hypot(dx, dz)).toBeCloseTo(1, 6);
+      }
+      const flying = snatching(own, dungeon, NAMES[friend!.who]);
       flying.joins!(player);
       const presses = snatcher(SNATCHERS.middling, seed);
       for (let t = 0; t < 120 && !flying.result; t += TICK) {

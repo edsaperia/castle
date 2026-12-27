@@ -4,20 +4,29 @@ import type { Dungeon } from '../../castle/dungeon';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Doing } from '../../crew/acts';
 import type { Player } from '../../player/movement';
-import type { Minigame, Playing } from '../minigame';
+import type { Friend, Minigame, Playing } from '../minigame';
 import { snatchIn, type Snatch } from './lay';
-import { MIDDLE } from './measures';
+import { COMES_OUT, MIDDLE } from './measures';
 import { createSnatchEars } from './sounds';
 import { startSnatch, type SnatchRun } from './snatch';
 import { createSnatchView, type SnatchView } from './view';
 import { INTRO, resultWords, saysNow, taskOf } from './words';
 
-/** `friend` is whoever is locked up, as the words call them. */
-export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' | 'cells'>, friend = 'the prisoner'): Playing & { readonly run: SnatchRun } {
+/** `friend` is whoever is locked up, as the words call them. Played by itself, nobody else draws them or has them come out: then `captive` is their name in `src/crew/`. */
+export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' | 'cells'>, friend: string, captive?: string): Playing & { readonly run: SnatchRun } {
   let run = startSnatch(snatch);
   let ears = createSnatchEars(run);
   let view: SnatchView | undefined;
   const { door } = cells[snatch.cell];
+  /** How long the captive has been coming out. */
+  let out = 0;
+  const isOver = () => run.result !== undefined && (captive === undefined || out >= COMES_OUT.for);
+  function friends(): Friend[] {
+    if (captive === undefined) return [];
+    const by = -COMES_OUT.from + (COMES_OUT.from + COMES_OUT.to) * Math.min(1, out / COMES_OUT.for);
+    const at = { x: door.x - Math.sin(door.yaw) * by, y: door.y, z: door.z - Math.cos(door.yaw) * by, yaw: door.yaw };
+    return [{ who: captive, at, doing: run.door > 0 ? { feels: 'delighted' } : { play: 'behind bars' } }];
+  }
 
   function doing(): Doing {
     const { part, left, up, time, hasKeys, happenings } = run;
@@ -39,12 +48,13 @@ export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' 
       ears = createSnatchEars(run);
     },
     tick(seconds, asked) {
+      if (run.result) out += seconds;
       run.tick(seconds, asked);
       if (run.hasKeys && !keys.isTaken) keys.take();
       if (run.door > 0) door.open(run.door);
     },
     get body() {
-      if (run.result) return { ...snatch.ends, standing: true, vy: 0, doing: { feels: 'delighted' as const } };
+      if (isOver()) return { ...snatch.ends, standing: true, vy: 0, doing: { feels: 'delighted' as const } };
       const { at, yaw, part } = run;
       return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: part === 'waits', vy: 0, doing: doing() };
     },
@@ -60,11 +70,12 @@ export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' 
     get seconds() { return run.time; },
     par: run.par,
     another: 'Another dungeon',
-    counts: { clean: ['one swoop right on the light', 'swoops right on the light'], mistakes: ['one more time round', 'more times round'] },
-    get result() { return run.result; },
+    counts: { clean: ['one dead on the light', 'dead on the light'], mistakes: ['one more time round', 'more times round'] },
+    get result() { return isOver() ? run.result : undefined; },
     get verdict() { return run.result && resultWords(run.result); },
     ends: snatch.ends,
     others: [],
+    get friends() { return friends(); },
     // Before him, on the side he is seen from.
     get shines() {
       const { at } = run;
@@ -92,6 +103,6 @@ export const snatch: Minigame = {
     const { dungeon } = castle;
     // By itself, in whichever cell there is air for it.
     const own = dungeon?.cells.map((_, i) => snatchIn(castle, (i + seed) % dungeon.cells.length, round, seed)).find((one) => one);
-    return own && snatching(own, dungeon!);
+    return own && snatching(own, dungeon!, 'Dog', 'dachshund');
   },
 };

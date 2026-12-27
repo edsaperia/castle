@@ -25,6 +25,6 @@ export function saysNow({ time, happenings, misses, part, hasKeys }: SnatchRun):
 }
 
 export function resultWords({ mistakes, clean }: MinigameResult): string {
-  if (mistakes === 0) return clean === 2 ? 'Twice in passing, and not a feather out of place.' : 'In passing, both of them.';
+  if (mistakes === 0) return clean === 2 ? 'Twice in passing, and not a whisker out of place.' : 'In passing, both of them.';
   return mistakes === 1 ? 'One more time round than he will admit to.' : 'He was only warming up.';
 }

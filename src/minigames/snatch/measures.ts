@@ -22,10 +22,10 @@ export interface SnatchRound {
 }
 export const MEASURES: Readonly<Record<Round, SnatchRound>> = {
   1: { speed: metres(2.7), near: 0.26 },
-  2: { speed: metres(3.1), near: 0.21 },
-  3: { speed: metres(3.5), near: 0.17 },
-  4: { speed: metres(3.9), near: 0.14 },
-  5: { speed: metres(4.3), near: 0.12 },
+  2: { speed: metres(3.2), near: 0.2 },
+  3: { speed: metres(3.8), near: 0.15 },
+  4: { speed: metres(4.4), near: 0.115 },
+  5: { speed: metres(5), near: 0.09 },
 };
 /** A press comes a little after the eye: so much later is as good. */
 export const GRACE = 0.08;
@@ -43,6 +43,8 @@ export const SWOOP = {
 export const HELP = { after: 2, longer: 1.7, alone: 4 } as const;
 /** How long the cell's door takes to swing open. */
 export const SWINGS = 1.1;
+/** Played by itself, whoever was locked up is seen to come out, for so long, so far within the bars to begin with and so far before them at the end. */
+export const COMES_OUT = { for: 1.7, from: metres(0.4), to: metres(0.72) } as const;
 /** The middle of his body over his feet, and how far from the wall it is as he takes the keys, or has one in the lock. */
 export const [MIDDLE, OFF] = [metres(0.7), metres(0.5)];
 /** He comes down so far before the door, out of its way. */

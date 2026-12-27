@@ -17,7 +17,9 @@ const [HANGS, LARGER] = [metres(0.42), 1.5];
 export function createSnatchView({ group, carried }: MinigameStage, { snatch }: SnatchRun): SnatchView {
   const root = new THREE.Group();
   group.add(root);
-  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x8a5f22 }), carried);
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x3a2606 }), carried);
+  // Their iron is as dark as the bars: in the air they are brass, to be followed.
+  material.color.setRGB(9, 6.4, 2.6);
   const keys = new THREE.Mesh(keyRingShape(), material);
   keys.scale.setScalar(LARGER);
   root.add(keys);
@@ -43,7 +45,8 @@ export function createSnatchView({ group, carried }: MinigameStage, { snatch }: 
       light.scale.setScalar(metres(isGreen ? 0.72 + 0.06 * Math.sin(time * 16) : 0.46 + 0.1 * near));
       ring.visible = isAsked || part === 'down';
       ring.position.set(aim.thing.x + (aim.at.x - aim.thing.x) * 0.25, aim.thing.y - (hasKeys ? 0 : metres(0.12)), aim.thing.z + (aim.at.z - aim.thing.z) * 0.25);
-      ring.material.color.copy(isGreen ? ON : NEARLY);
+      // One thing turns green, and that is the light.
+      ring.material.color.copy(NEARLY);
       ring.material.opacity = 0.75 + 0.2 * Math.sin(time * 4);
       keys.visible = hasKeys && part !== 'lands' && part !== 'waits';
       const inLock = part === 'there';

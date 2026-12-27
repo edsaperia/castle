@@ -60,7 +60,7 @@ const [TRIED, SEEN_WELL, SEEN_ENOUGH] = [24, 0.88, 0.7];
 /** The best place to look on from: as much of it in the picture and in plain sight as can be. */
 function seatFor(level: Level, { middle, radius }: Pick<Snatch, 'middle' | 'radius'>, base: number, marks: readonly Vec[]): { seat: Seat; worth: number } | undefined {
   // His head, all the way round, and twice each what he is after.
-  const looked = [...[0, 1, 2, 3, 4, 5].map((k) => { const { x, y, z } = onRing({ middle, radius }, (k * Math.PI) / 3); return { x, y: y + metres(0.45), z }; }), ...marks, ...marks];
+  const looked = [...[0, 1, 2, 3, 4, 5].map((k) => { const { x, y, z } = onRing({ middle, radius }, (k * Math.PI) / 3); return { x, y: y + metres(0.45), z }; }), ...marks.slice(0, 2), ...marks];
   const about = { x: 0, y: 0, z: 0 };
   for (const { x, y, z } of looked) { about.x += x / looked.length; about.y += y / looked.length; about.z += z / looked.length; }
   // First by what falls in the picture alone, which costs nothing, and then, the best of them first, by what is in plain sight.
@@ -138,7 +138,8 @@ export function snatchIn({ dressed: { storeys }, dungeon, level }: { dressed: Pi
     const [first, second] = [aimFrom(ring, takes, hook), aimFrom(ring, opens, bolt)];
     if (!first || !second) continue;
     tried.add(spot);
-    const seen = seatFor(level, ring, base, [hook, bolt]);
+    // And where he comes down before it.
+    const seen = seatFor(level, ring, base, [hook, bolt, { ...stand, y: base + metres(0.9) }]);
     if (seen && (!best || seen.worth > best.worth)) best = { snatch: { round, seed, cell, ...ring, keys: first, lock: second, ends: { ...stand, yaw: door.yaw + Math.PI }, seat: seen.seat }, worth: seen.worth };
     if (tried.size >= TRIED || best && best.worth > SEEN_WELL) break;
   }
