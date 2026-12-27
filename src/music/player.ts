@@ -53,9 +53,16 @@ export interface MusicPlayer {
   onChange?: (state: 'getting ready' | 'playing' | 'stopped') => void;
 }
 
-/** How long before a bar it is handed over, and how often that is looked at, in seconds. */
-const AHEAD = 0.35;
+/** How often it is looked at whether a bar is due to be handed over, in seconds. */
 const EVERY = 0.1;
+/**
+ * How long before a bar it is handed over, in seconds, between a least and a most. The longer it is, the later a change is
+ * heard; the shorter, the sooner a page too busy to look leaves a hole in the music.
+ */
+const [AHEAD, FURTHEST_AHEAD] = [0.4, 1.6];
+
+/** The next lead, from the one before and how long it is since the last look: at once longer after a stall, and slowly shorter again. */
+export const leadAfter = (lead: number, since: number): number => Math.min(FURTHEST_AHEAD, Math.max(AHEAD, since * 1.6, AHEAD + (lead - AHEAD) * 0.995));
 /** It begins once the sounds for its first few seconds are made; the rest are made faster than they are played. */
 const READY = 6;
 
@@ -73,6 +80,8 @@ export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): Mu
   let volume = 1;
   let request = 0;
   let roomMade = false;
+  let lead = AHEAD;
+  let lastLook = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
   let playing: {
     programme: Programme;
@@ -220,6 +229,7 @@ export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): Mu
 
   function silence(): void {
     clearInterval(timer);
+    lastLook = 0;
     playing = undefined;
     for (const [name, on] of waiting) if (on) off.delete(name); else off.add(name);
     waiting.clear();
@@ -248,6 +258,10 @@ export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): Mu
     if (!playing || !context) return;
     const { programme, needed, keys } = playing;
     const now = context.currentTime;
+    // By the page's own clock, but not over a time when it was hidden.
+    const look = performance.now() / 1000;
+    if (lastLook) lead = leadAfter(lead, Math.min(2, look - lastLook));
+    lastLook = look;
     if (playing.next === undefined) {
       for (const key of needed) if (sounds.has(key)) needed.delete(key);
       if (needed.size || !roomMade || context.state !== 'running') return;
@@ -260,7 +274,7 @@ export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): Mu
     }
     playing.bars = playing.bars.filter(({ until }) => until > now - 0.5);
     playing.ringing = playing.ringing.filter(({ until }) => until > now);
-    while (playing.next < now + AHEAD) {
+    while (playing.next < now + lead) {
       // After a pause of the page's: it goes on from here rather than hurrying to catch up.
       const start = Math.max(playing.next, now + 0.03);
       const bar = programme.next(playing.last, (which) => keys.get(which)!.every((key) => sounds.has(key)));
@@ -274,9 +288,9 @@ export function createMusicPlayer({ onSilent = 'play' }: PlayerOptions = {}): Mu
         for (const { gain } of playing.ringing) gain.gain.setTargetAtTime(0, start, 0.05);
         playing.ringing = [];
       }
-      const performance = programme.performances[bar.which];
-      const seconds = performance.seconds / performance.bars;
-      for (const one of performance.played) {
+      const own = programme.performances[bar.which];
+      const seconds = own.seconds / own.bars;
+      for (const one of own.played) {
         if (one.bar === bar.bar) sound(one, start + one.at - bar.bar * seconds, playing.ringing);
       }
       playing.bars.push({ ...bar, at: start, until: start + seconds });

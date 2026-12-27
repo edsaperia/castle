@@ -11,7 +11,7 @@ import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
 import { pitch } from '../src/music/pitch';
-import type { Bar, MusicPlayer, Programme } from '../src/music/player';
+import { leadAfter, type Bar, type MusicPlayer, type Programme } from '../src/music/player';
 import { barsIn, stepsPerBar } from '../src/music/theme';
 
 const ALL = Object.keys(CREW) as Crew[];
@@ -140,6 +140,22 @@ describe('the score', () => {
 
   it('waits for what is not made yet, and goes round meanwhile', () => {
     expect(run(times(['in play', 0], 1).concat(times(['done', 0], 2)), (which) => which !== SCENES.finale)).toEqual(['on plan 0', 'on plan 1', 'on plan 2']);
+  });
+});
+
+describe('the lead the player keeps', () => {
+  it('is short on a smooth page, longer than a stall at once, and shortens again in time', () => {
+    let lead = 0.4;
+    for (let k = 0; k < 50; k++) lead = leadAfter(lead, 0.1);
+    expect(lead).toBe(0.4);
+    lead = leadAfter(lead, 0.8);
+    expect(lead).toBeCloseTo(1.28, 6);
+    // Stalls that keep coming keep it: ten smooth looks between them are not enough to forget.
+    for (let k = 0; k < 10; k++) lead = leadAfter(lead, 0.1);
+    expect(lead).toBeGreaterThan(1);
+    for (let k = 0; k < 1200; k++) lead = leadAfter(lead, 0.1);
+    expect(lead).toBeLessThan(0.41);
+    expect(leadAfter(0.4, 30)).toBe(1.6);
   });
 });
 

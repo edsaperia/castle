@@ -108,13 +108,24 @@ try {
   assert.ok(inPlay > road + 1, `in play at ${inPlay.toFixed(1)} dB`);
   step(`at the gate the band comes in, at ${inPlay.toFixed(1)} dB`);
 
-  await page.tap('#cog');
+  await page.locator('#cog[aria-expanded="false"]').tap();
   await page.locator('#play-as').selectOption('mouse');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(3000);
   assert.equal(await checks('checks.music.heard'), 'On plan');
   assert.ok(await level() > -45, 'nothing after the tune went over to the mouse');
   step('the tune goes over to the mouse without a break');
 
+  // Each beat at once, which is far ahead of the plan.
+  const count = await checks<number>('checks.heist.plan.beats.length');
+  for (let i = 0; i < count - 1; i++) {
+    await place(await checks(`checks.heist.endOf(${i})`));
+    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
+  }
+  await heard('Swagger');
+  step('far ahead, the band swaggers');
+
+  await page.locator('#cog[aria-expanded="false"]').tap();
   const loud = await level();
   await page.locator('#music-volume').fill('10');
   await page.waitForTimeout(1200);
@@ -128,7 +139,7 @@ try {
   await page.locator('#music-on').check();
   await page.locator('#music-volume').fill('70');
   await page.keyboard.press('Escape');
-  await heard('On plan');
+  await heard('Swagger');
   step(`the cog turns it down (${loud.toFixed(1)} to ${quiet.toFixed(1)} dB), off and on, and keeps the choice`);
 
   const hide = (hidden: boolean) => page.evaluate((hidden: boolean) => {
@@ -141,15 +152,6 @@ try {
   await page.waitForFunction(() => (window as any).sound.contexts.at(-1).state === 'running', null, { timeout: 5000 });
   assert.equal(await contexts(), 1);
   step('it stops while the page is hidden, and goes on after');
-
-  // Each beat at once, which is far ahead of the plan.
-  const count = await checks<number>('checks.heist.plan.beats.length');
-  for (let i = 0; i < count - 1; i++) {
-    await place(await checks(`checks.heist.endOf(${i})`));
-    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
-  }
-  await heard('Swagger');
-  step('far ahead, the band swaggers');
 
   // Into the crown room, but not within reach of the crown.
   await page.evaluate(() => {
