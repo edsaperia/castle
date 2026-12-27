@@ -92,6 +92,19 @@ With `siteKind` `river` or `gorge` the castle stands across a **channel**: five 
 - **The far bank's ground floor** can't be reached at ground level over a river, so it has stairs down from the floors above, and `fillIn` checks that nothing there is an island.
 - **What is refused:** a concentric wall, whose bailey would be cut in half; symmetries with a quarter turn or a slanting mirror, but for their outline; and over a river, a castle laid out round its middle, since its hall runs from gate to gate on the ground, or one of fewer than 3 floors.
 
+## The climbing tower (`climbingTower.ts`)
+
+A castle of three or four floors has no window high enough, over a wall bare enough, for a heist's fox to climb to. One whose recipe says `climbingTower: 'one'`, as the campaign's first five do, is given a tower for it (#200). It is built only where somebody of the heist comes in `by a window`.
+
+- **Where:** outside the curtain wall and against it, three cells along the wall (10 m) and two out from it. So nothing of the castle is moved, and its three free sides go straight down to the ground with only air before them: three cells before its front, and one at each side.
+- **What:** solid stone as high as the wall. On the wall-walk's floor, a chamber with a door to the walk. Over that, a chamber on each floor up to the window's: the third floor in a castle of three (its sill is 9 m up), and the fourth in a castle of four (13 m). A spiral stair in one of the back corners joins them. The dressing puts a bare storey on top, with battlements, and one more on the stair (`src/castle/roofs.ts`), so that it stands over the castle beside it.
+- **Which stretch of wall:** the nearest on foot to the fox's first stop, no more than 32 cells from the tower's door, and rather near the front, for it to be seen from the road. It is no nearer than 18 m to a gate, not over a river or a gorge, and off the line of the secret passage.
+- **When:** last of all, on a plan that is finished, dug and answered. Its rooms, ways and stairs are listed after the others, and `plan.climbingTower` names them. The stair is an octagon, which takes the corners off the cells beside it, so ways between those get their edges again.
+- **The way on** from its window is kept clear of furniture, but for the middles of the rooms that the heist asked for (`roundStops` in `climbWindow.ts`): those keep the tables and shelves that a player knows them by.
+- **If there is no place for it,** `firstHeistPlan` goes on to the next seed's castle. That was so for 0 of 20 seeds of Mousehold, 1 of Belfry Crag, 2 of Houndsmoor, 3 of Goosemere and 4 of Peacock Bridge.
+
+The window itself is chosen as in any castle (`src/castle/climbWindow.ts`), but only from the tower's highest chamber.
+
 ## When no castle is found
 
 The generator counts its corridor searches and stops after 20,000 for one castle, about 4 seconds on the build machine. It counts work rather than time, so a castle comes out the same on a slow phone. It then throws `NoFloorPlan`, whose message says to try another seed, or fewer paths or other rooms, and with anything grand, or less of it. This is rare, and only with many paths: see the pull request for the measured rates.

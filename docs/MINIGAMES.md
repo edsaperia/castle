@@ -62,7 +62,8 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 
 **The open window** (`src/castle/climbWindow.ts`). A heist's castle has one, chosen as its stone is dressed, for only then is it known what stands before a wall:
 
-- in a room or corridor on the fourth floor or higher (12 m), over two storeys or more of straight wall at least 4.6 m wide, with 4.8 m of open air before it, and clear of balconies and roofs;
+- in a castle with a climbing tower, in the tower's highest chamber, on the third floor or the fourth; in any other,
+  in a room or corridor on the fourth floor or higher (12 m), over two storeys or more of straight wall at least 4.6 m wide, with 4.8 m of open air before it, and clear of balconies and roofs;
 - among those, the best by how near it is on foot to the climber's first stop (no more than 38 cells), and then by more clear storeys, more air, more width, and how far one sees from there.
 
 The dressing leaves out its glass, and any window right under it, buttresses, flying buttresses and banners on that wall, and keeps the way on from it clear of furniture. `features/openWindow.ts` draws its casements, its curtain and its light, and puts something solid in it, so that nobody who walks in the room falls out. `Sightlines` is told of it, for one sees in and out by it.
@@ -75,19 +76,19 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Pressing wildly:** a leap pressed far too soon is a *fumble*, and each in a row costs more than the last, up to four times as much, in time (0.45 s) and in grip (9%). In the first round, over 38 castles' walls, a careful script takes 14 s and never falls; one that hammers the button takes 32 s and falls three times. **What comes after ivy** is laid in reach of where the ivy will have slid to, for 1.8 s of thinking in the first round and 0.6 s in the last.
 
-**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. Below five floors a castle seldom or never has a window to climb to:
+**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. Below five floors a castle seldom has a window to climb to by itself, so the first five are given [a tower for it](FLOORPLAN.md#the-climbing-tower-climbingtowerts):
 
-| | Floors | Open with the window | Planning, middle and worst |
-|---|---|---|---|
-| Mousehold | 3 | 0 of 20 | 0.1 s, 0.2 s |
-| Belfry Crag | 3 | 0 | 0.2 s, 0.3 s |
-| Houndsmoor | 3 | 0 | 1.2 s, 3.9 s |
-| Goosemere | 4 | 0 | 0.4 s, 0.8 s |
-| Peacock Bridge | 4 | 3 | 0.2 s, 0.5 s |
-| Owlscar | 5 | 20 | 0.7 s, 1.4 s |
-| Foxhall | 7 | 18 | 0.7 s, 2.5 s |
+| | Floors | Open with the window: before the tower, with it | The climb | The walk on from it: before, with it |
+|---|---|---|---|---|
+| Mousehold | 3 | 0 of 20, 20 | 6.1 m | 32 m, 38 m |
+| Belfry Crag | 3 | 0, 20 | 6.0 m | 33 m, 37 m |
+| Houndsmoor | 3 | 0, 20 | 6.0 m | 63 m, 66 m |
+| Goosemere | 4 | 0, 20 | 10.4 m | 84 m, 92 m |
+| Peacock Bridge | 4 | 3, 20 | 10.2 m | 81 m, 93 m |
+| Owlscar | 5 | 20 | | |
+| Foxhall | 7 | 20 | | |
 
-The rest open with a climb over the battlements, which in these castles is 2 m. A window on the third floor (9 m) was tried for them. It gives none that can be climbed to: their high walls are nearly all behind the gatehouse, or rise from a roof on their own floor. What would give them one is a tower in the floor plan: a room on the top floor but one or two, three cells wide, flush with an outside wall away from the gate, with wall straight down to the ground under it, no wall-walk before it and no roof against it.
+Without a tower they opened with a climb of 2 to 4 m over the battlements, or with none. A plan takes as long to make as before: about 0.1 s, and 1 s for Houndsmoor.
 
 **How many castles have one:** 38 of the seeds 1 to 40, with a walk of 48 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 

@@ -89,6 +89,14 @@ describe('the climbing tower', () => {
     expect(planFor(recipeOf('mousehold', 1), 1).plan.climbingTower).toBeUndefined();
   });
 
+  // The way on from this castle's window goes right through the great hall, which a player knows by its long table.
+  it('leaves the rooms of the heist what they are known by, where the way on from its window goes through them', () => {
+    const { plan, climbTo, furnishings: { models, pieces } } = dressCastle(heistPlan('mousehold', 19));
+    const hall = plan.rooms.find(({ purpose }) => purpose === 'great hall')!;
+    expect(climbTo!.way.filter(({ floor, cell }) => floor === hall.floor && hall.cells.includes(cell)).length).toBeGreaterThan(2);
+    expect(pieces.filter(({ room, model }) => room === hall.id && models[model].kind === 'Trestle table')).toHaveLength(1);
+  });
+
   describe('of Mousehold', () => {
     let dressed: DressedCastle;
     let level: Level;

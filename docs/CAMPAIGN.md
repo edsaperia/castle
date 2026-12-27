@@ -28,6 +28,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
 - **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each sketch is drawn from its recipe: its size, floors, wall, towers, site and gate. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it.
+- **The first five ask for `climbingTower: 'one'`**, a tower outside their wall for the fox to climb, to an open window ([FLOORPLAN.md](FLOORPLAN.md#the-climbing-tower-climbingtowerts)). The last two have such a window by themselves.
 - **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
 
 ## Winning, and stars
