@@ -94,6 +94,11 @@ try {
   }
   assert.ok(briefing.length >= 6, briefing.join(' / '));
   step(`the briefing, ${briefing.length} lines, each said as it is shown: “${briefing[2]}”`);
+  // Round the castle and on to the wall: told of in the air, and then no more while the climb lasts.
+  await until('checks.opening.stage === "wall" && !checks.narrator.isTelling', 180_000);
+  await page.waitForTimeout(3000);
+  assert.equal(await checks('checks.narrator.voice.last'), 'First, I scale the wall.');
+  step('in the air, “First, I scale the wall.”, and on it he leaves the paws their quiet');
 
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no&slack=900');
   await until('checks && checks.heist.toSay && checks.narrator.voice.has("The door straight ahead.")', 240_000);
@@ -125,6 +130,10 @@ try {
   assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('Leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
+  // A minigame: one line as it begins.
+  assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
+  await until('/^(Too much light in here\\. )?Out with the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
+  step(`a minigame begins with “${await checks<string>('checks.narrator.voice.last')}”`);
   assert.deepEqual(errors, []);
   step('no errors');
 } finally {
