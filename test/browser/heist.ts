@@ -57,8 +57,11 @@ const starts = await heist<{ who: string; by: string; at: { x: number; y: number
 assert.deepEqual(starts.map(({ who }) => who), ['fox', 'mouse', 'bat', 'dachshund']);
 const here = () => page.evaluate(() => { const { heist, fox } = (window as any).castleChecks; return { ...heist.player, animal: fox().animal }; }) as Promise<{ x: number; y: number; z: number; animal: string }>;
 const isAt = async (spot: { x: number; z: number }, animal: string) => {
-  // The player is where the last picture had them.
-  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  // The player is where the last picture had them, and a slow machine draws the first one after a cut late: up to 5 s for it.
+  await page.waitForFunction(([x, z, animal]: [number, number, string]) => {
+    const { heist, fox } = (window as any).castleChecks;
+    return heist.player && Math.hypot(heist.player.x - x, heist.player.z - z) < 0.3 && fox().animal === animal;
+  }, [spot.x, spot.z, animal] as [number, number, string], { timeout: 5_000 }).catch(() => {});
   const now = await here();
   assert.ok(Math.hypot(now.x - spot.x, now.z - spot.z) < 0.3 && now.animal === animal, `the ${now.animal} at ${now.x}, ${now.z}, and not the ${animal} at ${spot.x}, ${spot.z}`);
 };
