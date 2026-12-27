@@ -13,6 +13,8 @@ export interface TrapFloor extends Board {
   readonly isFalse: Uint8Array;
   /** The stone that Mouse begins on. None beside it is false. */
   readonly start: number;
+  /** The row that the lever is at the end of, beyond the last column. */
+  readonly lever: number;
   /** How often something has to be worked out on the way. */
   readonly steps: number;
 }
@@ -31,7 +33,14 @@ export function beside({ wide, high, open }: Board, stone: number): number[] {
 /** What is heard at a stone: how many beside it are false. */
 export const heardAt = (floor: TrapFloor, stone: number): number => beside(floor, stone).reduce((sum, other) => sum + floor.isFalse[other], 0);
 
-export const isAcross = ({ wide }: Board, stone: number): boolean => stone % wide === wide - 1;
+/** The row nearest the middle that has a stone in a column. */
+function middleRow({ wide, high, open }: Board, column: number): number | undefined {
+  const off = (row: number) => Math.abs(row - (high - 1) / 2);
+  return [...Array(high).keys()].filter((row) => open[row * wide + column]).sort((a, b) => off(a) - off(b))[0];
+}
+
+/** Within reach of the lever: at the end of its row, or of one beside it. */
+export const isAcross = ({ wide, lever }: TrapFloor, stone: number): boolean => stone % wide === wide - 1 && Math.abs(Math.floor(stone / wide) - lever) <= 1;
 
 /** The stones that are sound for certain once one is trodden on: itself, and where nothing is heard, all beside it, and so on. In the order they are come to, each with how many stones off it is. */
 export function opensFrom(floor: TrapFloor, stone: number, isOpen: (stone: number) => boolean): { stone: number; after: number }[] {
@@ -96,24 +105,23 @@ export function crossByThought(floor: TrapFloor, most: 1 | 2 = 2): { steps: numb
 }
 
 /** One floor laid at random. */
-function lay(board: Board, round: Round, seed: number, start: number, rng: Rng): TrapFloor {
+function lay(board: Board, round: Round, seed: number, start: number, lever: number, rng: Rng): TrapFloor {
   const isFalse = new Uint8Array(board.open.length);
   const quiet = new Set([start, ...beside(board, start)]);
   const free = [...board.open.keys()].filter((stone) => board.open[stone] && !quiet.has(stone));
   for (let left = Math.round(free.length * TRAP[round].share); left > 0 && free.length; left--) isFalse[free.splice(Math.floor(rng() * free.length), 1)[0]] = 1;
-  return { ...board, round, seed, isFalse, start, steps: 0 };
+  return { ...board, round, seed, isFalse, start, lever, steps: 0 };
 }
 
 /** The floor for a round and a seed: one that can be crossed by thinking, with as much to work out as the round asks, or as near to that as was found. */
 export function layFloor(board: Board, round: Round, seed: number): TrapFloor | undefined {
   const rng = createRng((seed * 7331 + round * 97) ^ 0x7a9);
   const { thought, steps: [least, most] } = TRAP[round];
-  const left = [...Array(board.high).keys()].map((row) => row * board.wide).filter((stone) => board.open[stone])
-    .sort((a, b) => Math.abs(Math.floor(a / board.wide) - (board.high - 1) / 2) - Math.abs(Math.floor(b / board.wide) - (board.high - 1) / 2));
-  if (!left.length) return undefined;
+  const [first, last] = [middleRow(board, 0), middleRow(board, board.wide - 1)];
+  if (first === undefined || last === undefined) return undefined;
   let best: { floor: TrapFloor; off: number } | undefined;
   for (let tries = 0; tries < 500; tries++) {
-    const floor = lay(board, round, seed, left[0], rng);
+    const floor = lay(board, round, seed, first * board.wide, last, rng);
     const crossed = crossByThought(floor, thought);
     if (!crossed) continue;
     const off = Math.max(0, least - crossed.steps, crossed.steps - most) + (crossed.hardest < thought ? 2 : 0);

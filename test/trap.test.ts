@@ -11,7 +11,7 @@ const TICK = 1 / 60;
 /** A floor drawn from the far row to the near one: `S` where Mouse begins, `*` a false stone, a space where there is none. */
 function drawn(rows: string[], round: Round = 1): TrapFloor {
   const near = [...rows].reverse().join('');
-  return { wide: rows[0].length, high: rows.length, round, seed: 1, steps: 0, open: Uint8Array.from(near, (c) => (c === ' ' ? 0 : 1)), isFalse: Uint8Array.from(near, (c) => (c === '*' ? 1 : 0)), start: near.indexOf('S') };
+  return { wide: rows[0].length, high: rows.length, round, seed: 1, steps: 0, open: Uint8Array.from(near, (c) => (c === ' ' ? 0 : 1)), isFalse: Uint8Array.from(near, (c) => (c === '*' ? 1 : 0)), start: near.indexOf('S'), lever: Math.floor(rows.length / 2) };
 }
 const whole = (wide: number, high: number): Board => ({ wide, high, open: new Uint8Array(wide * high).fill(1) });
 /** As large as the rooms that each round looks for: three stones for every two squares of a metre. */
@@ -61,7 +61,7 @@ describe.each(ROUNDS)('the floors of round %i', (round) => {
     for (const floor of floors) {
       const crossed = crossByThought(floor, TRAP[round].thought)!;
       expect([...crossed.opened].some((stone) => floor.isFalse[stone])).toBe(false);
-      expect([...crossed.opened].some((stone) => stone % floor.wide === floor.wide - 1)).toBe(true);
+      expect([...crossed.opened].some((stone) => stone % floor.wide === floor.wide - 1 && Math.abs(Math.floor(stone / floor.wide) - floor.lever) <= 1)).toBe(true);
       expect(crossed.hardest).toBe(TRAP[round].thought);
       expect(crossed.steps).toBeGreaterThanOrEqual(TRAP[round].steps[0]);
       expect(crossed.steps).toBeLessThanOrEqual(TRAP[round].steps[1]);
@@ -133,8 +133,6 @@ describe('a run over the trap floor', () => {
     const run = start(drawn(SMALL));
     tap(run, 11, 0.5);
     expect([run.doing, run.falls]).toEqual(['hangs', 1]);
-    tap(run, 0, 0.5);
-    expect(run.chalked.has(0)).toBe(false);
     tick(run, FALLS);
     expect([run.doing, run.at]).toEqual(['stands', { x: 0, y: 1 }]);
     // Known from now on: nobody treads on it again, and it counts as pegged.
@@ -144,13 +142,38 @@ describe('a run over the trap floor', () => {
     expect(sorted(run.chalked.keys())).toEqual([0, 1, 2, 5, 6, 7, 10]);
   });
 
-  it('steps out of the way of a number it stands on, once there is nothing to do', () => {
-    const run = start(drawn(['.....', 'S..*.']));
-    tap(run, 1);
-    tap(run, 2, 0.4);
-    expect(run.at).toEqual({ x: 2, y: 0 });
-    tick(run, 1);
-    expect(run.at).toEqual({ x: 1, y: 0 });
+  it('has the pegs in hand after a tap on the pouch, until another', () => {
+    const run = start(drawn(SMALL));
+    const pouch = () => tick(run, 0.1, { touches: [finger('down', -3, 0), finger('up', -3, 0)] });
+    pouch();
+    expect(run.isPegging).toBe(true);
+    tap(run, 11);
+    tap(run, 10);
+    tap(run, 10);
+    // A stone it knows is still run to.
+    expect([sorted(run.pegs), run.falls, run.at]).toEqual([[11], 0, { x: 0, y: 1 }]);
+    pouch();
+    tap(run, 10);
+    expect([run.isPegging, run.chalked.has(10)]).toEqual([false, true]);
+  });
+
+  it('does what is tapped while it hangs, as soon as it is out', () => {
+    const run = start(drawn(SMALL));
+    tap(run, 11, 0.5);
+    tap(run, 0, 0.5);
+    expect(run.chalked.has(0)).toBe(false);
+    tick(run, FALLS);
+    expect(run.chalked.has(0)).toBe(true);
+  });
+
+  it('does every stone that is tapped, in order, however quickly', () => {
+    const run = start(drawn(SMALL));
+    for (const stone of [0, 7, 2, 12]) tap(run, stone, 3 * TICK);
+    expect(run.waiting.length).toBeGreaterThan(1);
+    tick(run, 2);
+    expect(run.waiting).toEqual([]);
+    expect(run.chalked.has(12)).toBe(true);
+    expect(run.falls).toBe(0);
   });
 
   it('pulls the lever once it is across, locks every false stone, and is over', () => {

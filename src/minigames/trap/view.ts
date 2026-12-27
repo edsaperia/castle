@@ -17,7 +17,7 @@ const [KNEE, KEPT, OVER] = [metres(0.45), metres(2.2), metres(8)];
 const THICK = metres(0.09);
 /** A stone nobody has trodden on stands so much higher than one that is chalked. */
 const PROUD = metres(0.05);
-const COLOURS = { unknown: 0x9d9384, known: 0xe6ddca, locked: 0xf2d999, held: 0xd9b06a, peg: 0xc23b2b, shown: 0xffd27a } as const;
+const COLOURS = { unknown: 0x8f8576, known: 0xf2ead8, locked: 0xf2d999, held: 0xd9b06a, peg: 0xc23b2b, shown: 0xffd27a } as const;
 /** As those who have played the classic know them, but for chalk on pale stone. */
 const NUMBERS = ['#2f63b8', '#2f7d3c', '#c0352b', '#5b3590', '#8a4a1d', '#1f7f86', '#3a3a3a', '#777777'];
 
@@ -27,6 +27,9 @@ function numberPicture(number: number): THREE.CanvasTexture {
   const pen = canvas.getContext('2d')!;
   pen.font = 'bold 78px Georgia, serif';
   [pen.textAlign, pen.textBaseline, pen.fillStyle] = ['center', 'middle', NUMBERS[number - 1]];
+  // A pale edge, to be read over Mouse as well.
+  [pen.strokeStyle, pen.lineWidth, pen.lineJoin] = ['#f2ead8', 9, 'round'];
+  pen.strokeText(String(number), 48, 53);
   pen.fillText(String(number), 48, 53);
   const picture = new THREE.CanvasTexture(canvas);
   picture.colorSpace = THREE.SRGBColorSpace;
@@ -55,19 +58,26 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
   slabs.setColorAt(0, new THREE.Color());
   const bed = add(new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(STONE, STONE).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x14100c })), stones.length));
   keep(bed);
-  const numbers = NUMBERS.map((_, k) => many(new THREE.PlaneGeometry(STONE * 0.72, STONE * 0.72).rotateX(-Math.PI / 2), keep(new THREE.MeshBasicMaterial({ map: keep(numberPicture(k + 1)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), stones.length));
+  const numbers = NUMBERS.map((_, k) => many(new THREE.PlaneGeometry(STONE * 0.72, STONE * 0.72).rotateX(-Math.PI / 2), keep(new THREE.MeshBasicMaterial({ map: keep(numberPicture(k + 1)), transparent: true, depthWrite: false, depthTest: false })), stones.length));
+  // Over Mouse too, who else stands before what is to be read.
+  for (const mesh of numbers) mesh.renderOrder = 5;
   const [pole, flag] = [new THREE.CylinderGeometry(STONE * 0.05, STONE * 0.05, STONE * 0.7, 6).translate(0, STONE * 0.35, 0), new THREE.ConeGeometry(STONE * 0.2, STONE * 0.34, 4).rotateZ(-Math.PI / 2).translate(STONE * 0.19, STONE * 0.56, 0)];
   const red = keep(new THREE.MeshLambertMaterial({ color: COLOURS.peg, emissive: 0x5a120c }));
   const pegs = [many(pole, plain, stones.length + 8), many(flag, red, stones.length + 8)];
   const ring = add(new THREE.Mesh(keep(new THREE.RingGeometry(STONE * 0.42, STONE * 0.56, 28).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, depthTest: false }))));
   const frame = add(new THREE.Mesh(keep(new THREE.RingGeometry(STONE * 0.6, STONE * 0.7, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }))));
-  const pouch = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(STONE * 0.62, STONE * 0.5, STONE * 0.22, 12)), keep(new THREE.MeshLambertMaterial({ color: 0x7a4c2a, emissive: 0x2a180c }))));
+  const glow = keep(new THREE.MeshLambertMaterial({ color: 0x8a5a34, emissive: 0x3a2412 }));
+  const pouch = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(STONE * 0.62, STONE * 0.5, STONE * 0.22, 12)), glow));
   const lamp = add(new THREE.PointLight(0xffdcae, 4 * (board.wide / 9) ** 2, 0, 2));
   const middle = stoneAt(ground, (board.wide - 1) / 2, (board.high - 1) / 2);
   lamp.position.set(middle.x, middle.y + 1.7 * (board.wide / 9), middle.z);
   const under = add(new THREE.Mesh(keep(new THREE.CircleGeometry(metres(60), 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x16130f }))));
   under.position.set(middle.x, ground.origin.y - metres(0.3), middle.z);
-  const lever = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.09), metres(1), metres(0.09)).translate(0, metres(0.5), 0)), red));
+  // An iron arm with a red knob, in a block of stone.
+  const iron = keep(lightByCarried(new THREE.MeshLambertMaterial({ color: 0x4a4b50 }), carried));
+  const block = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.5), metres(0.36), metres(0.8)).translate(0, metres(0.18), 0)), plain));
+  const lever = add(new THREE.Group());
+  lever.add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.12), metres(1.15), metres(0.12)).translate(0, metres(0.57), 0)), iron), new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.17), 14, 10).translate(0, metres(1.2), 0)), red));
   const [matrix, spot, lie, size, colour] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Color()];
   stones.forEach((stone, i) => { const { x, y, z } = at(stone); bed.setMatrixAt(i, matrix.compose(spot.set(x, y + 0.003, z), upright, size)); });
   let clock = 0;
@@ -97,7 +107,7 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
         if (tipped !== undefined && !isLocked) lie.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.min(1.25, (now.time - tipped) * 7)));
         slabs.setMatrixAt(slab, matrix.compose(spot.set(x, y + THICK * 0.5 + PROUD + high - (tipped !== undefined && !isLocked ? THICK : 0), z), lie, size));
         const tone = 0.94 + 0.06 * Math.sin(stone * 12.9898);
-        slabs.setColorAt(slab++, colour.setHex(isLocked ? COLOURS.locked : stone === now.shown ? COLOURS.shown : isKnown ? COLOURS.known : COLOURS.unknown).multiplyScalar(tone * (stone === now.shown ? 1 + 0.25 * Math.sin(clock * 6) : 1)));
+        slabs.setColorAt(slab++, colour.setHex(isLocked ? COLOURS.locked : stone === now.shown ? COLOURS.shown : now.waiting.includes(stone) ? COLOURS.held : isKnown ? COLOURS.known : COLOURS.unknown).multiplyScalar(tone * (stone === now.shown ? 1 + 0.25 * Math.sin(clock * 6) : 1)));
         const top = y + THICK + PROUD + high + 0.002;
         const number = isKnown ? heardAt(floor, stone) : 0;
         if (number) {
@@ -109,15 +119,16 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
       }
       if (carriedPeg) putPeg(carriedPeg.x, ground.origin.y + metres(0.2), carriedPeg.z, 1.25);
       pouch.visible = pouchAt !== undefined;
+      glow.emissive.setHex(now.isPegging ? 0x9a5a1c : 0x3a2412);
       if (pouchAt) {
         const { x, y, z, size: k } = pouchAt;
         pouch.position.set(x, y, z);
         pouch.scale.setScalar(k);
-        for (const [dx, dz] of [[-0.2, 0.1], [0.12, -0.15], [0.2, 0.2]]) putPeg(x + dx * STONE * k, y, z + dz * STONE * k, 0.9 * k);
+        for (const [dx, dz] of [[-0.2, 0.1], [0.12, -0.15], [0.2, 0.2]]) putPeg(x + dx * STONE * k, y + (now.isPegging ? STONE * 0.12 * k : 0), z + dz * STONE * k, (now.isPegging ? 1.25 : 0.95) * k);
       }
       slabs.count = slab;
       for (const mesh of pegs) mesh.count = peg;
-      numbers.forEach((mesh, k) => { mesh.count = counts[k]; mesh.instanceMatrix.needsUpdate = true; });
+      numbers.forEach((mesh, k) => { (mesh.material as THREE.Material).depthTest = off < 1 || now.since !== undefined; mesh.count = counts[k]; mesh.instanceMatrix.needsUpdate = true; });
       for (const mesh of [slabs, ...pegs]) mesh.instanceMatrix.needsUpdate = true;
       slabs.instanceColor!.needsUpdate = true;
       ring.visible = now.held !== undefined && now.held.share > 0.25;
@@ -125,8 +136,10 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
       frame.visible = now.cursor !== undefined;
       if (now.cursor !== undefined) { const { x, y, z } = at(now.cursor); frame.position.set(x, y + THICK + PROUD + 0.012, z); frame.rotation.y = turn; }
       const pulled = now.since === undefined ? 0 : Math.min(1, Math.max(0, (now.since - LOCKS.lever) * 5));
-      const by = stoneAt(ground, board.wide - 0.3, now.since === undefined ? (board.high - 1) / 2 : now.at.y);
-      lever.position.set(by.x, by.y, by.z);
+      const by = stoneAt(ground, board.wide - 0.1, floor.lever);
+      block.position.set(by.x, by.y, by.z);
+      block.quaternion.copy(upright);
+      lever.position.set(by.x, by.y + metres(0.1), by.z);
       lever.quaternion.copy(upright).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.6 - 1.2 * pulled));
     },
     dispose() {

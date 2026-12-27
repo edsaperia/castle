@@ -3,9 +3,9 @@
 // is known from then on. Plain data, with no drawing and no browser.
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { beside, heardAt, isAcross, opensFrom, workOut, type TrapFloor } from './floor';
-import { ASIDE, FALLS, FINGER, HELP, LOCKS, PACE, TRAP } from './measures';
+import { FALLS, FINGER, HELP, LOCKS, PACE, TRAP } from './measures';
 
-export type TrapKind = 'steps' | 'chalks' | 'pegs' | 'unpegs' | 'carries' | 'pegged' | 'far' | 'falls' | 'climbs out' | 'shows' | 'across' | 'lever' | 'locks' | 'locked';
+export type TrapKind = 'steps' | 'chalks' | 'pegs' | 'unpegs' | 'carries' | 'in hand' | 'put by' | 'pegged' | 'sweeps' | 'far' | 'falls' | 'climbs out' | 'shows' | 'across' | 'lever' | 'locks' | 'locked';
 export interface TrapHappening extends Happening<TrapKind> { readonly stone?: number }
 export interface Place { readonly x: number; readonly y: number }
 
@@ -24,6 +24,10 @@ export interface TrapRun {
   readonly cursor: number | undefined;
   /** A peg in the fingers, from the pouch: where on the picture. */
   readonly carried: Place | undefined;
+  /** Whether pegs are in hand, by a tap on the pouch: a tap on a stone then puts one in it, or takes it out. */
+  readonly isPegging: boolean;
+  /** Stones that were tapped, and that Mouse has still to come to. */
+  readonly waiting: readonly number[];
   /** The stone under a finger that stays, and how far it is on the way to a peg, from 0 to 1. */
   readonly held: { readonly stone: number; readonly share: number } | undefined;
   /** A stone that must be sound, once help comes. */
@@ -56,8 +60,10 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
   let on = floor.start;
   let doing: TrapRun['doing'] = 'stands';
   let until = 0;
-  let idleSince = 0;
   let finger: { id: number; from: Place; at: Place; since: number; stone: number | undefined; isSpent: boolean; isPeg: boolean } | undefined;
+  let isPegging = false;
+  /** Tapped while Mouse was at something else: done in their order. */
+  const waiting: number[] = [];
   let cursor: number | undefined;
   let moves = 0;
   let shown: number | undefined;
@@ -112,8 +118,11 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
   }
 
   function tap(stone: number) {
-    if (doing === 'hangs' || acrossAt !== undefined) return;
-    if (tipped.has(stone)) return;
+    if (acrossAt !== undefined || tipped.has(stone)) return;
+    if (doing !== 'stands') {
+      if (!waiting.includes(stone)) waiting.push(stone);
+      return;
+    }
     if (pegs.has(stone)) {
       tell('pegged', stone);
       return;
@@ -126,7 +135,9 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
     const round = beside(floor, stone);
     const marked = round.filter((other) => pegs.has(other) || tipped.has(other)).length;
     const rest = round.filter((other) => !isKnown(other) && !pegs.has(other) && !tipped.has(other));
-    goTo(stone, marked === heardAt(floor, stone) ? rest : []);
+    const isAll = marked > 0 && marked === heardAt(floor, stone) && rest.length > 0;
+    if (isAll) tell('sweeps', stone);
+    goTo(stone, isAll ? rest : []);
   }
 
   function peg(stone: number, isPut = !pegs.has(stone)) {
@@ -154,7 +165,14 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
     if (isPeg) {
       const under = stoneAt(place);
       if (under !== undefined) peg(under, true);
-    } else if (!isSpent && stone !== undefined && Math.hypot(x - from.x, y - from.y) <= FINGER.still) tap(stone);
+      else if (isPouch(place)) {
+        isPegging = !isPegging;
+        tell(isPegging ? 'in hand' : 'put by');
+      }
+    } else if (!isSpent && stone !== undefined && Math.hypot(x - from.x, y - from.y) <= FINGER.still) {
+      if (isPegging && !isKnown(stone)) peg(stone);
+      else tap(stone);
+    }
   }
 
   function byKeys(seconds: number, { right, up, press, turn }: Asked) {
@@ -237,30 +255,6 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
 
   const nowDoing = () => doing;
 
-  /** How much there is to read that Mouse would stand before, on this stone: its own number, and what is just beyond it. */
-  function covers(stone: number): number {
-    const beyond = stone + wide;
-    const isRead = beyond < floor.open.length && floor.open[beyond] === 1 && (!isKnown(beyond) || heardAt(floor, beyond) > 0);
-    return (heardAt(floor, stone) > 0 ? 2 : 0) + (isRead ? 1 : 0);
-  }
-
-  /** Out of the way of the numbers, when there is nothing to do: to the nearest stone where Mouse covers least. */
-  function stepAside() {
-    if (time - idleSince < ASIDE.after) return;
-    const here = covers(on);
-    let best: { path: number[]; worth: number } | undefined;
-    for (const stone of here ? chalked.keys() : []) {
-      const less = here - covers(stone);
-      const found = less > 0 ? wayTo(stone) : undefined;
-      if (!found || found.length > ASIDE.far) continue;
-      const worth = less * ASIDE.far - found.length;
-      if (!best || worth > best.worth) best = { path: found, worth };
-    }
-    if (!best) return;
-    path = best.path;
-    doing = 'runs';
-  }
-
   function help() {
     if (shown !== undefined || time < TRAP[floor.round].par * HELP.after || time - quietSince < HELP.quiet) return;
     // By thinking alone, from what is chalked: whatever must be false on the way is taken as known.
@@ -281,13 +275,14 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
   }
 
   return {
-    floor, chalked, pegs, tipped, happenings,
+    floor, chalked, pegs, tipped, happenings, waiting,
     par: TRAP[floor.round].par,
     get at() { return at; },
     get way() { return way; },
     get doing() { return acrossAt !== undefined ? 'pulls' : doing; },
     get cursor() { return cursor; },
     get carried() { return finger?.isPeg ? finger.at : undefined; },
+    get isPegging() { return isPegging; },
     get held() { return finger && !finger.isSpent && !finger.isPeg && finger.stone !== undefined && !isKnown(finger.stone) ? { stone: finger.stone, share: Math.min(1, (time - finger.since) / FINGER.holds) } : undefined; },
     get shown() { return shown; },
     get time() { return time; },
@@ -308,16 +303,16 @@ export function startTrap(floor: TrapFloor, stoneAt: (place: Place) => number | 
         move(seconds);
         help();
         const now: TrapRun['doing'] = nowDoing();
-        if (now !== 'stands') idleSince = time;
         if (isAcross(floor, on) && now !== 'hangs' && now !== 'runs') {
           acrossAt = time;
           finger = undefined;
           tell('across', on);
+        } else if (now === 'stands' && waiting.length) {
+          tap(waiting.shift()!);
         } else if (now === 'stands' && path.length === 0) {
           // A silent stone may have opened the far side: Mouse goes on over it by itself.
           const far = [...chalked.keys()].filter((stone) => isAcross(floor, stone) && wayTo(stone));
-          if (!far.length) stepAside();
-          else goTo(far.sort((a, b) => wayTo(a)!.length - wayTo(b)!.length)[0]);
+          if (far.length) goTo(far.sort((a, b) => wayTo(a)!.length - wayTo(b)!.length)[0]);
         }
         return;
       }
