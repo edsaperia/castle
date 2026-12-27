@@ -63,6 +63,7 @@ import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
+import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
 import type { CrewName } from './heist/ask';
 import { aloud, beginning, WARNINGS } from './heist/spoken';
@@ -713,6 +714,8 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** A grunt or a gasp of whoever is played, now and then. */
+const smallSounds = createSmallSounds();
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
@@ -726,7 +729,10 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
-  if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
+  if (isInMinigame) {
+    const heard = minigames.heard(fox.animal.name);
+    sounds.hear([...heard, ...smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard })]);
+  } else sounds.hear(smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard: [] }));
 }
 /** Who has had a word of their own as they were first played in this heist, and as they sat down; and how often the table has been sat down at. */
 const greeted = new Set<string>();
