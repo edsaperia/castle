@@ -4,7 +4,8 @@
   z-index: 2;
   top: calc(10px + var(--safe-top));
   left: calc(10px + var(--safe-left));
-  max-width: min(360px, 0.42 * var(--drawn-wide));
+  box-sizing: border-box;
+  max-width: min(384px, calc(0.5 * var(--drawn-wide) - 98px - var(--safe-left)));
   padding: 8px 12px 9px;
   border-radius: 8px;
   background: rgb(36 32 28 / 72%);
@@ -57,6 +58,12 @@
   pointer-events: none;
 }
 
+/* With something to aim, the task is longer: this goes under it. */
+body.minigame-aims #minigame-now {
+  top: calc(94px + var(--safe-top));
+  max-width: calc(var(--drawn-wide) - 300px);
+}
+
 #minigame-now.shown {
   opacity: 1;
 }
@@ -64,10 +71,11 @@
 #minigame-meter {
   position: fixed;
   z-index: 2;
-  top: calc(20px + var(--safe-top));
+  top: calc(14px + var(--safe-top));
   left: 50%;
   width: 150px;
-  height: 9px;
+  height: 17px;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1.5px solid rgb(250 247 240 / 75%);
   border-radius: 6px;
@@ -88,8 +96,51 @@
   background: #e8c97a;
 }
 
+#minigame-meter b {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font: 600 11px/14px system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+
 #minigame-meter.low span {
   background: #e2674a;
+}
+
+/* The aim: a ring that closes as the bow steadies, gold when it is on its mark, and drawn round as the bow is wound. */
+#minigame-aim {
+  --size: calc(26px + 26px * var(--open, 1));
+
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: conic-gradient(#faf7f0 var(--ready, 360deg), rgb(47 43 38 / 45%) 0);
+  mask: radial-gradient(circle at center, #000 2px, transparent 3px calc(var(--size) / 2 - 3.5px), #000 calc(var(--size) / 2 - 2.5px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#minigame-aim.shown {
+  display: block;
+}
+
+#minigame-aim.winding {
+  opacity: 0.5;
+}
+
+#minigame-aim.on {
+  background: #ffc83d;
+}
+
+.making #minigame-aim {
+  display: none;
 }
 
 #minigame-card {

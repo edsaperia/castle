@@ -23,6 +23,18 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 
+## Cast and cuts
+
+Ed, 2026-12-27: "Once we have multiple character models we can cut between them (full screen, with a film-like transition)", and "Make all three, we can have variety based on scene / character". When the next beat is another of the crew's, the picture cuts to them, where they are, facing the way they last faced; the one before stays where they stopped, and is drawn there (as are those still waiting at their way in).
+
+- **Which transition** (`cuts.ts`), by what the moment is: an **iris** the first time each of the crew is met, closing on the last face and opening on the next, with their name in the dark between; a **straight cut** when the plan is more than 10 s behind or the beat ended on a pick-up; otherwise a **wipe**, the next picture pushing the last one off from the side the next of the crew sets off to. When two fit, the leaning of whoever is cut to settles it (the mouse the iris, the bat the straight cut, the fox and the dachshund the wipe), and failing that the first meeting. The same moment always gives the same cut.
+- **How long:** a wipe 0.8 s, an iris 1.4 s, a straight cut 0.3 s (the last picture held for a drum's beat). Meanwhile the line says *"Meanwhile, the mouse…"*; the clock waits, and the controls are let go, so a cut never costs time or walks anybody into a wall.
+- **Never in the middle of anything:** only at the end of a beat, and only once the player stands (not in the air, on a rope or on a wall). A minigame, when there are some, would begin before the clock ticks and hold the cut until its `done`.
+- **The end:** after the crown, a last look at each of the others where they stopped, by an iris, a wipe and a straight cut in turn, while the results show.
+- **To compare them:** `?cut=wipe`, `?cut=iris` or `?cut=straight`, or the cog's *Cuts* (by the moment, or always one), and *Try a cut*, which plays one at once without changing who is played.
+- **Sounds** (for #103): `heist-cut` on the window, its detail `{ kind, from, to, phase }`, the phase `start`, `switch` (the moment the picture changes: the drum's beat for a straight cut) or `end`.
+- **On a phone** (`cutView.ts`): the last picture is copied to a canvas over the castle's, once, in the very picture it is drawn in (`CastleView.redrawNext` makes sure that one is drawn; a copy taken later can come back empty on an iPhone). The transition is that copy moved, or a round hole in the dark, in plain CSS: no second drawing of the castle. It sits beside the castle's canvas, so a page drawn sideways turns it too.
+
 ## The plan, as data (`src/heist/`)
 
 | File | What it is |
@@ -31,6 +43,7 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 | `beats.ts`, `beats/` | The kinds of beat, each a file and a line in the list: what rooms it fits, its words there, and when it is done. `walk` and `pick up` only |
 | `places.ts` | What each room is called, by what can be seen in it, from the castle's own furniture: a kitchen by its big hearth, a chapel by its altar, a library by its tall bookcases, and so on. A name used twice gets its floor; still twice, it is "a" one |
 | `route.ts`, `words.ts` | The way from one place to the next on the guards' navigation graph (`src/guards/navigation.ts`), and the whole of it in one sentence, for the timeline page: at most two things named on the way, climbs first, then rooms the castle has only one of |
+| `cuts.ts`, `cutView.ts` | Which transition a cut between the crew is, by the moment; and drawing it over the castle's picture, from a copy of the last one |
 | `guide.ts` | The line for where the player is, as they go: the way in rooms (each with the floor it is entered and left on and the door it is left by), each room's ways out, which way out and on which side as the player faces, stairs, going wrong, hesitating; and the lines a player who follows them is given along a whole way, for the timeline page and the checks. `stages.ts` has only the rooms a way goes through |
 | `ask.ts`, `writeAsk.ts`, `fromAnswer.ts` | What a heist asks of a castle, and the plan told from what it gave: see *The heist first, then its castle* |
 | `beatMaker.ts` | One beat, by a way that is found for it: its end, its words and its target |

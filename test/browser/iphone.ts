@@ -295,9 +295,11 @@ async function prototypes() {
   await touch('touchStart', { x: 100, y: 250 });
   await touch('touchMove', { x: 100, y: 190 });
   const jump = (await page.locator('#jump').boundingBox())!;
+  // Watched for from before the press: on a slow machine the leap is over before a script could begin to look.
+  const leapt = page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, y0, limit);
   await touch('touchStart', { x: 100, y: 190 }, { x: jump.x + jump.width / 2, y: jump.y + jump.height / 2 });
   await touch('touchEnd', { x: 100, y: 190 });
-  await page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, y0, limit);
+  await leapt;
   await page.waitForFunction(([fromX, fromZ]: number[]) => {
     const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
     return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
@@ -821,6 +823,28 @@ async function heist() {
     assert.ok(!overlaps, `the words ${JSON.stringify(tallest)} are clear of ${other} ${JSON.stringify(them)}`);
   }
   step(`with a step ticked, the line and the beat, three lines, the words are still clear of the cog, the stick and the buttons: ${Math.round(tallest.bottom - tallest.top)} px high`);
+
+  // Each transition between the crew on its own, as the cog's *Cuts* and *Try a cut* play it, on a phone held sideways;
+  // and the copy of the last picture, taken in the picture it is drawn in, has a picture in it: an iPhone hands back an
+  // empty one otherwise.
+  for (const kind of ['wipe', 'iris', 'straight'] as const) {
+    await page.evaluate((kind: string) => {
+      const select = document.querySelector<HTMLSelectElement>('#heist-cuts')!;
+      select.value = kind;
+      select.dispatchEvent(new Event('change'));
+      document.querySelector<HTMLButtonElement>('#heist-try-cut')!.click();
+    }, kind);
+    // Held as it begins, and put part of its way for its picture: a slow machine draws too few pictures to catch it.
+    await page.waitForFunction(() => { const checks = (window as any).castleChecks; if (!checks.cut().isPlaying) return false; checks.hold(true); return true; }, null, { ...limit, polling: 'raf' });
+    await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), kind === 'straight' ? 0.2 : 0.4);
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await phone.picture(`heist-cut-${kind}`);
+    await page.evaluate(() => (window as any).castleChecks.hold(false));
+    const copied = await page.evaluate(() => (window as any).castleChecks.cut().copied);
+    assert.equal(copied, true, `the copy of the picture for a ${kind} has nothing in it`);
+    await page.waitForFunction(() => !(window as any).castleChecks.cut().isPlaying && !(window as any).castleChecks.heist.isCutting, null, limit);
+  }
+  step('each transition plays on its own from the cog, over the whole picture, and its copy of the last picture is not empty');
 
   await page.reload();
   await phone.made();

@@ -83,6 +83,8 @@ export interface CastleView {
    * does not reach it. It moves itself, and is where `carrier` is.
    */
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
+  /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
+  redrawNext(): void;
   readonly effort: Effort;
 }
 
@@ -409,6 +411,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       scene.add(object);
     },
 
+    redrawNext() { changed = true; },
     draw(view, seconds, carrier = view, zoom = 1) {
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));
       if (Math.abs(fov - camera.fov) > 0.01) {

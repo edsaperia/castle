@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first is **the climb**.
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**.
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -55,22 +55,50 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `onPage.ts` | The climber's body and the camera on the real wall. `climbIn(castle, round, seed)` is the climb a castle has, and **`climbStart(climb)` is where it begins**: the climber's feet and facing, and the camera's place, for a flight to end at |
 | `view.ts`, `src/props/climbingHolds.ts` | The drawing: about ten draws |
 | `words.ts` | All that is said |
+| `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)), from the run's `happenings` |
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 
+## The shot (`src/minigames/shot/`)
+
+Across a great hall, a court or a gate hall, over the fox's shoulder: put out the lanterns, cut the rope that a sack hangs on, ring the bell. Never at anybody.
+
+**The skill:** point with the stick, or by swiping with the right thumb (the mouse, on a computer). The bow sways. **Hold the button and the breath is held: the ring closes and the bow steadies. Let go to shoot.** The breath lasts a few seconds, and then the bow shakes. A bolt falls as it flies (8 cm at 7 m, 40 cm at 16 m), and lanterns and sacks swing: far shots are aimed over the mark, and ahead of it. After a miss one is told which way it went, and from round 4 that there is no gold ring. The bow takes a second and a half to wind, which the ring shows, and there are only three or four bolts to spare. In the first three rounds the ring turns gold when a bolt loosed now would hit; after that it is one's own eye. The bow turns no faster than half its pace near a mark, so that a thumb can settle on it, and faster after the stick has been pushed all the way for a moment. A rope can be cut anywhere along it.
+
+| Round | Marks | How far off | Swing, each way | Sway | Breath | Bolts to spare |
+|---|---|---|---|---|---|---|
+| 1 | two lanterns | 6–8 m | 10 cm | 1.0° | 3 s | 3 |
+| 2 | a lantern, a bell | 6.5–10 m | 15 cm | 1.3° | 2.7 s | 3 |
+| 3 | two lanterns, a bell | 7.5–12 m | 26 cm | 1.6° | 2.4 s | 4 |
+| 4 | a lantern, a rope, a bell | 8.5–14 m | 34 cm | 1.9° | 2.1 s | 4 |
+| 5 | a lantern, a rope, a bell | 10–17 m | 45 cm | 2.3° | 1.8 s | 3 |
+
+| File | |
+|---|---|
+| `measures.ts` | Every number. None has been ruled on by Ed |
+| `place.ts` | Finds a room, somewhere to stand in it, and places on its walls for the marks, each in plain sight all along its swing, and nothing near the camera: `rangeIn(storeys, level, round, seed)`. Nine castles tried have one for every round, but for one of them at round 5 |
+| `shot.ts` | The shot itself, tick by tick. The bolts are the prototypes' own (`src/play/bolts.ts`) |
+| `onPage.ts`, `view.ts`, `words.ts`, `src/props/shotTargets.ts` | The body and the camera, the drawing, and all that is said |
+| `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)) |
+
+A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
+
 ## Tuning by playing
 
-`test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*.
+`test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot.
 
 `node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it.
 
 ## Checks
 
 - `test/climb.test.ts`: the rules of the climb on walls drawn by hand; that every way laid at every round can be climbed by plain leaps; that the players come out in the order of their skill, and wild pressing does badly; and on a real castle, that holds are on bare stone and clear of the banners, that it ends standing on the wall-walk, and that it begins in the open.
+- `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
 - `node test/browser/minigames.ts [folder]`: in the built page, by thumb, sideways and upright. CI does not run it.
 
 ## Not done
 
+- The shot's marks are its own: the castle's chandeliers and torches can't be shot out, and nothing gets darker when a lantern goes out. A lantern hit does not call the guards off, nor the bell call them.
+
 - **A climb up a tower or a high hall.** Tried for balconies, two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera. The floor plan ([#106](https://github.com/edsaperia/castle/pull/106)) could leave room for one.
 - Any of the crew climbs in the same way; the bat might rather flutter.
-- No sounds. `happenings` on a run lists what has happened, for the music (#103).
+- No music of its own: in a heist the band goes on, and follows the plan's clock.
