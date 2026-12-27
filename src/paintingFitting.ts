@@ -101,6 +101,12 @@ export function collectionOf(castleSeed: number): PaintingChoice[] {
   return works;
 }
 
+/** More portraits of a castle's house, in the frames of the rest: for one with a portrait gallery that a heist's plan asked for. */
+export function ancestorsOf(castleSeed: number): PaintingChoice[] {
+  const [{ frame, house }] = collectionOf(castleSeed);
+  return (['Canvas', 'Small panel', 'Canvas', 'Small panel'] as const).map((size, k) => ({ subject: 'Portrait', seed: deriveSeed(castleSeed, `ancestor ${k}`), frame, size, house }));
+}
+
 /** A key for a choice, for telling two apart. */
 export const choiceKey = ({ subject, seed, frame, size, house }: PaintingChoice): string => `${subject} ${seed} ${frame} ${size}${house ? ` ${house.seed}/${house.house}` : ''}`;
 
