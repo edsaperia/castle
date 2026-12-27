@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -156,7 +157,8 @@ assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), pla
 assert.equal(told.find(({ who }) => who)!.who, `The ${plan.first}`);
 step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);
 assert.ok(['waiting', 'down'].includes(await stage()));
-await until('down');
+// By what the page noted in each picture: the way down is two or three pictures long on a slow machine, and is over before it is asked for.
+await page.waitForFunction(() => (window as any).began.down, null, limit);
 await held('with the castle behind the table');
 await until('air');
 await picture('start-air');
@@ -241,26 +243,24 @@ step('*Start again* puts the fox back on the wall');
 await playClimbOut(page);
 await setOut();
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
+await page.evaluate(() => { (window as any).ways = []; addEventListener('heist-says', (event) => (window as any).ways.push((event as CustomEvent).detail.words)); });
 for (let i = 0; i < beats; i++) {
-  await letBatIn(page);
-  await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   // A shot in that room is played first, and then the player walks on to where the beat ends.
-  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
-  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+  while (await playBeat(page, i) === 'minigame') {
+    if (await letBatIn(page)) continue;
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   }
-  await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, limit);
 }
+await skipChange(page);
 await until('home');
-// First the last look at each of the others, to its end, and only then home.
-const looks = await page.evaluate(() => { const { cuts, began } = window as any; return { home: began.home, ends: cuts.filter(({ clock, phase }: any) => clock === 'done' && phase === 'end').map(({ at }: any) => at) }; }) as { home: number; ends: number[] };
-assert.equal(looks.ends.length, plan.crew.length - 1);
-assert.ok(looks.home - looks.ends.at(-1)! > 1500, `home ${looks.home - looks.ends.at(-1)!} ms after the last look began`);
+// Each of them is seen to get away first, and the finished plan is on the picture until the table is under it.
+await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, limit);
+assert.equal(await page.isVisible('#heist-plan'), false);
+const waysOut = await page.evaluate(() => (window as any).ways) as string[];
+for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
 await page.waitForSelector('.tavern-outcome', limit);
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 // What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
@@ -275,7 +275,7 @@ assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.heard
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-crown');
 await held('home at the table, beside the castle');
-step('the crown taken, each of the others is looked at in turn, and then they are back at the table, with each beat and its time');
+step('the crown taken, each of them is seen to get away, and then they are back at the table, with each beat and its time');
 await page.tap('.tavern-outcome button:has-text("Again")');
 await until('wall');
 assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.clock.state), 'waiting');
@@ -290,14 +290,16 @@ await page.evaluate(() => { const { heist } = (window as any).castleChecks; heis
 // Blown is not the end: each of the crew who has moved scrambles out, by being put where their way out ends.
 assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.isLeaving), true);
 while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state) === 'running') {
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  await skipChange(page);
+  if (await page.evaluate(() => (window as any).castleChecks.heist.clock.state) !== 'running') break;
   const j = await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(heist.clock.beat); placePlayer(x, y + 0.02, z); return heist.clock.beat; });
   await page.waitForFunction((j: number) => (window as any).castleChecks.heist.clock.beat > j || (window as any).castleChecks.heist.clock.state !== 'running', j, limit);
 }
+await skipChange(page);
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. \d+ s behind\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');

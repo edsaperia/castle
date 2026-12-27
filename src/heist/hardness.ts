@@ -4,11 +4,11 @@ import { HEIST } from './measures';
 import type { Plan } from './plan';
 
 export type Hardness = 'easy' | 'usual' | 'hard';
-/** `times` is each beat's target beside the usual one; `blownAfter` is in seconds. */
-export const HARDNESS: Readonly<Record<Hardness, { readonly label: string; readonly times: number; readonly blownAfter: number }>> = {
-  easy: { label: 'Easy', times: 1.35, blownAfter: 60 },
-  usual: { label: 'Usual', times: 1, blownAfter: HEIST.blownAfter },
-  hard: { label: 'Hard', times: 0.8, blownAfter: 20 },
+/** `times` is each beat's target, and so each scene's time on the countdown, beside the usual one; `inHand`, the seconds on the countdown to begin with. */
+export const HARDNESS: Readonly<Record<Hardness, { readonly label: string; readonly times: number; readonly inHand: number }>> = {
+  easy: { label: 'Easy', times: 1.35, inHand: 60 },
+  usual: { label: 'Usual', times: 1, inHand: HEIST.inHand },
+  hard: { label: 'Hard', times: 0.8, inHand: 20 },
 };
 export const HARDNESSES = Object.keys(HARDNESS) as Hardness[];
 
