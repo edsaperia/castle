@@ -92,6 +92,13 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
   let [walked, listened, aside] = [0, 0, 0];
   let from: number | undefined;
 
+  /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
+  const hearNoise = (event: Event) => {
+    const { at, carries } = (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail;
+    run.noise(at, carries);
+  };
+  globalThis.addEventListener?.('heist-noise', hearNoise);
+
   const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(({ state }) => state !== 'patrolling') ? 'afraid' : 'sly');
   return {
     round: watch.round,
@@ -148,6 +155,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     },
     draw(stage, seconds) { (view ??= createEvadeView(stage, run, level)).draw(run, seconds); },
     dispose() {
+      globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();
       view = undefined;
     },

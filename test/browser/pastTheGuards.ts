@@ -63,6 +63,15 @@ await until(`Math.hypot(minigames.playing.run.player.x - ${x}, minigames.playing
 await point('touchEnd', []);
 step('the left thumb walks and the right one looks round');
 
+const noise = () => page.evaluate(() => {
+  const [{ x, y, z }] = (window as any).castleChecks.minigames.playing.run.guards;
+  window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at: { x: x + 0.5, y, z }, carries: 6 } }));
+});
+await until('!minigames.playing.run.isLooking && minigames.playing.run.guards.every(({ state }) => state === "patrolling")');
+await noise();
+await until('minigames.playing.run.guards.some(({ state }) => state === "searching")');
+step('a guard who hears something go over turns to look');
+
 await page.reload();
 await isOpen();
 await until('minigames.isPlaying');
