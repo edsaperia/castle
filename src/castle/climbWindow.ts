@@ -3,7 +3,7 @@
 // is chosen then, among all the high rooms, for the shortest way on to the climber's first stop. Then the dressing opens
 // that window and keeps buttresses, banners and other windows off the wall below it.
 import { direction, distance, leftOf } from '../architecture/plan';
-import type { Room } from '../floorplan/floorPlan';
+import type { Room, Route, Spot } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { OnWall } from './dressCastle';
 import { FLOOR, HALF_WALL } from './measures';
@@ -12,7 +12,7 @@ import { isRoom, type PlanCell, type Side, type Storeys } from './storeys';
 
 /** Lower than this, 12 m over the ground, it is not high. */
 const LOWEST = 4;
-/** A lower castle has no such window: its highest floor is the top room's. */
+/** A lower castle has no such window, but for one with a tower built for it: its highest floor is the top room's. */
 export const LEAST_FLOORS = LOWEST + 1;
 /** Clear storeys of wall under it, open air straight out from it in grid units, and width of straight wall: the least that will do, and the most that is any better. */
 const CLEAR = { least: 2, most: 5 } as const;
@@ -81,12 +81,14 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
   const first = stops.find((stop) => stop.given && stop.asked.who === who && !stop.asked.wayIn);
   if (who === undefined || !first?.given) return undefined;
   const steps = walkFrom(storeys, first.room);
+  // A tower built for it is where it is climbed to, however low the castle. No other wall is looked at.
+  const tower = storeys.plan.climbingTower?.rooms.at(-1);
   let best: { window: Omit<ClimbWindow, 'way'>; cost: number } | undefined;
   for (const room of storeys.plan.rooms) {
-    if (room.floor < LOWEST || room.openToSky || NOT_IN.has(room.kind)) continue;
+    if ((tower === undefined ? room.floor < LOWEST : room.id !== tower) || room.openToSky || NOT_IN.has(room.kind)) continue;
     for (const id of room.cells) {
       const far = steps.get(`${room.floor} ${id}`)?.far;
-      if (far === undefined || far > FURTHEST) continue;
+      if (far === undefined || (tower === undefined && far > FURTHEST)) continue;
       const cell = storeys.cells.get(id)!;
       cell.sides.forEach((side, i) => {
         if (side.length < LEAST_SIDE || !isFree(room, cell, i)) return;
@@ -104,6 +106,22 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
   const way = [{ floor, cell: storeys.cells.get(cell)!.sides[side].beyond! }];
   for (let key: string | undefined = `${floor} ${cell}`; key; key = steps.get(key)?.back) way.push({ floor: Number(key.split(' ')[0]), cell: key.split(' ')[1] });
   return { ...best.window, way };
+}
+
+/**
+ * The way on from a window as it is kept clear of furniture: all of it but the middles of the rooms that the heist asked
+ * for. Those need their tables and shelves to be known by, and every room keeps a lane from door to door besides.
+ */
+export function roundStops(storeys: Storeys, way: ClimbWindow['way']): Route[] {
+  const roomOf = ({ floor, cell }: Spot) => storeys.at(floor, cell);
+  const ways: Route[] = [[]];
+  way.forEach((spot, i) => {
+    const room = roomOf(spot);
+    const isInside = isRoom(room) && room.purpose !== undefined && [way[i - 1], way[i + 1]].every((beside) => beside === undefined || roomOf(beside) === room);
+    if (!isInside) ways.at(-1)!.push(spot);
+    else if (ways.at(-1)!.length > 0) ways.push([]);
+  });
+  return ways.filter((one) => one.length > 0);
 }
 
 /** Whether a balcony, or a stair up a wall, is at a place in the open on a floor. */
