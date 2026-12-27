@@ -260,6 +260,9 @@ for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words)
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
+// Fox says how it went, and then one of them has a word of their own (src/narrator/crew.ts).
+await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
+step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);

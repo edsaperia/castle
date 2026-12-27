@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keysFor, readPack, recordingsFor, writePack } from '../src/narrator/pack';
 import { phrasesOf } from '../src/narrator/phrases';
+import { ownKey, ownLine, quoted, speakerAt } from '../src/narrator/crew';
 import { createNarrator } from '../src/narrator/narrator';
 import { createVoice, type Voice } from '../src/narrator/voice';
 import type { Speaker } from '../src/sounds/speaker';
@@ -170,12 +171,12 @@ describe('the narrator’s voice', () => {
 });
 
 describe('the narrator', () => {
-  function make(kept?: string) {
+  function make(kept?: string, now?: () => number) {
     const said: string[] = [];
     const voice = { say: (line: string, when: string) => void said.push(`${when}: ${line}`), hush: () => void said.push('hush'), prepare() {}, has: (line: string) => line !== 'No recording.', isSpeaking: false, canBeHeard: true, onSpeaking: undefined, last: undefined, unsaid: [] as string[] } as Voice & { canBeHeard: boolean };
     const store = new Map(kept ? [['castle narrator', kept]] : []);
     const page = { dataset: {} as Record<string, string> };
-    const narrator = createNarrator({ getItem: (key) => store.get(key) ?? null, setItem: (key, value) => void store.set(key, value) }, voice, () => {}, page as unknown as HTMLElement);
+    const narrator = createNarrator({ getItem: (key) => store.get(key) ?? null, setItem: (key, value) => void store.set(key, value) }, voice, () => {}, page as unknown as HTMLElement, now);
     return { said, voice, store, page, narrator };
   }
   it('says nothing aloud with the voice off, and keeps the switches', () => {
@@ -212,6 +213,49 @@ describe('the narrator', () => {
     narrator.warn('Ten seconds.');
     expect(said).toEqual(['now: Thirty seconds.', 'now: Ten seconds. Brief.']);
   });
+  it('lets one of the crew have a word of their own, in turn and not on the heels of the last, and never over a scene’s line', () => {
+    let time = 0;
+    const { said, narrator, voice } = make(undefined, () => time);
+    const lines = [0, 1].map((turn) => `now: ${ownLine('mouse', 'taken', turn)}`);
+    expect(narrator.own('mouse', 'taken')).toBe(true);
+    time = 3;
+    expect(narrator.own('mouse', 'taken')).toBe(true);
+    expect(said).toEqual([lines[0]]);
+    time = 10;
+    narrator.own('mouse', 'taken');
+    expect(said).toEqual(lines);
+    time = 20;
+    narrator.tell('Tonight.');
+    (voice as { isSpeaking: boolean }).isSpeaking = true;
+    narrator.own('mouse', 'caught');
+    expect(said).toEqual([...lines, 'now: Tonight.']);
+    // Once it has been said, they may: at home, when Fox has told how it went.
+    (voice as { isSpeaking: boolean }).isSpeaking = false;
+    narrator.own('mouse', 'home');
+    expect(said.at(-1)).toBe(`now: ${ownLine('mouse', 'home')}`);
+    narrator.set({ voice: false });
+    expect(narrator.own('mouse', 'taken')).toBe(false);
+  });
+  it('lets a word of theirs end before the way goes on, but for a wrong turn', () => {
+    const { said, narrator, voice } = make(undefined, () => time);
+    let time = 0;
+    const now = (step: string, isWrong = false) => ({ step, words: `${step}.`, isWrong });
+    narrator.own('bat', 'taken');
+    (voice as { isSpeaking: boolean }).isSpeaking = true;
+    time = 2;
+    narrator.follow(1, now('a'));
+    narrator.follow(1, now('a'));
+    expect(said).toHaveLength(1);
+    narrator.follow(0.1, now('b', true));
+    expect(said[1]).toBe('now: b.');
+    time = 20;
+    narrator.own('bat', 'taken');
+    (voice as { isSpeaking: boolean }).isSpeaking = false;
+    time = 22;
+    narrator.follow(1, now('c'));
+    narrator.follow(1, now('c'));
+    expect(said.at(-1)).toBe('after: c.');
+  });
   it.each([undefined, ''])('says a scene’s own line at once, over the heist’s, which waits until it is over, told by %j', (none) => {
     const { said, narrator } = make();
     narrator.tell('Tonight.');
@@ -223,4 +267,27 @@ describe('the narrator', () => {
     narrator.follow(1, { step: 'a', words: 'A.' });
     expect(said).toEqual(['now: Tonight.', 'hush', 'after: A.']);
   });
+});
+
+describe('a line that quotes one of the crew', () => {
+  it('is theirs to say, with what is between the marks', () => {
+    expect(quoted('“You came! I knew you would,” says Mouse.')).toEqual({ who: 'mouse', line: 'You came! I knew you would.' });
+    expect(quoted('“Psst. Over here,” I whisper.')).toEqual({ who: 'fox', line: 'Psst. Over here.' });
+    expect(quoted('Mouse leaves by the road, as luggage.')).toBeUndefined();
+    expect(quoted(ownLine('mouse', 'caught')!)).toEqual({ who: 'mouse', line: 'Mind the bottles! Mind the bottles!' });
+  });
+  it('is said from the one recording of it, and by nobody else', () => {
+    const line = '“Psst! In here!” whispers Mouse.';
+    expect(recordingsFor(line, packOf(ownKey(quoted(line)!)))?.map(({ key }) => key)).toEqual(['mouse: Psst! In here!']);
+    expect(recordingsFor(line, packOf('psst.', 'in here.', 'whispers mouse.'))).toBeUndefined();
+  });
+});
+
+it('has each at the table speak in turn, and Bat own to nothing but rarely', () => {
+  const all = ['fox', 'mouse', 'bat', 'dachshund'] as const;
+  expect([0, 1, 2, 3, 4].map((turn) => speakerAt(all, 'table', turn))).toEqual([...all, 'fox']);
+  const nothing = Array.from({ length: 7 }, (_, turn) => speakerAt(all, 'nothing', turn));
+  expect(nothing.filter((who) => who === 'bat')).toHaveLength(1);
+  expect(speakerAt(['bat'], 'nothing', 3)).toBe('bat');
+  expect(speakerAt([], 'home', 1)).toBeUndefined();
 });
