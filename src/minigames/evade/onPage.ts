@@ -3,10 +3,12 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
+import { facing } from '../../guards/senses';
 import { createGuardEars } from '../../guards/sounds';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
+import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
 import { startEvade, type EvadeRun } from './evade';
@@ -52,7 +54,13 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
 export function evading(castle: OpenCastle, watch: Watch): Playing & { run: EvadeRun } {
   const { level } = castle;
   const run = startEvade(watch, level);
-  const follow = createFollowCamera(withPeople(level, () => run.guards));
+  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
+  /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
+  function isBehind({ x, z }: { x: number; z: number }) {
+    const { player } = run;
+    const way = facing(player.yaw + aside);
+    return (player.x - x) * way.x + (player.z - z) * way.z > metres(0.4);
+  }
   const task = taskOf(watch, beyond(castle, watch));
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
