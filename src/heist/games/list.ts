@@ -6,6 +6,7 @@ import type { HeistGame } from './game';
 import { box } from './box';
 import { paw } from './paw';
 import { shot } from './shot';
+import { echo } from './echo';
 import { swing } from './swing';
 import { swoop } from './swoop';
 import { topple } from './topple';
@@ -15,10 +16,11 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   shot,
   trap,
   swoop,
+  swing,
+  echo,
   barge,
   bank,
   topple,
-  swing,
   box,
   paw,
   cogs,
