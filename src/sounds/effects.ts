@@ -16,6 +16,7 @@ export type EffectName =
   | 'taken' | 'put down'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
+  | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
   | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'thunder'
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
@@ -27,6 +28,7 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   taken: 2, 'put down': 2,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
+  'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
   'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, thunder: 2,
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
@@ -41,11 +43,12 @@ const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 1
 export const rateOf = (name: EffectName): number => LOWER[name] ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
-export type EffectGroup = 'always' | 'minigames' | 'guards' | 'storm';
+export type EffectGroup = 'always' | 'minigames' | 'guards' | 'storm' | 'clatter';
 const GROUPED: Readonly<Record<Exclude<EffectGroup, 'always'>, readonly EffectName[]>> = {
   minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
   guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans'],
   storm: ['thunder'],
+  clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
 };
 export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
   if (group !== 'always') return GROUPED[group];
@@ -445,6 +448,52 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       burst(out, rate, rng, { size: 0.5, dies: 0.006, filter: bandPass(rate, 3200, 0.7) });
       const fades = 1.2 * rate;
       return out.map((x, k) => x * Math.min(1, (out.length - k) / fades));
+    }
+    // Plates of steel that only touch: a small dry tick or three, of a thin sheet that is held.
+    case 'armour clinks': {
+      const out = blank(0.4, rate);
+      for (let n = 0; n < 3; n++) {
+        const at = n * 0.07 * (1 + 0.4 * noise(rng));
+        ring(out, rate, at, [[about(1240), 34, 0.3 / (n + 1)], [about(2130), 44, 0.24 / (n + 1)], [about(3370), 60, 0.14 / (n + 1)]]);
+        burst(out, rate, rng, { at, size: 0.5 / (n + 1), dies: 0.003, filter: bandPass(rate, 3400, 0.8) });
+      }
+      return out;
+    }
+    // A hollow piece of it on stone: the clang of a pan with a dent in it, and then a rattle.
+    case 'armour lands': {
+      const out = blank(1, rate);
+      for (const [at, size] of [[0, 1], [about(0.13, 0.3), 0.5], [about(0.22, 0.3), 0.28], [about(0.29, 0.3), 0.16]]) {
+        ring(out, rate, at, [[about(410), 13, 0.42 * size], [about(673), 15, 0.36 * size], [about(1090), 19, 0.3 * size], [about(1710), 25, 0.2 * size], [about(2890), 36, 0.12 * size]]);
+        burst(out, rate, rng, { at, size: 1.3 * size, dies: 0.008, filter: bandPass(rate, 1700, 0.6) });
+      }
+      return out;
+    }
+    // Its foot on the pedestal, as it makes up its mind.
+    case 'vase chinks': {
+      const out = blank(0.45, rate);
+      for (const [at, size] of [[0, 1], [0.09, 0.7], [0.16, 0.5], [0.21, 0.34], [0.25, 0.2]]) {
+        ring(out, rate, at * about(1, 0.06), [[about(1980), 42, 0.32 * size], [about(4650), 66, 0.16 * size]]);
+        burst(out, rate, rng, { at, size: 0.35 * size, dies: 0.003, filter: bandPass(rate, 2600, 0.8) });
+      }
+      return out;
+    }
+    // Thick crockery, and not a lantern's glass: a deep pop, big pieces, and then the small ones.
+    case 'vase breaks': {
+      const out = blank(1.2, rate);
+      burst(out, rate, rng, { size: 2.6, dies: 0.022, filter: bandPass(rate, 720, 0.5) });
+      burst(out, rate, rng, { size: 1.2, dies: 0.012, filter: highPass(rate, 2000) });
+      for (let n = 0; n < 22; n++) {
+        const [at, hertz] = [0.004 + 0.8 * rng() ** 2, 900 + 2900 * rng()];
+        ring(out, rate, at, [[hertz, 40 + 50 * rng(), 0.34 * (1 - at) * (0.3 + 0.7 * rng())], [hertz * 2.3, 90, 0.08 * (1 - at)]]);
+      }
+      return out;
+    }
+    // One touch of a lid that goes round on its rim: the falls ask for these quicker and quicker.
+    case 'lid rings': {
+      const out = blank(0.5, rate);
+      ring(out, rate, 0, [[about(920), 9, 0.3], [about(1510), 12, 0.26], [about(2460), 16, 0.16]]);
+      burst(out, rate, rng, { size: 0.5, dies: 0.004, filter: bandPass(rate, 2400, 0.8) });
+      return out;
     }
     // A guard, to himself: a few low syllables that fall, as of somebody whose feet hurt.
     case 'guard mutters': {

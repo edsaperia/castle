@@ -9,11 +9,12 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
+import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
-import { placeGames } from './games';
+import { beginsAt, placeScenes } from './watches';
+import { evading } from '../minigames/evade/onPage';
 import { DOOR_LINES, withLinks } from './links';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
@@ -54,6 +55,14 @@ export interface HeistPlay {
   reset(): void;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
+  /** The castle's ways, which the plan's own are on. */
+  readonly graph: NavGraph | undefined;
+  /** Counts the goings at it: one more whenever everything is put back. */
+  readonly attempt: number;
+  /** Something was heard: the crew keep still until it is quiet again, which costs time. */
+  noise(): void;
+  /** Something else that home tells, after what each of the crew did. */
+  tellAtHome(more: () => readonly string[]): void;
   readonly clock: Clock;
   /** The countdown: seconds left, and the last addition. At zero the plan is blown. */
   readonly countdown: Countdown;
@@ -185,6 +194,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
+  let attempt = 0;
+  let toldToo: () => readonly string[] = () => [];
   let clearing: ((ms: number) => boolean) | undefined;
   /** The search for the climb it opens with, while it goes on, and what it found. */
   let seeking: ReturnType<typeof findOpeningClimb> | undefined;
@@ -200,7 +211,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The player has come over the top as the one who goes first: the clock starts there. */
   let isOver = false;
   /** The minigames being placed in the plan, once it is told. */
-  let placing: ReturnType<typeof placeGames> | undefined;
+  let placing: ReturnType<typeof placeScenes> | undefined;
   /** As it was made, and as it is played, by how hard it is to be. */
   let made: Plan | undefined;
   let plan: Plan | undefined;
@@ -247,6 +258,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   });
 
   function reset(isAgain = true) {
+    attempt++;
     if ((game && !game.isOver) || flown === 'flying') minigames.stop();
     flown = 'not yet';
     [game, owed, isOver] = [undefined, 0, false];
@@ -257,8 +269,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
-    // The links' doors: shut and barred again.
+    // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
+    for (const { door } of doors) castle?.shut.delete(door);
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
+    for (const { door } of doors) castle?.shut.add(door);
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
     toTheStart(isAgain);
   }
@@ -346,7 +360,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function leave(isBlown: boolean) {
     if (!plan || !graph || !names) return;
     // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
-    for (const one of doors) one.share = 1;
+    for (const one of doors) {
+      one.share = 1;
+      castle?.shut.delete(one.door);
+    }
     // Taken, the clock has moved on to the next round's first beat; blown, it is on the beat that was being played.
     const done = isBlown ? Math.min(clock.beat, plan.beats.length - 1) : Math.max(0, clock.beat - 1);
     const round = roundOf(plan.beats[done]);
@@ -397,7 +414,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The countdown on the screen: while the clock runs, but not at the offer, which says it itself, nor once it is out. */
   function showCountdown() {
     const isShown = clock.state === 'running' && !offer && !leaving?.isBlown;
-    hud.countdown(isShown ? { left: countdown.left, added: countdown.added } : undefined);
+    hud.countdown(isShown ? { left: countdown.left, added: countdown.added, lost: countdown.lost } : undefined);
   }
 
   /**
@@ -409,6 +426,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const { at: [x, y, z], out } = one.door;
       if (one.share > 0) {
         one.share = Math.min(1, one.share + seconds / DOOR_OPENS);
+        if (one.share === 1) castle?.shut.delete(one.door);
         continue;
       }
       const [dx, dy] = [player.x - x, -player.z - y];
@@ -470,11 +488,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function beginGame(asked: NonNullable<Beat['game']>): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
     game = own;
-    const isBegun = minigames.begin(asked.name, asked.round, asked.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!) : asked.name, asked.round, asked.seed, ({ seconds, noises, lost = 0 }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
-      // The countdown ran while it was played: only the noises are taken off it now.
-      countdown = runDown(countdown, noises * HEIST.hush);
+      // The countdown ran while it was played: only the noises, and what was lost at one go, are taken off it now.
+      countdown = runDown(countdown, noises * HEIST.hush + lost);
       // The player may stand elsewhere in the room now.
       guiding = undefined;
     }, asked.room);
@@ -513,6 +531,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [seeking, openingClimb] = [undefined, undefined];
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     [graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
+    for (const { door } of doors) castle?.shut.delete(door);
+    doors = [];
     setHeistInPlay(undefined);
     hud.hide();
     // A castle that was not built round a heist has none: with the switch just turned on, the page is making one that is.
@@ -542,6 +562,19 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   return {
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
+    get graph() { return graph; },
+    get attempt() { return attempt; },
+    tellAtHome(more) { toldToo = more; },
+    noise() {
+      if (clock.state !== 'running') return;
+      clock = { ...clock, elapsed: clock.elapsed + HEIST.hush };
+      // Once the plan is blown there is no countdown to take it off.
+      if (!isCounting) return;
+      const was = countdown.left;
+      countdown = loseTime(countdown, HEIST.hush);
+      const warning = warningBetween(was, countdown.left);
+      if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: countdown.left } }));
+    },
     get clock() { return clock; },
     get countdown() { return countdown; },
     get isCounting() { return isCounting; },
@@ -581,7 +614,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { item } = plan.beats[beat];
         const line = ({ path }: PlanRoute) => path.map((id) => onSheet(graph!.x[id], graph!.y[id]));
         // Nobody is next yet: the same one goes on, one way or the other.
-        const { next: _, ...far } = progressOf(plan, beat + 1, graph, standsAt, extent);
+        const { next: _, ...far } = progressOf(plan, beat + 1, graph, standsAt, extent, undefined, { isSeen: changing.isSeen });
         return {
           from: playing, to: playing, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'wipe', isOffer: true,
           thing: item && things.find((one) => one.at === item.at),
@@ -600,7 +633,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
-        progress: progressOf(plan, beat + 1, graph, standsAt, extent),
+        progress: progressOf(plan, beat + 1, graph, standsAt, extent, undefined, { isSeen: changing.isSeen }),
         words: [beat < 0 ? OVER_THE_WALL : doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
       };
     },
@@ -640,7 +673,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan || words === undefined) return undefined;
       const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
       const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds);
-      return { ending: words, headline, carried: held(), deeds: crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), left: countdown.left };
+      return { ending: words, headline, carried: held(), deeds: [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
     },
     get offerWays() {
       if (!offer || !graph) return undefined;
@@ -716,7 +749,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
           if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks });
-          placing = made && placeGames(made, castle.dressed, castle.level, names);
+          placing = made && placeScenes(made, castle.dressed, castle.level, names, graph);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
           const isOnTheWay = before === undefined && hasSetOut(player);
@@ -793,7 +826,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
-        if (beat.game && game?.beat !== clock.beat && room === beat.game.room) {
+        if (beat.game && game?.beat !== clock.beat && beginsAt(beat.game, room, player)) {
           beginGame(beat.game);
           if (!game!.isOver) return;
         }

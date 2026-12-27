@@ -26,6 +26,7 @@ const HELD = 0.07;
 const TRIED = 0.05;
 /** Free air wanted round the camera on its way, 0.8 m, and over the ground, 5 m; on the way in to the wall it only must not touch it. */
 const AIR = 0.4;
+const CLOSE_BY = 0.13;
 const OVER_GROUND = 2.5;
 /** The shares of the time at which it begins to come in, and is close by the wall. */
 const [COMING_IN, NEAR] = [0.7, 0.86];
@@ -72,17 +73,21 @@ function looking(from: Spot, to: Spot, yaw: number): View {
   return { ...from, yaw: level < 1e-4 ? yaw : Math.atan2(-dx, -dz), pitch: Math.atan2(dy, level) };
 }
 
-interface Way { readonly wide: number; readonly high: number; readonly turn: number }
+/** How far out and how high it goes round, and which way. One that comes in `over` the roofs keeps its height, and goes down only once it is before the wall: from so far further back than where it ends, or nearer the wall if less than 0. */
+interface Way { readonly wide: number; readonly high: number; readonly turn: number; readonly over?: number; /** And from so far round to a side, in radians. */ readonly aside?: number }
 
-function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }: Way): Flight {
+function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn, over, aside = 0 }: Way): Flight {
   const middle = { x: start.x, z: start.z };
   // Backing off from over it, the way it looks stays the same: the camera is opposite the way it faces.
   const from = Math.atan2(Math.cos(start.yaw), Math.sin(start.yaw));
   const { camera, fox } = end;
   // The last of it is straight in to the wall, square to it and from a little above.
-  const [bx, bz] = [camera.x - fox.x, camera.z - fox.z];
+  const [cx, cz] = [camera.x - fox.x, camera.z - fox.z];
+  const [bx, bz] = [cx * Math.cos(aside) - cz * Math.sin(aside), cx * Math.sin(aside) + cz * Math.cos(aside)];
   const back = Math.hypot(bx, bz) || 1;
-  const [ex, ez] = [camera.x + (bx / back) * RUN_IN - middle.x, camera.z + (bz / back) * RUN_IN - middle.z];
+  const isOver = over !== undefined;
+  const runIn = over ?? RUN_IN;
+  const [ex, ez] = [camera.x + (bx / back) * runIn - middle.x, camera.z + (bz / back) * runIn - middle.z];
   const [endAngle, endFar] = [Math.atan2(ez, ex), Math.hypot(ex, ez)];
   const swept = around(endAngle - from) + (turn > 0 ? (around(endAngle - from) < 0.6 * Math.PI ? 2 * Math.PI : 0) : (around(endAngle - from) > -0.6 * Math.PI ? -2 * Math.PI : 0));
   const out = reach + wide;
@@ -91,13 +96,14 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }
     if (t <= 0) return start;
     if (t >= 1) return camera;
     const angle = from + swept * smooth(0.06, 0.86, t);
-    const closing = smooth(0.5, 0.9, t);
+    const closing = isOver ? smooth(0.4, 0.74, t) : smooth(0.5, 0.9, t);
+    const down = isOver ? smooth(0.56, 1, t) : closing;
     const far = mix(out * smooth(0, 0.42, t), endFar, closing);
-    const height = mix(mix(start.y, high, smooth(0.02, 0.72, t)), camera.y + RUN_IN * 0.4, closing);
+    const height = mix(mix(start.y, high, smooth(0.02, isOver ? 0.5 : 0.72, t)), camera.y + Math.abs(runIn) * 0.4, down);
     const arriving = smooth(0.66, 1, t);
-    const place = { x: middle.x + Math.cos(angle) * far - (bx / back) * RUN_IN * arriving, y: height - RUN_IN * 0.4 * arriving, z: middle.z + Math.sin(angle) * far - (bz / back) * RUN_IN * arriving };
+    const place = { x: middle.x + Math.cos(angle) * far - (bx / back) * runIn * arriving, y: height - Math.abs(runIn) * 0.4 * arriving, z: middle.z + Math.sin(angle) * far - (bz / back) * runIn * arriving };
     // First the castle, then the one on its wall, and at the very end just as the player will see it.
-    const onFox = smooth(0.4, 0.74, t);
+    const onFox = isOver ? smooth(0.36, 0.62, t) : smooth(0.4, 0.74, t);
     const low = Math.min(5, high * 0.4) * smooth(0, 0.4, t);
     const seen = looking(place, { x: mix(middle.x, fox.x, onFox), y: mix(low, fox.y, onFox), z: mix(middle.z, fox.z, onFox) }, start.yaw);
     const last = smooth(0.86, 1, t);
@@ -110,7 +116,7 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }
 }
 
 /** Whether the camera would touch stone or ground anywhere on its way. The last of it, close by the wall, only must not go through. */
-export function isClear(flight: Flight, level: Level): boolean {
+export function isClear(flight: Flight, level: Level, air = AIR): boolean {
   let before = flight.at(0);
   for (let time = TRIED; time <= flight.seconds + 1e-9; time += TRIED) {
     const now = flight.at(time);
@@ -119,7 +125,7 @@ export function isClear(flight: Flight, level: Level): boolean {
     if (long > 1e-6 && level.cast?.(before.x, before.y, before.z, dx / long, dy / long, dz / long, long + 0.02)) return false;
     const isNear = time > flight.seconds * NEAR;
     if (!isNear) {
-      if (level.nearest(now.x, now.z, now.y - AIR, now.y + AIR, AIR)) return false;
+      if (level.nearest(now.x, now.z, now.y - air, now.y + air, air)) return false;
       if (time < flight.seconds * COMING_IN && level.surfaceBelow(now.x, now.z, now.y, now.y - OVER_GROUND) !== undefined) return false;
     }
     before = now;
@@ -128,16 +134,48 @@ export function isClear(flight: Flight, level: Level): boolean {
 }
 
 /** The ways tried, the finest first: close and low, then wider and higher, each one way round and the other. */
-const WAYS: readonly Way[] = [[6, 6], [9, 9], [12, 12], [9, 15], [16, 18], [12, 26], [20, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn })));
+const WAYS: readonly Way[] = [
+  ...[[6, 6], [9, 9], [12, 12], [9, 15], [16, 18], [12, 26], [20, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn }))),
+  // Then over the roofs, for a wall high up in the castle with others before it.
+  ...[[1, 0], [0, 0], [-0.8, 0], [2.2, 0], [2, 1.1], [2, -1.1], [3.5, 1.1], [3.5, -1.1]].flatMap(([over, aside]) => [[9, 18], [9, 22], [12, 27], [12, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn, over, aside })))),
+];
+
+/** How long the camera stays over whoever is on the wall, looking down it, and how long it takes to swing round to its own place. */
+const LOOKS_DOWN = { for: 1, swings: 1.1 } as const;
+
+/** A flight that ends `above`, looking straight down the wall, and then swings round to the camera's own place. */
+export function thenLookDown(flight: Flight, camera: View): Flight {
+  const above = flight.at(flight.seconds);
+  return {
+    seconds: flight.seconds + LOOKS_DOWN.for + LOOKS_DOWN.swings,
+    at(seconds) {
+      if (seconds <= flight.seconds) return flight.at(seconds);
+      const share = smooth(LOOKS_DOWN.for, LOOKS_DOWN.for + LOOKS_DOWN.swings, seconds - flight.seconds);
+      return {
+        x: mix(above.x, camera.x, share), y: mix(above.y, camera.y, share), z: mix(above.z, camera.z, share),
+        yaw: above.yaw + around(camera.yaw - above.yaw) * share, pitch: mix(above.pitch, camera.pitch, share),
+      };
+    },
+  };
+}
+
+/** A picture that turns faster than this makes one giddy, in radians a second. */
+const FASTEST_TURN = 2.3;
+/** Whether it never whips round, as it can where it passes right over whom it looks at. */
+export function isSteady(flight: Flight): boolean {
+  for (let time = TRIED; time <= flight.seconds; time += TRIED) if (Math.abs(around(flight.at(time).yaw - flight.at(time - TRIED).yaw)) > FASTEST_TURN * TRIED) return false;
+  return true;
+}
 
 /** The flight, or nothing where every way is barred: then the picture must cut. It stops between the ways it tries, for the page to draw a picture. */
 export function* flightTo(blueprint: Pick<Blueprint, 'extent'>, tall: number, end: FlightEnd, level: Level): Generator<void, Flight | undefined> {
   const { left, right, low, top } = blueprint.extent;
   const [start, reach] = [overhead(blueprint, tall), Math.hypot(right - left, top - low) / 2];
-  for (const way of WAYS) {
+  // Down between towers it may come nearer to them, if there is no other way.
+  for (const air of [AIR, CLOSE_BY]) for (const way of WAYS) {
     yield;
     const flight = flying(start, end, reach * 0.8, way);
-    if (isClear(flight, level)) return flight;
+    if (isSteady(flight) && isClear(flight, level, air)) return flight;
   }
   return undefined;
 }

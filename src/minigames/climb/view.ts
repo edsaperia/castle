@@ -59,6 +59,11 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   shades.frustumCulled = false;
   own.add(shades);
 
+  /** Every hold that a leap goes to from here has a soft light behind it, so that nobody has to guess how far they can go. */
+  const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: round, color: 0xffc862, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 }), holds.length);
+  glints.frustumCulled = false;
+  own.add(glints);
+
   const sprite = (colour: number) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ring, color: colour, transparent: true, depthWrite: false, depthTest: false, fog: false }));
     mesh.renderOrder = 5;
@@ -128,13 +133,15 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         told = one.number;
         const out = metres(0.2) + clearanceAt(wall, spot.u, spot.v);
         if (one.kind === 'catch' || one.kind === 'spring') scatter(spot.u, spot.v, out, one.kind === 'spring' ? 7 : 3, one.kind === 'spring' ? 0xfff0c0 : 0xd8c39a, 0.6);
+        // What the feet kicked loose falls a long way.
+        if (one.kind === 'spring') scatter(spot.u, spot.v - PAWS_UP, out, 8, 0xc9b48c, 1.5);
         if (one.kind === 'crumbles') scatter(spot.u, spot.v, out, 12, 0x8a8478, 1.5);
         if (one.kind === 'tears') scatter(spot.u, spot.v, out, 14, 0x6b9444, 1);
         if (one.kind === 'lands') scatter(spot.u, spot.v - PAWS_UP, out, 9, 0xe0d0ad, 0.8);
       }
 
       for (const mesh of meshes.values()) mesh.count = 0;
-      shades.count = 0;
+      shades.count = glints.count = 0;
       holds.forEach(({ kind, u, v }, i) => {
         if (kind === 'top') return;
         const wear = now.wear(i);
@@ -152,8 +159,10 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         const [wide, high] = kind === 'ledge' ? [1.7, 0.9] : kind === 'ivy' ? [1.3, 1.5] : [0.95, 0.8];
         put(u, v - low - metres(0.12), 0.006);
         shades.setMatrixAt(shades.count++, matrix.compose(place, turn.setFromEuler(euler.set(0, yaw, 0)), size.set(metres(wide), metres(high), 1)));
+        put(u, v - low - metres(0.06), metres(0.05) + clearanceAt(wall, u, v));
+        if (now.inReach(i)) glints.setMatrixAt(glints.count++, matrix.compose(place, turn, size.set(metres(wide * 1.5), metres(high * 1.7), 1)));
       });
-      for (const mesh of [...meshes.values(), shades]) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of [...meshes.values(), shades, glints]) mesh.instanceMatrix.needsUpdate = true;
 
       // The hold that the button goes to: gold for a leap, white and thin for one that only a clean spring reaches.
       const { aim } = now;

@@ -13,12 +13,12 @@ import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { playOut } from '../helpers/playOut.ts';
 import { NAMES } from '../../src/heist/crewNames.ts';
-import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = process.argv[3] ?? '12';
+const seed = process.argv[3] ?? '54';
 const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-start-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
@@ -172,7 +172,7 @@ await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.
 await page.waitForTimeout(500);
 const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
 assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
-assert.match(onWall.words, /^Up the wall, and over the top\./);
+assert.match(onWall.words, /^Up the wall, to the open window: \d+ m to go\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 assert.equal(await page.isVisible('#heist'), false);
 assert.ok(!(await page.evaluate(() => (window as any).castleChecks.drawn()) as string[]).includes('fox'), 'there are two foxes');
@@ -183,12 +183,17 @@ assert.equal(await playedAs(), 'fox');
 step('*Let’s go*: down to the plan, into the air, and a press goes straight to the wall');
 
 const cdp = await context.newCDPSession(page);
-/** Once the fox is over the wall, whoever's beat is first sets out, by the stick. */
+/** Once the fox is in at the window, whoever's beat is first sets out, by the stick. */
 async function setOut() {
   await until('over');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
-  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+  // Whoever came in at the end of a passage has a wall before them, and turns first, as a player would.
+  for (let turns = 0; await page.evaluate(() => (window as any).castleChecks.heist.clock.state) !== 'running'; turns++) {
+    assert.ok(turns < 60, 'nobody sets out, whichever way they turn');
+    await page.waitForTimeout(1500);
+    if (turns % 3 === 2) await page.evaluate(() => { const { face, player } = (window as any).castleChecks; face(player().yaw + Math.PI / 2); });
+  }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 await page.evaluate(() => { (window as any).firstSaid = []; addEventListener('heist-says', (event) => (window as any).firstSaid.push((event as CustomEvent).detail.words)); });
@@ -222,7 +227,7 @@ await setOut();
 const high = await page.evaluate(() => (window as any).highest) as number;
 assert.ok(high > low + 0.5, `from ${low} to ${high}`);
 await picture('start-over');
-step(`the climb takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
+step(`the climb takes the fox in at the open window, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
 assert.equal(await page.isVisible('#cog'), true);
 
 await page.tap('#cog');
@@ -240,7 +245,7 @@ for (let i = 0; i < beats; i++) {
   // A shot in that room is played first, and then the player walks on to where the beat ends.
   while (await playBeat(page, i) === 'minigame') {
     if (await letBatIn(page)) continue;
-    await playShotOut(page);
+    await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
   }
 }
@@ -254,9 +259,10 @@ for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words)
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
-// What was carried out, each with its worth, and in all; and a line for what each of the crew did.
+// What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
+assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);
 // The castle's fires, torches and steps are not heard from the tavern.
 assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.lamps), 0);
@@ -291,7 +297,7 @@ await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
 await page.tap('.tavern-outcome button:has-text("Plan another")');

@@ -10,7 +10,7 @@ export const STOP_PURPOSES = [
 export type StopPurpose = (typeof STOP_PURPOSES)[number];
 
 /** How one of the crew gets into the castle, other than by the gate. */
-export const WAYS_IN = ['over the wall', 'from above', 'in a chest', 'underneath'] as const;
+export const WAYS_IN = ['over the wall', 'by a window', 'from above', 'in a chest', 'underneath'] as const;
 export type WayIn = (typeof WAYS_IN)[number];
 
 /** Whether the plan can do without it. */
@@ -26,7 +26,7 @@ export interface CriticalStop {
   who: string;
   purpose: StopPurpose;
   where: { height: Height; near?: 'gate' | 'crown' | 'the stop before' };
-  /** Where they get in, at the first stop of one who doesn't come by the gate. It says what the room is, but for one from above. */
+  /** Where they get in, at the first stop of one who doesn't come by the gate. It says what the room is, but for one from above or by a window. */
   wayIn?: WayIn;
   /** The round of the heist it is played in, from 1. After each, the whole crew leaves or goes on (Ed, 2026-12-27). A way in is before the first, and has none. */
   round?: number;
@@ -35,7 +35,7 @@ export interface CriticalStop {
   rank: Rank;
 }
 
-const ROOM_OF: Record<WayIn, StopPurpose | null> = { 'over the wall': 'wall-walk', 'from above': null, 'in a chest': 'store room', underneath: 'cellar' };
+const ROOM_OF: Record<WayIn, StopPurpose | null> = { 'over the wall': 'wall-walk', 'by a window': null, 'from above': null, 'in a chest': 'store room', underneath: 'cellar' };
 
 /** The same ask with what each way in means for its stop's room. */
 export const withWaysIn = ({ stops, ways, dungeon }: CriticalRoute): CriticalRoute => ({

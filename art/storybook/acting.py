@@ -16,12 +16,13 @@ def load(name):
 
 def repertoire():
     """An animal's clips by name, and what puts one there. `goes`: metres of ground, wall or rope in one time through.
-    `marks`: moments of it by name, in seconds."""""
+    `marks`: moments of it by name, in seconds. `near`: how many times further from each bone's true turn its keys may be left, which makes
+    the file smaller: for what nothing is held to within a centimetre in."""
     clips = {}
 
-    def clip(name, seconds, frames, loops=False, goes=0., marks=None):
+    def clip(name, seconds, frames, loops=False, goes=0., marks=None, near=1.):
         def keep(f):
-            clips[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f, marks=marks or {})
+            clips[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f, marks=marks or {}, near=near)
             return f
         return keep
     return clips, clip

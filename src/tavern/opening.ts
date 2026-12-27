@@ -22,7 +22,7 @@ import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import { createWalk, type View, type Walk } from '../player/walk';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
-import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
+import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
@@ -97,6 +97,8 @@ const BLOWN_AT = 0.86;
 const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
+/** The share of a flight after which it comes in to the wall. */
+const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
 /** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after all of the crew are away; and at most so long. */
 const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
@@ -353,7 +355,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
     const player = foothold?.player ?? at.start;
     const camera = begins ? begins.camera : foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
-    flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
+    const fox = { x: player.x, y: player.y + 0.6, z: player.z };
+    const { above } = begins ?? {};
+    const toAbove = above && (yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: above, fox }, at.level));
+    flight = toAbove ? thenLookDown(toAbove, camera) : yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox }, at.level);
     yield;
     waiting?.dispose();
     waiting = flight && tavern && createWaiting(at, flight);
@@ -397,8 +402,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   }
 
   const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));
-  /** A press while in the air goes straight to the end of it. */
-  const press = () => { if (stage === 'air') since = flight?.seconds ?? 0; };
+  /** A press while in the air goes on to the last of it, which shows where they are and where they are going; and another to its end. */
+  const press = () => {
+    if (stage !== 'air' || !flight) return;
+    const last = flight.seconds * LAST_OF_FLIGHT;
+    since = since < last ? last : flight.seconds;
+  };
   window.addEventListener('pointerdown', press);
   window.addEventListener('keydown', press);
   window.addEventListener('resize', () => menu?.refresh());

@@ -13,7 +13,11 @@ export const furnishings = feature({
 
   make({ storeys, chance, hasVault, hasWindow, workRooms, made: { lamps, doors, chapel } }) {
     const { candles, fires, ...own } = furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOf(doors), apart: new Set(chapel.chapels.map(({ room }) => room)) });
-    return { ...clearOfDoors(own, doors), candles, fires };
+    const clear = clearOfDoors(own, doors);
+    // In a castle that a heist is played in, its suits of armour can be knocked over (src/clatter/), which draws them and
+    // meets the player for them.
+    const pieces = clear.pieces.map((piece) => (storeys.plan.critical && clear.models[piece.model].kind === 'Suit of armour' ? { ...piece, block: null, isLoose: true as const } : piece));
+    return { ...clear, pieces, candles, fires };
   },
   props: (own) => own,
   lights: ({ candles, fires }) => [...fires, ...candles],

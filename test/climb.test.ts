@@ -4,10 +4,12 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { isRoom } from '../src/castle/storeys';
 import { judge, NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
 import { startClimb, type ClimbRun } from '../src/minigames/climb/climb';
-import { layHolds, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
+import { effort, layHolds, THINKS, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
+import { CLIMB, IVY_SLIDES, LEAP as LEAP_FAR } from '../src/minigames/climb/measures';
 import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
 import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
-import { askedFor, NAMED } from '../src/minigames/names';
+import { saysNow } from '../src/minigames/climb/words';
+import { askedFor, asksForCell, NAMED } from '../src/minigames/names';
 import { MINIGAMES } from '../src/minigames/minigames';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -21,7 +23,7 @@ const M = metres(1);
 function drawn(holds: readonly (readonly [HoldKind, number, number])[], round: Round = 2): Climb {
   const wall = flatWall();
   const [, u, v] = holds.at(-1)!;
-  return { wall, round, seed: 1, length: 1, top: { ...wall.tops[0], u: u * M, v: v * M }, holds: holds.map(([kind, u, v]): Hold => ({ kind, u: u * M, v: v * M, isOnWay: true })) };
+  return { wall, round, seed: 1, length: 1, starts: 0, top: { ...wall.tops[0], u: u * M, v: v * M }, holds: holds.map(([kind, u, v]): Hold => ({ kind, u: u * M, v: v * M, isOnWay: true })) };
 }
 const RIGHT = { ...NOTHING_ASKED, right: 1 };
 const LEAP: Asked = { ...RIGHT, press: true };
@@ -34,6 +36,76 @@ function until(run: ClimbRun, isSo: () => boolean, asked: Asked = NOTHING_ASKED)
 }
 const isOn = (run: ClimbRun, hold: number) => run.doing.kind === 'holds' && run.doing.hold === hold;
 const kinds = (run: ClimbRun) => run.happenings.map(({ kind }) => kind);
+
+describe('what helps whoever climbs for the first time', () => {
+  // A stone up to the left, in reach; and one up to the right, too far off.
+  const holds = [['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 7.6, 4.4], ['top', 4, 5.2]] as const;
+  it('every hold that a plain leap goes to is told of, and no other', () => {
+    const run = startClimb(drawn(holds));
+    expect(holds.map((_, i) => run.inReach(i))).toEqual([false, true, false, false]);
+  });
+  it('while a press is a clean spring, those further off are told of too', () => {
+    const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 4, 5.6], ['top', 4, 7]]));
+    run.tick(TICK, { ...NOTHING_ASKED, right: -0.74, up: 0.67, press: true });
+    until(run, () => run.moment?.isNow === true);
+    expect(run.inReach(2)).toBe(true);
+    pass(run, 1.2);
+    expect(isOn(run, 1) && run.inReach(2)).toBe(false);
+  });
+  it('in the first round alone, a leap where nothing is in reach goes to what is, further round', () => {
+    const up: Asked = { ...NOTHING_ASKED, right: 0.35, up: 0.94, press: true };
+    const [first, second] = [startClimb(drawn(holds, 1)), startClimb(drawn(holds, 2))];
+    first.tick(TICK, up);
+    second.tick(TICK, up);
+    expect(first.doing).toMatchObject({ kind: 'leaps', to: 1 });
+    expect(second.doing.kind).toBe('holds');
+  });
+  it('in the first round the ring shows the next hold of the way whenever the stick is let go', () => {
+    const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 5, 4.6], ['top', 4, 5.4]], 1));
+    run.tick(TICK, { ...NOTHING_ASKED, press: true });
+    until(run, () => isOn(run, 1));
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.aim?.hold).toBe(2);
+    run.tick(TICK, { ...NOTHING_ASKED, press: true });
+    expect(run.doing).toMatchObject({ kind: 'leaps', to: 2 });
+  });
+  it('one press far too soon costs little, and each more in a row costs more', () => {
+    const holds = [['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 5, 4.8], ['stone', 4, 5.7], ['stone', 5, 6.6], ['top', 4, 7.5]] as const;
+    /** The seconds from landing until the paws can leap again, for the first and the second fumble. */
+    const run = startClimb(drawn(holds, 1));
+    const waits: number[] = [];
+    for (let k = 0; k < 2; k++) {
+      until(run, () => run.doing.kind === 'leaps', { ...NOTHING_ASKED, press: true });
+      pass(run, 0.12);
+      run.tick(TICK, { ...NOTHING_ASKED, press: true });
+      until(run, () => run.doing.kind === 'holds');
+      const [landed, grip] = [run.time, run.grip];
+      until(run, () => run.doing.kind === 'leaps', { ...NOTHING_ASKED, press: true });
+      waits.push(run.time - landed);
+      expect(grip).toBeLessThan(1);
+    }
+    expect(waits[0]).toBeLessThan(0.55);
+    expect(waits[1]).toBeGreaterThan(waits[0] * 1.7);
+  });
+  it('what comes after ivy on the way is in reach even once the ivy has slid', () => {
+    let ivies = 0;
+    for (const round of [1, 2, 3, 4, 5] as const) for (let seed = 1; seed < 30; seed++) {
+      const way = layHolds(flatWall(), round, seed)?.holds.filter(({ isOnWay }) => isOnWay) ?? [];
+      way.slice(0, -1).forEach((one, i) => {
+        if (one.kind !== 'ivy') return;
+        ivies++;
+        expect(effort(way[i + 1].u - one.u, way[i + 1].v - (one.v - THINKS * CLIMB[round].ivyHolds * IVY_SLIDES)), `round ${round}, seed ${seed}`).toBeLessThanOrEqual(LEAP_FAR);
+      });
+    }
+    expect(ivies).toBeGreaterThan(20);
+  });
+  it('a fall is told with what it came of', () => {
+    const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['top', 4, 5.2]]));
+    run.tick(TICK, { ...NOTHING_ASKED, right: -0.74, up: 0.67, press: true });
+    for (let i = 0; i < 60 * 60 && run.doing.kind !== 'lies'; i++) run.tick(TICK, NOTHING_ASKED);
+    expect(saysNow(run)).toBe('The grip ran out. Up you get.');
+  });
+});
 
 describe('what every minigame shares', () => {
   it('says how well one went', () => {
@@ -53,6 +125,7 @@ describe('what every minigame shares', () => {
     expect(askedFor('?minigame=climb')).toEqual({ name: 'climb', round: 1, turn: 0 });
     expect(askedFor('?minigame=climb&round=4&turn=2')).toEqual({ name: 'climb', round: 4, turn: 2 });
     expect(askedFor('?minigame=climb&round=9&turn=-3')).toEqual({ name: 'climb', round: 1, turn: 0 });
+    expect(['?minigame=fit&cell', '?minigame=fit', '?minigame=climb&cell', '?cell'].map(asksForCell)).toEqual([true, false, false, false]);
   });
 
   it('is listed by the page that chooses one', () => {

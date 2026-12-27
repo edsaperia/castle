@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { beastPath } from '../src/campaign/arms';
 import { CASTLES, castleNamed, crewOf } from '../src/campaign/castles';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, tavernOf } from '../src/campaign/links';
@@ -8,6 +9,7 @@ import { settle } from '../src/castle/wish';
 import type { CrewName, HeistAsk } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import type { EndKind, HeistEnd } from '../src/heist/rounds';
+import { HOUSE_ARMS } from '../src/materials/houseArms';
 import type { ThingKind } from '../src/play/carry';
 import { readRecipe } from '../src/recipe/recipe';
 import { SITES } from '../src/site/sites';
@@ -37,6 +39,17 @@ describe('the campaign’s castles', () => {
 
   it('have the ids that players’ stars are kept by: never change one', () => {
     expect(CASTLES.map(({ id }) => id).sort()).toEqual(['belfry-crag', 'foxhall', 'goosemere', 'houndsmoor', 'mousehold', 'owlscar', 'peacock-bridge']);
+  });
+
+  it('have a house each, whose arms are on the map', () => {
+    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank']);
+    const beasts = CASTLES.map(({ recipe }) => beastPath(recipe.house));
+    expect(new Set(beasts).size).toBe(7);
+    // As many dots as the arms themselves have.
+    for (const [i, { recipe }] of CASTLES.entries()) {
+      const dots = [...beasts[i].matchAll(/h(\d+)v/g)].reduce((sum, [, run]) => sum + Number(run), 0);
+      expect(dots).toBe([...atob(HOUSE_ARMS[recipe.house].beast)].reduce((sum, one) => sum + one.charCodeAt(0).toString(2).replaceAll('0', '').length, 0));
+    }
   });
 
   it('grow along the road, and each of the crew is there from the castle after the one that frees them', () => {
@@ -83,6 +96,12 @@ describe('what a heist came to', () => {
     expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe']))).toBe(2);
     expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
     expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('crown', ['Crown'])).stars).toBe(3);
+  });
+
+  it('is not won with the friend still behind bars, where the heist can tell', () => {
+    const crown = end('crown', ['Crown']);
+    expect(verdictOn(setOut, crown, false)).toMatchObject({ isWon: false, stars: 0 });
+    expect([true, undefined].map((freed) => verdictOn(setOut, crown, freed).isWon)).toEqual([true, true]);
   });
 
   it('is judged by what the plan set out for', () => {

@@ -1,0 +1,55 @@
+// What is said in the scene past the guards: where to, what one of them always does, what matters just now, and how it went.
+// Never when to go, nor which way he will look next: that is for the player to see.
+import type { MinigameResult } from '../frame';
+import type { EvadeRun } from './evade';
+import type { Watch } from './place';
+import { turnBetween, yawTowards } from '../../guards/senses';
+import { metres } from '../../scale';
+
+/** Something to see, where it is in plan: "the tapestry", "a window". */
+export interface Sight { readonly words: string; readonly x: number; readonly y: number }
+
+/** Where the way out is for somebody who looks along `yaw`, in the heist's own words. */
+export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
+  const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, exit));
+  return Math.abs(side) < 0.6 ? 'ahead' : Math.abs(side) > 2.4 ? 'behind you' : side > 0 ? 'on your left' : 'on your right';
+}
+
+/** The task. `to` is what lies beyond the way out, by name, and `where` the way out is for them now. */
+export const taskOf = (watch: Watch, to: string | undefined, where: string): string =>
+  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${where}${to ? `, to ${to}` : ''}.`;
+
+/** Something is by a guard's post within this of it. */
+const BY = metres(2.2);
+
+/** What one of them always does, if there is anything by where he stands to tell it by, and only one such in the room. */
+export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | undefined {
+  const only = sights.filter(({ words }) => sights.filter((other) => other.words === words).length === 1);
+  const near = guards.flatMap(({ posts }) => posts.flatMap((post) => only.map((sight) => ({ sight, far: Math.hypot(sight.x - post.x, sight.y + post.z) })))).sort((a, b) => a.far - b.far)[0];
+  if (!near || near.far > BY) return undefined;
+  return `${guards.length > 1 ? 'One of them' : 'He'} always stops by ${near.sight.words}.`;
+}
+
+const SAID_FOR = 2.2;
+export const HELD = '“Got you!” By the scarf, too.';
+
+export function saysNow(run: EvadeRun): string | undefined {
+  const { happenings, time, heldFor, guards, watch } = run;
+  if (run.isLooking) return 'That’s the way out.';
+  if (heldFor !== undefined) return heldFor > 0.5 ? HELD : undefined;
+  const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  if (latest('put back')) return 'Wriggled free, and back into hiding.';
+  if (guards.some(({ state }) => state !== 'patrolling')) return 'He’s seen something. Out of his light!';
+  if (latest('calm')) return 'He thinks it was a draught.';
+  // The first times, what he goes by.
+  if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 ? undefined : time < 17 ? 'Running is heard. Walking is not, unless you are close.' : undefined;
+  return undefined;
+}
+
+export function resultWords({ grade, mistakes, clean }: MinigameResult, wentRound: boolean): string {
+  if (wentRound) return 'Another way, then.';
+  if (mistakes > 1) return 'Past them, in the end. That scarf will never be the same.';
+  if (mistakes === 1) return 'Past, by a scarf’s breadth.';
+  if (clean) return grade === 'badly' ? 'Past, and nobody saw a thing. We’d nearly given you up.' : 'Past, and nobody saw a thing.';
+  return 'Past. He’ll say it was the draught.';
+}

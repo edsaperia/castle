@@ -10,9 +10,9 @@ import type { View, Walk } from '../player/walk';
 import type { Doing } from '../crew/acts';
 import type { Sky } from '../sky/sky';
 import type { HeardAt } from '../sounds/ears';
-import type { MinigameResult, Round } from './frame';
+import type { MinigameResult, Round, Touch } from './frame';
 import { createMinigameHud } from './hud';
-import type { Playing, Spot } from './minigame';
+import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
 import { askedFor } from './names';
 import { minigameStage } from './stage';
@@ -22,8 +22,8 @@ export interface MinigamePlay {
   readonly isPlaying: boolean;
   /** A castle that can be walked in now. If the address asks for a minigame, it begins. */
   open(castle: OpenCastle, sky: Sky): void;
-  /** Begins one in the castle being walked in, in one room of it if one is named. `done` is told how it went. False if the castle has no place for it. */
-  begin(name: string, round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string): boolean;
+  /** Begins one in the castle being walked in, by its name or as it has been laid out already, in one room of it if one is named. `done` is told how it went. False if the castle has no place for it. */
+  begin(which: string | ((castle: OpenCastle) => Playing), round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string): boolean;
   /**
    * Begins one that is laid out already. It is drawn, but stands still until `isHeld` is set to false. With `isSeen`, it has the
    * body and the camera from the first, for a picture that cuts to it.
@@ -35,7 +35,7 @@ export interface MinigamePlay {
   advance(walk: Walk, seconds: number, wish: Wish, isPressed: boolean, turned?: { left: number; up: number }): void;
   /** What the paws do, and the way the body faces, while it plays. */
   readonly doing: Doing;
-  readonly facing: number;
+  readonly facing: number | undefined;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
   /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
@@ -75,13 +75,18 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let [round, turn] = [asked?.round ?? 1 as Round, asked?.turn ?? 0];
   let isPressed = false;
   let isHeld = false;
+  /** Begun while the player walks, it may go on from where they are. */
+  let isJoining = false;
   /** Held, it is seen as it will begin. */
   let isSeen = false;
   /** Presses are heeded from this moment on. */
   let heedsFrom = 0;
   const held = new Set<string>();
+  /** What fingers have done on the picture since the last tick, for a minigame that is played with them. */
+  let touches: Touch[] = [];
+  let isTurned = false;
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
-  let last: View | undefined;
+  let last: Seen | undefined;
   let back = 0;
   /** Begun by the heist, with the player walking: the page's own camera then, and how much of the way from it is left. */
   let before: View | undefined;
@@ -99,6 +104,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       alone();
     },
     leave: () => { location.href = 'minigames.html'; },
+    act(name) { if (playing && !playing.result && !isHeld) playing.act?.(name); },
   });
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
@@ -113,13 +119,58 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
   for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => held.delete(`pointer ${pointerId}`));
-  window.addEventListener('keydown', ({ code, repeat }) => { if (code === 'Space' && !repeat) press(code); });
+  window.addEventListener('keydown', ({ code, repeat }) => {
+    if (code === 'Space' && !repeat) press(code);
+    if (code === 'KeyR' && !repeat) isTurned = true;
+    // A minigame's own small buttons have keys of their own.
+    const action = !repeat && playing && !playing.result && !isHeld ? playing.actions?.find(({ key }) => key === code) : undefined;
+    if (action && !action.isOff) playing!.act?.(action.name);
+  });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
   // What is let go while the page is not looking is never heard of.
   window.addEventListener('blur', () => held.clear());
 
+  // One that is played on the picture itself gets every finger there, and the mouse: the page's own stick and view do not
+  // hear of them, nor is the mouse caught by a click.
+  const hasTouch = ({ target }: Event) => target === surface && playing?.isByTouch === true && !playing.result && (!isHeld || isSeen);
+  const onPicture = (event: PointerEvent, kind: Touch['kind']) => {
+    const { x, y } = page.placeOf(event);
+    const [wide, high] = [surface.clientWidth, surface.clientHeight];
+    touches.push({ kind, id: event.pointerId, x: (x - wide / 2) / (high / 2), y: (high / 2 - y) / (high / 2), isFinger: event.pointerType === 'touch' });
+    event.stopPropagation();
+  };
+  window.addEventListener('pointerdown', (event) => {
+    if (!hasTouch(event)) return;
+    if (event.button === 2) {
+      isTurned = true;
+      event.stopPropagation();
+      return;
+    }
+    surface.setPointerCapture(event.pointerId);
+    onPicture(event, 'down');
+  }, { capture: true });
+  window.addEventListener('pointermove', (event) => { if (hasTouch(event) && (event.pointerType === 'touch' || event.buttons & 1)) onPicture(event, 'move'); }, { capture: true });
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (event) => { if (hasTouch(event)) onPicture(event, end === 'pointerup' ? 'up' : 'lost'); }, { capture: true });
+  window.addEventListener('click', (event) => { if (hasTouch(event)) event.stopPropagation(); }, { capture: true });
+
+  /** A minigame has just begun: nothing that was done before it counts. */
+  function beginAfresh() {
+    shut(true);
+    [isPressed, isTurned, touches] = [false, false, []];
+    held.clear();
+    if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
+  }
+
+  /** Whether the way that the minigame shuts, if it does, is shut. */
+  function shut(isShut: boolean) {
+    if (!playing?.shuts) return;
+    if (isShut) castle?.shut.add(playing.shuts);
+    else castle?.shut.delete(playing.shuts);
+  }
+
   function stop() {
     clearTimeout(card);
+    shut(false);
     playing?.dispose();
     playing = undefined;
     told = undefined;
@@ -128,13 +179,14 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     setGuardsInPlay(undefined);
   }
 
-  function begin(name: string, own: Round, seed: number, done?: typeof told, room?: string): boolean {
+  function begin(which: string | ((castle: OpenCastle) => Playing), own: Round, seed: number, done?: typeof told, room?: string): boolean {
     stop();
     [last, back, near] = [undefined, 0, asked ? 0 : 1];
-    playing = castle && minigameNamed(name)?.begin(castle, own, seed, room);
+    playing = castle && (typeof which === 'string' ? minigameNamed(which)?.begin(castle, own, seed, room) : which(castle));
+    if (playing?.isCutTo) near = 0;
     told = done;
-    isPressed = false;
-    held.clear();
+    isJoining = !asked;
+    beginAfresh();
     return playing !== undefined;
   }
 
@@ -164,12 +216,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       isSeen = seen;
       [last, back, near] = [undefined, 0, 0];
       playing = castle && laid(castle);
-      [told, isHeld, isPressed] = [done, true, false];
-      held.clear();
+      [told, isHeld] = [done, true];
+      beginAfresh();
     },
     get isHeld() { return isHeld; },
     set isHeld(next) {
-      if (isHeld && !next) heedsFrom = performance.now() + SETTLES;
+      if (isHeld && !next) [heedsFrom, touches, isTurned] = [performance.now() + SETTLES, [], false];
       isHeld = next;
     },
     advance(walk, seconds, wish, press, turned = { left: 0, up: 0 }) {
@@ -178,17 +230,20 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (press && performance.now() >= heedsFrom) isPressed = true;
       let { left, up } = turned;
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
-        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up });
-        [isPressed, left, up] = [false, 0, 0];
-        const { x, y, z, yaw, standing, vy } = own.body;
-        return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false };
+        if (isJoining) own.joins?.(player);
+        isJoining = false;
+        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
+        const { x, y, z, yaw, standing, vy, walks } = own.body;
+        return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       });
       const others = own.others;
       setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
       if (!own.result) {
-        hud.show(own, !asked && own.seconds < INTRO ? own.intro : undefined);
+        hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined);
         return;
       }
+      shut(false);
       setGuardsInPlay(undefined);
       hud.hide();
       back = 1;
@@ -199,7 +254,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
     get doing() { return playing?.body.doing ?? {}; },
-    get facing() { return playing?.body.yaw ?? 0; },
+    get facing() { return playing?.body.walks ? undefined : playing?.body.yaw ?? 0; },
     view(own, seconds) {
       if (playing && !playing.result && (!isHeld || isSeen)) {
         last = playing.camera(seconds);
@@ -209,7 +264,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        return { ...own, ...last, distance: 10, isFirstPerson: false };
+        return { ...own, distance: 10, isFirstPerson: false, ...last };
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.

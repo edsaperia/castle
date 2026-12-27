@@ -1,22 +1,21 @@
-// The doors that a heist's links keep shut (src/heist/links.ts) are solid for as long as they are not wholly open: a
-// level that asks the heist in play which of them are shut now, as the dungeon's level does for its cells' doors.
+// Ways that are shut for a time, such as a door that is locked until somebody picks it: a level in which nobody goes through
+// them, whatever is drawn there. What is shut is kept by whoever shuts it, and may change from one moment to the next.
 import type { Point } from '../grid/grid';
-import { heistInPlay } from '../heist/live';
 import type { Level } from '../player/level';
 import { BODY_HEIGHT } from '../player/measures';
 
-/** A way that can be shut, as the dungeon's are written: the middle of its foot, the way it faces, its half width, height and thickness. */
-interface Way { at: readonly [number, number, number]; out: readonly [number, number] | Point; half: number; high: number; thick: number }
+/** The middle of its foot (in plan, and its height), the way through it in plan, of length 1, half its width, its height and how thick what shuts it is. */
+export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number }
 
-/** A level in which `shut()` ways are solid. */
-export function withShutWays(level: Level, shut: () => readonly Way[]): Level {
+/** A level in which those ways are solid for as long as they are in `shut`. */
+export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {
   /** A place as a way has it: along it, and through it. */
-  const inWay = ({ at: [ax, ay], out: [ox, oy] }: Way, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
+  const inWay = ({ at: [ax, ay], out: [ox, oy] }: ShutWay, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
   return {
     surfaceBelow: (x, z, top, bottom) => level.surfaceBelow(x, z, top, bottom),
     nearest(x, z, bottom, top, radius) {
       let best = level.nearest(x, z, bottom, top, radius);
-      for (const way of shut()) {
+      for (const way of shut) {
         if (top < way.at[2] || bottom > way.at[2] + Math.max(way.high, BODY_HEIGHT)) continue;
         const [along, across] = inWay(way, x, z);
         const [a, b] = [Math.min(way.half, Math.max(-way.half, along)) - along, Math.min(way.thick / 2, Math.max(-way.thick / 2, across)) - across];
@@ -28,7 +27,7 @@ export function withShutWays(level: Level, shut: () => readonly Way[]): Level {
     },
     cast(x, y, z, dx, dy, dz, far) {
       let best = level.cast?.(x, y, z, dx, dy, dz, far);
-      for (const way of shut()) {
+      for (const way of shut) {
         const [along, across] = inWay(way, x, z);
         const [ox, oy] = way.out;
         const go = [dx * oy + dz * ox, dx * ox - dz * oy, dy];
@@ -41,7 +40,7 @@ export function withShutWays(level: Level, shut: () => readonly Way[]): Level {
           if (a > enter) [enter, side] = [a, k];
           leave = Math.min(leave, b);
         }
-        if (enter > leave || side < 0 || (best && best.distance <= enter)) continue;
+        if (enter > leave || side < 0 || best && best.distance <= enter) continue;
         const back = go[side] > 0 ? -1 : 1;
         best = side === 2 ? { distance: enter, nx: 0, ny: back, nz: 0 } : side === 1 ? { distance: enter, nx: back * ox, ny: 0, nz: -back * oy } : { distance: enter, nx: back * oy, ny: 0, nz: back * ox };
       }
@@ -49,7 +48,3 @@ export function withShutWays(level: Level, shut: () => readonly Way[]): Level {
     },
   };
 }
-
-/** A castle's level with the heist's link doors solid while they are shut. */
-export const withLinkDoors = (level: Level, dressed: object): Level =>
-  withShutWays(level, () => (heistInPlay(dressed)?.doors ?? []).filter(({ share }) => share < 1).map(({ door }) => door));

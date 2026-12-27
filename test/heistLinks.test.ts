@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { withShutWays } from '../src/castle/linkWays';
+import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -105,7 +105,7 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
 
   it('lets the opener up to it while shut, and stops the other until it is open', () => {
     if (!door) return;
-    const shut = withShutWays(level, () => [door!]);
+    const shut = withShutWays(level, [door]);
     // The opener comes within reach of it (0.6, as play.ts opens it) before it stops them.
     expect(walk(shut, graph, linked.beats[door.by].route.path, door).nearest).toBeLessThanOrEqual(0.6);
     // The other is stopped by it while it is shut, and goes through once it is open.
@@ -144,10 +144,10 @@ describe('the words of a link', () => {
     expect(doorWords('bat', 'fox')).toBe('Bat unbars a door, so that I can come through.');
   });
 
-  it('are all listed for whoever records them: each of the crew for each other, and the two lines at the door', () => {
+  it('are all listed for whoever records them: each of the crew for each other, and the line at the door', () => {
     const lines = everyLinkLine();
-    expect(lines).toHaveLength(4 * 3 + 2);
+    expect(lines).toHaveLength(4 * 3 + 1);
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
-    expect(lines.slice(-2)).toEqual(['Unbar the door.', 'The door is unbarred.']);
+    expect(lines.at(-1)).toBe('Unbar the door.');
   });
 });

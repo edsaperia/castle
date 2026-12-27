@@ -45,6 +45,16 @@ In the glide, with sounds from the others until it has its own:
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 
+At Mouse's lock, with sounds from the others until it has its own:
+
+| Sound | When |
+|---|---|
+| Claws | a piece is taken, or drawn in to its place |
+| The bow is ready | a quarter turn, low and small; a piece home, higher for a small one, with the hook's bite under it; and four of them, quicker and quicker, as the works run round |
+| A bolt on stone, soft | a piece slides back |
+| The bow winds, the hook bites, the sack lands | the bolt goes back, and its clunk |
+| A board creaks, three times | the door |
+
 In the shot:
 
 | Sound | When |
@@ -76,6 +86,8 @@ Indoors, the player's own sounds have an echo that grows with the room.
 | `speaker.ts` | The page's one way out for sound |
 
 `src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, water, wind and sky a castle has. `src/castle/waters.ts` finds the water in the land, on the land's own thread. `src/guards/sounds.ts` listens to the guards.
+
+**Things that can fall** (`src/clatter/sounds.ts`) have five of their own, made only in a heist: *armour clinks*, *armour lands*, *vase chinks*, *vase breaks* and *lid rings*. One sound is played for each piece as it lands, so that a suit of armour takes a while to finish.
 
 **Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`. A minigame gives its own through `heard` in `src/minigames/minigame.ts`, as `sounds.ts` in the folder of each does.
 

@@ -16,7 +16,7 @@ export interface Told { words: string; mood: Mood; ticked?: string; arrived?: st
 export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
 
 /** The countdown as shown: seconds left, and the last addition with how long ago it was made. */
-export interface CountdownView { left: number; added?: { seconds: number; ago: number } }
+export interface CountdownView { left: number; added?: { seconds: number; ago: number }; lost?: { seconds: number; ago: number } }
 
 export interface HeistHud {
   /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
@@ -156,17 +156,21 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (!view) return;
       left = view.left;
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
-      const key = `${clockFace(view.left)} ${isAdded ? view.added!.seconds : ''} ${view.left <= COUNTDOWN.low}`;
+      // What a crash took off, unless something was added since.
+      const isLost = view.lost !== undefined && view.lost.ago < COUNTDOWN.shown && !(isAdded && view.added!.ago < view.lost.ago);
+      const beside = isLost ? `−${view.lost!.seconds}` : isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      const key = `${clockFace(view.left)} ${beside} ${view.left <= COUNTDOWN.low}`;
       if (key === faceShown) return;
       // A new addition flies in, from below.
-      if (isAdded && !plus.textContent) {
+      if (beside && plus.textContent !== beside) {
         plus.classList.remove('is-new');
         void plus.offsetWidth;
         plus.classList.add('is-new');
       }
       faceShown = key;
       digits.textContent = clockFace(view.left);
-      plus.textContent = isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      plus.textContent = beside;
+      plus.classList.toggle('is-lost', isLost);
       // Half a minute left, then ten seconds: by more than colour, for it pulses, and then grows and beats each second.
       face.classList.toggle('is-warned', view.left <= COUNTDOWN.warn && view.left > COUNTDOWN.low);
       face.classList.toggle('is-low', view.left <= COUNTDOWN.low);

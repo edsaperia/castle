@@ -12,7 +12,7 @@ export interface CampaignPage {
   /** The cog's panel, which loses what would make another castle or the same one again, and gains the way to the map. */
   readonly panel: HTMLElement;
   /** The heist being played: asked for when it is needed, for it is made after this. */
-  heist(): Pick<HeistPlay, 'plan' | 'clock' | 'end'>;
+  heist(): Pick<HeistPlay, 'plan' | 'clock' | 'end'> & { /** Whether the friend locked up there is free, once a heist can spring one. */ readonly story: { readonly headline: string; readonly freed?: boolean } | undefined };
 }
 
 export interface CampaignHeist {
@@ -52,9 +52,9 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
   return {
     castle, hardness, name: castle.name, toMap,
     home(told, another) {
-      const { plan, end } = page.heist();
+      const { plan, end, story } = page.heist();
       if (!plan || !end) return { told, choices: [{ label: 'Try again', choose: another }, { label: 'Back to the map', choose: toMap }] };
-      const verdict = verdictOn(setOut ?? setOutOf(plan), end);
+      const verdict = verdictOn(setOut ?? setOutOf(plan), end, castle.frees && story?.freed);
       const opened = record.won(castle.id, verdict.stars);
       const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
       const again = { label: verdict.isWon ? 'Once more' : 'Try again', choose: another };

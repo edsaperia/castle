@@ -9,6 +9,7 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
+import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
@@ -18,8 +19,8 @@ import pieces from './pictures/pieces.webp';
 import slant from './pictures/slant.webp';
 import './scenes.css';
 
-/** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far it has gone on to the next, and how much of the table is left before the castle. */
-export interface Inked { readonly way: number; readonly tick: number; readonly on: number; readonly table: number }
+/** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far what is told besides has got (what was made so for another), how far it has gone on to the next, and how much of the table is left before the castle. */
+export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number }
 
 export interface PlanView {
   show(blueprint: Blueprint, progress: Progress): void;
@@ -47,6 +48,14 @@ const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
 /** Two pawns stand no nearer than this, in metres of the table. */
 const APART = 0.082;
+/** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
+const LIES: OnSheet = [0.012, -0.05];
+/** How far in from the sheet's left side the column of scenes is, in metres of the table. */
+const COLUMN = 0.075;
+/** How faint a pawn goes that stands before what is told. */
+const FAINT = 0.28;
+/** An arm is long enough from its own side of the table for so much of the picture's width. */
+const [REACHED, SPARE] = [0.58, 0.05];
 /** Which way each paw goes back, on the picture: to its own side of the table. */
 const BACK: Readonly<Record<CrewName, OnPicture>> = { fox: [-1, -0.45], mouse: [-0.55, -1], bat: [0.4, -1], dachshund: [1, -0.45] };
 const { plan: sheet } = places;
@@ -145,11 +154,12 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   }
 
   /** Everything on the sheet, but for what stands on it. */
-  function drawSheet(at: At, unit: number, { way, tick, on }: Inked, time: number, hasMarks: boolean) {
-    const { marks, next } = progress!;
+  function drawSheet(at: At, unit: number, { way, tick, gives, on }: Inked, time: number, hasMarks: boolean) {
+    const { marks, next, links } = progress!;
     const thick = Math.max(1.3, Math.min(3.2, unit * 0.19));
     const floor = Math.min(blueprint!.floors.length, Math.max(1, next?.floor ?? 1));
     if (!floors.has(floor)) floors.set(floor, sketched(blueprint!.floors[floor - 1]));
+    for (const { kind, at: place, isNew } of links) if (kind === 'dark') drawDark(pen, at, place, isNew ? ease(gives * 1.15) : 1);
     pencil(at, floors.get(floor)!, thick * 0.75);
     pencil(at, outer, thick * 1.35);
     progress!.ways.forEach(({ who, thing, isCrown }, i) => {
@@ -190,6 +200,11 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       }
       pen.restore();
     });
+    for (const { kind, at: place, from, floor: own, isNew } of links) {
+      const far = isNew ? ease(share(0.15, 0.85, gives)) : 1;
+      if (kind === 'door') drawDoor(pen, at, place, blueprint!.floors[Math.max(0, Math.min(blueprint!.floors.length, own) - 1)], INKS[from], thick, far);
+      if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle, besideColumn()), far);
+    }
     if (hasMarks) column(at, marks, tick, on, time);
   }
 
@@ -222,10 +237,13 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     }
   }
 
+  /** How far to the left a rope may lie: clear of the column of scenes, with its ticks and the coil's own half. */
+  const besideColumn = () => middle[0] - (sheet.wide / 2 - COLUMN - 0.062) / scale;
+
   /** A pawn or a paw, or its mirror image, out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
-  function put(kind: 'pawn' | 'paw', who: CrewName, [x, y]: OnPicture, metre: number, alpha = 1, isTurned = false) {
+  const put = (kind: 'pawn' | 'paw', who: CrewName, to: OnPicture, metre: number, alpha = 1, isTurned = false) => lay(cells[kind][who], to, metre, alpha, isTurned);
+  function lay({ at: [left, top], size: [w, h], across, foot }: (typeof cells)['thing']['key'], [x, y]: OnPicture, metre: number, alpha = 1, isTurned = false) {
     if (!cut.complete || !cut.naturalWidth) return;
-    const { at: [left, top], size: [w, h], across, foot } = cells[kind][who];
     const size = (across * metre) / w;
     pen.save();
     pen.globalAlpha = alpha;
@@ -236,8 +254,8 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   }
 
   /** The pawns where everybody is, and whichever paw has something to do. */
-  function drawPieces(at: At, { way, tick, on }: Inked, down: number, stands: number, time: number) {
-    const { pawns, next, offer, ways: walked } = progress!;
+  function drawPieces(at: At, { way, tick, gives, on }: Inked, down: number, stands: number, time: number) {
+    const { pawns, next, offer, ways: walked, links, sprung, caught } = progress!;
     const last = walked.at(-1);
     const isEnd = !next && !offer;
     /** Where the pencil is, along the way being drawn; its pawn comes just behind it. */
@@ -250,8 +268,12 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
         const k = ease(share(0.1 + i * 0.12, 0.6 + i * 0.12, on));
         place = [mix(own[0], goes[0], k), mix(own[1], goes[1], k)];
       }
+      // Led off by a guard, from where he had them.
+      if (caught?.isNew && caught.who === who) { const k = ease(share(0.34, 0.74, gives)); place = [mix(caught.at[0], own[0], k), mix(caught.at[1], own[1], k)]; }
       // Two taps beside it, and it gives a hop at each.
       if (next?.who === who) lift = 0.022 * (Math.max(0, Math.sin(Math.PI * share(0.5, 0.66, on))) + 0.6 * Math.max(0, Math.sin(Math.PI * share(0.74, 0.86, on))));
+      // Set down for the first time, with a hop.
+      if (sprung === who) lift = 0.14 * (1 - ease(share(0.12, 0.42, gives))) + 0.014 * Math.max(0, Math.sin(Math.PI * share(0.42, 0.56, gives)));
       return { who, place, lift };
     });
     // Beside each other, where they are in one place.
@@ -265,21 +287,70 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
         [a[0], a[1], b[0], b[1]] = [a[0] - du * by, a[1] - dv * by, b[0] + du * by, b[1] + dv * by];
       }));
     }
+    const spot = (who: CrewName) => spots[placed.findIndex((one) => one.who === who)] as OnSheet | undefined;
+    const beside = ([u, v]: OnSheet): OnSheet => [u + LIES[0] / scale, v + LIES[1] / scale];
+    const thick = Math.max(1.5, at(middle)!.unit * 0.2);
+    /** Where what is told now has got to on the sheet, for the paw that does it. */
+    let told: { readonly now: OnSheet; readonly from: OnSheet; readonly to: OnSheet } | undefined;
+    const isTelling = gives > 0;
+    for (const { kind, from, to, at: works, isNew } of links) {
+      if (kind === 'key') {
+        // Pushed over from the one who has it to the one it is for; and to its door, where they are not on the plan.
+        const [own, end] = [beside(spot(from) ?? works), spot(to) ? beside(spot(to)!) : works];
+        const k = isNew ? ease(share(0.2, 0.85, gives)) : 1;
+        const place: OnSheet = [mix(own[0], end[0], k), mix(own[1], end[1], k)];
+        const on = at(place);
+        const seen = isNew ? share(0, 0.12, gives) : 1;
+        if (on && stands * seen > 0) lay(cells.thing.key, on.at, on.unit / scale, stands * seen);
+        if (isNew) told ??= { now: place, from: own, to: end };
+      } else if (kind === 'rope') {
+        // What is left of its coil goes with its end, and lies at the foot of the wall.
+        const line = ropeFrom(works, middle, besideColumn());
+        const end = partOf(line, isNew ? ease(share(0.15, 0.85, gives)) : 1).at(-1)!;
+        const coil = at(end);
+        const seen = isNew ? share(0, 0.12, gives) : 1;
+        if (coil && stands * seen > 0) lay(cells.thing.coil, coil.at, coil.unit / scale, stands * seen);
+        if (isNew) told ??= { now: end, from: works, to: line.at(-1)! };
+      } else if (isNew) told ??= { now: works, from: works, to: works };
+    }
+    if (sprung && spot(sprung)) {
+      const [round, [u, v]] = [share(0.5, 0.92, gives), spot(sprung)!];
+      const [radius, turn] = [0.043 / scale, -1.2 + round * 1.13 * 2 * Math.PI];
+      if (stands > 0) { pen.save(); drawRing(pen, at, [u, v], radius, INKS[last?.who ?? sprung], thick * 1.3 * stands, round); pen.restore(); }
+      told ??= { now: [u + radius * Math.cos(turn), v + radius * Math.sin(turn)], from: [u, v], to: [u, v] };
+    }
+    if (caught?.isNew && stands > 0) {
+      // From the cell's side to them, beside them there and back, and then he is gone.
+      const [come, back] = [ease(share(0, 0.3, gives)), ease(share(0.34, 0.74, gives))];
+      const off = 0.075 / scale;
+      const side: OnSheet = [caught.to[0] + off, caught.to[1] + off * 0.35];
+      const [u, v] = [mix(side[0], caught.at[0] + off, come), mix(side[1], caught.at[1] + off * 0.35, come)];
+      const to = at([mix(u, side[0], back), mix(v, side[1], back)]);
+      if (to && isTelling) lay(cells.thing.guard, to.at, to.unit / scale, stands * Math.min(share(0, 0.1, gives), 1 - share(0.1, 0.4, on)));
+    }
+    /** What is told now, all along its way: a pawn that would hide it goes faint meanwhile. */
+    const seenNow = told ? [told.now, told.from, told.to] : [];
+    const telling = Math.min(share(0, 0.12, gives), 1 - share(0.05, 0.3, on));
+    const fades = (place: OnSheet, who: CrewName) => (who !== sprung && who !== caught?.who && seenNow.some((one) => isHidden(one, place, scale)) ? mix(1, FAINT, telling) : 1);
     if (stands > 0) {
       placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
         const to = at(place, lift);
         // At an offer, only the one who draws it stands out.
-        if (to) put('pawn', who, to.at, to.unit / scale, stands * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (sprung === who ? share(0.1, 0.25, gives) : fades(place, who)) * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+        if (to && caught?.who === who) { pen.save(); drawBars(pen, to.at, (0.105 * to.unit) / scale, caught.isNew ? share(0.76, 1, gives) : 1); pen.restore(); }
       });
     }
     drawOffer(at, at(middle)!.unit, on, down < 0.3);
-    /** A paw with its pencil at a place, so far in from its own side of the table. */
-    const reach = (who: CrewName, place: OnSheet, isIn: number, lift = 0) => {
+    /** Whether an arm comes from the other side of the table than its owner's: only for what is too far off, for it is only so long. */
+    const isAcross = (who: CrewName, x: number) => (who === 'fox' ? x > wide * REACHED : who === 'dachshund' && x < wide * (1 - REACHED));
+    /** And whether it still gets there from one side or the other, once it is out, with a little to spare. */
+    const isLongEnough = (who: CrewName, isOver: boolean, x: number) => { const fromLeft = who === 'fox' ? !isOver : who === 'dachshund' ? isOver : undefined; return fromLeft === undefined || (fromLeft ? x : wide - x) < wide * (REACHED + SPARE); };
+    /** A paw with its pencil at a place, so far in from its side of the table. */
+    const reach = (who: CrewName, place: OnSheet, isIn: number, lift = 0, isOver?: boolean) => {
       const to = isIn > 0 ? at(place, lift) : undefined;
       if (!to) return;
       const off = (1 - ease(isIn)) * Math.max(wide, high) * 0.75;
-      // From the nearer side of the picture, for an arm is only so long; from beyond the table, always its own way.
-      const isTurned = who === 'fox' ? to.at[0] > wide * 0.58 : who === 'dachshund' && to.at[0] < wide * 0.42;
+      const isTurned = isOver ?? isAcross(who, to.at[0]);
       put('paw', who, [to.at[0] + BACK[who][0] * off * (isTurned ? -1 : 1), to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5), isTurned);
     };
     if (isEnd) return;
@@ -289,14 +360,28 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       return;
     }
     const isBack = share(0, 0.32, on);
-    if (last && tip && isBack < 1) reach(last.who, tip, Math.min(share(-0.25, 0, way), 1 - isBack), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : tick < 1 ? 0.006 * Math.abs(Math.sin(tick * 9)) : 0);
+    /** The pencil goes over from the end of its way to what it tells of. */
+    const over = ease(share(0, 0.15, gives));
+    const hand: OnSheet | undefined = tip && told && isTelling ? [mix(tip[0], told.now[0], over), mix(tip[1], told.now[1], over)] : tip;
+    // From one side for all of it, if that arm is long enough; if not, back and in again from the other. And nobody draws what a guard does.
+    let isIn = caught?.isNew ? 1 - share(0, 0.12, gives) : 1;
+    let isOver: boolean | undefined;
+    if (last && tip && isTelling && told) {
+      isOver = isAcross(last.who, at(tip)!.at[0]);
+      const isFar = [told.from, told.to].some((place) => !isLongEnough(last.who, isOver!, at(place)!.at[0]));
+      if (isFar) {
+        isIn = Math.min(isIn, Math.max(1 - gives / 0.09, (gives - 0.09) / 0.09));
+        if (gives > 0.09) isOver = !isOver;
+      }
+    }
+    if (last && hand && isBack < 1 && isIn > 0) reach(last.who, hand, Math.min(share(-0.25, 0, way), 1 - isBack, isIn), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : tick < 1 ? 0.006 * Math.abs(Math.sin(tick * 9)) : 0, isOver);
     if (next) {
       const i = placed.findIndex(({ who }) => who === next.who);
       const [u, v] = spots[i] ?? next.at;
       // Just before its foot, on the side the paw comes from.
-      const beside: OnSheet = [u + (BACK[next.who][0] * 0.017) / scale, v - 0.022 / scale];
+      const by: OnSheet = [u + (BACK[next.who][0] * 0.017) / scale, v - 0.022 / scale];
       const taps = 0.03 * (Math.max(0, Math.sin(Math.PI * share(0.42, 0.56, on))) + 0.7 * Math.max(0, Math.sin(Math.PI * share(0.66, 0.78, on))));
-      reach(next.who, beside, Math.min(share(0.16, 0.46, on), 1 - down * 4), taps);
+      reach(next.who, by, Math.min(share(0.16, 0.46, on), 1 - down * 4), taps);
     }
   }
 
@@ -327,7 +412,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     const step = (top - foot) / Math.max(1, marks.length - 1);
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
-      const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - 0.075) / scale, middle[1] + (foot + step * i) / scale])!;
+      const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
       return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
     };
     marks.forEach(({ who, round, state, isCrown }, i) => {
@@ -419,7 +504,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const on = onPicture(view, wide, high);
       const unit = high / NEAR;
       const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
-      drawSheet(at, unit, { way: 1, tick: 1, on: 1, table: 0 }, 0, false);
+      drawSheet(at, unit, { way: 1, tick: 1, gives: 1, on: 1, table: 0 }, 0, false);
       drawOffer(at, unit, 1, false);
       const { next } = progress;
       const place = next && at(next.at)?.at;

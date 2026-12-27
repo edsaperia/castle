@@ -4,11 +4,11 @@ import type { MinigameResult, Round } from './frame';
 import type { Playing } from './minigame';
 import './minigames.css';
 
-export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void }
+export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
 
 export interface MinigameHud {
-  /** `intro` is said in place of what matters just now. */
-  show(playing: Playing, intro?: string): void;
+  /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now. */
+  show(playing: Playing, isAlone: boolean, intro?: string): void;
   /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
   /** How it went, for a moment, in a heist, which goes on. */
@@ -49,6 +49,10 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   const aim = make('div', '', page);
   aim.id = 'minigame-aim';
   aim.setAttribute('aria-hidden', 'true');
+  const actions = make('div', '', page);
+  actions.id = 'minigame-actions';
+  actions.hidden = true;
+  let actionsAre = '';
   const card = make('div', '', page);
   card.id = 'minigame-card';
   card.hidden = true;
@@ -67,14 +71,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   };
 
   return {
-    show(playing, intro) {
+    show(playing, isAlone, intro) {
       card.hidden = true;
       box.hidden = false;
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
-      clock.classList.toggle('is-behind', playing.seconds > playing.par);
+      put(clock, [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · '));
+      clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);
@@ -85,6 +89,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       aim.classList.toggle('shown', playing.aim !== undefined);
       page.classList.toggle('minigame-aims', playing.aim !== undefined);
       page.classList.toggle('minigame-flies', playing.who !== undefined);
+      page.classList.toggle('minigame-by-touch', playing.isByTouch === true);
       if (playing.aim) {
         const { steady, isOn, ready } = playing.aim;
         aim.classList.toggle('on', isOn);
@@ -92,7 +97,28 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
+      page.classList.toggle('minigame-walks', playing.button === '');
       if (jump) put(jump, playing.button);
+      const own = playing.actions ?? [];
+      const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
+      actions.hidden = own.length === 0;
+      if (are !== actionsAre) {
+        actionsAre = are;
+        actions.replaceChildren(...own.map(({ name, label, isOff }) => {
+          const one = document.createElement('button');
+          one.type = 'button';
+          one.textContent = label;
+          one.dataset.action = name;
+          one.disabled = isOff === true;
+          // Pressed at once, as a thumb expects; not the click after it.
+          one.addEventListener('pointerdown', (event) => {
+            event.preventDefault();
+            handlers.act?.(name);
+          });
+          one.addEventListener('click', (event) => event.preventDefault());
+          return one;
+        }));
+      }
     },
     end(playing, result) {
       this.hide();
@@ -121,11 +147,11 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
     hide() {
       clearTimeout(telling);
       now.classList.remove('verdict');
-      box.hidden = card.hidden = true;
+      box.hidden = card.hidden = actions.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks');
       if (jump) put(jump, jumpWords);
     },
   };
