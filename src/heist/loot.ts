@@ -32,7 +32,7 @@ interface Spot { left: number; out: number; height: number }
 
 /**
  * The places, found by letting rays fall on each piece as it is made (`test/loot.test.ts` does so again): flat, empty, and
- * nearer its front than its back, so that they are in reach. The same at each of a piece's widths, unless they are given.
+ * mostly nearer its front than its back. A washstand has none, for what is flat there is water. The same at each of a piece's widths, unless they are given.
  */
 const SPOTS: Record<string, Spot | ((width: number) => Spot)> = {
   // Between what is in the middle of the table, a dish or a candle, and the next.
@@ -50,8 +50,7 @@ const SPOTS: Record<string, Spot | ((width: number) => Spot)> = {
   'Vanity Round mirror': { left: 0, out: 0.12, height: 0.377 },
   'Vanity Arched mirror': { left: 0, out: 0.12, height: 0.377 },
   'Chest Carved': { left: 0, out: 0.16, height: 0.31 },
-  'Washstand Basin and ewer': { left: -0.06, out: 0.14, height: 0.439 },
-  'Washstand Stone sink': { left: 0, out: 0.16, height: 0.395 },
+  'Console table Candlesticks': { left: -0.12, out: 0.14, height: 0.41 },
   'Console table A vase': { left: 0.16, out: 0.12, height: 0.41 },
 };
 

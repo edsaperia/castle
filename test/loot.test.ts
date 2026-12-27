@@ -61,7 +61,7 @@ describe('where a prize stands', () => {
         piece: () => banquetTable(library, { width: 1.4, length }, { isLamp: false, seed })!, spot: spotOn({ kind: 'Trestle table', width: 0.4 }),
       })));
     }
-    const kind = (['Work table', 'Reading table', 'Desk', 'Chess table', 'Vanity', 'Chest', 'Washstand', 'Console table'] as FurnitureKind[]).find((one) => name.startsWith(one))!;
+    const kind = (['Work table', 'Reading table', 'Desk', 'Chess table', 'Vanity', 'Chest', 'Console table'] as FurnitureKind[]).find((one) => name.startsWith(one))!;
     const design = name.slice(kind.length + 1);
     expect(designsOf(kind)).toContain(design);
     return sizesOf(kind, design).map((size) => ({
