@@ -1,6 +1,7 @@
 // Other threads that make the slow parts of a castle, so that the page never stands still while they do.
 import { buffersIn } from './packed';
 import type { OrderFor, ResultOf, TaskName } from './tasks';
+import { namedHouses } from '../houses';
 import type { Answer, Order } from './worker';
 
 /**
@@ -66,7 +67,7 @@ export function createWorkshop(): Workshop {
     make: (task, order, { thread: which = THREAD[task], isGiven = false } = {}) => new Promise((resolve, reject) => {
       // If the browser refuses the thread or the order, that is the reason this fails.
       const worker = thread(which);
-      worker.postMessage({ id: ++last, task, order } satisfies Order, isGiven ? [...buffersIn(order)] : []);
+      worker.postMessage({ id: ++last, task, order, houses: namedHouses() } satisfies Order, isGiven ? [...buffersIn(order)] : []);
       waiting.set(last, { task, which, resolve, reject });
     }),
   };
