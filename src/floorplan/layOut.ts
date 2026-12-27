@@ -58,8 +58,10 @@ const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: numb
   // Its corners are octagons, which rise as turrets.
   'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
 };
-/** A great hall is laid over the great kitchen on the floor below, over so many of its cells at least where it can be: what is cooked goes straight up. */
+/** A great hall is laid over the great kitchen on the floor below, so that what is cooked goes straight up: over so many of its cells where it can be, or else over two. */
 const OVER = 4;
+/** Three cells wide if one fits: in a narrower one, with a way along both its rows, there is no place for a table. */
+const OVER_KITCHEN: readonly (readonly Shape[])[] = [[rect(3, 4), rect(4, 3), rect(3, 3)], [rect(2, 3), rect(3, 2), rect(2, 4), rect(4, 2)]];
 const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
 /** Rooms two storeys high, where there is a floor over them. */
 export const TALL_STOPS: ReadonlySet<StopPurpose> = new Set(['chapel', 'great hall']);
@@ -697,7 +699,7 @@ export class LayoutMaker {
     const over = (cells: readonly number[]) => cells.filter((cell) => kitchen.has(cell)).length;
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh, least = 0] of [...(kitchen.size ? [[[...wanted, ...AMPLE], high, OVER] as const, [[...wanted, ...AMPLE], high, 2] as const] : []), ...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
+    for (const [group, floorsHigh, least = 0] of [...(kitchen.size ? OVER_KITCHEN.flatMap((some) => [OVER, 2].map((cells) => [some, high, cells] as const)) : []), ...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {

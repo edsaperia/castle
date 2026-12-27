@@ -80,6 +80,7 @@ Each of the campaign's castles is to have one thing to be remembered by, with th
 |---|---|---|---|---|
 | `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
 | `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
+| `great kitchen` | Mousehold | the kitchen, with the silver ewer to take | on the ground floor, one storey high, up to four cells by three (12 cells in 18 castles of 20). It is laid first, and the great hall over it: over two cells of it or more in 18, with a wall that both have in the same 18 | 20 |
 | `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
 | `stairwell` | Owlscar, 3 to 5 storeys; Foxhall, 5 to 7 | nobody: it is on a way | an open stairwell, three cells by three, on the path of one of the crew (`climbOfCrew` in `src/topology/createTopology.ts`) | 20 of each; walked by the beat itself in 19 and 18 |
 
