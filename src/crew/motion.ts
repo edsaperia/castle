@@ -42,9 +42,8 @@ export interface Pose {
   readonly bowPitch: number;
   /** From 0 to 1, how much it holds on to a wall, a ceiling or the rope, for the drawing to bring its paws to them. */
   readonly grip: { readonly wall: number; readonly ceiling: number; readonly rope: number };
-  /** An animal's own small thing, from 0 to 1, such as a sniff; and of the wall's or ceiling's reaches, how far through one it is. */
+  /** An animal's own small thing, from 0 to 1, such as a sniff. */
   readonly fidget: number;
-  readonly cycle: number;
 }
 
 /** What an animal's own habits are told, besides the pose. Shares are from 0 to 1. */
@@ -307,7 +306,6 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
         bowPitch: 0,
         grip: { wall: 0, ceiling: 0, rope: 0 },
         fidget: 0,
-        cycle: climb,
       };
       const moment: Moment = { time, move, jog, rest, angle, falling, crouched: low };
       return { ...acting(ownWay ? ownWay(own, moment) : own), ...overrides };

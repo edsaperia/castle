@@ -42,8 +42,6 @@ export function mixPoses(a: Pose, b: Pose, k: number): Pose {
     bowPitch: mix(a.bowPitch, b.bowPitch, k),
     grip: { wall: mix(a.grip.wall, b.grip.wall, k), ceiling: mix(a.grip.ceiling, b.grip.ceiling, k), rope: mix(a.grip.rope, b.grip.rope, k) },
     fidget: mix(a.fidget, b.fidget, k),
-    // Where it is in its reaches is not a joint: it does not blend.
-    cycle: b.cycle,
   };
 }
 
