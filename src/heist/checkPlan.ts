@@ -38,7 +38,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       }
     }
   }
-  for (const { id, room, by } of plan.places ?? []) {
+  for (const { id, room, by, offers, overlooked } of plan.places ?? []) {
+    if (overlooked && (plan.beats[overlooked.beat]?.where.room !== overlooked.room || !offers.overlookedFrom.includes(overlooked.room))) problems.push(`the place ${id} is not looked down into from ${overlooked.room}`);
     if (!rooms.has(room)) problems.push(`the place ${id} is in ${room}, and there is no such room`);
     by.forEach(({ who, beat, endsThere }, i) => {
       const own = plan.beats[beat];

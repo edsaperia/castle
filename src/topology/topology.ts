@@ -16,7 +16,7 @@ export interface Place {
   /** Floor 1 is the ground floor. */
   floor: number;
   /** Only for a stop of a critical route: which stop it is, and what its room is to be for. */
-  stop?: { id: string; purpose: StopPurpose; isFromAbove?: boolean; /** For a crossing: the least block of tilted squares it is to have. */ squares?: readonly [number, number]; /** And the stop of the other of them, where both stop there. */ also?: string; /** The grand feature that its room is to be. */ is?: FeatureKind };
+  stop?: { id: string; purpose: StopPurpose; isFromAbove?: boolean; /** For a crossing: the least block of tilted squares it is to have. */ squares?: readonly [number, number]; /** And the stop of the other of them, where both stop there. */ also?: string; /** Whether it is to be two storeys high, for a room above to look down into it. */ isSeenFromAbove?: boolean; /** And for that room, whose stop it looks down on. */ looksDownOn?: string; /** The grand feature that its room is to be. */ is?: FeatureKind };
 }
 
 /** One edge of the graph. It can be walked both ways; a climb is written from its lower end to its upper end, whichever way its path goes. */
@@ -62,3 +62,9 @@ export interface RoundTopology {
   /** One place out of each set of images, joined to each other as far as can be: the motions carry them onto all the rest. */
   sector: string[];
 }
+
+/** The places that are to look down into another one, each with that one. */
+export const overlooks = ({ places }: Topology): { from: string; over: string }[] => places.flatMap(({ id, stop }) => {
+  const over = stop?.looksDownOn === undefined ? undefined : places.find((one) => one.stop && (one.stop.id === stop.looksDownOn || one.stop.also === stop.looksDownOn));
+  return over ? [{ from: id, over: over.id }] : [];
+});

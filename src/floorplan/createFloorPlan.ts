@@ -6,7 +6,7 @@ import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { createTopology } from '../topology/createTopology';
-import { imagesOfPlace, type Topology } from '../topology/topology';
+import { imagesOfPlace, type Topology, overlooks } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
 import { withClimbingTower } from './climbingTower';
 import { findCrossings } from './crossings';
@@ -273,7 +273,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     if (isSymmetric && degree === 'nearly') vary(building, motions, rng, recipe.roomSizes === 'usual' ? 0 : CLOSET);
     if (isSymmetric && degree !== 'routes') checkSymmetry(building, motions, degree === 'core' ? [...core] : range(lattice.count));
     checkGrand(building);
-    return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write());
+    return addWalkways(new Writer(recipe, topology, seed, radius, lattice, walls, building, layout.crown, [...core], layout.scaledKeep, channel).write(), overlooks(topology));
   } catch (error) {
     if (error instanceof DeadEnd || error instanceof NoWall || error instanceof NoSpace) return null;
     throw error;

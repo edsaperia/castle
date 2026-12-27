@@ -138,6 +138,8 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
+  overlooked?: { who: CrewMember; room: string; beat: number };
 }
 
 export interface Plan {

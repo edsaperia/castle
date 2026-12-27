@@ -261,6 +261,12 @@ function madeRoomIn(recipe: RecipeRequest): RecipeRequest {
   return recipe;
 }
 
+/** The same ask, with Fox to look down into a room where Dog has a stop and another of them comes after. */
+function withLookout(ask: HeistAsk): HeistAsk {
+  const seen = ask.places?.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund' && by.every(({ who }) => who !== 'fox'));
+  return seen ? { ...ask, places: ask.places!.map((one) => (one === seen ? { ...one, overlookedBy: 'fox' } : one)) } : ask;
+}
+
 /**
  * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
  * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
@@ -270,5 +276,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none') };
+  const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none');
+  return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
 }

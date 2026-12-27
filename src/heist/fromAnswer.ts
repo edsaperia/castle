@@ -214,7 +214,10 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       return { who: beats[beat]?.who ?? (use.who as CrewName), beat, endsThere: 'at' in use };
     });
     const isThere = by.every(({ beat, endsThere }, i) => beat >= 0 && (i === 0 || beat > by[i - 1].beat) && (endsThere ? beats[beat].where.room === room : beats[beat].route.path.some((id) => graph.room[id] === room)));
-    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers }];
+    const lookout = beats.findIndex(({ who, where }) => who === one.asked.overlookedBy && one.offers.overlookedFrom.includes(where.room));
+    if (one.asked.overlookedBy && lookout < 0) unkept.push(`${one.asked.overlookedBy} to look down into ${room}: no gallery there has a door from a room of theirs`);
+    const overlooked = lookout < 0 ? {} : { overlooked: { who: beats[lookout].who, room: beats[lookout].where.room, beat: lookout } };
+    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers, ...overlooked }];
     unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
     return [];
   });
