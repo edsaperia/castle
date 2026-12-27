@@ -10,7 +10,7 @@ const HIGH = Math.round((WIDE * PLAN.high) / PLAN.wide);
 const DRAWN_IN = 14;
 /** It moves on this many times a second, for each time the whole sheet goes to the graphics again. */
 const PACE = 15;
-const BLUE = '#3d70aa';
+const BLUE = '#34659f';
 
 export interface PlanSheet {
   readonly texture: THREE.Texture;
@@ -47,9 +47,10 @@ export function createPlanSheet(): PlanSheet {
     pen.strokeRect(22, 22, WIDE - 44, HIGH - 44);
     if (blueprint) {
       // Drawn small and enlarged, so that its lines are thick enough to be seen across a table.
-      const larger = 3;
+      const larger = 2.3;
       pen.setTransform(larger, 0, 0, larger, 0, 0);
-      drawBlueprint(pen, blueprint, share, WIDE / larger, HIGH / larger, [40, 30]);
+      // Only the ground floor's walls, for all the floors together are a tangle from across a table.
+      drawBlueprint(pen, { ...blueprint, floors: blueprint.floors.slice(0, 1) }, share, WIDE / larger, HIGH / larger, [40, 30]);
     }
     texture.needsUpdate = true;
   }

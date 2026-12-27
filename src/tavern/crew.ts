@@ -22,14 +22,24 @@ const LIT = `
     vec2 crosses = vPlace.xz + to.xz * clamp((${TABLE.top.toFixed(3)} - vPlace.y) / max(to.y, 1e-3), 0.0, 1.0);
     float over = vPlace.y > ${TABLE.top.toFixed(3)} ? 1.0 : smoothstep(${(TABLE.radius - 0.05).toFixed(3)}, ${(TABLE.radius + 0.1).toFixed(3)}, length(crosses));
     float candle = max(0.0, (dot(facing, to / far) + 0.18) / 1.18) / (0.3 * far * far + 0.55 * far) * over * candleReaches(vPlace, 0.012, 0.05);
+    // A bright face keeps its colours, and is not the brightest thing there.
+    candle *= 0.62;
+    candle /= 1.0 + 0.75 * candle;
     vec3 toFire = fireAt - vPlace;
     float fire = max(0.0, (dot(facing, normalize(toFire)) + 0.25) / 1.25) / dot(toFire, toFire);
     // Whoever is nearer the window has a cold edge to them.
-    float moon = pow(max(0.0, dot(facing, moonFrom)), 1.5) * (0.35 + 1.6 * (1.0 - smoothstep(-1.1, 0.4, vPlace.x)));
+    float moon = pow(max(0.0, dot(facing, moonFrom)), 1.5) * (0.35 + 3.4 * (1.0 - smoothstep(-1.1, 0.4, vPlace.x)));
+    // By the window an edge of cold light draws the back of whoever is there against the dark.
+    float left = 1.0 - smoothstep(-0.95, -0.1, vPlace.x);
+    float edge = pow(1.0 - abs(dot(facing, normalize(cameraPosition - vPlace))), 2.0) * smoothstep(-0.2, 0.7, dot(facing, vec3(-0.85, 0.5, -0.15)));
+    moon += left * edge * 2.4;
+    fire *= 1.0 + 0.9 * left;
     // What comes back from the table and the walls, warm and faint.
     float under = 0.5 - 0.5 * facing.y;
     float near = 1.0 / (1.0 + dot(vPlace.xz, vPlace.xz));
-    vec3 light = candleColour * strengths.x * (candle * 0.56 + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.0 + 0.02) + moonColour * strengths.z * (moon * 0.2 + 0.005);
+    vec3 light = candleColour * strengths.x * (candle + 0.05 * near + 0.09 * under * near * over) + fireColour * strengths.y * (fire * 3.6 + 0.03) + moonColour * strengths.z * (moon * 0.2 + 0.005 + 0.016 * left);
+    // Darker towards the floor.
+    light *= smoothstep(-0.25, 0.85, vPlace.y);
     reflectedLight.directDiffuse += diffuseColor.rgb * light;
   }`;
 
@@ -195,7 +205,8 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
         neck.updateWorldMatrix(true, false);
         const [x, y, z] = placeOf(regards.of(one.who).at, heads, viewer.toArray());
         goal.set(x, y, z).applyMatrix4(inverse.copy(neck.matrixWorld).invert()).sub(one.head.position);
-        const wanted = { yaw: clamp(Math.atan2(-goal.x, -goal.z), 1.15), pitch: clamp(Math.atan2(goal.y, Math.hypot(goal.x, goal.z)), 0.6) };
+        // The bat's long ears would sweep the table if it turned as far as the others.
+        const wanted = { yaw: clamp(Math.atan2(-goal.x, -goal.z), one.who === 'bat' ? 0.7 : 1.15), pitch: clamp(Math.atan2(goal.y, Math.hypot(goal.x, goal.z)), 0.85) };
         // Quick at first and then slowly, as heads turn; the mouse's is the quickest.
         const share = 1 - Math.exp(-seconds * { fox: 3, mouse: 8, bat: 3.5, dachshund: 2.4 }[one.who]);
         one.look.yaw += (wanted.yaw - one.look.yaw) * share;

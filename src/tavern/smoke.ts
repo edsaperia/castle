@@ -38,16 +38,16 @@ export function createAir(seed: number): Air {
       uniform sampler2D noise; uniform float time; uniform vec3 strengths, candleAt;
       varying vec3 vPlace; varying vec2 vAcross; varying float vThick;
       void main() {
-        vec2 at = vPlace.xy * 0.16 + vPlace.z * 0.37;
+        vec2 at = vPlace.xy * vec2(0.19, 0.15) + vPlace.z * 0.37;
         vec2 bent = texture2D(noise, at * 0.7 + vec2(time * 0.004, -time * 0.006)).xy - 0.5;
-        float body = texture2D(noise, at + bent * 0.22 + vec2(-time * 0.009, -time * 0.004)).x;
-        float wisps = texture2D(noise, at * vec2(1.3, 2.6) + bent * 0.5 + vec2(-time * 0.014, -time * 0.008)).y;
-        float dense = smoothstep(0.44, 0.72, body * 0.62 + wisps * 0.45);
+        float body = texture2D(noise, at + bent * 0.4 + vec2(-time * 0.003, -time * 0.011)).x;
+        float wisps = texture2D(noise, at * vec2(1.7, 1.5) + bent * 0.9 + vec2(-time * 0.005, -time * 0.02)).y;
+        float dense = smoothstep(0.42, 0.8, body * 0.62 + wisps * 0.45);
         // It gathers under the ceiling, and thins at the sheet's edges.
         vec2 edge = smoothstep(vec2(0.0), vec2(0.18), vAcross) * smoothstep(vec2(0.0), vec2(0.18), 1.0 - vAcross);
         dense *= edge.x * edge.y * vThick * (0.55 + 0.6 * smoothstep(0.7, 2.3, vPlace.y));
         vec3 toCandle = candleAt - vPlace, toFire = ${list(FIRE)} - vPlace;
-        float candle = 0.075 / (dot(toCandle, toCandle) + 0.2);
+        float candle = 0.05 / (dot(toCandle, toCandle) + 0.2);
         float fire = 0.6 / (dot(toFire, toFire) + 0.6);
         // The moon's shaft: back along its way, does this come in by the window?
         vec3 way = ${list(MOON_GOES)};
@@ -55,7 +55,7 @@ export function createAir(seed: number): Air {
         vec2 off = abs(pane.xy - vec2(${WINDOW.x.toFixed(3)}, ${WINDOW.y.toFixed(3)})) / vec2(${(WINDOW.wide * 0.42).toFixed(3)}, ${(WINDOW.high * 0.44).toFixed(3)});
         float shaft = (1.0 - smoothstep(0.7, 1.25, off.x)) * (1.0 - smoothstep(0.7, 1.25, off.y)) * exp(-(vPlace.z - ${BACK_WALL.toFixed(3)}) * 0.55);
         vec3 light = ${list(COLOURS.candle)} * strengths.x * candle + ${list(COLOURS.fire)} * strengths.y * fire * 0.1 + ${list(COLOURS.moon)} * strengths.z * (shaft * 0.07 + 0.0012);
-        gl_FragColor = vec4(light * (dense + shaft * 0.07 * edge.x * edge.y), dense * 0.16);
+        gl_FragColor = vec4(light * (dense + shaft * 0.07 * edge.x * edge.y), dense * 0.03);
       }`,
   });
   const [corners, across, thick, index]: number[][] = [[], [], [], []];
