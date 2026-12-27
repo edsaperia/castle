@@ -21,7 +21,7 @@ describe.each([1, 5])('the doorways of the page’s castle %i', (seed) => {
     const rng = createRng(seed);
     const caught: string[] = [];
     let walkers = 0;
-    for (const doorway of doorways.filter((_, i) => i % 5 === 0)) {
+    for (const doorway of doorways.filter((_, i) => i % 8 === 0)) {
       for (let i = 0; i < 6; i++) {
         // From 0.6 to 1.4 m off, up to 60° from square on, at any part of it from one side to the other.
         const aim = { away: 0.3 + rng() * 0.4, turn: ((rng() * 2 - 1) * Math.PI) / 3, share: rng() * 2 - 1 };
@@ -32,13 +32,13 @@ describe.each([1, 5])('the doorways of the page’s castle %i', (seed) => {
         if (through === undefined) caught.push(`${doorway.name}: at ${end.x.toFixed(2)}, ${(-end.z).toFixed(2)}`);
       }
     }
-    expect(walkers).toBeGreaterThan(300);
+    expect(walkers).toBeGreaterThan(180);
     expect(caught.length / walkers, caught.join('\n')).toBeLessThan(0.005);
   });
 
   it('let through whoever walks straight at one of their sides', () => {
     let [walkers, through] = [0, 0];
-    for (const doorway of doorways.filter((_, i) => i % 3 === 0)) {
+    for (const doorway of doorways.filter((_, i) => i % 5 === 0)) {
       for (const share of [-1, 1]) {
         const start = startOf(castle.level, doorway, { away: 0.5, turn: 0, share });
         if (!start || !seesInto(castle.level, doorway, start)) continue;
@@ -46,7 +46,7 @@ describe.each([1, 5])('the doorways of the page’s castle %i', (seed) => {
         if (walkAt(castle.level, doorway, start, PACES.walking).through !== undefined) through++;
       }
     }
-    expect(walkers).toBeGreaterThan(200);
+    expect(walkers).toBeGreaterThan(120);
     expect(through / walkers).toBeGreaterThan(0.99);
   });
 

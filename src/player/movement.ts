@@ -132,8 +132,8 @@ const ROUND = {
   near: 0.05, across: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05],
   /** An opening is told from a wall this far in. */
   deep: 0.16,
-  /** What only brushes the body does not count. */
-  brush: 0.004,
+  /** It looks from the nearest place on a grid this fine, 1 cm, and what only brushes the body there does not count. */
+  grid: 0.005, brush: 0.008,
 } as const;
 const turned = (x: number, z: number, by: number) => [x * Math.cos(by) - z * Math.sin(by), x * Math.sin(by) + z * Math.cos(by)] as const;
 /** Where to look for one, to each side of the body. */
@@ -145,13 +145,24 @@ const ACROSS = [0, 1, 2, 3].map((k) => turned(1, 0, (k * Math.PI) / 4));
 
 /** The level way, of length 1, that goes round what holds the body up, and the share of its pace; undefined if there is none close by. */
 type Round = readonly [x: number, z: number, share: number] | undefined;
-/** The last answer: someone who holds on against a wall asks the very same thing in every tick, and looking is slow. */
-let last: { level: Level; x: number; y: number; z: number; wantX: number; wantZ: number; round: Round } | undefined;
+/**
+ * Looking is slow, and someone who holds on against a wall trembles there by less than a hair. So it is asked from the
+ * nearest place on a fine grid, and the answer kept: it still depends on nothing but where the body is and where it wants to go.
+ */
+const known = new WeakMap<Level, Map<string, { round: Round }>>();
+const MOST_KNOWN = 500;
 function wayRound(level: Level, { x, y, z }: Player, wantX: number, wantZ: number): Round {
-  if (last?.level !== level || last.x !== x || last.y !== y || last.z !== z || last.wantX !== wantX || last.wantZ !== wantZ) {
-    last = { level, x, y, z, wantX, wantZ, round: findRound(level, x, y, z, wantX, wantZ) };
+  if (!known.has(level)) known.set(level, new Map());
+  const answers = known.get(level)!;
+  const [i, j, k] = [x, y, z].map((v) => Math.round(v / ROUND.grid));
+  const key = `${i} ${j} ${k} ${wantX.toFixed(3)} ${wantZ.toFixed(3)}`;
+  let answer = answers.get(key);
+  if (!answer) {
+    if (answers.size >= MOST_KNOWN) answers.clear();
+    const [aimX, aimZ] = [Number(wantX.toFixed(3)), Number(wantZ.toFixed(3))];
+    answers.set(key, answer = { round: findRound(level, i * ROUND.grid, j * ROUND.grid, k * ROUND.grid, aimX, aimZ) });
   }
-  return last.round;
+  return answer.round;
 }
 
 function findRound(level: Level, x: number, y: number, z: number, wantX: number, wantZ: number): Round {
