@@ -9,7 +9,7 @@ import { BANK, CLANG, FINE, FLIES, FURTHEST, HELPS, LOOKS, RIDES, SHOULDER, SHOW
 import { lengthOf, meets, pathOf, placeOn, type Leg, type Near } from './path';
 import { cameraAt, turnTo, type Bank } from './place';
 
-export type BankKind = 'loosed' | 'bounced' | 'whisker' | 'cut' | 'rang' | 'missed' | 'nothing there';
+export type BankKind = 'loosed' | 'bounced' | 'whisker' | 'so close' | 'cut' | 'rang' | 'missed' | 'nothing there';
 export interface Flight { readonly legs: readonly Leg[]; readonly long: number; /** How far it has gone. */ readonly gone: number; /** Seconds since it ended, if it has. */ readonly since: number | undefined }
 export interface Seeing { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly pitch: number }
 
@@ -88,8 +88,9 @@ export function startBank(bank: Bank, level: Level): BankRun {
   function aimed(): Vec {
     const from = cameraAt(eye, yaw, pitch);
     const way = lookWay(yaw, pitch);
-    let far = cast(from, way, FURTHEST)?.distance ?? FURTHEST;
-    for (const shield of bank.shields) far = Math.min(far, meets(from, way, shield, turning) ?? FURTHEST);
+    // A shield first, though a corner graze the line from the camera, which is beside the bow.
+    const shields = bank.shields.map((shield) => meets(from, way, shield, turning)).filter((along) => along !== undefined);
+    const far = shields.length ? Math.min(...shields) : cast(from, way, FURTHEST)?.distance ?? FURTHEST;
     return unit(sub(add(from, way, far), eye));
   }
   function lay() {
@@ -102,8 +103,8 @@ export function startBank(bank: Bank, level: Level): BankRun {
   function turn(seconds: number, asked: Asked) {
     const isFine = asked.isHeld;
     const push = Math.hypot(asked.right, asked.up);
-    // Gentle pushes are gentler than they are small.
-    const rate = TURN_RATE * push * (isFine ? FINE.held : 1) * (isOnShield ? FINE.onShield : 1) * seconds;
+    // Looking about, gentle pushes are gentler than they are small; aiming finely, the thumb gets just what it asks for.
+    const rate = TURN_RATE * (isFine ? 1 : push) * (isFine ? FINE.held : 1) * (isOnShield ? FINE.onShield : 1) * seconds;
     const swipe = SWIPE.share * (isFine ? SWIPE.held : 1);
     yaw += -asked.right * rate + (asked.turnLeft ?? 0) * swipe;
     pitch = clamp(pitch + asked.up * rate + (asked.turnUp ?? 0) * swipe, -WIDEST.down, WIDEST.up);
@@ -157,9 +158,12 @@ export function startBank(bank: Bank, level: Level): BankRun {
       // Slow from a little before it to a little after.
       if (before < near.far && now.gone >= near.far) {
         slow = WHISKER.lasts;
-        whiskers++;
-        given += WHISKER.gives;
-        tell('whisker', placeOn(now.legs, near.far));
+        // A bell not rung is worth a second. A rope not cut is only a pity.
+        if (near.what === 'bell') {
+          whiskers++;
+          given += WHISKER.gives;
+        }
+        tell(near.what === 'bell' ? 'whisker' : 'so close', placeOn(now.legs, near.far));
       }
     }
     if (now.gone >= now.long) {

@@ -27,7 +27,9 @@ export const MOST_BOUNCES = 5;
 /** How fast a bolt flies, slow enough to ride with. */
 export const FLIES = metres(15);
 /** Passing something it has not hit by less than this, from its edge, is by a whisker: time slows to this share for so long, and so much comes off the clock. */
-export const WHISKER = { within: metres(0.22), pace: 0.13, lasts: 0.55, gives: 1 } as const;
+export const WHISKER = { within: metres(0.13), pace: 0.13, lasts: 0.55, gives: 1 } as const;
+/** A bolt for the middle of a rope clears the bell beside its way by this: only one nearer the bell's side of the rope goes by a whisker. */
+export const BELL_OFF = metres(0.17);
 /** How far behind the bolt the camera rides, how far off it stays from where the bolt ends, how far out from a shield it stands once the bolt has bounced, and how far over the way. */
 export const RIDES = { behind: metres(1.3), stops: metres(2.8), out: metres(0.3), over: metres(0.22), turns: 0.24 } as const;
 /** Off a shield it hangs for a blink, at this share of its pace, while the picture turns after it. */

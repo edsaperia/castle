@@ -17,7 +17,8 @@ export function saysNow(run: BankRun): string | undefined {
     if (latest.kind === 'whisker') return 'By a whisker! A second back.';
     if (latest.kind === 'cut') return 'Snip.';
     if (latest.kind === 'rang') return 'The bell! They heard that.';
-    if (latest.kind === 'missed') return 'Wide.';
+    if (latest.kind === 'so close') return 'So close!';
+    if (latest.kind === 'missed') return happenings.at(-2)?.kind === 'so close' ? 'So close!' : 'Wide.';
     if (latest.kind === 'nothing there') return 'Nothing there to bounce off. Find a shield.';
   }
   if (flight) return undefined;

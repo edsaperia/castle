@@ -9,7 +9,7 @@ import type { Level } from '../../player/level';
 import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
-import { BANK, BELL, CAMERA, FURTHEST, SHIELD_OUT, SHOULDER, WIDEST, type BankRound } from './measures';
+import { BANK, BELL, BELL_OFF, CAMERA, FURTHEST, SHIELD_OUT, SHOULDER, WIDEST, type BankRound } from './measures';
 import { faceFor, pathOf, wayTo, type Rope, type Shield, type Table } from './path';
 
 export interface Bank extends Table {
@@ -162,7 +162,7 @@ function* tryPlace(level: Level, spots: readonly Rope[], feet: Vec, own: BankRou
     const aside = unit({ x: line.z, y: 0, z: -line.x });
     for (const share of [0.72, 0.6, 0.82]) {
       const side = rng() < 0.5 ? 1 : -1;
-      const at = add(add(last, line, length(sub(to, last)) * share), aside, side * (BELL + own.rope * share + metres(0.03)));
+      const at = add(add(last, line, length(sub(to, last)) * share), aside, side * (BELL + BELL_OFF));
       if (level.nearest(at.x, at.z, at.y - BELL, at.y + BELL, BELL + metres(0.1))) continue;
       if (!cast(at, { x: 0, y: 1, z: 0 }, metres(9))) continue;
       bells.push(at);
@@ -189,7 +189,7 @@ function* tryPlace(level: Level, spots: readonly Rope[], feet: Vec, own: BankRou
     const far = length(to);
     return !cast(eye, scale(to, 1 / far), far + metres(0.25)) && [-0.4, -0.2, 0, 0.2].every((off) => !cast(camera, lookWay(side + off, 0), metres(2.2)));
   });
-  if (!isSeen || !ways.every(({ aim }) => { const from = cameraAt(eye, sideOf(eye, aim), 0.05); return !cast(from, wayTo(from, aim), length(sub(aim, from)) - metres(0.1)); })) return undefined;
+  if (!isSeen || !ways.every(({ aim }) => { const from = cameraAt(eye, sideOf(eye, aim), 0.05); return isClear(cast, from, aim); })) return undefined;
   return { shields, ropes, bells, feet, yaw, pitch: 0.05, ways };
 }
 
