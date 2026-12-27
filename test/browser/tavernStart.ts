@@ -241,7 +241,8 @@ for (let i = 0; i < beats; i++) {
   await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   // A shot in that room is played first, and then the player walks on to where the beat ends.
   await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+  // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);

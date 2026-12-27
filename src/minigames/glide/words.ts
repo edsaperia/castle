@@ -40,7 +40,7 @@ export function saysNow(run: GlideRun): string | undefined {
   if (pace < 0.82 && flaps > 0) return 'You’re slow. Press Flap.';
   const gust = happenings.filter(({ kind }) => kind === 'gust').at(-1);
   if (gust && time - gust.at < GUST_FOR) return `A gust from the ${gust.from}.`;
-  if (round <= 2 && next >= 3 && next <= 4 && !happenings.some(({ kind }) => kind === 'flap')) return 'Flap lifts you, and gives you speed.';
+  if (round <= 3 && next >= 3 && next <= 4 && !happenings.some(({ kind }) => kind === 'flap')) return 'Flap lifts you, and gives you speed.';
   return undefined;
 }
 
