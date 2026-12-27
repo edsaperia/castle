@@ -36,6 +36,10 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | `tavernPage.ts`, `tavern.css` | The page |
 | `pictures/` | Made by the scripts; not to be edited |
 
+## Its sound
+
+The theme as a band in the corner plays it, the fire, and a few people talking, from the first tap: [MUSIC.md](MUSIC.md), *The opening*, which also has the calls for the candle and the flight.
+
 ## Making the pictures again
 
 After a change to `room.py`, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes on four cores.
@@ -53,7 +57,7 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models take the seats without a change here; run the scripts again for the fire's shadows.
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. The fox at the table is still the plain fox: the storybook fox comes from a file, after the figures are fitted, and its legs are shorter ([CREW.md](CREW.md), *Not done*).
 
 ## What it takes
 

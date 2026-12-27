@@ -13,7 +13,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 - **Rounds** (`round`, from 1): after each the whole crew leaves or goes on deeper (Ed, 2026-12-27). The castle doesn't choose how deep a round goes: the stops' heights do.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
-These are the parts of `src/heist/ask.ts` that the generator reads. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
+The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked up there, which the generator hands back. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
 
 ## How the castle is made round it
 
@@ -36,7 +36,9 @@ The ground floor takes no more than about four stops. If no castle is found with
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
 - **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
 
-A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, the stairwell's landings have another.
+A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, `critical` has that room's id too.
+
+The dressing lets nothing stand on the ways and the ways out (`walksOf`, `src/castle/askedRooms.ts`): they can go through any room, and not only those that a path of the plan goes through.
 
 The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/places.ts`) reads that from the finished castle.
 

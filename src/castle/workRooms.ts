@@ -1,5 +1,6 @@
 // Which rooms the castle's work is done in: its kitchen, its stable, and the store rooms near the kitchen, as plain data
 // (docs/FURNITURE.md). They are chosen once the walls and windows are, before the floors, lamps, doors and furniture, which are each something else in them.
+import { walksOf } from './askedRooms';
 import { distance } from '../architecture/plan';
 import { isWayThrough, type Room } from '../floorplan/floorPlan';
 import { sizesOf, type FurnitureKind } from '../furnitureFitting';
@@ -31,7 +32,7 @@ const LONG = 1.5;
 export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRooms {
   const { plan } = storeys;
   const chosen = new Map<string, WorkRoom>();
-  const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   const middleOf = ({ cells }: Room): Point => {
     const all = cells.map((id) => storeys.cells.get(id)!.centre);
     return [0, 1].map((k) => all.reduce((sum, at) => sum + at[k], 0) / all.length) as [number, number];

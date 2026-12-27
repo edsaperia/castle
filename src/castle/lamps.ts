@@ -1,5 +1,6 @@
 // Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
 // large the castle, what lights a stone is always a short list.
+import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { isWayThrough, type Room } from '../floorplan/floorPlan';
 import type { StopPurpose } from '../recipe/criticalRoute';
@@ -99,7 +100,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     });
   }
 
-  const routes = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const routes = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
 
   /**
    * In a chamber that a route goes through, torches by the way: on the plain walls nearest to where it goes, as many as a
