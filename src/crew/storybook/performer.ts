@@ -455,7 +455,9 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     // Let go of, it comes upright more slowly than a rope can pull it.
     const swings = rope || flies ? 9 : 3.6;
     const about = flies ? MIDDLE : rope || Math.abs(tilt.ahead) + Math.abs(tilt.left) < 0.02 ? undefined : tilt.about;
-    tilt = { ...(about !== undefined && { about }), ahead: toward(tilt.ahead, aheadTo * 0.85, swings), left: toward(tilt.left, leftTo * 0.85, swings) };
+    // Whole turns are let go of: one who has rolled over and over does not unwind.
+    const leftNow = tilt.left + 2 * Math.PI * Math.round((leftTo * 0.85 - tilt.left) / (2 * Math.PI));
+    tilt = { ...(about !== undefined && { about }), ahead: toward(tilt.ahead, aheadTo * 0.85, swings), left: toward(leftNow, leftTo * 0.85, swings) };
 
     // What trails: it is left behind by a turn, a start and a rise, and swings on past a stop.
     hastened = toward(hastened, clamp((speed - lastSpeed) / seconds, -16, 16), 14);
