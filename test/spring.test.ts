@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
 import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
+import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
@@ -58,9 +59,8 @@ describe('the ask', () => {
   });
 });
 
-// Of each: the first seed, and those whose way to the jail an outside stair in a court would shut (Belfry Crag 11 and
-// Houndsmoor 32), with others. 240 seeds were tried when it was made, and all of them have their jail (docs/HEIST.md).
-describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
+// 240 seeds were tried when it was made, 80 of each, and all of them could be won (docs/HEIST.md).
+describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
   const { frees, recipe: wish } = FIRST_THREE[which];
   const recipe = settle(wish, seed);
   let planned: Planned;
@@ -93,6 +93,37 @@ describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 32]] as const)('cam
     expect(plan.beats.filter(({ round }) => round === 1).at(-1)).toBe(beat);
     expect(plan.beats.some(({ round }) => round === 2)).toBe(true);
     expect(beat.words).toContain(NAMES[frees!]);
+  });
+
+  it('has nothing standing in the ways into its jail and across it', () => {
+    const { storeys } = stone.dressed;
+    const jail = storeys.plan.rooms.find(({ id }) => id === beat.where.room)!;
+    const lanes = storeys.plan.openings.filter(({ floor }) => floor === jail.floor).flatMap(({ between, edge: [[ax, ay], [bx, by]] }) =>
+      between.filter((cell) => jail.cells.includes(cell)).map((cell) => [storeys.cells.get(cell)!.centre, [(ax + bx) / 2, (ay + by) / 2]] as const));
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const { props: { models, pieces } } of propsOf(stone.dressed)) for (const { room, model, block, at: [x, y], facing } of pieces) {
+      // The cells' own bars are beyond the lanes, and what hangs on a wall is not on the floor.
+      if (room !== jail.id || !block || block.to - block.from < 0.1) continue;
+      const [ox, oy] = [Math.cos(facing), Math.sin(facing)];
+      for (const [[fx, fy], [tx, ty]] of lanes) for (let k = 0; k <= 10; k++) {
+        const [dx, dy] = [fx + ((tx - fx) * k) / 10 - x, fy + ((ty - fy) * k) / 10 - y];
+        const [out, along] = [dx * ox + dy * oy, Math.abs(-dx * oy + dy * ox)];
+        const away = Math.hypot(Math.max(0, block.from - out, out - block.to), Math.max(0, along - block.width / 2));
+        expect(away, `the ${models[model].kind.toLowerCase()}`).toBeGreaterThan(0.18);
+      }
+    }
+  });
+
+  it('has a way round each outside stair that stands in a court', () => {
+    const { plan: own, cells } = stone.dressed.storeys;
+    const all = buildNavGraph(stone.dressed.storeys);
+    for (const cell of own.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map((side) => side.cell))) {
+      if (!all.cell.includes(cell)) continue;
+      const [x, y] = cells.get(cell)!.centre;
+      const round = all.x.flatMap((ox, id) => (all.kind[id] === 'round' && Math.hypot(ox - x, all.y[id] - y) < 1.4 ? [id] : []));
+      expect(round.length, cell).toBeGreaterThanOrEqual(3);
+      expect(round.some((id) => all.next[id].some((one) => all.kind[one] === 'way')), cell).toBe(true);
+    }
   });
 
   it('is won by the player’s own movement: to the keys, then to the door, and not before', () => {
