@@ -213,4 +213,5 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
 
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */
 export const called = ({ name, isOnly, short, isOnlyShort }: NamedRoom, isPassed = false): string =>
-  (isPassed ? `${isOnlyShort ? 'the' : 'a'} ${short}` : `${isOnly ? 'the' : 'a'} ${name}`);
+  (isPassed ? `${isOnlyShort ? 'the' : oneOf(short)} ${short}` : `${isOnly ? 'the' : oneOf(name)} ${name}`);
+const oneOf = (name: string) => (/^[aeiou]/.test(name) ? 'an' : 'a');
