@@ -6,6 +6,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
+import { routeTo } from '../src/heist/route';
 import { answerFromCastle, planFromAnswer, writeAsk } from '../src/heist/fromAsk';
 import { FEATURES } from '../src/castle/features';
 import { followWay } from '../src/heist/following';
@@ -249,10 +250,32 @@ describe('a heist written first, and what a castle gives of it', () => {
       expect(plan.beats.map(({ where }) => where.room)).toEqual(given.slice(1).map((one) => (one.given ? one.rooms[0] : '')));
       expect(dropped).toHaveLength(answer.stops.length - given.length);
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
-      const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
-      expect(plan.beats.at(-1)!.where.room).toBe(crownRoom);
-      for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route)).not.toContain(crownRoom);
+      expect(plan.beats.at(-1)!.where.room).toBe(dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id);
     });
+  });
+
+  it('leads no way through the crown room before its beat, where the shortest would', () => {
+    // In the demo's castle of seed 7 the shortest way from the gate hall to the portrait gallery passes the crown room.
+    const { dressed, graph, level } = heists.find(({ dressed: { plan } }) => plan.seed === 7 && plan.recipe.floors === 6)!;
+    const ask = writeAsk(7);
+    const [gate, crown] = [ask.stops[0], ask.stops.at(-1)!];
+    const gallery = { ...ask.stops[1], id: 'g', purpose: 'portrait gallery' as const, where: { height: 'high' as const }, thing: undefined };
+    const asked = { ...ask, stops: [gate, gallery, crown], ways: [], signs: [] };
+    const answer = answerFromCastle(asked, dressed, graph);
+    const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
+    const room = answer.stops[1].given ? answer.stops[1].rooms[0] : '';
+    expect(room).toBe('chamber-107');
+    const shortest = routeTo(graph, graph.cell.findIndex((cell, id) => cell === dressed.plan.gate.cell && graph.floor[id] === dressed.plan.gate.floor && graph.kind[id] === 'cell'),
+      graph.room.flatMap((own, id) => (own === room && graph.kind[id] === 'cell' ? [id] : [])))!;
+    expect(roomsOf(graph, shortest)).toContain(crownRoom);
+    // With no way given, the plan finds its own, round the crown room.
+    const { plan } = planFromAnswer(asked, answer, dressed, graph, level);
+    expect(plan.beats.map(({ where }) => where.room)).toEqual([room, crownRoom]);
+    expect(roomsOf(graph, plan.beats[0].route)).not.toContain(crownRoom);
+    expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+    // And the way the stand-in gives keeps round it too.
+    const withWay = answerFromCastle({ ...asked, ways: [{ from: gate.id, to: 'g', climb: 'up', mostRooms: 99, rank: 'would like' }] }, dressed, graph);
+    expect(withWay.ways[0].given && withWay.ways[0].rooms).not.toContain(crownRoom);
   });
 
   it('keeps each beat to the rooms of the way given, or says it could not', () => {
