@@ -8,7 +8,7 @@ import { METRES_PER_UNIT } from '../../scale';
 import type { Doing, Feeling } from '../acts';
 
 /** What the performer needs to know of each clip. */
-export type Repertoire = Readonly<Record<string, { readonly seconds: number; readonly loops: boolean; readonly goes: number }>>;
+export type Repertoire = Readonly<Record<string, { readonly seconds: number; readonly loops: boolean; readonly goes: number; readonly lands: readonly number[] }>>;
 
 /** A clip `at` 0 to 1 through itself, laid by `weight` over the parts of its layer before it. */
 export interface PlayedClip { readonly clip: string; readonly at: number; readonly weight: number }
@@ -80,6 +80,8 @@ export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'del
 
 export interface Performer {
   advance(cue: Cue): void;
+  /** How many times a foot has come down, walking, running or creeping. */
+  readonly steps: number;
   readonly performance: Performance;
 }
 
@@ -149,6 +151,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
 
   /** How far through a stride it is, and how much of each pace, eased. */
   let stride = 0;
+  let steps = 0;
   let [going, jog, low] = [0, 0, 0];
   let [sinceStill, sinceFast, ranFor, stillFor] = [10, 10, 0, 0];
   /** Seconds of standing before it finds something to do, and between two such things. */
@@ -307,7 +310,11 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     jog = toward(jog, onFoot ? clamp((speed - WALK * 1.05) / (RUN - WALK * 1.05), 0, 1) : 0, 10);
     low = toward(low, cue.crouching && state !== 'play' ? 1 : 0, 9);
     const goes = clips.walk.goes + (clips.run.goes - clips.walk.goes) * jog;
+    const before = stride;
     stride += (speed * seconds) / (goes + (clips.creep.goes - goes) * low);
+    // Heard as they are seen: whichever pace is the most of what is drawn says when its feet come down.
+    const paced = clips[low > 0.5 ? 'creep' : jog > 0.5 ? 'run' : 'walk'];
+    if (onFoot) for (const lands of paced.lands) steps += Math.floor(stride - lands) - Math.floor(before - lands);
     // From standing, the first step is always a new one.
     if (isStill && going < 0.03) stride = 0.93;
     if (onFoot) {
@@ -426,5 +433,5 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   }
 
   made = compose();
-  return { advance, get performance() { return made; } };
+  return { advance, get steps() { return steps; }, get performance() { return made; } };
 }

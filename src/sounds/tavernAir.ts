@@ -15,6 +15,7 @@ export interface TavernAir {
   puff(): void;
   /** Lets it die away, within some seconds. */
   end(seconds?: number): void;
+  /** At 0, as with *Sounds* off, nothing is made either. */
   setVolume(volume: number): void;
 }
 
@@ -27,7 +28,7 @@ export function createTavernAir(speaker: Speaker, seed = 1): TavernAir {
 
   function start() {
     const { context } = speaker;
-    if (!isWanted || playing || !context || !made) return;
+    if (!isWanted || !volume || playing || !context || !made) return;
     const all = new GainNode(context, { gain: 0 });
     all.connect(context.destination);
     all.gain.setTargetAtTime(volume, context.currentTime, 0.8);
@@ -63,12 +64,12 @@ export function createTavernAir(speaker: Speaker, seed = 1): TavernAir {
     },
     begin() {
       isWanted = true;
-      this.prepare();
+      if (volume) this.prepare();
       start();
     },
     puff() {
       const { context } = speaker;
-      if (!context || !made) return;
+      if (!context || !made || !volume) return;
       const all = new GainNode(context, { gain: volume });
       all.connect(context.destination);
       const source = new AudioBufferSourceNode(context, { buffer: made.puff });
@@ -87,6 +88,7 @@ export function createTavernAir(speaker: Speaker, seed = 1): TavernAir {
     setVolume(next) {
       volume = next;
       if (playing && speaker.context) playing.all.gain.setTargetAtTime(volume, speaker.context.currentTime, 0.05);
+      else if (isWanted) this.begin();
     },
   };
 }
