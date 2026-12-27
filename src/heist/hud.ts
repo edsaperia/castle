@@ -83,7 +83,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
           ...(before ? [before] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${late > 0 ? ' is-behind' : ''}`),
+          line(`Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
         ]);
       }
       const results = () => {

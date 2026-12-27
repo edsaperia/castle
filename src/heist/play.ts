@@ -160,9 +160,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
-        // Nearly at a floor's own height: on a stair, the floor is said reached only at its landing.
-        const floor = Math.floor(player.y / 2 + 0.08) + 1;
-        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw }, seconds);
+        const floor = Math.floor(player.y / 2 + 0.2) + 1;
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
         guiding = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.
         for (const one of told.cues) if (one !== 'arrived') cue(one);
