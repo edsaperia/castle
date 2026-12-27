@@ -1,5 +1,6 @@
 // What stands in the castle's courts and before its gates, as plain data: which piece, how large and where. Nothing stands
 // on a route, near a door, or against a wall, and a player can still get from every door of a court to every other.
+import { walksOf } from './askedRooms';
 import { BENCH, fitBench, fitFlowerBed, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, TOPIARY_SHAPES, type GardenModel, type RoundKind } from '../gardenFitting';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -98,7 +99,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
   const { plan } = storeys;
   const pieces: GardenPiece[] = [];
   /** The routes' straight lines from cell to cell on the ground. */
-  const routes = plan.routes.flatMap((route) => route.slice(1).flatMap((spot, i): { from: Point; to: Point }[] =>
+  const routes = walksOf(plan).flatMap((route) => route.slice(1).flatMap((spot, i): { from: Point; to: Point }[] =>
     (spot.floor === 1 && route[i].floor === 1 ? [{ from: storeys.cells.get(route[i].cell)!.centre, to: storeys.cells.get(spot.cell)!.centre }] : [])));
   /** Door leaves that stand open outside. */
   const leaves = doors.pieces.filter(({ room, at: [, , z] }) => room === OUTDOORS && z < 0.5).map(({ at: [x, y], block }): Covered => ({ from: [x, y], to: [x, y], radius: (block?.width ?? 0.9) / 2 }));

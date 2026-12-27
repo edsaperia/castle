@@ -66,7 +66,13 @@ let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
-const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
+const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk(), (who, spot) => {
+  // Whoever's beat it is, where they are; without a heist, the one the player chose.
+  fox.become(animalNamed(who ?? settings.playAs));
+  if (spot) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
+});
+// The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
+heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
 const band = createMusicPlayer({ onSilent: 'quiet' });
 const heistMusic = createHeistMusic(deviceStore, band);
@@ -118,6 +124,8 @@ let eye: View | undefined;
 
 // The first castle's panes of glass come before the walls on their thread, for they are sooner needed.
 const seedAsked = asked.seed ?? anySeed();
+/** The seed of the castle being made, or, once it is made, its own. */
+let seedNow = seedAsked;
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
@@ -170,7 +178,9 @@ function startWalk(start = castle?.start) {
 async function build(seed: number) {
   // What is not asked for is left to the seed.
   const recipe = settle(wanted, seed);
+  const isHeist = heistMode.isOn();
   const own = ++latest;
+  seedNow = seed;
   const began = performance.now();
   sheet.begin();
   lastFailure = '';
@@ -184,14 +194,14 @@ async function build(seed: number) {
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    const planned = workshop.make('plan', { recipe, seed });
+    const planned = workshop.make('plan', { recipe, seed, isHeist });
     planned.then((plan) => { if (own === latest) sheet.draw(blueprintOf(plan)); }, () => {});
     void workshop.make('terrain', { recipe, seed }).catch(() => {});
     // The flags first, which are soon painted, for the land takes until the stone is ready.
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
     const land = planned.then((plan) => workshop.make('land', { recipe, plan }));
     for (const work of [land, ...features.values()]) work.catch(() => {});
-    const { solids, ...stone } = await workshop.make('stone', { recipe, seed });
+    const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist });
     if (own !== latest) return;
     // All that the stone decides, at once, each on a thread of its own.
     const level = workshop.make('level', solids, { isGiven: true });
@@ -212,6 +222,7 @@ async function build(seed: number) {
     const next = openToWalk(shape, await level, outdoors.level);
     if (own !== latest) return;
     castle = next;
+    seedNow = castle.plan.seed;
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
@@ -226,7 +237,10 @@ async function build(seed: number) {
     return;
   }
   canvas.dataset.made = String(Math.round(performance.now() - began));
-  link.href = `?${writeAddress(location.search, recipe, castle.plan.seed)}`;
+  const address = new URLSearchParams(writeAddress(location.search, recipe, castle.plan.seed));
+  if (isHeist) address.set('heist', '');
+  else address.delete('heist');
+  link.href = `?${address}`;
   link.textContent = `Seed ${castle.plan.seed}`;
   sheet.end();
   document.body.classList.remove('making', 'drawing');
