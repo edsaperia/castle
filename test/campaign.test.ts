@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
 import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
-import { freePlay, mapFrom, tavernOf } from '../src/campaign/links';
+import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
 import { setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
 import { settle } from '../src/castle/wish';
@@ -243,6 +243,7 @@ describe('the campaign’s addresses', () => {
   it('stay in the site they are on', () => {
     expect([tavernOf(mousehold, SITES.heist), tavernOf(mousehold, SITES.castle)]).toEqual(['./?castle=mousehold', './?castle=mousehold&heist=']);
     expect([freePlay(SITES.heist), freePlay(SITES.castle)]).toEqual(['./?free', './?heist']);
+    expect([onlyWalk(SITES.heist), onlyWalk(SITES.castle)]).toEqual([undefined, './?free']);
     expect([mapFrom(), mapFrom(mousehold)]).toEqual(['map.html', 'map.html?from=mousehold']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
   });

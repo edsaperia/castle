@@ -118,6 +118,36 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 
 A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
 
+## The bank shot (`src/minigames/bank/`)
+
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+
+**The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
+
+- **By a whisker:** a bolt that passes a bell by less than 13 cm slows time for a blink, and takes a second off the clock. A bolt for the middle of the rope clears the bell by more, so it has to be meant. A bell that is struck is heard.
+- **A shield that turns** (from round 3) sends the line to and fro: let go as it crosses the rope.
+- **Two shields** (from round 4): the dotted line goes by way of both, and it is the way after the second that is only partly shown.
+- **Kinder after misses:** from the second miss at a rope the line after the bounce is longer each time, and the rope easier to cut. It is over at four times its par, cut or not.
+
+| Round | Ropes | Shields that turn | Ropes by two shields | Bells | Line after the last bounce | A rope is cut from |
+|---|---|---|---|---|---|---|
+| 1 | 2 | 0 | 0 | 0 | 9 m, mostly all the way | 24 cm |
+| 2 | 2 | 0 | 0 | 1 | 3.6 m | 20 cm |
+| 3 | 3 | 1 | 0 | 1 | 2.6 m | 18 cm |
+| 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
+| 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
+
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+
+| File | |
+|---|---|
+| `path.ts` | The way a bolt takes from shield to shield, until a rope, a bell or the stone ends it: the dotted line, the flight and the search all use it |
+| `place.ts` | Finds where Fox stands, and hangs the shields so that each rope can be cut. `findBank` stops every few milliseconds |
+| `bank.ts` | The run, tick by tick, and the camera that rides with the bolt |
+| `view.ts`, `words.ts`, `onPage.ts`, `measures.ts` | The drawing, all that is said, the page's side, and every number |
+
+`test/helpers/bankers.ts` plays it by a script, from *master* to *poor*. In a heist it is Fox's (`src/heist/games/bank.ts`).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
