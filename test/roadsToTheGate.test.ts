@@ -1,11 +1,12 @@
 // The road always leads from where the player starts to the front gate, whatever water lies about: the fault hunter found
 // castles whose road ran down under a lake, where the bounds that keep the player out of deep water shut it off.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned } from '../src/castle/createCastle';
+import { buildLand, planFor, type Outdoors, type Planned } from '../src/castle/createCastle';
 import { entrancesOf, outOfFrame } from '../src/castle/entrances';
 import { settle } from '../src/castle/wish';
 import { openMeshLevel } from '../src/player/meshLevel';
 import { heightAt } from '../src/terrain/heightfield';
+import { castleInHooks } from './helpers/castleInHooks';
 import { walkEveryRoute } from './helpers/grandChecks';
 import { walkTo, wayUp } from './helpers/walkRoutes';
 import * as THREE from 'three';
@@ -41,13 +42,7 @@ describe.each([
 });
 
 describe('a river castle that a lake reaches in under', () => {
-  let planned: Planned;
   let castle: Parameters<typeof walkEveryRoute>[0];
-  const recipe = settle({}, 1097823);
-  beforeAll(() => { planned = planFor(recipe, 1097823); });
-  beforeAll(() => {
-    const [{ plan, dressed, level }, { ground, start, level: land }] = [buildStone(recipe, 1097823, planned), buildLand(recipe, 1097823, planned)];
-    castle = { plan, dressed, start, ground, level: bothLevels(openMeshLevel(level), openMeshLevel(land)) };
-  });
+  castleInHooks(settle({}, 1097823), 1097823, (made) => { castle = made; });
   it('can be walked along every route, by the stairs on its bank too', () => walkEveryRoute(castle));
 });

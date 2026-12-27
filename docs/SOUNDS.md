@@ -1,6 +1,6 @@
 # The sounds of the world
 
-What is heard in the castle besides the music ([MUSIC.md](MUSIC.md)): the player's own paws, climbing, the hook, the crossbow, things picked up, fires and torches near by, the wind, and birds. All of it is made by code: no recordings. It has its own switch and volume, *Sounds* in the cog, kept on the device and on at first. The tavern's fire and voices follow it too.
+What is heard in the castle besides the music ([MUSIC.md](MUSIC.md)): the player's own paws, climbing, the hook, the crossbow, things picked up, fires and torches near by, rain and thunder, water, the wind, birds, and the guards. All of it is made by code: no recordings. It has its own switch and volume, *Sounds* in the cog, kept on the device and on at first. The tavern's fire and voices follow it too.
 
 An iPhone lets no sound out before the first tap, and none of this is heard with its silent switch on.
 
@@ -17,6 +17,10 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | Something taken or put down | carried, or taken in the heist | |
 | Fires, torches | the nearest two fires (14 m) and three torches (7 m) | how far, which side, and duller through a wall |
 | The wind | always, but in a mist | the weather, how high the player is, and whether indoors |
+| Rain | in the rain, and harder in a storm. Snow falls without a sound | under a roof, quieter and dull |
+| Thunder | in a storm, 14 to 48 s apart | how near it is: the nearer, the sharper. There is no lightning to go with it |
+| Water | a river 52 m off or nearer, the sea 220 m, a moat or a lake 16 m, a fountain 22 m | how far the nearest place on it is, and which side. A river rushes, still water laps now and then, waves break, a fountain splashes |
+| Guards | with the prototypes on, or wherever guards are | their boots, on whatever they walk on, louder as they run. On their rounds they mutter; *Who's there?*, a shout as they give chase and every few seconds of it, a grumble when they have lost the player, a groan when a bolt hits. Each has a voice of his own, never a word, and a wall takes most of it |
 | Birds | blackbird, sparrows and rooks by day, and a tawny owl by night | the season and the weather: none in a storm, the blackbird most at dawn and dusk and not in autumn or winter |
 
 In a minigame ([MINIGAMES.md](MINIGAMES.md)) those of the player's own give way to the minigame's. In the climb:
@@ -46,7 +50,7 @@ Each is heard from where it is. Dead centre is a little louder.
 
 Indoors, the player's own sounds have an echo that grows with the room.
 
-**Not there yet:** doors, which don't move in the castle; guards' steps, but in the climb; water; rain.
+**Not there yet:** doors, which don't move in the castle; rain is heard but not drawn; wells and troughs.
 
 ## The parts of `src/sounds/`
 
@@ -55,20 +59,31 @@ Indoors, the player's own sounds have an echo that grows with the room.
 | `effects.ts` | The sounds as samples, a few versions of each, and the loops of the fire, a torch and the wind |
 | `ears.ts` | What the player does in each picture, to what is heard of it. Plain data, with no browser |
 | `places.ts` | How loud a sound is from where the player is and on which side, and which lamps are heard |
-| `nature.ts` | The birds' schedule and the wind's strength, from the sky |
+| `nature.ts` | The birds' schedule, the wind's strength, the rain's and the thunder, from the sky |
 | `worldSizes.ts` | How loud each sound is, in decibels: the place to change the balance |
-| `world.ts`, `worldWorker.ts` | Plays them. They are made once, on another thread, after the first tap |
+| `world.ts`, `worldWorker.ts` | Plays them. They are made once each, on another thread, after the first tap, and only when a castle or a moment has something to make them (`loopsFor`, `effectsIn`) |
 | `soundSwitch.ts` | A switch and a volume in the cog, kept on the device; the music has the same |
 | `speaker.ts` | The page's one way out for sound |
 
-`src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, wind and sky a castle has.
+`src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, water, wind and sky a castle has. `src/castle/waters.ts` finds the water in the land, on the land's own thread. `src/guards/sounds.ts` listens to the guards.
 
 **Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`. A minigame gives its own through `heard` in `src/minigames/minigame.ts`, as `src/minigames/climb/sounds.ts` and `src/minigames/shot/sounds.ts` do.
+
+## What it costs a phone
+
+| | |
+|---|---|
+| Download | 3 KB more than without the weather, the water and the guards, packed: there are no files of sound, only the code that makes them |
+| Memory | about 8 MB for a dry castle, and 1 to 2 MB more for each of rain, a river, a fountain and the sea. A minigame's sounds are 3 MB and the guards' 1 MB, made when the first is met |
+| Time | about a second on another thread of a computer, after the first tap; the picture does not wait. Each picture's own work is under a third of a millisecond |
+
+Those with nothing high in them are kept at half the sampling rate or less (`rateOf`).
 
 ## Checking it
 
 It was made by an agent that cannot hear. What is measured is that each sound is as loud as it is meant to be, comes when it should and from the right side, and that floors differ (a rug is dull, grass is bright).
 
-- `test/worldSounds.test.ts`, `test/underfoot.test.ts`, `test/climbSounds.test.ts` and `test/shotSounds.test.ts`.
+- `test/worldSounds.test.ts`, `test/underfoot.test.ts`, `test/climbSounds.test.ts`, `test/shotSounds.test.ts`, `test/guardSounds.test.ts` and `test/waters.test.ts`.
 - `node test/browser/sounds.ts [folder for pictures]` walks in the real castle and measures what goes to the speaker. CI does not run it.
+- `node test/browser/weather.ts` does the same for a storm by a river and for the guards, and prints what was made, how long it took and what it holds. CI does not run it.
 - `node test/music/sounds.ts <folder>` makes a file of every sound, one after another.

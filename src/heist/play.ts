@@ -12,6 +12,7 @@ import { atTheGate, behind, startClock, tick, type Clock } from './clock';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
+import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { bearing, guideOn, type Cue, type Guiding } from './guide';
@@ -19,20 +20,27 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, wipeFrom,
 import type { CutPhase } from './cutView';
 import type { CrewName } from './ask';
 import type { Plan, Start } from './plan';
+import type { ThingKind } from '../play/carry';
 
 export interface HeistPlay {
   readonly isOn: boolean;
   /** A castle that can be walked in now. */
   open(castle: OpenCastle): void;
-  /** Lets time pass, with the player where they are. */
-  advance(seconds: number, player: Player): void;
+  /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. */
+  advance(seconds: number, player: Player, before?: string): void;
+  /** Where one of the crew starts, inside, or has been left since. */
+  spotOf(who: CrewName): Spot | undefined;
+  /** One of the crew, whom the player has been so far, has got in, and is here. Whether the player goes on as them: else the picture cuts to whoever's beat is first. */
+  arrive(who: CrewName, at: Player): boolean;
   /** The plan from the start, the clock waiting at the gate, every thing back where it was. */
   reset(): void;
-  /** How many of its things have been taken. */
-  readonly taken: number;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
+  /** What each of the castle's rooms is called, once there is a plan. */
+  readonly names: ReadonlyMap<string, NamedRoom> | undefined;
+  /** What has been taken so far. */
+  readonly taken: readonly ThingKind[];
   /** The room the player is in, if any. */
   readonly room: string | undefined;
   /** The line the player is given now. */
@@ -46,6 +54,8 @@ export interface HeistPlay {
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
+  /** Once the heist is over, whether the others are still being looked at, one after another. */
+  readonly isLastLooking: boolean;
   /** While a cut waits or plays, the controls are let go and the clock waits. */
   readonly isCutting: boolean;
   /** The page has copied the last picture: the player becomes the next of the crew, where they are. */
@@ -98,7 +108,7 @@ const CLEARING_SHARE = 4;
  * back at the start, as the cog's *Start again* does. `playAs` makes the player one of the crew, at a spot in the drawing's
  * coordinates if there is one; with nobody named, the one they chose for themselves.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, page: HTMLElement = document.body): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, page: HTMLElement = document.body): HeistPlay {
   const label = document.createElement('label');
   label.className = 'tick';
   label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
@@ -131,6 +141,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
   let clearing: ((ms: number) => boolean) | undefined;
+  /** As it was made, and as it is played, by how hard it is to be. */
+  let made: Plan | undefined;
   let plan: Plan | undefined;
   let names: ReadonlyMap<string, NamedRoom> | undefined;
   let marks: ReadonlyMap<string, readonly Mark[]> | undefined;
@@ -157,6 +169,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function reset(isAgain = true) {
     clock = startClock();
+    plan = made && paced(made, HARDNESS[hardness.now].times);
     guiding = undefined;
     arrived = undefined;
     [cut, lastLooks, looking] = [undefined, [], 0];
@@ -211,7 +224,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function start() {
     if (playing) playAs();
     [cut, lastLooks, looking] = [undefined, [], 0];
-    [graph, clearing, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, []];
+    [graph, clearing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
     hud.hide();
     // A castle that was not built round a heist has none: with the switch just turned on, the page is making one that is.
@@ -227,6 +240,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     toggle.checked = on;
     start();
   });
+  // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
+  hardness.listen(() => { if (made && clock.state === 'waiting') plan = paced(made, HARDNESS[hardness.now].times); });
 
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
@@ -239,14 +254,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
     get clock() { return clock; },
+    get names() { return names; },
+    get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
-    get taken() { return things.filter(({ isTaken }) => isTaken).length; },
     get stage() { return guiding?.words; },
     get guiding() { return guiding; },
     get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     get cut() { return cut; },
     get isCutting() { return cut !== undefined; },
+    get isLastLooking() { return clock.state === 'done' && (cut !== undefined || lastLooks.length > 0); },
     beginCut() {
       if (!cut || cut.isPlaying) return;
       cut.isPlaying = true;
@@ -273,28 +290,35 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       castle = next;
       start();
     },
-    advance(seconds, player) {
+    spotOf: (who) => spots.get(who),
+    arrive(who, { x, y, z, yaw }) {
+      if (!plan?.beats.length || !playing || playing === who) return true;
+      spots.set(who, { x, y, z, yaw });
+      [playing, met] = [who, new Set([who])];
+      return false;
+    },
+    advance(seconds, player, before) {
       seen = player;
       if (!mode.isOn() || !castle?.plan.critical) return;
       if (clearing && graph) {
         if (clearing(CLEARING_SHARE)) {
           clearing = undefined;
-          plan = planFromAnswer(castle.dressed, graph, castle.level)?.plan;
+          made = planFromAnswer(castle.dressed, graph, castle.level)?.plan;
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, plan?.signs);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
-          const isOnTheWay = hasSetOut(player);
-          starts = plan?.starts ?? [];
+          const isOnTheWay = before === undefined && hasSetOut(player);
+          starts = made?.starts ?? [];
           reset(!isOnTheWay);
         }
-        hud.show(undefined, clock, []);
+        hud.show(undefined, clock, [], undefined, before);
         return;
       }
       if (!plan) return;
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
-        hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood });
+        hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, the ${cut.to}…` : before);
         return;
       }
       // After the crown: a last look at each of the others, where they stopped, one transition after another.
@@ -303,16 +327,23 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (looking <= 0) cutTo(lastLooks[0], player, ENDING[(ENDING.length * 3 - lastLooks.length) % ENDING.length]);
         if (cut) lastLooks.shift();
       }
+      // Whoever got in first is not whose beat is first.
+      const first = plan.beats[0]?.who;
+      if (clock.state === 'waiting' && before === undefined && playing && first && first !== playing) {
+        cutTo(first, player);
+        hud.show(plan, clock, [], undefined, `Meanwhile, the ${first}…`);
+        return;
+      }
       const room = here = roomOf(player);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
-      if (clock.state === 'waiting' && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
+      if (clock.state === 'waiting' && before === undefined && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
-        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK);
+        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK ?? HARDNESS[hardness.now].blownAfter);
       }
       arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
       // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
@@ -340,7 +371,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A beat's place reached ends a walk at once: its own cue is the beat's.
         for (const one of told.cues) if (one !== 'arrived') cue(one);
       }
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 });
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }, before);
     },
     reset: () => reset(),
     endOf(i) {

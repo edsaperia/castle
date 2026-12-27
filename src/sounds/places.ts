@@ -37,7 +37,17 @@ export function nearest<S extends Source>(sources: readonly S[], listener: Liste
     .sort((a, b) => a.distance - b.distance).slice(0, most).map(({ one }) => one);
 }
 
-export const isThroughWall = ({ room: own }: Source, room: string | undefined) => own !== (room ?? null);
+/** The spot nearest to the listener. */
+export function closest(spots: readonly Spot[], { x, y, z }: Spot): Spot | undefined {
+  let [best, least] = [undefined as Spot | undefined, Infinity];
+  for (const one of spots) {
+    const far = (one.x - x) ** 2 + (one.y - y) ** 2 + (one.z - z) ** 2;
+    if (far < least) [best, least] = [one, far];
+  }
+  return best;
+}
+
+export const isThroughWall = ({ room: own }: Pick<Source, 'room'>, room: string | undefined) => own !== (room ?? null);
 
 /** Gives each of the wanted things a player, so that one that goes on being heard keeps its own. */
 export function assign<S extends object>(now: readonly (S | undefined)[], wanted: readonly S[]): (S | undefined)[] {

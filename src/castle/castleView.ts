@@ -1,7 +1,7 @@
 // What the player sees of the castle. Only the rooms in sight are drawn, and the outside and the land only when some of
 // the outside is in sight; only its cloths and flames move, so its shadows are drawn once. It has to run on a phone.
 import * as THREE from 'three';
-import { EYE_HEIGHT } from '../player/measures';
+import { EYE_HEIGHT, FIELD_OF_VIEW } from '../player/measures';
 import type { View } from '../player/walk';
 import { createWind } from '../props/cloths';
 import { createSkyLight } from '../render/skyLight';
@@ -35,8 +35,6 @@ import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { createStoneView, type StoneView } from './stoneView';
 import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
-/** Upright angle of view. On a phone held sideways this shows about 100° across. */
-const FIELD_OF_VIEW = 60;
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
 const FURTHEST = 2200;
