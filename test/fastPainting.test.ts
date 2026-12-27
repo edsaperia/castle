@@ -110,7 +110,7 @@ describe('work shared out between threads', () => {
 
   it('makes the same pieces with pictures that are lent as with its own', () => {
     const models: Model[] = [{ kind: 'Trestle table', width: 0.4, length: 0.6, version: 0 }, { kind: 'High-backed chair', width: 0.3, length: 0.3, version: 0 }];
-    const pictures = TASKS.materials(FOR_FURNISHINGS);
+    const pictures = TASKS.materials({ names: FOR_FURNISHINGS });
     expect([...pictures.keys()]).toEqual([...FOR_FURNISHINGS]);
     TASKS.lend(structuredClone(pictures));
     expect(TASKS.furnishings(models)).toEqual(createModelMaker(createMaterialLibrary(1))(models));

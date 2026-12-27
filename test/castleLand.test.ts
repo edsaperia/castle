@@ -99,7 +99,7 @@ describe('the materials handed from one thread to another', () => {
   // Painted in a hook, for the same reason as above.
   let made: ReturnType<typeof TASKS.materials>;
   beforeAll(() => {
-    made = TASKS.materials(null);
+    made = TASKS.materials({});
   });
 
   it('still vary from repeat to repeat, and the furnishings can still be made where they came from', () => {
