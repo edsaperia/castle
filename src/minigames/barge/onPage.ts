@@ -161,7 +161,7 @@ export function stand(place: LaidBarge, isBare = false): Stands {
   const own: Hall<StandingView & BargeView> = hallStanding({
     floor, next: floor.beyond,
     things: () => [
-      ...laid.barrels.map((square) => ({ square, wide: 0.7, high: metres(1.4) })),
+      ...laid.busts.map((square) => ({ square, wide: 0.7, high: metres(1.4) })),
       ...run.state.crates.map((square) => ({ square, wide: 0.82, high: metres(0.8) })),
       ...run.state.jars.map((square) => ({ square, wide: 0.6, high: metres(0.9) })),
     ],

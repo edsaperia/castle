@@ -7,7 +7,7 @@ import { isWalkable } from '../barge/hall';
 import { PIECES, type PieceKind, type ToppleRound } from './measures';
 import { beyond, cascade, solve, walkable, type Hall, type Piece, type Plan } from './rules';
 
-export interface LaidTopple { readonly hall: Hall; readonly pieces: readonly Piece[]; readonly entry: number; readonly best: Plan; readonly barrels: readonly number[] }
+export interface LaidTopple { readonly hall: Hall; readonly pieces: readonly Piece[]; readonly entry: number; readonly best: Plan; readonly busts: readonly number[] }
 
 const TRIES = 400;
 const KEPT = 12;
@@ -25,11 +25,11 @@ export function* layTopple(floor: { open: Uint8Array; width: number; height: num
     if (!run) continue;
     const { pieces, kept } = run;
     const free = shuffled([...floor.open.keys()].filter((square) => floor.open[square] && !kept.has(square) && square !== floor.entry), rng);
-    const barrels = free.splice(0, asked.barrels);
+    const busts = free.splice(0, asked.busts);
     const others = free.splice(0, asked.others).map((square): Piece => ({ square, kind: KINDS[Math.floor(rng() * 2)], way: Math.floor(rng() * 4) as Way, isDown: false }));
-    if (!isWalkable({ ...floor, ways: floor.ways ?? [] }, new Set([...barrels, ...others.map(({ square }) => square), ...pieces.map(({ square }) => square)]))) continue;
+    if (!isWalkable({ ...floor, ways: floor.ways ?? [] }, new Set([...busts, ...others.map(({ square }) => square), ...pieces.map(({ square }) => square)]))) continue;
     const open = floor.open.slice();
-    for (const square of barrels) open[square] = 0;
+    for (const square of busts) open[square] = 0;
     const hall: Hall = { width: floor.width, height: floor.height, open, door: { ...exit, weight } };
     const wrong = new Set(shuffled([...pieces.keys()], rng).slice(0, Math.min(asked.wrong, weight)));
     const all = [...pieces.map((piece, i) => (wrong.has(i) ? { ...piece, way: ((piece.way + (rng() < 0.7 ? 3 : 2)) % 4) as Way } : piece)), ...others];
@@ -43,7 +43,7 @@ export function* layTopple(floor: { open: Uint8Array; width: number; height: num
     const corners = found.run.filter(({ way }, i) => i > 0 && way !== found.run[i - 1].way).length;
     const most = Math.max(...all.flatMap((_, i) => WAYS.map((way) => cascade(hall, all, i, way).falls.length)));
     const worth = corners * 2 + new Set(found.run.map(({ piece }) => all[piece].kind)).size * 2 + Math.min(found.turns, asked.wrong * 2) - most + weight * 3;
-    if (!best || worth > best.worth) best = { worth, laid: { hall, pieces: shuffled(all, rng), entry: floor.entry, best: found, barrels } };
+    if (!best || worth > best.worth) best = { worth, laid: { hall, pieces: shuffled(all, rng), entry: floor.entry, best: found, busts } };
     yield;
   }
   if (!best) return undefined;

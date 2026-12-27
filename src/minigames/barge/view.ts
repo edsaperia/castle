@@ -32,9 +32,9 @@ function shownOf({ ahead, round }: BargeRun): { way: Way; legs: readonly Pick<Le
 }
 
 export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: BargeRun): BargeView {
-  const { rink, barrels, start } = run.laid;
+  const { rink, busts, start } = run.laid;
   const { door } = rink;
-  const set = createDogsSet(stage, floor, barrels, FORCES.length + door.bars);
+  const set = createDogsSet(stage, floor, busts, FORCES.length + door.bars);
   const { many, put, at, turn, turnOf, glowing, barAt, wide, colours: { dull, lit } } = set;
   const jars = many(jarShape(TILE), start.jars.length);
   const crates = many(crateShape(TILE * 0.82), start.crates.length);

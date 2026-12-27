@@ -173,7 +173,7 @@ export function stand(place: LaidOut, isBare = false): Stands {
   const own: Hall<StandingView & ToppleView> = hallStanding({
     floor, next: floor.beyond,
     things: () => [
-      ...laid.barrels.map((square) => ({ square, wide: 0.7, high: metres(1.4) })),
+      ...laid.busts.map((square) => ({ square, wide: 0.7, high: metres(1.4) })),
       // What has come down is climbed over.
       ...run.pieces.filter(({ isDown }) => !isDown).map(({ square }) => ({ square, wide: 0.6, high: metres(1.6) })),
     ],

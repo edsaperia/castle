@@ -75,7 +75,7 @@ describe('a hall of things to topple', () => {
   it('stands everything up again after a run that came to nothing', () => {
     // One suit of armour before her, with nothing in its reach.
     const pieces = [piece(1, 'armour', 1), piece(6, 'bookcase', 1)];
-    const run = startTopple({ hall: hall(2), pieces, entry: 0, best: { run: [], turns: 0, ram: 1 }, barrels: [] }, 1, 30);
+    const run = startTopple({ hall: hall(2), pieces, entry: 0, best: { run: [], turns: 0, ram: 1 }, busts: [] }, 1, 30);
     const before = run.pieces;
     const hold = (seconds: number) => { for (let k = 0; k < seconds * 60; k++) run.tick(1 / 60, { ...NOTHING_ASKED, right: 1, press: k === 0, isHeld: true }); for (let k = 0; k < 90; k++) run.tick(1 / 60, NOTHING_ASKED); };
     // Held, but not long enough: it is no tap, and turns nothing; it only rocks, and is not counted.

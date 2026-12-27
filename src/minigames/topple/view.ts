@@ -37,8 +37,8 @@ export function tipped({ struck }: Pick<Fall, 'struck'>, since: number, lasts: n
 }
 
 export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: ToppleRun): ToppleView {
-  const { hall, barrels } = run.laid;
-  const set = createDogsSet(stage, floor, barrels, FORCES.length + hall.door.weight + FORCES.length);
+  const { hall, busts } = run.laid;
+  const set = createDogsSet(stage, floor, busts, FORCES.length + hall.door.weight + FORCES.length);
   const { many, put, at, turn, turnOf, glowing, colours: { lit, wanted, dull } } = set;
   const total = run.laid.pieces.length;
   const things = Object.fromEntries(KINDS.map((kind) => [kind, many(pieceShape(kind, TILE), total)])) as Record<PieceKind, THREE.InstancedMesh>;

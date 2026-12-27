@@ -19,9 +19,9 @@ export interface ToppleRound {
   readonly size: readonly [number, number];
   /** So many must come down in one run, the last of them on the barricade. */
   readonly weight: number;
-  /** Others that are in no such run, and stacks of barrels. */
+  /** Others that are in no such run, and busts on plinths. */
   readonly others: number;
-  readonly barrels: number;
+  readonly busts: number;
   /** So many of the run stand the wrong way to begin with. */
   readonly wrong: number;
   /** Seconds it is meant to take. */
@@ -29,11 +29,11 @@ export interface ToppleRound {
 }
 
 export const TOPPLE: Readonly<Record<Round, ToppleRound>> = {
-  1: { size: [7, 4], weight: 3, others: 1, barrels: 0, wrong: 1, par: 25 },
-  2: { size: [8, 4], weight: 4, others: 2, barrels: 1, wrong: 2, par: 35 },
-  3: { size: [8, 5], weight: 5, others: 2, barrels: 1, wrong: 3, par: 50 },
-  4: { size: [9, 5], weight: 6, others: 3, barrels: 2, wrong: 4, par: 65 },
-  5: { size: [10, 5], weight: 8, others: 3, barrels: 2, wrong: 5, par: 85 },
+  1: { size: [7, 4], weight: 3, others: 1, busts: 0, wrong: 1, par: 25 },
+  2: { size: [8, 4], weight: 4, others: 2, busts: 1, wrong: 2, par: 35 },
+  3: { size: [8, 5], weight: 5, others: 2, busts: 1, wrong: 3, par: 50 },
+  4: { size: [9, 5], weight: 6, others: 3, busts: 2, wrong: 4, par: 65 },
+  5: { size: [10, 5], weight: 8, others: 3, busts: 2, wrong: 5, par: 85 },
 };
 
 /** Seconds a square, walking; and to turn a piece a quarter. */
