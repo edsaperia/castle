@@ -1,0 +1,140 @@
+"""The bat: the shadow. A long-eared bat, whose folded wings are its cloak: wrists at the shoulders, fingers down to the hem."""
+from shared import *
+FUR, FUR2, PALE, SKIN = '#a99cab', '#7f7186', '#ddd0cf', '#5d3a4d'
+WING, WING2, RIB = '#4b2f49', '#93557f', '#2e1c2d'
+OWN, OWN2 = '#6a45ad', '#432a75'                # its own colour: violet
+HEAD = V(0, -.110, 1.070)
+def fur(p): return lerp(srgb(FUR2), srgb(FUR), float(smooth(.10, -.08, p[1])))
+def head(e):
+    h = ovals([(-.156, -.006, -.058, .034, -.034, 2.4), (-.142, .008, -.080, .055, -.036, 2.4), (-.115, .024, -.096, .072, -.036, 2.2), (-.080, .062, -.106, .094, -.028, 2.),
+        (-.03, .102, -.112, .122, -.016, 2.), (.03, .116, -.108, .132, -.006, 2.), (.085, .098, -.082, .112, .002, 2.), (.13, .056, -.036, .070, .01, 2.)],
+        [-.156, -.140, -.112, -.078, -.030, .025, .08, .13], c=fur)
+    h.bump((.095, -.03, -.05), .07, (.014, -.008, -.004)); h.bump((.0, -.14, .0), .04, (0, 0, -.010)); h.paint(fur); base = h.copy()
+    h.cut(lambda p: curve([-.2, -.12, -.06, 0, .06, .2], [-.026, -.020, -.040, -.040, -.060, -.07], p[1]) - p[2], PALE)
+    # the half mask: a raised skin of violet leather over eyes and brow, swept up at the corners
+    mk = base.copy(); fm = lambda p: min(.040 - .30 * abs(p[0]) * 0 + .028 * math.cos(p[0] * 26) * 0 + (.034 + .42 * max(0, abs(p[0]) - .03)) - p[2], p[2] + .030 - .16 * abs(p[0]) - .02 * (abs(p[0]) < .02), -.004 - p[1], p[1] + .118)
+    mk.cut(fm, OWN, 'leather', snap=.3); keep = [i for i, f in enumerate(mk.f) if isinstance(mk.c[i], str) and mk.c[i] == OWN]
+    mk.f = [mk.f[i] for i in keep]; mk.c = [OWN] * len(keep); mk.m = ['leather'] * len(keep); mk.v = mk.v + np.array([unit(p - V(0, .02, -.01)) for p in mk.v]) * .007
+    parts = [h, mk]; mk.keep = True
+    for s in (1, -1):
+        q = base.hit((s * .5, -.02, .045), (-s, 0, 0))[0]; r_ = base.hit((s * .5, -.035, .008), (-s, 0, 0))[0]; o = V(s * .006, 0, 0)
+        w = Mesh([q + o + V(0, -.02, .02), q + o, r_ + o, q + V(s * .026, .035, .030), q * .95], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (0, 2, 4)], OWN, 'leather'); parts.append(w)
+    # a snub nose, jaw, and two small fangs that always show
+    parts.append(ovals([(-.172, .008, -.028, .024, -.012, 2.6), (-.160, .020, -.040, .036, -.014, 2.5), (-.138, .018, -.04, .032, -.014, 2.)], [-.172, -.160, -.138], half=(0, 60, 100, 180), c='#8a4f5c', m='skin'))
+    a = e['jaw']; hinge = V(0, -.03, -.065); R = rot('x', a * 26)
+    j = ovals([(-.136, -.068, -.088, .032, -.078, 2.1), (-.11, -.072, -.102, .042, -.086, 2.), (-.05, -.074, -.112, .066, -.088, 2.)], [-.136, -.11, -.05], half=(0, 70, 120, 180), c=PALE).turn(R, hinge); parts.append(j)
+    if a > .02:
+        parts.append(ovals([(-.130, -.060, -.076, .028, -.068, 2), (-.10, -.058, -.076, .036, -.068, 2), (-.04, -.056, -.076, .054, -.068, 2)], [-.130, -.10, -.04], half=(0, 90, 180), c='#5a1626').turn(R, hinge))
+        parts.append(ovals([(-.122, -.054, -.068, .016, -.060, 2), (-.09, -.05, -.068, .022, -.06, 2), (-.04, -.05, -.068, .022, -.06, 2)], [-.122, -.09, -.04], half=(0, 90, 180), c='#d9707a', m='skin').turn(R, hinge))
+    for s in (1, -1): parts.append(tube([(s * .034, -.134, -.068), (s * .033, -.138, -.098)], [.009, .001], 4, '#fffaf0'))
+    parts.append(mouthline(base, -.146, -.055, -.068, .005, e['smile'], .030, .006, '#4a2430'))
+    for s in (1, -1):
+        parts.append(eye(.045, V(s * .070, -.066, .022), look=(s * .50, -.86, .06), iris=lambda t: '#7a3d8c' if t < .5 else '#a860b0', pupil=(27 + 11 * e['pupil'],) * 2, ring=54, gaze=e['gaze'], lid=OWN2, open_=e['open'], lower=e['lower'], tilt=e['tilt'], side=s, rim=58, lidw=1.07, shine=1.25, line='#150c18', white='#efe6ee'))
+    parts.append(brows(base, .026, .084, .066, e['brow'], e['browtilt'], OWN2, r=(.004, .009, .009, .002), arch=.010, out=.008)); return parts
+def ears(e):
+    """Nearly as long as the body, and they furl like a ram's horns, as a real long-eared bat's do."""
+    out = []; N = 7; pr = [.70, .98, 1.06, .98, .78, .50, .24]
+    for s, k in ((1, 'L'), (-1, 'R')):
+        fu = e['furl'] if not isinstance(e['furl'], tuple) else e['furl'][0 if s > 0 else 1]; r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]
+        p = V(.074, .000, .070); d = unit(V(.50, .02, 1)); L = .42 / N; ax = unit(V(1, .0, -.45)); f0 = unit(V(.42, -1, 0)); v = []
+        for i in range(N + 1):
+            w = .098 * (pr[i] if i < N else 0); sd = unit(np.cross(d, f0)); fc = np.cross(sd, d); dp = .062 * (1 - i / N * .7)
+            if i < N: v += [p + sd * w, p - sd * w, p - fc * dp + sd * w * .5, p - fc * dp - sd * w * .5, p + sd * w * .84 + fc * .002, p - sd * w * .84 + fc * .002, p - fc * dp * .5]
+            else: v.append(p)
+            g = rot(ax, -(fu * 40 + 3 - (i > 3) * 9 * (1 - fu))); d = g @ d; f0 = g @ f0; p = p + d * L * (1 - .30 * fu)
+        T = len(v) - 1; x = Mesh(v, [], FUR2, 'skin')
+        for i in range(N):
+            a, b = i * 7, i * 7 + 7
+            for q, t, col in ((0, 2, SKIN), (2, 3, SKIN), (3, 1, SKIN), (4, 0, SKIN), (1, 5, SKIN), (6, 4, '#b0707f' if i % 2 else '#8f5468'), (5, 6, '#a3657a' if i % 2 else '#834c60')):
+                x.f.append((a + q, a + t, T) if i == N - 1 else (a + q, a + t, b + t, b + q)); x.c.append(col); x.m.append('skin')
+        x = x + tuft((.080, -.032, .080), (.150, -.048, .200 - .02 * fu), .044, '#c98f9a', side=(1, .3, 0), m='skin')      # the tragus, the little blade in the ear
+        x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.065, .0, .085)); out.append((x if s > 0 else x.mirror(), k))
+    return out
+NEUTRAL = dict(open=.78, lower=.10, tilt=4, brow=.1, browtilt=.2, gaze=(0, 0), pupil=.3, jaw=0, smile=.4, ears=(0, 0, 0), furl=0)
+EXPR = dict(neutral={}, alert=dict(open=1.04, lower=0, tilt=-4, brow=1., pupil=.7, smile=.1, ears=(-14, -4, -16)),
+    sly=dict(open=.50, lower=.38, tilt=10, brow=0, browtilt=1.2, gaze=(24, 0), smile=1.2, ears=((0, 0, 0), (0, 10, 20)), furl=(0, .55)),
+    afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.1, browtilt=-1.9, pupil=-.3, jaw=.40, smile=-.7, ears=(18, 14, 20), furl=1.),
+    delighted=dict(open=.78, lower=.58, tilt=-4, brow=1.2, browtilt=-.3, pupil=1., jaw=.9, smile=1.3, ears=(-8, -2, -14)),
+    straining=dict(open=.24, lower=.58, tilt=14, brow=-.9, browtilt=1.7, jaw=.2, smile=-.5, ears=(26, 6, 16), furl=.30))
+def face(name): return {**NEUTRAL, **EXPR[name]}
+HC = V(0, 0, .16)
+HO = .85
+def rig():
+    r = Rig(); r.bone('hips', None, (0, .05, .34), (0, .04, .50)); r.bone('chest', 'hips', (0, .04, .52), (0, .02, .84)); r.bone('neck', 'chest', (0, .02, .86), (0, -.05, .98)); r.bone('head', 'neck', (0, -.06, 1.0), (0, -.10, 1.2))
+    r.pair('ear', 'head', (.07, -.11, 1.15), (.22, -.10, 1.5)); r.pair('arm', 'chest', (.105, .03, .85), (.215, .10, .47)); r.pair('fore', 'arm.L', (.215, .10, .47), (.205, -.060, 1.010))
+    for n, t in (('d3', (.045, -.265, .150)), ('d4', (.285, -.120, .10)), ('d5', (.275, .185, .110))):
+        m = lerp((.205, -.060, 1.010), t, .52); r.pair(n + 'a', 'fore.L', (.205, -.060, 1.010), m); r.pair(n + 'b', n + 'a.L', m, t)
+    r.pair('thigh', 'hips', (.065, .04, .36), (.095, -.065, .235)); r.pair('shin', 'thigh.L', (.095, -.065, .235), (.080, .045, .070)); r.pair('foot', 'shin.L', (.080, .045, .070), (.085, -.07, .02)); return r
+def body(r, curl=(20, 20)):
+    out = []; add = lambda m, names, power=4.: (bake(m), out.append(r.weigh(m, names, power) if isinstance(names, list) else rigid(m, names)))[1]
+    ph = math.pi / 2 + math.pi / 12
+    b = limb([(0, .06, .245), (0, .05, .32), (0, .045, .44), (0, .025, .62), (0, .015, .77), (0, .01, .90), (0, -.05, 1.0)], [(.05, .05), (.118, .112), (.126, .122), (.136, .132), (.128, .112), (.075, .072), (.07, .07)], 12, lambda p: srgb(PALE) if p[1] < -.03 and p[2] < .5 else fur(p), 8, phase=ph); add(b, ['hips', 'chest', 'neck'], 3)
+    # a short waistcoat, and the straps it hangs its trade on
+    j = limb([(0, .046, .44), (0, .036, .54), (0, .025, .65), (0, .015, .77), (0, .012, .86)], [(.140, .136), (.139, .134), (.146, .142), (.142, .122), (.105, .090)], 12, INK, 5, 'cloth', phase=ph, caps=(False, False))
+    for i in range(12): j.c[i] = OWN2
+    for i in range(len(j.f)):                               # points at the front of its hem
+        pass
+    for k in range(12):
+        if j.v[k][1] < -.02 and .02 < abs(j.v[k][0]) < .10: j.v[k] = j.v[k] + V(0, 0, -.055)
+    j.cut(lambda p: .013 + max(0, p[2] - .60) * .22 - abs(p[0]) if p[1] < 0 and p[2] > .40 else -1, OWN); jb = j.copy(); add(j, ['hips', 'chest'], 3)
+    for z in (.47, .53, .59): q = jb.hit((0, -1, z), (0, 1, 0)); add(stud(q[0], .010), ['hips', 'chest'], 3)
+    for s in (1, -1):
+        pts = []
+        for t in np.linspace(0, 1, 7):
+            a = lerp(-62, 60, t); d = V(s * math.sin(math.radians(a)), -math.cos(math.radians(a)), 0); q = jb.hit(V(0, .02, lerp(.52, .84, t)), d, far=True)
+            if q: pts.append((q[0], d))
+        add(strap(pts, .026, .006, LEATHER), ['hips', 'chest'], 3); m = pts[1]; add(box((0, 0, 0), (.036, .012, .036), BRASS, 'metal', R=rot('z', s * -40)).move(m[0] + m[1] * .004), ['hips', 'chest'], 3)
+    q = jb.hit((0, -1, .690), (0, 1, 0)); add(badge(q[0] + V(0, -.012, 0), q[1], .046), 'chest')
+    # the ruff: deep silver fur at the throat
+    n = 14; R = [[(math.cos(t) * a, cy + math.sin(t) * bb, z + dz * (1 if i % 2 else 0) - .03 * (k > 0) * max(0, -math.sin(t))) for i, t in enumerate(2 * math.pi * i / n + math.pi / 2 for i in range(n))] for k, (z, a, bb, cy, dz) in enumerate(((1.020, .085, .085, -.06, 0), (.985, .130, .130, -.045, 0), (.935, .160, .150, -.015, -.010), (.920, .172, .165, -.010, -.060), (.94, .11, .11, 0, 0)))]
+    add(loft(np.array(R), lambda p: srgb(PALE) if p[1] < .02 else srgb('#cfc3cc'), 'fur', (False, False)), ['neck', 'chest'], 3)
+    for k in (1, -1):
+        lg = limb([(.060, .05, .37), (.095, -.040, .27), (.098, -.055, .215), (.085, .01, .12), (.080, .042, .055)], [(.060, .068), (.050, .054), (.036, .04), (.022, .024), (.018, .02)], 7, fur, 7)
+        an = limb([(.083, .02, .108), (.080, .038, .070)], [.032, .030], 7, OWN2, 2, 'leather')
+        ft = loft(np.array([[(.082 + x * w, y, .020 + z * h) for x, z in ((-1, -.7), (-.8, .6), (.8, .6), (1, -.7))] for y, w, h in ((.060, .016, .018), (.0, .028, .018))]), SKIN, 'skin')
+        for i in range(4): o = (i - 1.5) / 1.5; ft = ft + tube([(.082 + o * .022, .005, .022), (.083 + o * .040, -.045, .030), (.084 + o * .050, -.090 + abs(o) * .012, .004)], [.011, .010, .002], 4, SKIN, 'skin', caps=(False, True))
+        ua = limb([(.080, .03, .87), (.130, .045, .77), (.175, .075, .62), (.215, .10, .47)], [.056, .050, .034, .026], 6, fur, 5); fa = limb([(.215, .105, .455), (.222, .055, .62), (.214, -.012, .82), (.205, -.060, 1.012)], [.028, .030, .023, .022], 6, SKIN, 5, 'skin')
+        cf = limb([(.217, .010, .75), (.210, -.030, .895)], [.033, .030], 6, OWN, 2, 'leather'); th = tube([(.205, -.060, 1.005), (.214, -.085, 1.075), (.206, -.125, 1.110)], [.016, .013, .010], 5, SKIN, 'skin') + tube([(.208, -.118, 1.106), (.200, -.155, 1.112), (.192, -.182, 1.085)], [.010, .007, .001], 4, '#efe2cc')
+        for m, nm in ((lg, ['hips', 'thigh.L', 'shin.L']), (an, 'shin.L'), (ft, 'foot.L'), (ua, ['chest', 'arm.L']), (fa, 'fore.L'), (cf, 'fore.L'), (th, 'fore.L')):
+            bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
+    return out
+def wings(p, fold=1., billow=0.):
+    """The wings, laid between the joints of a posed skeleton. Every point is a fixed mix of joints, so in the game it is ordinary skinning.
+    fold: 1 folded like a cloak, 0 spread. billow: how far the open sail fills."""
+    out = []; T = 5
+    for e, s in (('.L', 1), ('.R', -1)):
+        W = p.at('fore' + e, tail=True); S = p.at('chest', (s * .030, .130, .90)); H = p.at('hips', (s * .025, .180, .40)); A = p.at('hips', (s * .030, .215, .13))
+        dig = {n: (W, p.at(n + 'a' + e, tail=True), p.at(n + 'b' + e, tail=True)) for n in ('d3', 'd4', 'd5')}
+        def on_d(n, t): a, b, c = dig[n]; return lerp(a, b, t / .52) if t < .52 else lerp(b, c, (t - .52) / .48)
+        def flank(t): return lerp(S, H, t / .6) if t < .6 else lerp(H, A, (t - .6) / .4)
+        ctr = lambda t: p.at('hips', (0, .03, .5)) * t + p.at('chest', (0, .03, .8)) * (1 - t)
+        cols = []; ts = np.linspace(0, 1, T + 1)
+        nrm = unit(np.cross(dig['d3'][2] - W, dig['d5'][2] - W)) * s          # points to the wing's back
+        for nm0, nm1 in (('d3', 'd4'), ('d4', 'd5')):
+            a = [on_d(nm0, t) for t in ts]; b = [on_d(nm1, t) for t in ts]; m = []
+            for t, x, y in zip(ts, a, b):
+                q = (x + y) / 2; c = V(ctr(t)); inn = c - q; inn[2] *= .2
+                if t == 1: q = lerp(q, W, .10 + .05 * (1 - fold))
+                m.append(q + unit(inn) * .030 * fold * min(1, t * 3) + nrm * billow * math.sin(math.pi * min(1, t * .9 + .1)) * .5)
+            cols += [a, m]
+        a = [on_d('d5', t) for t in ts]; b = [flank(t) for t in ts]; cols.append(a)
+        for u in (.33, .67):
+            m = []
+            for t, x, y in zip(ts, a, b):
+                q = lerp(x, y, u); c = V(ctr(t)); o = q - c; o[2] = 0
+                if t == 1: q = lerp(q, lerp(W, S, u), .10)
+                m.append(q + unit(o) * fold * (.055 * math.sin(math.pi * u) * (1 - .3 * t)) + nrm * billow * math.sin(math.pi * u) * (.4 + .6 * t))
+            cols.append(m)
+        cols.append(b); G = np.array(cols).transpose(1, 0, 2)
+        w = sheet(G, .006, WING, WING2, 'wing', trim=lambda i, j: '#3d263c' if i == T - 1 else None, edge=RIB, inward=ctr(.5) if fold > .5 else V(ctr(.5)) - nrm * 5); out.append(w)
+        for n in ('d3', 'd4', 'd5'):
+            a, b, c = dig[n]; q = [a, b, c]; o = [unit((x - V(ctr(.5))) * [1, 1, 0]) * .006 * fold for x in q]; out.append(tube([x + y for x, y in zip(q, o)], [.015, .013, .004], 4, RIB, 'skin', up=(0, 1, 0), caps=(False, True)))
+    return [bake(w) for w in out]
+DROP = -.09
+def after(p, how=None): return wings(p, **(how or {}))
+@cached
+def build(expr='neutral', curl=(20, 20)):
+    e = face(expr) if isinstance(expr, str) else {**NEUTRAL, **expr}; r = rig(); out = []
+    for m in head(e): m.keep = len(m.f) < 80 or 'eye' in m.m or getattr(m, 'keep', False); bake(m).move(HEAD); out.append(rigid(m, 'head'))
+    for m, s in ears(e): bake(m).move(HEAD); out.append(rigid(m, 'ear.' + s))
+    return r, squash(r, finish(out + body(r, curl)), .12, .32, .55)
