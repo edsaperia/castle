@@ -4,7 +4,7 @@ import { WIND } from '../src/minigames/shot/measures';
 import type { Mark, Range } from '../src/minigames/shot/place';
 import { startShot, type ShotKind, type ShotRun } from '../src/minigames/shot/shot';
 import { createShotEars } from '../src/minigames/shot/sounds';
-import { effect, EFFECT_RATE } from '../src/sounds/effects';
+import { effect, rateOf } from '../src/sounds/effects';
 import type { HeardAt } from '../src/sounds/ears';
 import { bareHall, hallRange, shooter, TICK } from './helpers/shooters';
 
@@ -130,12 +130,13 @@ describe('what is heard of the shot', () => {
   });
 });
 
+const RATE = rateOf('bell rings');
 describe('the bell', () => {
   it('has a bell’s tones: its note, the octaves either side of it and a minor third over it', () => {
     const own = effect('bell rings', 0);
-    const powers = spectrum(own, 65536, 1200);
+    const powers = spectrum(own, 32768, 600);
     const at = (hertz: number) => {
-      const middle = (hertz * 65536) / EFFECT_RATE;
+      const middle = (hertz * 32768) / RATE;
       return Math.max(...powers.slice(Math.floor(middle * 0.985), Math.ceil(middle * 1.015)));
     };
     for (const tone of [293.5, 587, 698.5, 1174]) expect(at(tone), `${tone} Hz`).toBeGreaterThan(100 * at(tone * 1.09));
@@ -143,7 +144,7 @@ describe('the bell', () => {
 
   it('rings on for some seconds, and dies away', () => {
     const own = effect('bell rings', 1);
-    const loud = (from: number) => Math.sqrt(own.slice(from * EFFECT_RATE, (from + 0.3) * EFFECT_RATE).reduce((sum, x) => sum + x * x, 0));
+    const loud = (from: number) => Math.sqrt(own.slice(from * RATE, (from + 0.3) * RATE).reduce((sum, x) => sum + x * x, 0));
     expect(loud(2) / loud(0.1)).toBeGreaterThan(0.08);
     expect(loud(2) / loud(0.1)).toBeLessThan(0.5);
     expect(loud(4.6)).toBeLessThan(loud(3) * 0.3);

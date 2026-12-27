@@ -19,6 +19,10 @@ export interface Heard {
 export interface HeardAt extends Heard {
   readonly at?: Spot;
   readonly near?: number;
+  /** Where it is heard no more, if nearer than most. */
+  readonly far?: number;
+  /** The room it is in, or null outside: a wall between takes most of it. Without it, none is thought of. */
+  readonly room?: string | null;
 }
 
 /** What each of the crew sounds like on their feet, against the fox. */

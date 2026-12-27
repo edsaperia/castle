@@ -1,7 +1,7 @@
 // The wind, and the birds by day and the owl by night, from the sky: plain numbers, and a schedule that is the same for
 // the same seed.
 import { createRng } from '../rng';
-import type { SkySettings } from '../sky/settings';
+import type { SkySettings, Weather } from '../sky/settings';
 import { sunriseHour, wrapHour } from '../sky/sun';
 import type { EffectName } from './effects';
 import type { Spot } from './places';
@@ -49,4 +49,28 @@ export function createBirds(sky: SkySettings, seed: number): (seconds: number, n
 export function windLoudness(wind: number, up: number, isIndoors: boolean): number {
   const height = 0.3 + 0.7 * Math.min(1, Math.max(0, up) / 8);
   return wind ** 1.2 * height * (isIndoors ? 0.22 : 1);
+}
+
+/** How hard it rains, 0 to 1. Snow falls without a sound. */
+export const RAIN: Readonly<Partial<Record<Weather, number>>> = { rain: 0.55, storm: 1 };
+
+/** Seconds between one thunder and the next in a storm, at the least and the most, and how loud it is, from far to near. */
+const THUNDERS = { every: [14, 48], loud: [0.35, 1] } as const;
+export interface Thunder { readonly loud: number; /** From -1, left, to 1. */ readonly side: number; readonly pitch: number }
+
+/** Gives the thunder of the next `seconds`, if there is any. */
+export function createThunder(weather: Weather, seed: number): (seconds: number) => Thunder | undefined {
+  if (weather !== 'storm') return () => undefined;
+  const rng = createRng(seed + 77);
+  const between = ([low, high]: readonly [number, number]) => low + rng() * (high - low);
+  // Not at once, as the castle comes into sight.
+  let left = 5 + 20 * rng();
+  return (seconds) => {
+    left -= seconds;
+    if (left > 0) return undefined;
+    left = between(THUNDERS.every);
+    const loud = between(THUNDERS.loud);
+    // The nearer, the sharper.
+    return { loud, side: 1.2 * (rng() - 0.5), pitch: 0.8 + 0.35 * loud };
+  };
 }

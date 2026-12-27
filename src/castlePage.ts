@@ -48,6 +48,7 @@ import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
+import { createGuardEars } from './guards/sounds';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -98,6 +99,7 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
+let guardEars: ReturnType<typeof createGuardEars> | undefined;
 wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 // The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
 // the music hears for itself, from the clock.
@@ -318,6 +320,7 @@ async function build(seed: number) {
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
+    guardEars = createGuardEars(underfoot, castle.plan.seed);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     opening.ready(castle, heistPlay.spotOf('fox'));
   } catch (error) {
@@ -513,10 +516,12 @@ function frame(now: number) {
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
+  const guards = guardsPlay.bodies();
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0,
   });
+  if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {
