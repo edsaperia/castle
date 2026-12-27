@@ -1,5 +1,6 @@
 // The campaign's map as a picture in SVG, from the list of castles and what is kept of them: plain text, with no page. It is
-// drawn as the plan on the tavern's table is, in pencil on blue. Each castle's sketch follows its recipe, so that a change
+// drawn as the maps in the front of old books are, in brown ink with a little wash (Ed, #161): "The map should be like a classic
+// fantasy map, not a blueprint." The sheet itself is a picture, behind it (map.css). Each castle's sketch follows its recipe, so that a change
 // of the list changes the map with it.
 import type { CrewName } from '../heist/ask';
 import { ANIMALS, CASTLES, crewOf, type CampaignCastle } from './castles';
@@ -7,9 +8,10 @@ import { NAMES } from '../heist/crewNames';
 import { shield } from './arms';
 import { CREW_HEADS } from './heads';
 import { CASTLE_PICTURES } from './castlePictures';
-import { chance, curve, pencil, type Place } from './pencil';
+import { land, rumour, type Lie } from './land';
+import { curve, filled, pen, type Place } from './pen';
 import type { CampaignRecord } from './record';
-import { at, closed, path } from './shapes';
+import { at, line, path, shape } from './shapes';
 import { TAVERN_PICTURES } from './tavernPictures';
 
 export const SHEET = { wide: 1600, high: 740 } as const;
@@ -20,6 +22,9 @@ const WIDE = 6.6;
 /** The crew's pencils and pawns, as on the plan. */
 export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };
 
+/** A thin wash of each house's colour, for its roofs. */
+const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', preen: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
+
 export const spotOf = (castle: CampaignCastle): Place => SPOTS[CASTLES.indexOf(castle)];
 export const wideOf = ({ recipe }: CampaignCastle) => (recipe.size ?? 24) * WIDE;
 
@@ -28,15 +33,12 @@ const star = (x: number, y: number, r: number): Place[] => Array.from({ length: 
   return [x + own * Math.cos(a), y + own * Math.sin(a)];
 });
 
-function tree([x, y]: Place, high: number): string {
-  const half = high * 0.3;
-  return pencil([[x - half, y - high * 0.18], [x, y - high], [x + half, y - high * 0.18], [x - half, y - high * 0.18]]) + pencil([[x, y - high * 0.18], [x, y]]);
-}
 
 /** A castle, and the small thing by it that says whose land it is. */
 function sketch(castle: CampaignCastle): string {
   const { castle: drawn, find, findAt } = CASTLE_PICTURES[castle.id];
-  return at(...spotOf(castle), drawn() + at(...findAt, find()));
+  const [x, y] = spotOf(castle);
+  return at(x, y, drawn() + at(findAt[0], findAt[1], find()));
 }
 
 /** How far under its walls the land that a castle stands on reaches. */
@@ -69,28 +71,36 @@ function lane(castle: CampaignCastle): Place[] {
 }
 
 /** Where the heist is planned, with its windows lit. */
-const tavern = (castle: CampaignCastle) => `<g class="tavern">${at(...tavernSpot(castle), TAVERN_PICTURES[castle.id]())}</g>`;
+function tavern(castle: CampaignCastle): string {
+  const [x, y] = tavernSpot(castle);
+  return `<g class="tavern">${at(x, y, TAVERN_PICTURES[castle.id]())}</g>`;
+}
+
+/** Where the road goes over the river. */
+const plank = () => shape(-16, -6, 0, -11, 16, -6, 16, 3, 0, -2, -16, 3) + line(-8, -9, -8, 0) + line(8, -9, 8, 0);
 
 /** The friend who is locked up in a castle, behind bars in its wall. */
 function jail(castle: CampaignCastle, who: CrewName): string {
   const [x, y] = [spotOf(castle)[0] + wideOf(castle) * 0.27, spotOf(castle)[1] - 3];
-  const bars = [-6, 0, 6].map((dx) => pencil([[x + dx, y], [x + dx, y - 24]])).join('');
+  const bars = [-6, 0, 6].map((dx) => pen([[x + dx, y], [x + dx, y - 24]], 2.4)).join('');
   return `<g class="jail" data-locked="${who}"><path class="cell" d="M${x - 12} ${y}V${y - 17}Q${x - 12} ${y - 28} ${x} ${y - 28}Q${x + 12} ${y - 28} ${x + 12} ${y - 17}V${y}Z"/>`
-    + `<path class="pawn-head" style="fill:${CREW_COLOURS[who]}" transform="translate(${x} ${y - 11}) scale(17)" d="${CREW_HEADS[who]}"/>${path(bars, 'castle-lines')}</g>`;
+    + `<path class="pawn-head" style="fill:${CREW_COLOURS[who]}" transform="translate(${x} ${y - 11}) scale(17)" d="${CREW_HEADS[who]}"/>${path(bars, 'ink')}</g>`;
 }
 
-/** Woods, hills and the far mountains, which are nobody's castle's. */
-function country(): string {
-  // Wherever they would not stand in a castle, on its name or tavern, or on the road.
-  const road = CASTLES.flatMap((_, i) => { const points = roadPoints(i); return points.slice(1).flatMap(([bx, by], k) => [0, 0.25, 0.5, 0.75, 1].map((t): Place => [points[k][0] + (bx - points[k][0]) * t, points[k][1] + (by - points[k][1]) * t])); });
-  const isClear = ([x, y]: Place) => road.every(([rx, ry]) => Math.hypot(x - rx, y - 14 - ry) > 34)
-    && CASTLES.every((castle) => { const [cx, cy] = spotOf(castle); return Math.abs(x - cx) > wideOf(castle) / 2 + 46 || y < cy - tall(castle) - 60 || y > tavernSpot(castle)[1] + 60; });
-  const groves: Place[] = [[70, 300], [84, 390], [180, 250], [250, 660], [340, 600], [390, 670], [530, 270], [560, 200], [660, 660], [740, 560], [790, 640], [940, 250], [1050, 190], [1080, 680], [1180, 580], [1160, 640], [1320, 640], [1420, 200], [1500, 220]];
-  const woods = groves.flatMap(([x, y]): Place[] => [[x, y], [x + 27, y + 20], [x - 22, y + 24]]).filter(isClear);
-  const trees = woods.map((at, i) => tree(at, 30 + chance(at, i) * 14)).join('');
-  const hills = [[[110, 230], [170, 190], [240, 226]], [[210, 214], [280, 160], [350, 210]], [[560, 170], [620, 128], [690, 166]], [[1270, 150], [1330, 96], [1370, 130], [1420, 74], [1500, 160]], [[1000, 120], [1050, 84], [1110, 124]], [[380, 130], [430, 86], [470, 118], [505, 100], [560, 140]], [[800, 110], [850, 72], [905, 112]]] as const satisfies readonly (readonly Place[])[];
-  const far = hills.filter((line) => line.every(isClear)).map((line) => pencil(line, true) + line.slice(1, -1).map(([x, y]) => pencil([[x + 4, y + 8], [x + 14, y + 26]]) + pencil([[x + 12, y + 12], [x + 24, y + 34]])).join('')).join('');
-  return path(trees + far, 'country');
+/** What the land has to know of the castles: which are known, whose land a place is, and where nothing can stand. */
+function lieOf(known: number): Lie {
+  const roads = CASTLES.flatMap((castle, i) => [roadPoints(i), lane(castle)]).flatMap((points) => points.slice(1).flatMap(([bx, by], k) => [0, 0.25, 0.5, 0.75, 1].map((t): Place => [points[k][0] + (bx - points[k][0]) * t, points[k][1] + (by - points[k][1]) * t])));
+  const near = (castle: CampaignCastle, [x, y]: Place) => { const [cx, cy] = spotOf(castle); return Math.hypot(x - cx, (y - cy - 20) * 0.9); };
+  return {
+    known,
+    whose: (place) => CASTLES.reduce((best, castle, i) => (near(castle, place) < near(CASTLES[best], place) ? i : best), 0),
+    isClear: ([x, y], room) => x > 30 && x < SHEET.wide - 30 && y > 56 && y < 724 && roads.every(([rx, ry]) => Math.hypot(x - rx, y - room * 0.4 - ry) > room)
+      && !(x < 300 && y < 160)
+      && CASTLES.every((castle) => {
+        const [[cx, cy], [tx, ty], { findAt }] = [spotOf(castle), tavernSpot(castle), CASTLE_PICTURES[castle.id]];
+        return (Math.abs(x - cx) > wideOf(castle) / 2 + 24 + room / 2 || y < cy - tall(castle) - 60 || y > cy + under(castle) + room) && (Math.abs(x - tx) > 54 + room / 2 || y < ty - 66 || y > ty + 14 + room) && Math.hypot(x - cx - findAt[0], y - cy - findAt[1] + 8) > 26 + room / 2;
+      }),
+  };
 }
 
 const escaped = (words: string) => words.replace(/[&<>"]/g, (one) => `&#${one.charCodeAt(0)};`);
@@ -115,27 +125,26 @@ export interface MapState {
 /** The whole sheet. A castle that is open is a link; one that is not has no name, and is hardly there. */
 export function drawMap({ record, link }: MapState): string {
   const furthest = CASTLES.indexOf(record.furthest);
-  const roads = CASTLES.map((castle, i) => path(roadTo(i), i <= furthest ? 'road' : 'road is-far', ` id="road-${i}"`) + path(curve(lane(castle)), i <= furthest ? 'road is-lane' : 'road is-far')).join('');
-  const castles = CASTLES.map((castle) => {
-    const drawn = sketch(castle);
+  const roads = CASTLES.map((castle, i) => path(roadTo(i), i <= furthest ? 'road' : 'road is-far', ` id="road-${i}"`) + (i <= furthest ? path(curve(lane(castle)), 'road is-lane') : '')).join('');
+  const castles = CASTLES.map((castle, i) => {
     const stars = record.starsOf(castle.id);
     const locked = castle.frees && !stars ? jail(castle, castle.frees) : '';
-    if (!record.isOpen(castle)) return `<g class="castle is-far" aria-hidden="true">${drawn}</g>${locked}`;
+    if (!record.isOpen(castle)) return `<g class="castle is-far" aria-hidden="true">${rumour(i, spotOf(castle))}</g>${locked}`;
+    const drawn = sketch(castle);
     const [x, y] = spotOf(castle);
     const row = y - tall(castle) - 10;
     const said = `${castle.name}, ${castle.setting}. The house of the ${ANIMALS[castle.recipe.house]}. ${stars ? `Won, with ${stars} of 3 stars.` : `Not won yet.${castle.frees ? ` ${NAMES[castle.frees]} is locked up here.` : ''}`}`;
     const [top, half, foot] = [row - 62, Math.max(84, wideOf(castle) / 2 + 24), tavernSpot(castle)[1] + 20];
-    return `<a class="castle${castle === record.furthest ? ' is-next' : ''}" data-castle="${castle.id}" href="${escaped(link(castle))}" aria-label="${escaped(said)}">`
+    return `<a class="castle${castle === record.furthest ? ' is-next' : ''}" data-castle="${castle.id}" style="--roof:${ROOFS[castle.recipe.house]}" href="${escaped(link(castle))}" aria-label="${escaped(said)}">`
       + `<rect class="press" x="${x - half}" y="${top}" width="${half * 2}" height="${foot - top}" rx="14"/>${drawn}${locked}${tavern(castle)}`
       + `<text class="name" x="${x}" y="${row - 32}">${escaped(castle.name)}</text>`
       + shield(castle.recipe.house, x - 44, row - 5)
-      + [0, 1, 2].map((i) => `<path class="star${i < stars ? ' is-won' : ''}" d="${closed(star(x - 9 + i * 27, row - 4, 11))}"/>`).join('')
+      + [0, 1, 2].map((i) => `<path class="star${i < stars ? ' is-won' : ''}" d="${filled(star(x - 9 + i * 27, row - 4, 11))}"/>`).join('')
       + '</a>';
   }).join('');
   const spots = pawnSpots(record.furthest);
   const pawns = crewOf(record.furthest).map((who, i) => `<g class="stand" data-stand="${who}" transform="translate(${spots[i][0]} ${spots[i][1]})">${pawn(who)}</g>`).join('');
   const { wide, high } = SHEET;
   return `<svg viewBox="0 0 ${wide} ${high}" role="group" aria-label="A map of the road and its castles">`
-    + `<rect class="sheet" x="12" y="10" width="${wide - 24}" height="${high - 20}" rx="5"/><path class="margin" d="${pencil([[34, 30], [wide - 34, 30], [wide - 34, high - 30], [34, high - 30], [34, 30]], true)}"/>`
-    + `${country()}${castles}${roads}<g class="pawns" aria-hidden="true">${pawns}</g></svg>`;
+    + `<g class="land-all" aria-hidden="true">${land(lieOf(furthest))}</g>${roads}${furthest >= 4 ? at(1064, 584, plank()) : ''}${castles}<g class="pawns" aria-hidden="true">${pawns}</g></svg>`;
 }
