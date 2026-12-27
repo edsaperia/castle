@@ -187,7 +187,10 @@ describe('the music follows the heist', () => {
     expect(momentOf(at({ elapsed: 70 }, 'hall'))).toEqual({ moment: 'in play', behind: 10 });
     expect(momentOf(at({ beat: 1, took: [40] }, 'study'))).toEqual({ moment: 'in play', behind: -20 });
     expect(momentOf(at({ beat: 2, took: [60, 60] }, 'crown room'))).toEqual({ moment: 'crown room', behind: 0 });
+    // Only there, and only for the last beat.
     expect(momentOf(at({ beat: 1, took: [60] }, 'crown room'))?.moment).toBe('in play');
+    expect(momentOf(at({ beat: 2, took: [60, 60] }, 'hall'))?.moment).toBe('in play');
+    expect(momentOf(at({ beat: 2, took: [60, 60] }))?.moment).toBe('in play');
     expect(momentOf(at({ state: 'blown', elapsed: 95 }, 'crown room'))).toEqual({ moment: 'in play', behind: 35 });
     expect(momentOf(at({ state: 'done', beat: 3, took: [60, 60, 50] }))).toEqual({ moment: 'done', behind: -10 });
     expect(momentOf({ ...at({}), isOn: false })).toBeUndefined();
