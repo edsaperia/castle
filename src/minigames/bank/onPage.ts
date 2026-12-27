@@ -24,6 +24,7 @@ function play({ level }: OpenCastle, bank: Bank): Playing & { run: BankRun } {
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
+    intro: bank.ropes.length > 1 ? 'Ropes, round the corner. Out with the crossbow.' : 'A rope, round the corner. Out with the crossbow.',
     get button() { return run.showing !== undefined ? 'On' : run.isHeld ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',
@@ -52,4 +53,5 @@ export const bank: Minigame = {
     const found = bankIn(castle.dressed.storeys, castle.level, round, seed, room);
     return found && play(castle, found);
   },
+  beginLaid: (castle, laid) => play(castle, laid as Bank),
 };

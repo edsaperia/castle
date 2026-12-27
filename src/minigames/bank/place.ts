@@ -194,12 +194,13 @@ function* tryPlace(level: Level, spots: readonly Rope[], feet: Vec, own: BankRou
 }
 
 /** Every place on a floor where a rope could hang from a ceiling, clear of what stands there. */
-function ropesOn(storeys: Storeys, level: Level, floor: number, rng: Rng): Rope[] {
+function* ropesOn(storeys: Storeys, level: Level, floor: number, rng: Rng): Generator<void, Rope[]> {
   const cast = castIn(level);
   const base = (floor - 1) * 2;
   const ropes: Rope[] = [];
   for (const room of storeys.plan.rooms) {
     if (room.floor !== floor || !isRoom(room) || room.openToSky) continue;
+    yield;
     for (const id of room.cells) {
       const [cx, cy] = storeys.cells.get(id)!.centre;
       for (let i = 0; i < 2; i++) {
@@ -225,17 +226,20 @@ export function* findBank(storeys: Storeys, level: Level, round: Round, seed: nu
   const spots = new Map<number, Rope[]>();
   const rooms = storeys.plan.rooms.filter((room) => isRoom(room) && room.kind !== 'wallWalk' && (inRoom === undefined || room.id === inRoom))
     .map((room) => ({ room, worth: Math.min(6, room.cells.length) + rng() * 5 })).sort((a, b) => b.worth - a.worth);
-  for (const { room } of rooms.slice(0, 40)) {
-    if (!spots.has(room.floor)) spots.set(room.floor, ropesOn(storeys, level, room.floor, rng));
-    yield;
-    for (let i = 0; i < Math.min(TRIES, room.cells.length * 3); i++) {
-      const [cx, cy] = storeys.cells.get(room.cells[Math.floor(rng() * room.cells.length)])!.centre;
-      const [x, z] = [cx + (rng() - 0.5) * metres(1.2), -cy + (rng() - 0.5) * metres(1.2)];
-      const base = (room.floor - 1) * 2;
-      const y = level.surfaceBelow(x, z, base + metres(0.6), base - metres(1.2));
-      if (y === undefined || !fits(level, { x, y, z })) continue;
-      const found = yield* tryPlace(level, spots.get(room.floor)!, { x, y, z }, own, rng);
-      if (found) return { ...found, round, seed, room: room.id };
+  // A castle with nowhere for them all may have somewhere for one fewer: the easiest is left out.
+  for (const wants of own.bounces.length > 2 ? [own, { ...own, bounces: own.bounces.slice(1) }] : [own]) {
+    for (const { room } of rooms.slice(0, 40)) {
+      if (!spots.has(room.floor)) spots.set(room.floor, yield* ropesOn(storeys, level, room.floor, rng));
+      yield;
+      for (let i = 0; i < Math.min(TRIES, room.cells.length * 3); i++) {
+        const [cx, cy] = storeys.cells.get(room.cells[Math.floor(rng() * room.cells.length)])!.centre;
+        const [x, z] = [cx + (rng() - 0.5) * metres(1.2), -cy + (rng() - 0.5) * metres(1.2)];
+        const base = (room.floor - 1) * 2;
+        const y = level.surfaceBelow(x, z, base + metres(0.6), base - metres(1.2));
+        if (y === undefined || !fits(level, { x, y, z })) continue;
+        const found = yield* tryPlace(level, spots.get(room.floor)!, { x, y, z }, wants, rng);
+        if (found) return { ...found, round, seed, room: room.id };
+      }
     }
   }
   return undefined;
