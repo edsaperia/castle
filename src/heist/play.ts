@@ -11,13 +11,18 @@ import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
-import { setHeistInPlay, type ThingToTake } from './live';
+import { setDogsInPlay, setHeistInPlay, type ThingToTake } from './live';
+import { dogsShutWays, dogsThingsAt } from './dogsThings';
+import { cellFloorOf } from '../minigames/push/cellsOnPage';
+import type { CellState } from '../minigames/push/cells';
+import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
 import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
+import { cellPushing } from '../minigames/push/cellsOnPage';
 import { bonking } from '../minigames/bonk/onPage';
 import { setGuardsInPlay } from '../guards/live';
 import type { GuardBody } from '../guards/guards';
@@ -28,7 +33,6 @@ import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from '
 import type { MinigamePlay } from '../minigames/play';
 import { minigameNamed } from '../minigames/minigames';
 import { setStanding, type Standing } from '../minigames/standing';
-import type { ShutWay } from '../castle/shutWays';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
@@ -299,6 +303,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** What the plan's minigames are played with, by their beats, and what of it is shut now. */
   let standing = new Map<number, Standing>();
   let shutNow: readonly ShutWay[] = [];
+  /** Where Dog left the things on the castle's own cells, once the push is played; and the ways they shut now. */
+  let dogsLeft: CellState | undefined;
+  let dogsShut: ShutWay[] = [];
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
   /** Whether the crown has been spoken of already, by one who only passed it; and where whoever is next stood until the offer was taken. */
@@ -367,12 +374,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     castle?.dungeon?.reset();
+    castle?.snuffed.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
     standThings();
+    dogsLeft = undefined;
+    layDogs();
     toTheStart(isAgain);
   }
 
@@ -718,6 +728,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Leaving, the beats still to come are the ways out, which have no minigames.
     plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])) };
     standThings();
+    layDogs(dogsLeft);
     // A scene that has had its time already is given that of a minigame placed in it since.
     if (scene !== undefined) countdown = { ...countdown, left: countdown.left + sceneSeconds(plan, scene) - given };
   }
@@ -792,6 +803,27 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     else if (tried.wants === RIDE_NAME) gone = tried.another() ? 'no place' : 'nowhere';
   }
 
+  /**
+   * Dog's things on the castle's own cells, standing as a state has them (where Dog left them, or as they began), drawn by
+   * the castle and shutting the ways they stand in; or, `isHidden`, drawn by the push while it is played, and shutting none.
+   */
+  function layDogs(state?: CellState, isHidden = false) {
+    for (const way of dogsShut) castle?.shut.delete(way);
+    dogsShut = [];
+    const work = plan?.beats.find((beat) => beat.game?.work)?.game?.work;
+    if (!castle) return;
+    if (!work) {
+      setDogsInPlay(castle.dressed, undefined);
+      return;
+    }
+    const floor = cellFloorOf(castle, work);
+    const things = dogsThingsAt(work, floor.floors, floor.yaw, state ?? work.start, isHidden);
+    setDogsInPlay(castle.dressed, things);
+    if (isHidden) return;
+    dogsShut = dogsShutWays(things);
+    for (const way of dogsShut) castle.shut.add(way);
+  }
+
   /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
   function beginGame(asked: NonNullable<Beat['game']>): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
@@ -799,11 +831,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     asleep = [];
     const who = playing;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
-    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
+    let pushed: ReturnType<typeof cellPushing> | undefined;
+    const { work } = asked;
+    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : work ? (own) => (pushed = cellPushing(own, work, asked.round, NAMES[work.forWho])) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
       // However it went, the way on is open.
       standing.get(own.beat)?.open();
       if (isMissed) missed.add(own.beat);
+      if (pushed) {
+        dogsLeft = pushed.run.state;
+        layDogs(dogsLeft);
+      }
       // One that is being tried costs its time, and nothing else.
       const [noises, lost] = asked.isRough ? [0, 0] : [heard, slipped];
       // What fell off the shield is lost: the least of it first, as it lay there.
@@ -816,6 +854,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isTaken && rescue) ledAway(rescue);
       else [seekingRescue, rescue] = [undefined, undefined];
     }, asked.room, asked);
+    if (isBegun && pushed) layDogs(work!.start, true);
     if (asked.isRough) tried.count(asked.name);
     if (isBegun) hud.hide();
     else own.isOver = true;
@@ -1028,6 +1067,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [seekingRide, graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
     standThings();
+    layDogs();
     hud.hide();
     // A castle that was not built round a heist has none: with the switch just turned on, the page is making one that is.
     if (!castle?.plan.critical || !mode.isOn()) return;

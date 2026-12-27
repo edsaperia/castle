@@ -15,6 +15,8 @@ export interface View {
   readonly lowered?: number;
   /** Where what is in sight is worked out from, all round, if not from the eye: inside a room whose lid is off (`castle/lid.ts`). */
   readonly sightFrom?: { readonly x: number; readonly y: number; readonly z: number };
+  /** And from these too, all round, with it: in each room of a board that reaches across several (Dog's push on cells). */
+  readonly alsoFrom?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   /** Above 1, narrower than the page's own view, as from far off: so many times. */
   readonly zoom?: number;
 }

@@ -9,6 +9,7 @@ import { createCopies, createFlames, flameMaterial, GLOW, type CornerLight, type
 import { metres } from '../scale';
 import { lightByCorner, lightInRoom, type CastleLight } from './castleLight';
 import type { InSight } from './feature';
+import type { Snuffed } from './snuffed';
 import { LANTERN, type Lamp, type LampKind } from './lamps';
 
 type SharedKind = Exclude<LampKind, 'Fireplace'>;
@@ -127,7 +128,7 @@ export function createLampShapes(library: MaterialLibrary, light: CastleLight) {
 
 export type LampShapes = ReturnType<typeof createLampShapes>;
 
-export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>, mantels: readonly string[] = []): LampsView {
+export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap<string, number>, shapes: LampShapes, library: MaterialLibrary, light: CastleLight, roomObjects: ReadonlyMap<string, THREE.Object3D>, mantels: readonly string[] = [], snuffed?: Snuffed): LampsView {
   const object = new THREE.Group();
   object.name = 'Lamps';
   const shared = lamps.filter((lamp): lamp is Lamp & { kind: SharedKind } => lamp.kind !== 'Fireplace');
@@ -180,6 +181,10 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
   };
   let inSight: ReadonlySet<string> = new Set();
   const spot = new THREE.Vector3();
+  /** The flames in sight, each with its lamp. They are handed over again when one is put out. */
+  let burning: { lamp: Lamp; flame: Flame }[] = [];
+  let version = snuffed?.version;
+  const showFlames = () => flames.show(burning.filter(({ lamp: { room, light: [x, y] } }) => !snuffed?.has(room, x, y)).map(({ flame }) => flame));
   return {
     object,
     showFor({ rooms, outside, eye, sees }) {
@@ -188,7 +193,7 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
       const away = ({ at: [x, y, z] }: Lamp) => Math.hypot(x - eye.x, -y - eye.z, z - eye.y);
       const at = (lamp: Lamp) => ({ matrix: matrices.get(lamp)!, light: lightOf(lamp) });
       const inView = new Set(seen.filter((lamp) => sees(lamp.room, balls.get(lamp)!)));
-      const burning: Flame[] = [];
+      burning = [];
       for (const kind of KINDS) {
         const own = seen.filter((lamp) => lamp.kind === kind).sort((a, b) => away(a) - away(b));
         const close = own.filter((lamp, i) => i < MOST_IN_FULL && away(lamp) < NEAR);
@@ -199,17 +204,21 @@ export function createLampsView(lamps: readonly Lamp[], roomNumbers: ReadonlyMap
           if (!inView.has(lamp)) continue;
           for (const flame of shapes.full.get(kind)!.flames) {
             spot.copy(flame.at).applyMatrix4(matrices.get(lamp)!);
-            burning.push([spot.x, spot.y, spot.z, flame.height]);
+            burning.push({ lamp, flame: [spot.x, spot.y, spot.z, flame.height] });
           }
         }
       }
-      flames.show(burning);
+      showFlames();
       chains.show(hanging.filter((lamp) => inView.has(lamp)).map((lamp) => ({
         matrix: matrices.get(lamp)!.clone().multiply(new THREE.Matrix4().makeScale(1, lamp.chain, 1)), light: lightOf(lamp),
       })));
     },
     burn(seconds) {
       shapes.flames.uniforms.seconds.value = seconds % 1000;
+      if (snuffed && version !== snuffed.version) {
+        version = snuffed.version;
+        showFlames();
+      }
       for (const { room, burn } of fires) if (inSight.has(room)) burn(seconds);
     },
     dispose() {
