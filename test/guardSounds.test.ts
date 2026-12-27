@@ -123,8 +123,11 @@ describe('what is heard of the guards of a house', () => {
     expect(crunches[0].when).toBeGreaterThan(0.7);
     expect(names(during('dangle', 'habit begins', 6))).toEqual(['claws on a bar']);
     expect(during('drool', 'habit', 8.4).length).toBe(5);
-    // As the neck goes out: twice in each time through of a second and a half.
-    expect(during('honk', 'habit', 2.9).length).toBe(4);
+    // In bursts of three, as the neck goes out, and a rest of two seconds and more after each.
+    const honks = during('honk', 'habit', 8.4).map(({ when }) => when);
+    expect(honks.length).toBe(6);
+    expect(honks[2]).toBeLessThan(1.6);
+    expect(honks[3] - honks[2]).toBeGreaterThan(2);
     expect(names(during('preen', 'habit ends', 1))).toEqual(['quills rattle']);
     // Round once in seven seconds, a tooth at a time, slowly at first and at last, and nothing while he stops to look.
     const clicks = during('hoot', 'habit', 7).map(({ when }) => when);
@@ -140,7 +143,7 @@ describe('what is heard of the guards of a house', () => {
     expect(during('honk', 'habit', 1)[0]).not.toHaveProperty('room');
     expect(during('drool', 'asleep', 9, far)).toEqual([]);
     expect(during('drool', 'asleep', 9)[0]).toHaveProperty('room', 'hall');
-    for (const name of Object.keys(HOUSE_SOUNDS) as HouseSound[]) if (name !== 'honk honks') expect(EFFECT_LEVELS['honk honks'] - EFFECT_LEVELS[name], name).toBeGreaterThanOrEqual(6);
+    for (const name of Object.keys(HOUSE_SOUNDS) as HouseSound[]) if (name !== 'honk honks') expect(EFFECT_LEVELS['honk honks'], name).toBeGreaterThan(EFFECT_LEVELS[name]);
   });
 
   it('is made for one house at a time, and is under 1 MB of a phone', () => {

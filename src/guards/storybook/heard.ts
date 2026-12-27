@@ -52,8 +52,8 @@ const HABITS: Readonly<Partial<Record<HouseName, Readonly<Record<string, readonl
   crumb: { habit: [{ name: 'biscuit crunches', at: [0.02], every: 2, far: 8, isNoVoice: true }] },
   dangle: { 'habit begins': [{ name: 'claws on a bar', at: [0.78], far: 10, height: 1.3, isNoVoice: true }] },
   drool: { habit: [{ name: 'drool sniffs', at: [0.1], every: 1.7121, far: 9, height: 0.15 }] },
-  // Twice in each time through, as his neck goes out. No wall keeps it in.
-  honk: { habit: [{ name: 'honk honks', at: [0], every: 0.75, near: 5, far: 34, height: 0.7, isThroughWalls: true }] },
+  // Three, as his neck goes out, and then a rest, though his neck goes on: Fox has to get a word in. No wall keeps it in.
+  honk: { habit: [{ name: 'honk honks', at: [0, 0.77, 1.54], every: 4.25, near: 5, far: 34, height: 0.7, isThroughWalls: true }] },
   preen: {
     'habit begins': [{ name: 'quills rattle', at: [0.1], far: 11, isNoVoice: true }],
     habit: [{ name: 'quills rattle', at: [1.4], every: 5.2, loud: 0.3, far: 7, isNoVoice: true }],
