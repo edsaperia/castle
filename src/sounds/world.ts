@@ -4,7 +4,7 @@
 import { createRng } from '../rng';
 import type { SkySettings } from '../sky/settings';
 import { EFFECT_RATE, LOOPS, type EffectName, type LoopName } from './effects';
-import { createEars, type Heard, type Moment } from './ears';
+import { createEars, type Heard, type HeardAt, type Moment } from './ears';
 import { createBirds, windLoudness } from './nature';
 import { assign, isThroughWall, nearest, placed, type Listener, type Source, type Spot } from './places';
 import { readSound, saveSound, type SoundSettings, type Store } from './soundSwitch';
@@ -28,6 +28,8 @@ export interface Now extends Moment {
   readonly listener: Listener;
   readonly room?: string;
   readonly size?: number;
+  /** In a minigame, which tells its own sounds with `hear`: walking, climbing and the rest are not listened to. */
+  readonly isInMinigame?: boolean;
   /** How many things the player has picked up so far in the heist. */
   readonly taken: number;
 }
@@ -46,9 +48,13 @@ export interface WorldSounds {
   advance(now: Now): void;
   /** A sound somewhere in the castle. */
   at(name: EffectName, spot: Spot): void;
+  /** Sounds of a minigame: the player's own, or somewhere. */
+  hear(sounds: readonly HeardAt[]): void;
   /** For the browser checks: the latest sounds, oldest first, and the lamps heard now. */
   readonly heard: string[];
   readonly lamps: number;
+  /** Whether they are made, and can be heard. */
+  readonly isReady: boolean;
 }
 
 /** How near a lamp is at its loudest and how far off it is heard, in grid units, and how many are heard at once. */
@@ -190,6 +196,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
   return {
     get settings() { return settings; },
     get heard() { return log; },
+    get isReady() { return mixer !== undefined; },
     get lamps() { return [...heardLamps.fire, ...heardLamps.torch].filter(Boolean).length; },
     set(change) {
       settings = { ...settings, ...change };
@@ -219,7 +226,9 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
     },
     advance(now) {
       if (!world || !hears || !birds) return;
-      const heard = hears(now);
+      // Afterwards it listens afresh, or the climb's end would be a fall.
+      if (now.isInMinigame) hears = createEars(world.seed);
+      const heard = now.isInMinigame ? [] : hears(now);
       if (last && now.taken > last.taken && !heard.some(({ name }) => name === 'taken')) heard.push({ name: 'taken', loud: 1, pitch: 1 });
       last = now;
       const isOutside = now.room === undefined;
@@ -235,10 +244,13 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       since = 0;
       surround(now);
     },
-    at(name, spot) {
+    at(name, spot) { this.hear([{ name, loud: 1, pitch: 1, at: spot }]); },
+    hear(sounds) {
       if (!last) return;
-      const { gain, side } = placed(last.listener, spot, STRIKES.near, STRIKES.far);
-      if (gain > 0.01) play({ name, loud: gain, pitch: 1 }, side);
+      for (const { at, near = STRIKES.near, ...one } of sounds.slice(0, MOST_AT_ONCE)) {
+        const { gain, side } = at ? placed(last.listener, at, near, STRIKES.far) : { gain: 1, side: 0 };
+        if (gain > 0.01) play({ ...one, loud: one.loud * gain }, side);
+      }
     },
   };
 }

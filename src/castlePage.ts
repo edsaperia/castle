@@ -482,12 +482,13 @@ function frame(now: number) {
   }
 }
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
-function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number) {
+function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame,
   });
+  if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
@@ -507,7 +508,7 @@ function walkAndDraw(now: number) {
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
     const isInMinigame = !isClimbing && minigames.isPlaying;
-    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump);
+    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
@@ -534,7 +535,7 @@ function walkAndDraw(now: number) {
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
-    hear(walk.player, seconds, doing, seen.yaw);
+    hear(walk.player, seconds, doing, seen.yaw, isInMinigame);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);

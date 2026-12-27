@@ -14,6 +14,7 @@ export type EffectName =
   | 'climbing' | 'hook thrown' | 'hook bites' | 'rope creaks'
   | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
   | 'taken' | 'put down'
+  | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind';
 
@@ -21,7 +22,9 @@ export type LoopName = 'fire' | 'torch' | 'wind';
 export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'step on stone': 5, 'step on tile': 5, 'step on wood': 5, 'step on rug': 4, 'step on grass': 5, 'step on gravel': 5, claws: 4, 'board creaks': 3, landing: 2, jump: 2,
   climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
-  taken: 2, 'put down': 2, blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
+  taken: 2, 'put down': 2,
+  'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
+  blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
 /** The sampling rate they are made at: enough for all they have. */
 export const EFFECT_RATE = 24000;
@@ -217,6 +220,100 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       burst(out, rate, rng, { size: 1.2, dies: 0.007, filter: bandPass(rate, 800, 0.7) });
       ring(out, rate, 0, [[about(420), 50, 0.3], [about(1700), 40, 0.1]]);
       return out;
+    }
+    // In the minigames. Two paws slap on to stone, one just after the other.
+    case 'paws catch': {
+      const out = blank(0.2, rate);
+      for (const at of [0, about(0.028, 0.3)]) {
+        burst(out, rate, rng, { at, size: 1.5, dies: 0.009, rises: 0.001, filter: chain(lowPass(rate, about(900)), highPass(rate, 120)) });
+        burst(out, rate, rng, { at: at + 0.004, size: 0.35, dies: 0.022, rises: 0.004, filter: bandPass(rate, about(2600), 0.8) });
+      }
+      return out;
+    }
+    // Off with a snap, and a quick breath of air that goes up: it is meant to please.
+    case 'clean spring': {
+      const out = blank(0.4, rate);
+      burst(out, rate, rng, { size: 0.9, dies: 0.006, filter: bandPass(rate, 1700, 0.8) });
+      const parts = [700, 1100, 1700].map((hertz) => bandPass(rate, hertz, 2.2));
+      for (let k = 0; k < 0.26 * rate; k++) {
+        const share = k / (0.26 * rate);
+        const x = noise(rng);
+        // From the low band to the high one as it goes.
+        parts.forEach((part, i) => { out[k] += part(x) * 0.9 * Math.exp(-(((share - 0.2 - 0.25 * i) / 0.2) ** 2)); });
+      }
+      ring(out, rate, 0.012, [[about(1320, 0.02), 17, 0.13], [about(1980, 0.02), 22, 0.08]]);
+      return out;
+    }
+    case 'leap': {
+      const out = blank(0.35, rate);
+      burst(out, rate, rng, { size: 0.8, dies: 0.012, filter: lowPass(rate, 500) });
+      burst(out, rate, rng, { at: 0.02, size: 0.55, dies: 0.06, rises: 0.07, filter: bandPass(rate, about(780), 0.9) });
+      return out;
+    }
+    case 'paws scrabble': {
+      const out = blank(0.5, rate);
+      for (let n = 0, at = 0.005; n < 7; n++, at += about(0.052, 0.35)) {
+        burst(out, rate, rng, { at, size: 0.7, dies: 0.012, rises: 0.004, filter: bandPass(rate, about(1500, 0.3), 0.8) });
+        ring(out, rate, at, [[about(3100, 0.25), 380, 0.18]]);
+      }
+      return out;
+    }
+    case 'leaves': {
+      const out = blank(0.45, rate);
+      grains(out, rate, rng, { count: 60, seconds: 0.36, low: 2400, high: 7500, dies: 0.007, size: 0.3 });
+      return out;
+    }
+    // The little roots go one after another, faster and faster, and then the whole of it.
+    case 'ivy tears': {
+      const out = blank(0.9, rate);
+      for (let at = 0.01, gap = 0.09; at < 0.42; at += gap * (0.6 + 0.8 * rng()), gap *= 0.86) burst(out, rate, rng, { at, size: 0.7 + 0.6 * rng(), dies: 0.004, filter: bandPass(rate, 1100 + 2300 * rng(), 0.9) });
+      burst(out, rate, rng, { at: 0.42, size: 0.9, dies: 0.09, rises: 0.03, filter: bandPass(rate, 1900, 0.5) });
+      grains(out, rate, rng, { count: 80, seconds: 0.8, low: 2200, high: 7000, dies: 0.007, size: 0.3 });
+      return out;
+    }
+    case 'stone breaks': {
+      const out = blank(0.6, rate);
+      burst(out, rate, rng, { size: 2, dies: 0.008, filter: bandPass(rate, about(1150), 0.6) });
+      ring(out, rate, 0, [[about(240), 40, 0.5], [about(610), 60, 0.3]]);
+      grains(out, rate, rng, { count: 45, seconds: 0.5, low: 700, high: 4200, dies: 0.004, size: 0.6 });
+      return out;
+    }
+    // It lands, bounces twice and lies.
+    case 'stone lands': {
+      const out = blank(0.9, rate);
+      for (const [at, size] of [[0, 1], [about(0.21), 0.4], [about(0.33), 0.18]]) {
+        burst(out, rate, rng, { at, size: 2.2 * size, dies: 0.014, filter: chain(lowPass(rate, 800), highPass(rate, 60)) });
+        ring(out, rate, at, [[about(165), 34, 0.6 * size], [about(730), 70, 0.25 * size]]);
+      }
+      grains(out, rate, rng, { count: 25, seconds: 0.6, low: 1200, high: 4500, dies: 0.003, size: 0.35 });
+      return out;
+    }
+    case 'rope falls': {
+      const out = blank(0.9, rate);
+      burst(out, rate, rng, { size: 0.5, dies: 0.16, rises: 0.25, filter: bandPass(rate, 1500, 0.8) });
+      for (const at of [0.5, 0.6, 0.72]) burst(out, rate, rng, { at, size: 1.1, dies: 0.02, filter: chain(lowPass(rate, 700), highPass(rate, 80)) });
+      return out;
+    }
+    // Two or three grunts that go up at the end: a question, and no word.
+    case 'who is there': {
+      const out = blank(1.1, rate);
+      const pitch = about(108, 0.1);
+      let [at, phase] = [0.03, 0];
+      const count = 2 + Math.floor(rng() * 2);
+      for (let n = 0; n < count; n++) {
+        const isLast = n === count - 1;
+        const long = isLast ? 0.34 : 0.15;
+        const [first, second] = [[340, 800], [560, 1050], [480, 1650]][Math.floor(rng() * 3)];
+        const mouth = [bandPass(rate, first, 4), bandPass(rate, second, 6)];
+        for (let k = 0; k < long * rate; k++) {
+          const share = k / (long * rate);
+          phase += (pitch * (isLast ? 1 + 0.65 * share ** 1.5 : 1.08 - 0.1 * share)) / rate;
+          const x = Math.exp(14 * (Math.cos(2 * Math.PI * phase) - 1)) - 0.1 + 0.05 * noise(rng);
+          out[Math.round(at * rate) + k] += Math.sin(Math.PI * share) ** 0.6 * (isLast ? 1 : 0.75) * (mouth[0](x) + 0.5 * mouth[1](x));
+        }
+        at += long + about(0.07, 0.3);
+      }
+      return out.map(lowPass(rate, 2200));
     }
     // A short fluted phrase, lazy and never twice the same, that ends in a scratch.
     case 'blackbird': {

@@ -295,9 +295,11 @@ async function prototypes() {
   await touch('touchStart', { x: 100, y: 250 });
   await touch('touchMove', { x: 100, y: 190 });
   const jump = (await page.locator('#jump').boundingBox())!;
+  // Watched for from before the press: on a slow machine the leap is over before a script could begin to look.
+  const leapt = page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, y0, limit);
   await touch('touchStart', { x: 100, y: 190 }, { x: jump.x + jump.width / 2, y: jump.y + jump.height / 2 });
   await touch('touchEnd', { x: 100, y: 190 });
-  await page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, y0, limit);
+  await leapt;
   await page.waitForFunction(([fromX, fromZ]: number[]) => {
     const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
     return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;

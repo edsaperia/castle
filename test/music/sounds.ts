@@ -1,4 +1,5 @@
-// Makes a file of the sounds of the world, one after another, each as loud as it is close by, and prints when each begins:
+// Makes a file of the sounds of the world, one after another, each as loud as it is close by, and prints when each begins;
+// and one of a climb on a bare wall, as a script climbs it, with what happens when:
 //   node test/music/sounds.ts <folder>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -14,7 +15,7 @@ const { EFFECT_LEVELS, LOOP_LEVELS } = await load<typeof import('../../src/sound
 const { PACES, TREADS } = await load<typeof import('../../src/sounds/ears')>('/src/sounds/ears.ts');
 type Name = keyof typeof VERSIONS;
 
-const out = new Float32Array(240 * RATE);
+let out = new Float32Array(240 * RATE);
 let at = 0.3;
 const say = (words: string) => console.log(`${`${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, '0')}`}  ${words}`);
 /** Adds samples made at some rate, played so much faster. */
@@ -60,4 +61,30 @@ for (const name of ['fire', 'torch', 'wind'] as const) {
 }
 const all = out.slice(0, Math.ceil(at * RATE));
 writeFileSync(`${folder}/sounds.wav`, wav([all, all], RATE));
+
+// The climb, with the guard and the stones as far off as they are.
+const { startClimb } = await load<typeof import('../../src/minigames/climb/climb')>('/src/minigames/climb/climb.ts');
+const { layHolds } = await load<typeof import('../../src/minigames/climb/holds')>('/src/minigames/climb/holds.ts');
+const { createClimbEars } = await load<typeof import('../../src/minigames/climb/sounds')>('/src/minigames/climb/sounds.ts');
+const { flatWall } = await load<typeof import('../helpers/flatWall')>('/test/helpers/flatWall.ts');
+const { playerNamed, TICK } = await load<typeof import('../helpers/climbers')>('/test/helpers/climbers.ts');
+out = new Float32Array(180 * RATE);
+const run = startClimb(layHolds(flatWall(), 4, 3)!);
+const player = playerNamed('practised', run.climb, 3);
+let stride = 0;
+const ears = createClimbEars(run, () => stride);
+let told = 0;
+while (!run.result && run.time < 170) {
+  run.tick(TICK, player(run));
+  if (run.guard && !run.guard.isLooking) stride += TICK * 1.5;
+  for (const { kind, number, at: when } of run.happenings) if (number > told) console.log(`   climb ${when.toFixed(1).padStart(5)} s  ${kind}`);
+  told = run.happenings.at(-1)?.number ?? told;
+  for (const { name, loud, pitch, after = 0, on } of ears('fox')) {
+    const far = on ? Math.hypot(on.u - run.spot.u, on.v - run.spot.v) : 0;
+    const near = on?.who === 'guard' ? 4.5 : 3.5;
+    add(sound(name, Math.floor(run.time * 7)), 0.3 + run.time + after, loud * Math.min(1, near / Math.max(far, 0.01)), pitch);
+  }
+}
+const climbed = out.slice(0, Math.ceil((run.time + 2) * RATE));
+writeFileSync(`${folder}/climb.wav`, wav([climbed, climbed], RATE));
 await server.close();
