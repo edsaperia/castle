@@ -17,8 +17,10 @@ import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { createFoxModel } from './player/foxModel';
-import { createFoxMotion, type FoxMotion } from './player/foxMotion';
+import { animalNamed } from './crew/crew';
+import { createPlayerFigure } from './crew/figure';
+import { createMotion, type Motion } from './crew/motion';
+import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { LIMITS, type ViewKind } from './player/settings';
@@ -62,9 +64,10 @@ const anySeed = () => Math.floor(Math.random() * 1_000_000);
 let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
-/** The fox, which follows the walk, and the camera behind it. */
-const fox = createFoxModel();
-let motion: FoxMotion | undefined;
+/** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
+const fox = createPlayerFigure(animalNamed(settings.playAs));
+setUpPlayAs(element('#play-as'), settings, set, fox);
+let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
 /** How much nearer things look aiming down the sights, and how much they look so now. */
 const AIM_ZOOM = 1.35;
@@ -146,7 +149,7 @@ function untell(words: string) {
 function startWalk(start = castle?.start) {
   if (!castle || !start) return;
   walk = createWalk(castle.level, start);
-  motion = createFoxMotion(start.yaw);
+  motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
 }
 
@@ -527,7 +530,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,

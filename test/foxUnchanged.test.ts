@@ -3,9 +3,10 @@
 // it is only made again when the fox itself is meant to change.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Doing } from '../src/player/foxActs';
-import { createFoxModel, foxGeometry } from '../src/player/foxModel';
-import { createFoxMotion, type FoxPose } from '../src/player/foxMotion';
+import type { Doing } from '../src/crew/acts';
+import { createFigure, figureGeometry } from '../src/crew/figure';
+import { FOX } from '../src/crew/fox';
+import { createMotion, type Pose } from '../src/crew/motion';
 import { placePlayer, type Player } from '../src/player/movement';
 import { blocks, drawnPlaces, shapeRecord } from './helpers/foxRecord';
 
@@ -28,14 +29,14 @@ const ACTS: Record<string, (i: number) => { player: Player; doing?: Doing }> = {
   throwing: (i) => ({ player: at(), doing: { threw: i === 0 } }),
   aiming: (i) => ({ player: at(), doing: { aim: { yaw: 0.4, pitch: 0.2 }, shot: i === 50 } }),
 };
-const numbers = ({ arms, legs, ears, head, tail, ...pose }: FoxPose) => [
+const numbers = ({ arms, legs, ears, head, tail, ...pose }: Pose) => [
   pose.bob, pose.lean, pose.roll, pose.twist, pose.breath, pose.cloak, pose.bow, pose.bowPitch, head.pitch, head.yaw, head.roll,
   ...[...arms, ...legs].flatMap(({ swing, spread, bend }) => [swing, spread, bend]), ...ears.flatMap(({ back, turn }) => [back, turn]), tail.sway, tail.lift, tail.curl,
 ].map((value) => Number(value.toFixed(4)));
 
 function record() {
-  const fox = createFoxModel();
-  const motion = createFoxMotion(0);
+  const fox = createFigure(FOX);
+  const motion = createMotion(0);
   const acts = Object.fromEntries(Object.entries(ACTS).map(([name, act]) => {
     const poses: number[][] = [];
     for (let i = 0; i < 60; i++) {
@@ -47,7 +48,7 @@ function record() {
     fox.apply(motion.pose());
     return [name, { poses, drawn: blocks(drawnPlaces(fox.object), 300) }];
   }));
-  return { shape: shapeRecord(foxGeometry()), acts };
+  return { shape: shapeRecord(figureGeometry(FOX)), acts };
 }
 if (recording) writeFileSync(file, `${JSON.stringify(record())}\n`);
 
