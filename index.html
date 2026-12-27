@@ -40,6 +40,12 @@
           <label class="tick"><input type="radio" name="view" value="third" /> Third person</label>
         </fieldset>
         <label id="play-as-kind">Play as <select id="play-as"></select></label>
+        <fieldset id="music-kind">
+          <legend>Sound</legend>
+          <label class="tick"><input id="music-on" type="checkbox" /> Music, in a heist</label>
+          <label for="music-volume">Volume <output></output></label>
+          <input id="music-volume" type="range" min="0" max="100" step="5" />
+        </fieldset>
         <fieldset id="sensitivities">
           <legend>Sensitivity</legend>
           <label for="look-sensitivity">Look <output id="look-percent"></output></label>
