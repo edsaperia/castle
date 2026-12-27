@@ -57,6 +57,8 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** The narrator, who says each line of the briefing, and how it went. */
+  tell(line: string | undefined): void;
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
@@ -275,6 +277,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const loot = clock.state === 'done' ? taken : [];
     tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
+      page.tell(undefined);
       outcome?.remove();
       outcome = undefined;
       // A friend who was freed is not there before they are, so the table is laid again without them.
@@ -290,6 +293,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     };
     const usual = outcomeOf(plan, clock, names, story);
     const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }] };
+    page.tell(told.words);
     outcome = showOutcome(whole!, told, choices);
   }
 
@@ -304,6 +308,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** Takes the table away and gives its memory back. */
   function close() {
     menu?.remove();
+    if (briefing || outcome) page.tell(undefined);
     briefing?.remove();
     outcome?.remove();
     [briefing, outcome] = [undefined, undefined];
@@ -351,6 +356,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
+      page.tell(said?.words);
       tavern?.address(said?.who);
       tavern?.look(!said ? 'all' : said.who ?? 'plan');
     }, () => {
@@ -484,6 +490,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       isForWall = stage === 'over';
     },
     failed(words) {
+      if (briefing) page.tell(undefined);
       briefing?.remove();
       briefing = undefined;
       whole?.classList.remove('is-briefing');

@@ -1,4 +1,4 @@
-// The tower that a heist's climber goes up (docs/FLOORPLAN.md, *The climbing tower*): three cells wide and two deep, outside
+// The tower that a heist's climber goes up (docs/FLOORPLAN.md, *The climbing tower*): three cells wide, or two, and two deep, outside
 // the curtain wall and against it, with its walls straight down to the ground. Its ground storey is solid stone. On the
 // next is a door from the wall-walk and a spiral stair in a corner, and on its highest is the room whose window is climbed
 // to. It is put on a plan that is finished, dug and answered, and moves nothing of it: a castle that asks for one is the
@@ -10,15 +10,16 @@ import { cellId, centreOf, DIRECTIONS, makeLattice, sharedEdge } from './lattice
 
 /** The room of its window is no higher than this, however high the castle: it is to be on the way in, not a climb down again. */
 const HIGHEST = 4;
-/** Open cells wanted straight out from it, and beside it at each end. */
+/** Open cells wanted straight out from it. */
 const AIR = 3;
-const BESIDE = 1;
 /** On the front it stands this far to the side of the gate, clear of its towers and of the road, and nowhere is it nearer than that to a gate. */
 const OFF_GATE = 9;
 /** It keeps this far from the way of a secret passage under the ground, to its middle. */
 const OFF_PASSAGE = 5;
 /** No more cells than this from its door to the climber's first stop. The window's own way is a few longer (`src/castle/climbWindow.ts`). */
 const FURTHEST = 32;
+/** Cells along the wall. The narrow one is for a wall with few long flat stretches, such as one with eight sides: a wide one is worth so many cells more of a walk. */
+const WIDTHS = [{ asides: [-1, 0, 1], dearer: 0 }, { asides: [0, 1], dearer: 8 }, { asides: [-1, 0], dearer: 8 }] as const;
 /** What each unit that it stands behind the front is worth, in cells walked from it: one is to see it from the road. */
 const BEHIND = 0.25;
 
@@ -69,21 +70,22 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
   const [front] = gates;
   const { inward } = plan.gate;
 
-  let best: { cost: number; own: number[]; door: number; floor: number; stair: number } | undefined;
+  let best: { cost: number; own: number[]; door: number; foot: number; floor: number; stair: number } | undefined;
   for (const [cell, floor] of walks) {
     const door = byId.get(cell)!;
     const far = walk.get(key(floor, cell));
     if (far === undefined || far > FURTHEST) continue;
-    for (const [i, [oa, ob]] of DIRECTIONS.entries()) {
+    for (const [i, [oa, ob]] of DIRECTIONS.entries()) for (const { asides, dearer } of WIDTHS) {
       const [sa, sb] = DIRECTIONS[(i + 1) % 4];
       const at = (aside: number, out: number) => lattice.at(lattice.a(door) + sa * aside + oa * out, lattice.b(door) + sb * aside + ob * out);
-      const wall = [-1, 0, 1].map((aside) => at(aside, 0));
-      const own = [1, 2].flatMap((out) => [-1, 0, 1].map((aside) => at(aside, out)));
-      // The curtain wall is flat behind it, and there is only air on its three other sides.
+      const wall = asides.map((aside) => at(aside, 0));
+      const own = [1, 2].flatMap((out) => asides.map((aside) => at(aside, out)));
+      // The curtain wall is flat behind it, and there is only air on its three other sides. A narrow one may have a step of the wall beside its back row.
       if (!wall.every((one) => one >= 0 && walks.get(id(one)) === floor && !octagons.has(one) && !below.has(id(one)))) continue;
-      if (![...own, ...[-1 - BESIDE, 1 + BESIDE].flatMap((aside) => [1, 2].map((out) => at(aside, out))), ...range(AIR).flatMap((out) => [-1, 0, 1].map((aside) => at(aside, 3 + out)))].every(isOpen)) continue;
+      const besides = [asides[0] - 1, asides.at(-1)! + 1].flatMap((aside) => (dearer === 0 ? [1, 2] : [2]).map((out) => at(aside, out)));
+      if (![...own, ...besides, ...range(AIR).flatMap((out) => asides.map((aside) => at(aside, 3 + out)))].every(isOpen)) continue;
       if (own.some((one) => one < 0 || cells.get(id(one))?.cell.shape !== 'tiltedSquare')) continue;
-      const [[ax, ay], [bx, by]] = [centreOf(lattice, own[1]), centreOf(lattice, own[4])];
+      const [[ax, ay], [bx, by]] = [centreOf(lattice, own[0]), centreOf(lattice, own.at(-1)!)];
       const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
       if (gates.some(([gx, gy]) => Math.hypot(x - gx, y - gy) < OFF_GATE)) continue;
       if (passage) {
@@ -92,16 +94,16 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
       }
       // The stair is in the back corner that is further from the gate, so that the one in sight of it is square.
       const off = (one: number) => { const [cx, cy] = centreOf(lattice, one); return Math.hypot(cx - front[0], cy - front[1]); };
-      const [stair] = [own[0], own[2]].filter((one) => lattice.neighbours[one].every((n) => !octagons.has(n))).sort((p, q) => off(q) - off(p));
+      const [stair] = own.slice(0, asides.length).filter((one, k) => asides[k] !== 0 && lattice.neighbours[one].every((n) => !octagons.has(n))).sort((p, q) => off(q) - off(p));
       if (stair === undefined) continue;
       const behind = (x - front[0]) * inward[0] + (y - front[1]) * inward[1];
-      const cost = far + BEHIND * Math.max(0, behind);
-      if (!best || cost < best.cost - 1e-9) best = { cost, own, door, floor, stair };
+      const cost = far + dearer + BEHIND * Math.max(0, behind);
+      if (!best || cost < best.cost - 1e-9) best = { cost, own, door, foot: at(0, 1), floor, stair };
     }
   }
   if (!best) return plan;
 
-  const { own, door, floor: entry, stair } = best;
+  const { own, door, foot, floor: entry, stair } = best;
   const to = Math.min(plan.floors.length, Math.max(entry + 1, Math.min(HIGHEST, plan.recipe.floors)));
   // The four grid squares round the stair are cut to make it an octagon. All others stay just as they are.
   const [u, v] = [lattice.a(stair) - lattice.b(stair), lattice.a(stair) + lattice.b(stair)];
@@ -116,8 +118,6 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
   const rooms = storeys.map((floor, i): Room => ({ id: `chamber-${chambers + i + 1}`, kind: 'chamber', floor, floorsHigh: 1, cells: left.map(id), ...plain }));
   const stairs: Room = { id: `stairTower-${towers + 1}`, kind: 'stairTower', floor: entry, floorsHigh: storeys.length, cells: [id(stair)], ...plain };
   const way = (floor: number, kind: Opening['kind'], one: number, other: number): Opening => ({ floor, kind, between: [id(one), id(other)], edge: sharedEdge(lattice, isStair, one, other)! });
-  // The stair's door is on its side along the wall, by the way in.
-  const foot = own[1];
   return {
     ...plan,
     floors: plan.floors.map((one) => ({ ...one, cuts: newCuts, solid: one.floor < entry ? [...one.solid, ...own.map(id)] : one.solid })),

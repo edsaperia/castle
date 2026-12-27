@@ -88,7 +88,7 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
     if ((tower === undefined ? room.floor < LOWEST : room.id !== tower) || room.openToSky || NOT_IN.has(room.kind)) continue;
     for (const id of room.cells) {
       const far = steps.get(`${room.floor} ${id}`)?.far;
-      if (far === undefined || far > FURTHEST) continue;
+      if (far === undefined || (tower === undefined && far > FURTHEST)) continue;
       const cell = storeys.cells.get(id)!;
       cell.sides.forEach((side, i) => {
         if (side.length < LEAST_SIDE || !isFree(room, cell, i)) return;

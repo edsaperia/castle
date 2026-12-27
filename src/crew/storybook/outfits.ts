@@ -15,6 +15,7 @@ export const outfitFile = (who: string, outfit: Outfit): string | undefined => F
 /** An animal in another outfit, moving as it does in its own. */
 export function dressed(own: Model, file: ArrayBuffer): Model {
   const other = readModel(file);
-  if (other.bones.map(({ name }) => name).join() !== own.bones.map(({ name }) => name).join()) throw new Error('The outfit is for other bones.');
+  // It may have bones more, after the animal's own, such as a hat's: no clip moves them.
+  if (own.bones.some(({ name }, i) => other.bones[i]?.name !== name)) throw new Error('The outfit is for other bones.');
   return { ...other, clips: own.clips };
 }

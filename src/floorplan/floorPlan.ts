@@ -290,7 +290,7 @@ export interface ClimbingTower {
   /** Its chambers, from the one with the door to the wall-walk to the one whose window is climbed to, and its stair. */
   rooms: string[];
   stair: string;
-  /** Three along the wall, and then three more before them. On the floors below `entry` they are solid. */
+  /** Three along the wall, or two, and then as many more before them. On the floors below `entry` they are solid. */
   cells: string[];
   /** The floors of the first of its chambers and the last. */
   entry: number;

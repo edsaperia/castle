@@ -33,22 +33,23 @@ function faults(plan: FloorPlan): string[] {
   const isTaken = (floor: number, cell: string) => at.has(`${floor}/${cell}`) || solid.has(`${floor}/${cell}`);
   const top = plan.floors.length;
   const places = tower.cells.map(placeOf);
-  // From its back row to its front one.
-  const out = [0, 1].map((k) => places[4][k] - places[1][k]);
+  // Its back row, along the wall, and then its front one.
+  const wide = places.length / 2;
+  const out = [0, 1].map((k) => places[wide][k] - places[0][k]);
   const step = (cell: number[], far: number) => cell.map((one, k) => one + out[k] * far);
   const [window] = tower.rooms.slice(-1).map((id) => plan.rooms.find((room) => room.id === id)!);
   say(window.floor !== (top === 3 ? 3 : 4), `its window is on floor ${window.floor} of ${top}`);
   say(new Set(plan.rooms.map(({ id }) => id)).size !== plan.rooms.length, 'two rooms have one name');
-  say(new Set(tower.cells).size !== 6, 'it is not three cells by two');
-  for (const back of places.slice(0, 3)) say(at.get(`2/${cellAt(step(back, -1))}`)?.kind !== 'wallWalk', 'it does not stand against the curtain wall');
+  say(new Set(tower.cells).size !== places.length || (wide !== 3 && wide !== 2), `it is ${wide} cells wide`);
+  for (const back of places.slice(0, wide)) say(at.get(`2/${cellAt(step(back, -1))}`)?.kind !== 'wallWalk', 'it does not stand against the curtain wall');
   for (const cell of tower.cells) {
     say(!solid.has(`1/${cell}`), 'its foot is not solid');
     for (let floor = 2; floor <= window.floor; floor++) say(!isTaken(floor, cell), `floor ${floor} is not whole`);
   }
   // Nothing before its front for three cells, over 10 m, on any floor.
-  for (const front of places.slice(3)) for (const far of [1, 2, 3]) for (let floor = 1; floor <= top; floor++) say(isTaken(floor, cellAt(step(front, far))), 'something stands before it');
+  for (const front of places.slice(wide)) for (const far of [1, 2, 3]) for (let floor = 1; floor <= top; floor++) say(isTaken(floor, cellAt(step(front, far))), 'something stands before it');
   const [[px, py], [qx, qy]] = plan.gate.edge;
-  const middle = [0, 1].map((k) => (places[1][k] + places[4][k]) / 2);
+  const middle = [0, 1].map((k) => (places[0][k] + places.at(-1)![k]) / 2);
   const [x, y] = [(middle[0] - middle[1]) * 1.2071, (middle[0] + middle[1]) * 1.2071];
   say(Math.hypot(x - (px + qx) / 2, y - (py + qy) / 2) < 9, 'it is by the gate');
   say(!walkable(walks(plan), `1/${plan.gate.cell}`).has(`${window.floor}/${window.cells[0]}`), 'its room cannot be walked to');
@@ -126,6 +127,12 @@ describe('the climbing tower', () => {
       const wayUnder = { room: 'cellar-1', cell: '', beyond: '', edge: [from, from] as [Point, Point], out, clearAt: 4 };
       expect(cellsOf({ ...bare, underground: { ...bare.underground!, wayUnder } })).not.toBe(usual.cells.join());
     });
+  });
+
+  it('is three cells wide where it can be, and two where the wall has no long flat stretch near enough', () => {
+    const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
+    expect(widths).toEqual([3, 3, 3, 3, 3]);
+    expect(heistPlan('goosemere', 9).climbingTower!.cells).toHaveLength(4);
   });
 
   it('is only in a heist’s castle', () => {

@@ -30,7 +30,7 @@ export function* placeGames(plan: Plan, { storeys }: Pick<DressedCastle, 'storey
   const taken = new Set<string>();
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? [...beat.route.through, beat.where.room].map((room) => ({ beat, i, room, order: rng() })) : []))
+    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? [...beat.route.through, ...(beat.friend ? [] : [beat.where.room])].map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
     // The harder one in any of them, before an easier.
     search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {

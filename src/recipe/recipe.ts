@@ -51,6 +51,8 @@ export type ChapelChoice = 'any' | 'long';
 /** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have. */
 export type ClimbingTowerChoice = 'none' | 'one';
 
+export type GroundChoice = 'any' | 'green';
+
 export type LootChoice = 'chance' | 'everyRound';
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
@@ -100,6 +102,8 @@ export interface CastleRecipe {
   floorsBelow: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
+  /** `green`: its site is never under snow, however high the land. `any`: as the land has it. */
+  ground: GroundChoice;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
   /** Whose castle it is: whose guards walk it, and whose arms are on its cloths, shields and windows. `none`: arms rolled from its seed. The plan is the same whatever it is. */
@@ -108,6 +112,8 @@ export interface CastleRecipe {
   criticalRoute: CriticalRoute | null;
   /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
   rounds: number;
+  /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
+  frees: Captive | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
@@ -115,6 +121,10 @@ export interface CastleRecipe {
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
   climbingTower: ClimbingTowerChoice;
 }
+
+/** Those who can be locked up: the fox comes for them. */
+export const CAPTIVES = ['mouse', 'bat', 'dachshund'] as const;
+export type Captive = (typeof CAPTIVES)[number];
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
 export type RecipeRequest = Partial<CastleRecipe>;
@@ -144,10 +154,12 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   buttresses: 'none',
   floorsBelow: 0,
   siteKind: 'valley',
+  ground: 'any',
   entrance: 'plain',
   house: 'none',
   criticalRoute: null,
   rounds: 3,
+  frees: null,
   watches: 3,
   loot: 'chance',
   climbingTower: 'none',
@@ -211,6 +223,7 @@ const CHOICES = {
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
+  ground: { name: 'ground', values: ['any', 'green'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
   house: { name: 'house', values: [...HOUSE_NAMES, 'none'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
@@ -349,6 +362,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...sizeRefusals(recipe), ...grandRefusals(recipe), ...channelRefusals(recipe));
+  if (recipe.frees !== null && !(CAPTIVES as readonly unknown[]).includes(recipe.frees)) refusals.push(`Whoever is locked up must be "mouse", "bat" or "dachshund", or nobody. This recipe asks for "${String(recipe.frees)}".`);
   refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {
