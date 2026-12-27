@@ -5,12 +5,14 @@ import { lightByCarried } from '../../castle/carriedLight';
 import { coverWithLid, setLid } from '../../castle/lid';
 import { portcullis } from '../../props/doors';
 import { metres } from '../../scale';
-import { barrelsShape, crateShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
+import { barrelsShape, crateShape, sackShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
 import { grilleUp, type PushRun } from './run';
+import type { CellRun } from './cellRun';
+import type { CellFloor } from './cellsOnPage';
 
 export interface PushView {
   /** `lift` is how far the room's lid is off, from 0 to 1. */
@@ -184,6 +186,118 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
         (mesh.material as THREE.Material).dispose();
       }
       for (const mesh of [...plates, crates, barrels]) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      material.dispose();
+    },
+  };
+}
+
+/** On the castle's own cells: a crate or a pair of sacks is so wide, in grid units, and the dog's mark round it so wide. */
+export const CELL_THING = 0.95;
+const CELL_MARK = 0.55;
+
+/**
+ * The drawing of Dog's push on the castle's own cells (#94): the plates, crates, sacks, a mark round the cell the dog is on
+ * and round the sack it holds, paw prints on the thing moved last once it can no longer be done, and the grille the plate
+ * lifts. The room's lid comes off over the whole board.
+ */
+export function createCellView({ group, carried, library }: MinigameStage, floor: CellFloor, run: CellRun): { draw(run: CellRun, lift: number): void; dispose(): void } {
+  const { board } = run;
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), carried);
+  const lamp = new THREE.PointLight(0xffdcae, LAMP.strength * 2, 0, 2);
+  lamp.position.set(floor.middle.x, floor.middle.y + LAMP.high * 1.6, floor.middle.z);
+  const plates = [false, true].map((isHeld) => {
+    const mesh = new THREE.InstancedMesh(plateShape(CELL_THING, isHeld), material, Math.max(1, board.plates.length));
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+  const crates = new THREE.InstancedMesh(crateShape(CELL_THING), material, Math.max(1, run.start.crates.length));
+  const sacks = new THREE.InstancedMesh(sackShape(CELL_THING), material, Math.max(1, run.start.sacks.length));
+  for (const mesh of [crates, sacks]) mesh.frustumCulled = false;
+  const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const here = new THREE.Mesh(squareShape(CELL_MARK * 2), glow(0.32));
+  here.geometry.rotateY(Math.PI / 4);
+  const held = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.9));
+  const aim = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.45));
+  const paws = new THREE.Mesh(pawsShape(CELL_THING), glow(0.85));
+  const grille = (floor.grille && library && portcullis(library, floor.grille.way)) || new THREE.Group();
+  if (floor.grille) {
+    grille.position.set(floor.grille.at.x, floor.grille.at.y, floor.grille.at.z);
+    grille.rotation.y = floor.grille.yaw;
+    coverWithLid(grille);
+  }
+  group.add(grille, lamp, ...plates, crates, sacks, here, held, aim, paws);
+  const matrix = new THREE.Matrix4();
+  const [place, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
+  const up = new THREE.Vector3(0, 1, 0);
+  const cellAt = (cell: number) => ({ ...board.cells[cell], y: floor.floors[cell] });
+  /** Where a thing stands as a step moves it: from its cell toward the next, part of the way. */
+  const thingsAt = (from: readonly number[], to: readonly number[], k: number) => from.map((cell) => {
+    const gone = !to.includes(cell);
+    const into = gone ? to.find((one) => !from.includes(one)) : undefined;
+    const [a, b] = [cellAt(cell), into === undefined ? undefined : cellAt(into)];
+    return b ? { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, cell } : { ...a, cell };
+  });
+  const placeAll = (mesh: THREE.InstancedMesh, at: readonly { x: number; y: number; z: number; cell: number }[], turn: (cell: number) => number) => {
+    mesh.count = at.length;
+    at.forEach(({ x, y, z, cell }, i) => mesh.setMatrixAt(i, matrix.compose(place.set(x, y + LIFT, z), turned.setFromAxisAngle(up, turn(cell)), size)));
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  const mark = (mesh: THREE.Object3D, cell: number | undefined) => {
+    mesh.visible = cell !== undefined;
+    if (cell === undefined) return;
+    const { x, y, z } = cellAt(cell);
+    mesh.position.set(x, y + LIFT * 2, z);
+    mesh.rotation.y = floor.yaw;
+  };
+  return {
+    draw(own, lift) {
+      const { state, moving } = own;
+      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleUp(own);
+      setLid(lift <= 0 ? undefined : { origin: floor.middle, right: floor.right, away: floor.away, room: floor.walls, board: floor.board, knee: OVER + (KNEE - OVER) * lift, walls: OVER + (KEPT - OVER) * lift });
+      const counts = [0, 0];
+      for (const plate of board.plates) {
+        const isHeld = state.crates.includes(plate) ? 1 : 0;
+        const { x, y, z } = cellAt(plate);
+        plates[isHeld].setMatrixAt(counts[isHeld]++, matrix.compose(place.set(x, y + LIFT, z), turned.setFromAxisAngle(up, floor.yaw), size));
+      }
+      plates.forEach((mesh, k) => {
+        mesh.count = counts[k];
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+      const k = moving ? Math.min(1, moving.done) : 0;
+      const [from, to] = moving ? [moving.from, moving.to] : [state, state];
+      placeAll(crates, thingsAt(from.crates, to.crates, k), () => floor.yaw);
+      // A sack lies with its neck toward the dog, as it is dragged.
+      const dog = moving ? moving.to.dog : state.dog;
+      placeAll(sacks, thingsAt(from.sacks, to.sacks, k), (cell) => {
+        const [a, b] = [cellAt(cell), cellAt(dog)];
+        return cell === dog ? floor.yaw : Math.atan2(-(b.x - a.x), -(b.z - a.z));
+      });
+      mark(here, dog);
+      mark(held, moving ? undefined : own.holding);
+      mark(aim, moving ? undefined : own.wouldTake);
+      const prints = moving ? undefined : own.prints;
+      paws.visible = prints !== undefined;
+      if (prints) {
+        const [a, b] = [cellAt(prints.at), cellAt(prints.back)];
+        paws.position.set((a.x * 2 + b.x) / 3, Math.max(a.y, b.y) + CELL_THING * 0.62 + LIFT * 3, (a.z * 2 + b.z) / 3);
+        paws.rotation.set(0, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 0);
+      }
+      group.updateMatrixWorld(true);
+    },
+    dispose() {
+      setLid(undefined);
+      grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      group.remove(grille, lamp, ...plates, crates, sacks, here, held, aim, paws);
+      lamp.dispose();
+      for (const mesh of [here, held, aim, paws]) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
+      for (const mesh of [...plates, crates, sacks]) {
         mesh.geometry.dispose();
         mesh.dispose();
       }

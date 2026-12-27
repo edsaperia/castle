@@ -8,6 +8,9 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { dogArchesFor } from '../src/heist/dogArches';
 import { DOG_ARCHES } from '../src/heist/dogArchesTable';
 import { dogsWorkIn } from '../src/heist/dogsWork';
+import { GRILLE_UP, WAY_CLEAR, withDogsWork } from '../src/heist/dogsPlace';
+import { isDone, stepCells } from '../src/minigames/push/cells';
+import { startCellRun } from '../src/minigames/push/cellRun';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -47,6 +50,30 @@ describe('the castles found for Dog’s work', () => {
         expect(work!.longer).toBeGreaterThan(0);
         expect(heist.beats[work!.dogBeat].who).toBe('dachshund');
         expect(heist.beats[work!.forBeat].who).toBe(work!.forWho);
+      }, 20_000);
+
+      it('lays it in the plan: the push on Dog’s beat, and what it makes so needed by the beat it is for', () => {
+        const heist = planFromAnswer(dressed, graph, level)!.plan;
+        const placed = withDogsWork(heist, dressed.storeys, graph, new Map());
+        const dog = placed.beats.findIndex((beat) => beat.game?.work);
+        expect(dog).toBeGreaterThanOrEqual(0);
+        const { work } = placed.beats[dog].game!;
+        const facts = work!.grille ? [WAY_CLEAR, GRILLE_UP] : [WAY_CLEAR];
+        expect(placed.beats[dog].leaves).toEqual(expect.arrayContaining(facts));
+        expect(placed.beats[work!.forBeat].needs).toEqual(expect.arrayContaining(facts));
+        expect(placed.beats[work!.forBeat].slower[WAY_CLEAR]).toBeGreaterThan(0);
+        // The other beats are as they were.
+        placed.beats.forEach((beat, i) => { if (i !== dog && i !== work!.forBeat) expect(beat).toBe(heist.beats[i]); });
+      }, 20_000);
+
+      it('has a board that its own best way plays to the end, in as many moves of things as were laid', () => {
+        const heist = planFromAnswer(dressed, graph, level)!.plan;
+        const work = dogsWorkIn(heist, dressed.storeys, graph)!;
+        const run = startCellRun(work.board, work.start, { right: { x: 1, z: 0 }, away: { x: 0, z: -1 } }, 2);
+        expect(run.best).toBe(work.moves);
+        let state = work.start;
+        for (const { to, holding } of run.solution()) state = stepCells(work.board, state, to, holding).state;
+        expect(isDone(work.board, state)).toBe(true);
       }, 20_000);
     });
   }

@@ -1,7 +1,9 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
 // on, and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The crown is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
-import { heistInPlay } from '../../heist/live';
+import { dogsInPlay, heistInPlay, type DogsThings } from '../../heist/live';
+import { crateShape, plateShape, sackShape } from '../../props/pushThings';
+import { portcullis } from '../../props/doors';
 import { LOOT } from '../../heist/loot';
 import { SIGN_PAINTS } from '../../heist/signColours';
 import type { Sign } from '../../heist/signs';
@@ -17,6 +19,9 @@ import { feature } from '../feature';
 const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
 const MOST = 8;
 const MOST_SIGNS = 64;
+/** Dog's things (#94): at most so many of each, so wide in grid units as Dog's push draws them. */
+const MOST_DOGS = 4;
+const DOGS_THING = 0.95;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({
@@ -66,11 +71,56 @@ export const heist = feature({
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     };
+    // Dog's crates and sacks where they stand, the plates, and the grille the plate lifts.
+    const dogs = [crateShape(DOGS_THING), sackShape(DOGS_THING), plateShape(DOGS_THING, false), plateShape(DOGS_THING, true)].map((shape) => {
+      const mesh = new THREE.InstancedMesh(shape, material, MOST_DOGS);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      object.add(mesh);
+      return mesh;
+    });
+    let grille: { of: DogsThings['grille']; group: THREE.Group } | undefined;
+    const turned = new THREE.Matrix4();
+    const layDogs = (things: DogsThings | undefined) => {
+      for (const mesh of dogs) mesh.count = 0;
+      const shown = things && !things.isHidden ? things : undefined;
+      const put = (mesh: THREE.InstancedMesh, { x, y, z }: { x: number; y: number; z: number }) => {
+        if (mesh.count < MOST_DOGS) mesh.setMatrixAt(mesh.count++, turned.makeRotationY(shown!.yaw).setPosition(x, y + 0.004, z));
+      };
+      if (shown) {
+        for (const at of shown.crates) put(dogs[0], at);
+        for (const at of shown.sacks) put(dogs[1], at);
+        for (const { at, held } of shown.plates) put(dogs[held ? 3 : 2], at);
+      }
+      for (const mesh of dogs) mesh.instanceMatrix.needsUpdate = true;
+      // The grille is the castle's own iron, made once for each heist's, and up once its plate is held.
+      const want = shown?.grille;
+      if (grille && grille.of?.at !== want?.at) {
+        object.remove(grille.group);
+        grille.group.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+        grille = undefined;
+      }
+      if (want && !grille) {
+        const group = portcullis(library, want.way) ?? new THREE.Group();
+        group.position.set(want.at.x, want.at.y, want.at.z);
+        group.rotation.y = want.yaw;
+        object.add(group);
+        grille = { of: want, group };
+      }
+      if (grille && want) {
+        grille.group.position.y = want.at.y + (want.isUp ? want.way.top : 0);
+        // Nothing the castle has moves of itself, as with the crown.
+        grille.group.updateMatrix();
+        grille.group.updateMatrixWorld(true);
+        grille.group.traverse((one) => { if (one !== grille!.group) { one.updateMatrix(); one.matrixWorld.multiplyMatrices(one.parent!.matrixWorld, one.matrix); } });
+      }
+    };
     const place = new THREE.Matrix4();
     const grown = new THREE.Vector3();
     return {
       object,
       move() {
+        layDogs(dogsInPlay(dressed));
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
         const signs = play?.signs ?? NONE;
@@ -105,10 +155,11 @@ export const heist = feature({
         }
         material.dispose();
         crown.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
-        for (const mesh of shields) {
+        for (const mesh of [...shields, ...dogs]) {
           mesh.geometry.dispose();
           mesh.dispose();
         }
+        grille?.group.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
         painted.dispose();
         rim.dispose();
       },
