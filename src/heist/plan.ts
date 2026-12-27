@@ -49,6 +49,19 @@ export interface PlanRoute {
   through: string[];
 }
 
+/** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
+export interface PlanLink {
+  /** One short sentence: "Mouse has the key to the store room, for Dog." */
+  words: string;
+  for: CrewMember;
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. */
+  kind: 'door' | 'key' | 'dark' | 'rope';
+  /** The beat that needs it, by its place in `beats`. */
+  beat: number;
+  /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
+  at: { x: number; y: number; z: number };
+}
+
 export interface Beat {
   /** Its kind's name, from the list of kinds in `beats.ts`. */
   kind: string;
@@ -69,6 +82,10 @@ export interface Beat {
   target: number;
   needs: Fact[];
   leaves: Fact[];
+  /** What it makes so for later ones. */
+  links?: PlanLink[];
+  /** For a beat that springs somebody from the dungeon: who, from which of its cells, and how it is opened. */
+  friend?: { who: CrewMember; cell: number; by: 'keys' | 'lock' | 'wall' };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
