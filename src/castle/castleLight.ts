@@ -13,7 +13,7 @@ import type { Sky } from '../sky/sky';
 import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
 import type { RoomLamp } from './daylight';
 import type { Snuffed } from './snuffed';
-import { MOST_LAMPS_OUTSIDE } from './lamps';
+import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
 const FLAME_LIGHT = new THREE.Color(0xffae6a);
@@ -51,7 +51,8 @@ const [GOES_OUT, OUT] = [0.3, 1e-6];
 export interface CastleLight {
   readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
   setSky(sky: Sky): void;
-  setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, snuffed?: Snuffed): void;
+  /** The candlelit halls have as many lamps as the open has. */
+  setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, snuffed?: Snuffed, candlelit?: ReadonlySet<string | null>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
@@ -62,7 +63,7 @@ export interface CastleLight {
 }
 
 /** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
-export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer>; /** Where each lamp that lights a room has its strength in there. */ at: Map<RoomLamp, number> } {
+export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, candlelit: ReadonlySet<string | null> = new Set()): { width: number; height: number; data: Float32Array<ArrayBuffer>; /** Where each lamp that lights a room has its strength in there. */ at: Map<RoomLamp, number> } {
   const [width, height] = [MOST_LAMPS_OUTSIDE * 2, roomNumbers.size + 1];
   const data = new Float32Array(width * height * 4);
   const counts = new Uint8Array(height);
@@ -70,7 +71,7 @@ export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<
   lamps.forEach((lamp, i) => {
     const { room, light: [x, y, z], strength, reach } = lamp;
     const row = room === null ? 0 : roomNumbers.get(room);
-    if (row === undefined || counts[row] >= MOST_LAMPS_OUTSIDE) return;
+    if (row === undefined || counts[row] >= (row === 0 || candlelit.has(room!) ? MOST_LAMPS_OUTSIDE : MOST_LAMPS)) return;
     const at = (row * width + counts[row]++ * 2) * 4;
     data.set([x, z, -y, strength, reach, (i * 0.618034) % 1, 0, 0], at);
     if (room !== null) places.set(lamp, at + 3);
@@ -131,8 +132,8 @@ export function createCastleLight(): CastleLight {
       const { clear, cloud } = FROM_BRIGHT_SIDE;
       uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
     },
-    setLamps(lamps, roomNumbers, snuffed) {
-      const { width, height, data, at } = lampPixels(lamps, roomNumbers);
+    setLamps(lamps, roomNumbers, snuffed, candlelit) {
+      const { width, height, data, at } = lampPixels(lamps, roomNumbers, candlelit);
       burning = snuffed && { lamps: at, data, snuffed, version: -1, at: 0 };
       uniforms.lamps.value.dispose();
       const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);

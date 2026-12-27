@@ -15,6 +15,12 @@ describe('candles put out', () => {
     expect([snuffed.has('hall', 1, 2), snuffed.version > version]).toEqual([false, true]);
   });
 
+  it('are eight to a candlelit hall, where another room has six', () => {
+    const lamps = ['hall', 'study'].flatMap((room) => Array.from({ length: 9 }, (_, i): RoomLamp => ({ room, light: [i, 2, 0.8], strength: 0.8, reach: 4 })));
+    const { at } = lampPixels(lamps, new Map([['hall', 1], ['study', 2]]), new Set(['hall']));
+    expect(['hall', 'study'].map((room) => [...at.keys()].filter((one) => one.room === room).length)).toEqual([8, 6]);
+  });
+
   it('take their light off the stone in a moment, and give it back', () => {
     const lamps: RoomLamp[] = [{ room: 'hall', light: [1, 2, 0.8], strength: 0.8, reach: 4 }, { room: 'hall', light: [4, 2, 0.8], strength: 0.6, reach: 4 }, { room: null, light: [1, 2, 0.8], strength: 1, reach: 4 }];
     const rooms = new Map([['hall', 1]]);
