@@ -11,6 +11,7 @@ export const NAMED = [
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
   { name: 'paw', label: 'The steady paw', words: 'Fox, a sleeping guard, and his keys on a crooked hook: along it and off, and not a clink.' },
+  { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */

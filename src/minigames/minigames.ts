@@ -8,6 +8,7 @@ import { glide } from './glide/onPage';
 import { paw } from './paw/onPage';
 import { push } from './push/onPage';
 import { shot } from './shot/onPage';
+import { sweep } from './sweep/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -20,6 +21,7 @@ export const MINIGAMES: readonly Minigame[] = [
   drop,
   bank,
   paw,
+  sweep,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
