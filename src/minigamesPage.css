@@ -1,0 +1,118 @@
+/* Choosing a minigame: which, at which round, in which castle. It does not use style.css, which is for pages that never scroll. */
+body {
+  margin: 0;
+  background: #cfd6da;
+  color: #2f2b26;
+  font: 16px/1.35 system-ui, sans-serif;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+
+h1 {
+  margin: 0 0 12px;
+  font: 28px/1.2 Georgia, 'Times New Roman', serif;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid #8b8274;
+  border-radius: 10px;
+}
+
+legend {
+  padding: 0 4px;
+  color: #5c554c;
+  font-size: 14px;
+}
+
+.choice {
+  position: relative;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.choice span {
+  display: grid;
+  min-width: 48px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  place-content: center;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+
+#which .choice {
+  flex: 1 1 100%;
+}
+
+#which .choice span {
+  place-content: start;
+}
+
+#which small {
+  color: #5c554c;
+  font-size: 14px;
+}
+
+.choice input:checked + span {
+  border-color: #4d463c;
+  background: #4d463c;
+  color: #fffdf8;
+}
+
+#which .choice input:checked + span small {
+  color: #e9dcc2;
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid #4a6b8a;
+  outline-offset: 2px;
+}
+
+#castle input,
+#castle select,
+button {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+}
+
+#seed {
+  width: 7em;
+}
+
+#play {
+  width: 100%;
+  min-height: 60px;
+  background: #2f4a63;
+  color: #fffdf8;
+  font: 600 20px system-ui, sans-serif;
+}
+
+#how {
+  color: #5c554c;
+}

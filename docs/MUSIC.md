@@ -52,6 +52,22 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 - **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`.
 - **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It keeps quiet when an iPhone's silent switch is on, and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.
 
+## The opening: the tavern and the flight
+
+Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistMusic.ts`), and the music (`game/opening.ts`) does the rest. `tavern.html` plays the first of them.
+
+| Call | When | What is heard |
+|---|---|---|
+| `tavern({ flight })` | the tavern is shown | the theme as a small band in the corner would play it: slow, swung and ornamented, dull and from the left. The lute leads, then the recorder, the vielle, and the lute with the bombard, round and round. Under it the fire, on the right, and a few people talking. It is all made at once, and heard from the first tap |
+| `candleOut()` | the candle is blown out | a breath, and the band stops dead. The fire goes on |
+| `flight(seconds)` | the flight begins | everybody runs up the scale as the band comes out of its corner, then the tune by the whole band. **Its last hit falls just as the fox is on the wall**, 7 to 12 s on. Give `tavern` the same length, or its sounds have to be made as it starts |
+| `landed()` | the fox is on the wall, or the flight was skipped | nothing more, or straight to the hit; then the road, and the heist's music takes over with no gap |
+| `end()` | the tavern is left with no heist | it dies away |
+
+- **The corner** is an effect on the whole band (`PLACES` in `player.ts`): nothing above 1,900 Hz, quieter, and from one side.
+- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said.
+- **One way out:** `src/sounds/speaker.ts` holds the page's only sound context, for the music and everything else, and opens it at the first tap. The tavern, the flight and the castle have to be on one page, or the sound breaks between them.
+
 ## From tune to sound
 
 | Part of `src/music/` | What it is |
@@ -77,6 +93,9 @@ It was made by an agent that cannot hear. Nothing here says that it *sounds* goo
 - `test/music.test.ts`: every note is in the mode or a listed added note, and within its instrument's reach; the same seed gives the same music; the tune survives any seed; each instrument is in tune, starts and ends in silence, and has the overtones its kind has; the themes are equally loud (about -17.5 LUFS) with 2 dB of room above; the tune stands out of the band; it goes round without a seam.
 - `test/musicGame.test.ts`: the fox's and the mouse's tunes never sound a semitone apart from each other or from the bass, at any level; each level is busier than the one before; changes come at the bar and the collapse comes once; every level is about as loud as the rest.
 - `test/heistMusic.test.ts`: every scene for each of the crew is in the mode, in reach and as loud as it should be; what follows what; the cues are never a semitone from the bass; and what the heist's clock makes the band do.
+- `test/opening.test.ts`: the flight's last hit is on time for any length and nothing comes after it; the corner is small and dull; the fire crackles, the voices murmur, and both go round without a seam.
+- `node test/browser/opening.ts` plays the opening through on the built `tavern.html`. CI does not run it.
+- `node test/music/castle.ts <folder>` makes files of the opening, a whole heist, the crew's tunes and the cues.
 - `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard. CI does not run it.
 - `node test/music/heist.ts <folder> <theme> [seed]` makes files of the characters and of the way through the levels.
 - `node test/music/render.ts <folder> [seed] [theme or all] [parts]` makes the WAV files and prints the loudness of each section and part.
