@@ -1,11 +1,12 @@
-// The guards of the prototype mode (src/guards/): their tabards in the castle's arms, painted with its flags, and their
-// drawing. They walk only while the prototypes are on, and the page sets them going (src/guards/play.ts).
+// The guards of the prototype mode (src/guards/), and their drawing: a house's own where the castle is somebody's, and
+// otherwise plain ones, their tabards in the castle's arms, painted with its flags. They walk only while the prototypes are on, and the page sets them going (src/guards/play.ts).
 import { isIndoors } from '../storeys';
 import { feature } from '../feature';
 import { tabardPicture } from '../../materials/tabard';
 import { guardsInPlay } from '../../guards/live';
 import { GUARDS } from '../../guards/tuning';
-import { createGuardsView } from '../../guards/view';
+import { createHouseGuardsView } from '../../guards/storybook/view';
+import { houseOf } from '../../houses';
 import type { GuardBody } from '../../guards/guards';
 import type { InSight } from '../feature';
 
@@ -18,7 +19,7 @@ export const guards = feature({
   paint: tabardPicture,
 
   view: ({ camera }) => ({ castle: { dressed }, picture }) => {
-    const view = createGuardsView(GUARDS.most, picture!);
+    const view = createHouseGuardsView(GUARDS.most, picture!, houseOf(dressed.plan.seed));
     const { storeys } = dressed;
     let seen: InSight | undefined;
     /** Drawn with the room it is in, or with the outside. */

@@ -1,3 +1,4 @@
+import { HOUSE_NAMES, type HouseChoice } from '../houses';
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
 import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
@@ -46,6 +47,8 @@ export type EntranceChoice = 'plain' | 'gatehouse' | 'moat' | 'barbican' | 'porc
 export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
+
+export type LootChoice = 'chance' | 'everyRound';
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
 export type ButtressChoice = 'none' | 'some' | 'many';
@@ -96,10 +99,14 @@ export interface CastleRecipe {
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
+  /** Whose castle it is: whose guards walk it, and whose arms are on its cloths, shields and windows. `none`: arms rolled from its seed. The plan is the same whatever it is. */
+  house: HouseChoice;
   /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
   criticalRoute: CriticalRoute | null;
   /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
   rounds: number;
+  /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
+  loot: LootChoice;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -131,8 +138,10 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   floorsBelow: 0,
   siteKind: 'valley',
   entrance: 'plain',
+  house: 'none',
   criticalRoute: null,
   rounds: 3,
+  loot: 'chance',
 };
 
 type CountProperty = 'size' | 'rounds' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -187,10 +196,12 @@ const CHOICES = {
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
+  loot: { name: 'loot', values: ['chance', 'everyRound'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
+  house: { name: 'house', values: [...HOUSE_NAMES, 'none'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

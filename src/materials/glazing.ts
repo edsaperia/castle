@@ -269,7 +269,7 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
       const isShield = y < 0.9 && y > 0.24 && (down < 0 ? ax < 0.24 : Math.hypot(ax + 0.24, down) < 0.48);
       if (isShield) {
         if (own.figure(x / 0.15, (y - 0.64) / 0.15)) return glass(`charge ${Math.floor((y - 0.64) / 0.1)}`, metal);
-        const isSecond = { plain: false, halves: x > 0, stripe: ax < 0.08 }[own.division];
+        const isSecond = { plain: false, halves: x > 0, stripe: ax < 0.08, sides: ax > 0.16 }[own.division];
         return isSecond ? glass(`second ${y > 0.64}`, second) : glass(`field ${y > 0.64} ${x > 0}`, field);
       }
       // A helm above, and mantling falling either side of it in the house's colours.

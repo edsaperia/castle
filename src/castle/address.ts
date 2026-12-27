@@ -2,7 +2,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { settle, type Wish } from './wish';
 
-/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2`. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2&loot=everyRound`; and `&house=crumb`, whose castle it is, which the form doesn't have. */
 export interface Address {
   /** Only what it names. The rest is settled for each castle, by its seed (`settle`). A wrong value is passed on, for the recipe to refuse and say why. */
   recipe: Wish;
@@ -20,13 +20,14 @@ export const COUNT_NAMES = [
 ] as const;
 /** What only an address names, and the form does not. */
 const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds']] as const;
+const UNFORMED_CHOICES = [['loot', 'loot'], ['house', 'house']] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 
 export function readAddress(search: string): Address {
   const address = new URLSearchParams(search);
   const recipe: Record<string, unknown> = {};
   for (const [name, property] of [...COUNT_NAMES, ...UNFORMED_NAMES]) if (address.has(name)) recipe[property] = Number(address.get(name));
-  for (const [name, property] of CHOICE_NAMES) if (address.has(name)) recipe[property] = address.get(name);
+  for (const [name, property] of [...CHOICE_NAMES, ...UNFORMED_CHOICES]) if (address.has(name)) recipe[property] = address.get(name);
   // From before there were long chapels, or anything below the ground: an address that says how large the rooms are leads to
   // the castle it did then.
   if ('roomSizes' in recipe) {
@@ -57,7 +58,7 @@ export function wishAfter({ recipe, seed }: Pick<Address, 'recipe' | 'seed'>): W
  */
 export function writeAddress(search: string, recipe: RecipeRequest, seed: number): string {
   const address = new URLSearchParams(search);
-  const names = [...COUNT_NAMES, ...UNFORMED_NAMES, ...CHOICE_NAMES];
+  const names = [...COUNT_NAMES, ...UNFORMED_NAMES, ...CHOICE_NAMES, ...UNFORMED_CHOICES];
   const full = { ...DEFAULT_RECIPE, ...recipe };
   let named: Wish = { symmetry: full.symmetry, curtainWall: full.curtainWall };
   // A site that the page's own address named is kept there, for the castles after this one too.

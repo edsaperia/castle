@@ -7,7 +7,7 @@ import { isIndoors, isRoom, type Grille, type Storeys } from './storeys';
 
 /** The share of a way that its bars leave open, for light. */
 export const OPEN_BETWEEN_BARS = 0.65;
-export const openShare = ({ kind }: Pick<Grille, 'kind'>): number => (kind === 'open arch' ? 1 : OPEN_BETWEEN_BARS);
+export const openShare = ({ kind }: Pick<Grille, 'kind'>): number => (kind === 'open arch' ? 1 : kind === 'loose stones' ? 0 : OPEN_BETWEEN_BARS);
 
 /** What a grille is for, each with the most of them in a castle. */
 const MOST = { court: 4, gateHall: 2, overlook: 3, hall: 3, room: 3, corridor: 3 };
@@ -18,6 +18,8 @@ const WORTH: Record<Use, number> = { overlook: 4, court: 3, gateHall: 3, hall: 3
 const APART = 4;
 const FROM_A_WAY = 3;
 
+/** The dungeon has bars of its own. */
+const isOfDungeon = ({ purpose }: Room) => purpose === 'dungeon' || purpose === 'dungeon cell';
 const PASSAGES: readonly Room['kind'][] = ['corridor', 'chamber', 'gateHall', 'greatHall', 'destinationRoom', 'topRoom'];
 
 /** What a grille from one space into another would be, or nothing if it would not read well. `isOver` is from up over the first one's floor. */
@@ -47,7 +49,7 @@ export function chooseGrilles(storeys: Storeys, chance: (name: string) => number
 
   const found: { grille: Grille; use: Use; pair: string; rooms: string[]; at: Point; by: number }[] = [];
   for (const one of plan.rooms) {
-    if (!isIndoors(one) || !PASSAGES.includes(one.kind)) continue;
+    if (!isIndoors(one) || !PASSAGES.includes(one.kind) || isOfDungeon(one)) continue;
     for (const cell of one.cells) {
       for (let floor = one.floor; floor <= storeys.topFloorOf(one, cell); floor++) {
         storeys.cells.get(cell)!.sides.forEach((side, i) => {
@@ -55,7 +57,7 @@ export function chooseGrilles(storeys: Storeys, chance: (name: string) => number
           const other = storeys.at(floor, beyond);
           // Between two floors on a level, or from a room into the upper part of a hall.
           if (!beyond || length < 1.5 || !isRoom(other) || other === one || other.floor !== floor) return;
-          if (other.kind !== 'courtyard' && !(isIndoors(other) && PASSAGES.includes(other.kind))) return;
+          if (other.kind !== 'courtyard' && !(isIndoors(other) && PASSAGES.includes(other.kind) && !isOfDungeon(other))) return;
           const stand = storeys.standing(floor, cell, side);
           if (stand.kind !== 'wall' || stand.opening || storeys.opening(floor, cell, beyond) || isTaken(floor, cell, i)) return;
           if (storeys.hasSharpEnd(cell, side) || storeys.hasSharpEnd(beyond, side)) return;

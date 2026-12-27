@@ -1,6 +1,6 @@
 // The heist's own site and the castle's in a real Chromium, side by side at one address, as on GitHub Pages:
 //   node test/browser/heistSite.ts [folder for pictures, or -]
-// The front page is the game, with nothing in the address; New castle, a refresh, Try a cut, Copy debug info, the pages'
+// The bare address opens on the campaign's map, and the game is a press away; New castle, a refresh, Try a cut, Copy debug info, the pages'
 // links and Update now all stay in the heist; and each site keeps, opens and updates its own with no connection, whatever
 // the other does. It takes some three minutes without a graphics card, so CI does not run it. It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
@@ -73,13 +73,16 @@ async function pressInCog(selector: string) {
 
 try {
   await page.goto(`${origin}/heist/`);
+  await page.waitForSelector('#map svg', limit);
+  assert.equal(new URL(page.url()).pathname, '/heist/map.html');
+  await page.click('#free');
   await atTable();
   assert.equal(await page.title(), 'Heist');
   assert.deepEqual([await isHeist(), await page.locator('#heist-switch').count()], [true, 0]);
   await isKept();
   await page.waitForFunction(() => document.querySelector<HTMLElement>('.tavern-menu') !== null, null, limit);
   await picture('heist-front-page');
-  step('the front page is the game, at the tavern’s table, with nothing in the address and no switch to leave it by');
+  step('the bare address opens on the map, and free play from there is the game, at the tavern’s table, with no switch to leave it by');
   assert.deepEqual(asked.filter((path) => !path.startsWith('/heist/')), []);
   step(`all ${asked.length} files it asked for are its own`);
   const session = await context.newCDPSession(page);
@@ -94,9 +97,11 @@ try {
   step(`the castle beside it is still the castle to walk in, and each is kept: ${(await kept()).join(', ')}`);
 
   await context.setOffline(true);
-  await page.goto(`${origin}/heist/`);
+  await page.goto(`${origin}/heist/?free`);
   await atTable();
   assert.equal(await buildOf(), 'heist 1');
+  await page.goto(`${origin}/heist/`);
+  await page.waitForSelector('#map svg', limit);
   await page.goto(`${origin}/castle/?seed=12&floors=2&paths=1&rooms=1`);
   await made();
   assert.deepEqual([await buildOf(), await isHeist()], ['castle 1', false]);
@@ -176,7 +181,7 @@ try {
   await context.setOffline(true);
   await page.goto(`${origin}/castle/?seed=12&floors=2&paths=1&rooms=1`);
   await page.waitForFunction(() => document.body?.dataset.build === 'castle 2', null, limit);
-  await page.goto(`${origin}/heist/`);
+  await page.goto(`${origin}/heist/?free`);
   await atTable();
   assert.equal(await buildOf(), 'heist 2');
   step('and when the castle is updated, the heist’s copy is as it was, and opens with no connection');

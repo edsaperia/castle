@@ -175,3 +175,19 @@
   color: #241203;
   font-weight: bold;
 }
+
+/* The campaign's stars, and what the next would take. */
+.tavern-stars {
+  margin: 0 0 8px;
+  color: #ffd98a;
+}
+
+.tavern-stars span {
+  font-size: 26px;
+  letter-spacing: 4px;
+}
+
+.tavern-stars small {
+  display: block;
+  color: #cdb58c;
+}
