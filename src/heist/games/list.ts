@@ -1,0 +1,17 @@
+// Every minigame that a heist can place on somebody's way. A new one is a file of its own here and one line.
+import { bank } from './bank';
+import { barge } from './barge';
+import type { HeistGame } from './game';
+import { shot } from './shot';
+import { swoop } from './swoop';
+import { trap } from './trap';
+
+export const HEIST_GAMES: readonly HeistGame[] = [
+  shot,
+  trap,
+  swoop,
+  barge,
+  bank,
+];
+
+export const heistGameNamed = (name: string | null | undefined, games: readonly HeistGame[] = HEIST_GAMES): HeistGame | undefined => games.find((one) => one.name === name);

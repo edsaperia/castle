@@ -1,6 +1,6 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start on the road to the front gate, at the edge of the forest, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`. The site's bare address opens on the campaign's map ([CAMPAIGN.md](CAMPAIGN.md)); with anything after it, such as `?free` or a seed, it is this page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start on the road to the front gate, at the edge of the forest, and the crown is in the top room.
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 

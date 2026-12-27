@@ -1,4 +1,4 @@
-// The sites that this repository is built for: the castle, and the heist, which is the same code with the game at its front
+// The sites that this repository is built for: the castle, and the heist, which is the same code with nothing but the game
 // (docs/OFFLINE.md, "Two sites from one repository"). `SITE=heist npm run build` chooses; with nothing said it is the castle's.
 
 export interface Site {
@@ -14,15 +14,17 @@ export interface Site {
   readonly pages?: readonly string[];
   /** The page that its bare address opens on, if not `index.html` itself: anything after the address goes to that. */
   readonly front?: string;
-  /** Whether its front page is always the heist, and never a castle only to walk in. */
+  /** Whether `index.html` is always the heist, and never a castle only to walk in. */
   readonly isHeist: boolean;
 }
 
+const description = 'A fox, a mouse, a bat and a dachshund plan to steal a crown. Every castle is a new one, with a heist of its own.';
+
 export const SITES = {
-  castle: { name: 'Castle', base: '/castle/', cachePrefix: 'castle ', isHeist: false },
+  // The game is at its front (Ed, 2026-12-27: "Put the game at /castle").
+  castle: { name: 'Castle', base: '/castle/', cachePrefix: 'castle ', description, front: 'map.html', isHeist: false },
   heist: {
-    name: 'Heist', base: '/heist/', cachePrefix: 'heist ', isHeist: true,
-    description: 'A fox, a mouse, a bat and a dachshund plan to steal a crown. Every castle is a new one, with a heist of its own.',
+    name: 'Heist', base: '/heist/', cachePrefix: 'heist ', description, isHeist: true,
     pages: ['index.html', 'map.html', 'heist.html', 'minigames.html'], front: 'map.html',
   },
 } as const satisfies Record<string, Site>;

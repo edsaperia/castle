@@ -11,8 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playEvadeOut } from '../helpers/playEvade.ts';
-import { letBatIn } from '../helpers/playGlide.ts';
-import { playOut } from '../helpers/playOut.ts';
+import { beginWatch, toWatch } from '../helpers/toWatch.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -102,36 +101,12 @@ await page.close();
 page = await open(1);
 await page.goto('http://localhost:4391/castle/?heist&tavern=no&seed=104&time=night&season=summer&weather=clear&slack=6000');
 await isOpen();
-await until('heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
-const own = await read<number>('heist.plan.beats.findIndex(({ game }) => game?.watch)');
+const own = await toWatch(page);
 assert.ok(own > 0);
-for (let i = 0; i < 60 && await read<number>('heist.clock.beat') < own; i++) {
-  await letBatIn(page);
-  if (await read('minigames.isPlaying && minigames.playing.who !== "bat"')) {
-    await playOut(page);
-    await until('!minigames.isPlaying', 120_000);
-  }
-  if (!await read('heist.isCutting')) {
-    await page.evaluate(() => {
-      const { heist, minigames, placePlayer } = (window as any).castleChecks;
-      const at = heist.endOf(heist.clock.beat);
-      if (!minigames.isPlaying && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
-    });
-  }
-  // Long enough to land and be cut away from: a cut waits until they stand.
-  await page.waitForTimeout(2000);
-}
-await until(`heist.clock.beat === ${own} && !heist.isCutting`);
-await letBatIn(page);
 assert.equal(await animal(), await read(`heist.plan.beats[${own}].who`));
 assert.equal(await read('minigames.isPlaying'), false);
 const before = await read<number>('heist.clock.elapsed');
-await page.evaluate((i: number) => {
-  const { heist, placePlayer } = (window as any).castleChecks;
-  const { start } = heist.plan.beats[i].game.watch;
-  placePlayer(start.x, start.y + 0.02, start.z, 0);
-}, own);
-await until('minigames.isPlaying');
+await beginWatch(page);
 assert.equal(await page.locator('#heist').isVisible(), false);
 await playEvadeOut(page);
 await page.waitForTimeout(4000);
