@@ -80,7 +80,7 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
   }
   /** From its seat, leaning after her. */
   function camera(seconds: number): View {
-    const want = leaning(seat, drop, run.at, keeps());
+    const want = leaning(seat, drop, run.at, keeps(), run.mark);
     const share = seen ? 1 - Math.exp(-CAMERA.leans * seconds) : 1;
     seen = { yaw: seen ? seen.yaw + turnBy(seen.yaw, want.yaw) * share : want.yaw, pitch: seen ? seen.pitch + (want.pitch - seen.pitch) * share : want.pitch };
     return { ...want, ...seen };

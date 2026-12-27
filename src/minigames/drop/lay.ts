@@ -160,7 +160,8 @@ export function* layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
   }
   if (!ends) return undefined;
   const laid = { round, seed, oval, room, friend, guards, things, ends, from: rng() * oval.length };
-  return { ...laid, seat: yield* seatsFor(laid, level) };
+  const seat = yield* seatsFor(laid, level);
+  return seat && { ...laid, seat };
 }
 
 /** A search within a search: its stops are the other's. */
@@ -171,13 +172,17 @@ function* nothing<Found>(search: Generator<void, Found>): Generator<undefined, F
     yield undefined;
   }
 }
+/** A room is given up after so many ways to stand in it. */
+const LAID = 3;
 /** Every room of a castle that has one, the largest first. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
 export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lamps'>; level: Level }, round: Round, seed: number, wanted?: string, wants?: Wants): Generator<Drop | undefined, undefined> {
   const { storeys, lamps } = castle.dressed;
   for (const room of tallRooms(castle.dressed)) {
     if (wanted !== undefined && room.id !== wanted) continue;
     const oval = yield* nothing(ovalIn(storeys, lamps, castle.level, room));
-    const drop = oval && (yield* nothing(layDrop(castle.dressed, castle.level, round, seed, oval, wants)));
+    // Everybody may have to stand elsewhere, to be in sight.
+    let drop: Drop | undefined;
+    for (let k = 0; oval && !drop && k < LAID; k++) drop = yield* nothing(layDrop(castle.dressed, castle.level, round, seed + k * 1009, oval, wants));
     if (drop) yield drop;
   }
   return undefined;

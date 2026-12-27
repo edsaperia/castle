@@ -44,16 +44,21 @@ const seen = (level: Level, from: Vec, to: Vec): boolean => {
 /** What has to be seen: the bat all round, and everybody who stands below, with where the guards walk to. */
 function sights({ oval, friend, guards }: Drop): { bat: Vec[]; below: Vec[] } {
   const bat = Array.from({ length: LOOKED }, (_, i) => ({ ...onOval(oval, (i / LOOKED) * oval.length), y: oval.y }));
-  const up = metres(0.9);
+  // Their feet, where the ring and the mark are: whoever has those in sight has the rest.
+  const up = metres(0.1);
   return { bat, below: [...(friend ? [friend] : []), ...guards.flatMap(({ from, to }) => [from, to])].map(({ x, y, z }) => ({ x, y: y + up, z })) };
 }
 
-/** The best seat there is: whence most of it is seen, and all of it as large as can be. It stops every few milliseconds, for a page that has pictures to draw. */
-export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat> {
+/** The best seat there is: whence everybody below is seen, most of the bat's way, and all of it as large as can be; or none, where somebody would be out of sight. It stops every few milliseconds, for a page that has pictures to draw. */
+export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat | undefined> {
   const { oval } = drop;
   const { bat, below } = sights(drop);
   const middle = { x: oval.x, y: oval.floor + (oval.y - oval.floor) * 0.42, z: oval.z };
   let best: { seat: Seat; score: number } | undefined;
+  const isIn = (seat: Seat, one: Vec, isBelow: boolean) => {
+    const { across, up, ahead } = inPicture(seat, one);
+    return ahead > metres(1.6) && Math.abs(across) < (isBelow ? 0.88 : 1) && up > (isBelow ? -0.8 : -1) && up < UNDER_WORDS && !(isBelow && underThumb(across, up)) && seen(level, seat, one);
+  };
   for (let k = 0; k < ROUND; k++) {
     const angle = (k / ROUND) * 2 * Math.PI;
     const [cx, cz] = [Math.cos(angle), Math.sin(angle)];
@@ -67,27 +72,28 @@ export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat> {
       if (level.nearest(at.x, at.z, at.y - CLEAR, at.y + CLEAR, CLEAR)) continue;
       const [dx, dy, dz] = [middle.x - at.x, middle.y - at.y, middle.z - at.z];
       const seat = { ...at, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
-      if (seat.pitch < -1.25) continue;
-      const isIn = (one: Vec, isBelow = false) => { const { across, up, ahead } = inPicture(seat, one); return ahead > metres(1.6) && Math.abs(across) < 1 && up > -1 && up < UNDER_WORDS && !(isBelow && underThumb(across, up)) && seen(level, seat, one); };
-      const share = (all: readonly Vec[], isBelow: boolean) => all.filter((one) => isIn(one, isBelow)).length / Math.max(1, all.length);
-      const score = 3 * share(below, true) + 2 * share(bat, false) - 0.2 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN);
+      if (seat.pitch < -1.12) continue;
+      if (!below.every((one) => isIn(seat, one, true))) continue;
+      const share = bat.filter((one) => isIn(seat, one, false)).length / LOOKED;
+      const score = 3 * share - 0.22 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN);
       if (!best || score > best.score + 1e-9) best = { seat, score };
     }
   }
-  return best?.seat ?? { x: middle.x, y: oval.y + metres(0.6), z: middle.z, yaw: 0, pitch: -0.9 };
+  return best?.seat;
 }
 
 /** How far the look follows the bat from the middle of its way, as shares: the most that keeps everybody in the picture. */
-const LOOKS = [0.42, 0.34, 0.26, 0.18, 0.1, 0];
+const LOOKS = [0.32, 0.26, 0.2, 0.14, 0.07, 0];
 /** Well in the picture: under the words, and not at its edges. */
 const isWellIn = ({ across, up, ahead }: ReturnType<typeof inPicture>) => ahead > 0 && Math.abs(across) < 0.88 && up > -0.8 && up < UNDER_WORDS;
 
-/** The seat as it leans after the bat: a little that way, but never so far that any of `keeps` is lost, whom what is held is for. */
-export function leaning(seat: Seat, { oval }: Drop, at: Vec, keeps: readonly Vec[] = []): View {
+/** The seat as it leans after the bat: a little that way, but never so far that any of `keeps` is lost, whom what is held is for, nor the mark if it can be helped. */
+export function leaning(seat: Seat, { oval }: Drop, at: Vec, keeps: readonly Vec[] = [], mark?: Vec): View {
   const [x, z] = [at.x - oval.x, at.z - oval.z];
   const looking = (looks: number): View => {
     const [lx, ly, lz] = [oval.x + x * looks - seat.x, oval.floor + (oval.y - oval.floor) * 0.42 - seat.y, oval.z + z * looks - seat.z];
     return { x: seat.x, y: seat.y, z: seat.z, yaw: Math.atan2(-lx, -lz), pitch: Math.atan2(ly, Math.hypot(lx, lz)) };
   };
-  return looking(LOOKS.find((looks) => keeps.every((one) => isWellIn(inPicture(looking(looks), one)))) ?? 0);
+  const most = (all: readonly Vec[]) => LOOKS.find((looks) => all.every((one) => isWellIn(inPicture(looking(looks), one))));
+  return looking((mark && most([...keeps, mark])) ?? most(keeps) ?? 0);
 }

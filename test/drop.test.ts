@@ -247,7 +247,7 @@ describe('a guard who walks', () => {
 describe('the seat', () => {
   it('leans after the bat, but never so far that whoever the thing is for is lost', () => {
     const drop = dropOf();
-    const friend = { x: 0.6, y: 0, z: 2.7 };
+    const friend = { x: 0.6, y: 0, z: 2.85 };
     const far = { x: 0, y: OVAL.y, z: -OVAL.half[1] };
     const free = leaning(drop.seat, drop, far);
     expect(free.pitch).toBeGreaterThan(leaning(drop.seat, drop, OVAL).pitch);
