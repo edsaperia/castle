@@ -22,6 +22,9 @@ import { animalNamed, fetchCrew } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
+import { createKeyLight } from './heist/scenes/keyLight';
+import { reachTo } from './crew/reach';
+import { metres } from './scale';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
@@ -135,10 +138,21 @@ const scenes = createScenes({
   level: () => castle?.level,
   blueprint: () => blueprint,
   paws: () => fox.pawsAt(),
+  reach(player, facing, at, lean) {
+    fox.place(player.x, player.y, player.z, facing);
+    const own = motion!.pose();
+    const pose = { ...own, lean: own.lean + lean };
+    const beside = metres(0.05);
+    // The left paw on its left side, and the right on its right.
+    return [reachTo(fox, pose, 0, [at.x - Math.cos(facing) * beside, at.y, at.z + Math.sin(facing) * beside]), reachTo(fox, pose, 1, [at.x + Math.cos(facing) * beside, at.y, at.z - Math.sin(facing) * beside])];
+  },
   goOn: () => heistPlay.goOn(),
   over: () => heistPlay.changed(),
 }, canvas);
 let blueprint: Blueprint | undefined;
+const keyLight = createKeyLight();
+/** How strong it is in a shot. */
+const KEY = 0.9;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
@@ -207,6 +221,7 @@ const materials = Promise.all([painted, workshop.make('plants', null), workshop.
 const drawing = materials.then((ready) => {
   view = createCastleView(canvas, ready);
   view.addFigure(fox.object, fox.material);
+  view.addFigure(keyLight.object, keyLight.material);
   return view;
 });
 // Whoever waits for it is told why it failed.
@@ -604,7 +619,8 @@ function walkAndDraw(now: number) {
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
-      fox.apply(motion!.pose());
+      const pose = motion!.pose();
+      fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
       minigames.draw(seconds, fox.pawsAt());
     }
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
@@ -614,6 +630,8 @@ function walkAndDraw(now: number) {
     drawOthers(shown, isClimbing);
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
+    const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
+    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();

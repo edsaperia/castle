@@ -31,6 +31,8 @@ export interface PlanView {
 
 /** Of the castle, from the picture's foot to its top, at the end of the way down: 44 m. */
 const NEAR = 22;
+/** Of the table, to begin with, in metres: the sheet, which is 0.66 m high, and a little round it. */
+const FRAMED = 0.8;
 const LINE = '#dbe9f5';
 const GOLD = '#ffd98a';
 const { above, plan: sheet } = places;
@@ -96,7 +98,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   function drawSheet(at: (place: OnSheet) => readonly [number, number] | undefined, unit: number, { way, tick, on }: Inked, time: number, hasMarks: boolean) {
     const { outline, floors } = blueprint!;
     const { ways, marks, next } = progress!;
-    const thick = Math.max(1, Math.min(3.2, unit * 0.16));
+    const thick = Math.max(1.4, Math.min(3.4, unit * 0.2));
     const stroke = (all: readonly (readonly OnSheet[])[], colour: string, width: number, alpha: number) => {
       pen.beginPath();
       for (const line of all) {
@@ -111,7 +113,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       pen.stroke();
     };
     pen.lineCap = pen.lineJoin = 'round';
-    stroke(floors[Math.min(floors.length, Math.max(1, next?.floor ?? 1)) - 1], LINE, thick * 0.55, 0.42);
+    stroke(floors[Math.min(floors.length, Math.max(1, next?.floor ?? 1)) - 1], LINE, thick * 0.7, 0.7);
     stroke(outline, LINE, thick * 1.2, 0.9);
     ways.forEach(({ who, line, thing, isCrown }, i) => {
       const isLast = i === ways.length - 1;
@@ -232,7 +234,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     const x = x0 - (sheet.wide / 2 - 0.075) * metre;
     const [foot, top] = [y0 + (sheet.high / 2 - 0.075) * metre, y0 - (sheet.high / 2 - 0.085) * metre];
     const step = (top - foot) / Math.max(1, marks.length - 1);
-    const size = Math.min(-step * 0.36, 0.024 * metre);
+    const size = Math.min(-step * 0.4, 0.03 * metre);
     marks.forEach(({ who, round, state, isCrown }, i) => {
       const y = foot + step * i;
       if (i > 0) {
@@ -263,8 +265,8 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       else pen.stroke();
       if (isDone) {
         pen.beginPath();
-        partOf([[0.35, 0.3], [0.62, 0.58], [1.12, -0.2]], fresh).forEach(([u, v], k) => pen[k ? 'lineTo' : 'moveTo'](u, v));
-        [pen.strokeStyle, pen.lineWidth] = [GOLD, 0.2];
+        partOf([[0.62, 0.12], [0.88, 0.42], [1.4, -0.42]], fresh).forEach(([u, v], k) => pen[k ? 'lineTo' : 'moveTo'](u, v));
+        [pen.strokeStyle, pen.lineWidth] = ['#fdf3d8', 0.22];
         pen.stroke();
       }
       pen.restore();
@@ -286,7 +288,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       if (!blueprint || !progress) return;
       fit();
       // In metres of the table. It begins a little nearer than the whole picture, and creeps in.
-      const whole = Math.min(above.tall, (above.tall * above.aspect * high) / wide) * 0.97;
+      const whole = Math.min(above.tall, (above.tall * above.aspect * high) / wide, FRAMED);
       const k = ease(down);
       const to = progress.next?.at ?? middle;
       const tall = Math.exp(mix(Math.log(whole * (1 - 0.05 * Math.min(1, inked.on + inked.way) * 0.5)), Math.log(NEAR * scale), k));

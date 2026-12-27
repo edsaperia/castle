@@ -5,7 +5,7 @@ export type Part = 'closing' | 'plan' | 'down' | 'above' | 'opening';
 export const PARTS: readonly Part[] = ['closing', 'plan', 'down', 'above', 'opening'];
 
 /** How long each part is. With a thing taken there is more to see than where a walk only ends. */
-const SECONDS: Readonly<Record<Part, number>> = { closing: 2.5, plan: 3.4, down: 0.9, above: 0.7, opening: 2.5 };
+const SECONDS: Readonly<Record<Part, number>> = { closing: 2.9, plan: 3.1, down: 0.9, above: 0.55, opening: 2.4 };
 const WALKED = 1.8;
 /** With the plan running late: quicker, but still a breath. */
 const HURRIED = 0.72;

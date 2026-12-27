@@ -29,7 +29,7 @@ export interface Doing {
 
 const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixLimb = (a: Limb, b: Limb, k: number): Limb => limb(mix(a.swing, b.swing, k), mix(a.spread, b.spread, k), mix(a.bend, b.bend, k));
+export const mixLimb = (a: Limb, b: Limb, k: number): Limb => limb(mix(a.swing, b.swing, k), mix(a.spread, b.spread, k), mix(a.bend, b.bend, k));
 
 /** A pose part of the way, `k` from 0 to 1, from one to another, joint by joint. */
 export function mixPoses(a: Pose, b: Pose, k: number): Pose {

@@ -5,6 +5,8 @@
 // meanwhile. The page asks it each picture where the camera is, where the player is, and what the paws do.
 import type { Blueprint } from '../../castle/blueprint';
 import type { Doing } from '../../crew/acts';
+import { mixLimb } from '../../crew/acts';
+import type { Limb, Pose } from '../../crew/motion';
 import type { FollowView } from '../../player/followCamera';
 import type { Level } from '../../player/level';
 import { FIELD_OF_VIEW } from '../../player/measures';
@@ -42,6 +44,8 @@ export interface ScenesPage {
   blueprint(): Blueprint | undefined;
   /** Where the paws are, as drawn. */
   paws(): { x: number; y: number; z: number };
+  /** How the arms must be for the paws to be on a thing, for somebody who stands and faces so. */
+  reach(player: Player, facing: number, at: { x: number; y: number; z: number }, lean: number): readonly [Limb, Limb];
   /** The player becomes the next of the crew, unseen under the plan. */
   goOn(): void;
   /** It is over, and the heist goes on. */
@@ -57,7 +61,11 @@ export interface Scenes {
   advance(seconds: number, walk: () => Walk): void;
   readonly doing: Doing;
   readonly facing: number | undefined;
+  /** The pose, with what the scene has its arms and head do. */
+  pose(own: Pose): Partial<Pose> | undefined;
   view(own: FollowView): FollowView;
+  /** Where the little light they carry is held, to be seen by: before the face, from the camera's side. */
+  light(seen: View, body: View): View;
   /** The picture just drawn is to be copied, and gone from by this transition; asked once each time. */
   takeCut(): { readonly kind: CutKind; readonly name: string; readonly side: 'left' | 'right' } | undefined;
   /** Straight to the end of it. */
@@ -73,14 +81,23 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** The blueprint is turned an eighth from the plan (src/castle/blueprint.ts). */
 const EIGHTH = Math.PI / 4;
 
-/** Taking the thing, in seconds from the beginning: up to it, the paws out, it leaves the table, and it is put away. */
-const TAKING = { steps: 0.45, reaches: 0.35, lifts: 0.62, held: 0.86, away: 1.95, gone: 2.25 } as const;
-/** How near one stands to a thing to take it: 42 cm, and the body's own half width. */
-const [ARM, BODY] = [metres(0.42), 0.125];
+/** Taking the thing, in seconds from the beginning: the paws out, on it, up with it before the chin, a look at it, and away. */
+const TAKING = { reaches: [0.4, 0.95], lifts: [1, 1.45], away: [2.2, 2.65], all: 2.9 } as const;
+/** How a thing is held to be looked at, and how it is put away, under the cloak. */
+const HELD: readonly [Limb, Limb] = [{ swing: 1.25, spread: 0.0, bend: 1.05 }, { swing: 1.25, spread: 0.0, bend: 1.05 }];
+const AWAY: readonly [Limb, Limb] = [{ swing: 0.15, spread: 0.15, bend: 0.5 }, { swing: -0.7, spread: 0.35, bend: 1.5 }];
+/** How far ahead of the paws a thing is held, clear of the muzzle. */
+const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: metres(0.06), bat: metres(0.06), dachshund: metres(0.16) };
+/** How near one stands to a thing to take it, the nearest first, and the body's own half width with a little over. */
+const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
+/** Up to it at a walk, in grid units a second, but never for longer than this. */
+const [STEPS, LONGEST] = [0.75, 0.85];
 /** A press sooner than this is the end of something else, in seconds. */
 const TOO_SOON = 0.35;
 /** Shares of the plan's time: the way is inked, its thing ticked, and the pen goes on. */
 const PLAN = { inked: [0.2, 0.5], ticked: [0.46, 0.6], on: [0.6, 0.9] } as const;
+/** How much nearer the roofs it comes, once the lines are the real castle's. */
+const NEARER = 0.22;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
 export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: HTMLElement = document.body): Scenes {
@@ -102,6 +119,10 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The player and the camera as they were, where one stands to take the thing, and which way that faces. */
   let start: { player: Player; facing: number } | undefined;
   let stand: { x: number; z: number; yaw: number } | undefined;
+  /** The arms out to the thing, how far between the ways of holding them, and the thing's place beside the paws as they take it. */
+  let arms: readonly [Limb, Limb] | undefined;
+  let holding = { out: 0, up: 0, away: 0 };
+  let grip: { x: number; y: number; z: number } | undefined;
   let closing: Shot | undefined;
   let opening: Shot | undefined;
   let cut: ReturnType<Scenes['takeCut']>;
@@ -132,7 +153,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (isGoneOn) return;
     isGoneOn = true;
     carry(undefined);
-    [doing, facing] = [{}, undefined];
+    [doing, facing, arms] = [{}, undefined, undefined];
     page.goOn();
   }
 
@@ -141,7 +162,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     planView.hide();
     [says.hidden, skipWords.hidden] = [true, true];
     body.classList.remove('in-change');
-    [change, timeline, part, closing, opening, cut, start, stand, doing, facing] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined];
+    [change, timeline, part, closing, opening, cut, start, stand, arms, grip, doing, facing] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined];
+    holding = { out: 0, up: 0, away: 0 };
   }
 
   function finish() {
@@ -151,20 +173,41 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     page.over();
   }
 
-  /** Where to stand to take a thing: as near as the arms want, but not in the table. */
+  /** Where to stand to take a thing: as near as the arms want, where nothing is in the way there or on the way there. */
   function standBy(level: Level, player: Player, { at }: ThingToTake): { x: number; z: number; yaw: number } {
-    const [dx, dz] = [player.x - at.x, player.z - at.z];
-    const far = Math.max(1e-3, Math.hypot(dx, dz));
-    let near = Math.min(far, ARM);
-    const isFree = (share: number) => level.nearest(at.x + (dx / far) * share, at.z + (dz / far) * share, player.y + 0.2, player.y + 0.7, BODY) === undefined;
-    while (near < far && !isFree(near)) near = Math.min(far, near + 0.04);
-    return { x: at.x + (dx / far) * near, z: at.z + (dz / far) * near, yaw: Math.atan2(dx, dz) };
+    const isFree = (x: number, z: number) => level.nearest(x, z, player.y + 0.2, player.y + 0.6, BODY) === undefined;
+    const isOpen = (x: number, z: number) => {
+      const steps = Math.ceil(Math.hypot(x - player.x, z - player.z) / 0.08);
+      for (let i = 1; i <= steps; i++) if (!isFree(mix(player.x, x, i / steps), mix(player.z, z, i / steps))) return false;
+      return true;
+    };
+    const sees = (x: number, z: number) => {
+      const from = player.y + metres(0.85);
+      const [dx, dy, dz] = [at.x - x, at.y + metres(0.1) - from, at.z - z];
+      const long = Math.hypot(dx, dy, dz);
+      return (level.cast?.(x, from, z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.1);
+    };
+    let best = { x: player.x, z: player.z };
+    let least = Math.hypot(player.x - at.x, player.z - at.z) * 2 + (sees(player.x, player.z) ? 0 : 0.6);
+    for (const far of ARMS) {
+      for (let i = 0; i < 24; i++) {
+        const round = (i / 24) * 2 * Math.PI;
+        const [x, z] = [at.x + Math.sin(round) * far, at.z + Math.cos(round) * far];
+        // Not over the back of a chair, though the arms would reach.
+        const worse = far * 2 + Math.hypot(x - player.x, z - player.z) * 0.35 + (sees(x, z) ? 0 : 0.6);
+        if (worse < least && isOpen(x, z)) [best, least] = [{ x, z }, worse];
+      }
+    }
+    return { ...best, yaw: Math.atan2(best.x - at.x, best.z - at.z) };
   }
+
+  /** How far it bends to a thing that is further off than its arms are long. */
+  const leaning = ({ at }: ThingToTake) => (stand ? Math.min(0.7, Math.max(0, Math.hypot(stand.x - at.x, stand.z - at.z) - ARMS[1]) * 3) : 0);
 
   /** The scene's end, acted. */
   function act(walk: Walk, seconds: number) {
     if (!change || !start || !timeline) return;
-    const pace = timeline.seconds.closing / (change.thing ? 2.5 : 1.8);
+    const pace = timeline.seconds.closing / (change.thing ? TAKING.all : 1.8);
     const t = time / pace;
     const { thing } = change;
     if (!thing || !stand) {
@@ -173,23 +216,25 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       [doing, facing] = [{ play: 'look', feels: 'sly' }, start.facing];
       return;
     }
-    const k = ease(t / TAKING.steps);
-    const [x, z] = [mix(start.player.x, stand.x, k), mix(start.player.z, stand.z, k)];
-    const own = stand;
+    const steps = Math.min(LONGEST, Math.max(0.35, Math.hypot(stand.x - start.player.x, stand.z - start.player.z) / STEPS));
+    const k = Math.min(1, t / steps);
+    const smooth = k * k * (3 - 2 * k);
+    const [x, z] = [mix(start.player.x, stand.x, smooth), mix(start.player.z, stand.z, smooth)];
     walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x, z, vx: seconds > 0 ? (x - player.x) / seconds : 0, vz: seconds > 0 ? (z - player.z) / seconds : 0, standing: true }));
-    facing = start.facing + wrap(own.yaw - start.facing) * k;
-    doing = { ...(t >= TAKING.reaches && t < TAKING.away && { isCarrying: true }), feels: t > TAKING.lifts ? 'delighted' : 'sly' };
-    if (t < TAKING.lifts) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
-    const paws = page.paws();
-    // A little ahead of the paws, and under them, for they hold it by its sides.
-    const held = { x: paws.x - Math.sin(facing) * metres(0.05), y: paws.y - metres(0.05), z: paws.z - Math.cos(facing) * metres(0.05) };
-    const up = ease((t - TAKING.lifts) / (TAKING.held - TAKING.lifts));
-    // Away under the cloak, which is behind the paws and lower.
-    const away = ease((t - TAKING.away) / (TAKING.gone - TAKING.away));
+    facing = start.facing + wrap(stand.yaw - start.facing) * ease(t / steps);
+    arms ??= page.reach({ ...start.player, x: stand.x, z: stand.z }, stand.yaw, { ...thing.at, y: thing.at.y + metres(0.05) }, leaning(thing));
+    holding = { out: ease(within(TAKING.reaches, t)), up: ease(within(TAKING.lifts, t)), away: ease(within(TAKING.away, t)) };
+    doing = { feels: t > TAKING.lifts[0] ? 'delighted' : 'sly' };
+    const { up, away } = holding;
+    if (t < TAKING.lifts[0]) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
     if (away >= 1) return carry(undefined);
+    // Where it is beside the paws as they close on it, and then between them and a little ahead.
+    const paws = page.paws();
+    grip ??= { x: thing.at.x - paws.x, y: thing.at.y - paws.y, z: thing.at.z - paws.z };
+    const ahead = AHEAD[change.from] - away * metres(0.3);
     carry({
-      x: mix(thing.at.x, held.x, up) + Math.sin(facing) * away * metres(0.22), y: mix(thing.at.y, held.y, up) - away * metres(0.12), z: mix(thing.at.z, held.z, up) + Math.cos(facing) * away * metres(0.22),
-      turn: (thing.turn ?? 0) + (t - TAKING.lifts) * 0.7 * up, size: 1 - away * 0.85,
+      x: paws.x + mix(grip.x, -Math.sin(facing) * ahead, up), y: paws.y + mix(grip.y, change.from === 'dachshund' ? metres(0.05) : -metres(0.04), up), z: paws.z + mix(grip.z, -Math.cos(facing) * ahead, up),
+      turn: (thing.turn ?? 0) + Math.max(0, t - TAKING.lifts[1]) * 0.8, size: 1 - away * 0.9,
     });
   }
 
@@ -205,7 +250,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       const inked: Inked = now === 'down' ? { way: 1, tick: 1, on: 1, table: 1 - within([0.55, 1], share) }
         : { way: within(PLAN.inked, share), tick: within(PLAN.ticked, share), on: within(PLAN.on, share), table: 1 };
       planView.draw(now === 'down' ? share : 0, inked, time);
-    } else if (now === 'above') planView.drawOver(over(share * 0.35), 1 - ease(share / 0.8));
+    } else if (now === 'above') planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
   }
 
   const press = () => { if (change && time > TOO_SOON) finish(); };
@@ -231,6 +276,14 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get time() { return time; },
     get doing() { return doing; },
     get facing() { return facing; },
+    pose(own) {
+      if (part !== 'closing' || !arms || holding.out <= 0) return undefined;
+      const { out, up, away } = holding;
+      const both = own.arms.map((arm, i) => mixLimb(mixLimb(mixLimb(arm, arms![i], out), HELD[i], up), AWAY[i], away));
+      // Down at what they take, and at what they have.
+      const bent = change?.thing ? leaning(change.thing) * out * (1 - up) : 0;
+      return { arms: [both[0], both[1]], ...(bent > 0.01 && { lean: own.lean + bent }), head: { pitch: mix(own.head.pitch, -0.3, out) * (1 - up * 0.45), yaw: 0, roll: 0.14 * up * (1 - away) } };
+    },
     begin(next, from, player, faced) {
       const level = page.level();
       if (!level) return;
@@ -240,7 +293,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       start = { player, facing: faced };
       stand = next.thing && standBy(level, player, next.thing);
       const at = { x: stand?.x ?? player.x, y: player.y, z: stand?.z ?? player.z };
-      closing = closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced });
+      closing = closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
       body.classList.add('in-change');
       reach('closing');
     },
@@ -258,6 +311,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       }
       if (!cut && now.part !== before) reach(now.part);
       if (part === 'closing') act(walk(), seconds);
+      // Whoever is next finds their feet while nobody sees.
+      else walk().advance(seconds, STAND_STILL);
       if (part === 'plan') say(now.share < 0.55 ? change.words[0] : change.words[1]);
       if (part && part !== 'closing' && part !== 'opening') drawPlan(part, part === now.part ? now.share : 1);
       if (part === 'opening') say(now.share < 0.5 ? change.words[1] : '');
@@ -275,12 +330,19 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       const from = (view: View, distance = 10): FollowView => ({ ...own, ...view, distance, isFirstPerson: false });
       if (part === 'closing') return closing ? from(closing(share)) : own;
       if (part === 'plan' || part === 'down') return from(over(0));
-      if (part === 'above') return from(over(share * 0.35));
+      if (part === 'above') return from(over(share * NEARER));
       const level = page.level()!;
       if (!here) return own;
       opening ??= openingShot(level, { who: change.to, at: here, facing: here.yaw }, own);
       const view = opening(share);
       return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
+    },
+    light(seen, own) {
+      if (part !== 'closing' && part !== 'opening') return own;
+      const [dx, dy, dz] = [seen.x - own.x, seen.y - own.y, seen.z - own.z];
+      const far = Math.max(1e-3, Math.hypot(dx, dy, dz));
+      const out = Math.min(far * 0.7, metres(1.3)) / far;
+      return { x: own.x + dx * out, y: own.y + dy * out + metres(0.15), z: own.z + dz * out, yaw: Math.atan2(dx, dz), pitch: 0 };
     },
     skip: finish,
     stop,

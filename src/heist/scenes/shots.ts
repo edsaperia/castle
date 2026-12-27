@@ -23,10 +23,19 @@ export const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); retu
 /** The way from what is looked at out to the camera, of length 1. */
 const outward = (round: number, high: number) => [-Math.sin(round) * Math.cos(high), Math.sin(high), -Math.cos(round) * Math.cos(high)] as const;
 
-/** How far out the line is clear, up to `far`. */
+/** Free air wanted round a camera, 18 cm: more than the corners of its nearest picture plane. */
+const AIR = metres(0.18);
+
+/**
+ * How far out the camera can stand, up to `far`: nothing between it and whoever is looked at, and nothing within its own
+ * reach there. What only stands close to them, such as a chair, does not keep it away.
+ */
 export function clearTo(level: Level, { x, y, z }: Spot, round: number, high: number, far: number): number {
   const [dx, dy, dz] = outward(round, high);
-  return far * freeShare(level, [x, y, z], [dx * far, dy * far, dz * far]);
+  if (!level.cast) return far * freeShare(level, [x, y, z], [dx * far, dy * far, dz * far]);
+  let free = Math.min(far, (level.cast(x, y, z, dx, dy, dz, far + AIR)?.distance ?? far + AIR) - AIR);
+  while (free > 0 && level.nearest(x + dx * free, z + dz * free, y + dy * free - AIR, y + dy * free + AIR, AIR)) free -= 0.04;
+  return Math.max(0, free);
 }
 
 /** The view of a camera that is so far round. */
@@ -46,12 +55,14 @@ export function roundOf(view: View, about: Spot): Round & { readonly aside: numb
 /** How near the camera comes to a face: 1 m, less than which is inside it. */
 const NEAREST = metres(0.75);
 /** The faces' heights over the feet, and so what a close shot looks at. */
-export const FACE: Readonly<Record<CrewName, number>> = { fox: metres(1.38), mouse: metres(0.86), bat: metres(1.2), dachshund: metres(1.02) };
+export const FACE: Readonly<Record<CrewName, number>> = { fox: metres(1.48), mouse: metres(0.98), bat: metres(1.02), dachshund: metres(1.22) };
 
 /** Whom a shot is of: where the feet are, and the way they face. */
 export interface Subject { readonly who: CrewName; readonly at: Spot; readonly facing: number }
 const faceOf = ({ who, at }: Subject, share = 1): Spot => ({ x: at.x, y: at.y + FACE[who] * share, z: at.z });
 
+/** How far off a close shot of each is: all of them from the paws' height up, their ears too. */
+const CLOSE: Readonly<Record<CrewName, number>> = { fox: metres(2.1), mouse: metres(1.55), bat: metres(1.75), dachshund: metres(1.75) };
 /** Angles tried for the camera round a face, from straight before it, by which is best: a little to one side. */
 const BEFORE = [0.55, -0.55, 0.3, -0.3, 0.85, -0.85, 1.15, -1.15, 1.5, -1.5, 0];
 
@@ -59,26 +70,58 @@ const BEFORE = [0.55, -0.55, 0.3, -0.3, 0.85, -0.85, 1.15, -1.15, 1.5, -1.5, 0];
  * From behind the shoulder round to the face and the paws, as they take what they came for: `from` is the camera as it
  * was. It goes round by whichever side is the more open, and drifts on a little at the end, for a still camera is a dead one.
  */
-export function closingShot(level: Level, from: View, subject: Subject): Shot {
-  const want = metres(1.75);
-  const about = faceOf(subject, 0.86);
+export function closingShot(level: Level, from: View, subject: Subject, thing?: Spot): Shot {
+  const want = CLOSE[subject.who];
+  const face = faceOf(subject, 0.88);
+  // On the paws as well as the face, where there is something in them to be seen: it is held up before the chin.
+  const ahead = metres(0.22);
+  const about = thing ? { x: face.x - Math.sin(subject.facing) * ahead, y: face.y - metres(0.12), z: face.z - Math.cos(subject.facing) * ahead } : face;
+  const seesIt = (round: number, high: number, far: number) => {
+    if (!thing || !level.cast) return true;
+    const { x, y, z } = viewOf({ about, round, high, far });
+    const [dx, dy, dz] = [thing.x - x, thing.y + metres(0.08) - y, thing.z - z];
+    const long = Math.hypot(dx, dy, dz);
+    return (level.cast(x, y, z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.12);
+  };
+  // A pillar beside the camera takes half the picture.
+  const isBeside = (round: number, high: number, far: number) => {
+    const { x, y, z } = viewOf({ about, round, high, far });
+    return level.nearest(x, z, y - metres(0.3), y + metres(0.3), metres(0.75)) !== undefined;
+  };
   const start = roundOf(from, about);
-  let [best, most] = [subject.facing + BEFORE[0], -1];
-  BEFORE.forEach((off, i) => {
-    const free = clearTo(level, about, subject.facing + off, 0.12, want) / want;
-    // The side the camera is on already is the shorter way round.
-    const worth = Math.min(1, free) - i * 0.03 - Math.abs(wrap(subject.facing + off - start.round)) * 0.05;
-    if (worth > most) [best, most] = [subject.facing + off, worth];
-  });
-  // The more open way round, for the shorter may be along a wall.
-  const short = wrap(best - start.round);
-  const openness = (turn: number) => [0.25, 0.5, 0.75].reduce((sum, k) => sum + clearTo(level, about, start.round + turn * k, mix(start.high, 0.12, k), want), 0);
-  const long = short - Math.sign(short || 1) * 2 * Math.PI;
-  const turn = openness(long) > openness(short) * 1.8 ? long : short;
+  let best = { round: subject.facing + BEFORE[0], high: 0.16 };
+  let most = -Infinity;
+  for (const high of [0.16, 0.38, 0.6]) {
+    BEFORE.forEach((off, i) => {
+      const round = subject.facing + off;
+      const free = clearTo(level, about, round, high, want) / want;
+      // The side the camera is on already is the shorter way round, and level with the face is best.
+      const worth = free - i * 0.03 - Math.abs(wrap(round - start.round)) * 0.05 - high * 0.35 - (seesIt(round, high, free * want) ? 0 : 0.6) - (isBeside(round, high, free * want) ? 0.45 : 0);
+      if (worth > most) [best, most] = [{ round, high }, worth];
+    });
+  }
+  // By whichever side, and however high over them, is the most open all the way.
+  const short = wrap(best.round - start.round);
+  let way = { turn: short, over: 0.3, room: -Infinity };
+  for (const turn of [short, short - Math.sign(short || 1) * 2 * Math.PI]) {
+    for (const over of [0.3, 0.7]) {
+      const room = Math.min(...[0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((k) => clearTo(level, about, start.round + turn * k, mix(start.high, best.high, k) + over * Math.sin(Math.PI * k), want)));
+      const worth = room - Math.abs(turn) * 0.05 - over * 0.1;
+      if (worth > way.room) way = { turn, over, room: worth };
+    }
+  }
+  // Where there is no room to go round, or it was at the eye already, the picture is there at once, and moves in on them.
+  const isTight = way.room < metres(1) - 0.3 || start.far < metres(1);
+  const near = { round: best.round - Math.sign(way.turn || 1) * 0.35, high: best.high + 0.12 };
   return (share) => {
-    const k = ease(share / 0.62);
-    const drift = Math.max(0, share - 0.45) * 0.16 * Math.sign(turn || 1);
-    const [round, high] = [start.round + turn * k + drift, mix(start.high, 0.12, k)];
+    if (isTight) {
+      const k = 1 - (1 - Math.min(1, share)) ** 2;
+      const [round, high] = [mix(near.round, best.round, k) + share * 0.08, mix(near.high, best.high, k)];
+      return viewOf({ about, round, high, far: Math.max(NEAREST, clearTo(level, about, round, high, want * (1.12 - 0.16 * k))) });
+    }
+    const k = ease(share / 0.5);
+    const drift = Math.max(0, share - 0.4) * 0.16 * Math.sign(way.turn || 1);
+    const [round, high] = [start.round + way.turn * k + drift, mix(start.high, best.high, k) + way.over * Math.sin(Math.PI * k)];
     const far = Math.max(NEAREST, Math.min(clearTo(level, about, round, high, want), mix(start.far, want, k)));
     const view = viewOf({ about, round, high, far });
     return { ...view, yaw: view.yaw + start.aside * (1 - k), pitch: view.pitch + start.under * (1 - k) };

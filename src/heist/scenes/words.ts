@@ -18,8 +18,10 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
 export function nextWords(plan: Plan, beat: number, room: string | undefined, names: ReadonlyMap<string, NamedRoom>): string {
   const { who, item, where } = plan.beats[beat];
   const [here, there] = [room === undefined ? undefined : names.get(room), names.get(where.room)];
+  // On a wall-walk, a bridge or a stair, and in anything else; without its floor, which the plan shows.
+  const on = here && ['wallWalk', 'bridge', 'straightStair', 'stairTower', 'stairwell'].includes(here.kind) ? 'on' : 'in';
   const goal = there ? `to ${called(there)}${item ? `, for the ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()}` : ''}` : 'and on';
-  return `Now the ${who}${here && here !== there ? `, in ${called(here)}` : ''}: ${goal}.`;
+  return `Now the ${who}${here?.landmark && here !== there ? `, ${on} ${called(here, true)}` : ''}: ${goal}.`;
 }
 
 /** The crew's own colours on the plan. */
