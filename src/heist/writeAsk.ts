@@ -184,7 +184,7 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
     if (!canBeAt(stop)) continue;
     // Else a room of the first's that the way of the second leads through.
     const at = LEVELS.indexOf(stop.where.height);
-    const way = ways.find(({ from, to }) => later(stop).some((one) => one.id === to && one.who === comer)
+    const way = ways.find(({ from, to }) => later(stop).some((one) => one.id === to && one.who === comer && !one.playedBy)
       && Math.min(height(from), height(to)) <= at && Math.max(height(from), height(to)) >= at && ![from, to].some((id) => stops.find((one) => one.id === id)!.purpose === 'dungeon'));
     if (way) add(stop, { who: comer, from: way.from, to: way.to });
   }
