@@ -19,6 +19,7 @@ import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
 import { gaolerOf, setGaolerInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
+import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
@@ -82,7 +83,7 @@ import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { campaignHeist } from './campaign/onCastlePage';
+import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -117,6 +118,7 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+if (!campaign) offerMap(element('#controls'));
 /** The tavern near it, who is there and what the crew wear. */
 const table = tableAt(campaign?.castle.id);
 wearOutfit(table.outfit);
@@ -336,10 +338,12 @@ void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
-const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', null)])
+const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', { house: wanted.house })])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
 /** What the castle that is shown is built of. */
 let builtOf = stoneOf(wanted.house);
+/** The plant on its walls. */
+let grownWith = plantOf(wanted.house);
 const drawing = materials.then((ready) => {
   view = createCastleView(canvas, ready);
   view.addFigure(fox.object, fox.material);
@@ -465,6 +469,9 @@ async function build(seed: number) {
   // A castle of another house, or of none, is of other stone. Its pictures take the last one's place.
   const rebuilt = stoneAsked === builtOf ? undefined : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names: names.filter((name) => (BUILT_OF as readonly string[]).includes(name)), house: recipe.house }, { thread: k + 1 })));
   rebuilt?.catch(() => {});
+  const plantAsked = plantOf(recipe.house);
+  const replanted = plantAsked === grownWith ? undefined : workshop.make('climbers', { house: recipe.house });
+  replanted?.catch(() => {});
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed, isHeist: isRoundHeist }).then((plan) => {
@@ -494,6 +501,12 @@ async function build(seed: number) {
     reach('painting the walls');
     const shownIn = await drawing;
     if (own !== latest) return;
+    if (replanted) {
+      const [sheet, { replant }] = await Promise.all([replanted, materials]);
+      if (own !== latest) return;
+      replant(sheet);
+      grownWith = plantAsked;
+    }
     if (rebuilt) {
       const [shares, { rebuild }] = await Promise.all([rebuilt, materials]);
       if (own !== latest) return;
@@ -735,7 +748,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
@@ -1022,7 +1035,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, isDrawn: fox.object.visible, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
