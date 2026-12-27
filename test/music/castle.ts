@@ -46,4 +46,43 @@ save('castle-heist', [['The road', fox[SCENES.road], 8], ['On plan', fox[1], 8],
 save('castle-crew', [...crew.map((who): Part => [CREW[who].name, of[who][1], 8]), ['All four', fox[SCENES.finale], 8]]);
 const names = Object.keys(CUES) as (keyof typeof CUES)[];
 save('castle-cues', names.map((name): Part => [CUES[name], fox[1], 2]), (begins) => names.flatMap((name, i) => cue(name, fox[1], begins[i], 7)));
+
+// The opening: two rounds in the tavern, the candle, the flight, and the road.
+const { cornerBand, flight, FLIGHT_SECONDS } = await load<typeof import('../../src/music/game/opening')>('/src/music/game/opening.ts');
+const { road } = await load<typeof import('../../src/music/game/scenes')>('/src/music/game/scenes.ts');
+const { perform } = await load<typeof import('../../src/music/perform')>('/src/music/perform.ts');
+const { fire, voices, puff } = await load<typeof import('../../src/sounds/air')>('/src/sounds/air.ts');
+const { AIR_LEVELS } = await load<typeof import('../../src/sounds/tavernAir')>('/src/sounds/tavernAir.ts');
+const { AIR_SECONDS } = await load<typeof import('../../src/sounds/airSizes')>('/src/sounds/airSizes.ts');
+const corner = splice(cornerBand(CASTLE_MUSIC).slice(0, 2).map((theme) => perform(theme, seed)), [0, 1].flatMap((which) => Array.from({ length: 8 }, (_, bar) => ({ which, bar }))));
+const dark = 1.6;
+const begins = 2 + corner.seconds - 1.2;
+const length = Math.ceil((begins + dark + FLIGHT_SECONDS + 14) * RATE);
+const opening = [new Float32Array(length), new Float32Array(length)];
+const lay = (channels: readonly Float32Array[], at: number, until = Infinity) => channels.forEach((samples, ear) => {
+  const start = Math.round((at - LEAD_IN) * RATE);
+  // Stopped dead, as the player stops: a tenth of a second to nothing.
+  for (let k = 0; k < samples.length && start + k < length; k++) if (start + k >= 0) opening[ear][start + k] += samples[k] * Math.exp(-Math.max(0, (start + k) / RATE - until) / 0.03);
+});
+const aired = (name: keyof typeof AIR_LEVELS, samples: Float32Array, from: number, until: number) => {
+  const { level, side } = AIR_LEVELS[name];
+  const angle = ((side + 1) * Math.PI) / 4;
+  for (let k = Math.round(from * RATE); k < Math.min(length, until * RATE); k++) {
+    const own = samples[(k - Math.round(from * RATE)) % samples.length] ?? 0;
+    const value = own * 10 ** (level / 20) * Math.min(1, (k / RATE - from) / 2, (until - k / RATE) / 1.5);
+    opening[0][k] += value * Math.cos(angle);
+    opening[1][k] += value * Math.sin(angle);
+  }
+};
+aired('fire', fire(AIR_SECONDS.fire, RATE, 1), 0, begins + dark + 1);
+aired('voices', voices(AIR_SECONDS.voices, RATE, 2), 0, begins + dark + 1);
+lay(mix(corner, { rate: RATE, made, place: 'corner' }), 2, begins);
+const blown = puff(RATE, 3);
+for (let k = 0; k < blown.length; k++) for (const ear of [0, 1]) opening[ear][Math.round(begins * RATE) + k] += blown[k] * 10 ** (AIR_LEVELS.puff.level / 20) * Math.SQRT1_2;
+const flown = perform(flight(CASTLE_MUSIC, FLIGHT_SECONDS), seed);
+lay(mix(flown, { rate: RATE, made }), begins + dark);
+lay(mix(splice([perform(road(CASTLE_MUSIC, 'fox'), seed)], [0, 1, 2, 3].map((bar) => ({ which: 0, bar }))), { rate: RATE, made }), begins + dark + flown.seconds);
+writeFileSync(`${folder}/castle-opening.wav`, wav(opening, RATE));
+const cut = (from: number, to: number) => loudness(opening.map((samples) => samples.slice(from * RATE, to * RATE)), RATE).toFixed(1);
+console.log(`castle-opening: ${(length / RATE).toFixed(1)} s, peak ${peakOf(opening).toFixed(1)} dB; the fire and voices ${cut(0.5, 1.9)}, with the band ${cut(2, begins)}, the candle out at ${begins.toFixed(1)} s, dark ${cut(begins + 0.5, begins + dark)}, the flight from ${(begins + dark).toFixed(1)} s ${cut(begins + dark, begins + dark + 10)}, the hit at ${(begins + dark + FLIGHT_SECONDS).toFixed(1)} s, LUFS`);
 await server.close();

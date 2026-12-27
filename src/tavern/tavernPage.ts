@@ -4,6 +4,11 @@ import { readAddress } from '../castle/address';
 import { blueprintOf } from '../castle/blueprint';
 import { settle } from '../castle/wish';
 import { createWorkshop } from '../castle/workshop';
+import { createHeistMusic } from '../music/heistMusic';
+import { createMusicPlayer } from '../music/player';
+import { deviceStore } from '../player/settings';
+import { createSpeaker, wakeOnTouch } from '../sounds/speaker';
+import { createTavernAir } from '../sounds/tavernAir';
 import type { Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
 
@@ -47,6 +52,12 @@ async function open() {
     return;
   }
   planned.catch(tell);
+  // The band in the corner, from the first tap.
+  const speaker = createSpeaker({ onSilent: 'quiet' });
+  const music = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
+  wakeOnTouch(speaker, () => music.settings.isOn);
+  music.opening.tavern();
+  Object.assign(window, { music });
   let before = performance.now();
   const frame = (now: number) => {
     requestAnimationFrame(frame);
