@@ -42,7 +42,8 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
   const { playing } = (window as any).castleChecks.minigames;
   const { run } = playing;
   const tick = playing.tick;
-  const { way } = run.watch;
+  const { exit, out } = run.watch;
+  const way = straight ? [...run.watch.straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }] : run.watch.way;
   const pace = 0.63;
   let [gone, caught] = [0, 0];
   playing.tick = (seconds: number) => {

@@ -50,10 +50,11 @@ describe('past the guards', () => {
     while (run.isLooking) run.tick(TICK, STILL);
     return run;
   };
-  /** Walks straight on along the way, with no thought of the guards, once `wait` seconds have gone, until something happens. */
+  /** Walks straight to the way out, with no thought of the guards, once `wait` seconds have gone, until something happens. */
   const walkOn = (wait: number) => {
     const run = begun();
-    const { way } = watch;
+    const { straight, exit, out } = watch;
+    const way = [...straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }];
     const from = run.time + wait;
     let gone = 0;
     while (run.time < from) run.tick(TICK, STILL);
@@ -96,8 +97,8 @@ describe('past the guards', () => {
   });
 
   it('has nobody stand before the way out while it is looked at', () => {
-    const { glance, exit, guards } = watch;
-    for (let t = 0; t <= EVADE.looksFor; t += 0.25) for (const guard of guards) expect(offLine(poseAt(guard, t), glance, exit)).toBeGreaterThan(0.25);
+    const { glance, exit, guards, begins } = watch;
+    for (let t = 0; t <= EVADE.looksFor; t += 0.25) for (const guard of guards) expect(offLine(poseAt(guard, begins + t), glance, exit)).toBeGreaterThan(0.25);
   });
 
   it('has a guard who has lost sight of them go on with his round in five seconds', () => {
@@ -109,6 +110,10 @@ describe('past the guards', () => {
     const from = run.time;
     while (run.guards.some(({ state }) => state !== 'patrolling')) run.tick(TICK, STILL);
     expect(run.time - from).toBeLessThan(5);
+  });
+
+  it('has something to wait for: whoever walks straight on once they can is seen', () => {
+    for (const wait of [0, 0.7, 1.4]) expect(walkOn(wait).happenings.map(({ kind }) => kind), `after ${wait} s`).toContain('unsure');
   });
 
   it('is over once they are through the doorway, and not before', () => {
@@ -191,7 +196,7 @@ describe('past the guards', () => {
     // They are on their rounds again, the time they lost behind, all the way through one.
     for (const until = run.time + watch.period; run.time < until && !run.result;) {
       run.tick(TICK, STILL);
-      const { x, z } = poseAt(watch.guards[0], run.time - lost);
+      const { x, z } = poseAt(watch.guards[0], watch.begins + run.time - lost);
       expect(Math.hypot(run.guards[0].x - x, run.guards[0].z - z)).toBeLessThan(0.1);
     }
     expect(run.result).toBeUndefined();

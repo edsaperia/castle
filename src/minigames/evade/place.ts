@@ -33,12 +33,16 @@ export interface Watch {
   readonly out: { readonly x: number; readonly z: number };
   /** Every place to wait that no guard ever sees, from which there is a way past: `start` is the first. */
   readonly hides: readonly Spot[];
+  /** How far into their rounds the guards are as it opens. */
+  readonly begins: number;
   /** Where the way out is looked at from as it opens, at the height of the eye. */
   readonly glance: Spot;
   /** Places in it, a metre or so apart: further than the leash from all of them is out of it. */
   readonly places: readonly Spot[];
-  /** A way past, begun as the rounds begin: where to be, and when. */
+  /** A way past, begun as the scene opens: where to be, and when. */
   readonly way: readonly (Spot & { readonly at: number })[];
+  /** The shortest walk to the way out, with no thought of the guards: whoever takes it as the scene opens is seen. */
+  readonly straight: readonly Spot[];
   /** Seconds a way past takes, whenever it is begun, on the whole; and seconds for the same walk with nobody there. */
   readonly takes: number;
   readonly walk: number;
@@ -60,8 +64,10 @@ const NEAR_IN = metres(4);
 /** So many rounds are tried in a room, and out of so many that will do the best is taken. */
 const TRIES = 60;
 const ENOUGH = 3;
-/** Of the moments to walk straight through at, at least this share are seen: else there is nothing to get past. */
-const WATCHED = 0.6;
+/** Somebody is noticed once a guard is so sure of them, on a walk reckoned a step at a time: rather more than it takes. */
+const NOTICED = tuningOf(1).suspicious * 1.4;
+/** Of the moments to walk straight through at, at least this share are noticed: else there is little to get past. */
+const WATCHED = 0.35;
 /** Of a round, some guard is in sight from the start for this share at least, to be learnt. */
 const SHOWN = 0.5;
 /** Nobody waits longer than this for a way past, on the whole. */
@@ -253,6 +259,8 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     // A little more than he sees, for the way found has to do for somebody who is not quite on it.
     const wider = { ...tuning, sightRange: tuning.sightRange + metres(0.5), sightHalfAngle: tuning.sightHalfAngle + 0.1 };
     const seen: boolean[][] = spots.map(() => Array<boolean>(moments).fill(false));
+    /** And how plainly, from 0 to 1. */
+    const plain = spots.map(() => new Float32Array(moments));
     // Never at the way in or out in the first place: he would walk into whoever stood there.
     const isOff = (i: number) => guards.every(({ posts: [p, q] }) => offLine(spots[i], p, q) > ARMS_LENGTH);
     const starts = spots.flatMap((_, i) => (fromIn[i] < NEAR_IN && toOut[i] >= straight - metres(1) && isOff(i) ? [i] : [])).sort((a, b) => fromIn[a] - fromIn[b]);
@@ -266,10 +274,11 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
         const pose = poseAt(guard, (m / moments) * period);
         const looker = { x: pose.x, y: pose.y, z: pose.z, yaw: lookOf(pose) };
         for (let i = 0; i < spots.length; i++) {
-          if (seen[i][m]) continue;
           const far = Math.hypot(spots[i].x - pose.x, spots[i].z - pose.z);
           if (far > wider.sightRange) continue;
-          seen[i][m] = far < tuning.hearWalking * 1.1 || sightOf(looker, spots[i], 1, isClear, wider) > 0;
+          const sight = sightOf(looker, spots[i], 1, isClear, wider);
+          plain[i][m] = Math.max(plain[i][m], sight);
+          seen[i][m] ||= far < tuning.hearWalking * 1.1 || sight > 0;
         }
         const head = { x: pose.x, y: pose.y + tuning.eyeHeight, z: pose.z };
         for (const i of starts) if (!inSight.has(i) && isClear(head, { x: spots[i].x, y: spots[i].y + tuning.eyeHeight, z: spots[i].z })) inSight.add(i);
@@ -330,7 +339,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     if (takes - walk > LONGEST_WAIT) return undefined;
 
     // Straight through, from any moment: mostly seen, or there is nothing to get past.
-    let caught = 0;
+    const isCaught = Array<boolean>(moments).fill(false);
     const direct: number[] = [start];
     while (direct.at(-1) !== exit) {
       const at = direct.at(-1)!;
@@ -338,20 +347,41 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       if (direct.length > spots.length) return undefined;
     }
     for (let m = 0; m < moments; m++) {
-      let [when, times] = [m, 0];
+      let [when, sure] = [m, 0];
       for (let k = 1; k < direct.length; k++) {
         const far = Math.hypot(spots[direct[k]].x - spots[direct[k - 1]].x, spots[direct[k]].z - spots[direct[k - 1]].z);
-        when += far / (WALK_SPEED * beat);
-        if (seen[direct[k]][Math.round(when) % moments]) times++;
+        const takes = far / WALK_SPEED;
+        when += takes / beat;
+        sure += plain[direct[k]][Math.round(when) % moments] * own.notices * takes;
       }
-      if (times >= 2) caught++;
+      isCaught[m] = sure > NOTICED;
     }
-    if (caught < WATCHED * moments) return undefined;
+    if (isCaught.filter(Boolean).length < WATCHED * moments) return undefined;
 
     const hides = spots.flatMap((_, i) => (i !== start && isHidden(i) && left[i][0] < Infinity ? [i] : []));
-    // The way itself, from the first moment: waiting still, for as long as that is no slower, rather than shuffling about.
+    // It opens at a moment from which whoever walks straight on is seen, now or a little later: there is always something to
+    // wait for. And with no guard before the way out while it is looked at.
+    const door = { x: spots[exit].x, y: spots[exit].y + metres(1.3), z: spots[exit].z };
+    const views = spots.flatMap((spot, i) => {
+      const [dx, dz] = [door.x - spot.x, door.z - spot.z];
+      const far = Math.hypot(dx, dz);
+      const facing = (dx * out.x + dz * out.z) / (far || 1);
+      const eye = { x: spot.x, y: spot.y + metres(1.9), z: spot.z };
+      return inside[i] && far > metres(3) && far < metres(9) && facing > 0.6 && isClear(eye, door) ? [{ eye, worth: facing - Math.abs(far - metres(5.5)) / metres(8) }] : [];
+    }).sort((a, b) => b.worth - a.worth);
+    const [looks, waits] = [EVADE.looksFor, EVADE.mustWait].map((seconds) => Math.round(seconds / beat));
+    let opens: { m: number; glance: Spot } | undefined;
+    for (let m = 0; m < moments && !opens; m++) {
+      if (Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
+      const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, m * beat + k * EVADE.looksFor)));
+      const view = views.find(({ eye }) => about.every((at) => offLine(at, eye, door) > metres(0.6)));
+      if (view) opens = { m, glance: view.eye };
+    }
+    if (!opens) return undefined;
+
+    // The way itself, from the moment it opens: waiting still, for as long as that is no slower, rather than shuffling about.
     const way = [{ ...spots[start], at: 0 }];
-    for (let [at, m, time] = [start, 0, 0]; at !== exit;) {
+    for (let [at, m, time] = [start, opens.m, 0]; at !== exit;) {
       const best = [{ to: at, takes: 1 }, ...steps[at]].find(({ to, takes: k }) => left[to][(m + k) % moments] === left[at][m] - k && isUnseen(at, to, m, k));
       if (!best) return undefined;
       m = (m + best.takes) % moments;
@@ -359,25 +389,14 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       at = best.to;
       way.push({ ...spots[at], at: time * beat });
     }
-    // To look at the way out from: in the room, before it and in plain sight of it, some metres off, with no guard before it meanwhile.
-    const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, k * EVADE.looksFor)));
-    const door = { x: spots[exit].x, y: spots[exit].y + metres(1.3), z: spots[exit].z };
-    const looks = spots.flatMap((spot, i) => {
-      const [dx, dz] = [door.x - spot.x, door.z - spot.z];
-      const far = Math.hypot(dx, dz);
-      const facing = (dx * out.x + dz * out.z) / (far || 1);
-      const eye = { x: spot.x, y: spot.y + metres(1.9), z: spot.z };
-      return inside[i] && far > metres(3) && far < metres(9) && facing > 0.6 && isClear(eye, door) && about.every((at) => offLine(at, spot, door) > metres(0.6)) ? [{ eye, worth: facing - Math.abs(far - metres(5.5)) / metres(8) }] : [];
-    }).sort((a, b) => b.worth - a.worth);
-    if (!looks.length) return undefined;
     // And on through the doorway.
     way.push({ x: spots[exit].x + out.x * THROUGH, y: spots[exit].y, z: spots[exit].z + out.z * THROUGH, at: way.at(-1)!.at + THROUGH / (WALK_SPEED * EVADE.strolls) });
     // One is the better for places to wait on the way, and for a way that is not all waiting.
     const onTheWay = hides.filter((i) => inside[i] && fromIn[i] > metres(2)).length;
     return {
       watch: {
-        ...asked, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: looks[0].eye,
-        places: spots.filter((_, i) => fromIn[i] < Infinity), way, takes, walk,
+        ...asked, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
+        places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk,
       },
       worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4,
     };

@@ -65,7 +65,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   const par = parOf(watch);
   const { start, exit } = watch;
   let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
-  let [time, cost, rounds, left] = [0, 0, 0, 0];
+  let [time, cost, rounds, left] = [0, 0, watch.begins, 0];
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
   let aside = watch.guards.map(() => 0);

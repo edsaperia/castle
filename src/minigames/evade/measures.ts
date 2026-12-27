@@ -13,7 +13,7 @@ export interface Watching {
   readonly pace: number;
   /** How long he stands at each end of it, least and most. */
   readonly stands: readonly [number, number];
-  /** How sure he gets in a second, close by: from his ? to his ! is seven tenths of it. */
+  /** How sure he gets in a second, close by: from his ? to his ! is eight tenths of it. */
   readonly notices: number;
   /** The found way past stays unseen by somebody this many seconds early or late at any step of it. */
   readonly margin: number;
@@ -23,10 +23,10 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** Harder with each round: they see further, stand for less long, and from round 3 there may be two of them. */
 export const WATCHING: Readonly<Record<Round, Watching>> = {
-  1: { guards: 1, reach: metres(6), halfAngle: radians(30), pace: metres(0.8), stands: [4.5, 6], notices: 0.5, margin: 1.5 },
-  2: { guards: 1, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.6, margin: 1.2 },
-  3: { guards: 2, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.7, margin: 1 },
-  4: { guards: 2, reach: metres(8), halfAngle: radians(38), pace: metres(1), stands: [3, 4.5], notices: 0.85, margin: 0.8 },
+  1: { guards: 1, reach: metres(6), halfAngle: radians(30), pace: metres(0.8), stands: [4.5, 6], notices: 0.65, margin: 1.5 },
+  2: { guards: 1, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.75, margin: 1.2 },
+  3: { guards: 2, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.8, margin: 1 },
+  4: { guards: 2, reach: metres(8), halfAngle: radians(38), pace: metres(1), stands: [3, 4.5], notices: 0.9, margin: 0.8 },
   5: { guards: 2, reach: metres(9), halfAngle: radians(42), pace: metres(1.1), stands: [2.5, 4], notices: 1, margin: 0.6 },
 };
 
@@ -50,6 +50,8 @@ export const EVADE = {
   /** It opens with a look at the way out for so long; pushing the stick ends it sooner, but not before the other. */
   looksFor: 2.6,
   looksLeast: 0.7,
+  /** Whoever walks straight on is seen, if they set off within so long of that look's end. */
+  mustWait: 1.5,
   /** Out of the scene, by another way, once so far from anywhere in it. */
   leash: metres(6),
 } as const;
@@ -64,6 +66,8 @@ export const tuningOf = (round: Round): GuardTuning => {
     // Right beside him, facing away, he hears them rather than knows it.
     catchReach: metres(0.6),
     forgetRate: 0.4,
+    // Sooner than elsewhere, so that a glimpse is answered at once, and there is longer to get out of his light.
+    suspicious: 0.2,
     searchFor: EVADE.searches,
   };
 };

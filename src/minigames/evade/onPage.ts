@@ -21,8 +21,8 @@ import { habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './w
 
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
-/** The habit is said for so long at first. */
-const HABIT = 4.5;
+/** The habit is said until then, after the rule about his light where that is told. */
+const HABIT = 12;
 const SAID_ANEW = 1;
 /** How far round them the camera may go while they are held up, the best first, and the room it would like there. */
 const HELD_FROM = [1.25, -1.25, 0.8, -0.8, 2, -2, 0] as const;
@@ -119,7 +119,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
       return isFirstPerson ? { ...at, isFirstPerson } : at;
     },
     get says() {
-      const now = saysNow(run) ?? (run.time < EVADE.looksFor + HABIT ? habit : undefined);
+      const now = saysNow(run) ?? (run.time < HABIT ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words), ...(now && { now }) };
     },

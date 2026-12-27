@@ -98,7 +98,8 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 
 - there is such a way from its start whenever one sets out, with no more than 22 s of waiting;
 - the start is never seen, and a guard can be seen from it for half of the round at least, so that it can be learnt from there;
-- whoever walks straight through is seen, from six moments in ten at least.
+- whoever walks straight through is noticed, from a third of the round's moments at least, and always when they set off as it opens: the rounds begin at such a moment, so there is always something to wait for;
+- there is somewhere to look at the way out from as it opens, with no guard before it.
 
 | Round | Guards | See | Margin |
 | --- | --- | --- | --- |
@@ -111,6 +112,8 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 None of these has been ruled on by Ed. All of them are in `measures.ts`. The heist's first round asks for round 1, its second for 2 and its third for 3, and for others where the rooms have none.
 
 **Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise (`run.noise`) turns the head of every guard who hears it. `?minigame=evade&round=1` opens it by itself.
+
+**Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has not been played by anybody new. Four of the six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
 
 `test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 
