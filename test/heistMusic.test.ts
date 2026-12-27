@@ -7,7 +7,7 @@ import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
 import { TENSIONS, tensionAt } from '../src/music/game/tension';
 import { CREW, type Crew } from '../src/music/game/tunes';
-import { CASTLE_MUSIC, createHeistMusic, cueAfter, knockAt, momentOf, type HeistToHear } from '../src/music/heistMusic';
+import { CASTLE_MUSIC, createHeistMusic, cueAfter, knockAt, momentOf, UNDER_A_VOICE, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
@@ -242,6 +242,16 @@ describe('the music follows the heist', () => {
     music.follow(at({ state: 'waiting' }), 'fox');
     expect(asked).toEqual(['play']);
     expect(first()).toBe(SCENES.road);
+  });
+
+  it('goes down under a voice and back up to where it was set, though it is set meanwhile', () => {
+    const { asked, music } = listen('{"isOn":true,"volume":0.8}');
+    music.duck(true);
+    music.duck(true);
+    music.set({ volume: 0.4 });
+    music.duck(false);
+    expect(asked.map((one) => Number(one.replace('volume ', '')))).toEqual([0.8 * UNDER_A_VOICE, 0.4 * UNDER_A_VOICE, 0.4]);
+    expect(UNDER_A_VOICE).toBeLessThan(0.5);
   });
 
   it('marks a beat done and a thing taken, once each, and leaves the end to the finale', () => {
