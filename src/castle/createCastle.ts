@@ -82,11 +82,13 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    if (beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
+    const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
+    if (hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
       if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
       spare ??= plan;
     }
-    if (tried >= HEIST.castlesTried) return spare ?? plan;
+    // A friend who cannot be sprung is worse than few beats, or no window: for a jail it goes on looking.
+    if (tried >= HEIST.castlesTried && (spare || hasJail) || tried >= HEIST.jailsTried) return spare ?? plan;
     next = plan.seed + 1;
   }
 }

@@ -16,12 +16,13 @@ import { metres } from '../../scale';
 import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
+import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
 import { NAMES } from '../crewNames';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
-import { closingShot, ease, openingShot, type Shot } from './shots';
-import { createTelling, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
+import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
+import { createTelling, FREED, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -43,6 +44,8 @@ export interface Change {
   readonly isFlown?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
+  /** Or if it is a friend, who comes out now. */
+  readonly friend?: Freed;
   readonly progress: Progress;
   /** What the narrator says: of the scene just done, and of the next. */
   readonly words: readonly [done: string, next: string];
@@ -74,11 +77,16 @@ export interface ScenesPage {
   over(isEnd: boolean): void;
 }
 
+/** Another of the crew in a scene, who walks and acts in it. */
+export interface Cast { readonly who: CrewName; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }; readonly vx: number; readonly vz: number; readonly doing: Doing; readonly pose?: (own: Pose) => Partial<Pose> }
+
 export interface Scenes {
   readonly isPlaying: boolean;
   /** What part of the change is shown, for the page and the checks. */
   readonly part: Part | undefined;
   begin(change: Change, from: View, player: Player, facing: number): void;
+  /** Somebody else in the picture, who moves in it: in place of where the heist has them. */
+  readonly cast: Cast | undefined;
   /** Lets time pass, and moves the player's body while it is acted. */
   advance(seconds: number, walk: () => Walk): void;
   /** Where the camera was over the castle, once a change has ended there. */
@@ -128,6 +136,12 @@ const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: me
 const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
 /** Up to it at a walk, in grid units a second, but never for longer than this. */
 const [STEPS, LONGEST] = [0.75, 0.85];
+/** A friend let out, in seconds: the other steps back, they come out, they greet each other, and that is over; they speak from the first of that. */
+const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], meets: [2.05, 2.5], greets: [2.1, 2.7], over: [4.4, 4.9] } as const;
+/** How near they come to each other for a hug: 0.5 m. */
+const HUGS = metres(0.5);
+const HUGGING: readonly [Limb, Limb] = [{ swing: 1.2, spread: 0.45, bend: 0.75 }, { swing: 1.35, spread: 0.35, bend: 0.75 }];
+const BOWING: readonly [Limb, Limb] = [{ swing: 0.7, spread: -0.15, bend: 1.5 }, { swing: -0.5, spread: 0.5, bend: 0.3 }];
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
 /** From one who is away to the next: each of a film's ways in turn. */
@@ -169,6 +183,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Whether it is taken by their own movement; and the table's height over their feet, in metres. */
   let own: { readonly table: number } | undefined;
   let grip: { x: number; y: number; z: number } | undefined;
+  let cast: Cast | undefined;
   let closing: Shot | undefined;
   let opening: Shot | undefined;
   let cut: ReturnType<Scenes['takeCut']>;
@@ -203,7 +218,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -215,6 +230,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   function goOn() {
     if (isGoneOn) return;
     isGoneOn = true;
+    cast = undefined;
     carry(undefined);
     putAway();
     [doing, facing, arms] = [{}, undefined, undefined];
@@ -224,7 +240,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   function stop() {
     carry(undefined);
     putAway();
-    [shots, isHeldAtEnd, index] = [[], false, 0];
+    [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -283,9 +299,41 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** How far it bends to a thing that is further off than its arms are long. */
   const leaning = ({ at }: ThingToTake) => (stand ? Math.min(0.7, Math.max(0, Math.hypot(stand.x - at.x, stand.z - at.z) - ARMS[1]) * 3) : 0);
 
+  /** A friend comes out of their cell to whoever let them out, and they greet each other. */
+  function meet(walk: Walk, friend: Freed, t: number, seconds: number) {
+    const { from, to, stands } = friend;
+    const isHug = GREETS[friend.who] === 'hug';
+    const met = ease(within(GREETING.meets, t)) * (1 - ease(within(GREETING.over, t))) * (isHug ? 1 : 0);
+    const greets = ease(within(GREETING.greets, t)) * (1 - ease(within(GREETING.over, t)));
+    // Each goes half of the way that is left between them.
+    const apart = Math.hypot(stands.x - to.x, stands.z - to.z);
+    const nearer = (met * Math.max(0, apart - HUGS)) / 2 / (apart || 1);
+    const [fx, fz] = [to.x + (stands.x - to.x) * nearer, to.z + (stands.z - to.z) * nearer];
+    const [sx, sz] = [stands.x + (to.x - stands.x) * nearer, stands.z + (to.z - stands.z) * nearer];
+    const back = ease(within(GREETING.back, t));
+    const [x, z] = [mix(start!.player.x, sx, back), mix(start!.player.z, sz, back)];
+    walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x, z, vx: seconds > 0 ? (x - player.x) / seconds : 0, vz: seconds > 0 ? (z - player.z) / seconds : 0, standing: true }));
+    facing = start!.facing + wrap(stands.yaw - start!.facing) * ease(within([0, 0.7], t));
+    doing = { feels: 'delighted' };
+    const comes = within(GREETING.comes, t);
+    const at = { x: mix(from.x, fx, comes), y: to.y, z: mix(from.z, fz, comes), yaw: from.yaw + wrap(to.yaw - from.yaw) * ease(within([0.2, 0.8], t)) };
+    const by = seconds > 0 && cast ? [(at.x - cast.at.x) / seconds, (at.z - cast.at.z) / seconds] : [0, 0];
+    cast = { who: friend.who, at, vx: by[0], vz: by[1], doing: { feels: 'delighted' }, pose: (own) => greeting(own, greets, isHug) };
+    holding = { out: 0, up: 0, away: 0 };
+    hugs = isHug ? greets : 0;
+    if (t >= GREETING.greets[0]) say(friend.words, friend.who);
+  }
+  /** How far into a hug whoever is played is. */
+  let hugs = 0;
+  const greeting = (own: Pose, k: number, isHug: boolean): Partial<Pose> => {
+    const limbs = isHug ? HUGGING : BOWING;
+    return { lean: own.lean + (isHug ? 0.14 : 0.62) * k, arms: [mixLimb(own.arms[0], limbs[0], k), mixLimb(own.arms[1], limbs[1], k)], head: { ...own.head, pitch: mix(own.head.pitch, isHug ? 0.05 : -0.35, k), roll: isHug ? 0.18 * k : own.head.roll } };
+  };
+
   /** The scene's end, acted. */
   function act(walk: Walk, seconds: number) {
     if (!change || !start || !timeline) return;
+    if (change.friend) return meet(walk, change.friend, (time / timeline.pieces[index].seconds) * FREED, seconds);
     const pace = timeline.pieces[index].seconds / (change.thing ? (own ? OWN.all : TAKING.all) : 2.1);
     const t = time / pace;
     const { thing } = change;
@@ -418,7 +466,9 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get over() { return left; },
     get doing() { return doing; },
     get facing() { return facing; },
+    get cast() { return cast; },
     pose(own) {
+      if (part === 'closing' && hugs > 0) return greeting(own, hugs, true);
       if (part !== 'closing' || !arms || holding.out <= 0) return undefined;
       const { out, up, away, on = 0 } = holding;
       const both = own.arms.map((arm, i) => mixLimb(mixLimb(mixLimb(arm, arms![i], out), HELD[i], up), AWAY[i], away)).map((arm) => (on > 0 ? mixLimb(arm, on < 0.99 ? CROWNING : { swing: 0.1, spread: 0.12, bend: 0.3 }, ease(on)) : arm));
@@ -439,7 +489,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       start = { player, facing: faced };
       stand = next.thing && standBy(level, player, next.thing);
       const at = { x: stand?.x ?? player.x, y: player.y, z: stand?.z ?? player.z };
-      closing = closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
+      closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
       body.classList.add('in-change');
       reach(timeline.pieces[0].part);
     },

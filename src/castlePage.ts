@@ -252,7 +252,10 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
   const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
-  for (const { who, at } of others) {
+  for (const { who, at: own, doing: does } of others) {
+    // In a scene that they are in themselves, they are where that has them.
+    const cast = scenes.cast?.who === who ? scenes.cast : undefined;
+    const at = cast?.at ?? own;
     let one = waiting.get(who);
     if (!one) {
       const animal = animalNamed(who);
@@ -261,10 +264,10 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
       one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
       waiting.set(who, one);
     }
-    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true };
-    one.motion.advance(standing, seconds, at.yaw);
+    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true, vx: cast?.vx ?? 0, vz: cast?.vz ?? 0 };
+    one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? does);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
-    one.figure.apply(one.motion.pose());
+    one.figure.apply(one.motion.pose(cast?.pose?.(one.motion.pose())));
   }
 }
 /** How much nearer things look aiming down the sights, and how much they look so now. */
@@ -722,6 +725,8 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
+    const line = heistPlay.takeLine();
+    if (line) scenes.tell(line.words, line.who, 3);
     lookForEscapes();
     // Started again, or switched off, in the middle of a change.
     if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();

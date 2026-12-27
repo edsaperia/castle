@@ -2,11 +2,13 @@
 import type { BeatKind } from './beats/kind';
 import { out } from './beats/out';
 import { pickUp } from './beats/pickUp';
+import { spring } from './beats/spring';
 import { walk } from './beats/walk';
 
 export const BEAT_KINDS: readonly BeatKind[] = [
   walk,
   pickUp,
+  spring,
   out,
 ];
 
