@@ -117,6 +117,8 @@ try {
   // Every beat of the first round, and then the offer is taken.
   while (!(await now()).isOffered) await doBeat((await now()).beat);
   await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays, null, limit);
+  // While it is still shown who was let out, the scene says where the player stands.
+  await skipChange(page);
   await picture('mousehold-offer');
   await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.offerWays.outAt; placePlayer(x, y + 0.02, z); });
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
