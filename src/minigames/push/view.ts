@@ -2,19 +2,36 @@
 // comes, paw prints for the next move. Five draws.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { crateShape, flagstonesShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
+import { setLid } from '../../castle/lid';
+import { metres } from '../../scale';
+import { crateShape, flagstonesShape, jointsShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
 import type { PushRun } from './run';
 
-export interface PushView { draw(run: PushRun): void; dispose(): void }
+export interface PushView {
+  /** `lift` is how far the room's lid is off, from 0 to 1. */
+  draw(run: PushRun, lift: number): void;
+  dispose(): void;
+}
+
+/** How the squares look: `?pushFloor=joints` shows only joints on the castle's own floor, for comparing (docs/PUSH.md). */
+const floorLook = () => (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pushFloor') ?? '');
 
 /** A crate fills so much of its square. */
 export const CRATE = 0.82;
 /** The lamp over the floor: how bright, and how high over it. */
 const LAMP = { strength: 4, high: 1.7 };
+/** With the lid off: nothing lower than a knee goes, and the room's walls are kept so high; it comes off from over the room. */
+const KNEE = metres(0.45);
+const KEPT = metres(2.2);
+const OVER = metres(8);
+/** Round the board, what is in front of it goes: more on the near side, where the dog's head and the crates' tops reach. */
+const SEEN = { side: metres(0.3), near: metres(1), far: metres(0.1) };
+/** The dark ground under the room: how far round, how far under its floor, and its colour. */
+const UNDER = { reach: metres(60), below: metres(0.3), colour: 0x16130f };
 /** Things on the floor stand so high over it, clear of its own stone. */
 const LIFT = 0.004;
 /** The flagstones' own thickness, which what stands on them stands on. */
@@ -23,11 +40,15 @@ const ON_STONE = 0.015 + 0.004;
 export function createPushView({ group, carried, library }: MinigameStage, floor: PushFloor, run: PushRun): PushView {
   const { board } = run.puzzle;
   const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), carried);
-  // The squares are flagstones of the castle's own carved stone, each its own tone, with a dark joint round it.
-  const stone = library ? library.get('Carved stone').clone() : new THREE.MeshLambertMaterial();
+  // The squares: flagstones of the castle's carved stone, each its own tone with a dark joint round it; or only dark
+  // joints on the castle's own floor.
+  const isJoints = floorLook() === 'joints';
+  const stone = isJoints ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+    : library ? library.get('Carved stone').clone() : new THREE.MeshLambertMaterial();
   stone.vertexColors = true;
-  lightByCarried(stone, carried);
-  const chalk = new THREE.Mesh(flagstonesShape(floor.open, floor.width, SQUARE, library?.span('Carved stone') ?? 1, (square) => 0.82 + 0.16 * ((Math.sin(square * 12.9898) * 43758.5453) % 1 + 1) % 1), stone);
+  if (!isJoints) lightByCarried(stone, carried);
+  const chalk = new THREE.Mesh(isJoints ? jointsShape(floor.open, floor.width, SQUARE)
+    : flagstonesShape(floor.open, floor.width, SQUARE, library?.span('Carved stone') ?? 1, (square) => 0.82 + 0.16 * ((Math.sin(square * 12.9898) * 43758.5453) % 1 + 1) % 1), stone);
   chalk.receiveShadow = true;
   const turn = Math.atan2(-floor.right.z, floor.right.x);
   chalk.position.set(floor.origin.x, floor.origin.y + LIFT, floor.origin.z);
@@ -36,6 +57,10 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   const lamp = new THREE.PointLight(0xffdcae, LAMP.strength, 0, 2);
   const middle = squareAt(floor, Math.floor(floor.height / 2) * floor.width + Math.floor(floor.width / 2));
   lamp.position.set(middle.x, middle.y + LAMP.high, middle.z);
+  // Dark ground a little under the floor, all round: from high over a room, where the rooms round it are not drawn, it is
+  // what shows, and not the sky through them.
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(UNDER.reach, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: UNDER.colour }));
+  ground.position.set(middle.x, floor.origin.y - UNDER.below, middle.z);
   const plates = [false, true].map((isHeld) => {
     const mesh = new THREE.InstancedMesh(plateShape(SQUARE, isHeld), material, board.plates.length);
     mesh.frustumCulled = false;
@@ -49,7 +74,7 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   const here = new THREE.Mesh(squareShape(SQUARE), glow());
   const held = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
   (held.material as THREE.MeshBasicMaterial).opacity = 0.9;
-  group.add(chalk, lamp, ...plates, crates, paws, here, held);
+  group.add(chalk, lamp, ground, ...plates, crates, paws, here, held);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -57,8 +82,14 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   const worldWay = (way: Way) => ({ x: floor.right.x * AHEAD[way][0] + floor.away.x * AHEAD[way][1], z: floor.right.z * AHEAD[way][0] + floor.away.z * AHEAD[way][1] });
 
   return {
-    draw(own) {
+    draw(own, lift) {
       const { state, moving } = own;
+      const half = SQUARE / 2;
+      setLid(lift <= 0 ? undefined : {
+        origin: floor.origin, right: floor.right, away: floor.away, room: floor.extent,
+        board: { left: -half - SEEN.side, right: (floor.width - 1) * SQUARE + half + SEEN.side, near: -half - SEEN.near, far: (floor.height - 1) * SQUARE + half + SEEN.far },
+        knee: OVER + (KNEE - OVER) * lift, walls: OVER + (KEPT - OVER) * lift,
+      });
       // The plates, dull or lit by what stands on them.
       const counts = [0, 0];
       for (const plate of board.plates) {
@@ -108,9 +139,10 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
       group.updateMatrixWorld(true);
     },
     dispose() {
-      group.remove(chalk, lamp, ...plates, crates, paws, here, held);
+      setLid(undefined);
+      group.remove(chalk, lamp, ground, ...plates, crates, paws, here, held);
       lamp.dispose();
-      for (const mesh of [chalk, paws, here, held]) {
+      for (const mesh of [chalk, ground, paws, here, held]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

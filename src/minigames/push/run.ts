@@ -39,7 +39,7 @@ export interface PushRun {
 /** A push of the stick less than this is no push. */
 const DEAD = 0.45;
 /** How long the dog stands proud before it is over. */
-const PROUD = 2.4;
+export const PROUD = 2.4;
 const MOST_KEPT = 24;
 
 /** The way the stick points, if far enough: along whichever of a row or a column is nearer. */

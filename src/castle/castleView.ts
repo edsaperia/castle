@@ -35,6 +35,7 @@ import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
+import { coverWithLid } from './lid';
 import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
@@ -234,6 +235,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const wide = new THREE.PerspectiveCamera();
   const inFront = new THREE.Frustum();
   const lookedAlong = { yaw: 0, pitch: 0 };
+  let lookedFromInside: View['sightFrom'];
 
   /** Shows what is in sight and in front of the player: stone, land, pieces and lamps. */
   function showParts({ rooms: groups, sheets, stone, land, sightlines, features, props }: Shown, view: View, half: number) {
@@ -331,6 +333,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const tufts = createTuftsView(made, { ...dressed, garden: { ...dressed.garden, covered: [...dressed.garden.covered, ...passageCover(castle.onLand['secret passage'])] } }, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
       const outside = groupOf([sheets.batch.mesh, ...features.flatMap(({ outside: own }) => own ?? []), land.object, tufts.object]);
       const object = groupOf([...rooms.values(), ...stone.meshes, outside, ...features.flatMap(({ object: own }) => own ?? [])]);
+      // Before its shaders are made, so that taking a room's lid off later costs nothing then (lid.ts).
+      coverWithLid(object, object.getObjectByName('Minigame'));
       object.updateMatrixWorld(true);
       object.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       // These come and go, and set their own places.
@@ -393,6 +397,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store));
       const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
+      coverWithLid(all);
       await renderer.compileAsync(all, camera, scene);
       if (into !== shown) {
         for (const one of props) one.dispose();
@@ -411,7 +416,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     },
 
     redrawNext() { changed = true; },
-    draw(view, seconds, carrier = view, zoom = 1) {
+    draw(view, seconds, carrier = view, aimed = 1) {
+      const zoom = aimed * (view.zoom ?? 1);
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));
       if (Math.abs(fov - camera.fov) > 0.01) {
         camera.fov = fov;
@@ -438,12 +444,14 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
       const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
-      const isOld = stoodAt === '' || isResized || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
+      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {
         lookedFrom.set(view.x, view.y, view.z);
         Object.assign(lookedAlong, { yaw: view.yaw, pitch: view.pitch });
-        // Not all round, for that would take three times as long.
-        sight = shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y, facingOf(view, half + TURN_AGAIN));
+        // Not all round, for that would take three times as long; but all round from inside a room whose lid is off.
+        const { sightFrom: from } = view;
+        lookedFromInside = from;
+        sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y, facingOf(view, half + TURN_AGAIN));
       }
       // A step of a hand's breadth is worth choosing again how finely to draw what is near.
       if (place !== stoodAt) {

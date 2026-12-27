@@ -1,9 +1,8 @@
 // A floor for Dog's push, found in any castle: squares of about a metre laid over a store room's, a cellar's or a hall's
-// floor, those that are clear of walls, pillars and furniture, and a place for the camera above the near end that sees
-// them all. The stone is asked for all of it, so nothing here knows how a room was built.
+// floor, those that are clear of walls, pillars and furniture, and a camera high over it, as over a doll's house whose
+// lid is off (`castle/lid.ts`). The stone is asked for all of it, so nothing here knows how a room was built.
 import type { Storeys } from '../../castle/storeys';
 import { isRoom } from '../../castle/storeys';
-import type { Lamp } from '../../castle/lamps';
 import type { WorkRooms } from '../../castle/workRooms';
 import type { Room } from '../../floorplan/floorPlan';
 import { castIn } from '../../play/bolts';
@@ -15,6 +14,9 @@ import { metres } from '../../scale';
 import type { View } from '../../player/walk';
 import { ROUNDS, type Round } from '../frame';
 import { PUSH, SQUARE } from './measures';
+
+/** A stretch of a floor's own plane, measured along `right` and `away` from `origin`, in grid units. */
+export interface Stretch { readonly left: number; readonly right: number; readonly near: number; readonly far: number }
 
 export interface PushFloor {
   readonly round: Round;
@@ -30,7 +32,12 @@ export interface PushFloor {
   readonly origin: Vec;
   readonly right: Vec;
   readonly away: Vec;
+  /** The room's own plan, with its walls, on the floor's plane. */
+  readonly extent: Stretch;
+  /** High over the floor, looking down on all of it, with what is in sight worked out from inside the room. */
   readonly camera: View;
+  /** Low behind the dog's shoulder as it comes in, where the camera rises from and comes down to. */
+  readonly close: View;
 }
 
 /** The rooms it suits, the best first. */
@@ -40,14 +47,24 @@ const LEVEL = metres(0.06);
 const CLEAR = metres(1.3);
 /** At least so much of the squares laid must be clear, and joined to where the dog comes in. */
 const ENOUGH = 0.72;
-/** The camera: how high over the floor, and how far back from the near row, to try. */
-/** As high as the ceiling lets it, less a little, and no higher than this; no lower than the last. */
-const HIGHEST = metres(7);
-const LOWEST = metres(2.6);
-const BACK = [3.6, 3, 2.4, 1.8, 1.2, 0.6];
+/** How steeply the camera may look down on the floor, in degrees: steeply enough that rows are rows, not so that crates lose their sides. */
+const LOOKS_DOWN = [55, 56, 57, 58, 59, 60];
+/** The room's walls are so thick, at most, past the middles of the squares at its edge. */
+const WALLS = metres(1.2);
+/** Behind the dog's shoulder: so far back at most, so high over the floor, and looking down so much. */
+const CLOSE = { back: metres(1.8), high: metres(1.3), pitch: -0.3 };
+/**
+ * The camera over the floor sees so many times narrower than the page's own view, from so much further off: the far rows
+ * are then nearly as deep as the near ones.
+ */
+const NARROW = 4;
+/** No further off than this, in grid units. */
+const FURTHEST = 200;
+/** At most so many rooms are tried, the kinds it suits best first, for each size. */
+const ROOMS_LOOKED_AT = 400;
+/** Where what is in sight is worked out from: over the middle of the floor, at an eye's height. */
+const INSIDE = metres(1.5);
 
-/** So many rooms with a floor are compared. */
-const ROOMS_TRIED = 5;
 
 /** The four ways a floor can be laid: the way its rows go, away from the camera, and its columns to the right of that. */
 const LAYS: readonly { away: Vec; right: Vec }[] = [
@@ -67,11 +84,10 @@ export const squareAt = (floor: Pick<PushFloor, 'origin' | 'right' | 'away' | 'w
   };
 };
 
-function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, isLoose: boolean, size: readonly [number, number], hangers: readonly Hanger[]): PushFloor | undefined {
+function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, size: readonly [number, number]): PushFloor | undefined {
   const cast = castIn(level);
   const height = (room.floor - 1) * 2;
   const cells = room.cells.map((id) => storeys.cells.get(id)!.centre);
-  const others = [...storeys.cells.values()].map(({ id, centre }) => ({ id, centre }));
   const inRoom = new Set(room.cells);
   const [first] = cells;
   const y = level.surfaceBelow(first[0], -first[1], height + metres(0.6), height - metres(1.2));
@@ -84,24 +100,32 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
   const along = Math.ceil((z0 - (Math.min(...zs) - 1.2)) / SQUARE) + 1;
   const shift = rng() < 0.5 ? 0 : SQUARE / 2;
   const at = (i: number, j: number) => ({ x: x0 + shift + i * SQUARE, z: z0 - shift - j * SQUARE });
-  const clear = new Uint8Array(across * along);
+  // Only the cells near the room can be nearer a square than the room's own.
+  const [left, right, near, far] = [Math.min(...xs) - 2.5, Math.max(...xs) + 2.5, Math.min(...zs) - 2.5, Math.max(...zs) + 2.5];
+  const others = [...storeys.cells.values()].filter(({ centre: [cx, cy] }) => cx > left && cx < right && -cy > near && -cy < far);
+  /** The squares in the room's own cells, clear or not: by the nearest cell's middle. */
+  const inside: { x: number; z: number; i: number; j: number }[] = [];
   for (let j = 0; j < along; j++) {
     for (let i = 0; i < across; i++) {
       const { x, z } = at(i, j);
-      // In this room's cells, by the nearest cell's middle.
       let [best, nearest] = [Infinity, ''];
       for (const { id, centre: [cx, cy] } of others) {
-        const far = (cx - x) ** 2 + (cy + z) ** 2;
-        if (far < best) [best, nearest] = [far, id];
+        const away = (cx - x) ** 2 + (cy + z) ** 2;
+        if (away < best) [best, nearest] = [away, id];
       }
-      if (!inRoom.has(nearest)) continue;
-      const q = SQUARE * 0.4;
-      const isLevel = [[0, 0], [q, q], [-q, q], [q, -q], [-q, -q]].every(([dx, dz]) => {
-        const floor = level.surfaceBelow(x + dx, z + dz, y + metres(0.5), y - metres(0.5));
-        return floor !== undefined && Math.abs(floor - y) < LEVEL;
-      });
-      if (isLevel && !level.nearest(x, z, y + metres(0.08), y + CLEAR, SQUARE * 0.48)) clear[j * across + i] = 1;
+      if (inRoom.has(nearest)) inside.push({ x, z, i, j });
     }
+  }
+  // Too small a room for the floor asked for is not looked at more closely.
+  if (inside.length < ENOUGH * size[0] * size[1]) return undefined;
+  const clear = new Uint8Array(across * along);
+  for (const { x, z, i, j } of inside) {
+    const q = SQUARE * 0.4;
+    const isLevel = [[0, 0], [q, q], [-q, q], [q, -q], [-q, -q]].every(([dx, dz]) => {
+      const floor = level.surfaceBelow(x + dx, z + dz, y + metres(0.5), y - metres(0.5));
+      return floor !== undefined && Math.abs(floor - y) < LEVEL;
+    });
+    if (isLevel && !level.nearest(x, z, y + metres(0.08), y + CLEAR, SQUARE * 0.48)) clear[j * across + i] = 1;
   }
   const isClear = (i: number, j: number) => i >= 0 && j >= 0 && i < across && j < along && clear[j * across + i] === 1;
   const lattice = (lay: number, a: number, b: number, column: number, row: number): [number, number] =>
@@ -132,29 +156,14 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
     const [i, j] = lattice(lay, a, b, 0, 0);
     const origin = { x: at(i, j).x, y, z: at(i, j).z };
     const { away, right } = LAYS[lay];
+    const along = (x: number, z: number, way: Vec) => (x - origin.x) * way.x + (z - origin.z) * way.z;
+    const us = inside.map(({ x, z }) => along(x, z, right));
+    const vs = inside.map(({ x, z }) => along(x, z, away));
+    const extent = { left: Math.min(...us) - WALLS, right: Math.max(...us) + WALLS, near: Math.min(...vs) - WALLS, far: Math.max(...vs) + WALLS };
     const floor = { width, height: depth, origin, away, right, open: joined };
-    const found = cameraFor(level, cast, floor, isLoose, hangers);
-    if (!found || !found.seen[entry]) continue;
-    const played = joinedFrom(found.seen, width, depth, entry);
-    if (played.reduce((sum, one) => sum + one, 0) < ENOUGH * width * depth * 0.9) continue;
-    return { round, seed, room: room.id, width, height: depth, open: played, entry, origin, right, away, camera: found.view };
+    return { round, seed, room: room.id, width, height: depth, open: joined, entry, origin, right, away, extent, camera: cameraFor(floor), close: closeTo(cast, floor, entry) };
   }
   return undefined;
-}
-
-/** What hangs in a room and is not in the level, but hides what is behind it: a chandelier, as a ball. */
-export interface Hanger { readonly x: number; readonly y: number; readonly z: number; readonly radius: number }
-
-/** The castle's chandeliers, each as a ball round its candles and arms. */
-export const hangersOf = (lamps: readonly Lamp[]): Hanger[] => lamps
-  .filter(({ kind }) => kind === 'Chandelier')
-  .map(({ at: [x, y, z] }) => ({ x, y: z - metres(0.6), z: -y, radius: metres(1) }));
-
-/** Whether a line from `from` along `unit`, `far` long, passes through a ball. */
-function passesBy(from: Vec, unit: Vec, far: number, { x, y, z, radius }: Hanger): boolean {
-  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
-  const along = Math.max(0, Math.min(far, dx * unit.x + dy * unit.y + dz * unit.z));
-  return Math.hypot(dx - unit.x * along, dy - unit.y * along, dz - unit.z * along) < radius;
 }
 
 /** The squares of `open` that can be walked to from `from`. */
@@ -178,137 +187,163 @@ function joinedFrom(open: Uint8Array, width: number, height: number, from: numbe
   return joined;
 }
 
-/** How wide the picture is for its height, at least: a phone held sideways is wider still, a tablet about so. */
 const WIDE = 1.75;
 /**
  * Where on the picture the floor may be, as shares of half its height from its middle: below the task and the words at its
- * top, and out of its two lower corners, where the stick, the button and the small buttons are. Looser where nothing fits.
+ * top, and out of its two lower corners, where the stick, the button and the small buttons are.
  */
-const FRAME = {
-  tight: { top: 0.6, foot: -0.94, side: WIDE * 0.96, corner: 1.2, cornerTop: -0.08 },
-  loose: { top: 0.78, foot: -0.97, side: WIDE * 0.98, corner: 1.4, cornerTop: -0.35 },
-} as const;
+// On a phone 844 by 390, the stick reaches 143 px in from the left, and the small buttons start 712 px in, 215 px down:
+// 1.43 and 1.49 half-heights out from the middle, and 0.1 below it.
+const FRAME = { top: 0.6, foot: -0.94, side: WIDE * 0.96, corner: 1.4, cornerTop: -0.1 } as const;
 
-/**
- * The pitch at which every point is in the picture, within `FRAME`, with the most room to spare; undefined if there is none.
- */
-function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, isLoose: boolean): number | undefined {
-  const frame = isLoose ? FRAME.loose : FRAME.tight;
-  const tan = Math.tan(half);
-  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  let best: { pitch: number; room: number } | undefined;
-  for (let pitch = -1.4; pitch <= -0.3; pitch += 0.02) {
-    const [ps, pc] = [Math.sin(pitch), Math.cos(pitch)];
-    let room = Infinity;
-    for (const { x, y, z } of points) {
-      const [dx, dy, dz] = [x - eye.x, y - eye.y, z - eye.z];
-      // Into the camera's own frame: right, up and ahead; then on to the picture.
-      const right = dx * cos - dz * sin;
-      const level = -dx * sin - dz * cos;
-      const ahead = level * pc + dy * ps;
-      const up = dy * pc - level * ps;
-      if (ahead <= 0.05) {
-        room = -Infinity;
-        break;
-      }
-      const [across, high] = [right / ahead / tan, up / ahead / tan];
-      const inCorner = Math.max(frame.corner - Math.abs(across), high - frame.cornerTop);
-      room = Math.min(room, frame.top - high, high - frame.foot, frame.side - Math.abs(across), inCorner);
-    }
-    if (room >= 0 && (!best || room > best.room)) best = { pitch, room };
+/** How much room every point has to spare in the picture from an eye, within `FRAME`; below 0 if one is out of it. */
+export function roomInPicture(eye: Vec & { zoom?: number }, yaw: number, pitch: number, points: readonly Vec[]): number {
+  const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (eye.zoom ?? 1);
+  const [sin, cos, ps, pc] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)];
+  let room = Infinity;
+  for (const { x, y, z } of points) {
+    const [across, high] = onPicture(sin, cos, ps, pc, tan, x - eye.x, y - eye.y, z - eye.z);
+    if (high === undefined) return -Infinity;
+    const inCorner = Math.max(FRAME.corner - Math.abs(across), high - FRAME.cornerTop);
+    room = Math.min(room, FRAME.top - high, high - FRAME.foot, FRAME.side - Math.abs(across), inCorner);
   }
-  return best?.pitch;
+  return room;
 }
 
-/** A place above the near end that sees all the floor, under the ceiling and clear of the walls; undefined if there is none. */
-function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, isLoose: boolean, hangers: readonly Hanger[]): { view: View; seen: Uint8Array } | undefined {
+/** Where a point is on the picture, as shares of half its height from its middle; `high` undefined if it is behind. */
+function onPicture(sin: number, cos: number, ps: number, pc: number, tan: number, dx: number, dy: number, dz: number): [number, number | undefined] {
+  // Into the camera's own frame: right, up and ahead; then on to the picture.
+  const right = dx * cos - dz * sin;
+  const level = -dx * sin - dz * cos;
+  const ahead = level * pc + dy * ps;
+  const up = dy * pc - level * ps;
+  return ahead <= 0.05 ? [0, undefined] : [right / ahead / tan, up / ahead / tan];
+}
+
+/** What a picture of the floor must hold: every corner of every square, and the dog and the crates on the far row. */
+export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>): Vec[] {
   const { width, height, origin, away, right, open } = floor;
   const point = (column: number, row: number, up = 0) => ({
     x: origin.x + (right.x * column + away.x * row) * SQUARE,
     y: origin.y + up,
     z: origin.z + (right.z * column + away.z * row) * SQUARE,
   });
-  const middle = (width - 1) / 2;
-  const yaw = Math.atan2(-away.x, -away.z);
   const corners: Vec[] = [];
   for (let square = 0; square < open.length; square++) {
     if (!open[square]) continue;
     const [column, row] = [square % width, Math.floor(square / width)];
     for (const [dc, dr] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) corners.push(point(column + dc, row + dr));
-    // The dog standing on the far row, up to its middle, and the crates there.
     if (row === height - 1) corners.push(point(column, row, metres(0.9)));
   }
-  const half = (FIELD_OF_VIEW * Math.PI) / 360;
-  // How high the room is over the near end of the floor, where the camera goes.
-  const under = point(middle, 0, metres(0.3));
-  const ceiling = (cast(under, { x: 0, y: 1, z: 0 }, HIGHEST + metres(1))?.distance ?? HIGHEST + metres(1)) + metres(0.3);
-  const highs: number[] = [];
-  for (let high = Math.min(HIGHEST, ceiling - metres(0.5)); high >= LOWEST; high -= metres(0.4)) highs.push(high);
-  for (const high of highs) {
-    for (const back of BACK) {
-      const eye = point(middle, -back, high);
-      if (level.nearest(eye.x, eye.z, eye.y - metres(0.3), eye.y + metres(0.3), metres(0.35))) continue;
-      // Not through a wall from the floor's own near end, and not up in the vault.
-      const from = point(middle, 0, high);
-      const to = { x: eye.x - from.x, y: 0, z: eye.z - from.z };
-      const far = Math.hypot(to.x, to.z);
-      if (far > 0 && cast(from, { x: to.x / far, y: 0, z: to.z / far }, far + metres(0.2))) continue;
-      if (cast(eye, { x: 0, y: 1, z: 0 }, metres(0.3))) continue;
-      // Every corner of every square on the floor, and the tops of crates on the far row, in the picture, clear of the words
-      // at its top and the buttons at its foot: the camera's pitch with the most room to spare.
-      const pitch = framing(eye, yaw, corners, half, isLoose);
-      if (pitch === undefined) continue;
-      // Every square in sight, at the height of a crate's middle and of its top: a pillar outside the floor can hide it.
-      const isSeen = (column: number, row: number, up: number) => {
-        const at = point(column, row, up);
-        const way = { x: at.x - eye.x, y: at.y - eye.y, z: at.z - eye.z };
-        const size = Math.hypot(way.x, way.y, way.z);
-        const unit = { x: way.x / size, y: way.y / size, z: way.z / size };
-        return !cast(eye, unit, size - metres(0.25)) && !hangers.some((hanger) => passesBy(eye, unit, size, hanger));
-      };
-      // What it cannot see is not played on: it is stone, for the puzzle. Too much of that, and this place will not do.
-      const seen = new Uint8Array(open.length);
-      let hidden = 0;
-      for (let square = 0; square < open.length; square++) {
-        if (!open[square]) continue;
-        const [column, row] = [square % width, Math.floor(square / width)];
-        if (isSeen(column, row, metres(0.4)) && isSeen(column, row, metres(0.8))) seen[square] = 1;
-        else hidden++;
-      }
-      if (hidden > open.length * (isLoose ? 0.2 : 0.08)) continue;
-      return { view: { ...eye, yaw, pitch }, seen };
-    }
+  return corners;
+}
+
+/**
+ * Straight on to the floor and steeply down on it, as near as it can be with all of it in the picture, clear of the words
+ * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
+ * the way and no ceiling is over it.
+ */
+function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>): View {
+  let best: { view: View; depth: number } | undefined;
+  for (const degrees of LOOKS_DOWN) {
+    const view = cameraAt(floor, (degrees * Math.PI) / 180);
+    const depth = shallowest(view, floor);
+    if (!best || depth > best.depth + 1e-9) best = { view, depth };
   }
-  return undefined;
+  return best!.view;
+}
+
+/** As near as it can be, looking down so steeply. */
+function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, down: number): View {
+  const { width, height, origin, away, right } = floor;
+  const corners = cornersOf(floor);
+  const yaw = Math.atan2(-away.x, -away.z);
+  // Back along the way it looks.
+  const back = { x: away.x * Math.cos(down), y: Math.sin(down), z: away.z * Math.cos(down) };
+  let best: { far: number; room: number; eye: Vec } | undefined;
+  for (let shift = -1.5; shift <= 1.5001; shift += 0.1) {
+    const [column, row] = [(width - 1) / 2, (height - 1) / 2 + shift];
+    const aim = { x: origin.x + (right.x * column + away.x * row) * SQUARE, y: origin.y, z: origin.z + (right.z * column + away.z * row) * SQUARE };
+    // Further off, the floor is smaller in the picture, so the nearest distance at which it fits is found by halving.
+    const from = (far: number) => ({ x: aim.x - back.x * far, y: aim.y + back.y * far, z: aim.z - back.z * far, zoom: NARROW });
+    let [near, far] = [0.5, FURTHEST];
+    if (roomInPicture(from(far), yaw, -down, corners) < 0) continue;
+    while (far - near > 0.01) {
+      const half = (near + far) / 2;
+      if (roomInPicture(from(half), yaw, -down, corners) < 0) near = half;
+      else far = half;
+    }
+    const eye = from(far);
+    const room = roomInPicture(eye, yaw, -down, corners);
+    if (!best || far < best.far - 0.02 || (far < best.far + 0.02 && room > best.room)) best = { far, room, eye };
+  }
+  const middle = { x: origin.x + (right.x * (width - 1) / 2 + away.x * (height - 1) / 2) * SQUARE, z: origin.z + (right.z * (width - 1) / 2 + away.z * (height - 1) / 2) * SQUARE };
+  return { ...best!.eye, yaw, pitch: -down, sightFrom: { x: middle.x, y: origin.y + INSIDE, z: middle.z } };
+}
+
+/** How deep the shallowest square is on the picture, as a share of its whole height: from its near edge to its far one, through its middle. */
+export function shallowest(eye: View, floor: Pick<PushFloor, 'width' | 'origin' | 'away' | 'right' | 'open'>): number {
+  const { width, origin, away, right, open } = floor;
+  const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (eye.zoom ?? 1);
+  const [sin, cos, ps, pc] = [Math.sin(eye.yaw), Math.cos(eye.yaw), Math.sin(eye.pitch), Math.cos(eye.pitch)];
+  const high = (column: number, row: number) => {
+    const [x, z] = [origin.x + (right.x * column + away.x * row) * SQUARE, origin.z + (right.z * column + away.z * row) * SQUARE];
+    return onPicture(sin, cos, ps, pc, tan, x - eye.x, origin.y - eye.y, z - eye.z)[1] ?? 0;
+  };
+  let least = Infinity;
+  for (let square = 0; square < open.length; square++) {
+    if (!open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    least = Math.min(least, (high(column, row + 0.5) - high(column, row - 0.5)) / 2);
+  }
+  return least;
+}
+
+/** Low behind the dog's shoulder on the square where it comes in, as far back as the room lets it. */
+function closeTo(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'origin' | 'away' | 'right' | 'width'>, entry: number): View {
+  const { origin, away, right } = floor;
+  const at = { x: origin.x + right.x * entry * SQUARE, y: origin.y + CLOSE.high, z: origin.z + right.z * entry * SQUARE };
+  const hit = cast(at, { x: -away.x, y: 0, z: -away.z }, CLOSE.back + metres(0.4));
+  const back = Math.max(0, Math.min(CLOSE.back, (hit?.distance ?? Infinity) - metres(0.4)));
+  return { x: at.x - away.x * back, y: at.y, z: at.z - away.z * back, yaw: Math.atan2(-away.x, -away.z), pitch: CLOSE.pitch };
 }
 
 /** The floor a castle has for a round and a seed, in `room` if one is named. The same castle, round and seed always give the same. */
-export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string, hangers: readonly Hanger[] = []): PushFloor | undefined {
+export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string): PushFloor | undefined {
   if (!level.cast) return undefined;
-  const rng = createRng((seed * 6113 + round * 3307) ^ 0x51d0);
+  // The rooms in an order that is the seed's alone, the kinds it suits best first, so that every round of one heist
+  // looks along the same order, each from another place in it: rounds 1, 3 and 5 are not in one room where there are
+  // rooms enough.
+  const order = createRng((seed * 6113) ^ 0x51d0);
   const kindOf = (room: Room) => (workRooms.get(room.id)?.use === 'store room' ? 'store room' : room.kind);
   const rooms = storeys.plan.rooms
     .filter((room) => (inRoom === undefined ? KINDS.includes(kindOf(room)) : room.id === inRoom) && isRoom(room) && !room.openToSky)
-    .map((room) => ({ room, worth: KINDS.indexOf(kindOf(room)) + rng() * 1.5 }))
-    .sort((p, q) => p.worth - q.worth);
-  // Of the first few rooms that have one, the one with the clearest floor and the camera highest over it: pillars and
-  // furniture hide the squares behind them, and a low camera makes the far rows small.
-  // The round's own size first, then smaller ones, where a castle has no room for it.
-  const sizes = ROUNDS.filter((one) => one <= round).reverse().map((one) => PUSH[one].size);
-  let best: { floor: PushFloor; worth: number } | undefined;
-  for (const size of sizes) {
-    for (const isLoose of [false, true]) {
-      let found = 0;
-      for (const { room } of rooms.slice(0, 16)) {
-        const floor = tryRoom(storeys, level, room, round, seed, rng, isLoose, size, hangers);
+    .map((room) => ({ room, worth: KINDS.indexOf(kindOf(room)) + order() * 1.5 }))
+    .sort((p, q) => p.worth - q.worth)
+    .slice(0, ROOMS_LOOKED_AT);
+  // Each room tried with its own numbers, so that whether it has a floor does not hang on the rooms tried before it.
+  const tried = (room: Room, size: readonly [number, number], own: Round) => tryRoom(storeys, level, room, own, seed, createRng((seed * 6113 + own * 3307 + [...room.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7)) ^ 0x51d0), size);
+  /** The first room in the order with a floor for a round, not one of `avoid` if another will do; its own size first. */
+  const first = (own: Round, avoid: ReadonlySet<string>): PushFloor | undefined => {
+    for (const size of ROUNDS.filter((one) => one <= own).reverse().map((one) => PUSH[one].size)) {
+      let fallback: PushFloor | undefined;
+      for (const { room } of rooms) {
+        if (avoid.has(room.id) && fallback) continue;
+        const floor = tried(room, size, own);
         if (!floor) continue;
-        const clear = floor.open.reduce((sum, one) => sum + one, 0) / floor.open.length;
-        const worth = clear * 10 + (floor.camera.y - floor.origin.y) * 2 - KINDS.indexOf(kindOf(room)) * 0.2;
-        if (!best || worth > best.worth) best = { floor, worth };
-        if (++found >= ROOMS_TRIED) break;
+        if (!avoid.has(room.id)) return floor;
+        fallback = floor;
       }
-      if (best) return best.floor;
+      if (fallback) return fallback;
     }
+    return undefined;
+  };
+  // Round 3 is not where round 1 was, and round 5 is where neither was, where the castle has rooms enough; the rounds
+  // between avoid what the round before them avoided, and so are mostly where it was.
+  const avoid = new Set<string>();
+  for (const odd of ROUNDS.filter((one) => one % 2 === 1 && one < round - (round % 2 === 0 ? 1 : 0))) {
+    const room = first(odd, avoid)?.room;
+    if (room) avoid.add(room);
   }
-  return best?.floor;
+  return first(round, avoid);
 }
