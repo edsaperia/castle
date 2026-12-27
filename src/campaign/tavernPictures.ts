@@ -78,5 +78,5 @@ const hotel = () => {
 };
 
 export const TAVERN_PICTURES: Readonly<Record<string, () => string>> = {
-  mousehold: barn, 'belfry-crag': alehouse, houndsmoor: shepherds, goosemere: harbour, 'peacock-bridge': coaching, owlscar: lodge, foxhall: hotel,
+  mousehold: barn, 'belfry-crag': alehouse, houndsmoor: shepherds, goosemere: harbour, bearbridge: coaching, owlscar: lodge, foxhall: hotel,
 };

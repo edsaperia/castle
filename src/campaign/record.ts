@@ -47,12 +47,15 @@ export function createRecord(store: Store | undefined, castles: readonly Campaig
     return own;
   }
 
-  const starsOf = (id: string) => starsIn(read().stars, id);
+  /** The most there are under its id now, and any it had before. The old ones are left where they are, for an older version of the game. */
+  const bestIn = (stars: Record<string, unknown>, id: string): Stars =>
+    Math.max(...[id, ...castles.find((one) => one.id === id)?.was ?? []].map((one) => starsIn(stars, one))) as Stars;
+  const starsOf = (id: string) => bestIn(read().stars, id);
   const isOpen = (castle: CampaignCastle) => {
     const { stars } = read();
     // One that was put in before a castle already won is open too.
     const at = castles.indexOf(castle);
-    return at === 0 || castles.some(({ id }, i) => i >= at - 1 && starsIn(stars, id) > 0);
+    return at === 0 || castles.some(({ id }, i) => i >= at - 1 && bestIn(stars, id) > 0);
   };
   const furthest = () => [...castles].reverse().find(isOpen) ?? castles[0];
 
@@ -62,7 +65,7 @@ export function createRecord(store: Store | undefined, castles: readonly Campaig
     get furthest() { return furthest(); },
     won(id, stars) {
       const entry = read();
-      if (stars <= starsIn(entry.stars, id)) return undefined;
+      if (stars <= bestIn(entry.stars, id)) return undefined;
       const before = furthest();
       own = { ...entry, stars: { ...entry.stars, [id]: stars } };
       try { store?.setItem(KEY, JSON.stringify(own)); } catch { /* It holds for this visit. */ }

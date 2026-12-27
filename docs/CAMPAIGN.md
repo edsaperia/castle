@@ -51,6 +51,7 @@ The crown is counted by itself, for it is worth more than all the rest.
 One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "stars": { "mousehold": 2 } }`. Nothing is sent anywhere. Which castles are open, who is in the crew and where they stand are worked out from it each time (`record.ts`).
 
 - **Another version of the game** may have other castles. A star of a castle not known here is left as it is, and so is anything else in the entry. A castle put in before one already won is open.
+- **A castle whose id changes** keeps the old one in `was`: its stars and its addresses go on, as Bearbridge's do from `peacock-bridge`.
 - **What cannot be read** is moved to `castle campaign unread`, and the campaign begins again.
 - **A browser that keeps nothing** plays it for that visit.
 - Safari may clear a site's storage after seven days without a visit, unless it is on the home screen.

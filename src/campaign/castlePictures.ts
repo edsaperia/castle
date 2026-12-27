@@ -134,7 +134,7 @@ export const CASTLE_PICTURES: Readonly<Record<string, Picture>> = {
   'belfry-crag': { castle: belfry, find: hanging, findAt: [100, -52] },
   houndsmoor: { castle: houndsmoor, find: bone, findAt: [20, 142] },
   goosemere: { castle: goosemere, find: crossing, findAt: [-136, -30] },
-  'peacock-bridge': { castle: bearbridge, find: scratched, findAt: [-112, -118] },
+  bearbridge: { castle: bearbridge, find: scratched, findAt: [-112, -118] },
   owlscar: { castle: owlscar, find: snowOwl, findAt: [126, 0] },
   foxhall: { castle: foxhall, find: henhouse, findAt: [95, 170] },
 };
