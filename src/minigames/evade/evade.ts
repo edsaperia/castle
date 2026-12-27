@@ -13,6 +13,7 @@ import { EVADE, tuningOf } from './measures';
 import type { Watch } from './place';
 import { lookOf, poseAt, type Spot } from './round';
 import { isClearIn } from './sight';
+import { withPeople } from './solid';
 
 export type EvadeKind = 'unsure' | 'calm' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
 
@@ -80,6 +81,8 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
     return { ...pose, look: lookOf(pose) + aside[i] };
   });
 
+  const peopled = withPeople(level, lookers);
+
   function paceOf({ vx, vz, crouching }: Player): Pace {
     const speed = Math.hypot(vx, vz);
     return speed < metres(0.15) ? 'still' : crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
@@ -105,7 +108,7 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
       return;
     }
     const pitch = Math.min(STEEPEST_LOOK, Math.max(-STEEPEST_LOOK, player.pitch + (asked.turnUp ?? 0)));
-    player = walkOn(level, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
+    player = walkOn(peopled, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
 
     const pace = paceOf(player);
     const own = player.crouching ? low : tuning;

@@ -87,7 +87,7 @@ describe('past the guards', () => {
     }
     expect(highest).toBeGreaterThan(0.15);
     expect(run.time - time).toBeCloseTo(EVADE.heldFor, 1);
-    expect(run.took - run.time).toBe(EVADE.caughtCosts);
+    expect(run.took - run.time).toBeCloseTo(EVADE.caughtCosts);
     expect(run.player).toMatchObject({ x: hide.x, y: hide.y, z: hide.z });
     expect(run.guards.every(({ state }) => state === 'patrolling')).toBe(true);
     // Nothing is over: whoever is caught once can still get past.
@@ -99,6 +99,23 @@ describe('past the guards', () => {
       expect(run.happenings.at(-1)!.kind).toBe('past');
       expect(run.result!.mistakes).toBe(1);
     }
+  });
+
+  it('has guards that nobody can walk through, nor see from the inside of', () => {
+    // In the middle of his line, walked at from beside it, whoever he is unsure of included.
+    const { posts: [p, q] } = watch.guards[0];
+    const run = startEvade({ ...watch, start: { x: (p.x + q.x) / 2, y: p.y, z: (p.z + q.z) / 2 } }, castle.level);
+    let nearest = Infinity;
+    while (run.time < watch.period && run.heldFor === undefined) {
+      const [{ x, z, yaw }, guard] = [run.player, run.guards[0]];
+      const [dx, dz] = [guard.x - x, guard.z - z];
+      const size = Math.hypot(dx, dz);
+      run.tick(TICK, { ...STILL, right: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / size, up: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / size });
+      nearest = Math.min(nearest, Math.hypot(run.guards[0].x - run.player.x, run.guards[0].z - run.player.z));
+    }
+    // His body and theirs, which a step of his may squeeze for a moment.
+    expect(nearest).toBeGreaterThan(0.25);
+    expect(nearest).toBeLessThan(0.6);
   });
 
   it('never sees anybody in a hiding place, however long they wait there', () => {

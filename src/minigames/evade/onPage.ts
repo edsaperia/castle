@@ -11,6 +11,7 @@ import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
 import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
+import { withPeople } from './solid';
 import { createEvadeView, type EvadeView } from './view';
 import { habitOf, resultWords, saysNow, taskOf, type Sight } from './words';
 
@@ -51,7 +52,7 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
 export function evading(castle: OpenCastle, watch: Watch): Playing & { run: EvadeRun } {
   const { level } = castle;
   const run = startEvade(watch, level);
-  const follow = createFollowCamera(level);
+  const follow = createFollowCamera(withPeople(level, () => run.guards));
   const task = taskOf(watch, beyond(castle, watch));
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
