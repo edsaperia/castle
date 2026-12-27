@@ -98,7 +98,10 @@ for (const [castle, seed, who, name] of CASTLES) {
     await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`pick the lock on ${one}’s door, `), name, limit);
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    // The eye is where Mouse's head is, so nothing of Mouse is before the lock.
+    await page.waitForFunction(() => (window as any).castleChecks.fox().isDrawn === false, null, limit);
     await page.waitForTimeout(2500);
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.fox().isDrawn), false);
     await picture('1-lock');
     await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 6; });
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
