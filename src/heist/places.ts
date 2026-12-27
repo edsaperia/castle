@@ -202,8 +202,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
 }
 
 /**
- * Whether a place by a wall is clear of everything the castle has put there: furniture, what hangs on the walls, and the
- * leaves of its doors where they stand open against them. For a link's key to hang where it can be seen (links.ts).
+ * Whether a place by a wall is clear of everything the castle has put there: furniture, what hangs on the walls, the
+ * leaves of its doors where they stand open against them, and low windows. For a link's key to hang where it can be seen (links.ts).
  */
 export function clearOf(dressed: DressedCastle): (x: number, y: number, height: number) => boolean {
   const all = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.map(({ at, model }) => {
@@ -211,7 +211,13 @@ export function clearOf(dressed: DressedCastle): (x: number, y: number, height: 
     // A door's leaf turns on its hinge, and lies along the wall as far as it is wide.
     return { at, reach: (kind === 'Door leaf' || kind === 'Iron gate leaf' ? width : Math.max(width, furniture?.depth ?? 0) / 2) + 0.25 };
   }));
-  return (x, y, height) => !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach);
+  // And a window, whose foot comes down to where a key would hang: up to 0.8 over the floor.
+  const windows = dressed.windows.map(({ cell, side, width, foot, top }) => {
+    const { from, to } = dressed.storeys.cells.get(cell)!.sides[side];
+    return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, reach: width / 2 + 0.25, foot, top };
+  });
+  return (x, y, height) => !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach)
+    && !windows.some((one) => one.foot < height + 0.8 && one.top > height && Math.hypot(one.x - x, one.y - y) < one.reach);
 }
 
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */

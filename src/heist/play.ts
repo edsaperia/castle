@@ -85,6 +85,9 @@ export interface HeistPlay {
   readonly keys: readonly KeyInPlay[];
   /** The rooms the links have left dark so far (links.ts), for the checks. */
   readonly dark: ReadonlySet<string>;
+  /** The line about a link's key said in place of the way's in the last picture, and who is played, for the checks. */
+  readonly keyLine: string | undefined;
+  readonly playing: CrewName | undefined;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
   /** The line the player is given now. */
@@ -249,6 +252,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let keys: KeyInPlay[] = [];
   /** The rooms the links have left dark so far: their lamps shot out. */
   const dark = new Set<string>();
+  /** The line about a link's key said in place of the way's, in the last picture, if any. */
+  let keyLineNow: string | undefined;
   let guiding: Guiding | undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   let arrived: { words: string; left: number } | undefined;
@@ -719,6 +724,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get doors() { return doors; },
     get keys() { return keys; },
     get dark() { return dark; },
+    get keyLine() { return keyLineNow; },
+    get playing() { return playing; },
     get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
     get stage() { return guiding?.words; },
@@ -1063,6 +1070,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
       const isAtDoor = clock.state === 'running' && plan.beats[clock.beat]?.kind === 'unbar' && room === plan.beats[clock.beat].where.room;
       const keyWords = clock.state === 'running' && !leaving ? keyLine(player) : undefined;
+      keyLineNow = keyWords;
       const words = guiding && (keyWords ?? (isAtDoor ? DOOR_LINES.near : leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words));
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
       // Aloud, that it is blown is said once, with the first step of the way out.

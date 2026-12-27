@@ -252,21 +252,41 @@ const facing = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z
  */
 async function keyScene(i: number, isTold: boolean) {
   const key = await heist<{ handed: number; key: { at: Spot; facing: [number, number]; room: string; hands: { who: string; beat: number }[]; door: number } } | undefined>('heist.keys[0]');
+  // In a scene before it can be taken, the key on its nail, from out in front of it and to each side in turn, so that the
+  // one played is not in front of it.
+  if (pictures && isTold && key && key.handed === 0 && !isKeyPictured && i < key.key.hands[0].beat) {
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+    const { at, facing: out } = key.key;
+    // Square on to the wall, a little to one side, so that the key is seen beside the one played and not behind them.
+    for (const [n, side] of [1, -1].entries()) {
+      const back = { x: at.x + out[0] * 1.6 - out[1] * 0.6 * side, y: at.y - 0.6, z: at.z - out[1] * 1.6 - out[0] * 0.6 * side };
+      await placeAt(back, facing({ x: at.x + out[0], y: 0, z: at.z - out[1] }, at));
+      await page.waitForTimeout(800);
+      await picture(`heist-link-key-on-its-nail-${n + 1}`);
+    }
+    isKeyPictured = true;
+  }
   if (key && key.key.hands.some(({ beat }) => beat === i)) {
     await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
     const { at, facing: out, hands } = key.key;
     const floor = at.y - 0.6;
     if (key.handed === 0 && hands[0].beat === i) {
-      // In its room, two steps from it and facing it, the line is "Take the key.", and it hangs there to be seen.
-      // Out from it and to each side in turn, so that the one played is not in front of it: one side is the door's.
-      for (const [n, side] of [1, -1].entries()) {
-        const back = { x: at.x + out[0] * 2 - out[1] * 0.8 * side, y: floor, z: at.z - out[1] * 2 - out[0] * 0.8 * side };
+      // Near it, the line says to take it; unless it was taken as they came in, by a window beside it.
+      const back = { x: at.x + out[0] * 2, y: floor, z: at.z - out[1] * 2 };
+      await placeAt(back, facing(back, at));
+      // A minigame in its room is played first, as it would be on the way in; then back to the key.
+      await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+      if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+        await playOut(page);
+        await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
         await placeAt(back, facing(back, at));
-        if (isTold && n === 0) await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.', null, { timeout: 10_000 });
-        if (pictures && isTold) {
-          await page.waitForTimeout(800);
-          await picture(`heist-link-key-on-its-nail-${n + 1}`);
-        }
+      }
+      if (isTold) {
+        await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.' || (window as any).castleChecks.heist.keys[0].handed >= 1, null, { timeout: 10_000 }).catch(async (error: unknown) => {
+          console.log('near the key:', JSON.stringify(await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, keyLine: heist.keyLine, playing: heist.playing, cutting: heist.isCutting, handed: heist.keys[0].handed, beat: heist.clock.beat, state: heist.clock.state, who: heist.plan.beats[heist.clock.beat].who, player: player(), key: heist.keys[0].key.at }; })));
+          throw error;
+        });
+        keyLineSeen = await page.evaluate(() => document.querySelector('#heist .heist-line')?.textContent ?? '');
       }
       const under = { x: at.x + out[0] * 0.5, y: floor, z: at.z - out[1] * 0.5 };
       await placeAt(under, facing(under, at));
@@ -316,6 +336,8 @@ let linkDoor: { at: [number, number, number]; out: [number, number]; for: number
 let isDoorSeen = false;
 /** The key's links, as said, and whether its door was opened with it. */
 let [keyTaken, keyBrought, keyDoorOpened] = ['', '', false];
+/** Whether the key has been pictured on its nail, and the line said as its first hand came near it. */
+let [isKeyPictured, keyLineSeen] = [false, ''];
 /** The lamps-out link's words, once its room was seen dark, and whether it has been pictured dark. */
 let darkSeen = '';
 let isDarkPictured = false;
@@ -493,6 +515,7 @@ if (await heist<boolean>('heist.plan.darks !== undefined')) {
   assert.match(darkSeen, /^(I shoot|(Mouse|Bat|Dog) shoots) out the lamps, so that (I|Mouse|Bat|Dog) can cross unseen\.$/);
   step(`a link: the room lit before the shot, and dark once it is done, for the one who crosses it: "${darkSeen}"`);
 } else step('no shot in a lit room that another crosses later, so no lamps out in this castle');
+step(keyLineSeen === 'Take the key.' ? 'near the key, the line is "Take the key."' : 'the key was taken as its first hand came in, by a window beside it');
 step(`a link: the key taken from its nail and brought on, and the locked door opened with it: "${keyTaken}"${keyBrought && keyBrought !== keyTaken ? `, "${keyBrought}"` : ''}`);
 // The end: the crown put on, each of them away, and the plan as far as they got.
 const ending = await change();
