@@ -96,9 +96,9 @@ describe('the ways into a room', () => {
 
   it('are kept clear through each neck of a room, and only there', () => {
     const [{ castle: { storeys, plan } }] = castles;
-    // Four cells in a line, each a neck to the next, with one doorway in the second.
-    const line = plan.rooms.find(({ id }) => id === 'chamber-82')!;
-    expect(line.cells).toEqual(['main:12,-6', 'gap:11,-7', 'main:10,-8', 'gap:9,-9']);
+    // Four cells in a line, each a neck to the next, with one doorway in the third.
+    const line = plan.rooms.find(({ floor, cells }) => floor === 5 && cells.includes('main:12,-6'))!;
+    expect([...line.cells].sort()).toEqual(['gap:11,-7', 'gap:9,-9', 'main:10,-8', 'main:12,-6']);
     expect(lanesOf(storeys, line)).toMatchObject({ doorways: [{}], necks: [{}, {}, {}], between: [] });
     // Each neck's lane is 0.5 units long and 0.32 wide, and its middle is the middle of the side between two cells.
     for (const neck of lanesOf(storeys, line).necks) expect([neck.long, neck.wide]).toEqual([expect.closeTo(0.25, 6), 0.16]);

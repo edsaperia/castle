@@ -16,13 +16,15 @@ shared with the guards (`src/prototypes/mode.ts`, agreed with the guards builder
 |---|---|---|
 | Shoot the crossbow; with something in the hands, throw it gently | click (once the mouse is locked), or G | **Fire** |
 | Throw the grappling hook; press again to let go of the rope | Q | **Hook** |
-| Grab a wall or a ceiling, and climb | hold Space | **Grab**: the first press takes hold, the second lets go |
+| Grab a wall or a ceiling, and climb | hold Space (a tap jumps) | **Jump**: it jumps and takes hold of what the paws can reach; pressed again, it lets go (Ed, 2026-12-26: "jump is also climb") |
+| Aim down the crossbow's sights | hold Z | **Aim**: pressed on, and pressed again to lower it |
 | Pick up what the crosshair is on, or a bolt; put down what is held | E, or the right mouse button | **Use** |
 
-On a phone the four round buttons, 56 px across, sit in the bottom right corner, below and right of most of the half of
-the screen that a swipe looks round with. A touch that lands on a button never turns the view. Grab stays held from one
-press to the next because the thumb that would hold it is the one that looks round. It lets go by itself once a climb is
-over. The move stick moves the player while they climb, hang or cling, as it does on foot. A crosshair is in the middle,
+On a phone the four round buttons (Hook, Aim, Use, Fire), 56 px across, sit in the bottom right corner, below and right
+of most of the half of the screen that a swipe looks round with, with Crouch and Jump to their left. A touch that lands
+on a button never turns the view. A hold taken by Jump stays from one press to the next because the thumb that would
+hold it is the one that looks round. It lets go by itself once a climb is over, or just after a jump that caught
+nothing. Aim stays on the same way, so the looking thumb can steady the aim. The move stick moves the player while they climb, hang or cling, as it does on foot. A crosshair is in the middle,
 and a short sign under it says what was refused ("Out of reach", "Nothing to hold", "Too low", "Nothing to pick up",
 "No bolts left: pick some up", "Too tired to hold on"). The bolts left, and the stamina while it is short of full, are
 at the top.
@@ -68,7 +70,7 @@ that undoes them.
 - The rope **pulls** the player straight towards the hold at 5 m/s, stopped by what is in the way. At a top the player
   is put over its edge, standing, and the rope is let go. Overhead, or where the pull is stopped, they **hang**.
 - Hanging, forward on the stick climbs up the rope and back lets it out, at 1.2 m/s, and its sides swing. Once the feet
-  are on the ground the rope is let go. **Grab** while hanging takes a ceiling or wall within reach.
+  are on the ground the rope is let go. **Jump** (Space) while hanging takes a ceiling or wall within reach.
 
 ## Climbing (`climb.ts`)
 
@@ -97,6 +99,24 @@ that undoes them.
   what they land on, and bounce off walls with 30% of their pace.
 - Furniture and the castle's own props stay put. The things to carry are the prototypes' own, laid when they are first
   turned on in a castle.
+
+## The crown (`carry.ts`, `startingThings.ts`)
+
+Ed (2026-12-26): "You can pick up the crown, which puts it on your head."
+
+- The crown on its stand in the top room is one of the things to carry. **Use** on it puts it on the head, which leaves
+  the hands free: the crossbow still shoots, and other things can be carried. It can be reached inside the block that
+  its stand is met as.
+- It stays on while climbing, hanging, running and being chased.
+- **Use** with nothing to pick up takes it off into the hands, and **Use** again puts it down, as anything else held.
+  **Fire** throws it.
+- Starting again, or being caught by a guard, sends it back to its stand, whether it was worn or held. Where it was put
+  down, it stays.
+- In **third person** it sits on the fox's head between the ears, at 40% of its size on the stand (18 cm across), on the
+  fox's `head` attachment (`src/crew/figure.ts`). In **first person** it sits round the eye as a crown on a head would,
+  so only a thin gold sliver of its band's front shows at the top of the view, wherever the player looks.
+- While it is on its stand the castle draws its own crown there. Once it is taken, the castle's is hidden
+  (`playStage.crownOnStand`) and the prototypes draw it wherever it is.
 
 ## The code
 

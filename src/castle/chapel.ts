@@ -2,6 +2,7 @@
 // chapel is the longest tall destination room; its east end is the end of its long way farthest from its doors, where
 // the altar stands against the wall. Pews face it in rows either side of a clear way down each cell's middle; the
 // pulpit, the lectern, the font and a tomb take places off every route and clear of every door.
+import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -9,7 +10,7 @@ import type { RoomLamp } from './daylight';
 import { overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
 import type { Furnishing, Furnishings, Model } from './furnish';
-import { FLOOR, HALF_WALL } from './measures';
+import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Side, Storeys } from './storeys';
 
 /** The sizes of the pieces, in units, as the props make them (src/props/church.ts). */
@@ -26,6 +27,12 @@ export type ChurchKind = keyof typeof PIECES;
 
 /** Half the clear way down a cell's middle, between the pews either side. */
 export const AISLE = 0.18;
+/** A window's sill stands out from its wall: what is against a wall with one stands this much off it. */
+const CLEAR_OF_SILL = 0.04;
+/** The floor is clear this far in from the middle of a doorway's wall. */
+const BEFORE_DOORS = 0.45;
+/** The pulpit's sounding board would be up in the vault of a lower room. */
+const PULPIT_FLOORS = 2;
 /** How close a piece may come to a corner of the plan, where a pillar may stand. */
 const CLEAR_OF_PILLARS = 0.3;
 
@@ -62,7 +69,10 @@ function longWay(storeys: Storeys, room: Room): { way: Point; length: number } {
 
 /** The rooms that could be chapels, best first: by their kind, then the longest. A castle with many destination rooms has two chapels, any other one. */
 export function chapelRooms(plan: FloorPlan, storeys: Storeys): { candidates: Room[]; wanted: number } {
-  const destinations = plan.rooms.filter(({ kind }) => kind === 'destinationRoom');
+  // One that a heist's plan asked for is the chapel, whatever its size. No room asked for something else is.
+  const asked = plan.rooms.filter(({ purpose }) => purpose === 'chapel');
+  if (asked.length > 0) return { candidates: asked, wanted: asked.length };
+  const destinations = plan.rooms.filter(({ kind, purpose }) => kind === 'destinationRoom' && !purpose);
   const tierOf = (room: Room) => TIERS.findIndex((isFit) => isFit(room));
   const candidates = destinations.filter((room) => tierOf(room) >= 0)
     .sort((a, b) => tierOf(a) - tierOf(b) || longWay(storeys, b).length - longWay(storeys, a).length || a.id.localeCompare(b.id));
@@ -89,7 +99,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
   const chapels: Chapel[] = [];
-  const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);
   for (const { floor, between } of storeys.grilles) for (const cell of between) waysAt.add(`${floor} ${cell}`);
@@ -139,6 +149,16 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
         const reach = 0.24 + 0.125 + 0.05;
         return strip([mx - nx * reach, my - ny * reach], [mx + nx * reach, my + ny * reach], 0.125 + 0.05);
       });
+    // And so is the floor before each of its doorways, as wide as the way through.
+    for (const { floor, kind, between, edge: [p, q] } of plan.openings) {
+      const inside = between.find((id) => own.has(id));
+      if (floor !== room.floor || kind === 'open' || !inside || between.every((id) => own.has(id))) continue;
+      const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const [cx, cy] = storeys.cells.get(inside)!.centre;
+      const [nx, ny] = leftOf(direction(p, q));
+      const to = (cx - mx) * nx + (cy - my) * ny > 0 ? BEFORE_DOORS : -BEFORE_DOORS;
+      ways.push(strip([mx, my], [mx + nx * to, my + ny * to], wayThrough(kind, Math.hypot(q[0] - p[0], q[1] - p[1])).width / 2));
+    }
     const taken: { at: Point; radius: number }[] = [];
     /** Whether a piece fits: in the room, clear of its walls, of the pillars at its corners, and of what is already there. */
     const fits = (at: Point, facing: number, { width, depth }: { width: number; depth: number }, isFree: boolean) => {
@@ -167,15 +187,25 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
       const size = PIECES[kind];
       for (const wall of [...walls].filter((one) => free(one.id) || kind === 'Altar').sort((a, b) => wanted(b) - wanted(a))) {
         if (wanted(wall) <= 0) break;
-        const at: Point = [wall.middle[0] + wall.inward[0] * HALF_WALL, wall.middle[1] + wall.inward[1] * HALF_WALL];
+        const off = HALF_WALL + (wall.window ? CLEAR_OF_SILL : 0);
+        const at: Point = [wall.middle[0] + wall.inward[0] * off, wall.middle[1] + wall.inward[1] * off];
         const facing = Math.atan2(wall.inward[1], wall.inward[0]);
         if (wall.side.length >= size.width + 0.2 && fits(at, facing, size, false)) return { at, facing, wall };
       }
       return undefined;
     };
 
-    // The altar against the east wall, best where no window is.
-    const altarAt = againstWall('Altar', (wall) => {
+    /** In an apse, an octagon by itself at the east end, the altar stands free, a little behind its middle. */
+    function inApse(): { at: Point; facing: number } | undefined {
+      const [last, next] = room.cells.map((id) => storeys.cells.get(id)!).sort((a, b) => eastOf(b.centre) - eastOf(a.centre));
+      if (room.purpose !== 'chapel' || last.cell.shape !== 'octagon' || !next || eastOf(last.centre) - eastOf(next.centre) < 0.5) return undefined;
+      const facing = Math.atan2(-east[1], -east[0]);
+      const behind = [0.4, 0.3, 0.2].map((by): Point => [last.centre[0] + east[0] * by, last.centre[1] + east[1] * by]).find((at) => fits(at, facing, PIECES.Altar, false));
+      return behind && { at: behind, facing };
+    }
+
+    // The altar in the apse, or against the east wall, best where no window is.
+    const altarAt = inApse() ?? againstWall('Altar', (wall) => {
       const westward = -(wall.inward[0] * east[0] + wall.inward[1] * east[1]);
       return westward > 0.5 ? 10 + eastOf(wall.middle) + westward - (wall.window ? 0.3 : 0) : 0;
     });
@@ -188,7 +218,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
 
     // The pulpit against a side wall in the east half, and a tomb against one in the west half.
     const sideways = (wall: (typeof walls)[number]) => Math.abs(wall.inward[0] * east[1] - wall.inward[1] * east[0]);
-    const pulpitAt = againstWall('Pulpit', (wall) => (sideways(wall) > 0.6 && eastOf(wall.middle) < eastOf([ax, ay]) - 0.3 ? sideways(wall) + eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
+    const pulpitAt = room.floorsHigh < PULPIT_FLOORS ? undefined : againstWall('Pulpit', (wall) => (sideways(wall) > 0.6 && eastOf(wall.middle) < eastOf([ax, ay]) - 0.3 ? sideways(wall) + eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
     if (pulpitAt) place('Pulpit', 0, pulpitAt.at, pulpitAt.facing, false);
     const tombAt = againstWall('Tomb', (wall) => (sideways(wall) > 0.6 && eastOf(wall.middle) < eastOf([ax, ay]) - 0.3 ? sideways(wall) - eastOf(wall.middle) * 0.01 - (wall.window ? 0.3 : 0) : 0));
     if (tombAt) place('Tomb', 0, tombAt.at, tombAt.facing, false);
@@ -215,7 +245,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
     const pew = PIECES.Pew;
     const facing = Math.atan2(east[1], east[0]);
     // A cell a route goes through is only for pews if the route goes straight along the way down its middle.
-    const alongAisle = (id: string) => !waysAt.has(`${room.floor} ${id}`) && plan.routes.every((route) => route.every((spot, i) => {
+    const alongAisle = (id: string) => !waysAt.has(`${room.floor} ${id}`) && walksOf(plan).every((route) => route.every((spot, i) => {
       if (spot.floor !== room.floor || spot.cell !== id) return true;
       return [route[i - 1], route[i + 1]].every((next) => {
         if (!next || next.floor !== room.floor || !own.has(next.cell)) return false;

@@ -4,11 +4,13 @@ import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
-import type { Room } from '../floorplan/floorPlan';
+import { isWayThrough, type Room } from '../floorplan/floorPlan';
+import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
-import { choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
+import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
-import { furnishRoom, purposeOf, RoomFloor, tasteOf, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
+import { onlyPurposes, walksOf } from './askedRooms';
+import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
@@ -110,6 +112,8 @@ const MOST_CANDLELIT = 3;
 const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
 /** A kitchen's hearth: as a fireplace, and a little more. */
 const HEARTHLIGHT = { strength: 1.5, reach: 6.5 };
+/** More portraits than this in a room and it would be a gallery of them. */
+const FEW_PORTRAITS = 3;
 const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room']);
 /** The foot of the taller sort of painting: what is lower than this may stand under one. */
 const PICTURE_FOOT = 0.56;
@@ -125,12 +129,13 @@ const GREAT_ROOM = 0.2;
 
 export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
   const { plan } = storeys;
+  const only = onlyPurposes(plan);
   const models: Model[] = [];
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
   const fires: RoomLamp[] = [];
-  const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. So are those by a grille, to look through it. */
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);
@@ -257,7 +262,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return true;
   }
   // Paintings (docs/PAINTINGS.md): the castle owns a few, each hung in several places, never twice in one room.
-  const collection = collectionOf(plan.seed);
+  const owned = collectionOf(plan.seed);
+  const collection = [...owned, ...(plan.rooms.some(({ purpose }) => purpose === 'portrait gallery') ? ancestorsOf(plan.seed) : [])];
   const hungIn = new Map<string, Set<number>>();
   const timesHung = collection.map(() => 0);
   /** The painting least hung so far that this room has not got, from among `from`. */
@@ -285,10 +291,13 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     add({ kind: UPRIGHT.has(choice.subject) ? 'Portrait painting' : 'Landscape painting', width, length: height, version: 0, painting: choice }, room, [...middle, baseOf(floor) + EYE + 0.04 - height / 2], facing);
     return true;
   }
-  const strangers = collection.flatMap((_, k) => (k < COLLECTION.portraits ? [] : [k]));
-  const family = collection.flatMap((_, k) => (k < COLLECTION.portraits ? [k] : []));
+  const strangers = owned.flatMap((_, k) => (k < COLLECTION.portraits ? [] : [k]));
+  const family = owned.flatMap((_, k) => (k < COLLECTION.portraits ? [k] : []));
   /** Anything of the collection but the family's portraits, which hang in the great hall and the galleries. */
   function hangPainting(room: Room, wall: PlainWall): boolean {
+    const portraits = [...collection.keys()].filter((k) => UPRIGHT.has(collection[k].subject));
+    if (room.purpose === 'portrait gallery') return hangChosen(room, wall, portraits);
+    if (only.has('portrait gallery')) return hangChosen(room, wall, (hungIn.get(room.id)?.size ?? 0) < FEW_PORTRAITS ? strangers : strangers.filter((k) => !portraits.includes(k)));
     return hangChosen(room, wall, uses.get(room.id) === 'gallery' ? [...family, ...strangers] : strangers);
   }
   /** Portraits of the castle's house, in its colours and under its arms, on the widest free walls of a hall's floor. */
@@ -438,16 +447,30 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** A room of one octagon: a tower's, or a round chamber. */
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
+  /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
+  const ASKED_USES: Partial<Record<StopPurpose, Use>> = { library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain' };
   function useOf(room: Room): Use {
+    const asked = room.purpose && ASKED_USES[room.purpose];
+    if (asked) return asked;
+    const use = ownUseOf(room);
+    // Nothing that would be taken for the only one of its kind.
+    if ((use === 'library' && only.has('library')) || (use === 'feast' && room.kind !== 'greatHall' && only.has('great hall'))) return 'gallery';
+    return use === 'guard' && room.kind !== 'gateHall' && only.has('guard room') ? 'plain' : use;
+  }
+  function ownUseOf(room: Room): Use {
     const work = workRooms.get(room.id);
     if (work) return work.use;
     const roll = chance(`use ${room.id}`);
+    // What would be a solar over it is another room on the ground floor.
+    const isLow = room.floor < LOWEST_BEDCHAMBER;
     switch (room.kind) {
       case 'topRoom': return 'crown';
       case 'greatHall': return 'feast';
       case 'gateHall': return 'guard';
-      case 'destinationRoom': return roll < 0.28 ? 'library' : roll < 0.52 ? 'feast' : roll < 0.78 ? 'solar' : 'gallery';
-      case 'chamber': case 'towerRoom': return isOctagon(room) ? 'plain' : roll < 0.16 ? 'library' : roll < 0.5 ? 'solar' : roll < 0.62 ? 'gallery' : roll < 0.74 ? 'guard' : 'plain';
+      case 'destinationRoom': return roll < 0.28 ? 'library' : roll < (isLow ? 0.65 : 0.52) ? 'feast' : roll < 0.78 && !isLow ? 'solar' : 'gallery';
+      case 'chamber': case 'towerRoom':
+        if (isWayThrough(room)) return roll < 0.14 ? 'library' : roll < 0.4 ? 'gallery' : roll < 0.5 ? 'guard' : 'plain';
+        return isOctagon(room) ? 'plain' : roll < 0.16 ? 'library' : roll < 0.5 ? (!isLow ? 'solar' : roll < 0.24 ? 'guard' : 'plain') : roll < 0.62 ? 'gallery' : roll < 0.74 ? 'guard' : 'plain';
       default: return 'hall';
     }
   }
@@ -490,8 +513,13 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const tallest = hasVault(room) ? 1.21 : 1.5;
     // A room too awkward for its first purpose has another.
     let [purpose, placed]: [Purpose, PlacedFurniture[]] = ['store room', []];
-    for (purpose of asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [asked ?? purposeOf(room, floor.area, neighbours, own('purpose')), 'bedchamber', 'study', 'store room'] as const) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, chance: own });
+    const suited = () => asked ?? purposeOf(room, floor.area, neighbours, own('purpose'));
+    const isFree = (one: Purpose) => asked === one || !only.has(one as StopPurpose);
+    const choices: readonly Purpose[] = isWayThrough(room) ? [suited(), ...THROUGH_INSTEAD] : asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [suited(), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const;
+    const isAsked = room.purpose !== undefined;
+    // What only one room is to be gives way to a parlour.
+    for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, chance: own });
       if (placed.length) break;
     }
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
@@ -548,6 +576,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library') furnishChamber(room, use);
   }
+  const OF_PURPOSE: Partial<Record<StopPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room' };
+  for (const room of plan.rooms) {
+    const purpose = room.purpose && OF_PURPOSE[room.purpose];
+    if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);
+  }
   for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
@@ -600,10 +633,19 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     } else if (use === 'gallery') {
       const [row] = rows();
       if (row && row.cells.length > 1) layRug(room, row.cells, row.way, 'Runner');
-      dressWalls(room, [[hangPainting, 0.75], [hangTapestry, 0.1]]);
+      dressWalls(room, room.purpose ? [[hangPainting, 1]] : [[hangPainting, 0.75], [hangTapestry, 0.1]]);
     } else if (use === 'guard') {
       if (room.kind === 'gateHall' || chance(`armour ${room.id}`) < 0.4) standArmour(room, room.kind === 'gateHall' ? 2 : 1);
-      dressWalls(room, [[standRack, 0.3], [hangTrophy, 0.25], [hangCrossed, 0.2], [hangShield, 0.12], [hangBanner, 0.08]], [[hangTrophy, 0.3], [hangShield, 0.25], [hangBanner, 0.25]]);
+      // One that was asked for has two racks at least, and a gate hall is not to be taken for it.
+      const isOnly = room.kind === 'gateHall' && only.has('guard room');
+      let racks = 0;
+      if (room.purpose) for (const wall of plainWalls(room).sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1))) {
+        if (racks < 3 && wall.floor === room.floor && !armed.has(wall.name) && standRack(room, wall)) {
+          armed.add(wall.name);
+          racks++;
+        }
+      }
+      dressWalls(room, [[isOnly ? hangTrophy : standRack, 0.3], [hangTrophy, 0.25], [hangCrossed, 0.2], [hangShield, 0.12], [hangBanner, 0.08]], [[hangTrophy, 0.3], [hangShield, 0.25], [hangBanner, 0.25]]);
     } else if (use === 'crown') {
       standArmour(room, 2);
       dressWalls(room, [[hangTapestry, 0.45], [hangBanner, 0.45]], [[hangBanner, 0.7]]);

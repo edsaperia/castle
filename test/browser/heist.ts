@@ -1,0 +1,171 @@
+// The heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
+//   node test/browser/heist.ts [folder for pictures, or -]
+// With `?heist`, the castle is built round its heist, and the player starts as the fox on the wall-walk; the clock starts as
+// they set out; each next beat puts the player where its own one of the crew is, as that animal;
+// each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
+// its target; and a plan left too long is blown, and *Start again* puts the player back at the start. The box of words
+// keeps clear of the cog. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
+const outDir = mkdtempSync(join(tmpdir(), 'castle-heist-'));
+const limit = { timeout: 120_000 };
+const step = (text: string) => console.log(`ok  ${text}`);
+
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4398, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const page = await context.newPage();
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
+const words = () => page.textContent('#heist') as Promise<string>;
+const heist = <T>(read: string) => page.evaluate((read: string) => new Function('heist', `return ${read}`)((window as any).castleChecks.heist), read) as Promise<T>;
+const placeAt = (spot: { x: number; y: number; z: number }, yaw = 0) => page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, yaw), [spot.x, spot.y, spot.z, yaw]);
+
+// The timeline page, on a phone held upright, scrolls to its last beat: with a wheel, for a script can scroll even a page
+// that is stuck.
+const upright = await (await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+await upright.goto('http://localhost:4398/castle/heist.html?seed=3');
+await upright.waitForSelector('#beats li', limit);
+await upright.mouse.move(195, 300);
+await upright.mouse.wheel(0, 100_000);
+await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beats li:last-child')!.getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 });
+await upright.close();
+step('the timeline page scrolls to its last beat on a phone');
+
+await page.goto('http://localhost:4398/castle/?heist&seed=3&time=noon&season=summer&weather=clear');
+await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
+const count = await heist<number>('heist.plan.beats.length');
+assert.ok(count >= 4, `${count} beats`);
+assert.equal(await heist<string>('heist.clock.state'), 'waiting');
+await picture('heist-0-the-road');
+// The box of words keeps clear of the cog.
+const [box, cog] = await Promise.all(['#heist', '#cog'].map((selector) => page.locator(selector).boundingBox()));
+assert.ok(box && cog && (box.x + box.width < cog.x || box.y > cog.y + cog.height), `the words at ${JSON.stringify(box)}, the cog at ${JSON.stringify(cog)}`);
+const starts = await heist<{ who: string; by: string; at: { x: number; y: number; z: number } }[]>('heist.plan.starts');
+assert.deepEqual(starts.map(({ who }) => who), ['fox', 'mouse', 'bat', 'dachshund']);
+const here = () => page.evaluate(() => { const { heist, fox } = (window as any).castleChecks; return { ...heist.player, animal: fox().animal }; }) as Promise<{ x: number; y: number; z: number; animal: string }>;
+const isAt = async (spot: { x: number; z: number }, animal: string) => {
+  // The player is where the last picture had them.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  const now = await here();
+  assert.ok(Math.hypot(now.x - spot.x, now.z - spot.z) < 0.3 && now.animal === animal, `the ${now.animal} at ${now.x}, ${now.z}, and not the ${animal} at ${spot.x}, ${spot.z}`);
+};
+await isAt(starts[0].at, 'fox');
+step(`a plan of ${count} beats is made; the player is the fox on the wall-walk, and the clock waits for them to set out`);
+
+// A few steps along: the clock starts.
+const firstWords = await heist<string>('heist.plan.beats[0].stages[0].words');
+const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
+await setOut();
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
+await page.waitForFunction((first: string) => document.querySelector('#heist')!.textContent!.includes(first), firstWords, { timeout: 10_000 });
+await picture('heist-1-setting-out');
+step(`the clock starts, with the first stage: "${firstWords}"`);
+// Into the first stage's room: the line goes on to the next stage.
+const stages = await heist<{ room: string; words: string }[]>('heist.plan.beats[0].stages');
+if (stages.length >= 2) {
+  await page.evaluate((room: string) => {
+    const { castle, placePlayer } = (window as any).castleChecks;
+    const { storeys } = castle().dressed;
+    const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
+    const [x, y] = storeys.cells.get(own.cells[0]).centre;
+    placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
+  }, stages[0].room);
+  await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), stages[1].words, { timeout: 10_000 });
+  await picture('heist-1-the-next-stage');
+  step(`in the first stage's room, the line goes on: "${stages[1].words}"`);
+}
+
+// Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
+let isThingSeen = false;
+const whose = await heist<string[]>('heist.plan.beats.map(({ who }) => who)');
+/** Where each of the crew was last. */
+const last = new Map(starts.map(({ who, at }) => [who, at]));
+for (let i = 0; i < count; i++) {
+  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
+  const item = await heist<{ at: { x: number; y: number; z: number } } | undefined>(`heist.plan.beats[${i}].item`);
+  if (item && !isThingSeen && pictures) {
+    // A step back from where it is reached, facing it.
+    const [dx, dz] = [end.x - item.at.x, end.z - item.at.z];
+    const far = Math.hypot(dx, dz) || 1;
+    const back = { x: item.at.x + (dx / far) * 0.9, y: end.y, z: item.at.z + (dz / far) * 0.9 };
+    await placeAt(back, Math.atan2(dx, dz));
+    await page.waitForTimeout(800);
+    await picture(`heist-${i + 2}-the-${(await heist<string>(`heist.plan.beats[${i}].item.kind`)).toLowerCase().replace(' ', '-')}`);
+    isThingSeen = true;
+  }
+  await placeAt(end);
+  await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
+  last.set(whose[i], end);
+  if (i < count - 1) {
+    // The picture is of whoever is next, where they were.
+    await isAt(last.get(whose[i + 1])!, whose[i + 1]);
+    const next = await heist<string>(`heist.plan.beats[${i + 1}].stages[0].words`);
+    await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), next, { timeout: 10_000 });
+    if (pictures) await page.waitForTimeout(600);
+    if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
+  }
+}
+assert.equal(await heist<string>('heist.clock.state'), 'done');
+// The crown is gone from its stand, picture after picture: the prototypes, which put it back each picture while they
+// are off, are drawn before the heist (src/castle/features.ts), and the heist hides it after them.
+await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+assert.equal(await heist<boolean>('heist.isCrownOnStand'), false);
+// The crown, gone from its stand once taken: seen from a step back from where it was reached.
+if (pictures) {
+  const crownBeat = count - 1;
+  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${crownBeat})`);
+  const crown = await heist<{ x: number; y: number; z: number }>(`heist.plan.beats[${crownBeat}].item.at`);
+  const [dx, dz] = [end.x - crown.x, end.z - crown.z];
+  const far = Math.hypot(dx, dz) || 1;
+  // From the free eye (x and y in plan, z up), for in third person the fox would stand before the stand.
+  await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.lookFrom(x, y, z, yaw, -0.25), [crown.x + (dx / far) * 1.3, -(crown.z + (dz / far) * 1.3), crown.y + 0.5, Math.atan2(dx, dz)]);
+  await page.waitForTimeout(800);
+  await picture('heist-9-the-crown-taken');
+}
+const result = await words();
+assert.match(result, /^Done, /);
+assert.equal((await page.locator('#heist li').count()), count);
+await picture('heist-9-done');
+step(`each beat's first stage shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
+
+// Start again, and wait at the gate too long: the plan is blown.
+await page.click('#heist button');
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'waiting', null, { timeout: 10_000 });
+step('Start again puts the player back at the start, with the clock waiting');
+await isAt(starts[0].at, 'fox');
+await setOut();
+const firstTarget = await heist<number>('heist.plan.beats[0].target');
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'blown', null, { timeout: (firstTarget + 60) * 1000 });
+assert.match(await words(), /^The plan is blown: \d+ s behind\./);
+await picture('heist-8-blown');
+step(`standing still, the plan is blown once over ${firstTarget} s and 30 more: "${(await words()).slice(0, 60)}…"`);
+
+// The timeline page shows the same plan for the same seed: each beat's whole sentence.
+const planned = await heist<string[]>('heist.plan.beats.map((beat) => beat.words)');
+const timeline = await context.newPage();
+timeline.on('pageerror', (error: Error) => errors.push(`timeline: ${error.message}`));
+await timeline.setViewportSize({ width: 980, height: 700 });
+await timeline.goto('http://localhost:4398/castle/heist.html?seed=3');
+await timeline.waitForFunction(() => document.querySelectorAll('#beats li').length > 0, null, limit);
+assert.deepEqual(await timeline.locator('#beats .words').allTextContents(), planned);
+assert.equal(await timeline.locator('#timeline > div').count(), planned.length);
+assert.equal(await timeline.locator('#problems li').count(), 0);
+if (pictures) await timeline.screenshot({ path: join(pictures, 'heist-timeline.jpg'), type: 'jpeg', quality: 82, fullPage: true });
+step(`the timeline page shows the same ${planned.length} beats for seed 3, and the check finds nothing wrong`);
+
+assert.deepEqual(errors, []);
+step('no errors on the page');
+await browser.close();
+await new Promise<void>((done) => server.httpServer.close(() => done()));

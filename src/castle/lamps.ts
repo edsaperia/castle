@@ -1,7 +1,9 @@
 // Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
 // large the castle, what lights a stone is always a short list.
+import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
-import type { Room } from '../floorplan/floorPlan';
+import { isWayThrough, type Room } from '../floorplan/floorPlan';
+import type { StopPurpose } from '../recipe/criticalRoute';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
@@ -44,6 +46,10 @@ const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach
 
 /** Torches are fixed this high over the floor: over the player's head where they stand out. */
 const TORCH_HEIGHT = 0.9;
+/** Rooms that a heist's plan asked for that may have a fireplace. */
+const WARM: ReadonlySet<StopPurpose> = new Set(['great hall', 'games room', 'bath room']);
+/** Two torches of one room are at least so far apart: 5 m. */
+const TORCHES_APART = 2.5;
 /** From a corner's two walls to the middle of a candelabrum. */
 const FROM_WALLS = 0.24;
 /** Candelabra on a stand are met as a post this thick. */
@@ -92,6 +98,30 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       const wall = pick(plainWalls(floor, storeys.cells.get(id)!), `torch ${room.id} ${id}`);
       return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT)] : [];
     });
+  }
+
+  const routes = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+
+  /**
+   * In a chamber that a route goes through, torches by the way: on the plain walls nearest to where it goes, as many as a
+   * corridor there would have. One that has no wall for them has candles, or a chandelier.
+   */
+  function byTheWay(room: Room, fires: readonly Lamp[]): Lamp[] {
+    const cells = room.cells.map((id) => storeys.cells.get(id)!);
+    const walked = cells.filter(({ id }) => routes.has(`${room.floor} ${id}`));
+    // A link between two routes is on neither.
+    const way = walked.length ? walked : cells;
+    const walls = cells.flatMap((cell) => plainWalls(room.floor, cell)).map((side) => {
+      const [x, y] = [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2];
+      return { side, at: [x, y], far: Math.min(...way.map(({ centre }) => Math.hypot(centre[0] - x, centre[1] - y))) };
+    }).filter(({ at }) => fires.every((one) => Math.hypot(at[0] - one.at[0], at[1] - one.at[1]) > 1)).sort((a, b) => a.far - b.far);
+    const chosen: typeof walls = [];
+    for (const one of walls) {
+      if (chosen.length < Math.ceil(way.length / 3) && chosen.every(({ at }) => Math.hypot(at[0] - one.at[0], at[1] - one.at[1]) > TORCHES_APART)) chosen.push(one);
+    }
+    if (chosen.length) return chosen.map(({ side }) => onWall('Wall torch', room.id, side, (room.floor - 1) * FLOOR + TORCH_HEIGHT));
+    const candles = candelabra(room, 1);
+    return candles.length ? candles : chandeliers(room, 1);
   }
 
   /** Candelabra in the corners of a room between two plain walls. */
@@ -171,6 +201,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'gateHall':
         return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
       case 'destinationRoom':
+        // One that a heist's plan asked for keeps its walls and corners for what it is.
+        if (room.purpose && !WARM.has(room.purpose)) return chandeliers(room, 2);
         return [...(room.cells.length >= 4 ? chandeliers(room, 2) : []), ...(!hasVault(room) || room.cells.length >= 6 ? fire(room) : []), ...candelabra(room, 2)];
       case 'corridor':
         return room.cells.length > 1 || isLit(0.4) ? torches(room, 3, room.floor) : [];
@@ -181,6 +213,10 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'stairwell':
         return wellLamps(room);
       case 'chamber':
+        if (isWayThrough(room)) {
+          const fires = room.cells.length >= 6 && !hasVault(room) && isLit(0.4) ? fire(room) : [];
+          return [...fires, ...byTheWay(room, fires), ...(!fires.length && isLit(0.6) ? candelabra(room, 1) : [])];
+        }
         if (room.cells.length >= 4 && !hasVault(room) && isLit(0.4)) return [...fire(room), ...candelabra(room, 1)];
         return isLit(0.6) ? candelabra(room, room.cells.length >= 4 ? 2 : 1) : [];
       case 'towerRoom':

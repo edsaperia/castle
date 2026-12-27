@@ -182,6 +182,17 @@ describe('the furniture of the chambers', () => {
     }
   });
 
+  // Ed, 2026-12-26: "No bedrooms below the first floor." Floor 1 of a plan is the ground, so the first floor is its floor 2.
+  it('has nothing of a bedchamber, a dressing room or a bath room on the ground floor', () => {
+    const PRIVATE = new Set<FurnitureKind>(['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed', 'Bath', 'Washstand', 'Vanity', 'Wardrobe', 'Folding screen']);
+    for (const { castle: { plan }, stood, byRoom } of castles) {
+      expect(stood.filter(({ kind, room }) => room.floor < 2 && PRIVATE.has(kind)).map(({ kind, room }) => `${kind} in ${room.id}`)).toEqual([]);
+      // Its rooms are furnished all the same, and there are bedchambers over them.
+      expect(plan.rooms.filter(({ id, floor }) => floor === 1 && byRoom.has(id)).length).toBeGreaterThan(8);
+      expect(new Set(stood.filter(({ kind }) => / bed$/.test(kind) && kind !== 'Day bed').map(({ room }) => room.floor)).size).toBeGreaterThan(1);
+    }
+  });
+
   it('lights a room by the candles on its tables, and only such a room', () => {
     for (const { castle: { furnishings: { candles } }, byRoom } of castles) {
       const lit = [...byRoom].filter(([, own]) => own.some(({ kind, design }) => hasCandles(kind, design))).map(([id]) => id);
@@ -223,6 +234,13 @@ describe('what a chamber is for', () => {
     expect(all(room('chamber'), 1.4)).toEqual(new Set(['store room']));
     expect(all(room('chamber', 1), 2.9)).toContain('store room');
     expect(all(room('chamber', 2), 2.9)).not.toContain('store room');
+    // On the ground floor, nor under it, never a room to sleep, dress or wash in, whatever its size and its neighbours.
+    for (const floor of [1, 0]) {
+      expect(all(room('chamber', floor), 2.9)).toEqual(new Set(['store room', 'study', 'games room']));
+      expect(all(room('chamber', floor), 6)).toEqual(new Set(['study', 'games room', 'parlour', 'store room']));
+      expect(all(room('towerRoom', floor), 4.8)).toEqual(new Set(['study', 'games room', 'store room']));
+      expect(all(room('chamber', floor), 6, ['bedchamber'])).toEqual(new Set(['study', 'games room', 'parlour', 'store room']));
+    }
     expect(all(room('chamber'), 6)).toEqual(new Set(['bedchamber', 'study', 'games room', 'parlour', 'bath room', 'dressing room']));
     // Beside a bedchamber, mostly what goes with one.
     const beside = Array.from({ length: 200 }, (_, k) => purposeOf(room('chamber'), 3, new Set(['bedchamber']), k / 200));

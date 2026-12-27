@@ -107,6 +107,12 @@ const ROAD_OFF = 2.5;
 const LAWN_OFF = 1.6;
 /** The land is eased over so many of its points to each side, from this near to the castle or its moat to this far off. */
 const EASED = { over: 5, from: 0.5, whole: 3, last: 12, to: 18 };
+/** A lake that would stand over ground levelled for the castle is let down to this far under it. */
+const BANK = 0.25;
+/** Where the road goes over water, its bed is this far over the surface. */
+const CAUSEWAY = 0.2;
+/** A stream over the road is no deeper than this. */
+const FORD = 0.3;
 /** Nor this near to the line from the end of the road's first bend to the gate. */
 const IN_VIEW = 5;
 
@@ -136,6 +142,12 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   const apart = new Map<number, number>();
   const reach = plan.footprint.radius + OWN_BEYOND + further + 4 + (outer.length > 0 ? 8 : 0);
   const level = site.height;
+  // Before a porch the ground is lower than the castle's, and a moat is cut: a lake beside them must not run in over them.
+  const lakes = terrain.lakes.map((lake) => ({ ...lake }));
+  const letDown = (i: number, to: number) => {
+    const lake = lakes[terrain.lakeOf[i]];
+    if (lake && !lake.isSea) lake.level = Math.min(lake.level, to);
+  };
   const inPlan = (i: number): Point => {
     const column = i % field.size;
     return turned([positionOf(field, column) - site.x, positionOf(field, (i - column) / field.size) - site.y], -turn);
@@ -162,6 +174,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     apart.set(i, Math.sqrt(nearest) - LEVEL_WITHIN - further);
     const own = smoothstep(LEVEL_WITHIN + further, OWN_BEYOND + further, Math.sqrt(nearest));
     heights[i] = level * (1 - own) + height * own - groundFall(plan, px, py);
+    if (apart.get(i)! <= 0) letDown(i, heights[i] - BANK);
     if (outer.length === 0 && !hasGrounds) return;
     let away = Math.sqrt(toStone) - CELL_REACH;
     for (const [[mx, my], radius] of outer) away = Math.min(away, Math.hypot(px - mx, py - my) - radius);
@@ -170,7 +183,8 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     if (depth <= 0) return;
     // Off the edge of a rock there is nothing to cut.
     heights[i] = Math.min(heights[i], level - depth);
-    if (!moat?.isWet) return;
+    if (!moat?.isWet) return letDown(i, heights[i] - BANK);
+    letDown(i, level + MOAT_WATER);
     const water = level + MOAT_WATER - heights[i];
     if (terrain.lakeOf[i] < 0 && riverDepth[i] === 0 && water > 0) [riverDepth[i], murk[i]] = [water, water * STILL_WATER];
     moisture[i] = Math.max(moisture[i], 0.6);
@@ -198,11 +212,23 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
     const [column, row] = [x, y].map((v) => Math.min(field.size - 1, Math.max(0, Math.round(v / field.spacing + (field.size - 1) / 2))));
     return row * field.size + column;
   };
+  const depthAt = (i: number) => (terrain.lakeOf[i] >= 0 ? lakes[terrain.lakeOf[i]].level - heights[i] : riverDepth[i]);
   const lie: Lie = {
     heightAt: (x, y) => heightAt(levelled, ...(toField([x, y]) as [number, number])) - level,
-    isWet: (x, y) => { const i = nearestTo(...(toField([x, y]) as [number, number])); return terrain.lakeOf[i] >= 0 || riverDepth[i] > 0; },
+    isWet: (x, y) => depthAt(nearestTo(...(toField([x, y]) as [number, number]))) > 0,
   };
-  const bend = layApproach(plan, lie);
+  /** The land for a road to lie on: over water it is a causeway. */
+  const roadbed: Lie = {
+    ...lie,
+    heightAt(x, y) {
+      const [mx, my] = toField([x, y]);
+      const [column, row] = [mx, my].map((v) => Math.min(field.size - 2, Math.max(0, Math.floor(v / field.spacing + (field.size - 1) / 2))));
+      const corner = row * field.size + column;
+      const water = Math.max(...[corner, corner + 1, corner + field.size, corner + field.size + 1].map((i) => (depthAt(i) > 0 ? heights[i] + depthAt(i) : -Infinity)));
+      return Math.max(lie.heightAt(x, y), water - level + CAUSEWAY);
+    },
+  };
+  const bend = layApproach(plan, roadbed);
   const inMap = (field.size / 2) * field.spacing - 8;
   const awayAt = (x: number, y: number) => awayFrom.get(nearestTo(...(toField([x, y]) as [number, number]))) ?? Infinity;
   const pastMoat = moat ? MOAT_REACHES : 0;
@@ -222,7 +248,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   /** Whether a tree at a place in the plan is cut down, for the castle and the view of it. */
   const isFelled = (x: number, y: number) => isInView(x, y) || awayAt(x, y) < (moat ? MOAT_REACHES + CLEAR_OF_TREES : 0) || isUnderEntrance(plan, x, y, CLEAR_OF_TREES);
   const approach = bend && carryOn(bend, {
-    ...lie,
+    ...roadbed,
     isOpen: (x, y) => awayAt(x, y) > pastMoat + ROAD_OFF && toField([x, y]).every((v) => Math.abs(v) < inMap) && !isUnderEntrance(plan, x, y, ROAD_OFF) && !isOver(x, y, ROAD_OFF),
     trees: terrain.trees.map((tree) => turned([tree.x - site.x, tree.y - site.y], -turn)).filter(([x, y]) => !isFelled(x, y)),
   });
@@ -239,6 +265,13 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
       const cut = moatAt(i, awayFrom.get(i) ?? Infinity, px, py);
       const share = (1 - smoothstep(BED.flat, BED.out, road.away)) * Math.max(0, 1 - cut / 0.25);
       heights[i] = height * (1 - share) + (level + road.height - BED.sunk * Math.min(1, road.along / BED.over)) * share;
+      if (cut > 0) return;
+      // A stream is shallower by what a causeway fills of it, and is a ford where the road could not climb over it in time.
+      if (riverDepth[i] > 0) riverDepth[i] = Math.max(0, riverDepth[i] - Math.max(0, heights[i] - height));
+      if (road.away > BED.flat) return;
+      riverDepth[i] = Math.min(riverDepth[i], FORD);
+      // Nor could it always climb over a lake, so soon after the low ground before a porch.
+      letDown(i, heights[i] - BANK / 2);
     });
   }
   const isPlain = !approach;
@@ -264,7 +297,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
         if (awayAt(x, y) < pastMoat + (moat ? 0.8 : LAWN_OFF) || isUnderEntrance(plan, x, y, 0.4) || lie.isWet(x, y) || isOver(x, y, LAWN_OFF)) return false;
         const i = nearestTo(...(toField([x, y]) as [number, number]));
         // Nor on a beach.
-        const beside = [2, -2, 2 * field.size, -2 * field.size].map((step) => terrain.lakes[terrain.lakeOf[i + step]]).find((lake) => lake);
+        const beside = [2, -2, 2 * field.size, -2 * field.size].map((step) => lakes[terrain.lakeOf[i + step]]).find((lake) => lake);
         if (beside && heights[i] - beside.level < 0.8) return false;
         return terrain.snow[i] < 0.1 && !railed.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < LAWN_OFF);
       },
@@ -276,7 +309,7 @@ export function layGround(terrain: Terrain, plan: FloorPlan, storeys: Storeys, a
   // The map's drawing has z = -y, so a turn by `turn` in plan is the same turn about the drawing's upright.
   const toMap = new THREE.Matrix4().makeRotationY(turn).setPosition(site.x, level + SUNK, -site.y);
   const shaped = isPlain ? {} : { slope: slopes(levelled), riverDepth, moisture, bare, murk };
-  return { terrain: { ...terrain, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach, grounds };
+  return { terrain: { ...terrain, lakes, field: levelled, trees, ...shaped }, turn, toPlan: toMap.invert(), approach, grounds };
 }
 
 /** Beside a gorge, squares of ground steeper than this are out of bounds: whoever fell in could never climb out. */
@@ -290,11 +323,12 @@ const ROAD_FREE = 3.6;
 
 /**
  * The land as the player's bounds have it, across a river or a gorge. A gorge's cliffs are shut off like deep water. Under
- * the castle nothing is, for there its own walls keep the player in.
+ * the castle nothing is, for there its own walls keep the player in, also where a lake reaches in under it.
  */
 export function boundsOf({ terrain, turn, approach }: Pick<CastleGround, 'terrain' | 'turn' | 'approach'>, storeys: Storeys): Terrain {
   const { field, site, riverDepth } = terrain;
   if (!site.channel) return terrain;
+  const lakeOf = terrain.lakeOf.slice();
   const { size, spacing, heights } = field;
   const shut = riverDepth.slice();
   const within = new Set(storeys.plan.channel?.cells);
@@ -307,7 +341,7 @@ export function boundsOf({ terrain, turn, approach }: Pick<CastleGround, 'terrai
     const [px, py] = turned([x, y], -turn);
     const cell = storeys.cellAt(px, py);
     if (storeys.isInside(cell) || cell !== undefined && within.has(cell)) {
-      shut[i] = 0;
+      [shut[i], lakeOf[i]] = [0, -1];
       continue;
     }
     if (terrain.siteKind !== 'gorge') continue;
@@ -317,7 +351,7 @@ export function boundsOf({ terrain, turn, approach }: Pick<CastleGround, 'terrai
     const isBed = below > 4 && fromChannel(site, x + site.x, y + site.y) < BED_WITHIN;
     if (below > 1 && (steepest > CLIFF || isBed)) shut[i] = Math.max(shut[i], 1);
   }
-  return { ...terrain, riverDepth: shut };
+  return { ...terrain, riverDepth: shut, lakeOf };
 }
 
 /** A sky as it stands over the turned castle. */

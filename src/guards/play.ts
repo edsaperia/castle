@@ -32,7 +32,8 @@ export interface GuardsPlay {
 /** How long a phone's page gives each picture to clearing furniture from the paths, in milliseconds. */
 const CLEARING_SHARE = 4;
 
-export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = document.body): GuardsPlay {
+/** `offWhile` is a switch that keeps them away while it is on: the heist's, which tests walking and finding alone. */
+export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = document.body, offWhile?: PrototypeMode): GuardsPlay {
   const notice = document.createElement('div');
   notice.className = 'guards-caught';
   notice.textContent = 'Caught!';
@@ -57,7 +58,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
 
   function start() {
     stop();
-    if (!castle || !mode.isOn()) return;
+    if (!castle || !mode.isOn() || offWhile?.isOn()) return;
     graph = buildNavGraph(castle.dressed.storeys);
     clearing = clearJoins(graph, castle.level);
   }
@@ -79,6 +80,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   }
 
   mode.listen(() => start());
+  offWhile?.listen(() => start());
 
   return {
     open(next, shown) {

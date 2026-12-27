@@ -1,4 +1,5 @@
 import type { CutMap, Point } from '../grid/grid';
+import type { CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
 
 /**
@@ -8,7 +9,7 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `topRoom`: the special destination room on the top floor, where every route ends.
  * - `destinationRoom`: any other room the topology asks for.
  * - `greatHall`, `chamber`: rooms of the castle's own, on no route. A great hall is two floors high, or up to four in a
- *   castle of large or grand rooms.
+ *   castle of large or grand rooms. There a chamber may also be one that a route goes through (`isWayThrough`).
  * - `towerRoom`: a chamber that is one octagon.
  * - `corridor`: a way between rooms, one cell wide. A junction or waypoint of the topology is one cell of it.
  * - `bridge`: a corridor with nothing built under it. `wallWalk`: the way along the top of the curtain wall.
@@ -34,7 +35,12 @@ export interface Room {
   place: string | null;
   /** The topology connection it is part of, for a corridor or a stair between two places. */
   connection: { from: string; to: string } | null;
+  /** Only for a stop of a critical route: what it is to be furnished for. */
+  purpose?: StopPurpose;
 }
+
+/** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
+export const isWayThrough = ({ kind, place, connection }: Pick<Room, 'kind' | 'place' | 'connection'>): boolean => kind === 'chamber' && Boolean(place || connection);
 
 /** One cell on one floor. */
 export interface Spot {
@@ -226,6 +232,30 @@ export interface Gate extends Spot {
   inward: Point;
 }
 
+/** What the castle gave for one thing that was asked of it, or why it did not. */
+export type Given<Asked, What> = { asked: Asked; given: true } & What | { asked: Asked; given: false; why: string };
+
+/** A way through a room's door, by the cell on this side of it and the one beyond, and the room there. */
+export interface WayOn { from: string; to: string; room: string }
+
+/** A room on a way with more than one way on: which to take, and which not. What is by one of them can say which it is. */
+export interface Fork { way: { from: string; to: string }; room: string; floor: number; take: WayOn; not: WayOn[] }
+
+/**
+ * What a castle that was built round a critical route has of it (docs/CRITICAL_ROUTE.md). Each stop and each way that was
+ * asked for is there once, given or not. Whether a room could be furnished for its purpose is known only once it has been.
+ */
+export interface CriticalAnswer {
+  stops: Given<CriticalStop, { room: string; floor: number; /** For one who comes in over the wall or from above: the cell they come to, and the open one that they come from. */ entry?: { cell: string; beyond: string } }>[];
+  /** `rooms` go from stop to stop, both among them. `passed` counts the things between: rooms, stairs, and stretches of corridor. */
+  ways: Given<CriticalWay, { rooms: string[]; passed: number; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
+  forks: Fork[];
+  /** The nearest way out from each one's last stop of each round, `rooms` from there to the way out: the gate, the wall, or for one who came from above, the window. */
+  waysOut: { who: string; round: number; from: string; by: 'gate' | WayIn; rooms: string[]; passed: number }[];
+  /** Rooms between the paths of two of the crew, where they can meet. */
+  meetings: { who: [string, string]; room: string; floor: number }[];
+}
+
 /** One walk from the front gate to the crown, cell by cell. */
 export type Route = Spot[];
 
@@ -261,6 +291,8 @@ export interface FloorPlan {
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */
   mirrored: boolean;
+  /** Only for a castle that was asked for a critical route. */
+  critical?: CriticalAnswer;
   /** With the symmetry degree `core`, the cells where everything is symmetric, on every floor. Otherwise empty. */
   core: string[];
 }

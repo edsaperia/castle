@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import { HEIST } from '../heist/measures';
+import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
-import { DEFAULT_RECIPE, readRecipe, type RecipeRequest, type SiteKind } from '../recipe/recipe';
+import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
@@ -25,27 +27,13 @@ import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshDa
 import { Storeys, type Grille } from './storeys';
 
 /**
- * What the demo asks for: Ed's "near 6 floors and 4 paths, no symmetry" (register #12), with the grand architecture on by
- * default (Ed, 2026-12-26), without magic.
+ * A grand castle without symmetry or magic, which the tests and the fault hunter keep as a fixed example. It was the
+ * page's own until 2026-12-27; that is now `PAGE_RECIPE` (`wish.ts`), whose symmetry and wall each seed chooses.
  */
 export const DEMO_RECIPE: RecipeRequest = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any',
-  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1,
+  roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1, buttresses: 'some',
 };
-
-/** The shares of castles across a river and across a gorge, where nothing says what site to have (Ed, 2026-12-26: one in four). */
-const ACROSS = { river: 1 / 8, gorge: 1 / 8 };
-
-/**
- * A recipe with the site it is to have for a seed: its own, or, if it names none, one that depends on the seed alone. A
- * recipe that cannot stand across water stands in a valley.
- */
-export function withSite(recipe: RecipeRequest, seed: number): RecipeRequest & { siteKind: SiteKind } {
-  if (recipe.siteKind) return { ...recipe, siteKind: recipe.siteKind };
-  const roll = chanceOf(seed)('site');
-  const siteKind = roll < ACROSS.river ? 'river' : roll < ACROSS.river + ACROSS.gorge ? 'gorge' : 'valley';
-  return { ...recipe, siteKind: readRecipe({ ...recipe, siteKind }).ok ? siteKind : 'valley' };
-}
 
 export interface Castle {
   plan: FloorPlan;
@@ -63,14 +51,30 @@ const LOW_BARRIER = 1.5;
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
 
-/** The plan for a seed, or for the first one after it that has a plan. The options can differ from seed to seed. */
-export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+/** What a castle is asked for: the same for every seed, or, for a heist, its own for each. */
+type RecipeFor = RecipeRequest | ((seed: number) => RecipeRequest);
+
+/** The plan for a seed, or for the first one after it that has a plan. The recipe and the options can differ from seed to seed. */
+export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   for (let next = seed; ; next++) {
     try {
-      return createFloorPlan(recipe, next, typeof options === 'function' ? options(next) : options);
+      return createFloorPlan(typeof recipe === 'function' ? recipe(next) : recipe, next, typeof options === 'function' ? options(next) : options);
     } catch (error) {
       if (!(error instanceof NoFloorPlan) || next >= seed + SEEDS_TRIED - 1) throw error;
     }
+  }
+}
+
+/**
+ * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
+ * most of its heist. A small castle may never have.
+ */
+export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  for (let next = seed, tried = 1; ; tried++) {
+    const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
+    const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
+    if (tried >= HEIST.castlesTried || beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
+    next = plan.seed + 1;
   }
 }
 
@@ -130,10 +134,13 @@ export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
 export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
 
-/** The plan of a castle. A wall that follows the edge of its site has to know the land first; any other does not. */
-export function planFor(recipe: RecipeRequest, seed: number): Planned {
+/**
+ * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
+ * site has to know the land first; any other does not.
+ */
+export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
   let terrain: Terrain | undefined;
-  const plan = firstPlan(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
+  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
     terrain = terrainFor(recipe, own);
     return { edge: siteEdge(terrain, turnFor(terrain)) };
   });

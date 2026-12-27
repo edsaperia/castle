@@ -16,11 +16,14 @@ export interface PrototypeMode {
 const KEY = 'castle prototypes';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** `?play` in the address turns it on for the visit; otherwise it is as the player last left it on this device. */
-export function createPrototypeMode(search: string, store: Store | undefined): PrototypeMode {
-  let on = new URLSearchParams(search).has('play');
+/**
+ * `?play` in the address turns it on for the visit; otherwise it is as the player last left it on this device. Another
+ * switch of the same sort (the heist's, `?heist`) gives its own word for the address and its own key to keep it under.
+ */
+export function createPrototypeMode(search: string, store: Store | undefined, { word = 'play', key = KEY } = {}): PrototypeMode {
+  let on = new URLSearchParams(search).has(word);
   if (!on) {
-    try { on = store?.getItem(KEY) === 'on'; } catch { /* A private window may keep nothing. */ }
+    try { on = store?.getItem(key) === 'on'; } catch { /* A private window may keep nothing. */ }
   }
   const listeners = new Set<Listener>();
   return {
@@ -28,7 +31,7 @@ export function createPrototypeMode(search: string, store: Store | undefined): P
     set(isOn) {
       if (isOn === on) return;
       on = isOn;
-      try { store?.setItem(KEY, on ? 'on' : 'off'); } catch { /* It holds for this visit. */ }
+      try { store?.setItem(key, on ? 'on' : 'off'); } catch { /* It holds for this visit. */ }
       for (const listener of listeners) listener(on);
     },
     listen(listener) {

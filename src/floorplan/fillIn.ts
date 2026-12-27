@@ -3,6 +3,7 @@ import type { Rng } from '../rng';
 import { FREE, SOLID, type Building } from './building';
 import type { RoomKind } from './floorPlan';
 import { DeadEnd } from './layOut';
+import { CLOSET, layRouteRooms } from './routeRooms';
 
 /** Rooms of the castle's own hang from these, best first. Never from the top room, whose ways in are counted. */
 const HANGS_FROM: Partial<Record<RoomKind, number>> = {
@@ -13,8 +14,6 @@ const HANGS_FROM: Partial<Record<RoomKind, number>> = {
 const CHAMBERS = [[2, 2], [2, 2], [2, 3], [3, 2], [3, 3], [1, 2], [2, 1], [2, 4], [4, 2]] as const;
 const GREAT_HALLS = [[3, 5], [5, 3], [3, 4], [4, 3], [2, 4], [4, 2]] as const;
 const SMALLEST_COURT = 3;
-/** A room of so few cells would be a closet: 4 to 23 m². */
-export const CLOSET = 2;
 /** Rooms of this many cells are large enough, and take in a closet only if no other can. */
 const ROOMY: Record<RoomSizes, number> = { usual: 0, large: 9, grand: 14 };
 /** What a closet can be a bay of, if there is no room beside it that is still to get its way in. */
@@ -42,6 +41,12 @@ export interface Filling {
   sizes?: RoomSizes;
   /** Fills only these cells, and leaves the rest, and whatever can't be reached yet, for another time. */
   within?: ReadonlySet<number>;
+  /** Places whose rooms no other room is to open from: the stops of a critical route. */
+  closed?: ReadonlySet<string>;
+  /** Places of the path that somebody comes to over the wall: the wall-walk opens from its rooms, or from those that open from them, if it can. */
+  fromWall?: ReadonlySet<string>;
+  /** Leaves the routes' corridors as they are: they have been given their rooms already. */
+  keepsCorridors?: boolean;
 }
 
 /**
@@ -49,7 +54,7 @@ export interface Filling {
  * reached and no new way round is made. Ground that is not built on becomes courtyards. In a building with a symmetry
  * each is done together with its images.
  */
-export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual' }: Filling, rng: Rng): void {
+export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false, closed, fromWall }: Filling, rng: Rng): void {
   building.endReserve();
   const { lattice, floors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell] && (!within || within.has(cell)));
@@ -59,7 +64,9 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
   /** Rooms from here on are the castle's own. */
   const first = building.rooms.length;
 
+  /** Those that have a way in already, and those of them that a route or a link goes through. */
   const arrivals = new Set<number>();
+  const onRoutes = new Set<number>();
   if (!within) buildTowerStairs();
 
   /** Gives each great tower its own stairs, from its foot to its top. */
@@ -87,7 +94,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     && (building.curtain[cell] ? building.isWallWalk(floor, cell) : building.isRoomy(floor, cell));
   const canHang = (floor: number, cell: number) => {
     const owner = building.owner[floor][cell];
-    return owner >= 0 && !building.unhung.has(owner) && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
+    return owner >= 0 && !building.unhung.has(owner) && !closed?.has(building.rooms[owner].place ?? '') && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
   };
 
   /** Cells joined to each other, over those for which `belongs` holds. */
@@ -286,6 +293,13 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
   for (let floor = 1; floor <= floors; floor++) {
     // Under the top room its octagons go all the way down, and make a hall on each floor.
     if (topRoom.every((cell) => waits(floor, cell))) add('chamber', floor, topRoom.slice());
+    if (sizes !== 'usual' && !keepsCorridors) {
+      const own = layRouteRooms({ building, floor, sizes, isHalf, isFree: (cell) => waits(floor, cell), isOurs: (cell) => isOurs[cell] === 1 && building.owner[floor][cell] < first }, rng);
+      for (const index of own) {
+        arrivals.add(index);
+        onRoutes.add(index);
+      }
+    }
     for (const stretch of groups((cell) => building.isWallWalk(floor, cell) && waits(floor, cell) && !building.octagons.has(cell))) {
       if (waits(floor, stretch[0])) add('wallWalk', floor, stretch);
     }
@@ -335,7 +349,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
    * itself where there is none. And a destination room so small takes in a room of the castle's own beside it.
    */
   function joinClosets(floor: number) {
-    const isOwn = (index: number) => index >= first && (building.rooms[index].kind === 'chamber' || building.rooms[index].kind === 'towerRoom');
+    const isOwn = (index: number) => index >= first && !onRoutes.has(index) && (building.rooms[index].kind === 'chamber' || building.rooms[index].kind === 'towerRoom');
     const isLow = (index: number) => building.rooms[index].floorsHigh === 1 && !building.unhung.has(index);
     /** The rooms beside one. None that is off a block on arches for one that is on it, which would leave the block with a room fewer. */
     const beside = (index: number) => {
@@ -402,14 +416,20 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     const here = building.rooms.flatMap((room, index) => (room.floor === floor ? [index] : []));
     const waiting = new Set(here.filter((index) => (index >= first || building.unhung.has(index)) && !arrivals.has(index) && building.rooms[index].kind !== 'stairTower'));
     const ways: { score: number; from: number; to: number }[] = [];
+    /** Rooms on the path that somebody comes to over the wall, and what opens from them. */
+    const onTheirPath = new Set(fromWall ? here.filter((index) => {
+      const { place, connection } = building.rooms[index];
+      return place !== null ? fromWall.has(place) : connection !== null && fromWall.has(connection.from) && fromWall.has(connection.to);
+    }) : []);
+    const lateFor = (index: number, to: number) => (fromWall && building.rooms[building.owner[floor][to]].kind === 'wallWalk' && !onTheirPath.has(index) ? 20 : 0);
     const lookFrom = (index: number) => {
       const rank = HANGS_FROM[building.rooms[index].kind];
-      if (rank === undefined) return;
+      if (rank === undefined || closed?.has(building.rooms[index].place ?? '')) return;
       // Over a river a great tower may itself be reached by way of this, so it is the last to hang things from.
       const isLast = building.lowest > 1 && building.towers.some(({ climb }) => climb.landing === building.rooms[index].cells[0]);
       for (const from of building.rooms[index].cells) {
         for (const to of lattice.neighbours[from]) {
-          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + (isLast ? 9 : 0) + rng(), from, to });
+          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + (isLast ? 9 : 0) + lateFor(index, to) + rng(), from, to });
         }
       }
     };
@@ -424,6 +444,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       for (const image of new Set(building.withImages([to]).map((cell) => building.owner[floor][cell]))) {
         waiting.delete(image);
         building.unhung.delete(image);
+        if (onTheirPath.has(building.owner[floor][from])) onTheirPath.add(image);
         lookFrom(image);
       }
     }

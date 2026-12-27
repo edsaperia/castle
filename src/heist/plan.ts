@@ -1,0 +1,106 @@
+// A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
+// at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
+// does not have. Nothing here draws or moves anything.
+import type { ThingKind } from '../play/carry';
+import type { WayIn } from '../recipe/criticalRoute';
+import type { CrewName } from './ask';
+
+/**
+ * Something one beat leaves for a later one: a door left unlocked, a rope left hanging, a guard asleep. None are made yet;
+ * the names are free text, and a plan is checked for their order.
+ */
+export type Fact = string;
+
+/** Who does a beat. */
+export type CrewMember = CrewName;
+
+/** A room of the castle, as the plan names it. */
+export interface PlanPlace {
+  /** The plan's room id. */
+  room: string;
+  /** The floor the room is entered on. */
+  floor: number;
+}
+
+/** A thing to be picked up, where it is: its kind, its foot in the drawing's coordinates, and what it stands on. */
+export interface PlanItem {
+  kind: ThingKind;
+  at: { x: number; y: number; z: number };
+  /** What it stands on, as the words name it: "the long table". */
+  on: string;
+  /** Where to stand to reach it, in plan x and y: a few steps straight on from where its beat's way ends. */
+  stand?: { x: number; y: number };
+}
+
+/** The way from where the beat before ended to where this one is, on the guards' graph. */
+export interface PlanRoute {
+  /** The places of the graph walked through, first to last. */
+  path: number[];
+  /** Its length in grid units, with the last few steps to a thing to pick up. */
+  length: number;
+  /** The rooms passed through on the way, in order, without the first and the last. */
+  through: string[];
+}
+
+export interface Beat {
+  /** Its kind's name, from the list of kinds in `beats.ts`. */
+  kind: string;
+  who: CrewMember;
+  /** The round it is played in, from 1. A plan made for a castle that was not built for it has no rounds. */
+  round?: number;
+  where: PlanPlace;
+  /** The hour of the night it is set at, as a decimal hour: 23.5 is half past eleven. */
+  hour: number;
+  /** For a beat that picks something up. */
+  item?: PlanItem;
+  route: PlanRoute;
+  /** Seconds, from the end of the beat before (or the gate, for the first). */
+  target: number;
+  needs: Fact[];
+  leaves: Fact[];
+  /** For each fact it needs: how much longer it takes without it. */
+  slower: Record<Fact, number>;
+  /** The whole way in one sentence, for the timeline page. */
+  words: string;
+  /** What the player is told, a stage at a time as they go: each room to reach, and its words. */
+  stages: { room: string; words: string }[];
+  /** What the words name, for the checks: rooms passed and the room arrived in, and the landmark there. */
+  named: { rooms: string[]; landmark: string };
+}
+
+/** Where one of the crew is when the heist begins: inside, where their way in leads. */
+export interface Start {
+  who: CrewMember;
+  by: WayIn;
+  where: PlanPlace;
+  /** The place of the graph, and the same in the drawing's coordinates, on the floor. */
+  node: number;
+  at: { x: number; y: number; z: number };
+  /** The way they face: in from the wall or the window, or to the door they will leave by. */
+  yaw: number;
+}
+
+/** How one of the crew gets out from where they are at the end of a round. */
+export interface WayOut {
+  who: CrewMember;
+  round: number;
+  /** The gate, the wall, or for one who came in by a window or a passage, the same again. */
+  by: 'gate' | WayIn;
+  route: PlanRoute;
+  /** Seconds for the walk alone. */
+  target: number;
+}
+
+export interface Plan {
+  /** The castle's seed: the same castle and seed always give the same plan. */
+  seed: number;
+  crew: CrewMember[];
+  beats: Beat[];
+  /** For a castle built round its heist: where each of the crew starts. Without it, there is only the fox, at the gate. */
+  starts?: Start[];
+  /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
+  waysOut?: WayOut[];
+}
+
+/** The plan's whole target, in seconds. */
+export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { target }) => sum + target, 0);

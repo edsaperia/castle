@@ -13,6 +13,9 @@ const RECIPES: [RecipeRequest, number][] = [
   [{ floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' }, 12],
   [{ floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none' }, 3],
   [{ floors: 9, pathsToTopRoom: 4, otherDestinationRooms: 10, symmetry: 'mirror' }, 9],
+  // With buttresses, whose pinnacles and piers stand up among the flags, and flying ones that meet the walls that banners hang on.
+  [{ floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', buttresses: 'many' }, 12],
+  [{ floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 4, symmetry: 'mirror', buttresses: 'many' }, 7],
 ];
 
 /** The castle's stone and glass as it is drawn, to look at along a line. This knows nothing of how cloths are placed. */

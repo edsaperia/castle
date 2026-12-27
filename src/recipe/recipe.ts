@@ -1,4 +1,5 @@
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
+import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
 export type { Symmetry };
 
@@ -44,6 +45,9 @@ export type EntranceChoice = 'plain' | 'gatehouse' | 'moat' | 'barbican' | 'porc
 /** How many walkways at height a castle has: galleries round its halls, balconies, and stairs up the walls of its courts. */
 export type Walkways = 'none' | 'some' | 'many';
 
+/** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
+export type ButtressChoice = 'none' | 'some' | 'many';
+
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
   /** How many floors the castle has. Floor 1 is the ground floor. */
@@ -78,10 +82,14 @@ export interface CastleRecipe {
   walkways: Walkways;
   /** The most courts that have a cloister round them: a vaulted walk, open by arches to a garden in its middle. Each needs a court of 3 cells by 3 or larger, open above, which not every castle has. */
   cloisters: number;
+  /** They stand where the finished castle has space for them, so its rooms and its routes are the same without. */
+  buttresses: ButtressChoice;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
+  /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
+  criticalRoute: CriticalRoute | null;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -107,8 +115,10 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   magic: 0,
   walkways: 'none',
   cloisters: 0,
+  buttresses: 'none',
   siteKind: 'valley',
   entrance: 'plain',
+  criticalRoute: null,
 };
 
 type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters';
@@ -160,6 +170,7 @@ const CHOICES = {
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
+  buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
@@ -281,6 +292,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...grandRefusals(recipe), ...channelRefusals(recipe));
+  refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {
     if (!(property in DEFAULT_RECIPE)) refusals.push(`A castle recipe has no property called "${property}".`);

@@ -33,13 +33,26 @@ To put the player in another level: `createWalk(createMeshLevel(geometries), pla
 
 ## Controls (`controls.ts`, `sticks.ts`, `settings.ts`, `controlsOnPage.ts`)
 
-- **Computer:** W A S D or the arrow keys, Shift for the faster pace, C to crouch or stand, and the mouse once the page has been clicked. Esc lets the mouse go.
-- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half it **looks round**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The round **Crouch** button in the bottom right corner crouches and stands ([FOX.md](FOX.md)).
-- **Looking round is a trackpad's** (Ed: "Distance from center as absolute movement rather than turning speed, with multiple swipes to turn around"). The view turns as far as the finger goes, wherever it began, and rests when it rests. A swipe to the right looks right, and one up looks up. 422 px is half a turn: half the width of a common phone held sideways. It is the same for each pixel on every phone, and so for each centimetre. A hint, "Swipe to look", shows until the first swipe.
+- **Computer:** W A S D or the arrow keys, Shift for the faster pace, Space to jump, C to crouch or stand, and the mouse once the page has been clicked. Esc lets the mouse go.
+- **Phone, held sideways:** a touch on the left half of the screen is the **move stick**, and on the right half it **looks round**. The ring comes to where the thumb lands, and follows it past the rim. A full push is 56 px; the first 15% is the dead zone. A full push of the move stick is the faster pace. The round **Crouch** and **Jump** buttons in the bottom right corner crouch and stand, and jump ([FOX.md](FOX.md)).
+- **Looking round is a trackpad's** (Ed: "Distance from center as absolute movement rather than turning speed, with multiple swipes to turn around"). The view turns as far as the finger goes, wherever it began, and rests when it rests. A swipe to the right looks right, and one up looks up. 422 px is half a turn: half the width of a common phone held sideways. It is the same for each pixel on every phone, and so for each centimetre. A hint, "Swipe to look", shows until the first swipe, clear of every round button.
+- **With the phone's rotation locked** the page is drawn sideways: see below.
 - **In third person** swipes turn the camera round the fox, and the stick moves it relative to the camera; the fox turns to face the way it goes ([FOX.md](FOX.md)).
 - **Sensitivities** are in the castle's cog, and kept on the device (`settings.ts`). *Look*, 25% to 300%, is how far a swipe turns, and the mouse too. *Move*, 70% to 200%, is how soon the move stick is at a full push: 80 px to 28 px. The paces never change. *Invert up and down* holds for swipes and the mouse. `walk.html` heeds them too, but has no sliders.
 - **Touches are numbered by the browser,** and Safari's numbers on an iPhone are often below 0. A number says only which touch it is: none of them means "no touch".
 - **A browser may never say that a touch has ended.** So a side of the screen whose finger is not on the glass any more, by the browser's own count of fingers, is let go. `controls.touches` keeps the last of what was heard, for the debug info.
+
+## The page drawn sideways (`drawnPage.ts`, `turnedSliders.ts`, the end of `walkPage.css`)
+
+Ed: "do we need the 'turn your phone on its side to walk?' Why not just draw everything sideways?" So where a touch device's page is taller than it is wide, the castle's page and `walk.html` are drawn turned a quarter clockwise, and a phone held sideways with its rotation locked just works: **the top of the phone to the left**. A page already wider than tall is left alone.
+
+- **The stylesheet turns `body`**, and with it all that is fixed to the page. An open dialog is lifted out of the page by the browser, so it is turned by itself.
+- **Sizes and margins** are those of the page as it is drawn: `--drawn-wide`, `--drawn-high` and `--safe-top`, `-right`, `-bottom` and `-left`, never `vw`, `vh` or `env(safe-area-…)`, which are the phone's own. `test/drawnPage.test.ts` refuses those in every stylesheet that the castle's page may use.
+- **Places** come from `page.placeOf(event)`, never from `clientX` and `clientY`. The sticks, the halves of the screen and the record of touches use it. What a browser works out for itself (which button is under a finger, which way a menu scrolls) it does on the turned page.
+- **Sliders** are the exception: Chrome takes a drag along a turned one for a scroll. So there `turnedSliders.ts` moves them.
+- **When the phone turns its own page**, part way through, the drawing keeps its size, and the player, the castle and the open menu stay. A thumb on the glass is let go, and has to land again.
+- **What a page cannot turn:** the keyboard, the lists that a phone opens for a choice (in *Choose a castle*), its share and copy bubbles, the clock and the home bar. They show as the phone is held upright: the keyboard comes in from the drawn page's right, and the clock is at its left. The swipe that leaves an app is from the foot of the phone, the drawn page's right edge.
+- It needs container units, so iOS 16 or later.
 
 ## The practice ground (`src/walk/`)
 
@@ -51,5 +64,5 @@ The cathedral sketch stands on the castle site, which is levelled for it. It has
 
 ## Known limits
 
-- There is no jumping or swimming. Crouching does not make the body any shorter: it collides as a standing one.
+- **Jumping** leaves the ground at 3.13 m/s, which rises half a metre and is 0.64 s in the air: enough to get on to a box 0.6 m high. A head against something stops the rise. A jump pressed in a picture too short for a tick is kept for the next. There is no swimming. Crouching does not make the body any shorter: it collides as a standing one.
 - Moving things (doors, lifts) are not catered for: the level is fixed once built.
