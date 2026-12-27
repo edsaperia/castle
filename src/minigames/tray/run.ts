@@ -30,6 +30,7 @@ export interface TrayRun {
   /** Wound up on a bend, from 0 to 1. */
   readonly charge: number;
   readonly loot: number;
+  readonly pieces: number;
   /** Each piece that has fallen: when, and from where. */
   readonly dropped: readonly { readonly at: number; readonly s: number; readonly u: number; readonly pace: number }[];
   readonly endedAt: number | undefined;
@@ -43,6 +44,10 @@ export interface TrayRun {
 }
 
 const MOST_KEPT = 40;
+/** One stack of barrels is so far from the next: more than a second, as fast as she can go. */
+const APART = PACE.most * 1.1;
+/** She begins so far on from the course's beginning. */
+const START = 1.5;
 
 /** What stands on a course: jars to smash, mostly in rows, and barrels, always with room to go by. None on a stair, none by its ends. */
 export function thingsOn(course: Course, round: Round, seed: number): Thing[] {
@@ -53,22 +58,25 @@ export function thingsOn(course: Course, round: Round, seed: number): Thing[] {
   const isLevel = (s: number, far: number) => { for (let k = Math.floor((s - far) / STEP); k <= (s + far) / STEP; k++) if (!points[k] || Math.abs(points[k].drop) > 0.12) return false; return true; };
   const things: Thing[] = [];
   const isApart = (s: number, by: number) => things.every((one) => Math.abs(one.s - s) > by);
-  const [first, last] = [5, length - 3];
+  const [from, last] = [5, length - 3];
   for (let k = 0, left = Math.round(barrels * hundred); k < 300 && left > 0; k++) {
-    const s = first + 2 + rng() * (last - first - 2);
-    // Seen in time: not just round a bend.
-    if (!isLevel(s, 0.6) || !isApart(s, 3.2) || Math.abs(at(course, s - 1.2).bend) > 0.35) continue;
-    const { left: l, right: r } = at(course, s);
-    const side = l > r ? -1 : 1;
-    const by = (side > 0 ? r : l) + HALF;
-    // Against the wider side, so that there is a way by on the other.
-    const u = side * Math.max(0.12, Math.min(by - BARRELS.half, 0.1 + rng() * 0.4));
-    if ((side > 0 ? u + l : r - u) < BARRELS.half + HALF + 0.12) continue;
+    const s = from + 2 + rng() * (last - from - 2);
+    // Seen in time: not just round a bend, nor off a spiral stair.
+    if (!isLevel(s, 0.6) || !isApart(s, APART) || [0.6, 1.2, 1.8, 2.4, 3, 3.6, 4.2].some((far) => Math.abs(at(course, s - far).bend) > (far < 1.5 ? 0.35 : 0.9))) continue;
+    // The room there is by them all the way past, and as she comes to them.
+    const by = [-0.9, -0.6, -0.3, 0, 0.3].map((far) => at(course, s + far));
+    const [l, r] = [Math.min(...by.map(({ left }) => left)), Math.min(...by.map(({ right }) => right))];
+    // To one side or the other, so that no wall is safe all the way, with room to go by on the other.
+    const first = rng() < 0.5 ? -1 : 1;
+    const far = 0.1 + rng() * 0.4;
+    const u = [first, -first].map((side) => side * Math.max(0.12, Math.min((side > 0 ? r : l) + HALF - BARRELS.half, far)))
+      .find((where) => (where > 0 ? where + l : r - where) >= BARRELS.half + HALF + 0.12);
+    if (u === undefined) continue;
     things.push({ kind: 'barrels', s, u });
     left--;
   }
   for (let k = 0, left = Math.round(jars * hundred); k < 300 && left > 0; k++) {
-    const s = first + rng() * (last - first);
+    const s = from + rng() * (last - from);
     if (!isLevel(s, 0.4) || !isApart(s, 1.5)) continue;
     const { left: l, right: r } = at(course, s);
     const u = -l * 0.8 + rng() * (l + r) * 0.8;
@@ -81,7 +89,8 @@ export function thingsOn(course: Course, round: Round, seed: number): Thing[] {
 /** Seconds a course is meant to take. */
 export const parFor = (course: Course, round: Round): number => Math.round(course.length / (PACE.cruise * TRAY[round].pace * 0.95) + 4);
 
-export function startTray(course: Course, round: Round, seed: number): TrayRun {
+/** `pieces` is how many there are on the shield; with `holdsLast`, the last of them she holds on to, whatever she hits. */
+export function startTray(course: Course, round: Round, seed: number, pieces: number = LOOT, holdsLast = false): TrayRun {
   const things = thingsOn(course, round, seed);
   const quick = TRAY[round].pace;
   const par = parFor(course, round);
@@ -91,7 +100,7 @@ export function startTray(course: Course, round: Round, seed: number): TrayRun {
   let wound: number | undefined;
   let isOff = false;
   // A little on from the course's beginning, for the camera is behind her on it.
-  let [s, u, pace, aside, charge, loot, time, hits] = [Math.min(1, course.length / 4), 0, 0, 0, 0, LOOT, 0, 0];
+  let [s, u, pace, aside, charge, loot, time, hits] = [Math.min(START, course.length / 4), 0, 0, 0, 0, pieces, 0, 0];
   let isDug = false;
   /** Till then she is not hurt again. */
   let spared = 0;
@@ -105,14 +114,14 @@ export function startTray(course: Course, round: Round, seed: number): TrayRun {
   };
   const forceNow = () => (wound === undefined ? 1 : WINDS.filter((from) => wound! >= from).length);
   const drop = () => {
-    if (loot === 0) return;
+    if (loot === (holdsLast ? 1 : 0)) return;
     loot--;
     dropped.push({ at: time, s, u, pace });
     tell('drops');
   };
 
   return {
-    course, round, things, smashed, par, dropped,
+    course, round, things, smashed, par, dropped, pieces,
     get wound() { return wound; },
     get force() { return forceNow(); },
     get isOff() { return isOff; },
@@ -135,7 +144,7 @@ export function startTray(course: Course, round: Round, seed: number): TrayRun {
       if (endedAt !== undefined) {
         pace = Math.max(0, pace - seconds * PACE.most);
         if (!result && time - endedAt >= PROUD) {
-          result = judge({ seconds: endedAt, par, noises: 0, mistakes: LOOT - loot, clean: smashed.size });
+          result = judge({ seconds: endedAt, par, noises: 0, mistakes: pieces - loot, clean: smashed.size });
           tell('done');
         }
         return;
