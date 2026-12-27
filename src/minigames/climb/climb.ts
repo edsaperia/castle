@@ -133,7 +133,8 @@ export function startClimb(climb: Climb): ClimbRun {
       if (far < metres(0.3) || cost > furthest || (kind === 'beam' && (!isLeap || size <= PUSH || dv < metres(0.8) || Math.abs(du) < metres(0.8)))) return;
       const angle = Math.acos(Math.max(-1, Math.min(1, (du * way.u + dv * way.v) / far)));
       if (angle > wide) return;
-      const worth = -angle / wide + (isLeap ? 0.8 : -0.3) * (cost / furthest);
+      // A beam has to be meant: it never takes the place of a hold on the way to it.
+      const worth = -angle / wide + (isLeap ? (kind === 'beam' ? 0.2 : 0.8) : -0.3) * (cost / furthest);
       if (worth > most) [best, most] = [i, worth];
     });
     return best;

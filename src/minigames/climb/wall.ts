@@ -54,28 +54,33 @@ const ROUNDING = metres(0.6);
 const BESIDE = metres(0.4);
 /** Holds keep so far from what hangs on the wall. */
 const SPARE = metres(0.12);
-const STOREYS = 2;
 
 const turnBetween = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
 
-interface Stretch { left: Point; right: Point; length: number; way: Point; out: Point }
+interface Stretch {
+  left: Point; right: Point; length: number; way: Point; out: Point;
+  /** How many storeys of plain wall are under its walk. */
+  storeys: number;
+}
 
-/** Every straight piece of outside wall, two storeys of plain wall with a wall-walk on top, by its left end as one faces it. */
+/** Every straight piece of outside wall, plain wall with a wall-walk on top, by its left end as one faces it. */
 function stretches(storeys: Storeys): Stretch[] {
   const found: Stretch[] = [];
   for (const cell of storeys.cells.values()) {
     if (storeys.isInside(cell.id) || storeys.isOverChannel(cell.id)) continue;
     for (const side of cell.sides) {
-      const top = storeys.at(STOREYS + 1, side.beyond);
-      if (!isRoom(top) || top.kind !== 'wallWalk') continue;
-      const isPlain = [1, 2].every((floor) => {
+      let high = 0;
+      while (storeys.at(high + 1, side.beyond) === 'solid') high++;
+      const top = storeys.at(high + 1, side.beyond);
+      if (high === 0 || !isRoom(top) || top.kind !== 'wallWalk') continue;
+      const isPlain = Array.from({ length: high }, (_, i) => i + 1).every((floor) => {
         const stand = storeys.standing(floor, cell.id, side);
         return storeys.at(floor, cell.id) === undefined && stand.kind === 'wall' && !stand.opening;
       });
       if (!isPlain) continue;
       // Going round the open cell its inside is on the left, so facing the wall, left and right are the other way about.
       const way = direction(side.to, side.from);
-      found.push({ left: side.to, right: side.from, length: side.length, way, out: leftOf([-way[0], -way[1]]) });
+      found.push({ left: side.to, right: side.from, length: side.length, way, out: leftOf([-way[0], -way[1]]), storeys: high });
     }
   }
   return found;
@@ -88,7 +93,7 @@ function runs(all: readonly Stretch[]): Stretch[][] {
   const byLeft = new Map<string, Stretch[]>();
   for (const one of all) byLeft.set(pointKey(one.left), [...(byLeft.get(pointKey(one.left)) ?? []), one]);
   for (const one of all) {
-    const [best] = (byLeft.get(pointKey(one.right)) ?? []).filter((other) => !taken.has(other) && Math.abs(turnBetween(one.way, other.way)) <= SHARPEST)
+    const [best] = (byLeft.get(pointKey(one.right)) ?? []).filter((other) => !taken.has(other) && other.storeys === one.storeys && Math.abs(turnBetween(one.way, other.way)) <= SHARPEST)
       .sort((a, b) => Math.abs(turnBetween(one.way, a.way)) - Math.abs(turnBetween(one.way, b.way)));
     if (!best) continue;
     next.set(one, best);
@@ -187,9 +192,9 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
     return piece;
   });
   const width = start;
-  const walk = STOREYS * 2;
+  const walk = run[0].storeys * 2;
   // The wall's face is half its thickness out from the plan's line: found where most of it is.
-  const depths = pieces.flatMap((piece) => [0.8, 1.3, 2.4, 3.1].map((v) => proudAt(level, pieces, piece.start + piece.length / 2, v) ?? 0)).sort((a, b) => a - b);
+  const depths = pieces.flatMap((piece) => [0.2, 0.33, 0.6, 0.78].map((share) => share * walk).map((v) => proudAt(level, pieces, piece.start + piece.length / 2, v) ?? 0)).sort((a, b) => a - b);
   const face = depths[depths.length >> 1];
   pieces = pieces.map((piece) => ({ ...piece, from: [piece.from[0] + piece.out[0] * face, piece.from[1] + piece.out[1] * face] }));
 
@@ -199,7 +204,7 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
     const { x, z } = placeOn({ pieces }, u, 0, metres(1.4));
     foot = Math.max(foot, level.surfaceBelow(x, z, metres(3), metres(-60)) ?? metres(-1));
     // Air for the camera, at two heights.
-    for (const v of [1.2, 3.4]) {
+    for (const v of [0.3 * walk, 0.85 * walk]) {
       const { x, y, z, yaw } = placeOn({ pieces }, u, v, FURTHEST_OUT + metres(0.2));
       if (level.cast!(x, y, z, Math.sin(yaw), 0, Math.cos(yaw), AIR)) return undefined;
     }
@@ -261,15 +266,15 @@ function cutTo(run: readonly Stretch[]): Stretch[][] {
   return cuts;
 }
 
-/** Straight, wide and bare is best. */
-const worth = (run: readonly Stretch[], covers: readonly Cover[]) =>
-  run.reduce((sum, one) => sum + one.length - 1.5 * coversOn(covers, one).filter(({ width }) => width > metres(1)).length, 0) - run.slice(1).reduce((sum, one, i) => sum + Math.abs(turnBetween(run[i].way, one.way)), 0) * 1.5;
+/** High, straight, wide and bare is best. */
+const worth = (run: readonly Stretch[], covers: readonly Cover[]) => 3 * run[0].storeys
+  + run.reduce((sum, one) => sum + one.length - 1.5 * coversOn(covers, one).filter(({ width }) => width > metres(1)).length, 0) - run.slice(1).reduce((sum, one, i) => sum + Math.abs(turnBetween(run[i].way, one.way)), 0) * 1.5;
 
 /** What the walls must be clear of. */
 export interface OnThem { readonly covers: readonly Cover[]; readonly leaves: Leaves }
 
 /**
- * The walls of a castle that can be climbed, the straightest, widest and barest first, no two of them sharing a part.
+ * The walls of a castle that can be climbed, the highest, straightest, widest and barest first, no two of them sharing a part.
  * Always the same for the same castle. Each is looked at only when it is asked for, for that takes some milliseconds.
  */
 export function* findWalls(storeys: Storeys, level: Level, { covers, leaves }: OnThem): Generator<ClimbWall, undefined> {

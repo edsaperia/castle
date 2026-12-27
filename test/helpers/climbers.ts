@@ -98,6 +98,12 @@ export function player(name: keyof typeof SKILLS, climb: Climb, seed: number): P
     if (isWatched) return NOTHING_ASKED;
     const sinceLanding = doing.kind === 'holds' ? run.time - doing.since : doing.kind === 'leaps' ? run.time - doing.began - doing.takes : -1;
     if (doing.kind === 'lies' || doing.kind === 'flies' || sinceLanding < planned) return { ...NOTHING_ASKED, ...point };
+    // The ring is on another hold than the one meant: the thumb moves a little, and tries again.
+    if (doing.kind === 'holds' && run.aim && run.aim.hold !== next[onto] && next[onto] !== undefined && sinceLanding < 1.2) {
+      off = (rng() - 0.5) * 1.2;
+      planned = sinceLanding + (skill.delay > 0.3 ? 0.15 : 0.03);
+      return { ...NOTHING_ASKED, ...point };
+    }
     // A hold too far without a clean spring is gone to another way: whatever the button offers.
     planned = Infinity;
     if (doing.kind === 'holds') planned = sinceLanding + 0.5;

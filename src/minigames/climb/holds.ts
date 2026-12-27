@@ -46,6 +46,8 @@ const between = (rng: Rng, [low, high]: readonly [number, number]) => low + rng(
 
 type Laid = { -readonly [K in keyof Hold]: Hold[K] };
 
+/** A wall one storey high has no room to swing. */
+const SWING_ROOM = metres(4);
 /** The last leg is so far under the top. */
 const LAST_RISE = metres(1.7);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
@@ -62,18 +64,19 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   const apart = legs > 1 ? (rise - LAST_RISE) / (legs - 1) : 0;
   let way = rng() < 0.5 ? 1 : -1;
   // The legs are as wide as the way is to be long, and the last ends under the top.
-  const wide = Math.max(metres(3), (own.length - rise) / legs);
   const isLastRight = legs % 2 ? way > 0 : way < 0;
+  const room = isLastRight ? top.u - MARGIN : wall.width - MARGIN - top.u;
+  const wide = Math.min(room, Math.max(metres(3), (own.length - rise) / legs));
+  if (wide < metres(3)) return undefined;
   const left = isLastRight ? top.u - wide : top.u;
   const right = left + wide;
-  if (left < MARGIN || right > wall.width - MARGIN) return undefined;
   let [u, v] = [way > 0 ? left : right, lowest];
   if (!isGood(u, v - PAWS_UP)) return undefined;
   const holds: Laid[] = [{ kind: 'ledge', u, v, isOnWay: true }];
   /** Which leg it is on, how high that is, and whether it is on its way up to it. */
   let [leg, level, isTurning] = [0, lowest, false];
   /** Swings are spread over the legs. */
-  const swingLegs = new Set(Array.from({ length: own.swings }, (_, i) => Math.min(legs - 1, Math.max(own.swings > 1 || own.loose > 0.2 ? 0 : 1, Math.floor(((i + rng()) / own.swings) * legs)))));
+  const swingLegs = new Set(Array.from({ length: rise < SWING_ROOM ? 0 : own.swings }, (_, i) => Math.min(legs - 1, Math.max(own.swings > 1 || own.loose > 0.2 ? 0 : 1, Math.floor(((i + rng()) / own.swings) * legs)))));
   let length = 0;
   let sinceLedge = 0;
   let wasSoft = false;
@@ -84,6 +87,7 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   };
   for (let step = 0; step < 60; step++) {
     if (leg === legs - 1 && swingLegs.size === 0 && effort(top.u - u, top.v - v) <= LEAP * 0.96 && top.v > v) {
+      if (Math.hypot(top.u - u, top.v - v) < APART) return undefined;
       add('top', top.u, top.v);
       return { holds, length };
     }
@@ -92,7 +96,7 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
       // A swing starts from a ledge, which a fall from it ends on.
       const last = holds.at(-1)!;
       const [beam, land] = [[u + way * SWING.aside, v + SWING.up], [u + way * SWING.beyond, v + SWING.rise]];
-      if (beam[1] < wall.walk - metres(0.1) && isGood(beam[0], beam[1]) && isGood(land[0], land[1]) && isGood(u, v - PAWS_UP) && last.kind !== 'beam') {
+      if (beam[1] < wall.walk - metres(0.1) && isGood(beam[0], beam[1]) && isGood(land[0], land[1]) && isGood(u, v - PAWS_UP) && isFree(holds, land[0], land[1])) {
         last.kind = 'ledge';
         holds.push({ kind: 'beam', u: beam[0], v: beam[1], isOnWay: true });
         add('stone', land[0], land[1]);
