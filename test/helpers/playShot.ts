@@ -20,7 +20,7 @@ export const playShotOut = (page: Page): Promise<void> => page.evaluate(() => {
       const up = Math.atan2(dy, Math.hypot(dx, dz)) - run.pitch;
       const gap = Math.hypot(side, up) || 1;
       const push = Math.min(1, gap / 0.04);
-      const isThere = run.range.round <= 2 ? run.isOn : gap < 0.008;
+      const isThere = run.range.round <= 3 ? run.isOn : gap < 0.008;
       heldFor = run.winding === 0 && gap < 0.1 && !(heldFor > 0.5 && isThere) ? heldFor + seconds : 0;
       Object.assign(asked, { right: (-side / gap) * push, up: (up / gap) * push, isHeld: heldFor > 0 });
     }
