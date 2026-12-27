@@ -238,6 +238,21 @@ export interface LightWell {
   half: number;
 }
 
+/**
+ * A hidden way out of the castle: a low passage from a cellar straight out under the curtain wall. Where it comes up again
+ * is for the land to say, outside the wall. It leads to nowhere of the castle's, so it is no opening and no route.
+ */
+export interface WayUnder {
+  /** The cellar it leaves from, the cell there, and the earth beyond it, with the edge between them. */
+  room: string;
+  cell: string;
+  beyond: string;
+  edge: [Point, Point];
+  /** The way it runs, square to that edge, and how far on it is clear of the curtain wall. */
+  out: Point;
+  clearAt: number;
+}
+
 /** What lies below ground. Its rooms, openings and stairs are listed with the others, on floors 0 and −1. */
 export interface Underground {
   /** The lowest floor with a room on it: 1 if there was no space for any below ground. */
@@ -246,6 +261,8 @@ export interface Underground {
   lightWells: LightWell[];
   /** The routes that go down from the ground floor and up again, by their numbers in `routes`. */
   dips: number[];
+  /** The secret passage, if there is a cellar that one can lead from. */
+  wayUnder: WayUnder | null;
 }
 
 export interface FloorLayout {

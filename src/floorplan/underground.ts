@@ -7,6 +7,7 @@ import type { Point } from '../grid/grid';
 import { createRng, type Rng } from '../rng';
 import { MOTIONS, type Motion } from '../symmetry/symmetry';
 import { findCrossings } from './crossings';
+import { findWayUnder } from './wayUnder';
 import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, type RoomKind, type Route, type Spot, type Stair, type SunkenHall } from './floorPlan';
 
 /** How far down the floor of a sunken hall is: 2 m, ten steps of 20 cm. */
@@ -123,10 +124,11 @@ class Digger {
     if (hasParts && most.deeper > 0) this.withImagesOrAlone(() => this.digParts(-1, most.deeper, () => this.shaftsFrom(0)) > 0);
     this.withImagesOrAlone(() => { this.openWells(most.wells); return this.wells.length > 0; });
     const lowest = Math.min(1, ...this.rooms.map(({ floor }) => floor));
-    return {
+    const dug: FloorPlan = {
       ...this.plan, rooms: this.rooms, openings: this.openings, stairs: this.stairs, routes: this.routes,
-      underground: { lowest, sunkenHalls: this.sunken, lightWells: this.wells, dips: [...this.dips].sort((a, b) => a - b) },
+      underground: { lowest, sunkenHalls: this.sunken, lightWells: this.wells, dips: [...this.dips].sort((a, b) => a - b), wayUnder: null },
     };
+    return { ...dug, underground: { ...dug.underground!, wayUnder: findWayUnder(dug) } };
   }
 
   // The plan as it stands.
