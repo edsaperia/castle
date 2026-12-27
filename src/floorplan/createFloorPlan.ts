@@ -8,6 +8,7 @@ import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { createTopology } from '../topology/createTopology';
 import { imagesOfPlace, type Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
+import { withClimbingTower } from './climbingTower';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
@@ -179,8 +180,9 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
     const plan = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
     const critical = answerCritical(plan, asked, topology, dropped);
-    // Each is answered as it was asked.
-    return { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
+    // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
+    const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
+    return recipe.climbingTower === 'one' ? withClimbingTower(answered) : answered;
   }
 }
 

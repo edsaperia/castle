@@ -14,6 +14,7 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | Climbing | every 0.6 m along a wall or a ceiling | |
 | The hook | thrown, bites, and then the rope creaks | |
 | The crossbow | looses, and is wound again | a bolt strikes stone or a target, where it strikes |
+| A grunt, a gasp | whoever is played, at most once in half a minute: a grunt at a crate or a hard landing, a gasp at a slip or when a guard near by has heard something (`smallSounds.ts`) | who it is: the mouse and the dachshund high, the fox low |
 | Something taken or put down | carried, or taken in the heist | |
 | Fires, torches | the nearest two fires (14 m) and three torches (7 m) | how far, which side, and duller through a wall |
 | The wind | always, but in a mist | the weather, how high the player is, and whether indoors |
@@ -45,6 +46,18 @@ In the glide, with sounds from the others until it has its own:
 | A leap | a flap, low; scrabbling paws when there is none left |
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
+
+In the drop, with sounds from the others until it has its own:
+
+| Sound | When |
+|---|---|
+| A leap, low | a wingbeat |
+| A breath out | something is let go |
+| *Taken*, a clean spring | a friend catches it |
+| A bolt in a target, a guard's groan | it lands on a guard's head; a flowerpot breaks as well |
+| Armour clinks, a rope falls, a sack lands, a vase breaks | keys, a rope, a ham or flour, or a flowerpot on the floor |
+| *Who's there?* | a guard near by looks up |
+| Leaves | a draught |
 
 At Mouse's lock, with sounds from the others until it has its own:
 

@@ -15,16 +15,22 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. Quickly, now."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
 - **Sums are for the eye** (`aloud`): the offer is *"Leave now, or go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
-- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. When a guard has one of the crew (`heist-capture`) he says *"Oh no."*
+- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
+
+## The crew's own voices
+
+`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice (Ed, 2026-12-27: "Mouse voice is good", "Bat d and dog d voices"). They speak as they sit down at the table, one of them each time; as each is first played in a heist; when they have the thing; when something goes over with a crash; when a guard has them, and when he has them no more; and home again, once Fox has said how it went. Lines that come often have two or three ways, in turn. They are at least 6 seconds apart and give way to a scene's line; the way waits for their end, but for a wrong turn.
+
+A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mouse."*) is theirs to say, and never Fox's.
 
 ## How a line is made
 
 Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on your left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
 
-All of them are in one file, `src/narrator/recordings.pack` (some 900 phrases, 4.6 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
+All of them are in one file, `src/narrator/recordings.pack` (some 950 phrases and 52 lines of the crew’s own, 5.4 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
 
 ## Making the recordings
 
@@ -32,11 +38,11 @@ The voice is made by [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B
 
 > A man of about forty-five with a deep, warm, steady voice. British English with a gentle Yorkshire accent. Plain-spoken, dry humour, reassuring, like a friend in your ear on a dangerous night. Calm, clear and quite close to the microphone.
 
-`tools/narrator/voices/fox.flac` is what came of that, and every phrase is made in the same voice from it. The models (some 9 GB) are never kept here. After a change to the heist's words:
+`tools/narrator/voices/fox.flac` is what came of that, and every phrase is made in the same voice from it. The crew's are made in the same way: `voices.json` has what was asked for each, and what their first recording says. The models (some 9 GB) are never kept here. After a change to the heist's words:
 
 1. `npx vitest run lines --config tools/narrator/vitest.config.ts` writes the lines of 40 castles, told from many places in each room (`LINES_COUNT`; about 30 s a castle).
 2. `npx vitest run choose --config tools/narrator/vitest.config.ts` chooses the phrases, `tools/narrator/phrases.json`, and says how many lines of castles it did not look at would go unsaid. What is said in every castle is in `always.ts`.
-3. `python tools/narrator/make.py <models> <folder>` records those not in the folder yet, some 10 s each on four cores. It needs `qwen-tts` and `transformers`. Each is listened to by a speech recogniser and made again until its words are right; look in its output for `LOOK`.
+3. `python tools/narrator/make.py <models> <folder>` records those not in the folder yet, some 8 s each on four cores. It needs `qwen-tts` and `transformers`. Each is listened to by a speech recogniser and made again until its words are right; look in its output for `LOOK`.
 4. `CLIPS=<folder> npx vitest run pack --config tools/narrator/vitest.config.ts` packs them. It needs `ffmpeg`.
 
 `WALK_SEED=12 npx vitest run walk --config tools/narrator/vitest.config.ts` writes what he says over each beat of a castle's heist, and when.

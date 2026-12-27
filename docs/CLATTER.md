@@ -49,6 +49,10 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 
 **What fresh players said** (six, 2026-12-27, with pictures and words only). The first three saw nearly everything in good time, knocked nothing over, and asked for more in the way; one brushed a candlestick by a door that the fox's own head had hidden. The next three rocked two and knocked two over, and found that the funniest part, "easily the best moment". All of them asked for the same two things, which they have since got: to see past the fox, and to be told what a clink meant and what a crash had cost.
 
+## Globes
+
+The globes in studies, libraries and games rooms **spin when they are brushed past**, whichever way one goes by, faster for a run, and slow down by themselves. They never fall, and nobody hears them but the player (the coordinator's ruling, 2026-12-27, after a player ran at one and was let down). They do it in every castle, with a heist or without. `src/clatter/globes.ts` has the rules, and `src/castle/features/globes.ts` draws a thin ball over the globe in the room's furniture, once it has been touched: until then there is nothing more to draw. `test/globes.test.ts` checks the rules.
+
 ## Checks
 
 `node test/browser/clatter.ts` plays it in the built page: crept at, run into, heard, paid for, told of and put back.

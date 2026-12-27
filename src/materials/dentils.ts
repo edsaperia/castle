@@ -3,19 +3,18 @@
 import { DENTIL } from '../dentilFitting';
 import { brushwork } from './brushwork';
 import { clamp01, deriveSeed, hash01, noiseField, smoothstep } from './noise';
-import { createSurface, mix, setPixel, type Colour, type Surface } from './surface';
+import { USUAL_STONE, type HouseStone } from './houseStone';
+import { createSurface, mix, setPixel, type Surface } from './surface';
 
 /** How many blocks there are in the picture before it repeats. */
 export const DENTILS_IN_PICTURE = 8;
 const [ACROSS, UP] = [64, 64];
-/** As the carved stone has them. */
-const [LIGHT, GREY, WARM]: Colour[] = [[240, 237, 230], [212, 212, 212], [226, 213, 194]];
 
 /** How much lighter or darker one block is than the next. The blocks that are made have it too. */
 export const dentilTone = (block: number): number => 0.93 + 0.12 * hash01(block % DENTILS_IN_PICTURE, 11);
 
 /** It runs on from side to side: a block's middle is at every whole share of the width and a half. Its top is under the ledge. */
-export function dentilRelief(seed: number): Surface {
+export function dentilRelief(seed: number, { carved: { light: LIGHT, grey: GREY, warm: WARM } }: HouseStone = USUAL_STONE): Surface {
   const [width, height] = [ACROSS * DENTILS_IN_PICTURE, UP];
   const surface = createSurface(width, height, DENTILS_IN_PICTURE * DENTIL.pitch);
   const lumps = noiseField(width, height, deriveSeed(seed, 'dentil lumps'), { cells: [32, 4], octaves: 4 });
