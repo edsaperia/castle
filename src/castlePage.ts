@@ -79,7 +79,7 @@ import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { campaignHeist } from './campaign/onCastlePage';
+import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -114,6 +114,7 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+if (!campaign) offerMap(element('#controls'));
 /** The tavern near it, who is there and what the crew wear. */
 const table = tableAt(campaign?.castle.id);
 wearOutfit(table.outfit);
