@@ -131,10 +131,13 @@ describe('past the guards', () => {
     const unsure = run.happenings.find(({ kind }) => kind === 'unsure')!;
     const lost = run.time - unsure.at + EVADE.heldFor;
     while (run.heldFor !== undefined) run.tick(TICK, STILL);
-    // Both are on their rounds again, together, the time they lost behind.
-    while (run.time < 40) run.tick(TICK, STILL);
-    const { x, z } = poseAt(watch.guards[0], run.time - lost);
-    expect(Math.hypot(run.guards[0].x - x, run.guards[0].z - z)).toBeLessThan(0.1);
+    // They are on their rounds again, the time they lost behind, all the way through one.
+    for (const until = run.time + watch.period; run.time < until && !run.result;) {
+      run.tick(TICK, STILL);
+      const { x, z } = poseAt(watch.guards[0], run.time - lost);
+      expect(Math.hypot(run.guards[0].x - x, run.guards[0].z - z)).toBeLessThan(0.1);
+    }
+    expect(run.result).toBeUndefined();
   });
 
   it('ends as another way round for whoever goes off somewhere else', () => {
