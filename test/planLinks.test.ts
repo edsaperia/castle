@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Beat, Plan, PlanLink } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
-import { alongWall, clearOf, isHidden, ropeFrom, shading } from '../src/heist/scenes/links';
+import { alongWall, isHidden, ropeFrom, shading } from '../src/heist/scenes/links';
 import { justDone, onSheet, progressOf } from '../src/heist/scenes/progress';
 import { isStillTold, planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
 import { caughtWords, doneWords, everyLastLine, sprungWords } from '../src/heist/scenes/words';
@@ -132,11 +132,6 @@ describe('what is drawn of it', () => {
     expect(isHidden([6, 6], [0, 0], 0.01)).toBe(false);
     expect(isHidden([0, 12], [0, 0], 0.01)).toBe(false);
     expect(isHidden([0, -3], [0, 0], 0.01)).toBe(false);
-  });
-  it('has no words over others: they go up as far as they must, and no further', () => {
-    const leave = { left: 100, right: 160, y: 200, size: 20 };
-    expect(clearOf({ left: 150, right: 260, y: 190, size: 20 }, [leave]).y).toBeCloseTo(177, 6);
-    for (const free of [{ left: 170, right: 260, y: 200, size: 20 }, { left: 100, right: 160, y: 150, size: 20 }]) expect(clearOf(free, [leave])).toEqual(free);
   });
   it('shades about its room’s middle', () => {
     for (const line of shading([10, 10])) for (const [u, v] of line) expect(Math.hypot(u - 10, v - 10)).toBeLessThan(2.8);

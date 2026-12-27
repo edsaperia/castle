@@ -9,7 +9,8 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
-import { clearOf, drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, type Label } from './links';
+import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
+import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
@@ -52,6 +53,8 @@ const APART = 0.082;
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
 const COLUMN = 0.075;
+/** What its ticks take up beside it, how far words keep from the sheet's edge, and from where down the picture the narrator's words are. */
+const [TICKS, EDGE, SAID] = [0.045, 0.02, 0.78];
 /** How far apart its scenes are at the most. */
 const FURTHEST = 0.085;
 /** How faint a pawn goes that stands before what is told. */
@@ -122,6 +125,8 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   /** Metres of the table to a grid unit of the castle. */
   let scale = 1;
   let middle: OnSheet = [0, 0];
+  /** Where an offer's words are, once for each showing: they stay while the paw draws. */
+  let labels: { readonly wide: number; readonly high: number; readonly all: readonly Placed[] } | undefined;
   let [wide, high, dense] = [1, 1, 1];
 
   function fit() {
@@ -227,29 +232,42 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     pen.setLineDash([]);
   }
 
-  /** What each of the two ways is, over everything, for the paw is where they are drawn. */
-  function drawOfferWords(at: At, on: number) {
+  /** What each of the two ways is, over everything, for the paw is where they are drawn: beside the castle, with a line to the end of its way. */
+  function drawOfferWords(at: At, on: number, pawns: readonly OnSheet[]) {
     const { offer } = progress!;
     if (!offer) return;
     const ink = INKS[offer.who];
-    const both = [['Leave', offer.out, ease(on * 2)], ['Go deeper', offer.deeper, ease(on * 2 - 1) * DEEPER]] as const;
-    const placed: Label[] = [];
-    for (const [words, line, far] of both) {
-      // At the end of what is drawn of it, on its own side, so that neither is over the other; clear of the words at the foot.
-      const end = far > 0 ? at(partOf(line, words === 'Leave' ? far * 0.6 : far).at(-1)!) : undefined;
-      if (!end) continue;
-      const size = Math.max(19, end.unit * 2);
-      pen.font = `italic 600 ${size}px Georgia, serif`;
-      [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 6, Math.min(1, far * 4)];
-      [pen.strokeStyle, pen.fillStyle] = ['#10233f', ink];
-      const x = end.at[0] + (words === 'Leave' ? 13 : -13);
-      const wideOf = pen.measureText(words).width;
-      const label = clearOf({ left: words === 'Leave' ? x : x - wideOf, right: words === 'Leave' ? x + wideOf : x, y: Math.min(end.at[1], high * 0.72), size }, placed);
-      placed.push(label);
-      const { y } = label;
-      pen.strokeText(words, x, y);
-      pen.fillText(words, x, y);
-    }
+    const both = [['Leave', offer.out, ease(on * 2)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1)]] as const;
+    const size = Math.max(19, at(middle)!.unit * 2);
+    pen.font = `italic 600 ${size}px Georgia, serif`;
+    if (!labels || labels.wide !== wide || labels.high !== high) labels = { wide, high, all: whereLabels(at, both.map(([words, line]) => ({ wide: pen.measureText(words).width, high: size, end: at(line.at(-1)!)!.at })), pawns) };
+    both.forEach(([words, , far], i) => {
+      if (far <= 0) return;
+      const { box: { left, top, foot }, line } = labels!.all[i];
+      pen.globalAlpha = Math.min(1, far * 2);
+      for (const [colour, thick] of [['#10233f', 4], [ink, 1.6]] as const) {
+        pen.beginPath();
+        pen.moveTo(...line[0]); pen.lineTo(...line[1]);
+        [pen.strokeStyle, pen.lineWidth] = [colour, thick];
+        pen.stroke();
+      }
+      [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.strokeStyle, pen.fillStyle] = ['left', 'middle', 6, '#10233f', ink];
+      pen.strokeText(words, left, (top + foot) / 2);
+      pen.fillText(words, left, (top + foot) / 2);
+    });
+  }
+  function whereLabels(at: At, all: readonly ToPlace[], pawns: readonly OnSheet[]): Placed[] {
+    const { left, right, low, top } = blueprint!.extent;
+    const boxOf = (places: readonly OnSheet[]): Box => { const on = places.map((place) => at(place)!.at); const [xs, ys] = [on.map(([x]) => x), on.map(([, y]) => y)]; return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) }; };
+    const [du, dv] = [(sheet.wide / 2 - EDGE) / scale, (sheet.high / 2 - EDGE) / scale];
+    const beside = middle[0] - (sheet.wide / 2 - COLUMN - TICKS) / scale;
+    const [farLeft, farRight, nearLeft, nearRight] = [[beside, middle[1] + dv], [middle[0] + du, middle[1] + dv], [beside, middle[1] - dv], [middle[0] + du, middle[1] - dv]].map(([u, v]) => at([u, v])!.at);
+    // The sheet is narrower at its far side, and the narrator's words are over its foot.
+    return placeLabels(all, { left: Math.max(farLeft[0], nearLeft[0]), right: Math.min(farRight[0], nearRight[0]), top: farLeft[1], foot: Math.min(nearLeft[1], high * SAID) }, boxOf([[left, low], [left, top], [right, low], [right, top]]), pawns.map((place) => {
+      const { at: [x, y], unit } = at(place)!;
+      const metre = unit / scale;
+      return { left: x - 0.045 * metre, right: x + 0.045 * metre, top: y - 0.1 * metre, foot: y + 0.025 * metre };
+    }));
   }
 
   /** How far to the left a rope may lie: clear of the column of scenes, with its ticks and the coil's own half. */
@@ -372,7 +390,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
       reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
-      if (down < 0.3) drawOfferWords(at, on);
+      if (down < 0.3) drawOfferWords(at, on, spots);
       return;
     }
     const isBack = share(0, 0.32, on);
@@ -476,7 +494,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     tall: NEAR,
     show(next, how) {
       if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
-      [blueprint, progress, scale] = [next, how, sheetScale(next)];
+      [blueprint, progress, scale, labels] = [next, how, sheetScale(next), undefined];
       ways = how.ways.map(({ line }) => wandering(line));
       const { left, right, low, top } = next.extent;
       middle = [(left + right) / 2, (low + top) / 2];

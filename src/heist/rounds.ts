@@ -52,8 +52,13 @@ export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
 
-/** "40 s in hand", "13 s behind". */
-export const inHandWords = (inHand: number): string => (inHand >= 0 ? `${Math.round(inHand)} s in hand` : `${Math.round(-inHand)} s behind`).replace(/^./, (first) => first.toUpperCase());
+/** "18 minutes in hand", to the half minute under five, "40 s in hand" under one, and "13 s behind". Never more than there is. */
+export function inHandWords(inHand: number): string {
+  if (inHand < 0) return `${Math.round(-inHand)} s behind`;
+  if (inHand < 60) return `${Math.floor(inHand)} s in hand`;
+  const halves = inHand < 300 ? Math.floor(inHand / 30) : Math.floor(inHand / 60) * 2;
+  return `${Math.floor(halves / 2)}${halves % 2 ? '½' : ''} minute${halves === 2 ? '' : 's'} in hand`;
+}
 
 const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
 

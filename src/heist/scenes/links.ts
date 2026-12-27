@@ -108,17 +108,6 @@ export function drawRope(pen: CanvasRenderingContext2D, at: At, line: readonly O
   pen.lineCap = 'round';
 }
 
-/** Words on the picture, in its pixels: from where to where, how high up their middle is, and how large. */
-export interface Label { readonly left: number; readonly right: number; readonly y: number; readonly size: number }
-/** A label moved up, no further than it must be, so that it is over none of the others. */
-export function clearOf(label: Label, others: readonly Label[]): Label {
-  // From the lowest up, so that clearing one does not put it over the next.
-  return [...others].sort((a, b) => b.y - a.y).reduce((own, { left, right, y, size }) => {
-    const apart = ((own.size + size) / 2) * 1.15;
-    return own.left < right && own.right > left && Math.abs(own.y - y) < apart ? { ...own, y: y - apart } : own;
-  }, label);
-}
-
 /** What a pawn hides of the sheet behind it, in metres of the table: so far to each side of its foot, before it and beyond it. */
 const HIDES = { aside: 0.045, before: 0.02, beyond: 0.105 } as const;
 /** Whether a pawn stands over a place, `scale` metres of the table to a grid unit. */
