@@ -8,11 +8,13 @@ import { HEIST, ROUNDS } from './measures';
 import type { Beat, PlanItem, PlanRoute } from './plan';
 import type { NamedRoom } from './places';
 import { placesIn } from './route';
-import { stagesOf, type RoomMap } from './stages';
+import type { Storeys } from '../castle/storeys';
+import { linesAlong } from './guide';
+import type { Mark } from './places';
 import { wordsFor } from './words';
 
 /** What a beat is made with: the castle's graph, cleared of furniture, what the player meets, its rooms' names and map. */
-export interface Making { graph: NavGraph; level: Solid; names: ReadonlyMap<string, NamedRoom>; map: RoomMap; inside: ReadonlySet<number> }
+export interface Making { graph: NavGraph; level: Solid; names: ReadonlyMap<string, NamedRoom>; storeys: Storeys; marks?: ReadonlyMap<string, readonly Mark[]>; inside: ReadonlySet<number> }
 /** Where one of the crew is after their last beat: at a place of the graph, so far off it by a thing taken, at an hour. */
 export interface Walker { at: number; stepBack: number; hour: number }
 
@@ -48,7 +50,7 @@ function approaches(graph: NavGraph, level: Solid, item: PlanItem, inRoom: reado
  * the kind or there is no way. With it, where the walker is after it. The later the round, the less time it allows.
  */
 export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number): { beat: Beat; walker: Walker } | undefined {
-  const { graph, level, names, map, inside } = making;
+  const { graph, level, names, storeys, marks, inside } = making;
   const kind = kindOf(kindName);
   const fit = kind.fits(place);
   if (!fit) return undefined;
@@ -63,7 +65,7 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const item = fit.item && way ? { ...fit.item, stand: way.stand } : fit.item;
   const act = kind.act(place, item);
   const { words, named } = wordsFor(graph, route, place, act, names);
-  const stages = stagesOf(graph, route, map, names, act);
+  const stages = linesAlong({ graph, storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
   const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1));
   const beat: Beat = {
     kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}),

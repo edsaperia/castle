@@ -76,6 +76,8 @@ const AS_THE_FOX: Habits = { stride: 1, swing: 1 };
 export interface Motion {
   /** The way it faces, in radians as a yaw: 0 is along -z, and it grows to the left. */
   readonly facing: number;
+  /** How many times a foot has come down as it is drawn, for the sound of it. */
+  readonly steps: number;
   /**
    * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where it must face (in first
    * person, where the player looks); otherwise it turns to the way it goes, or to the wall it climbs or what it aims at.
@@ -132,7 +134,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
   /** Seconds since it began: for breathing and swaying. */
   let time = 0;
   /** How far through a stride, from 0 to 1, and how fast it is going over the ground. */
-  let [phase, speed] = [0, 0];
+  let [phase, speed, steps] = [0, 0, 0];
   /** Where it was at the last picture, and how fast it has really gone since, smoothed: a wall can hold it back. */
   let last: { x: number; z: number } | undefined;
   let gone = 0;
@@ -165,6 +167,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
 
   return {
     get facing() { return facing; },
+    get steps() { return steps; },
 
     advance(player, seconds, fixed, act = {}) {
       time += seconds;
@@ -214,7 +217,11 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
       const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
       low += ((player.crouching ? 1 : 0) - low) * (1 - Math.exp(-8 * seconds));
       const stride = WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog;
-      phase = (phase + (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low) / now().stride) % 1;
+      const [phaseBefore, stepsBefore] = [phase, steps];
+      phase += (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low) / now().stride;
+      // A leg is furthest forward, and its foot comes down, a quarter and three quarters through.
+      steps += Math.floor(phase * 2 + 0.5) - Math.floor(phaseBefore * 2 + 0.5);
+      phase %= 1;
 
       // Holding on is not falling, and letting go is the start of a fall.
       if (player.standing || hold) {
@@ -248,6 +255,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
         riseRate += (rose / seconds - riseRate) * ease;
         asideRate += ((goneZ * sinF - goneX * cosF) / seconds - asideRate) * ease;
       }
+      const performed = performer.own.steps;
       performer.own.advance({
         seconds, speed: hold?.on === 'ceiling' ? Math.min(gone, WALK_SPEED) : speed, rise: riseRate, aside: asideRate, turning,
         lookLeft: wrap(lookYaw - facing), lookUp: player.pitch, standing: player.standing, crouching: player.crouching === true, fallSpeed: player.vy, doing: act,
@@ -255,6 +263,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
         // How far that was, the way it faces: to its right, up and back.
         ...(isOverLedge && { overLedge: [(goneX * cosF - goneZ * sinF) * METRES_PER_UNIT, rose * METRES_PER_UNIT, (goneX * sinF + goneZ * cosF) * METRES_PER_UNIT] as const }),
       });
+      steps = stepsBefore + performer.own.steps - performed;
     },
 
     pose(overrides = {}) {

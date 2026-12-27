@@ -1,6 +1,6 @@
 import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
 import type { StopPurpose } from '../recipe/criticalRoute';
-import type { Topology } from '../topology/topology';
+import { imagesOfPlace, type Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
 import { findCorridors, type Effort, type Net } from './corridors';
@@ -141,9 +141,12 @@ export class LayoutMaker {
   protected readonly building: Building;
   protected readonly floors: number;
   protected readonly mirrored: boolean;
-  /** Only with a critical route: what each stop's room is for, and where a chapel is entered: at the end away from its apse. */
+  /** What the rooms of a critical route's stops are for, and that of a chapel which is only a wish. */
   protected readonly stops: Map<string, StopPurpose>;
   private readonly fromAbove: ReadonlySet<string>;
+  /** How often more a place is looked for all over a floor for a chapel that is only a wish. */
+  private wishesLeft = 2;
+  /** Where a chapel is entered: at the end away from its apse. */
   private readonly enteredAt = new Map<string, number[]>();
   /** Which side each place is laid out on. Places missing here are mirror images, and are not laid out. */
   protected readonly side = new Map<string, Side>();
@@ -176,7 +179,8 @@ export class LayoutMaker {
     this.topReach = topology.paths.length >= MANY_PATHS ? 2 : 1;
     this.mirrored = topology.mirror !== null;
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
-    this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? [[id, stop.purpose]] : [])));
+    // Whichever of a place's images is the one that is laid out, it is for the same.
+    this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
@@ -614,8 +618,10 @@ export class LayoutMaker {
     const { building, lattice } = this;
     const floor = this.floorOf.get(place)!;
     const side = this.side.get(place)!;
+    // A try before this one may have had a chapel here, which is entered at one end only.
+    this.enteredAt.delete(place);
     const purpose = this.stops.get(place);
-    if (purpose) return this.placeStop(place, purpose, this.fromAbove.has(place), target, walks, allowed);
+    if (purpose && this.placeStop(place, purpose, this.fromAbove.has(place), target, walks, allowed)) return;
     const { wanted, small } = this.shapesFor(place);
     const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
     let best: { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null = null;
@@ -647,9 +653,14 @@ export class LayoutMaker {
       && (!building.inside[n] || (building.isFree(floor, n) && !building.isRoomy(floor, n) && !building.isWallWalk(floor, n)))).length, 0);
   }
 
-  /** The same for a stop of a critical route: the largest of the shapes for its purpose that has a place near enough. */
-  private placeStop(place: string, purpose: StopPurpose, isFromAbove: boolean, target: readonly [number, number], walks: readonly Float64Array[], allowed: (cell: number) => boolean) {
+  /**
+   * The same for a stop of a critical route: the largest of the shapes for its purpose that has a place near enough. A
+   * chapel in a castle that was asked for no route is only a wish: with no place for a good one, this says so, and it is a room like any other.
+   */
+  private placeStop(place: string, purpose: StopPurpose, isFromAbove: boolean, target: readonly [number, number], walks: readonly Float64Array[], allowed: (cell: number) => boolean): boolean {
     const { building, lattice } = this;
+    const isWish = !this.topology.crew;
+    if (isWish && this.wishesLeft <= 0) return false;
     const floor = this.floorOf.get(place)!;
     const side = this.side.get(place)!;
     const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
@@ -659,7 +670,7 @@ export class LayoutMaker {
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
     const most = Math.max(...wanted.map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh] of [...(high > 1 ? [[wanted, high] as const] : []), [wanted, 1] as const, [LEAST, 1] as const]) {
+    for (const [group, floorsHigh] of [...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {
@@ -680,9 +691,13 @@ export class LayoutMaker {
       }
       if (best) break;
     }
+    if (!best && isWish) {
+      this.wishesLeft--;
+      return false;
+    }
     if (!best) throw new DeadEnd(`no space for the ${purpose}`);
     this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
-    if (purpose !== 'chapel') return;
+    if (purpose !== 'chapel') return true;
     // West is the end away from the apse, or whichever end of a plain room is nearer to where one comes from.
     const { cells, shape } = best;
     const [as, bs] = [cells.map(lattice.a), cells.map(lattice.b)];
@@ -691,6 +706,7 @@ export class LayoutMaker {
     const ends = [first, last].map((at) => cells.filter((cell) => long(cell) === at));
     const near = (end: readonly number[]) => Math.min(...end.flatMap((cell) => walks.map((steps) => steps[cell])), Infinity);
     this.enteredAt.set(place, shape.octagons ? ends[ends[0].length === 1 ? 1 : 0] : near(ends[0]) <= near(ends[1]) ? ends[0] : ends[1]);
+    return true;
   }
 
   // The middle path of a mirrored castle. It can only run along the mirror line, so its places stand in a row there.

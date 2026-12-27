@@ -1,5 +1,7 @@
-// What the player is told for a beat: the place, by name, what is on the way there, and how to know it on arrival. Never
-// a turn, an arrow, a marker, a distance or a map (Ed, 2026-12-27). Everything named is on the route, or in the room.
+// A beat's whole way in one sentence, for the timeline page: the place, by name, what is on the way there, and how to
+// know it on arrival. Everything named is on the route, or in the room. As the player goes they are told it room by room
+// instead, with left and right (guide.ts). Never an arrow, a marker, a distance or a map (Ed, 2026-12-27); left and right
+// were once kept out too, but that was our reading of his dislike of maps and markers, not his ruling.
 import type { NavGraph } from '../guards/navigation';
 import { HEIST } from './measures';
 import type { PlanRoute } from './plan';
