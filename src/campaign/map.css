@@ -288,10 +288,16 @@ text {
   stroke-width: 0.06;
 }
 
-#free {
+nav {
   position: absolute;
   top: 24px;
   right: calc(var(--safe) + 24px);
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+nav a {
   padding: 10px 16px;
   color: #3f2614;
   font-family: Fell, Georgia, serif;
@@ -304,8 +310,12 @@ text {
   transform: rotate(1.6deg);
 }
 
-#free:hover,
-#free:focus-visible {
+#walk {
+  transform: rotate(-1.2deg);
+}
+
+nav a:hover,
+nav a:focus-visible {
   color: #8c3a1c;
   text-decoration: underline;
   outline: none;

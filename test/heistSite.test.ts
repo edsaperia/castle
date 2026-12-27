@@ -30,6 +30,16 @@ const filesIn = (folder: string) => readdirSync(folder, { recursive: true, withF
   .filter((entry) => entry.isFile())
   .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1).replaceAll('\\', '/'))
   .sort();
+/** Where a page's own first script sends an address, before anything else of the page is fetched. */
+function goneTo(folder: string, page: string, search: string): string | undefined {
+  const html = text(folder, page);
+  const script = /<script>([^<]*)<\/script>/.exec(html)!;
+  const module = html.indexOf('type="module"');
+  if (module >= 0) expect(script.index).toBeLessThan(module);
+  let to: string | undefined;
+  new Function('location', script[1])({ search, replace: (address: string) => { to = address; } });
+  return to;
+}
 const text = (folder: string, file: string) => readFileSync(join(folder, file), 'utf8');
 const versionOf = (folder: string) => /^const SITE = {"version":"(\w+)"/m.exec(text(folder, 'service-worker.js'))![1];
 
@@ -61,12 +71,7 @@ describe('the heist’s site', () => {
   });
 
   it('opens on the map from its bare address, before anything else of the page, and from no other', () => {
-    const html = text(heist, 'index.html');
-    const script = /<script>([^<]*)<\/script>/.exec(html)!;
-    expect(script.index).toBeLessThan(html.indexOf('type="module"'));
-    const goneTo = (search: string) => { let to: string | undefined; new Function('location', script[1])({ search, replace: (address: string) => { to = address; } }); return to; };
-    expect(['', '?free', '?castle=mousehold', '?seed=12'].map(goneTo)).toEqual(['map.html', undefined, undefined, undefined]);
-    expect(text(castle, 'index.html')).not.toContain('location.replace');
+    expect(['', '?free', '?castle=mousehold', '?seed=12'].map((search) => goneTo(heist, 'index.html', search))).toEqual(['map.html', undefined, undefined, undefined]);
     expect(text(heist, 'map.html')).toContain('<title>Heist: the map</title>');
     // It is there at once: nothing of the castle's comes with it.
     const scripts = [...text(heist, 'map.html').matchAll(/(?:src|href)="\/heist\/(assets\/[^"]+\.js)"/g)].map((match) => text(heist, match[1]).length);
@@ -93,6 +98,12 @@ describe('the heist’s site', () => {
 });
 
 describe('the castle’s site', () => {
+  it('opens on the map too, and older links are answered as they were', () => {
+    expect(['', '?free', '?seed=12', '?heist', '?castle=mousehold&heist='].map((search) => goneTo(castle, 'index.html', search))).toEqual(['map.html', undefined, undefined, undefined, undefined]);
+    expect(['', '?seed=12'].map((search) => goneTo(castle, 'castle.html', search))).toEqual(['./?free', './?seed=12']);
+    expect(text(castle, 'index.html')).toMatch(/<meta name="description" content="[^"]{20,}">/);
+  });
+
   it('is as it was: its own address, name and pages', () => {
     expect(JSON.parse(text(castle, 'manifest.webmanifest'))).toMatchObject({ name: 'Castle', id: '/castle/', start_url: '/castle/', scope: '/castle/' });
     expect(filesIn(castle).filter((file) => file.endsWith('.html'))).toEqual(readdirSync('.').filter((file) => file.endsWith('.html')).sort());
@@ -153,6 +164,17 @@ describe('the two sites on one device', () => {
 });
 
 describe('whether the page is a heist', () => {
+  it('is none at the castle’s ?free, however the switch was left, which stays as it was', () => {
+    const kept = store('on');
+    expect(createHeistMode('', kept, SITES.castle).isOn()).toBe(true);
+    const mode = createHeistMode('?free', kept, SITES.castle);
+    expect(mode.isOn()).toBe(false);
+    expect(kept.all.get('castle heist')).toBe('on');
+    mode.set(true);
+    expect(mode.isOn()).toBe(true);
+    expect(createHeistMode('?free', store(), SITES.heist).isOn()).toBe(true);
+  });
+
   const store = (kept?: string) => {
     const all = new Map(kept ? [['castle heist', kept]] : []);
     return { getItem: (key: string) => all.get(key) ?? null, setItem: (key: string, value: string) => { all.set(key, value); }, all };

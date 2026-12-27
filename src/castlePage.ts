@@ -80,7 +80,7 @@ import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { campaignHeist } from './campaign/onCastlePage';
+import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -115,6 +115,7 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+if (!campaign) offerMap(element('#controls'));
 /** The tavern near it, who is there and what the crew wear. */
 const table = tableAt(campaign?.castle.id);
 wearOutfit(table.outfit);
@@ -730,7 +731,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
@@ -1013,7 +1014,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, isDrawn: fox.object.visible, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,

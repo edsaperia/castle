@@ -118,6 +118,36 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 
 A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
 
+## The bank shot (`src/minigames/bank/`)
+
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+
+**The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
+
+- **By a whisker:** a bolt that passes a bell by less than 13 cm slows time for a blink, and takes a second off the clock. A bolt for the middle of the rope clears the bell by more, so it has to be meant. A bell that is struck is heard.
+- **A shield that turns** (from round 3) sends the line to and fro: let go as it crosses the rope.
+- **Two shields** (from round 4): the dotted line goes by way of both, and it is the way after the second that is only partly shown.
+- **Kinder after misses:** from the second miss at a rope the line after the bounce is longer each time, and the rope easier to cut. It is over at four times its par, cut or not.
+
+| Round | Ropes | Shields that turn | Ropes by two shields | Bells | Line after the last bounce | A rope is cut from |
+|---|---|---|---|---|---|---|
+| 1 | 2 | 0 | 0 | 0 | 9 m, mostly all the way | 24 cm |
+| 2 | 2 | 0 | 0 | 1 | 3.6 m | 20 cm |
+| 3 | 3 | 1 | 0 | 1 | 2.6 m | 18 cm |
+| 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
+| 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
+
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+
+| File | |
+|---|---|
+| `path.ts` | The way a bolt takes from shield to shield, until a rope, a bell or the stone ends it: the dotted line, the flight and the search all use it |
+| `place.ts` | Finds where Fox stands, and hangs the shields so that each rope can be cut. `findBank` stops every few milliseconds |
+| `bank.ts` | The run, tick by tick, and the camera that rides with the bolt |
+| `view.ts`, `words.ts`, `onPage.ts`, `measures.ts` | The drawing, all that is said, the page's side, and every number |
+
+`test/helpers/bankers.ts` plays it by a script, from *master* to *poor*. In a heist it is Fox's (`src/heist/games/bank.ts`).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
@@ -185,6 +215,27 @@ A rope and a bag of flour fall shorter than the rest, for the air slows them. Ev
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts` | The body, the friend, the guards and the camera; the drawing; what is said; what is heard, with sounds that there were already |
 
 **In a heist:** Bat's own way seldom goes through a hall high enough, but Bat needs no way to one. So `src/heist/drops.ts` finds a room that a later beat of *another* of the crew goes through, where Bat can bring them something first and knock out whoever guards it: `findBringing(plan, castle, round, 'key')`. It is not in the plan yet: that is for the links between scenes ([HEIST.md](HEIST.md)). Of castles 1 to 12 all have a place for a drop, and seven have one on another's way. The search stops every few milliseconds, 14 ms at the longest on a computer, and takes 0.3 to 8 s in all. By itself the page looks for one all at once, in the largest rooms in an order from the seed: 0.1 to 1.7 s, and 5 s in castle 1, whose court is the largest.
+
+## One swoop (`src/minigames/swoop/`)
+
+Bat's third, and rough: it is being tried in heists (#222). A hall or a chamber is seen from above with its lid off, with 4 to 9 candles on stands. A finger draws **one line** through all of them, as long as his **breath** lasts; let go, he flies it, with the camera down behind him, and puts them out; and at the last he lands, turns and bows.
+
+- **What is shown is what he flies** (`line.ts`): he is languid, makes for a place a little ahead of him, and swings wide of a corner. A candle that he will put out turns blue. A line touched is taken up again from there; lifted with some left, it waits.
+- **Hold, and he rolls:** faster, and a trick, but with his wings shut he puts out nothing. A candle rolled past flickers and burns on, the row is broken, and it wants another line. Let go, he hurries round; the line is red where it is too late to begin a roll. Wings open again only just in time is a **close shave**. What a trick is worth, his **style**, grows with how many things went right in a row.
+- **Help:** after three lines that ran out of breath there is more of it; after 45 s the best line is shown in dots; after 100 s of nothing drawn he flies that by himself.
+- **Where:** any room of three cells or more with a ceiling and 20 m² of free air at the height of a flame (`hall.ts`). It is laid out with the best line through the candles worked out, and flown, before it is used, so there always is one; the breath is that line's length and 1.7 (round 1) to 1.12 (round 5) times as much.
+- **Rough:** the candles are its own, and the castle's lamps stay lit; there is no movement of his for rolling with his wings shut; its sounds are the others'.
+
+## The swing (`src/minigames/swing/`)
+
+Bat's fourth, and rough like *One swoop* (#222). He goes along his own way through the castle, down rooms and through arches, from chandelier to beam to rope, and comes down by the **bell rope** at the end, that much further on.
+
+- **Hold, let go, spin** (`swing.ts`): held, he hangs on and swings, and works each swing up by himself. Let go, he flies on and turns over and over until the button is held again, which reaches out for the next thing. So the later he catches it, the more he turns.
+- **The way ahead** is shown in dots, from his middle to where his paws would be: green, with the next ring, when letting go now brings him to it. His ring is green when he can take hold.
+- **The flow:** each thing let go of on its first swing, and each whole turn, is one more in the row, and is worth as much as the row is long. A swing back breaks it, and so does a miss.
+- **He never falls:** missed, his wings bring him to the nearer thing. Doing nothing, he sets off after 20 s, hangs for 14 s, and then goes on by himself.
+- **Where** (`course.ts`): a level stretch of his way of at least 10 m, with 0.85 m between his feet and the floor and a ceiling to hang things from; not over a stair, nor from the sky. Each thing is put where the one before has a moment to let go in that carries him there, worked out by flying it: 0.4 s long in round 1, 0.18 s in round 5. In a heist it begins in a room on the beat's way and follows that (`src/heist/games/swing.ts`).
+- **Rough:** the things are plain shapes, its sounds are the others', and nobody hears the bell.
 
 ## The push (`src/minigames/push/`)
 
