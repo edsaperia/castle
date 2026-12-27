@@ -30,14 +30,6 @@ export const playBeat = async (page: any, i: number, staysAtOffer = false): Prom
     return undefined;
   }
   if (heist.clock.beat > i || heist.clock.state === 'done') return 'over';
-  const { friend } = heist.plan.beats[i];
-  if (friend) {
-    // Up to the keys, and with them up to the friend's door, from inside the jail.
-    const { keys, cells } = castle().dungeon;
-    const [{ x, y, z, yaw }, far] = keys.isTaken ? [cells[friend.cell].door, 0.6] : [{ ...keys, y: cells[friend.cell].door.y }, 0.4];
-    placePlayer(x - Math.sin(yaw) * far, y + 0.02, z - Math.cos(yaw) * far, yaw + Math.PI);
-    return undefined;
-  }
   const { x, y, z } = heist.endOf(i);
   placePlayer(x, y + 0.02, z);
   return undefined;
