@@ -103,7 +103,11 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     if (looking > 0) {
       looking -= STEP;
       rounds += STEP;
-      if (time > EVADE.looksLeast && Math.hypot(asked.right, asked.up) > 0.3) looking = 0;
+      if (time > EVADE.looksLeast && Math.hypot(asked.right, asked.up) > 0.3) {
+        // The picture cuts, and the guards are where they would have been: setting off sooner is no way round them.
+        rounds += Math.max(0, looking);
+        looking = 0;
+      }
       return;
     }
     if (held) {
