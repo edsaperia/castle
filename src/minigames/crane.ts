@@ -37,8 +37,11 @@ export function underFinger(view: View, { x, y }: { x: number; y: number }, floo
   return { x: view.x + way.x * far, z: view.z + way.z * far };
 }
 
-/** From one view to another: the eye goes evenly, and turns as it goes. */
-export function evenly(from: View, to: View, k: number): View {
-  const mix = (a: number, b: number) => a + (b - a) * k;
-  return { x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z), yaw: from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * k, pitch: mix(from.pitch, to.pitch) };
+/** From one view to another: the eye goes evenly, and turns as it goes. With `keeps`, a place that is looked at from both, that one stays in the middle of the picture on the way. */
+export function evenly(from: View, to: View, k: number, keeps?: { readonly x: number; readonly y: number; readonly z: number }): View {
+  const mix = (a: number, b: number, by = k) => a + (b - a) * by;
+  const [x, y, z] = [mix(from.x, to.x), mix(from.y, to.y), mix(from.z, to.z)];
+  const straight = mix(from.pitch, to.pitch);
+  const pitch = keeps ? mix(Math.atan2(keeps.y - y, Math.hypot(keeps.x - x, keeps.z - z)), straight, k ** 4) : straight;
+  return { x, y, z, yaw: from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * k, pitch };
 }
