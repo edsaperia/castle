@@ -60,7 +60,7 @@ export interface OpeningPage {
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; toMap(): void; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -126,6 +126,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The narrator's lines, while the briefing lasts, or how the heist went. */
   let briefing: ReturnType<typeof narrate> | undefined;
   let outcome: Narration | undefined;
+  /** Who is at the table now. */
+  let seated: Table['crew'] = [];
   /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
   /** The fox is over the wall, and the camera stays there until the change to somebody else has begun. */
@@ -229,7 +231,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     whole = document.createElement('div');
     whole.id = 'tavern';
     const table = page.table?.() ?? ANY_TABLE;
-    const crew = home ? homeAt(table, page.heist.clock.state === 'done') : table.crew;
+    const crew = seated = home ? homeAt(table, page.campaign?.isWon() ?? page.heist.clock.state === 'done') : table.crew;
     const picture = document.createElement('canvas');
     picture.className = 'tavern-picture';
     picture.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
@@ -268,10 +270,17 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   function comeHome() {
     const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
-    tavern!.back(clock.state === 'done' ? taken : []);
+    const loot = clock.state === 'done' ? taken : [];
+    tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
       outcome?.remove();
       outcome = undefined;
+      // A friend who was freed is not there before they are, so the table is laid again without them.
+      if (seated.length !== (page.table?.() ?? ANY_TABLE).crew.length) {
+        void open();
+        page.another();
+        return;
+      }
       tavern!.sitDown();
       go('table');
       page.another();

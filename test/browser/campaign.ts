@@ -81,6 +81,9 @@ async function getOut() {
   await page.waitForSelector('.tavern-outcome', limit);
 }
 
+/** Who is at the table, as it is told to whoever cannot see it. */
+const seated = async () => /night[^.]*\. (.*?) sits? /.exec((await page.getAttribute('.tavern-picture', 'aria-label'))!)?.[1];
+
 try {
   await page.goto('http://localhost:4398/heist/');
   await page.waitForSelector('#map svg', limit);
@@ -100,6 +103,7 @@ try {
   assert.deepEqual([size, crew], [14, ['fox']]);
   await page.waitForTimeout(1500);
   await picture('mousehold-table');
+  assert.equal(await seated(), 'A fox');
   const hidden = await page.evaluate(() => ['start-again', 'choose'].map((id) => (document.getElementById(id) as HTMLElement).hidden));
   assert.deepEqual(hidden, [true, true]);
   step(`its tavern: a castle 56 m across for the fox alone, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
@@ -118,6 +122,7 @@ try {
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
+  assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
   step('leaving after the first round wins the castle, with one star, which is kept');
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
@@ -147,6 +152,7 @@ try {
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
+  assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
   await page.tap('.tavern-outcome button:has-text("Try again")');
   await until('table');
   await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);

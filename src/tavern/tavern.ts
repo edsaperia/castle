@@ -36,8 +36,8 @@ export interface Tavern {
   spot(thing: Thing): { x: number; y: number };
   /** One of them is spoken to: they look up, and the others turn to them. */
   address(who: Sitter | undefined): void;
-  /** They are back: with so many things to put on the plan, or with nothing, by a candle that burns low. The table stands to the left, for what is written on the right. */
-  back(loot: readonly ThingKind[]): void;
+  /** They are back: with so many things to put on the plan, or with nothing. Unless they are glad, as they are with anything at all or with a castle won, the candle burns low. The table stands to the left, for what is written on the right. */
+  back(loot: readonly ThingKind[], isGlad?: boolean): void;
   /** They sit down to plan, the table clear. */
   sitDown(): void;
   /** Blows the candle out, or lights it. */
@@ -166,8 +166,8 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
       return { x: x / 2 + 0.5, y: 0.5 - y / 2 };
     },
     address: (who) => crew.address(who, time),
-    back(loot) {
-      [isLow, isAside] = [!loot.length, true];
+    back(loot, isGlad = loot.length > 0) {
+      [isLow, isAside] = [!isGlad, true];
       crew.feel(isLow ? 'sorry' : 'glad');
       crew.showLoot(loot);
     },
