@@ -54,6 +54,9 @@ const OFF_LEVEL = 0.5;
 const A_STEP = 0.8;
 /** Rays set out this far from a wall. */
 const BEFORE = 0.45;
+/** Between a sign and its way out nothing stands, but for so much by the way out, where its jamb and its open door are. */
+const TO_DOOR = 0.5;
+const JAMBS = [0, 0.35, -0.35];
 /** Flat wall goes on this far to each side of it, for the capital of a shaft by it stands out further than its shaft. */
 const MARGIN = 0.05;
 /** A wall is flat if rays find it no more than so much nearer or further than each other. */
@@ -115,6 +118,16 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     });
     if (!isFlat) continue;
     const place = { at: { x: at.x - nx * deep!, y: at.y, z: at.z - nz * deep! }, turn };
+    // In plain view of its door: not round a corner from it, where the shield is seen and the door is not.
+    const isByDoor = JAMBS.some((aside) => {
+      const [dx, dz] = [exit.x - at.x, -exit.y - at.z];
+      const off = Math.hypot(dx, dz) || 1;
+      // To its middle, and to a little on either side.
+      const [tx, tz] = [dx - (dz / off) * aside, dz + (dx / off) * aside];
+      const far = Math.hypot(tx, tz) || 1;
+      return far < TO_DOOR || !rays.cast(at.x, ground + EYE_HEIGHT, at.z, tx / far, 0, tz / far, far - TO_DOOR);
+    });
+    if (!isByDoor) continue;
     // Seen whole, past the pillars, and not only edge on.
     const isSeen = (eye: Sign['at']) => CORNERS.every(([across, up]) => {
       const [side, lift] = [across * SIGN.width * 0.42, up * SIGN.height * 0.42];

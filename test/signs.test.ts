@@ -73,6 +73,21 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)).toBeGreaterThan(0.55)));
   });
 
+  it('are never round a corner from their way out', () => {
+    for (const { room, floor, at, turn, door } of signs) {
+      // From before the sign, at the eyes' height, to the middle of the doorway or a little to either side of it, short of its jamb.
+      const eye = [at.x + Math.sin(turn) * 0.45, (floor - 1) * 2 + EYE_HEIGHT, at.z + Math.cos(turn) * 0.45];
+      const [dx, dz] = [door.x - eye[0], -door.y - eye[2]];
+      const off = Math.hypot(dx, dz);
+      const isOpen = [0, 0.35, -0.35].some((aside) => {
+        const [tx, tz] = [dx - (dz / off) * aside, dz + (dx / off) * aside];
+        const far = Math.hypot(tx, tz);
+        return far < 0.55 || !level.cast!(eye[0], eye[1], eye[2], tx / far, 0, tz / far, far - 0.55);
+      });
+      expect(isOpen, `${floor} ${room}`).toBe(true);
+    }
+  });
+
   it('can be seen from the way in, or from the floor before the way out', () => {
     const turnings = plan.beats.flatMap(({ route }) => turningsOf(plain, route));
     for (const { room, floor, at, turn, door } of signs) {

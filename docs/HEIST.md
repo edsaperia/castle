@@ -67,8 +67,9 @@ Ed, 2026-12-27: "Once we have multiple character models we can cut between them 
 - The colours are red, blue, green, gold, black and white, dealt by the seed (`signColours.ts`). Two in one room always differ in how light they look, by 12 at least of the 100 from black to white, by day and by candlelight, to usual eyes and to those that cannot tell red from green. So red and blue, which are as light as each other, never hang in one room.
 - A sign hangs on flat, bare wall, so much nearer its own way out than any other (1 m) that nobody can take it for another's, 1.2 m from the next sign, and clear of the castle's own arms, which have shields too.
 - One by a wrong way out, which the words never name, need only be nearest to its own.
+- It is never round a corner from its way out: from before the sign some of the doorway is in plain view. Two playtesters saw a shield on a wall whose door was round the corner.
 - The player must be able to see all of it without looking far up or down: on coming in, a step or two inside, or from the floor before the way out.
-- If the right way out has no such place, that fork has no signs, for the others alone would mislead; nor has one where only the right way out has a place, for one shield alone would be an arrow. The line is then what it was. That is so of 167 of the 326 forks that need one, in 48 castles as the page rolls them (seeds 100 to 147, with 1,278 forks passed in all); most are in corridors, with doors side by side.
+- If the right way out has no such place, that fork has no signs, for the others alone would mislead; nor has one where only the right way out has a place, for one shield alone would be an arrow. The line is then what it was. That is so of 178 of the 326 forks that need one, in 48 castles as the page rolls them (seeds 100 to 147, with 1,278 forks passed in all); most are in corridors, with doors side by side.
 - They are for the beats' ways, not for the ways out after each round.
 
 ## The timeline page
@@ -79,7 +80,7 @@ Ed, 2026-12-27: "Once we have multiple character models we can cut between them 
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, and every way out walked.
-- `test/signs.test.ts`: in four castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other, flat on bare wall, named in the words, and change no other line.
+- `test/signs.test.ts`: in four castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other and never round a corner from it, flat on bare wall, in colours that differ in lightness, named in the words, and change no other line.
 - `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the fox on the wall-walk, the clock as they set out, each line in turn and a step ticked, a wrong turn said at once, a beat's place reached, the cues for sounds, each next one of the crew where they are, the result, *Start again*, a blown plan, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words, at their tallest too, clear of the cog, the stick and the buttons. CI runs neither.
 
 ## Playtests
@@ -91,6 +92,12 @@ Ed found the first directions impossible to follow, so they were tried by fresh 
 - What they still found hard, and was not changed: a way out among several alike, a step or two apart; open door leaves and pillars that the fox catches on; the camera in a narrow place, filled with wall. Almost every tester asked for a mark on the door meant, which Ed's ruling keeps out.
 
 The results, round by round, are on PR #110.
+
+**With the signs** (PR #133), ten more fresh players had 160 commands each in the castles of seeds 1 to 10: **29 of 69 beats**, one to four in every heist, taking 3% longer than their targets. Nine rated the words 4 out of 5, and one 3.5. This is not the signs' doing alone: since the rounds above, those seeds' castles are built round their heists, and a player starts on the wall-walk, not at the gate.
+
+- Of their seven wrong turns, one was in the 22 rooms with a sign they were told, and three in the 46 told by a "left-hand", "right-hand" or "nearer" one. That is too few to say how much a sign helps. Five of the ten asked for every door to have something to see at it or through it, four of them giving the shields as the example.
+- What loses the commands now is not which way but getting through: a quarter of them went on spiral stairs, whose line does not say which side the steps begin or which way they wind; and many at a doorway, against an open door leaf, a jamb or a pillar, with the line still saying *"Just here ahead"*.
+- *"The left-hand door"* turns into *"the right-hand door"* as the player turns, and is said when only one is in view. *"Go right to the end"* was read by two as "all the way to the end". *"Into a room"* and *"into a corridor"* tell nobody what to look for.
 
 ## The heist first, then its castle
 
