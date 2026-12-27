@@ -45,7 +45,8 @@ describe('the shot', () => {
     pass(run, 0.5);
     expect(run.hitAt[0]).toBeDefined();
     expect(run.misses).toBe(0);
-    pass(run, 1.5);
+    // The last hit is seen for 1.9 s before it is over.
+    pass(run, 2);
     expect(run.result?.grade).toBe('well');
   });
 
@@ -149,6 +150,8 @@ describe('the shot', () => {
     pass(good, 0.5);
     expect(saysNow(good)).toMatch(/Out it goes\.$/);
     expect(taskOf(ahead(7), good.hitAt)).toBe('All done.');
+    // From the fourth round there is no gold ring, and that is said.
+    expect(saysNow(startShot(ahead(9, 4), hall))).toBe('No gold ring now. Trust your eye.');
     const took = good.took;
     pass(good, 0.4);
     expect(good.took).toBe(took);

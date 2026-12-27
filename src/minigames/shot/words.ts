@@ -17,7 +17,7 @@ export function taskOf({ marks }: Range, hitAt: ShotRun['hitAt'] = []): string {
   return `${all[0].toUpperCase()}${all.slice(1)}.`;
 }
 
-const SAID_FOR = 1.9;
+const SAID_FOR = 1.6;
 const HIT = { lantern: 'Out it goes.', bell: 'There goes the bell.', rope: 'Down comes the sack.' } as const;
 /** Off by less than this, in radians, is not worth a word. */
 const NEAR = 0.012;
@@ -31,12 +31,14 @@ function ofMiss({ right, up }: { right: number; up: number }, isFirst: boolean):
 
 export function saysNow(run: ShotRun): string | undefined {
   const { happenings, time, range, bolts, lastMiss, hitAt } = run;
-  const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  /** Whether this was the last thing to come of a bolt or a breath, a moment ago. */
+  const outcome = happenings.filter(({ kind }) => kind !== 'wound' && kind !== 'loosed').at(-1);
+  const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
   if (latest('empty')) return 'No bolts left.';
   if (latest('missed') && lastMiss) return ofMiss(lastMiss, run.misses === 1);
   const struck = range.marks[hitAt.indexOf(Math.max(...hitAt.map((at) => at ?? -1)))];
   if (struck && (latest('centre') || latest('hit'))) return `${latest('centre') ? 'Dead centre. ' : ''}${HIT[struck.kind]}`;
-  if (latest('gasps')) return 'Out of breath. Wait, and hold again.';
+  if (latest('gasps') && run.winding === 0) return 'Out of breath. Wait, and hold again.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   if (SHOT[range.round].shows) {
     // Until the first hit, and all through the first round, what the ring says is said in words too.
@@ -44,7 +46,7 @@ export function saysNow(run: ShotRun): string | undefined {
       if (run.isOn) return run.steady > 0.9 ? 'Gold: let go!' : 'Gold. Hold, to steady the bow.';
       if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
     }
-  } else if (run.steady > 0.9 && !has('loosed')) return 'On a mark? Let go to shoot.';
+  } else if (!has('loosed')) return run.steady > 0.9 ? 'On a mark? Let go to shoot.' : 'No gold ring now. Trust your eye.';
   if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold to steady, let go to shoot.';
   if (bolts === 1 && run.winding === 0 && run.hitAt.includes(undefined)) return 'The last bolt.';
   return undefined;

@@ -60,7 +60,7 @@
 
 /* With something to aim, the task is longer: this goes under it. */
 body.minigame-aims #minigame-now {
-  top: calc(80px + var(--safe-top));
+  top: calc(94px + var(--safe-top));
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
