@@ -12,6 +12,8 @@ export interface Clip {
   readonly loops: boolean;
   /** Metres it covers in one time through, if it covers ground, a wall, a ceiling or a rope. */
   readonly goes: number;
+  /** How far through it, from 0 to 1, a foot comes down on the floor, each time one does. */
+  readonly lands: readonly number[];
   readonly tracks: readonly Track[];
 }
 /** What swings behind: three parts of a tail from its root to its tip, a cape, and what is lightest, such as a scarf's end. */
@@ -55,7 +57,7 @@ interface Json {
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   animations: { name: string; samplers: { input: number; output: number }[]; channels: { sampler: number; target: { node: number; path: string } }[] }[];
   images: { bufferView: number }[];
-  extras: { clips: Record<string, { seconds: number; loops: boolean; goes?: number }>; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number] };
+  extras: { clips: Record<string, { seconds: number; loops: boolean; goes?: number; lands?: number[] }>; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -99,7 +101,7 @@ export function readModel(file: ArrayBuffer): Model {
   const times = new Map<number, Float32Array>();
   const clips: Record<string, Clip> = {};
   for (const { name, samplers, channels } of json.animations) {
-    const { seconds, loops, goes = 0 } = json.extras.clips[name];
+    const { seconds, loops, goes = 0, lands = [] } = json.extras.clips[name];
     const tracks = channels.map(({ sampler, target }) => {
       const { input, output } = samplers[sampler];
       if (!times.has(input)) times.set(input, read(input) as Float32Array);
@@ -107,7 +109,7 @@ export function readModel(file: ArrayBuffer): Model {
       const values = written instanceof Int16Array ? Float32Array.from(written, (value) => value / 32767) : (written as Float32Array);
       return { bone: joints.indexOf(target.node), isMove: target.path === 'translation', times: times.get(input)!, values };
     });
-    clips[name] = { name, seconds, loops, goes, tracks };
+    clips[name] = { name, seconds, loops, goes, lands, tracks };
   }
   takeSides(clips);
 

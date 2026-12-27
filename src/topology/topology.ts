@@ -51,6 +51,10 @@ export interface Topology {
   round?: RoundTopology;
 }
 
+/** A place with its image in each mirror and turn of the castle, itself among them. */
+export const imagesOfPlace = ({ mirror, round }: Topology, id: string): string[] =>
+  [...new Set([id, ...(mirror ? [mirror[id]] : []), ...(round?.images.map((image) => image[id]) ?? [])])];
+
 /** How a symmetry about the castle's middle moves the places. */
 export interface RoundTopology {
   /** For each motion of the symmetry, in the order of `MOTIONS`, each place's id and the id of its image. */

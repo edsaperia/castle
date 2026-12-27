@@ -180,6 +180,30 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       }
     });
 
+    it('are heard as they come down: a step is counted as a sole touches the ground, at every pace', () => {
+      for (const [pace, crouching] of [[0.7, false], [1.75, false], [0.45, true]] as const) {
+        const isDown = [true, true, true, true];
+        const [touched, counted]: number[][] = [[], []];
+        let steps = 0;
+        const motion = createMotion(0, fox.habits);
+        play(240, (i) => ({ player: at(0, 0, -pace * i * TICK, { vz: -pace, crouching }) }), (pose, i) => {
+          if (i > 60 && motion.steps > steps) counted.push(i);
+          steps = motion.steps;
+          if (i < 50) return;
+          posed(pose);
+          // A front paw comes down too, of one that goes on all fours.
+          [/^footL/, /^footR/, /^(hand|fing)L/, /^(hand|fing)R/].forEach((foot, k) => {
+            const now = least(corners(figure, foot).map(({ y }) => y)) < 0.008;
+            if (now && !isDown[k]) touched.push(i);
+            isDown[k] = now;
+          });
+        }, motion);
+        expect(counted.length).toBeGreaterThan(5);
+        // As many as there are, and each within 5 pictures of 60 a second: less than anybody hears.
+        for (const step of counted.slice(1, -1)) expect(least(touched.map((one) => Math.abs(one - step))), `at ${pace * 2} m/s, picture ${step}`).toBeLessThanOrEqual(5);
+      }
+    });
+
     it('are never in the floor by more than 1.5 cm, nor both off it by more than a run\'s hop', () => {
       for (const [pace, crouching] of [[0, false], [0.7, false], [1.75, false], [0, true], [0.45, true]] as const) {
         play(150, (i) => ({ player: at(0, 0, -pace * i * TICK, { vz: -pace, crouching }) }), (pose, i) => {
