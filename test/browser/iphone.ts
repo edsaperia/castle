@@ -1,8 +1,9 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | heist | sideways]
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | heist | sideways | form]
 // With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `crown`, only the
 // crown; with `views`, only the third-person view and its switch; with `heist`, only the
-// heist's words; with `sideways`, only the page drawn sideways.
+// heist's words; with `sideways`, only the page drawn sideways; with `form`, only the
+// form that chooses a castle.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4395, strictPort: true } });
-const address = 'http://localhost:4395/castle/?seed=12&floors=2&paths=1&rooms=1';
+const address = 'http://localhost:4395/castle/?seed=12&floors=2&paths=1&rooms=1&symmetry=none&wall=square';
 const browser = await chromium.launch();
 
 /** Runs in the page before its own scripts. */
@@ -411,8 +412,8 @@ async function copies() {
   await phone.picture('copied');
   const text = await page.evaluate(() => navigator.clipboard.readText()) as string;
   assert.match(text, /^Castle debug info, 20/);
-  // A castle this small gives up the demo's great arches, stairwell and descent, and its address says so.
-  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&arches=0&wells=0&descents=0$/m);
+  // A castle this small goes without great arches, a stairwell and a descent by itself, so its address need not say so.
+  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&symmetry=none&wall=square$/m);
   assert.match(text, /^Errors: none$/m);
   assert.match(text, /^Last walk: told for \d+\.\d s, until \d+\.\d s ago, went (?!0\.00)\d+\.\d\d$/m);
   assert.match(text, /^Look: by swiping, free\nSensitivity: look 100%, move 100%, up and down not inverted$/m);
@@ -833,12 +834,70 @@ async function heist() {
   await context.close();
 }
 
+/** The form that chooses a castle, on a page whose address asks for a seed alone. */
+async function form() {
+  const phone = await openPhone(true);
+  const { page, context } = phone;
+  await page.goto('http://localhost:4395/castle/?seed=8863');
+  await phone.made();
+  const madeOf = async () => new URL(await page.locator('#this-castle').evaluate((link: HTMLAnchorElement) => link.href)).searchParams;
+  const first = await madeOf();
+  assert.deepEqual([first.get('seed'), first.get('symmetry') !== null, first.get('wall') !== null], ['8863', true, true]);
+  step(`a castle asked for by its seed alone has a link that names its symmetry and wall: ${first}`);
+
+  const open = async () => {
+    await page.tap('#cog');
+    await page.locator('#choose').scrollIntoViewIfNeeded();
+    await page.tap('#choose');
+  };
+  const value = (id: string) => page.locator(`#${id}`).inputValue() as Promise<string>;
+  await open();
+  assert.deepEqual([await value('symmetry'), await value('wall'), await value('site'), await value('magic')], ['any', 'any', 'any', '2']);
+  for (const id of ['symmetry', 'wall']) assert.equal(await page.locator(`#${id} option`).first().textContent(), 'Any');
+  assert.equal(await page.isEnabled('#build'), true);
+  await phone.picture('form-any');
+  step('the form offers any symmetry and any wall first, and magic 2');
+
+  await page.selectOption('#symmetry', 'quarterTurn');
+  assert.equal(await page.isVisible('#without'), false);
+  await page.selectOption('#wall', 'square');
+  assert.equal(await page.textContent('#without'), 'With this symmetry and wall there is no space for routes that go down or open stairwells, so this castle will have none.');
+  assert.equal(await page.isEnabled('#build'), true);
+  await page.locator('#without').scrollIntoViewIfNeeded();
+  await phone.picture('form-without');
+  step('it says what a castle with that symmetry and wall goes without');
+
+  // Set by hand, both are kept, and four stairwells leave no path to go down.
+  await page.locator('#descents ~ [data-step="1"]').tap();
+  await page.locator('#descents').locator('xpath=preceding-sibling::button').tap();
+  await page.locator('#wells ~ [data-step="1"]').tap();
+  await page.locator('#wells').locator('xpath=preceding-sibling::button').tap();
+  assert.deepEqual([await value('descents'), await value('wells')], ['1', '1']);
+  assert.match((await page.textContent('#refusal'))!, /^A path that climbs by an open stairwell does not go down again/);
+  assert.equal(await page.isEnabled('#build'), false);
+  step('what is set by hand is not given up: it is refused, with the reason');
+
+  await page.locator('#descents').locator('xpath=preceding-sibling::button').tap();
+  await page.locator('#wells').locator('xpath=preceding-sibling::button').tap();
+  await page.tap('#build');
+  await page.waitForFunction(() => document.body.classList.contains('making'));
+  await phone.made();
+  const built = await madeOf();
+  assert.deepEqual([built.get('symmetry'), built.get('wall')], ['quarterTurn', 'square']);
+  step(`the castle built is the one chosen: ${built}`);
+  await open();
+  assert.deepEqual([await value('symmetry'), await value('wall'), await value('site'), await value('wells')], ['quarterTurn', 'square', 'any', '0']);
+  step('the form opens again with what was chosen');
+  await context.close();
+}
+
 try {
   if (process.argv[3] === 'heist') await heist();
   else if (process.argv[3] === 'sideways') await sideways();
   else if (process.argv[3] === 'prototypes') await prototypes();
   else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
+  else if (process.argv[3] === 'form') await form();
   else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
@@ -846,10 +905,11 @@ try {
     await prototypes();
     await wearsCrown();
     await views();
+    await form();
     await heist();
     await sideways();
   }
-  if (!['prototypes', 'crown', 'views', 'heist', 'sideways'].includes(process.argv[3])) await swipes();
+  if (!['prototypes', 'crown', 'views', 'heist', 'sideways', 'form'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();

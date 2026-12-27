@@ -4,13 +4,14 @@ import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openShape, openToWalk, withSite, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
 import { crewFor, FOR_FURNISHINGS, LIBRARY_SEED, MATERIAL_SHARES } from './castle/tasks';
 import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
+import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
@@ -23,13 +24,15 @@ import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
-import { LIMITS, type ViewKind } from './player/settings';
+import { deviceStore, LIMITS, type ViewKind } from './player/settings';
 import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
+import { createHeistMusic, setUpMusicControls, wakeOnTouch } from './music/heistMusic';
+import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -63,6 +66,17 @@ let seenDoing: Watch = NOTHING_SEEN;
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
+/** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
+const band = createMusicPlayer({ onSilent: 'quiet' });
+const heistMusic = createHeistMusic(deviceStore, band);
+wakeOnTouch(band, () => heistMusic.settings.isOn && heistPlay.isOn);
+// The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
+// the music hears for itself, from the clock.
+addEventListener('heist-cue', (event) => {
+  const kind = (event as CustomEvent<string>).detail;
+  if (kind === 'right') heistMusic.cue('stage done');
+  else if (kind === 'wrong') heistMusic.cue('wrong way');
+});
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -160,8 +174,8 @@ function startWalk(start = castle?.start) {
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
-  // What is asked for can leave the site to the seed.
-  const recipe = withSite(wanted, seed);
+  // What is not asked for is left to the seed.
+  const recipe = settle(wanted, seed);
   const own = ++latest;
   const began = performance.now();
   sheet.begin();
@@ -308,6 +322,8 @@ for (const name of ['look', 'move'] as const) {
   });
 }
 setUpTurnedSliders(element('#sensitivities'), page);
+setUpMusicControls(element('#music-kind'), heistMusic);
+setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
@@ -395,6 +411,7 @@ function walkAndDraw(now: number) {
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     heistPlay.advance(seconds, walk.player);
+    heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third';
@@ -548,6 +565,7 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    music: heistMusic,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
     hold(on: boolean) { isHeld = on; },
     /** Where the player is and which way it faces, for a playtest to turn it by. */

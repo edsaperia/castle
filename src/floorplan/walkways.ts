@@ -332,7 +332,7 @@ class Planner {
   }
 
   private lineHalls(most: number) {
-    const halls = this.shuffled(this.rooms.filter(({ kind, floorsHigh, cells }) => floorsHigh > 1 && cells.length >= 6 && ['greatHall', 'gateHall', 'chamber', 'destinationRoom'].includes(kind)));
+    const halls = this.shuffled(this.rooms.filter(({ kind, floorsHigh, cells, purpose }) => floorsHigh > 1 && cells.length >= 6 && ['greatHall', 'gateHall', 'chamber', 'destinationRoom'].includes(kind) && purpose !== 'chapel'));
     // The largest first, for that is where one is seen best.
     halls.sort((a, b) => b.cells.length * b.floorsHigh - a.cells.length * a.floorsHigh);
     let left = most;
@@ -430,7 +430,8 @@ class Planner {
 
   private hangBalconies(most: number) {
     const middleOf = ({ side: { from, to } }: Step): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-    const found = this.rooms.filter((room) => !room.openToSky && room.floor > 1 && !STAIRS.includes(room.kind)).flatMap((room) => {
+    // The walls of a room that a heist's plan asked for are for what it is.
+    const found = this.rooms.filter((room) => !room.openToSky && !room.purpose && room.floor > 1 && !STAIRS.includes(room.kind)).flatMap((room) => {
       const inner = this.ringsOf(room.cells).flat();
       return inner.flatMap(({ cell, side }): { room: Room; step: Step; worth: number }[] => {
         const { beyond, from } = side;
