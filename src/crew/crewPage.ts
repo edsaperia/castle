@@ -1,0 +1,173 @@
+// The page that shows the crew side by side, turning, in any pose. What is chosen is kept in its address, so that a link
+// opens the same: `#pose=Climbing&who=bat&turn=3.14&dark&still=1.5` (`turn` in radians, `still` stops the time there).
+import * as THREE from 'three';
+import { hookShape, ropeShape, thingShape } from '../props/playThings';
+import { metres } from '../scale';
+import type { Animal } from './animal';
+import { CREW } from './crew';
+import { createFigure, type Figure } from './figure';
+import { createMotion } from './motion';
+import { SHOWINGS, type Showing } from './showing';
+
+const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const canvas = find<HTMLCanvasElement>('#view');
+const [poseMenu, whoMenu] = [find<HTMLSelectElement>('#pose'), find<HTMLSelectElement>('#who')];
+const [turning, dark] = [find<HTMLButtonElement>('#turning'), find<HTMLButtonElement>('#dark')];
+const isOn = (button: HTMLButtonElement) => button.getAttribute('aria-pressed') === 'true';
+const setOn = (button: HTMLButtonElement, on: boolean) => button.setAttribute('aria-pressed', String(on));
+for (const { name } of SHOWINGS) poseMenu.add(new Option(name));
+for (const { name, label } of CREW) whoMenu.add(new Option(label, name));
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const [DAY, SHAPES] = [new THREE.Color(0xc9c4b8), new THREE.Color(0xe9e4d8)];
+scene.background = DAY;
+scene.add(new THREE.HemisphereLight(0xf3f0ff, 0x8a7a66, 2.1));
+const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
+sun.position.set(-2, 3, 2.5);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
+
+const stone = new THREE.MeshLambertMaterial({ color: 0xd8d2c6 });
+const shape = new THREE.MeshBasicMaterial({ color: 0x17141a });
+const things = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+/** How far apart they stand, and how far off the floor a ceiling is over the feet, and a wall before the body's middle. */
+const APART = metres(1.15);
+const CEILING = metres(1.85);
+const WALL = metres(0.25);
+/** The step a motion is made in, whatever the pictures' pace. */
+const STEP = 1 / 60;
+
+interface Shown { readonly animal: Animal; readonly stand: THREE.Group; readonly figure: Figure; motion: ReturnType<typeof createMotion>; readonly set: THREE.Group; readonly thing: THREE.Object3D }
+let shown: Shown[] = [];
+let [time, turn] = [0, 0];
+let still: number | undefined;
+const showing = (): Showing => SHOWINGS[Math.max(0, poseMenu.selectedIndex)];
+
+/** The wall, ceiling or rope that goes with a pose, about an animal that faces -z. */
+function setFor(kind: Showing['set'], up: number): THREE.Group {
+  const group = new THREE.Group();
+  if (kind === 'wall') group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.95), metres(2.6), metres(0.06)).translate(0, metres(1.3), -WALL - metres(0.03)), stone));
+  if (kind === 'ceiling') group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.95), metres(0.06), metres(0.95)).translate(0, up + CEILING + metres(0.03), 0), stone));
+  if (kind === 'rope') {
+    // It is drawn from the paws up, as the castle does.
+    const [foot, length] = [up + metres(1.65), metres(0.95)];
+    const [rope, hook] = [new THREE.Mesh(ropeShape(), things), new THREE.Mesh(hookShape(), things)];
+    rope.position.y = foot;
+    rope.scale.y = length;
+    hook.position.y = foot + length;
+    hook.rotation.x = Math.PI;
+    group.add(rope, hook);
+  }
+  return group;
+}
+
+function setUp() {
+  for (const { figure, stand } of shown) {
+    figure.dispose();
+    scene.remove(stand);
+  }
+  const animals = CREW.filter(({ name }) => !whoMenu.value || name === whoMenu.value);
+  const pose = showing();
+  shown = animals.map((animal, i) => {
+    const stand = new THREE.Group();
+    stand.position.x = (i - (animals.length - 1) / 2) * APART;
+    const figure = createFigure(animal);
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(metres(0.5), metres(0.52), metres(0.06), 40).translate(0, metres(-0.03), 0), stone);
+    const set = setFor(pose.set, pose.at(0).up ?? 0);
+    const thing = new THREE.Mesh(thingShape('Candlestick'), things);
+    thing.visible = pose.set === 'thing';
+    stand.add(figure.object, floor, set, thing);
+    scene.add(stand);
+    return { animal, stand, figure, motion: createMotion(0, animal.habits, i + 1), set, thing };
+  });
+  time = 0;
+  pass(still ?? 1);
+}
+
+/** Lets time pass in every motion, a step at a time. */
+function pass(seconds: number) {
+  const pose = showing();
+  for (let left = seconds; left > 1e-6; left -= STEP) {
+    time += STEP;
+    const { player, doing } = pose.at(time);
+    for (const { motion } of shown) motion.advance(player, STEP, undefined, doing);
+  }
+}
+
+function draw() {
+  const pose = showing();
+  const up = pose.at(time).up ?? 0;
+  const isDark = isOn(dark);
+  scene.background = isDark ? SHAPES : DAY;
+  for (const { stand, figure, motion, thing } of shown) {
+    stand.rotation.y = turn;
+    figure.place(0, up, 0, 0, 0);
+    figure.apply(motion.pose());
+    figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) one.material = isDark ? shape : figure.material; });
+    if (thing.visible) {
+      const { x, y, z } = figure.pawsAt();
+      stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));
+    }
+  }
+  const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  // As near as shows them all, with the menus under them; narrow, they stand further off.
+  const isRaised = up > 0 || pose.set !== undefined || pose.name === 'Jumping';
+  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isRaised ? 3 : shown.length > 1 ? 2.25 : 1.9)];
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const away = Math.max(tall / 2 / half, across / 2 / (half * camera.aspect)) + metres(0.6);
+  const middle = metres(isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.75);
+  camera.position.set(0, middle + away * 0.12, away);
+  camera.lookAt(0, middle, 0);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+
+/** Keeps the choices in the address. */
+const remember = () => {
+  const said = new URLSearchParams({ pose: poseMenu.value, ...(whoMenu.value && { who: whoMenu.value }), ...(isOn(dark) && { dark: '' }), ...(!isOn(turning) && { turn: turn.toFixed(2) }) });
+  history.replaceState(null, '', `#${said}`);
+};
+function addressed() {
+  const said = new URLSearchParams(location.hash.slice(1));
+  poseMenu.selectedIndex = Math.max(0, SHOWINGS.findIndex(({ name }) => name === said.get('pose')));
+  whoMenu.value = CREW.find(({ name }) => name === said.get('who'))?.name ?? '';
+  setOn(dark, said.has('dark'));
+  const [asked, stop] = [Number(said.get('turn') ?? NaN), Number(said.get('still') ?? NaN)];
+  setOn(turning, !Number.isFinite(asked));
+  // To begin with, three-quarters on, facing the camera.
+  turn = Number.isFinite(asked) ? asked : Math.PI + 0.5;
+  still = Number.isFinite(stop) ? Math.min(60, Math.max(0, stop)) : undefined;
+  setUp();
+}
+
+find('#controls').addEventListener('submit', (event) => event.preventDefault());
+for (const menu of [poseMenu, whoMenu]) menu.addEventListener('change', () => { still = undefined; setUp(); remember(); });
+for (const button of [turning, dark]) button.addEventListener('click', () => { setOn(button, !isOn(button)); remember(); });
+canvas.addEventListener('pointerdown', (event) => canvas.setPointerCapture(event.pointerId));
+canvas.addEventListener('pointermove', (event) => {
+  if (!canvas.hasPointerCapture(event.pointerId)) return;
+  turn += event.movementX * 0.01;
+  setOn(turning, false);
+});
+canvas.addEventListener('pointerup', remember);
+window.addEventListener('hashchange', addressed);
+addressed();
+
+let before = performance.now();
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  // After a pause, such as another tab, it goes on from where it was.
+  const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
+  before = now;
+  if (still === undefined) pass(seconds);
+  if (isOn(turning)) turn += seconds * 0.6;
+  draw();
+  document.documentElement.dataset.shown = `${showing().name}, ${shown.map(({ animal }) => animal.name).join(' ')}`;
+}
+requestAnimationFrame(frame);

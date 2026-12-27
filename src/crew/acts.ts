@@ -1,7 +1,7 @@
-// What the fox does besides walking, with the prototypes (docs/PROTOTYPES.md): climbing a wall, hanging from a ceiling,
+// What the crew do besides walking, with the prototypes (docs/PROTOTYPES.md): climbing a wall, hanging from a ceiling,
 // on the rope, pulling up over a ledge, aiming the crossbow, carrying something and throwing it. Each is a pose, as plain
-// numbers, made from how far through its own cycle it is; `foxMotion.ts` blends them with the walk.
-import type { FoxPose, Limb } from './foxMotion';
+// numbers, made from how far through its own cycle it is; `motion.ts` blends them with the walk.
+import type { Pose, Limb } from './motion';
 
 /** What the hands are doing, as the page tells it from the prototypes, each picture. Plain numbers, in the drawing's coordinates. */
 export interface Doing {
@@ -23,7 +23,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const mixLimb = (a: Limb, b: Limb, k: number): Limb => limb(mix(a.swing, b.swing, k), mix(a.spread, b.spread, k), mix(a.bend, b.bend, k));
 
 /** A pose part of the way, `k` from 0 to 1, from one to another, joint by joint. */
-export function mixPoses(a: FoxPose, b: FoxPose, k: number): FoxPose {
+export function mixPoses(a: Pose, b: Pose, k: number): Pose {
   if (k <= 0) return a;
   if (k >= 1) return b;
   return {
@@ -40,6 +40,8 @@ export function mixPoses(a: FoxPose, b: FoxPose, k: number): FoxPose {
     cloak: mix(a.cloak, b.cloak, k),
     bow: mix(a.bow, b.bow, k),
     bowPitch: mix(a.bowPitch, b.bowPitch, k),
+    grip: { wall: mix(a.grip.wall, b.grip.wall, k), ceiling: mix(a.grip.ceiling, b.grip.ceiling, k), rope: mix(a.grip.rope, b.grip.rope, k) },
+    fidget: mix(a.fidget, b.fidget, k),
   };
 }
 
@@ -47,7 +49,7 @@ export function mixPoses(a: FoxPose, b: FoxPose, k: number): FoxPose {
  * Climbing a wall it faces, `cycle` from 0 to 1 for a reach of each paw. The paws reach up in turn, the knees go out to
  * the sides (a frog's, so that they stay off the wall), the head is up and to one side, and the tail swings for balance.
  */
-export function wallPose(base: FoxPose, cycle: number): FoxPose {
+export function wallPose(base: Pose, cycle: number): Pose {
   const s = Math.sin(cycle * 2 * Math.PI);
   return {
     ...base,
@@ -59,6 +61,7 @@ export function wallPose(base: FoxPose, cycle: number): FoxPose {
     ears: [{ back: 0.45, turn: 0.2 }, { back: 0.45, turn: 0.2 }],
     cloak: 0.05,
     bow: 0,
+    grip: { wall: 1, ceiling: 0, rope: 0 },
   };
 }
 
@@ -66,7 +69,7 @@ export function wallPose(base: FoxPose, cycle: number): FoxPose {
  * Hanging from a ceiling by the paws and going along it, `cycle` from 0 to 1 for a step of each paw, paw over paw: the
  * arms up, the legs drawn up, the head ducked and the ears flat, so that nothing is in the ceiling.
  */
-export function ceilingPose(base: FoxPose, cycle: number, moving: number): FoxPose {
+export function ceilingPose(base: Pose, cycle: number, moving: number): Pose {
   const s = Math.sin(cycle * 2 * Math.PI) * moving;
   return {
     ...base,
@@ -78,6 +81,7 @@ export function ceilingPose(base: FoxPose, cycle: number, moving: number): FoxPo
     ears: [{ back: 1.1, turn: 0.1 }, { back: 1.1, turn: 0.1 }],
     cloak: 0,
     bow: 0,
+    grip: { wall: 0, ceiling: 1, rope: 0 },
   };
 }
 
@@ -86,7 +90,7 @@ export function ceilingPose(base: FoxPose, cycle: number, moving: number): FoxPo
  * hanging along it. `up` is the way to the hold, in the fox's own frame: to its right, up, and ahead. Pulled in by the
  * hook, the legs trail.
  */
-export function ropePose(base: FoxPose, cycle: number, moving: number, up: readonly [number, number, number], isPulled: boolean): FoxPose {
+export function ropePose(base: Pose, cycle: number, moving: number, up: readonly [number, number, number], isPulled: boolean): Pose {
   const s = Math.sin(cycle * 2 * Math.PI) * moving;
   const [right, height, ahead] = up;
   // The body hangs along the rope: leaning towards where it goes, and rolled towards its side.
@@ -104,6 +108,7 @@ export function ropePose(base: FoxPose, cycle: number, moving: number, up: reado
     ears: [{ back: 0.35, turn: 0.15 }, { back: 0.35, turn: 0.15 }],
     cloak: isPulled ? 0.7 : 0.1,
     bow: 0,
+    grip: { wall: 0, ceiling: 0, rope: 1 },
   };
 }
 
@@ -111,7 +116,7 @@ export function ropePose(base: FoxPose, cycle: number, moving: number, up: reado
  * Pulling up over a ledge, `done` from 0 to 1: the paws press down on the top, a knee comes up over the edge, and the
  * body rises out of a crouch to stand.
  */
-export function ledgePose(base: FoxPose, done: number): FoxPose {
+export function ledgePose(base: Pose, done: number): Pose {
   const up = Math.sin(Math.min(1, done) * Math.PI);
   return {
     ...base,
@@ -129,7 +134,7 @@ export function ledgePose(base: FoxPose, done: number): FoxPose {
  * Aiming the crossbow, raised to the right shoulder along `pitch` (radians up): the right paw at the grip, the left under
  * the bow, the head down to the stock, and the bow in the paws. `kick` from 0 to 1 is the shot just loosed.
  */
-export function aimPose(base: FoxPose, pitch: number, kick: number): FoxPose {
+export function aimPose(base: Pose, pitch: number, kick: number): Pose {
   return {
     ...base,
     lean: base.lean * 0.3 + 0.05 + 0.08 * kick,
@@ -143,12 +148,12 @@ export function aimPose(base: FoxPose, pitch: number, kick: number): FoxPose {
 }
 
 /** Carrying something in front in both paws: the elbows bent, the paws together before the chest. */
-export function carryPose(base: FoxPose): FoxPose {
+export function carryPose(base: Pose): Pose {
   return { ...base, arms: [limb(0.85, -0.3, 1.0), limb(0.85, -0.3, 1.0)], bow: 0 };
 }
 
 /** Throwing, `done` from 0 to 1: the right paw back, then over and forward, the body turning with it. */
-export function throwPose(base: FoxPose, done: number): FoxPose {
+export function throwPose(base: Pose, done: number): Pose {
   const back = done < 0.35 ? done / 0.35 : 1 - (done - 0.35) / 0.65;
   const forward = done < 0.35 ? 0 : Math.min(1, (done - 0.35) / 0.3);
   return {

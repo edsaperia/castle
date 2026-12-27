@@ -1,5 +1,6 @@
 // The player's controls in the browser: keys and mouse on a computer, a stick under the left thumb and swipes of the right on a phone. They only
 // say what is wanted; the movement decides what happens.
+import { plainPage, type Drawn, type DrawnPage } from './drawnPage';
 import { STAND_STILL, type Wish } from './movement';
 import type { ControlSettings } from './settings';
 import { lookFromSwipe, STICK_REACH, stickPush, wishFromStick, type Push } from './sticks';
@@ -42,8 +43,9 @@ interface Side {
   readonly touch: number | undefined;
   isFree(): boolean;
   holds(id: number): boolean;
-  press(event: PointerEvent): void;
-  drag(event: PointerEvent): void;
+  /** A touch lands on it, at a place on the page as it is drawn, as every place here is. */
+  press(touch: number, at: Drawn): void;
+  drag(to: Drawn): void;
   release(): void;
 }
 
@@ -65,19 +67,19 @@ function createStick(ring: HTMLElement, reachNow: () => number): Side & { readon
     get push() { return push; },
     isFree: () => pointer === undefined,
     holds: (id: number) => id === pointer,
-    press(event: PointerEvent) {
-      [pointer, x, y] = [event.pointerId, event.clientX, event.clientY];
+    press(touch: number, at: Drawn) {
+      [pointer, x, y] = [touch, at.x, at.y];
       reach = reachNow();
       ring.classList.add('held');
       place();
     },
-    drag({ clientX, clientY }: PointerEvent) {
-      let [right, down] = [clientX - x, clientY - y];
+    drag(to: Drawn) {
+      let [right, down] = [to.x - x, to.y - y];
       const over = Math.hypot(right, down) / reach;
       if (over > 1) {
         // The ring comes along behind a thumb that goes past its rim, so turning back works at once.
         [right, down] = [right / over, down / over];
-        [x, y] = [clientX - right, clientY - down];
+        [x, y] = [to.x - right, to.y - down];
         place();
       }
       knob.style.transform = `translate(${right}px, ${down}px)`;
@@ -102,10 +104,10 @@ function createPad(turn: (right: number, down: number) => void): Side {
     get touch() { return pointer; },
     isFree: () => pointer === undefined,
     holds: (id) => id === pointer,
-    press(event) { [pointer, x, y] = [event.pointerId, event.clientX, event.clientY]; },
-    drag({ clientX, clientY }) {
-      turn(clientX - x, clientY - y);
-      [x, y] = [clientX, clientY];
+    press(touch, at) { [pointer, x, y] = [touch, at.x, at.y]; },
+    drag(to) {
+      turn(to.x - x, to.y - y);
+      [x, y] = [to.x, to.y];
     },
     release() { pointer = undefined; },
   };
@@ -115,8 +117,9 @@ function createPad(turn: (right: number, down: number) => void): Side {
  * `surface` is what is clicked or touched. The ring is an element with a knob inside; its resting place is the page's.
  * `settings` is read at each use, so a change to it holds at once. `onLook` is told whenever a finger turns the view.
  * `crouchButton`, if there is one, turns crouching on and off, and is marked `held` while it is on; `jumpButton` jumps.
+ * `page` says where on the page as it is drawn a touch is.
  */
-export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement, jumpButton?: HTMLElement): Controls {
+export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement, jumpButton?: HTMLElement, page: DrawnPage = plainPage): Controls {
   const held = new Set<string>();
   let isJumpPressed = false;
   let gate: () => boolean = () => true;
@@ -167,10 +170,14 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
     for (const side of sides) side.release();
   };
   window.addEventListener('blur', letGo);
+  // When the phone turns its page, a thumb on the glass is all at once somewhere else on it, and has to land again.
+  page.onTurn(letGo);
   document.addEventListener('visibilitychange', letGo);
 
   surface.addEventListener('click', (event) => {
     if ((event as PointerEvent).pointerType === 'touch' || document.pointerLockElement === surface) return;
+    // An iPhone has no such thing, and does not say that a tap was a touch.
+    if (!surface.requestPointerLock) return;
     // Refused if it is asked for too soon after Esc: the next click asks again.
     Promise.resolve(surface.requestPointerLock()).catch(() => {});
   });
@@ -184,11 +191,14 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
     touches.push({ words, at: performance.now() });
     if (touches.length > MOST_NOTES) touches.shift();
   };
-  const placeOf = ({ clientX, clientY }: PointerEvent) => `${Math.round(clientX)}, ${Math.round(clientY)}`;
-  const sideFor = ({ clientX }: PointerEvent) => (clientX < window.innerWidth / 2 ? moveStick : lookPad);
+  const placeOf = (event: PointerEvent) => {
+    const { x, y } = page.placeOf(event);
+    return `${Math.round(x)}, ${Math.round(y)}`;
+  };
+  const sideFor = (event: PointerEvent) => (page.placeOf(event).x < page.width / 2 ? moveStick : lookPad);
   function take(side: Side, event: PointerEvent) {
     surface.setPointerCapture(event.pointerId);
-    side.press(event);
+    side.press(event.pointerId, page.placeOf(event));
   }
   /** The last touch to land on the surface, unless it has been lifted; and how often one has moved. */
   let newest: PointerEvent | undefined;
@@ -211,7 +221,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
     moves = { touch: event.pointerId, count: isSame ? moves.count + 1 : 1 };
     if (isSame) touches.pop();
     note(`touch ${event.pointerId} moved, ${moves.count} times, to ${placeOf(event)}`);
-    sides.find((side) => side.holds(event.pointerId))?.drag(event);
+    sides.find((side) => side.holds(event.pointerId))?.drag(page.placeOf(event));
   });
   for (const end of ['pointerup', 'pointercancel'] as const) {
     surface.addEventListener(end, (event) => {

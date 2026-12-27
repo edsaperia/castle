@@ -10,11 +10,16 @@ import { HEIST } from './measures';
 import type { Beat, Plan, PlanItem } from './plan';
 import { nameRooms, type NamedRoom } from './places';
 import { placesIn, routeTo } from './route';
+import { roomsOf } from './stages';
 import { wordsFor } from './words';
 import { roomMap, stagesOf } from './stages';
 
 /** Rooms that are only ways between others are passed, never gone to. */
 const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
+/** Each next room is one of this many nearest. */
+const NEAREST = 3;
+/** How much longer than the straight way the way round the crown room may be. */
+const DETOUR = 1.5;
 /** At most so many beats pick something up, the crown's among them. */
 const MOST_PICKED = 3;
 
@@ -59,13 +64,15 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const crownRoom = [...names.values()].find(({ kind }) => kind === 'topRoom');
   const candidates = [...names.values()].filter((place) => place.isOnly && place.isNotable && place.landmark && !ONLY_WAYS.has(place.kind) && place !== crownRoom
     && placesIn(graph, place.room, inside).length > 0);
-  // Shuffled by the seed, then the first few; the crown last, if it can be reached.
+  // Shuffled by the seed, so that of rooms as near as each other, which comes first is the seed's.
   for (let i = candidates.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
   const hasCrown = crownRoom !== undefined && placesIn(graph, crownRoom.room, inside).length > 0;
-  const chosen = candidates.slice(0, HEIST.beats - (hasCrown ? 1 : 0));
+  /** The crown room is kept for the last beat: no way before it leads through it, if there is another. */
+  const crownPlaces = new Set(crownRoom ? graph.room.flatMap((room, id) => (room === crownRoom.room ? [id] : [])) : []);
+  const wanted = HEIST.beats - (hasCrown ? 1 : 0);
 
   const beats: Beat[] = [];
   let at = gate;
@@ -81,8 +88,13 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
     const inRoom = placesIn(graph, place.room, inside);
     const ways = fit.item ? approaches(graph, level, fit.item, inRoom) : [];
     const ends = fit.item ? ways.map(({ from }) => from) : inRoom;
-    const found = ends.length ? routeTo(graph, at, ends) : undefined;
+    const found = ends.length ? routeTo(graph, at, ends, place === crownRoom ? undefined : crownPlaces) : undefined;
     if (!found) return false;
+    // A room got to only the long way round the crown room is left for another: the crown room is kept for the last.
+    if (place !== crownRoom) {
+      const straight = routeTo(graph, at, ends);
+      if (!straight || (crownRoom && roomsOf(graph, found).includes(crownRoom.room)) || found.length > straight.length * DETOUR + 10) return false;
+    }
     // To a thing, the last few steps from the graph to where it can be reached; and from one, the steps back.
     const way = ways.find(({ from }) => from === found.path.at(-1));
     const route = { ...found, length: found.length + (way?.extra ?? 0) + stepBack };
@@ -101,17 +113,16 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
     return true;
   };
 
-  // In the order that walks least: always on to the nearest of those left.
-  const left = [...chosen];
-  while (left.length) {
-    let best = 0;
-    let bestLength = Infinity;
-    left.forEach((place, i) => {
-      const length = routeTo(graph, at, placesIn(graph, place.room, inside))?.length ?? Infinity;
-      if (length < bestLength) [best, bestLength] = [i, length];
-    });
-    const [place] = left.splice(best, 1);
-    // Some beats pick something up, where there is something to; the rest walk.
+  // Each next room one of the few nearest to where the last beat ended, by the seed, so that a heist keeps to one part
+  // of the castle more than another, and does not cross it end to end each time.
+  const left = [...candidates];
+  while (beats.length < wanted && left.length) {
+    const near = left.map((place, i) => ({ i, length: routeTo(graph, at, placesIn(graph, place.room, inside), crownPlaces)?.length ?? Infinity }))
+      .filter(({ length }) => Number.isFinite(length)).sort((a, b) => a.length - b.length);
+    if (!near.length) break;
+    const { i } = near[Math.floor(rng() * Math.min(NEAREST, near.length))];
+    const [place] = left.splice(i, 1);
+    // Some beats pick something up, where there is something to; the rest walk. A room that can be neither is passed over.
     const wantsThing = place.source && picked < MOST_PICKED - (hasCrown ? 1 : 0) && rng() < 0.6;
     if (wantsThing && add(place, 'pick up')) picked++;
     else add(place, 'walk');

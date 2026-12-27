@@ -1,5 +1,6 @@
 // The controls as a page has them: the move stick, the hint to swipe, and the sensitivities kept on the device.
 import { createControls, type Controls } from './controls';
+import { phonePage, type DrawnPage } from './drawnPage';
 import { deviceStore, readSettings, saveSettings, type ControlSettings } from './settings';
 import { STICK_REACH } from './sticks';
 
@@ -7,6 +8,8 @@ const HINT_SEEN = 'castle look hint seen';
 
 export interface ControlsOnPage {
   controls: Controls;
+  /** How the page is drawn: turned a quarter, on a phone whose own page is upright. */
+  readonly page: DrawnPage;
   readonly settings: Readonly<ControlSettings>;
   /** Changes some of the settings, at once and for later visits. */
   set(change: Partial<ControlSettings>): void;
@@ -29,6 +32,7 @@ export function setUpControls(surface: HTMLElement): ControlsOnPage {
   } catch {
     // It shows until it is of use, at each visit.
   }
+  const page = phonePage();
   const controls = createControls(surface, ring, settings, () => {
     if (hint.hidden) return;
     hint.hidden = true;
@@ -37,9 +41,9 @@ export function setUpControls(surface: HTMLElement): ControlsOnPage {
     } catch {
       // As above.
     }
-  }, crouchButton, jumpButton);
+  }, crouchButton, jumpButton, page);
   return {
-    controls, settings,
+    controls, page, settings,
     set(change) {
       Object.assign(settings, change);
       saveSettings(deviceStore, settings);

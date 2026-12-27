@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>Castle</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
@@ -39,6 +39,7 @@
           <label class="tick"><input type="radio" name="view" value="first" /> First person</label>
           <label class="tick"><input type="radio" name="view" value="third" /> Third person</label>
         </fieldset>
+        <label id="play-as-kind">Play as <select id="play-as"></select></label>
         <fieldset id="sensitivities">
           <legend>Sensitivity</legend>
           <label for="look-sensitivity">Look <output id="look-percent"></output></label>
@@ -267,7 +268,6 @@
       </svg>
       Swipe to look
     </div>
-    <div id="turn-phone">Turn your phone on its side to walk.</div>
     <script type="module" src="/src/castlePage.ts"></script>
   </body>
 </html>

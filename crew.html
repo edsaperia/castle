@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: the crew</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/crew/crewPage.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="The crew side by side, in the pose chosen. Drag to turn them."></canvas>
+    <form id="controls">
+      <label>Pose <select id="pose"></select></label>
+      <label>Show <select id="who"><option value="">Everyone</option></select></label>
+      <button type="button" id="turning" aria-pressed="true">Turning</button>
+      <button type="button" id="dark" aria-pressed="false">Dark shapes</button>
+    </form>
+    <script type="module" src="/src/crew/crewPage.ts"></script>
+  </body>
+</html>

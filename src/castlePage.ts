@@ -18,11 +18,14 @@ import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { createFoxModel } from './player/foxModel';
-import { createFoxMotion, type FoxMotion } from './player/foxMotion';
+import { animalNamed } from './crew/crew';
+import { createPlayerFigure } from './crew/figure';
+import { createMotion, type Motion } from './crew/motion';
+import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { LIMITS, type ViewKind } from './player/settings';
+import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
@@ -42,7 +45,7 @@ const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
-const { controls, settings, set } = setUpControls(canvas);
+const { controls, page, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
 /** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
@@ -67,9 +70,10 @@ const anySeed = () => Math.floor(Math.random() * 1_000_000);
 let view: CastleView | undefined;
 let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
-/** The fox, which follows the walk, and the camera behind it. */
-const fox = createFoxModel();
-let motion: FoxMotion | undefined;
+/** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
+const fox = createPlayerFigure(animalNamed(settings.playAs));
+setUpPlayAs(element('#play-as'), settings, set, fox);
+let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
 /** How much nearer things look aiming down the sights, and how much they look so now. */
 const AIM_ZOOM = 1.35;
@@ -151,7 +155,7 @@ function untell(words: string) {
 function startWalk(start = castle?.start) {
   if (!castle || !start) return;
   walk = createWalk(castle.level, start);
-  motion = createFoxMotion(start.yaw);
+  motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
 }
 
@@ -304,6 +308,7 @@ for (const name of ['look', 'move'] as const) {
     show();
   });
 }
+setUpTurnedSliders(element('#sensitivities'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
@@ -467,7 +472,7 @@ function report(): string {
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
     pitch: walk?.player.pitch ?? 0, lookTouch: controls.lookPad.touch, settings, lastWalk: walkRecord.read(now / 1000),
     touches: controls.touches.map(({ words, at }) => ({ words, ago: (now - at) / 1000 })),
-    screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
+    screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}${page.isTurned ? ' drawn sideways' : ''}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
   });
 }
 const copyBox = createCopyBox(element('#copy-by-hand'));
@@ -535,7 +540,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,

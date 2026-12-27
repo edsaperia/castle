@@ -1,6 +1,6 @@
-// What the prototypes have the fox's paws doing, for its poses (src/player/foxActs.ts): read from the abilities each
+// What the prototypes have the fox's paws doing, for its poses (src/crew/acts.ts): read from the abilities each
 // picture, with what was seen at the last one, so that a shot or a throw is told once.
-import type { Doing } from '../player/foxActs';
+import type { Doing } from '../crew/acts';
 import type { Player } from '../player/movement';
 import type { Abilities } from './abilities';
 import type { Thing } from './carry';
