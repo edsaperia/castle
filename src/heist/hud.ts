@@ -12,6 +12,9 @@ export interface HeistHud {
   hide(): void;
 }
 
+/** How long the words stay on the road before they fade, in seconds. */
+const ON_THE_ROAD = 5;
+
 /** "1:05", or "48 s". */
 const time = (seconds: number) => {
   const whole = Math.round(seconds);
@@ -25,13 +28,20 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   box.hidden = true;
   page.append(box);
   let shown = '';
+  let fading: ReturnType<typeof setTimeout> | undefined;
 
-  /** Puts its content in, unless it is the same as before: the page is not rebuilt sixty times a second. */
+  /**
+   * Puts its content in, unless it is the same as before: the page is not rebuilt sixty times a second. On the road the
+   * words go after a few seconds, for the walk up is the castle's to show, and come back at the gate.
+   */
   function fill(key: string, build: () => Node[]) {
     box.hidden = false;
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...build());
+    box.classList.remove('faded');
+    clearTimeout(fading);
+    if (key === 'waiting' || key === 'making') fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
   }
   const line = (words: string, className?: string) => {
     const p = document.createElement('p');
@@ -84,6 +94,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     hide() {
       box.hidden = true;
       shown = '';
+      clearTimeout(fading);
     },
   };
 }

@@ -30,9 +30,24 @@ Main and gap cells together are a plain square lattice turned by 45°, and two c
 4. **Junctions, links and side rooms** then hang on those corridors. A junction takes its place on its path's corridor when something needs it, in the topology's order.
 5. **The castle's own rooms** (`fillIn.ts`) fill whatever is built and still empty: a great hall, chambers, tower rooms and the wall-walk. Ground that is not built on becomes courts. Each is given one way in, never through the top room, so these rooms add places to explore and no new way round. A part of a floor that nothing reaches gets a stair of its own.
 
-   With `large` or `grand` rooms there are **no closets** (Ed, 2026-12-26: "One cell is fine for corridors but rooms can feel like closets"). Before the ways in are chosen, a room of one or two cells joins the smallest room of the castle's own beside it, or a great room only if there is no other. With none beside it, it becomes a **bay** of the corridor or room there: part of it, with no wall between and no way through. A destination room so small takes in a chamber instead. What stays small is a tower room with only a corridor beside it (an octagon, 19 m²), and a chamber or two shut in between tall halls, stairs and courts. With `usual` rooms nothing changes, so old recipes keep their castles, closets and all.
+   With `large` or `grand` rooms the routes themselves go through rooms first ([Rooms in sequence](#rooms-in-sequence-routeroomsts)), and there are **no closets** (Ed, 2026-12-26: "One cell is fine for corridors but rooms can feel like closets"). Before the ways in are chosen, a room of one or two cells joins the smallest room of the castle's own beside it, or a great room only if there is no other. With none beside it, it becomes a **bay** of the corridor or room there: part of it, with no wall between and no way through. A destination room so small takes in a chamber instead. What stays small is a tower room with only a corridor beside it (an octagon, 19 m²), and a chamber or two shut in between tall halls, stairs and courts. With `usual` rooms nothing changes, so old recipes keep their castles, closets and all.
 
 A corridor over open air is a **bridge**; one on top of the curtain wall is part of the **wall-walk**.
+
+## Rooms in sequence (`routeRooms.ts`)
+
+With `large` or `grand` rooms a route walks through one room after another, and along corridors in between. Nothing changes in how routes are found. Once a castle is laid out, and before its own rooms fill it, stretches of the corridors become rooms, each with the free cells beside it.
+
+- **About half of the way:** of what a route walks on the level between the gate hall, the stairs and the top room, a little over half is in rooms, and the rest is corridor. Without this it was 2%.
+- **They grow along the way:** few cells after a stair (4 or 5), more in between, and most before a destination room or the top room (about 8 with `large`, 12 with `grand`).
+- **Where ways meet** there is a room at about half of the junctions, with a door for each way.
+- **Doors in line:** a room takes the corridor's own cells, so where a route runs straight, so do the doors from room to room.
+- **What stays corridor:** a stretch with fewer than two free cells beside it, so that no such room is a closet; now and then a cell or two for a rest; bridges, wall-walks, and what stands on arches, in a stairwell or in a great tower.
+- **Every promise holds**, because a room takes cells of one route or one link only, with at most one place of the topology, and opens no new way between two. It stands for that place or connection (`place`, `connection`), which is how the rest of the castle knows it: `isWayThrough(room)`.
+- **Symmetry:** a room is made with its images. In a castle whose wings are free, only the core's corridors get rooms (degree `core`), or those with something built beside them before the wings are raised (`routes`), so its wings have longer corridors.
+- A destination room of one or two cells takes free cells beside it first, up to four.
+
+In the walkable castle these rooms are lit by the way through them, and are parlours, studies, games rooms, libraries, picture galleries and guard rooms. None is a bath room or a store room ([FURNITURE.md](FURNITURE.md)).
 
 ## Grand architecture (`grand.ts`)
 

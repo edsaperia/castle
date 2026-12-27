@@ -4,15 +4,17 @@ Ed, 2026-12-26: "The player is perhaps an anthropomorphic fox; make a model and 
 
 The player is an upright fox dressed as an assassin, in muted colours so that its orange-red fur and white tail tip still read. It wears a charcoal cloak to the hips with the hood up and its big ears through it, a burgundy scarf drawn up over the muzzle (the eyes, the nose's tip and the ears stay free), a fitted leather jerkin, dark green sleeves and leggings, its dark forearms and shins wrapped in bands of cloth, and soft leather boots. A belt carries two pouches and a dagger at the left hip, and a strap across the chest holds the prototypes' crossbow (#72's own shape) on its back. It is seen from behind and a little above, over its right shoulder; the cog can switch to first person. It can crouch.
 
+The fox was the first of the crew, who share its skeleton and its motion: the rest, and what is shared, are in [CREW.md](CREW.md). What follows is the fox's own, and the motion of them all.
+
 ## The parts
 
 | File | What it is |
 |---|---|
-| `src/player/foxModel.ts` | The model (Three.js): rigid low-poly parts on 24 bones, merged into one skinned mesh, crossbow and all, so the fox is **one draw**, and a soft round shadow under it, a second. About 2,000 triangles. Each face is a little lighter or darker than its neighbours, for a painted look, and faces are flat-shaded. |
-| `src/player/foxMotion.ts` | Its motion, as plain numbers: which way it faces, and a **pose** (joint angles) for each picture. |
+| `src/crew/fox.ts` | The model, drawn by `figure.ts` beside it (Three.js): rigid low-poly parts on 24 bones, merged into one skinned mesh, crossbow and all, so the fox is **one draw**, and a soft round shadow under it, a second. About 2,000 triangles. Each face is a little lighter or darker than its neighbours, for a painted look, and faces are flat-shaded. |
+| `src/crew/motion.ts` | Its motion, and the crew's, as plain numbers: which way it faces, and a **pose** (joint angles) for each picture. |
 | `src/player/followCamera.ts` | The camera behind it, as plain numbers over the `Level`. |
 | `src/player/settings.ts` | `view: 'first' \| 'third'`, kept on the device with the sensitivities. |
-| `src/castlePage.ts` | Puts them together each picture; `src/castle/castleView.ts` draws the fox (`addFigure`) and lights it. |
+| `src/castlePage.ts` | Puts them together each picture; `src/castle/castleView.ts` draws the fox, or whom the player plays as (`addFigure`) and lights it. |
 
 ## Its size
 
@@ -44,7 +46,7 @@ The prototypes (docs/PROTOTYPES.md) were made for first person. In third person,
 - **Aiming down the sights** (Z held, or the Aim button pressed on): the camera closes in over the right shoulder (1.2 m behind, 0.5 m right, 0.2 m above, looking exactly where the player looks), the view narrows by a third, the fox turns to the aim and raises the crossbow to its shoulder. In first person the bow comes up to the middle of the view. Only on foot with empty paws.
 - **Carried things** are drawn between the fox's paws.
 
-## What it does with the prototypes (`foxActs.ts`, `src/play/foxDoing.ts`)
+## What it does with the prototypes (`src/crew/acts.ts`, `src/play/foxDoing.ts`)
 
 Ed: "Climbing animation?", then "ADS for the crossbow would be good, also a jumping animation". Each act is a pose made from how far through its own cycle it is, blended with the walk by how much of it there is now (eased in and out over about a third of a second, so nothing snaps). `doingOf` reads the prototypes each picture and tells the fox what its paws are doing.
 
@@ -68,7 +70,7 @@ The two crossbows (slung and raised) are both in the fox's one mesh; the one not
 ## Checks
 
 - `test/followCamera.test.ts`: the camera's place in the open, turned, looking down; pulled in by a wall behind and never through it in any picture while backing towards it; in at once and out gently; first person in a narrow passage, and back out only with room to spare; all the way up a spiral stair inside its tower; and from 300 places in a cluttered room, never within 0.06 of a face nor seen through one, by a check that owes nothing to the camera's (a ray cast and closest-point search over the same triangles).
-- `test/foxMotion.test.ts`, `test/foxModel.test.ts`: facing, paces, stride lengths, idle life, crouching, falls and landings, overrides; one draw, its size, and attachments. `test/player.test.ts` and `test/controls.test.ts`: the crouching pace, the eye coming down and up, and C and the button.
+- `test/crewMotion.test.ts`, `test/crewFigure.test.ts`, on the fox and the rest of the crew: facing, paces, stride lengths, idle life, crouching, falls and landings, overrides; one draw, its size, and attachments. `test/player.test.ts` and `test/controls.test.ts`: the crouching pace, the eye coming down and up, and C and the button.
 - `test/followCameraSpeed.test.ts` `[timed]`: the camera and the pose together, under 0.5 ms a picture (about 0.15 ms on the build machine).
-- `test/foxActs.test.ts`: each act's pose; facing the wall; and, on the drawn, skinned fox, nothing more than a centimetre into the wall through a whole reach of each paw, nor into a ceiling it hangs from (with the paws within 5 cm of it); smooth blends. `test/foxDoing.test.ts`: what the paws are doing, from the prototypes. `test/player.test.ts`: the jump.
+- `test/crewActs.test.ts`: each act's pose; facing the wall; and, on the drawn, skinned fox, nothing more than a centimetre into the wall through a whole reach of each paw, nor into a ceiling it hangs from (with the paws within 5 cm of it); smooth blends. `test/foxDoing.test.ts`: what the paws are doing, from the prototypes. `test/player.test.ts`: the jump.
 - `node test/browser/iphone.ts - views`: on an imitated iPhone, third person to begin with, the fox turning to the way the stick sends it, the Crouch button putting it and the camera down and up again, and the switch to first person kept after a reload. It also runs with the rest of `iphone.ts`.

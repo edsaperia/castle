@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createFollowCamera } from '../src/player/followCamera';
-import { createFoxMotion } from '../src/player/foxMotion';
+import { createMotion } from '../src/crew/motion';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer } from '../src/player/movement';
 import { createRng } from '../src/rng';
@@ -20,7 +20,7 @@ describe('the third person, each picture', () => {
     }
     const level = createMeshLevel(solids);
     const camera = createFollowCamera(level);
-    const motion = createFoxMotion(0);
+    const motion = createMotion(0);
     const pictures = 3000;
     const began = performance.now();
     for (let i = 0; i < pictures; i++) {

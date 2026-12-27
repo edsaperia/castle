@@ -6,11 +6,12 @@ import type { Storeys } from '../castle/storeys';
 import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { PlanRoute } from './plan';
-import { called, type NamedRoom } from './places';
+import { called, floorName, type NamedRoom } from './places';
 import { wayThrough } from './route';
 
-/** One stage: the room to reach, and the words that send the player there. */
-export interface Stage { room: string; words: string }
+/** One stage: the room to reach, and the words that send the player there. A climb of several stairs is one stage,
+ * reached at its last stair, and found by its first, `via`. */
+export interface Stage { room: string; words: string; via?: string }
 
 /** Which rooms open onto which, by the plan's ways between them, stairs and all. */
 export type RoomMap = ReadonlyMap<string, ReadonlySet<string>>;
@@ -80,8 +81,29 @@ export function stagesOf(graph: NavGraph, route: PlanRoute, map: RoomMap, names:
     if (pick === undefined || pick === target || stages.at(-1)?.room === pick) continue;
     stages.push({ room: pick, words: stageWords(graph, route, names.get(pick)!) });
   }
-  stages.push({ room: target, words: `${capital(called(names.get(target)!))}: ${act}.` });
-  return stages;
+  // Climbs one after another, the same way, are one stage: "Up the stairs to the fifth floor."
+  const merged: Stage[] = [];
+  for (const stage of stages) {
+    const way = climbOf(stage.words);
+    const before = merged.at(-1);
+    if (before && way && climbOf(before.words) === way) {
+      const floor = floorAfter(graph, route, stage.room);
+      merged[merged.length - 1] = { room: stage.room, via: before.via ?? before.room, words: `${capital(way)} the stairs${floor ? ` to the ${floorName(floor)}` : ''}.` };
+    } else merged.push(stage);
+  }
+  merged.push({ room: target, words: `${capital(called(names.get(target)!))}: ${act}.` });
+  return merged;
+}
+
+/** Whether a stage is a climb, and which way. */
+const climbOf = (words: string) => (/^Up (a|the) /.test(words) && /stair/.test(words) ? 'up' : /^Down (a|the) /.test(words) && /stair/.test(words) ? 'down' : undefined);
+
+/** The floor a way comes out on after a room: of the first place of the graph after it that is in a room. */
+function floorAfter(graph: NavGraph, { path }: PlanRoute, room: string): number | undefined {
+  let k = path.length - 1;
+  while (k >= 0 && graph.room[path[k]] !== room) k--;
+  while (++k < path.length) if (graph.room[path[k]] && graph.room[path[k]] !== room && graph.kind[path[k]] === 'cell') return graph.floor[path[k]];
+  return undefined;
 }
 
 /**
@@ -93,12 +115,17 @@ export function guessesOf(graph: NavGraph, route: PlanRoute, map: RoomMap, names
   const rooms = roomsOf(graph, route);
   const guesses: number[] = [];
   let stage = 0;
+  let passedVia = -1;
   for (let i = 0; i < rooms.length - 1; i++) {
     const [back, here] = [rooms[i - 1], rooms[i]];
     while (stage < stages.length - 1 && stages[stage].room === here) stage++;
+    // On a climb of several stairs: a stair it has passed the first of, and not yet reached the last.
+    if (stages[stage].via && rooms.indexOf(stages[stage].via!) < i && i < rooms.indexOf(stages[stage].room)) passedVia = stage;
     const ways = waysOn(map, here, back);
     if (ways.length <= 1) continue;
-    if (canSee(map, names, here, back, stages[stage].room)) continue;
+    if (canSee(map, names, here, back, stages[stage].via ?? stages[stage].room)) continue;
+    // Part way up a climb, it goes on by the one stair that leads on, if there is only one.
+    if (passedVia === stage && ways.filter((way) => STAIRS.has(names.get(way)?.kind ?? 'chamber')).length === 1) continue;
     guesses.push(ways.length);
   }
   return guesses;

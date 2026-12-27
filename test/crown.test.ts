@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, type Wish } from '../src/player/movement';
-import { createFoxModel } from '../src/player/foxModel';
+import { createFigure } from '../src/crew/figure';
+import { FOX } from '../src/crew/fox';
 import { createWalk } from '../src/player/walk';
 import { createAbilities } from '../src/play/abilities';
 import { placeThing, thingAimedAt } from '../src/play/carry';
@@ -94,7 +95,7 @@ describe('the crown', () => {
 
 describe("the fox's head", () => {
   it('has a place for a crown on top, between the ears', () => {
-    const fox = createFoxModel();
+    const fox = createFigure(FOX);
     fox.place(0, 0, 0, 0);
     const head = fox.attach('head');
     head.updateWorldMatrix(true, false);

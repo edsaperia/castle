@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_RECIPE } from '../src/castle/createCastle';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
-import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
+import { isWayThrough, type FloorPlan, type Room } from '../src/floorplan/floorPlan';
 import { completeCells } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { gather, roomAt, spotKey, walks } from './helpers/floorPlans';
@@ -55,7 +55,8 @@ describe('a castle with large or grand rooms', () => {
           for (const [x, y] of [[u + 1, v + 1], [u + 1, v - 1], [u - 1, v + 1], [u - 1, v - 1]]) {
             const beside = `${x % 2 === 0 ? 'main' : 'gap'}:${x},${y}`;
             const other = rooms.get(spotKey({ floor, cell: beside }));
-            if (!other || other.id === id || (arched.has(cell) && !arched.has(beside))) continue;
+            // Nor can one take in a room that a route goes through, or one between such a room and its own image join both.
+            if (!other || other.id === id || (isWayThrough(other) && (kind === 'destinationRoom' || plan.recipe.symmetry !== 'none')) || (arched.has(cell) && !arched.has(beside))) continue;
             expect(other.floorsHigh === 1 && (other.kind === 'chamber' || (other.kind === 'destinationRoom' && kind === 'chamber'))).toBe(false);
           }
         }
@@ -103,13 +104,16 @@ describe('a castle with large or grand rooms', () => {
   });
 
   it('gives a bay to one corridor only, so that there are still just the separate routes asked for', () => {
+    let withBays = 0;
     every((plan) => {
       const rooms = roomAt(plan);
       const end = (kind: string) => plan.rooms.find((room) => room.kind === kind)!.id;
       expect(countSeparatePaths(gather(walks(plan), (key) => rooms.get(key)!.id), end('gateHall'), end('topRoom'))).toBe(plan.recipe.pathsToTopRoom);
-      // Some corridors do have a bay: a cell of theirs that no route goes through, with one way in or more, all from the same corridor.
       const walked = new Set(plan.routes.flat().map(spotKey));
-      expect(plan.rooms.some(({ kind, floor, cells }) => kind === 'corridor' && cells.some((cell) => walked.has(spotKey({ floor, cell }))) && cells.some((cell) => !walked.has(spotKey({ floor, cell }))))).toBe(true);
+      if (plan.rooms.some(({ kind, floor, cells }) => kind === 'corridor' && cells.some((cell) => walked.has(spotKey({ floor, cell }))) && cells.some((cell) => !walked.has(spotKey({ floor, cell }))))) withBays++;
     });
+    // Some corridors do have a bay: a cell of theirs that no route goes through, with one way in or more, all from the same
+    // corridor. Not in every castle, since rooms that routes go through have most of the space beside corridors.
+    expect(withBays).toBeGreaterThan(CASTLES.length / 2);
   });
 });

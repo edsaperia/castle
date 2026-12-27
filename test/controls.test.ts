@@ -1,6 +1,7 @@
 // The sticks as a browser drives them: pointer events in, and what the player wants out.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createControls, type Controls } from '../src/player/controls';
+import { turnedPlace, type DrawnPage } from '../src/player/drawnPage';
 import { DEFAULT_SETTINGS, readSettings, saveSettings, type ControlSettings } from '../src/player/settings';
 
 /** As much of an element as the sticks touch. */
@@ -143,6 +144,61 @@ describe('looking by swiping the right half', () => {
   });
 });
 
+// A phone 390 by 844 held sideways with its rotation locked: the page is drawn 844 wide and 390 high, turned clockwise.
+describe('on a page drawn sideways', () => {
+  let turn: () => void;
+  /** The same touch, told as the phone tells it, whose own page is still upright. */
+  const upright = (type: string, id: number, x: number, y: number) => touch(type, id, 390 - y, x);
+  beforeEach(() => {
+    Object.assign(window, { innerWidth: 390 });
+    const page: DrawnPage = { isTurned: true, width: 844, placeOf: (at) => turnedPlace(at, { top: 0, right: 390 }), onTurn(act) { turn = act; } };
+    controls = createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings, () => {}, undefined, undefined, page);
+  });
+
+  it('a push up the drawn page walks forward, and a swipe along it turns the head', () => {
+    upright('pointerdown', -7, 100, 300);
+    upright('pointermove', -7, 100, 244);
+    expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
+    upright('pointerdown', -8, 600, 200);
+    upright('pointermove', -8, 700, 180);
+    const look = controls.takeLook();
+    expect(look.left).toBeCloseTo((-100 / 422) * Math.PI, 6);
+    expect(look.up).toBeCloseTo((20 / 422) * Math.PI, 6);
+  });
+
+  it('the halves are the drawn page\'s, whichever way up the phone\'s own is', () => {
+    upright('pointerdown', -7, 430, 300);
+    expect([controls.moveStick.touch, controls.lookPad.touch]).toEqual([undefined, -7]);
+    upright('pointerdown', -8, 410, 20);
+    expect(controls.moveStick.touch).toBe(-8);
+  });
+
+  it('a thumb is let go when the phone turns its own page, so nothing jumps', () => {
+    upright('pointerdown', -7, 100, 300);
+    upright('pointermove', -7, 100, 244);
+    upright('pointerdown', -8, 600, 200);
+    turn();
+    expect(controls.wish()).toEqual({ right: 0, forward: 0, fast: false });
+    touch('pointermove', -8, 700, 200);
+    expect(controls.takeLook().left).toBeCloseTo(0);
+  });
+});
+
+describe('a click on the view', () => {
+  it('asks for the mouse where there is one to hold, and for nothing on an iPhone, which has no pointer lock', () => {
+    // As a browser would report it: Node tells of an error in a listener only after the test.
+    const listen = vi.spyOn(surface, 'addEventListener');
+    createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings);
+    const click = listen.mock.calls.find(([type]) => type === 'click')![1] as (event: Event) => void;
+    // An iPhone's click does not say that it was a touch.
+    expect(() => click(new Event('click'))).not.toThrow();
+    const requestPointerLock = vi.fn(() => Promise.resolve());
+    Object.assign(surface, { requestPointerLock });
+    click(new Event('click'));
+    expect(requestPointerLock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the sensitivities kept on the device', () => {
   const store = (text: string | null) => {
     let kept = text;
@@ -151,25 +207,27 @@ describe('the sensitivities kept on the device', () => {
 
   it('come back as they were saved', () => {
     const device = store(null);
-    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
-    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
-    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
+    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' });
+    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true, view: 'first', playAs: 'bat' });
+    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true, view: 'first', playAs: 'bat' });
   });
 
   it.each([
-    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false, view: 'third' }],
-    ['a view that is not one of the two', '{"view":"sideways"}', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['first person, as chosen', '{"view":"first"}', { look: 1, move: 1, isUpInverted: false, view: 'first' }],
-    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false, view: 'third' }],
+    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['a view that is not one of the two', '{"view":"sideways"}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['first person, as chosen', '{"view":"first"}', { look: 1, move: 1, isUpInverted: false, view: 'first', playAs: 'fox' }],
+    ['an animal, as chosen', '{"playAs":"mouse"}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'mouse' }],
+    ['an animal that is no word', '{"playAs":7}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false, view: 'third', playAs: 'fox' }],
   ])('are made good where the device holds %s', (_, text, good) => {
     expect(readSettings(store(text))).toEqual(good);
   });
 
   it('do without a device that keeps nothing', () => {
     const refuses = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } };
-    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
+    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' });
     expect(() => saveSettings(refuses, DEFAULT_SETTINGS)).not.toThrow();
   });
 });
