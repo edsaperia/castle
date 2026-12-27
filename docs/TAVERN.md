@@ -16,6 +16,7 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Mousehold | `barn`: a leaking barn, with a cow; a candle in a turnip | Fox; Mouse after a win | 1 | 511 |
 | Belfry Crag | `corner`: the smoky corner, a roadside alehouse here | Fox and Mouse; Bat after a win | 2 | 475 |
 | Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and a sheep with a wolf's teeth | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 462 |
+| Goosemere | `harbour`: a fishermen's inn over the water, with an ear trumpet through the curtain, a lobster on the plan and a seal in a hatch | all four | 3 | 441 |
 | those whose own is not made yet | `corner` | whoever goes there | 2 | 475 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
@@ -105,6 +106,8 @@ blender/bin/python art/tavern/paint.py /tmp/tavern --tavern corner
 ```
 
 The table from straight above and aslant, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), are made by themselves, each in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 48` and `room.py /tmp/slant --slant --wide 2000 --samples 48`, some ten minutes each, then `paint.py` on each. The pawns and the paws on it are `pieces.py /tmp/pieces --samples 40 --out src/heist/scenes/pictures`, four minutes, from the crew's model files: again after a change to their looks.
+
+If a tavern comes to much more than 500 kB, `--quality 87` on `paint.py` takes a fifth off its pictures, as for the harbour.
 
 To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.test.ts` fails when the pictures were made with the camera somewhere else.
 
