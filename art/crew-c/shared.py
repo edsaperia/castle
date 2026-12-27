@@ -43,9 +43,9 @@ def spline(pts, n):
 class Mesh:
     def __init__(s, v=(), f=(), c='#888888', m='fur'):
         s.v = np.array(v, float).reshape(-1, 3); s.f = [tuple(x) for x in f]
-        s.c = [c] * len(s.f); s.m = [m] * len(s.f); s.w = [{} for _ in s.v]; s.smooth = False
+        s.c = [c] * len(s.f); s.m = [m] * len(s.f); s.w = [{} for _ in s.v]; s.smooth = False; s.shade = None
     def copy(s):
-        o = Mesh(s.v.copy(), s.f); o.c = list(s.c); o.m = list(s.m); o.w = [dict(x) for x in s.w]; o.smooth = s.smooth; return o
+        o = Mesh(s.v.copy(), s.f); o.c = list(s.c); o.m = list(s.m); o.w = [dict(x) for x in s.w]; o.smooth = s.smooth; o.shade = s.shade; return o
     def __add__(s, o):
         r = s.copy(); n = len(r.v); r.v = np.vstack([r.v, o.v]); r.f += [tuple(i + n for i in x) for x in o.f]
         r.c += o.c; r.m += o.m; r.w += [dict(x) for x in o.w]; return r
@@ -233,6 +233,7 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
         lid='#c8642a', line='#1a1113', open_=1., lower=0., tilt=0., shine=1., n=10, lidw=1.05, side=1, rim=62, flat=.74):
     """An eye that can act. gaze: degrees to its left and up. open_: upper lid (1 open, 0 shut, over 1 wide).
     lower: how far the lower lid is raised, 0 to 1. tilt: degrees, positive drops the inner corner (sly), negative the outer (afraid)."""
+    shut = float(smooth(.45, .15, open_)); ball_k = 1 - .16 * shut; lidw = lidw - .05 * shut; bulge = 1 - shut
     look = unit(look); up = unit(V(up) - look * (V(up) @ look)); sx = np.cross(look, up)  # sx: the eye's right seen from outside-in
     B = np.stack([sx, look, up], 1)
     def P(p): return V(at) + r * (B @ (V(p) * [1, flat, 1]))
@@ -240,11 +241,11 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
         g = rot((0, 0, 1), off[0]) @ rot((1, 0, 0), off[1]); out = []
         for i in range(n):
             q = 2 * math.pi * i / n; h = math.hypot(math.sin(math.radians(ax)) * math.cos(q), math.sin(math.radians(ay)) * math.sin(q))
-            out.append(P(k * (g @ V(math.sin(math.radians(ax)) * math.cos(q), math.sqrt(max(0, 1 - h * h)), math.sin(math.radians(ay)) * math.sin(q)))))
+            out.append(P(ball_k * k * (g @ V(math.sin(math.radians(ax)) * math.cos(q), math.sqrt(max(0, 1 - h * h)), math.sin(math.radians(ay)) * math.sin(q)))))
         return out
     g = (gaze[0] * 1., gaze[1] * 1.)
     rings = [cone(pupil[0], pupil[1], g), cone(ring, ring, g), cone(86, 86, (0, 0))]
-    s = Mesh([P(rot((0, 0, 1), g[0]) @ rot((1, 0, 0), g[1]) @ V(0, 1, 0))], [], dark, 'eye'); s.v = np.vstack([s.v] + rings); s.w = [{} for _ in s.v]
+    s = Mesh([P(ball_k * rot((0, 0, 1), g[0]) @ rot((1, 0, 0), g[1]) @ V(0, 1, 0))], [], dark, 'eye'); s.v = np.vstack([s.v] + rings); s.w = [{} for _ in s.v]
     for i in range(n):
         j = (i + 1) % n; s.f.append((0, 1 + j, 1 + i)); s.c.append('#0a0708'); s.m.append('eye')
         for k, col in enumerate((iris, white or dark)):
@@ -252,7 +253,7 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
     s.smooth = True
     # catch-lights sit on the ball and stay up and to the character's right as the eye turns
     if shine:
-        top = lerp(-52, rim, min(open_, 1)); bot = lerp(-rim, 10, lower)
+        top = lerp(-52, rim, min(open_, 1)); bot = lerp(-rim, 14, lower)
         for (dx, dz, rr) in ((-20 * 1, 22, 11 * shine), (16, -20, 5 * shine)):
             if dz + gaze[1] * .5 + rr * .5 > top - abs(tilt) * .4 or dz + gaze[1] * .5 - rr * .5 < bot: continue
             q = V(math.sin(math.radians(dx + g[0] * .5)), 0, math.sin(math.radians(dz + g[1] * .5))); q[1] = math.sqrt(1 - q[0] ** 2 - q[2] ** 2)
@@ -262,7 +263,7 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
     def lidskin(edge, back, tilt, upper):
         e1 = edge + (9 if upper else -6); rows = [back, lerp(back, e1, .36), lerp(back, e1, .70), e1, edge]; R = []; T = rot((0, 1, 0), tilt * side)
         for k, a in enumerate(rows):
-            rad = lidw + (.0, .05, .06, .03, .015)[k]; row = []
+            rad = lidw + (.0, .05, .06, .03, .015)[k] * bulge; row = []
             for i in range(n // 2 + 2):
                 t = math.pi * i / (n // 2 + 1); a_ = math.radians(float(a))
                 w = math.sin(t); e = V(-math.cos(t), w * math.cos(a_), w * math.sin(a_)) * rad; row.append(P(T @ e))
@@ -273,7 +274,7 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
         for k in range(len(L.f)):
             if k >= nn * 3: L.c[k] = line
         return L
-    s = s + lidskin(lerp(-52, rim, open_) if open_ <= 1 else rim + (open_ - 1) * 60, 100, tilt, True) + lidskin(lerp(-rim, 10, lower), -100, tilt * .5, False)
+    s = s + lidskin(lerp(-52, rim, open_) if open_ <= 1 else rim + (open_ - 1) * 60, 100, tilt, True) + lidskin(lerp(-rim, 14, lower), -100, tilt * .5, False)
     return s
 def ribbon(points, width, c, m='fur', normal=None, lift=.002):
     """A tapering strip through points (each with its own normal), for mouths, seams and straps."""
@@ -410,7 +411,7 @@ def draw(meshes, name='m', tint=.05, black=False, seed=3):
             else:
                 if isinstance(c, str): c = _cc.setdefault(c, srgb(c))
                 col = np.array(c) * (1 + (h - .5) * 2 * tint) if mm not in ('eye', 'shine', 'glow') else np.array(c)
-            buf[p.loop_start:p.loop_start + p.loop_total, :3] = col; p.material_index = 0 if black else names.index(mm); p.use_smooth = s.smooth
+            buf[p.loop_start:p.loop_start + p.loop_total, :3] = col if s.shade is None or black else np.outer(s.shade[list(f)], col); p.material_index = 0 if black else names.index(mm); p.use_smooth = s.smooth
         at.data.foreach_set('color', buf.ravel()); o = bpy.data.objects.new(f'{name}{i}', me); bpy.context.collection.objects.link(o); out.append(o)
     return out
 def look_at(o, target):
@@ -446,13 +447,15 @@ def studio(centre=(0, 0, .9), scale=1., floor=True, ang=0, paper=PAPER):
     light('AREA', L(-2.2, -3., 2.6), c, 150 * k * k, '#fff0dc', 1.6 * k); light('AREA', L(3., -2., .8), c, 42 * k * k, '#cfdcff', 2. * k)
     light('AREA', L(1.8, 2.2, 2.4), c, 120 * k * k, '#e6ecff', 1. * k); light('AREA', L(-2.4, 2., 1.2), c, 50 * k * k, '#ffe2bd', 1. * k)
     if floor:
-        prof = [(-12, 0), (2.6, 0)] + [(2.6 + 2.4 * math.sin(t), 2.4 - 2.4 * math.cos(t)) for t in np.linspace(.15, math.pi / 2, 10)] + [(5.0, 14)]; at = V(c[0], c[1], 0)
+        prof = [(-60, 0), (2.6, 0)] + [(2.6 + 2.4 * math.sin(t), 2.4 - 2.4 * math.cos(t)) for t in np.linspace(.15, math.pi / 2, 10)] + [(5.0, 14)]; at = V(c[0], c[1], 0)
         m = loft(np.array([[at + T @ V(x, y, z) for x in (-14, 14)] for y, z in prof]), paper, 'stone', (False, False), closed=False); m.smooth = True; draw([m], 'floor', 0)
-def frame(meshes, props=(), ang=0, el=6, h=0, aspect=1., margin=1.10, dist=9):
+def frame(meshes, props=(), ang=0, el=6, h=0, aspect=1., margin=1.10, dist=24, go=True):
     """An orthographic camera that takes in all of a figure."""
     a, e = math.radians(ang), math.radians(el); d = V(math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)); right = V(math.cos(a), math.sin(a), 0); up = np.cross(d, right)
     P = np.vstack([m.v for m in list(meshes) + list(props)]); x, y = P @ right, P @ up; c = right * (x.max() + x.min()) / 2 + up * (y.max() + y.min()) / 2 + d * (P @ d).mean()
-    H = max(h, np.ptp(y) * margin, np.ptp(x) * margin / aspect); camera(c + d * dist, c, ortho=H if aspect <= 1 else H * aspect); return c, H
+    H = max(h, np.ptp(y) * margin, np.ptp(x) * margin / aspect)
+    if not go: return H
+    camera(c + d * dist, c, ortho=H if aspect <= 1 else H * aspect); return c, H
 def bake(mesh):
     """Settle colours given as functions of place, before posing moves the faces."""
     mesh.c = [c(mesh.v[list(f)].mean(0)) if callable(c) else c for c, f in zip(mesh.c, mesh.f)]; return mesh
@@ -511,7 +514,7 @@ def orient(mesh):
     for v in bm.verts: v[vi] = v.index
     for f in bm.faces: f[fi] = f.index
     if not getattr(mesh, 'keep', False) and set(mesh.m) <= {'fur', 'cloth'} and len(mesh.f) > 60: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0058)      # slivers left by the cuts
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.index_update(); vs = list(bm.verts); fs = list(bm.faces); mesh.v = np.array([v.co[:] for v in vs]); mesh.w = [mesh.w[v[vi]] for v in vs]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.index_update(); vs = list(bm.verts); fs = list(bm.faces); mesh.v = np.array([v.co[:] for v in vs]); mesh.w = [mesh.w[v[vi]] for v in vs]; mesh.shade = None if mesh.shade is None else np.array([mesh.shade[v[vi]] for v in vs])
     mesh.c = [mesh.c[f[fi]] for f in fs]; mesh.m = [mesh.m[f[fi]] for f in fs]; mesh.f = [tuple(v.index for v in f.verts) for f in fs]; bm.free(); bpy.data.meshes.remove(me); return mesh
 def finish(parts, near=.075, rays=26):
     """Leave out the facets that lie close under others (skin beneath clothes), which nobody can see."""
@@ -645,3 +648,12 @@ def follow(p, names, pts):
 def least(a, b):
     """The smallest turn from a to b."""
     a, b = unit(a), unit(b); c = np.cross(a, b); n = np.linalg.norm(c); return np.eye(3) if n < 1e-8 else rot(c / n, math.degrees(math.atan2(n, a @ b)))
+def teeth(base, y0, y1, z0, sag, w=.020, n=6, c='#fff8ea'):
+    """Clenched teeth, for effort: a pale band under the lip, with gaps."""
+    r = None
+    for i in range(n):
+        a, b = lerp(0, 1, (i + .06) / n), lerp(0, 1, (i + .94) / n); P = []
+        for t in (a, b):
+            q = side(base, lerp(y0, y1, t), z0 - sag * math.sin(math.pi * t * .8)); P.append((q[0] + q[1] * .003 - V(0, 0, w * .45), q[1])) if q else None
+        if len(P) == 2: m = ribbon(P, w * (1 - .4 * a), c, lift=.002); r = m if r is None else r + m
+    return r + r.mirror()

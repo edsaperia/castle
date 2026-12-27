@@ -1,7 +1,7 @@
 """The dachshund: the old hand. Goes on four short legs, twice as long as high, and sits up to work."""
 from shared import *
 COAT, TAN, GREY, CLAW = '#2e1d18', '#b8713a', '#d8cbb8', '#1a1311'
-OWN, OWN2, OWN3 = '#4d6b3a', '#33492a', '#c49a5c'   # its own colour: moss green, with a corduroy collar
+OWN, OWN2, OWN3 = '#6b8a4a', '#41592f', '#d0a565'   # its own colour: moss green, with a corduroy collar
 HEAD = V(0, -.70, .80)
 def fur(p): return lerp(srgb(COAT), srgb('#43291f'), float(smooth(.10, -.15, p[1])))
 def head(e):
@@ -18,27 +18,28 @@ def head(e):
         parts.append(ovals([(-.250 - .02 * a, -.074, -.086, .014, -.08, 2), (-.18, -.070, -.086, .024, -.08, 2), (-.09, -.07, -.086, .026, -.08, 2)], [-.250 - .02 * a, -.18, -.09], half=(0, 90, 180), c='#dd7078', m='skin').turn(R, hinge))
     parts.append(ovals([(-.332, -.040, -.070, .016, -.052, 2.5), (-.314, -.026, -.080, .029, -.050, 2.5), (-.280, -.026, -.076, .026, -.050, 2.2)], [-.332, -.314, -.280], half=(0, 55, 90, 130, 180), c='#120d0d', m='leather'))
     parts.append(mouthline(base, -.285, -.085, -.086, .008, e['smile'], .032, .007, '#160c0a'))
+    if e['grit']: parts.append(teeth(base, -.262, -.120, -.088, .009, .022, 6))
     for s in (1, -1):
-        parts.append(eye(.036, V(s * .064, -.076, .022), look=(s * .56, -.82, .04), iris=lambda t: '#8a4a1c' if t < .5 else '#a8622a', pupil=(26 + 10 * e['pupil'],) * 2, ring=54, gaze=e['gaze'], lid='#4a2d21', open_=e['open'], lower=e['lower'], tilt=e['tilt'], side=s, rim=54, lidw=1.06, white='#efe4d2', shine=1.1, line='#120b0a'))
-    parts.append(brows(base, .028, .076, .072, e['brow'], e['browtilt'], TAN, r=(.006, .013, .012, .004), arch=.008, out=.002)); return parts
+        parts.append(eye(.040, V(s * .064, -.064, .020), look=(s * .56, -.82, .04), iris=lambda t: '#8a4a1c' if t < .5 else '#a8622a', pupil=(26 + 10 * e['pupil'],) * 2, ring=54, gaze=e['gaze'], lid='#3a241c', open_=e['open'], lower=e['lower'], tilt=e['tilt'], side=s, rim=54, flat=.66, lidw=1.05, white='#efe4d2', shine=1.1, line='#120b0a'))
+    parts.append(brows(base, .030, .074, .060, e['brow'], e['browtilt'], '#c98d58', r=(.005, .012, .011, .004), arch=.007, out=-.002)); return parts
 def ears(e):
     out = []
     for s, k in ((1, 'L'), (-1, 'R')):
         # a leaf of soft leather, folded where it leaves the skull
-        g = []; pr = [(.062, .045, .094, .035), (.108, .030, .072, .062), (.134, .020, .0, .070), (.146, .008, -.085, .080), (.146, -.002, -.165, .068), (.138, -.006, -.215, .028)]
-        for i, (x, y, z, w) in enumerate(pr): g.append([(x + .010 * abs(t) * (i > 1) - .012 * (t < 0) * (i > 1), y + t * w, z + .012 * (1 - abs(t)) * (i == 1)) for t in (-1, 0, 1)])
+        g = []; pr = [(.058, .045, .094, .038), (.104, .034, .070, .066), (.128, .022, .0, .080), (.138, .008, -.085, .092), (.138, -.004, -.165, .078), (.130, -.008, -.212, .036)]
+        for i, (x, y, z, w) in enumerate(pr): g.append([(x - (.034 if t < 0 else .016) * abs(t) * (i > 1), y + t * w, z + .012 * (1 - abs(t)) * (i == 1)) for t in (-1, 0, 1)])
         x = sheet(g, .012, lambda p: srgb('#3a231b') if p[2] > -.12 else srgb('#2a1814'), '#8a5a48', 'fur', edge='#2a1814', inward=(0, 0, -.05))
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]; x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.085, .035, .080)); out.append((x if s > 0 else x.mirror(), k))
     return out
-NEUTRAL = dict(open=.66, lower=.16, tilt=-10, brow=0, browtilt=-.3, gaze=(0, 0), pupil=.3, jaw=0, smile=.15, ears=(0, 0, 0))
-EXPR = dict(neutral={}, alert=dict(open=1., lower=0, tilt=-4, brow=1.3, browtilt=0, pupil=.6, ears=(-10, -16, -14)),
-    sly=dict(open=.54, lower=.38, tilt=2, brow=(1.7, .1), browtilt=(-.2, .6), gaze=(26, 0), smile=1.15, ears=((0, -4, 0), (0, 0, 0))),
-    afraid=dict(open=1.06, lower=0, tilt=-20, brow=1.2, browtilt=-2.1, pupil=-.3, jaw=.5, smile=-1., ears=(30, 10, 26)),
-    delighted=dict(open=.74, lower=.58, tilt=-6, brow=1.3, browtilt=-.4, pupil=1., jaw=.75, smile=1.25, ears=(-10, -24, -8)),
-    straining=dict(open=.20, lower=.55, tilt=12, brow=-.9, browtilt=1.7, jaw=.14, smile=-.5, ears=(24, 6, 16)))
+NEUTRAL = dict(open=.66, lower=.16, tilt=-10, brow=0, browtilt=-.3, gaze=(0, 0), pupil=.3, jaw=0, smile=.15, ears=(0, 0, 0), grit=0, hp=(0, 0, 0))
+EXPR = dict(neutral={}, alert=dict(open=1.10, lower=0, tilt=-6, brow=1.7, browtilt=0, pupil=.8, ears=(-16, -26, -18), hp=(-10, 0, 0)),
+    sly=dict(open=.54, lower=.38, tilt=2, brow=(1.7, .1), browtilt=(-.2, .6), gaze=(26, 0), smile=1.25, ears=((0, -4, 0), (0, 0, 0)), hp=(5, -9, 0)),
+    afraid=dict(open=1.06, lower=0, tilt=-20, brow=1.2, browtilt=-2.1, pupil=-.3, jaw=.5, smile=-1., ears=(30, 10, 26), hp=(6, 0, -10)),
+    delighted=dict(open=.98, lower=.90, tilt=-8, brow=1.7, browtilt=-.5, pupil=1., jaw=1.1, smile=1.4, ears=(-6, -32, -4), hp=(-9, 10, 0)),
+    straining=dict(open=.20, lower=.55, tilt=12, brow=-.9, browtilt=1.7, jaw=.08, smile=-.2, ears=(24, 6, 16), grit=1, hp=(12, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, -.04, -.04)
-DROP = -.11; HO = .66
+DROP = -.11; HO = .66; WIDTHS = (460, 660, 840, 440)
 def rig():
     r = Rig(); r.bone('hips', None, (0, .46, .50), (0, .24, .53)); r.bone('loin', 'hips', (0, .24, .53), (0, -.02, .53)); r.bone('back', 'loin', (0, -.02, .53), (0, -.27, .53)); r.bone('chest', 'back', (0, -.27, .53), (0, -.47, .54))
     r.bone('neck', 'chest', (0, -.47, .56), (0, -.60, .72)); r.bone('head', 'neck', (0, -.62, .75), (0, -.72, .90))
@@ -64,20 +65,22 @@ def body(r, curl=(10, 10)):
         if a <= 1: q = a * math.pi / 2; x, z = w * math.sin(q) ** .9 * rr, c + (t - c) * math.cos(q) * rr + 0.
         else: v = (a - 1) / .55; x, z = (w + .022 * v) * rr, c - (c - h) * v
         return V(s * x if abs(u) > 1e-9 else 0, y + .03 * abs(u) ** 3 * (i > 6), z)
-    U = np.linspace(-1, 1, 11); v, f, c = [], [], []; idx = {}
-    def pt(i, u, p=0.):
-        k = (round(i, 3), round(u, 3), p)
-        if k not in idx: idx[k] = len(v); v.append(P(i, u, p))
-        return idx[k]
-    du = U[1] - U[0]
-    for i in range(8):
-        for j in range(10):
-            u0, u1 = U[j], U[j + 1]; a, b_, c_, d = pt(i, u0), pt(i + 1, u0), pt(i + 1, u1), pt(i, u1); m = pt(i + .5, (u0 + u1) / 2, .085)
-            for t in ((a, b_, m), (b_, c_, m), (c_, d, m), (d, a, m)): f.append(t); c.append(OWN2 if i == 7 or j in (0, 9) else OWN)
-    q = Mesh(v, f, OWN, 'cloth'); q.c = c
-    n0 = len(q.v); ring = [pt(i, U[0]) for i in range(9)] + [pt(8, u) for u in U[1:]] + [pt(i, U[-1]) for i in range(7, -1, -1)]; q.v = np.array(v); q.w = [{} for _ in v]
-    def inn(p, d, up): t = p - V(0, p[1], .50); return p - unit(t * [1, 0, 1]) * d + V(0, 0, up * (p[2] < .45)) - V(0, up * .7 * (p[1] > .56), 0)
-    e = loft(np.array([[q.v[k] for k in ring], [inn(q.v[k], .012, .002) for k in ring], [inn(q.v[k], .020, .045) for k in ring]]), OWN3, 'cloth', (False, False), closed=False); 
+    NI, NU = 16, 16; U = np.linspace(-1, 1, NU + 1); v, f, c, sh = [], [], [], []; idx = {}
+    def pt(i, j, puff):
+        """Seams run where i + j is even; the middle of each diamond, where it is odd, stands up."""
+        if (i, j) not in idx: idx[i, j] = len(v); v.append(P(i / NI * 8, U[j], .040 if puff else 0.)); sh.append(1.16 if puff else .58)
+        return idx[i, j]
+    for i in range(NI + 1):
+        for j in range(NU + 1):
+            if (i + j) % 2 == 0: continue
+            m = pt(i, j, True); q = [(i - 1, j), (i, j + 1), (i + 1, j), (i, j - 1)]
+            for k in range(4):
+                x, y = q[k], q[(k + 1) % 4]
+                if all(0 <= t[0] <= NI and 0 <= t[1] <= NU for t in (x, y)): f.append((m, pt(*x, False), pt(*y, False))); c.append(OWN)
+    q = Mesh(v, f, OWN, 'cloth'); q.c = c; q.shade = np.array(sh); q.w = [{} for _ in v]
+    ring = [P(i, -1) for i in range(9)] + [P(8, u) for u in np.linspace(-1, 1, 11)[1:]] + [P(i, 1) for i in range(7, -1, -1)]
+    def inn(p, d, up): t = p - V(0, p[1], .50); return p - unit(t * [1, 0, 1]) * d + V(0, 0, up * (p[2] < .47)) - V(0, up * .7 * (p[1] > .56), 0)
+    e = loft(np.array([[inn(k, -.010, .050) for k in ring], [inn(k, -.012, -.004) for k in ring], [inn(k, .012, .002) for k in ring]]), OWN3, 'cloth', (False, False), closed=False)
     qb = q.copy(); add(q, SP + ['skirt.L', 'skirt.R'], 3); add(e, SP + ['skirt.L', 'skirt.R'], 3)
     # corduroy collar, standing up behind the neck
     g = []
@@ -86,11 +89,11 @@ def body(r, curl=(10, 10)):
     add(sheet(g, .010, OWN3, '#8a683a', inward=(0, -.56, .62)), ['chest', 'neck'], 4)
     # pockets, far too many
     for s in (1, -1):
-        for i, (y, z, w, h, d, c1) in enumerate(((-.27, .435, .13, .115, .040, OWN2), (-.05, .455, .15, .13, .055, OWN2), (.20, .44, .16, .135, .050, OWN2), (-.13, .60, .085, .075, .026, OWN2), (.10, .605, .085, .075, .030, OWN2))):
+        for i, (y, z, w, h, d, c1) in enumerate(((-.23, .455, .15, .12, .046, OWN2), (.04, .475, .19, .17, .060, OWN2), (.29, .455, .14, .125, .050, OWN2)) if s > 0 else ((-.20, .47, .19, .16, .058, OWN2), (.08, .455, .13, .12, .046, OWN2), (.30, .47, .15, .15, .052, OWN2))):
             t = side(qb, y, z, s); 
             if not t: continue
             nn = unit(t[1] * [1, .3, 1]); x = unit(np.cross((0, 0, 1), nn)); zz = np.cross(nn, x); R = np.stack([x, -nn, zz], 1)
-            add(box((0, 0, 0), (w, d, h), c1, 'cloth', R=R, taper=.90).move(t[0]) + box((0, 0, 0), (w * 1.06, d * 1.25, h * .36), OWN3 if i == 1 else OWN, 'cloth', R=R).move(t[0] + zz * h * .40), SP, 6); o = t[0] + nn * d * .64 + zz * h * .30; add(stud(o, .010, BRASS, nn), SP, 6)
+            add(box((0, 0, 0), (w, d, h), c1, 'cloth', R=R, taper=.90).move(t[0]) + box((0, 0, 0), (w * 1.07, d * 1.25, h * .34), OWN3, 'cloth', R=R).move(t[0] + zz * h * .40), SP, 6); o = t[0] + nn * d * .64 + zz * h * .30; add(stud(o, .010, BRASS, nn), SP, 6)
             if s > 0 and i == 1: add(tube([t[0] + zz * .03 + x * .03, t[0] + zz * .145 + x * .045], .019, 6, '#e8dbbd', 'cloth') + tube([t[0] + zz * .03 - x * .03, t[0] + zz * .125 - x * .035], .014, 6, '#e8dbbd', 'cloth'), SP, 6)     # rolled plans
             if s < 0 and i == 2: add(tube([t[0] + zz * .03, t[0] + zz * .135 + x * .01], .015, 5, '#f3ead4', 'fur') + tube([t[0] + zz * .135 + x * .01, t[0] + zz * .155 + x * .01], [.003, .001], 3, '#1a1311'), SP, 6)
     # straps under the belly, buckled like a horse's rug
@@ -102,9 +105,9 @@ def body(r, curl=(10, 10)):
     # belt round the coat's middle, and the short spade along the back
     pts = [];
     for u in np.linspace(-1, 1, 13): p = P(3.0, u, .02); pts.append((p, unit(V(p[0], 0, p[2] - .5))))
-    add(strap(pts, .036, .007, LEATHER), SP, 6)
-    sp = tube([(.045, -.30, .735), (.045, .16, .735)], .012, 5, '#8a5f38', 'leather') + tube([(.045 - .035, -.30, .735), (.045 + .035, -.30, .735)], .011, 5, '#8a5f38', 'leather')
-    bl = loft(np.array([[(.045 + x * w, y, .722 + z * .012 + .016 * abs(x)) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w in ((.14, .030), (.17, .055), (.30, .058), (.36, .008))]), '#8f9099', 'metal'); add(sp + bl, SP, 5)
+    add(strap(pts, .036, .009, LEATHER), SP, 6)
+    sp = tube([(.045, -.30, .722), (.045, .16, .722)], .012, 5, '#8a5f38', 'leather') + tube([(.045 - .035, -.30, .722), (.045 + .035, -.30, .722)], .011, 5, '#8a5f38', 'leather')
+    bl = loft(np.array([[(.045 + x * w, y, .714 + z * .012 + .016 * abs(x)) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w in ((.14, .030), (.17, .055), (.30, .058), (.36, .008))]), '#8f9099', 'metal'); add(sp + bl, SP, 5)
     # legs: short, bent, with great digging paws
     for k in (1, -1):
         up = limb([(.095, -.42, .50), (.135, -.375, .39), (.152, -.345, .30), (.145, -.365, .20), (.137, -.400, .06)], [(.075, .095), (.066, .075), (.050, .054), (.040, .042), (.042, .044)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.27, .30, p[2]))), 7)
@@ -129,23 +132,24 @@ def fp(p, e, at, x=0, out=6, pole=None):
 def hp(p, e, at, x=0, out=4, pole=None):
     k = 1 if e == '.L' else -1; plant(p, e, V(at) + V(0, 0, .03), rot('z', out * k) @ rot('x', x), pole=pole if pole is not None else (k * .3, -1, 0))
 TL = ['tail0', 'tail1', 'tail2']
+def stand(p): p.set('neck', -4); p.set('head', 2); chainpose(p, TL, [8, 6, 6], 0, [6, 8, 8])
 def idle(p):
     p.set('back', 0, 0, 3); p.set('chest', -2, 0, 5); p.set('neck', -6, 0, 10); p.set('head', 2, -6, 18); fp(p, '.R', (-.14, -.47, 0)); fp(p, '.L', (.13, -.56, .12), x=46, pole=(.3, 1, .3)); hp(p, '.L', (.145, .47, 0)); hp(p, '.R', (-.145, .40, 0))
     chainpose(p, TL, [4, 6, 8], 0, [8, 10, 10])
 def sneak(p):
-    p.root = V(0, 0, -.115); p.set('hips', -4); p.set('back', 3); p.set('chest', 8); p.set('neck', 40, 0, 6); p.set('head', -30, 0, 8)
-    fp(p, '.L', (.16, -.68, 0)); fp(p, '.R', (-.17, -.34, 0), pole=(-1, .6, .5)); hp(p, '.L', (.19, .30, 0), pole=(1, -.6, .6)); hp(p, '.R', (-.17, .68, 0), x=30, pole=(-1, -.6, .5)); chainpose(p, TL, [-34, -20, -14], 0, [10, 8, 8]); p.pair('ear', 0, 0, 0)
+    p.root = V(0, 0, -.165); p.set('hips', -3); p.set('back', 2); p.set('chest', 5); p.set('neck', 30, 0, 8); p.set('head', -26, 0, 18)
+    fp(p, '.L', (.21, -.62, 0), pole=(1.4, .5, .1), out=14); fp(p, '.R', (-.22, -.32, 0), pole=(-1.4, .5, .1), out=14); hp(p, '.L', (.24, .34, 0), pole=(1.4, -.5, .1), out=14); hp(p, '.R', (-.23, .66, 0), x=24, pole=(-1.4, -.4, .1)); chainpose(p, TL, [-34, -14, -8], 0, [10, 8, 8]); p.pair('skirt', 0, 0, 0)
 def run(p):
     p.root = V(0, 0, .13); p.set('hips', 6); p.set('loin', -4); p.set('back', -5); p.set('chest', -5); p.set('neck', 26); p.set('head', -20)
     fp(p, '.L', (.12, -.80, .30), x=30, pole=(.2, 1, 1)); fp(p, '.R', (-.12, -.74, .22), x=30, pole=(-.2, 1, 1)); hp(p, '.L', (.13, .90, .24), x=110, pole=(.2, -.3, -1)); hp(p, '.R', (-.13, .84, .16), x=110, pole=(-.2, -.3, -1))
     chainpose(p, TL, [-26, -10, 0]); p.pair('skirt', 18)
 def climb(p):
-    U = -78; p.pivot = V(0, .40, .40); p.turn = rot('x', U); p.root = V(0, -.36, .27); p.set('chest', 4, 0, 0); p.set('back', 0, 0, 8); p.set('neck', 22); p.set('head', 20, 0, -22)
+    U = -78; p.pivot = V(0, .40, .40); p.turn = rot('x', U); p.root = V(0, -.36, .27); p.set('chest', 4, 0, 0); p.set('back', 0, 0, 8); p.set('neck', 18, 0, -16); p.set('head', 22, 0, -40)
     W = rot('x', -84); fp(p, '.L', (.17, -.445, 1.66), pole=(1, .4, -.6)); p.face('hand.L', W); fp(p, '.R', (-.18, -.445, 1.38), pole=(-1, .4, -.8)); p.face('hand.R', W)
     hp(p, '.L', (.20, -.43, .66), x=-60, pole=(1, -.4, .4)); hp(p, '.R', (-.17, -.30, .26), x=-10, pole=(-.8, -1, 0)); chainpose(p, TL, [-20, 20, 24], 0, [10, 10, 10]); return dict(props=[wall(-.47, -.62, .62, 0, 2.1)])
 def dig(p):
     """Goes to ground: chest down, rump up, earth flying out behind."""
-    p.root = V(0, .02, .0); p.set('hips', 15); p.set('loin', 3); p.set('back', 3); p.set('chest', 2); p.set('neck', 20); p.set('head', -6, 0, 22)
+    p.root = V(0, .02, .0); p.set('hips', 15); p.set('loin', 3); p.set('back', 3); p.set('chest', 2); p.set('neck', 12, 0, 8); p.set('head', -12, 0, 30)
     fp(p, '.L', (.10, -.70, -.02), x=36, pole=(.6, .8, .6)); fp(p, '.R', (-.11, -.42, .04), x=70, pole=(-.6, .9, .5)); hp(p, '.L', (.19, .42, 0), out=12); hp(p, '.R', (-.19, .36, 0), out=12); chainpose(p, TL, [-6, 10, 16])
     m = Mesh(); import random; q = random.Random(4)
     for i in range(18): a = q.random(); m = m + ball((q.uniform(-.24, .24) * (1 + a), -.30 + a * 1.1, .10 + 1.5 * a * (1 - a) + q.uniform(-.05, .05)), q.uniform(.014, .034), 5, 3, q.choice(['#6b4a33', '#5a3d2a', '#7d5a40']))
@@ -167,6 +171,6 @@ def work(p):
             d = unit(V(b[0] - a[0], b[1] - a[1], 0))[:2] * .012; n = V(-d[1], d[0], 0); ink = ink + Mesh([f(a[0] + n[0], a[1] + n[1], o), f(b[0] + n[0], b[1] + n[1], o), f(b[0] - n[0], b[1] - n[1], o), f(a[0] - n[0], a[1] - n[1], o)], [(0, 1, 2, 3)], '#6b3a2a', 'cloth')
         ink = ink + Mesh([f(.82, .74, o), f(.90, .82, o), f(.88, .84, o), f(.80, .76, o), f(.90, .74, o), f(.82, .84, o)], [(0, 1, 2, 3)], '#a0202c', 'cloth')
     return dict(props=[candle(c + V(0, 0, .03)), mp, tp, ink])
-POSES = dict(idle=('neutral', (10, 10), idle, dict(ang=42, h=1.45)), sneak=('sly', (10, 10), sneak, dict(ang=62, h=1.45)), run=('delighted', (10, 10), run, dict(ang=74, h=1.5)), climb=('straining', (25, 25), climb, dict(ang=148, h=2.3)),
+POSES = dict(idle=('neutral', (10, 10), idle, dict(ang=42, h=1.45)), sneak=('sly', (10, 10), sneak, dict(ang=62, h=1.45)), run=('delighted', (10, 10), run, dict(ang=74, h=1.5)), climb=('straining', (25, 25), climb, dict(ang=222, h=2.1)),
     only=('straining', (20, 20), dig, dict(ang=62, h=1.55)), extra=('sly', (40, 40), work, dict(ang=30, h=1.75)))
 NAMES = dict(idle='Idle: one paw up, thinking', sneak='Sneaking: belly to the floor', run='Running: ears first', climb='Climbing: slow, and sure', only='Only the dachshund: goes to ground', extra='Sits up to work')

@@ -8,15 +8,19 @@ WHO = dict(fox=('THE FOX', 'the assassin', 'Stands 1.65 m to the crown, 1.86 m t
     bat=('THE BAT', 'the shadow', 'Stands 1.08 m to the crown, 1.46 m to the ear tips; 3 m across the wings'), dachshund=('THE DACHSHUND', 'the old hand', 'Stands 0.60 m at the back, 0.80 m to the crown, 1.2 m long; 1.5 m sat up'))
 def P(n): os.makedirs(f'{OUT}/parts', exist_ok=True); return f'{OUT}/parts/{n}.png'
 def snap(name, w, h, n=None): shoot(P(name), int(w * Q), int(h * Q), n or N)
-def rest(A, expr='neutral'):
-    r, ps = A.build(expr); p = Pose(r); return [p.apply(m) for m in ps] + (A.after(p) if hasattr(A, 'after') else [])
+def rest(A, expr='neutral', face=False):
+    r, ps = A.build(expr); p = Pose(r); A.stand(p); h = A.face(expr)['hp'] if face else (0, 0, 0)
+    if face: p.R['head'] = p.R.get('head', np.eye(3)) @ euler(*h); p.G = {}
+    return [p.apply(m) for m in ps] + (A.after(p) if hasattr(A, 'after') else [])
+ANG = (0, 38, 90, 180)
+def vw(A): return getattr(A, 'WIDTHS', (560, 640, 680, 520))
 def animal(a, part='all'):
-    A = importlib.import_module(a); base = rest(A); hi = max(np.ptp(np.vstack([m.v for m in base])[:, 2]), .80 * np.ptp(np.vstack([m.v for m in base])[:, 1])) * 1.10
+    A = importlib.import_module(a); base = rest(A); hi = max(frame(base, (), t, 5, 0, w / 700, go=False) for t, w in zip(ANG, vw(A)))
     if part in ('all', 'views'):
-        for i, ang in enumerate((0, 38, 90, 180)):
-            start(N); studio((0, 0, .7), 1., ang=ang); draw(base); frame(base, (), ang, 5, hi, 600 / 700); snap(f'{a}_view{i}', 600, 700)
+        for i, (ang, w) in enumerate(zip(ANG, vw(A))):
+            start(N); studio((0, 0, .7), 1., ang=ang); draw(base); frame(base, (), ang, 5, hi, w / 700); snap(f'{a}_view{i}', w, 700)
         for i, x in enumerate(FACES):
-            start(N); ps = rest(A, x); c = A.HEAD + A.HC + V(0, 0, getattr(A, 'DROP', 0)); studio(c, .5, ang=26, floor=False); world(PAPER, .75); draw(ps); t = math.radians(26); camera(c + V(math.sin(t), -math.cos(t), .08) * 4, c, ortho=A.HO); snap(f'{a}_face{i}', 400, 400)
+            start(N); ps = rest(A, x, True); c = A.HEAD + A.HC + V(0, 0, getattr(A, 'DROP', 0)); studio(c, .5, ang=26, floor=False); world(PAPER, .75); draw(ps); t = math.radians(26); camera(c + V(math.sin(t), -math.cos(t), .08) * 4, c, ortho=A.HO); snap(f'{a}_face{i}', 400, 400)
     if part in ('all', 'poses'):
         for i, n in enumerate(A.POSES):
             ps, props, cam, p = figure(A, n); start(N); studio(np.vstack([m.v for m in ps]).mean(0), 1., ang=cam['ang']); draw(ps); draw(props, 'prop'); frame(ps, props if cam.get('see') else (), cam['ang'], cam.get('el', 7), cam['h'], 800 / 640); snap(f'{a}_pose{i}', 800, 640)
@@ -33,7 +37,7 @@ def join(a):
     def say(t, x, y, k=26, b=False, c=ink): d.text((q(x), q(y)), t, font=font(k, b), fill=c)
     n, role, tall = WHO[a]; say(n, 50, 34, 64, True, A.OWN); say(role, 60 + d.textlength(n, font=font(64, True)) / Q + 20, 62, 36); say(tall, 2350 - d.textlength(tall, font=font(26)) / Q, 72, 26)
     y = 150
-    for i in range(4): put(f'{a}_view{i}', i * 600, y)
+    for i in range(4): put(f'{a}_view{i}', sum(vw(A)[:i]), y)
     y += 700
     for i, x in enumerate(FACES): put(f'{a}_face{i}', i * 400, y + 10); say(x.capitalize(), i * 400 + 30, y + 416)
     y += 490
@@ -44,7 +48,7 @@ def join(a):
     im.crop((0, 0, q(W), q(y + 333))).save(f'{OUT}/{a}.jpg', quality=88)
 
 # ------------------------------------------------------------------ a room of the castle
-def hall(depth=1.9, w=4.2, h=3.4, arch=True):
+def hall(depth=1.9, w=4.8, h=3.4, arch=True):
     """Pale ashlar, a dark arch behind, slabs underfoot."""
     import random; q = random.Random(7); m = Mesh(); tone = lambda: q.choice(['#dcd6c8', '#d3ccbc', '#e2dccf', '#cbc3b2', '#d8d0c0'])
     inside = lambda x, z: arch and ((abs(x - .55) < .82 and z < 1.7) or math.hypot(x - .55, z - 1.7) < .82)
@@ -53,15 +57,21 @@ def hall(depth=1.9, w=4.2, h=3.4, arch=True):
         x = -w - (.3 if i % 2 else 0)
         while x < w:
             b = q.uniform(.5, .74); z = i * H
-            if not (inside(x + .06, z + H / 2) or inside(x + b - .06, z + H / 2) or inside(x + b / 2, z + H / 2)): m = m + box((x + b / 2, depth + .15 - q.uniform(0, .015), z + H / 2), (b - .010, .3, H - .010), tone(), 'stone')
+            L, R_ = x, x + b
+            if arch and z < 2.52:
+                e = .84 if z < 1.7 else math.sqrt(max(0, .84 ** 2 - (z - 1.7) ** 2))
+                if L < .55 < R_ and e > 0: m = m + box(((R_ + max(L, .55 + e)) / 2, depth + .15, z + H / 2), (max(.01, R_ - .55 - e), .3, H - .01), tone(), 'stone') if R_ > .55 + e else m; R_ = min(R_, .55 - e)
+                elif .55 - e < R_ <= .55: R_ = .55 - e
+                elif .55 <= L < .55 + e: L = .55 + e
+            if R_ - L > .02: m = m + box(((L + R_) / 2, depth + .15 - q.uniform(0, .015), z + H / 2), (R_ - L - .010, .3, H - .010), tone(), 'stone')
             x += b
     if arch:
-        for k in range(13):
-            a = math.pi * k / 12; c, s = math.cos(a), math.sin(a); m = m + box((.55 + c * .93, depth - .01, 1.7 + s * .93), (.25, .30, .27), '#e6e0d3', 'stone', R=rot('y', -math.degrees(a)))
+        for k in range(15):
+            a = math.pi * k / 14; c, s = math.cos(a), math.sin(a); m = m + box((.55 + c * .95, depth - .02, 1.7 + s * .95), (.29, .34, .235), '#e6e0d3', 'stone', R=rot('y', -math.degrees(a)))
         for x in (-.38, 1.48):
-            for i in range(5): m = m + box((x, depth - .01, .17 + .34 * i), (.25, .30, .33), '#e6e0d3', 'stone')
+            for i in range(5): m = m + box((x, depth - .02, .17 + .34 * i), (.29, .34, .33), '#e6e0d3', 'stone')
     for i in range(12):
-        for j in range(-8, 9): m = m + box((j * .62 + (.31 if i % 2 else 0), depth - .3 - i * .62, -.05 + q.uniform(-.004, .004)), (.61, .61, .1), q.choice(['#b9b09f', '#afa695', '#c2b9a8']), 'stone')
+        for j in range(-11, 12): m = m + box((j * .62 + (.31 if i % 2 else 0), depth - .3 - i * .62, -.05 + q.uniform(-.004, .004)), (.61, .61, .1), q.choice(['#b9b09f', '#afa695', '#c2b9a8']), 'stone')
     m = m + box((0, depth + .35, h / 2), (2 * w, .02, h * 1.2), '#c9c1b0', 'stone') if not arch else m; return m
 def torch(at):
     a = V(at); m = box(a + V(0, .10, -.05), (.10, .04, .26), '#3a3638', 'metal') + tube([a + V(0, .1, -.1), a + V(0, 0, -.16), a + V(0, -.02, 0)], .014, 5, '#3a3638', 'metal') + tube([a + V(0, -.02, -.16), a + V(0, -.02, .10), a + V(0, -.02, .16)], [.020, .034, .052], 7, '#5a3d2a', 'leather')
@@ -71,10 +81,10 @@ def torch(at):
     return m, f
 def placed(ms, at=(0, 0, 0), turn=0): return [m.copy().turn(rot('z', turn)).move(at) for m in ms]
 def crew(w=2000, h=1250):
-    start(int(N * 2)); world('#1c2740', .34); draw([hall()], 'hall', .035); t, f = torch((-1.12, 1.62, 1.92)); draw([t, f], 'torch', 0)
-    light('POINT', (-1.12, 1.32, 2.25), (0, 0, 0), 52, '#ff9a45', .10); light('AREA', (-2.6, -2.6, 2.4), (0, 0, .7), 78, '#ffb066', 1.2); light('AREA', (3.4, -1.2, 3.), (.4, 0, .6), 50, '#8fb0ff', 1.4); light('AREA', (.55, 3.6, 2.6), (.5, .3, .6), 100, '#7fa4ff', .8)
+    start(int(N * 2)); world('#1c2740', .34); draw([hall()], 'hall', .035); t, f = torch((-1.30, 1.62, 1.95)); draw([t, f], 'torch', 0)
+    light('POINT', (-1.30, 1.30, 2.3), (0, 0, 0), 60, '#ff9a45', .10); light('AREA', (-2.2, -3.4, 2.3), (0, 0, .7), 190, '#ffbe80', .9); light('AREA', (3.4, -1.8, 2.6), (.4, 0, .6), 80, '#9fbcff', 1.2); light('AREA', (2.2, 1.5, 2.6), (.6, .2, .6), 60, '#a9c0ff', .5); light('AREA', (.55, 3.6, 2.6), (.5, .3, .6), 100, '#7fa4ff', .8)
     draw([box((0, 5, 1.5), (8, .1, 6), '#0f1524', 'stone')], 'night', 0)
-    for a, n, at, turn in (('fox', 'idle', (-.62, .55, 0), 14), ('bat', 'idle', (.62, .42, 0), -4), ('mouse', 'idle', (1.34, -.20, 0), -22), ('dachshund', 'idle', (-.20, -.62, 0), 48)):
+    for a, n, at, turn in (('fox', 'idle', (-.50, .50, 0), 8), ('bat', 'idle', (.55, .55, 0), -8), ('mouse', 'idle', (-1.30, -.35, 0), 20), ('dachshund', 'idle', (.98, -.42, 0), -56)):
         A = importlib.import_module(a); ps, pr, cam, p = figure(A, n); draw(placed(ps + pr, at, turn), a)
     camera((.16, -6.6, 1.28), (.16, 0, .90), fov=22.5); snap('crew', w, h, int(N * 2)); Image.open(P('crew')).convert('RGB').save(f'{OUT}/crew.jpg', quality=90)
 GAME = dict(fox='idle', mouse='idle', bat='idle', dachshund='idle')

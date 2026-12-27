@@ -1,7 +1,7 @@
 """The fox: the assassin. Stands on its toes on long black-stockinged hind legs."""
 from shared import *
 FUR, FUR2, WHITE, SOCK, TIP = '#d4622a', '#b84c1f', '#f4e9d8', '#231a1c', '#fbf4e6'
-OWN, OWN2 = '#9c1f38', '#6d1428'                # its own colour: crimson
+CLOAK = '#3d4d75'; OWN, OWN2 = '#b02440', '#771730'                # its own colour: crimson
 HEAD = V(0, -.03, 1.50)
 
 def fur(p):
@@ -42,10 +42,11 @@ def head(e):
         y = lerp(-.252, -.075 + .012 * e['smile'], t); z = -.062 - .012 * math.sin(math.pi * t * .8) + e['smile'] * .030 * t ** 2.5
         q = base.hit((.4, y, z), (-1, 0, 0)); pts.append(q or pts[-1])
     m = ribbon(pts, [.004, .005, .006, .006, .006, .006, .005, .002], '#2a1512'); parts += [m, m.mirror()]
+    if e['grit']: parts.append(teeth(base, -.235, -.105, -.066, .012))
     # eyes: amber, slit, lined in black like a real fox's
     for s in (1, -1):
         at = V(s * .064, -.066, .020)
-        parts.append(eye(.040, at, look=(s * .52, -.85, .04), iris=lambda t: '#f2a81d' if .5 < t else '#d9861a', pupil=(8 + 10 * e['pupil'], 24), ring=58, gaze=e['gaze'], lid=FUR, open_=e['open'], lower=e['lower'], tilt=e['tilt'] + 10, side=s, rim=54, lidw=1.06))
+        parts.append(eye(.044, at, look=(s * .52, -.85, .04), iris=lambda t: '#f2a81d' if .5 < t else '#d9861a', pupil=(12 + 11 * e['pupil'], 28), ring=58, gaze=e['gaze'], lid=FUR, open_=e['open'], lower=e['lower'], tilt=e['tilt'] + 5, side=s, rim=54, lidw=1.06))
         # black liner running to a point at both corners
         # brow: a pale mark that lifts and dips
         b, o = (x[0 if s > 0 else 1] if isinstance(x, tuple) else x for x in (e['brow'], e['browtilt'])); P = []
@@ -54,10 +55,10 @@ def head(e):
             q = None
             while q is None: q = base.hit((x, -.5, z), (0, 1, 0)); z -= .004
             P.append(q)
-        if all(P): parts.append(tube([p + n * .002 for p, n in P], [.003, .008, .007, .001], 4, '#5e1f12', up=(0, -1, 0)))
+        if all(P): parts.append(tube([p + n * .002 for p, n in P], [.002, .006, .005, .001], 4, '#7a2c16', up=(0, -1, 0)))
     # the cheek ruff, one shape with three locks, white below and red above
     q = lambda y, z: base.hit((.4, y, z), (-1, 0, 0))[0] - V(.010, 0, 0)
-    t = fan([q(.036, .010), q(.018, -.045), q(-.030, -.090)], [(.196, .050, -.074), (.130, .012, -.156)], [WHITE, WHITE], .016, .42, out=(.5, -.8, .1)); parts += [t, t.mirror()]
+    t = fan([q(.030, .022), q(.016, -.022), q(-.004, -.060), q(-.040, -.092)], [(.206, .030, -.046), (.182, .014, -.112), (.112, -.018, -.166)], [WHITE] * 3, .020, .55, out=(.4, -.9, .1)); parts += [t, t.mirror()]
     return parts
 def ears(e):
     out = []
@@ -68,12 +69,12 @@ def ears(e):
         x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.08, .04, .09))
         out.append((x if s > 0 else x.mirror(), k))
     return out
-NEUTRAL = dict(open=.74, lower=.12, tilt=6, brow=0, browtilt=0, gaze=(0, 0), pupil=.35, jaw=0, smile=.35, ears=(0, 0, 0))
-EXPR = dict(neutral={}, alert=dict(open=1.02, lower=0, tilt=-4, brow=.9, pupil=.7, smile=.0, ears=(-6, -6, -10)),
-    sly=dict(open=.58, lower=.32, tilt=2, brow=(1.5, -.2), browtilt=(-.2, .7), gaze=(24, 0), pupil=.1, smile=1.15, ears=((0, 4, 8), (8, 14, 30))),
-    afraid=dict(open=1.12, lower=0, tilt=-16, brow=1., browtilt=-1.6, pupil=1., jaw=.6, smile=-.8, ears=(42, 26, 40)),
-    delighted=dict(open=.72, lower=.60, tilt=-4, brow=1., pupil=1.1, jaw=.95, smile=1.3, ears=(-4, -4, -14)),
-    straining=dict(open=.34, lower=.50, tilt=16, brow=-1., browtilt=1.8, jaw=.3, smile=-.6, ears=(36, 14, 26)))
+NEUTRAL = dict(open=.82, lower=.10, tilt=2, brow=.5, browtilt=-.3, gaze=(0, 0), pupil=.45, jaw=0, smile=.45, ears=(0, 0, 0), grit=0, hp=(0, 0, 0))
+EXPR = dict(neutral={}, alert=dict(open=1.10, lower=0, tilt=-6, brow=1.3, pupil=.9, smile=-.15, ears=(-14, -10, -16), hp=(-9, 0, 0)),
+    sly=dict(open=.58, lower=.32, tilt=2, brow=(1.5, -.2), browtilt=(-.2, .7), gaze=(24, 0), pupil=.1, smile=1.25, hp=(4, -7, 0), ears=((0, 4, 8), (8, 14, 30))),
+    afraid=dict(open=1.12, lower=0, tilt=-16, brow=1., browtilt=-1.6, pupil=1., jaw=.6, smile=-.8, ears=(42, 26, 40), hp=(-4, 0, -8)),
+    delighted=dict(open=.96, lower=.98, tilt=-6, brow=1.5, browtilt=-.6, pupil=1.1, jaw=.9, smile=1.5, ears=(6, 12, -6), hp=(-7, 9, 0)),
+    straining=dict(open=.34, lower=.50, tilt=16, brow=-1., browtilt=1.8, jaw=.10, smile=-.2, ears=(36, 14, 26), grit=1, hp=(10, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 
 # ------------------------------------------------------------------ the body
@@ -121,9 +122,9 @@ def body(r, curl=(18, 18)):
         for m, nm in ((sl, ['chest', 'arm.L', 'fore.L']), (br, ['fore.L']), (h, 'hand.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
         # legs: a strong thigh, a thin black shin, the heel high off the ground
-        lg = limb([(.070, .03, .93), (.082, -.02, .75), (.092, -.090, .575), (.094, -.02, .43), (.095, .105, .285), (.095, .06, .17), (.095, .0, .055)], [(.070, .092), (.074, .092), (.052, .056), (.040, .046), (.026, .034), (.023, .026), (.030, .030)], 7, LEG, 10)
+        lg = limb([(.070, .03, .93), (.082, -.02, .75), (.092, -.090, .575), (.094, -.02, .43), (.095, .105, .285), (.095, .06, .17), (.095, .0, .055)], [(.070, .092), (.074, .092), (.052, .056), (.040, .046), (.034, .040), (.029, .033), (.036, .038)], 7, LEG, 10)
         r.weigh(bake(lg), ['hips', 'thigh.L', 'shin.L', 'meta.L'], 5); out.append(lg if k > 0 else lg.mirror())
-        ft = rigid(foot((.095, -.035, .0), .082, SOCK, 4), 'toes.L'); out.append(ft if k > 0 else ft.mirror())
+        ft = rigid(foot((.095, -.035, .0), .100, SOCK, 4), 'toes.L'); out.append(ft if k > 0 else ft.mirror())
         # a crimson thong wound below the knee
         th = rigid(limb([(.093, -.052, .49), (.094, -.040, .455)], [(.050, .055), (.045, .050)], 7, OWN2, 2, 'leather'), 'shin.L'); out.append(th if k > 0 else th.mirror())
     # the brush: what gives it away
@@ -135,19 +136,19 @@ def body(r, curl=(18, 18)):
 def cloak(r, up=True, scarf=False):
     out = []
     # hood, worn up, the ears through it
-    H = HEAD; g = []; ys = [-.030, .035, .105, .165, .205]; W = [.146, .162, .160, .122, .012]; T = [.150, .162, .156, .128, .06]; B = [-.13, -.15, -.17, -.18, -.15]
+    H = HEAD; g = []; ys = [-.030, .035, .105, .165, .205]; W = [.146, .162, .160, .122, .0004]; T = [.150, .162, .156, .128, .06]; B = [-.13, -.15, -.17, -.18, -.15]
     for i, y in enumerate(ys):
         row = []
         for a in np.radians(np.linspace(-138, 138, 11)):
             x = W[i] * math.sin(a) * (1 + .06 * abs(math.sin(a))); z = T[i] * math.cos(a) if abs(a) < math.pi / 2 else -B[i] * math.cos(a) * 1.25
             row.append(H + V(x, y + .045 * (1 - math.cos(a)) * (i < 2) * (1 - i * .5), z + (.018 if i == 0 and abs(a) < .2 else 0)))
         g.append(row)
-    h = sheet(g, .008, INK, OWN2, trim=lambda i, j: OWN if i == 0 else None, edge=OWN, inward=H + V(0, .06, 0), lined=1); out.append(r.weigh(h, ['neck', 'head'], 6) if False else rigid(h, 'head'))
+    h = sheet(g, .008, CLOAK, OWN2, trim=lambda i, j: OWN if i == 0 else None, edge=OWN, inward=H + V(0, .06, 0), lined=1); out.append(r.weigh(h, ['neck', 'head'], 6) if False else rigid(h, 'head'))
     # mantle over the shoulders, to a point before and behind
     n = 14; R = []
     for k, (z, rx, ry, cy, dp) in enumerate(((1.375, .092, .088, .02, 0), (1.335, .128, .112, .02, 0), (1.275, .172, .138, .018, .02), (1.19, .196, .160, .015, .07))):
         R.append([(math.cos(t) * rx * (1 + .03 * (k == 3) * math.cos(8 * t)), cy + math.sin(t) * ry, z - dp * abs(math.sin(t)) ** 3) for t in (2 * math.pi * (i + .5) / n for i in range(n))])
-    R.append([lerp(p, (0, .02, p[2] + .01), .06) for p in R[-1]]); m = loft(np.array(R), INK, 'cloth', (False, False))
+    R.append([lerp(p, (0, .02, p[2] + .01), .06) for p in R[-1]]); m = loft(np.array(R), CLOAK, 'cloth', (False, False))
     for f in range(len(m.f)):
         if f // n >= 3: m.c[f] = OWN
     out.append(r.weigh(m, ['neck', 'chest', 'arm.L', 'arm.R'], 3))
@@ -158,10 +159,10 @@ def cloak(r, up=True, scarf=False):
             v = i / (rows - 1); row = []
             for j in range(cols):
                 u = j / (cols - 1); in_ = -9 + 30 * max(0, v - .38) ** 1.1; a = math.radians(in_ + (front - in_ - 10 * v) * u); f = 1 + (.10 * v) * math.cos(j * math.pi)
-                rx = (.165 + .095 * v ** .8) * f; ry = (.130 + .165 * v ** .9) * f
+                rx = (.184 + .080 * v ** .8) * f; ry = (.130 + .165 * v ** .9) * f
                 row.append((k * math.sin(a) * rx, .015 + math.cos(a) * ry, 1.255 - .80 * v - .035 * math.cos(a) * (v) + .05 * u * v))
             g.append(row)
-        s = sheet(g, .007, INK, OWN, trim=lambda i, j: OWN2 if i == rows - 2 else None, edge=OWN, inward=(0, 0, .9)); e = '.L' if k > 0 else '.R'
+        s = sheet(g, .007, CLOAK, OWN2, trim=lambda i, j: OWN if i == rows - 2 else None, edge=OWN, inward=(0, 0, .9)); e = '.L' if k > 0 else '.R'
         out.append(r.weigh(s, ['chest', 'cloakA' + e, 'cloakB' + e], 3))
     # scarf: two soft turns at the throat and an end that flies
     n = 10; R = []
@@ -170,7 +171,7 @@ def cloak(r, up=True, scarf=False):
     c = loft(np.array(R), OWN, 'cloth', (False, False)); out.append(r.weigh(c, ['chest', 'neck'], 3))
     e = sheet([[(.052 + .030 * v + x * (.030 + .018 * v), -.128 - .020 * math.sin(v * 3) - .012 * math.cos(x * 3), 1.335 - .30 * v - (.03 * x if v == 1 else 0)) for x in (-1, 0, 1)] for v in np.linspace(0, 1, 5)], .006, OWN, OWN2, trim=lambda i, j: BRASS if i == 3 else None, inward=(0, 0, 1.2)); out.append(r.weigh(e, ['chest', 'sash'], 3))
     q = m.hit((-.0, -1, 1.215), (0, 1, 0)); b = badge(q[0] + V(0, -.008, 0), q[1], .040); out.append(rigid(b, 'chest')); return out
-BIG = 1.12
+BIG = 1.24
 @cached
 def build(expr='neutral', curl=(18, 18), **k):
     e = face(expr) if isinstance(expr, str) else {**NEUTRAL, **expr}; r = rig(); out = []
@@ -178,8 +179,8 @@ def build(expr='neutral', curl=(18, 18), **k):
     for m, s in ears(e): bake(m).move(HEAD); out.append(rigid(m, 'ear.' + s))
     r_ = out; extra = cloak(r); r_ += [extra[0]]
     for m in r_: m.size(BIG, (0, 0, 1.40))
-    return r, finish(out + body(r, curl) + extra[1:])
-HC = V(0, -.02, .06); HO = .8; SIZE = (1.02, 1.95)       # half-height for framing, top
+    return r, squash(r, finish(out + body(r, curl) + extra[1:]), .07, .52, .80)
+DROP = -.05; HC = V(0, -.02, .06); HO = .86; SIZE = (1.02, 1.95)       # half-height for framing, top
 
 # ------------------------------------------------------------------ poses
 M0 = V(0, -.125, -.23)
@@ -190,37 +191,41 @@ TAIL = [f'tail{i}' for i in range(5)]
 def cape(p, a=(0, 0, 0), b=(0, 0, 0), l=None):
     for e in ('.L', '.R'):
         k = 1 if e == '.L' else -1; p.set('cloakA' + e, a[0], a[1] * k, a[2] * k); p.set('cloakB' + e, b[0], b[1] * k, b[2] * k)
+def stand(p):
+    """At ease: weight on one leg, the brush out to one side."""
+    p.set('hips', 0, -3, 0); p.set('chest', 0, 4, 0); p.set('neck', 0, -1, 0); p.root = V(-.02, 0, 0); step(p, '.R', (-.085, -.02, 0), out=5); step(p, '.L', (.125, -.07, 0), 8, out=12)
+    chainpose(p, TAIL, [0, 0, 4, 4, 4], 0, [-16, -20, -20, -12, 6])
 def idle(p):
-    p.root = V(-.03, 0, -.015); p.set('hips', 2, -4, -8); p.set('chest', -4, 7, 10); p.set('neck', 4, -3, 0); p.set('head', 6, 3, 14)
+    p.root = V(-.03, 0, -.015); p.set('hips', 2, -4, -8); p.set('chest', -4, 7, 10); p.set('neck', 4, -3, 0); p.set('head', 4, 3, 14)
     step(p, '.R', (-.075, .02, 0), 0, out=8); step(p, '.L', (.13, -.10, 0), 14, out=16)
-    hold(p, '.R', (-.20, -.27, 1.17), (.25, -.35, 1), (.1, 1, .3), (-.5, .2, -.6)); hold(p, '.L', (.165, -.02, .93), (-.5, -.5, -.6), (-.8, .3, 0), (1, .5, .1))
-    chainpose(p, TAIL, [-12, -8, 4, 22, 28], 0, [18, 22, 24, 20, 14]); cape(p, (-4, -4, 0), (-4, 0, 0)); p.set('cloakA.R', -16, 6, 0)
+    hold(p, '.R', (-.21, -.27, 1.05), (.25, -.35, 1), (.1, 1, .3), (-.5, .2, -.6)); hold(p, '.L', (.175, -.02, .84), (-.5, -.5, -.6), (-.8, .3, 0), (1, .5, .1))
+    chainpose(p, TAIL, [-8, -4, 4, 14, 16], 0, [24, 26, 24, 14, 0]); cape(p, (-4, -4, 0), (-4, 0, 0)); p.set('cloakA.R', -16, 6, 0)
 def sneak(p):
-    p.root = V(0, .16, -.50); p.set('hips', 86); p.set('chest', 14, 0, 6); p.set('neck', -30); p.set('head', -60, 0, 4)
-    step(p, '.L', (.11, -.02, 0), 8, pole=(.25, -1, -.6)); step(p, '.R', (-.10, .60, 0), 40, toe=8, pole=(-.15, -1, -.5))
-    hold(p, '.R', (-.12, -.78, .10), (0, -.9, -.45), (0, .3, -1), (-.3, .9, .5)); hold(p, '.L', (.13, -.50, .085), (0, -.8, -.5), (0, .3, -1), (.4, .9, .5))
-    chainpose(p, TAIL, [-44, 4, 10, 8, -4], 0, [0, 6, 8, 8, 8]); cape(p, (-6, -6, 0), (6, -2, 0)); p.set('sash', -60)
+    p.root = V(0, .16, -.43); p.set('hips', 88); p.set('chest', 6, 0, 5); p.set('neck', -30); p.set('head', -50, 0, 6)
+    step(p, '.L', (.13, -.08, 0), 8, pole=(.45, -1, -.9)); step(p, '.R', (-.12, .52, 0), 40, toe=8, pole=(-.35, -1, -.9))
+    hold(p, '.R', (-.12, -.56, .10), (0, -.9, -.45), (0, .3, -1), (-.5, .9, .2)); hold(p, '.L', (.13, -.32, .10), (0, -.8, -.5), (0, .3, -1), (.6, .9, .2))
+    chainpose(p, TAIL, [-84, -6, 4, 8, 8], 0, [0, 6, 8, 8, 8]); cape(p, (8, -10, 0), (-8, -4, 0)); p.set('sash', -70)
 def run(p):
-    p.root = V(0, .05, -.18); p.set('hips', 80); p.set('chest', 4); p.set('neck', -22); p.set('head', -52)
+    p.root = V(0, .05, -.10); p.set('hips', 80); p.set('chest', 4); p.set('neck', -22); p.set('head', -52)
     for e, k in (('.L', 1), ('.R', -1)):
-        hold(p, e, (k * .10, -.90 - .10 * k, .50 + .10 * k), (0, -.85, -.42), (0, .4, -1), (k * .3, .5, 1)); plant(p, e, (k * .10, .86 + .10 * k, .30 - .06 * k), rot('x', 84), pole=(k * .1, 0, -1), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', 110))
-    chainpose(p, TAIL, [-30, 24, 22, 4, -14], 0, 0); cape(p, (12, -10, 0), (34, -6, 0)); p.set('sash', 60)
+        hold(p, e, (k * .10, -.98 - .12 * k, .56 + .08 * k), (0, -1, -.25), (0, .3, -1), (k * .3, .5, 1)); plant(p, e, (k * .10, .86 + .10 * k, .34 - .06 * k), rot('x', 84), pole=(k * .1, 0, -1), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', 110))
+    chainpose(p, TAIL, [-46, 14, 14, 0, -14], 0, 0); cape(p, (12, -12, 0), (24, -10, 0)); p.set('sash', 60)
 def climb(p):
-    p.set('hips', 4, 4, 0); p.set('chest', -4, -6, 0); p.set('neck', -10); p.set('head', -22, 0, 26); p.root = V(0, .02, .22)
-    hold(p, '.L', (.20, -.30, 1.86), (0, -.1, 1), (0, -1, 0), (.7, .5, -.4)); hold(p, '.R', (-.23, -.30, 1.45), (0, -.1, 1), (0, -1, 0), (-.8, .5, -.6))
-    for e, b, k in (('.L', (.19, -.335, .42), 1), ('.R', (-.17, -.335, .72), -1)): plant(p, e, b, rot('x', -20), pole=(k * .9, -.55, .2), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', -78))
-    chainpose(p, TAIL, [-46, -6, 10, 24, 20], 0, [-8, -14, -14, -10, -4]); cape(p, (0, 0, 0), (-4, 0, 0)); return dict(props=[wall(-.35, -.62, .62, 0, 2.4)])
+    p.set('hips', 4, 4, 0); p.set('chest', -4, -6, 0); p.set('neck', -8, 0, -14); p.set('head', -14, 0, -34); p.root = V(0, .02, .22)
+    hold(p, '.L', (.20, -.285, 1.74), (0, -.1, 1), (0, -1, 0), (.7, .5, -.4)); hold(p, '.R', (-.23, -.285, 1.36), (0, -.1, 1), (0, -1, 0), (-.8, .5, -.6))
+    for e, b, k in (('.L', (.19, -.33, .42), 1), ('.R', (-.17, -.33, .72), -1)): plant(p, e, b, rot('x', -20), pole=(k * .9, -.55, .2), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', -78))
+    chainpose(p, TAIL, [-46, -6, 10, 24, 20], 0, [8, 14, 14, 10, 4]); cape(p, (0, 0, 0), (-4, 0, 0)); return dict(props=[wall(-.35, -.62, .62, 0, 2.4)])
 def pounce(p):
-    p.root = V(0, .10, .30); p.set('hips', 86); p.set('chest', 20); p.set('neck', -10); p.set('head', -44)
+    p.root = V(0, .10, .40); p.set('hips', 80); p.set('chest', 22); p.set('neck', -8); p.set('head', -40)
     for e, k in (('.L', 1), ('.R', -1)):
-        hold(p, e, (k * .075, -.82, .74 + .03 * k), (0, -.4, -1), (0, 1, -.3), (k * .4, -.4, 1)); plant(p, e, (k * .10, .74 + .05 * k, 1.12 - .10 * k), rot('x', 118), pole=(k * .1, -.6, .4), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', 170))
-    chainpose(p, TAIL, [-20, 26, 28, 20, 8], 0, 0); cape(p, (6, -12, 0), (26, -6, 0)); p.set('sash', 90)
+        hold(p, e, (k * .075, -.80, .74 + .03 * k), (0, -.4, -1), (0, 1, -.3), (k * .4, -.4, 1)); plant(p, e, (k * .13, .74 + .08 * k, .86 - .14 * k), rot('x', 104), pole=(k * .1, -.8, -.3), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', 150))
+    chainpose(p, TAIL, [-34, 26, 26, -4, -22], 0, [0, -6, -8, -6, 0]); cape(p, (4, -16, 0), (8, -12, 0)); p.set('sash', 90)
 def watch(p):
-    """Sat as a fox sits, the brush round its feet, the scarf up."""
-    p.root = V(0, .06, -.50); p.set('hips', 14); p.set('chest', 2, 0, 4); p.set('neck', -4); p.set('head', -8, 0, -22)
+    """Sat as a fox sits, the brush round its feet."""
+    p.root = V(0, .06, -.42); p.set('hips', 14); p.set('chest', 2, 0, 4); p.set('neck', -4); p.set('head', -8, 0, -22)
     for e, k in (('.L', 1), ('.R', -1)):
         plant(p, e, (k * .13, -.20, .05), rot('x', -52), pole=(k * .5, -1, .7), chain=('thigh', 'shin', 'meta'), toes='toes'); hold(p, e, (k * .055, -.25, .14), (0, -.35, -1), (0, 1, -.3), (k * .5, .6, 0))
     chainpose(p, TAIL, [-22, 16, 8, 8, -6], 0, [46, 50, 46, 40, 24]); cape(p, (-10, 4, 0), (-2, 6, 0))
-POSES = dict(idle=('sly', (45, 25), idle, dict(ang=24, h=2.05)), sneak=('neutral', (25, 25), sneak, dict(ang=62, h=1.75)), run=('neutral', (20, 20), run, dict(ang=74, h=2.0)),
-    climb=('alert', (35, 35), climb, dict(ang=150, h=2.5)), only=('alert', (30, 30), pounce, dict(ang=52, h=1.9, el=2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.75)))
+POSES = dict(idle=('sly', (45, 25), idle, dict(ang=16, h=1.95)), sneak=('neutral', (15, 15), sneak, dict(ang=62, h=1.6)), run=('alert', (12, 12), run, dict(ang=74, h=1.9)),
+    climb=('straining', (35, 35), climb, dict(ang=218, h=2.3)), only=('alert', (30, 30), pounce, dict(ang=60, h=1.9, el=2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.6)))
 NAMES = dict(idle='Idle: inspects its claws', sneak='Sneaking: stalks low and level', run='Running: a full gallop', climb='Climbing', only='Only the fox: the mousing pounce', extra='Watching, its brush round its feet')
