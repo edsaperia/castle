@@ -1,6 +1,6 @@
 import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
 import type { StopPurpose } from '../recipe/criticalRoute';
-import type { Topology } from '../topology/topology';
+import { imagesOfPlace, type Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
 import { findCorridors, type Effort, type Net } from './corridors';
@@ -141,9 +141,12 @@ export class LayoutMaker {
   protected readonly building: Building;
   protected readonly floors: number;
   protected readonly mirrored: boolean;
-  /** Only with a critical route: what each stop's room is for, and where a chapel is entered: at the end away from its apse. */
+  /** What the rooms of a critical route's stops are for, and that of a chapel which is only a wish. */
   protected readonly stops: Map<string, StopPurpose>;
   private readonly fromAbove: ReadonlySet<string>;
+  /** How often more a place is looked for all over a floor for a chapel that is only a wish. */
+  private wishesLeft = 2;
+  /** Where a chapel is entered: at the end away from its apse. */
   private readonly enteredAt = new Map<string, number[]>();
   /** Which side each place is laid out on. Places missing here are mirror images, and are not laid out. */
   protected readonly side = new Map<string, Side>();
@@ -177,8 +180,7 @@ export class LayoutMaker {
     this.mirrored = topology.mirror !== null;
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
     // Whichever of a place's images is the one that is laid out, it is for the same.
-    const imagesOf = (id: string) => [id, ...(topology.mirror ? [topology.mirror[id]] : []), ...(topology.round?.images.map((image) => image[id]) ?? [])];
-    this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOf(id).map((own) => [own, stop.purpose] as const) : [])));
+    this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
@@ -658,6 +660,7 @@ export class LayoutMaker {
   private placeStop(place: string, purpose: StopPurpose, isFromAbove: boolean, target: readonly [number, number], walks: readonly Float64Array[], allowed: (cell: number) => boolean): boolean {
     const { building, lattice } = this;
     const isWish = !this.topology.crew;
+    if (isWish && this.wishesLeft <= 0) return false;
     const floor = this.floorOf.get(place)!;
     const side = this.side.get(place)!;
     const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
@@ -688,7 +691,10 @@ export class LayoutMaker {
       }
       if (best) break;
     }
-    if (!best && isWish) return false;
+    if (!best && isWish) {
+      this.wishesLeft--;
+      return false;
+    }
     if (!best) throw new DeadEnd(`no space for the ${purpose}`);
     this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
     if (purpose !== 'chapel') return true;

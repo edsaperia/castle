@@ -7,7 +7,7 @@ import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
 import { SITE_RADIUS } from '../terrain/site';
 import { createTopology } from '../topology/createTopology';
-import type { Topology } from '../topology/topology';
+import { imagesOfPlace, type Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
@@ -64,7 +64,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge });
   const topology = createTopology(reading.recipe, seed);
   // Between four mirrors there is no space for one, and looking for it takes long.
-  const withChapel = reading.recipe.roomSizes === 'usual' || routeSymmetry(reading.recipe) === 'fourMirrors' ? null : chapelIn(topology, seed);
+  const withChapel = reading.recipe.chapel !== 'long' || reading.recipe.roomSizes === 'usual' || routeSymmetry(reading.recipe) === 'fourMirrors' ? null : chapelIn(topology, seed);
   const effort = { left: searches };
   // Looking for places for grand things is work too, and counts as so many searches.
   const grandWork = isGrand(reading.recipe) ? 120 : 0;
@@ -223,7 +223,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
     const isHalf = topology.mirror !== null;
     // They keep their walls for what they are for, and have no more doors than the way needs.
-    const closed = new Set(topology.places.flatMap(({ id, stop }) => (stop ? [id] : [])));
+    const closed = new Set(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id) : [])));
     const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
     const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {

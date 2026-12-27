@@ -138,7 +138,7 @@ describe('an address from before the seed chose', () => {
   /** As the page settled it then. */
   const THEN: RecipeRequest = {
     floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, greatArches: 2, greatTowers: 2, towerRise: 2, stairwells: 1, descents: 1, scales: 1, magic: 0, cloisters: 1,
-    symmetryDegree: 'full', curtainWall: 'square', roomSizes: 'large', walkways: 'some', buttresses: 'some', entrance: 'any',
+    symmetryDegree: 'full', curtainWall: 'square', roomSizes: 'large', chapel: 'any', walkways: 'some', buttresses: 'some', entrance: 'any',
   };
 
   it('gives the same castle if it names everything', () => {
@@ -151,6 +151,14 @@ describe('an address from before the seed chose', () => {
       const turned = readAddress(`?${ALL}&symmetry=halfTurn&seed=${seed}`).recipe;
       expect(settle(turned, seed)).toEqual({ ...THEN, symmetry: 'halfTurn', siteKind: seed === 5 ? 'gorge' : 'valley' });
     }
+  });
+
+  it('and one that names its rooms’ sizes has no long chapel unless it says so, but the form’s has', () => {
+    expect(settle(readAddress('?sizes=grand').recipe, 3).chapel).toBe('any');
+    expect(settle(readAddress('?sizes=grand&chapel=long').recipe, 3).chapel).toBe('long');
+    expect(settle({ roomSizes: 'grand' }, 3).chapel).toBe('long');
+    // The address of the form's castle leads back to it.
+    expect(settle(readAddress(writeAddress('', settle({ roomSizes: 'grand' }, 3), 3)).recipe, 3)).toEqual(settle({ roomSizes: 'grand' }, 3));
   });
 
   it('gives another castle if it names a seed alone', () => {
