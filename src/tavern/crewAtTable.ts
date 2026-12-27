@@ -107,7 +107,7 @@ export function sitting(who: Sitter, animal: Animal, time: number): Pose {
   const own = animal.habits.own?.(base, moment) ?? base;
   const kept = { arms: base.arms, legs: base.legs, bob: 0 };
   switch (who) {
-    case 'fox': return { ...own, ...kept, lean: (animal.model ? 0.38 : 0.27) + 0.02 * wave(time, 11), roll: -0.05, twist: animal.model ? 0.85 : 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 1.4 + 0.1 * wave(time, 5.3), lift: 1, curl: 0.52 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
+    case 'fox': return { ...own, ...kept, lean: (animal.model ? 0.29 : 0.27) + 0.02 * wave(time, 11), roll: -0.05, twist: animal.model ? 0.85 : 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 1.4 + 0.1 * wave(time, 5.3), lift: 1, curl: 0.52 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
     // It leans over the table, and bobs up now and then to see better.
     case 'mouse': return { ...own, ...kept, lean: 0.4 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
     case 'bat': return { ...own, bob: 0, grip: { wall: 0, ceiling: 1, rope: 0 }, roll: 0.03 * wave(time, 4.7), arms: [limb(0.3, 0.02, 0.6), limb(0.3, 0.02, 0.6)], legs: [limb(0, 0.02, 0), limb(0, 0.02, 0)], cloak: 0.05 };
