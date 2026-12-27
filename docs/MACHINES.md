@@ -13,6 +13,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `by`, `needs` | the parts that drive it, and what it wants of them. It goes only while **all** of them go |
 | `after` | seconds until it answers: so a change runs along the machine, and can be followed |
 | `rate` | how far it moves in a second: radians, one way or the other |
+| `to` | for a rope, a chain or a pipe: where it comes from. `at` is its end |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
 | `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
 
@@ -34,6 +35,15 @@ The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in t
 **A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen.
 
 It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
+
+## The treadwheel (`treadwheel`)
+
+A wheel 3 m across with one of the house's guards walking in it, in the open in the gate hall, beside the line in from the gate. Its drum winds a chain that goes up over everybody's heads to a pulley on the wall over the gate, for the drawbridge, and along to a second, for the portcullis.
+
+- **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
+- **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is on its axle and drawn with it.
+- **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind.
+- **Not yet:** the drawbridge and the portcullis do not move. Nothing is solid but the castle: one walks through the wheel.
 
 ## Tests
 

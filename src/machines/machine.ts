@@ -34,6 +34,8 @@ export interface Part {
   readonly yaw: number;
   /** From its middle to its edge, or its length for a shaft, a pipe or a rope, in grid units. */
   readonly size: number;
+  /** For what goes from one place to another, as a rope or a pipe: where it comes from. `at` is its end. */
+  readonly to?: Vec;
   /** For a kind that comes in several: which. For `works`, what the castle has: *drawbridge*. */
   readonly what?: string;
   /** What it wants of the parts that drive it. Without any, it goes by itself: a weight, a fire. */
