@@ -77,6 +77,40 @@ export interface Beat {
   stages: { room: string; words: string }[];
   /** What the words name, for the checks: rooms passed and the room arrived in, and the landmark there. */
   named: { rooms: string[]; landmark: string };
+  /** What it makes so for a later beat of another of the crew (links.ts), for the plan on the table and the narrator. */
+  links?: PlanLink[];
+}
+
+/** What a beat makes so for a later one, for the plan on the table and the narrator (#150's shape, agreed on #94). */
+export interface PlanLink {
+  /** One short sentence, in Ed's form: "Dog unbars the door into the chapel, so that Mouse can come through." */
+  words: string;
+  for: CrewMember;
+  /** What is drawn on the plan. */
+  kind: 'door' | 'key' | 'dark' | 'rope';
+  /** The beat that needs it, by its place in `plan.beats`: until then it stays on the plan. */
+  beat: number;
+  /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, or the window. */
+  at: { x: number; y: number; z: number };
+}
+
+/**
+ * A door that a link keeps shut until one of the crew opens it (links.ts): where it stands, as the dungeon's ways are
+ * written, and on which side it is barred, by the room there.
+ */
+export interface LinkDoor {
+  /** The middle of its foot, in plan x and y and the height of the floor; `out` faces into the barred side. */
+  at: [number, number, number];
+  out: [number, number];
+  half: number;
+  high: number;
+  thick: number;
+  /** The room on the barred side, from which it is opened, and the other. */
+  room: string;
+  other: string;
+  /** The beat that opens it, and the one that needs it open. */
+  by: number;
+  for: number;
 }
 
 /** Where one of the crew is when the heist begins: inside, where their way in leads. */
@@ -113,6 +147,8 @@ export interface Plan {
   signs?: Sign[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** The doors that links keep shut until they are opened (links.ts). */
+  doors?: LinkDoor[];
 }
 
 /** The plan's whole target, in seconds. */

@@ -47,6 +47,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
       ...WITH_A_SHOT, ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      // A door unbarred for another (links.ts).
+      ...places.flatMap((place) => (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => `unbars the door into ${place}, so that ${NAMES[other]} can come through`)),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -76,7 +78,10 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const place = names.get(where.room);
   // Its floor is for the directions, which come later: "a great hall on the ground floor" is only "a great hall" here.
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
-  const does = beat.kind === 'out' ? 'gets out'
+  // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
+  const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
+  const does = link ? link.words.replace(/^\S+ /, '').replace(/\.$/, '')
+    : beat.kind === 'out' ? 'gets out'
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)

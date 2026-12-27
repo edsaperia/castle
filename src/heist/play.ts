@@ -11,9 +11,10 @@ import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
-import { setHeistInPlay, type ThingToTake } from './live';
+import { setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { placeGames } from './games';
+import { withLinks } from './links';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -65,6 +66,8 @@ export interface HeistPlay {
   readonly names: ReadonlyMap<string, NamedRoom> | undefined;
   /** What has been taken so far. */
   readonly taken: readonly ThingKind[];
+  /** The links' doors (links.ts), and how far each is open, for the checks. */
+  readonly doors: readonly DoorInPlay[];
   /** The room the player is in, if any. */
   readonly room: string | undefined;
   /** The line the player is given now. */
@@ -114,6 +117,8 @@ export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; 
 
 /** Within this of the way out itself (a gate, a window), in grid units, the offer is taken as leaving: 2 m. */
 const OUT_REACH = 1;
+/** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
+const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
 
 /** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` puts that many seconds on the countdown to begin with. */
 const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
@@ -206,6 +211,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whether the countdown ran in the last picture. */
   let isCounting = false;
   let things: ThingToTake[] = [];
+  /** The links' doors, and how far each is open. */
+  let doors: DoorInPlay[] = [];
   let guiding: Guiding | undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   let arrived: { words: string; left: number } | undefined;
@@ -250,7 +257,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
-    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
+    // The links' doors: shut and barred again.
+    doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
+    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
     toTheStart(isAgain);
   }
 
@@ -336,6 +345,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Leaving: the beats from here are each of the crew getting out, after this round; blown, as a scramble. */
   function leave(isBlown: boolean) {
     if (!plan || !graph || !names) return;
+    // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
+    for (const one of doors) one.share = 1;
     // Taken, the clock has moved on to the next round's first beat; blown, it is on the beat that was being played.
     const done = isBlown ? Math.min(clock.beat, plan.beats.length - 1) : Math.max(0, clock.beat - 1);
     const round = roundOf(plan.beats[done]);
@@ -387,6 +398,26 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function showCountdown() {
     const isShown = clock.state === 'running' && !offer && !leaving?.isBlown;
     hud.countdown(isShown ? { left: countdown.left, added: countdown.added } : undefined);
+  }
+
+  /**
+   * A link's door opens for whoever comes up to it from the side it is barred on: the bar lifted off, and the door
+   * swung open over a moment, and open from then on. From the other side it stays shut.
+   */
+  function openDoors(player: Player, seconds: number) {
+    for (const one of doors) {
+      const { at: [x, y, z], out } = one.door;
+      if (one.share > 0) {
+        one.share = Math.min(1, one.share + seconds / DOOR_OPENS);
+        continue;
+      }
+      const [dx, dy] = [player.x - x, -player.z - y];
+      const isOnItsSide = dx * out[0] + dy * out[1] > 0;
+      if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
+        one.share = Math.min(1, seconds / DOOR_OPENS);
+        cue('right');
+      }
+    }
   }
 
   function tryCut() {
@@ -517,6 +548,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get left() { return countdown.left; },
     get given() { return countdown.added?.seconds ?? 0; },
     get names() { return names; },
+    get doors() { return doors; },
     get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
     get stage() { return guiding?.words; },
@@ -681,8 +713,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           made = planFromAnswer(castle.dressed, graph, castle.level, own)?.plan;
           if (made && flight) made = withFlight(made, flight);
           names = nameRooms(castle.dressed);
-          placing = made && placeGames(made, castle.dressed, castle.level, names);
           marks = marksOf(castle.dressed, made?.signs);
+          // The plan's parts linked: a door one of the crew opens for another (links.ts).
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks });
+          placing = made && placeGames(made, castle.dressed, castle.level, names);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
           const isOnTheWay = before === undefined && hasSetOut(player);
@@ -763,11 +797,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           beginGame(beat.game);
           if (!game!.isOver) return;
         }
+        openDoors(player, seconds);
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
         // The countdown, not the running total, blows the plan.
-        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), Infinity);
+        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: doors.some(({ door, share }) => door.by === clock.beat && share > 0) }), Infinity);
         // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
         if (clock.beat === beatBefore) count(seconds);
       }
@@ -825,6 +860,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const end = beat.route.path.at(-1)!;
       const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];
       const stand = beat.item?.stand;
+      // A door to unbar is reached on its barred side, close enough to lift the bar.
+      const door = beat.kind === 'unbar' ? doors.find(({ door: own }) => own.by === i)?.door : undefined;
+      if (door) return { x: door.at[0] + door.out[0] * DOOR_REACH * 0.6, y, z: -(door.at[1] + door.out[1] * DOOR_REACH * 0.6) };
       return stand ? { x: stand.x, y, z: -stand.y } : { x: graph.x[end], y, z: -graph.y[end] };
     },
   };

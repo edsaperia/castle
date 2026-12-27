@@ -9,10 +9,13 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of the scene just done. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>): string {
-  const { item, where } = plan.beats[beat];
-  if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.`;
+  const { item, where, kind, links } = plan.beats[beat];
+  // A door unbarred for another of the crew (links.ts): said, for the next scene needs it.
+  const unbarred = links?.some((link) => link.kind === 'door') ? ' The door is unbarred.' : '';
+  if (kind === 'unbar') return 'The door is unbarred.';
+  if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.${unbarred}`;
   const place = names.get(where.room);
-  return place ? `${capital(called(place))}, as planned.` : 'As planned.';
+  return place ? `${capital(called(place))}, as planned.${unbarred}` : `As planned.${unbarred}`;
 }
 
 /** Of each as they get away; and with the plan blown. */
