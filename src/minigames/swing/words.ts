@@ -7,18 +7,19 @@ const SAID_FOR = 1.3;
 const upper = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
 const many = (count: number, one: string) => `${inWords(count)} ${one}${count === 1 ? '' : 's'}`;
 
-export function taskOf({ doing }: SwingRun): string {
-  if (doing === 'flies') return 'Hold to catch the next. Wait, and he spins.';
+export function taskOf({ doing, isAlone }: SwingRun): string {
+  if (isAlone) return 'Hold again, to go on.';
+  if (doing === 'flies') return 'Hold when the ring is green. Later, and he spins more.';
   return doing === 'slides' || doing === 'bows' ? 'And a bow.' : doing === 'waits' ? 'Swing to the bell rope, and never touch the floor.' : 'Let go when the way ahead is green.';
 }
 
-export function saysNow({ time, doing, happenings, ahead }: SwingRun): string | undefined {
+export function saysNow({ time, doing, happenings, ahead, isAlone }: SwingRun): string | undefined {
   if (doing === 'waits') return INTRO;
   const lately = happenings.filter(({ at }) => time - at < SAID_FOR);
   if (lately.some(({ kind }) => kind === 'misses')) return 'Wings. Nobody saw that.';
   const turned = lately.find(({ kind }) => kind === 'turns');
-  if (turned) return turned.turns! > 1 ? `${upper(many(turned.turns!, 'turn'))}! Show-off.` : turned.run! > 2 ? `Round, and that is ${inWords(turned.run!)} without a break.` : 'Round he goes.';
-  if (doing !== 'hangs') return undefined;
+  if (turned) return turned.turns! > 1 ? `${upper(many(turned.turns!, 'turn'))}! Show-off.` : 'Round he goes.';
+  if (doing !== 'hangs' || isAlone) return undefined;
   return ahead?.isGood ? 'Now, let go.' : undefined;
 }
 
