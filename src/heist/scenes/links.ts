@@ -11,6 +11,8 @@ type At = (place: OnSheet, high?: number) => { readonly at: OnPicture; readonly 
 const [LEAF, SHADED, OUT, ALONG] = [1.3, 2.3, 3, 8];
 /** And no smaller than this in the page's pixels, for with the whole sheet in sight a door is a dot. */
 const [LEAST_LEAF, LEAST_SHADED] = [21, 19];
+/** A rope goes this far out at the least. */
+const NEAREST = 0.8;
 const noLess = (own: number, least: number, unit = 1) => Math.max(own, least / unit);
 const HEMP = ['#1a1208', '#b98d52', '#e8c88f'] as const;
 const SHADE = '#081427';
@@ -75,13 +77,15 @@ export function drawDark(pen: CanvasRenderingContext2D, at: At, place: OnSheet, 
 }
 
 /** A rope from a window: out over the wall, away from the castle's middle, and then along the outside of it to the viewer's side, where it is seen; lying as string does. */
-export function ropeFrom([u, v]: OnSheet, [mu, mv]: OnSheet): OnSheet[] {
+export function ropeFrom([u, v]: OnSheet, [mu, mv]: OnSheet, leftmost = -Infinity): OnSheet[] {
   const far = Math.hypot(u - mu, v - mv) || 1;
   const [du, dv] = far > 1e-6 ? [(u - mu) / far, (v - mv) / far] : [0, -1];
   const side = du > 0 ? -1 : 1;
+  // Not so far out as to lie over what is beside the castle on the sheet.
+  const most = du < 0 ? Math.min(OUT, Math.max(NEAREST, (u - leftmost) / -du)) : OUT;
   return Array.from({ length: 33 }, (_, i) => {
     const k = i / 32;
-    const out = OUT * Math.min(1, 1 - (1 - Math.min(1, k * 2)) ** 2) + 0.5 * Math.sin(k * 9) * k;
+    const out = most * Math.min(1, 1 - (1 - Math.min(1, k * 2)) ** 2) + 0.5 * (most / OUT) * Math.sin(k * 9) * k;
     const along = ALONG * k * k * side;
     return [u + du * out - dv * along, v + dv * out + du * along];
   });
@@ -103,6 +107,11 @@ export function drawRope(pen: CanvasRenderingContext2D, at: At, line: readonly O
   pen.setLineDash([]);
   pen.lineCap = 'round';
 }
+
+/** What a pawn hides of the sheet behind it, in metres of the table: so far to each side of its foot, before it and beyond it. */
+const HIDES = { aside: 0.045, before: 0.02, beyond: 0.105 } as const;
+/** Whether a pawn stands over a place, `scale` metres of the table to a grid unit. */
+export const isHidden = ([u, v]: OnSheet, [pu, pv]: OnSheet, scale: number) => Math.abs(u - pu) * scale < HIDES.aside && (v - pv) * scale > -HIDES.before && (v - pv) * scale < HIDES.beyond;
 
 /** A ring round somebody, by hand: it goes a little more than all the way. */
 export function drawRing(pen: CanvasRenderingContext2D, at: At, [u, v]: OnSheet, radius: number, ink: string, thick: number, share: number) {
