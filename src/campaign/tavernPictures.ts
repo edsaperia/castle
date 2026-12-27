@@ -3,15 +3,15 @@
 // middle of each one's foot at 0,0, and to be known by its outline on a phone, so few lines and large ones.
 import { at, bend, blob, dome, faint, faintBend, line, lit, litRound, ring, roof, shape, smoke, waves } from './shapes';
 
-/** A leaking barn, patched, with the cow whose barn it is. */
+/** A leaking barn, patched, with a haycock beside it and the fork left in it. Nobody is outside any of these, as nobody is inside but the crew (Ed, #219). */
 const barn = () => shape(-23, 0, -21, -21, 20, -19, 23, 0)
   + roof(-27, -18, -19, -36, 1, -46, 18, -33, 27, -15)
   // Boards where the rain came in, and where it still does.
   + line(-14, -26, -3, -31) + line(-13, -21, -2, -26) + line(-15, -27, -12, -20) + shape(6, -35, 13, -31, 9, -26, 4, -29)
   + line(-6, 0, -6, -15, 10, -15, 10, 0) + line(-6, -15, 10, 0) + line(10, -15, -6, 0)
   + lit(-14, -10, 7, 7)
-  + at(33, 0, blob(-9, -13, 6, -14, 9, -10, 7, -5, -8, -5, -11, -9) + line(-7, -5, -7, 1) + line(-3, -5, -3, 1) + line(4, -5, 4, 1) + line(7, -5, 7, 1)
-    + blob(8, -17, 13, -18, 17, -11, 14, -7, 9, -10) + line(9, -17, 6, -20) + line(14, -18, 17, -21) + ring(0, -10, 2.4) + bend(-10, -12, -14, -8, -13, -3));
+  + at(38, 1, line(5, -14, 14, -31) + blob(-14, 0, -12, -9, -6, -17, 0, -20, 6, -17, 12, -9, 14, 0, 0, 1.5)
+    + faintBend(-3, -15, -7, -9, -8, -3) + faintBend(2, -14, 2, -8, 0, -3) + faintBend(7, -11, 9, -6, 9, -2) + faint(-18, 1, -13, -1) + faint(15, 0, 20, 1));
 
 /** The smoky corner's alehouse: thin, crooked, and leaning on nothing. */
 const alehouse = () => shape(-15, 0, -13, -22, 13, -20, 15, 0)
@@ -23,14 +23,13 @@ const alehouse = () => shape(-15, 0, -13, -22, 13, -20, 15, 0)
   // Its sign is a mug.
   + line(-18, -29, -31, -28) + shape(-31, -24, -23, -24, -24, -14, -30, -14) + bend(-31, -22, -35, -21, -34, -17, -30, -16);
 
-const sheep = (x: number, y: number, size = 1) => at(x, y, line(-4, -3, -4, 2) + line(4, -3, 4, 2) + blob(-8, -6, -5, -11, 0, -12, 5, -11, 8, -7, 5, -3, -4, -2) + shape(7, -11, 12, -9, 11, -5, 7, -5), size);
-/** The shepherds' inn: long and low under its thatch, with half of the flock outside. */
+/** The shepherds' inn: long and low under its thatch, with an empty hurdle outside. */
 const shepherds = () => shape(-28, 0, -28, -15, 27, -15, 27, 0)
   + shape(14, -36, 14, -47, 21, -47, 21, -34) + smoke(18, -49)
   + dome(-34, -12, -29, -28, -18, -38, 16, -38, 28, -29, 33, -12, 20, -15, 8, -12, -6, -15, -20, -12)
   + line(-22, -31, -25, -23) + line(-9, -33, -11, -24) + line(5, -33, 4, -24) + line(18, -32, 20, -23)
   + line(-5, 0, -5, -11, 4, -11, 4, 0) + lit(-16, -6, 9, 7) + lit(15, -6, 9, 7)
-  + sheep(37, 4) + sheep(53, 0, 0.8)
+  + line(36, 3, 36, -13) + line(59, 2, 59, -14) + line(33, -10, 62, -11) + line(33, -3, 62, -4) + faint(37, -3, 58, -11)
   // A crook by the door.
   + bend(9, 1, 9, -15, 11, -20, 14, -18);
 
