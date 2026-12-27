@@ -103,7 +103,7 @@ def head(M, face):
             v = [M.vert(o + A(0, 0, .0035), 'head'), M.vert(o - A(0, 0, .0035), 'head'), M.vert(o + d * .15, 'head')]
             M.tri(*v, '#fff4e2', CLOTH, 0)
         eye(M, sd, H + A(sd * .096, -.128, .022), (sd * .50, -1, .10), (.063, .076, .046), f, GREY, ('#3b2320', '#8a5436'), brow='#6d5046', slant=0,
-            lash_tip=.1, skin_at=(skull, H), lash_w=9, brow_beta=96, brow_out=1.16, brow_thick=.010, brow_len=(-34, 40), iris_r=68, pupil_r=40, white='#fffaf0', lash='#3a2524')
+            lash_tip=.1, skin_at=(skull, H), lash_w=9, brow_beta=96, brow_out=1.16, brow_thick=.010, brow_len=(-34, 40), iris_r=68, pupil_r=40, white='#fffaf0', lash='#3a2524', thick=1.16, shine=(-.42, .33))
     hood(M, f)
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
         o = RIG0.at(b) - A(sd * .02, 0, .05)

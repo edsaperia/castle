@@ -283,7 +283,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       if (state === 'play') playedAt = 0;
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: held ? 3.6 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
       states.push({ name: state, since: 0, weight: 0, comes });
     }
     for (const act of states) {

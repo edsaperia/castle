@@ -125,8 +125,8 @@ function draw(size?: readonly [number, number], nearer = 1) {
   const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
   // For a film of its face, it looks close at its head.
   if (nearer > 1) {
-    // Its muzzle is a quarter of a metre under the top of its head.
-    const face = shown[0].figure.attach('head').getWorldPosition(new THREE.Vector3()).y - metres(0.25);
+    // Its muzzle is some way under the top of its head.
+    const face = shown[0].figure.attach('head').getWorldPosition(new THREE.Vector3()).y - metres(0.3);
     camera.position.set(0, face + (away / nearer) * 0.06, away / nearer);
     camera.lookAt(0, face, 0);
   } else {

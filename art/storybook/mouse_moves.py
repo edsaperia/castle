@@ -356,6 +356,7 @@ def land(t):
 
 # ---------------------------------------------------------------- on walls, ceilings and ropes
 
+HIGH = m(.45)         # how much higher than its own feet would have it, so as to be where a taller climber's chest is
 UP = .26              # metres climbed in a reach of each paw
 
 
@@ -364,18 +365,18 @@ def climbing(t, up=0., along=0., still=False):
     duty = .64
     reach, away = m(UP) * duty / 2, m(.26) * duty / 2
     pull = wave(t, .08)
-    a = body(at=(.010 * pull * up + .014 * along * wave(t, .1, 2), -.004, .010 * cos(t, .04, 2) * up), hips=(-3, 9 * pull * (up + along), 0), spine=(-7, -6 * pull * (up + along), 0),
+    a = body(at=(.010 * pull * up + .014 * along * wave(t, .1, 2), -.004, .010 * cos(t, .04, 2) * up + HIGH), hips=(-3, 9 * pull * (up + along), 0), spine=(-7, -6 * pull * (up + along), 0),
              chest=(-13, -7 * pull * (up + along), -5 * pull * up), neck=(-4, 0, 14), head=(-2, 5, 56 + 5 * pull))
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.146 + sg * along * away * off, WALL + .038 + .035 * lift, .456 + up * reach * off + along * .03 * lift), (1, .5, -.6), (.10, 0, 1), (0, -1, 0), of='world')
+        a.hand(q, (.146 + sg * along * away * off, WALL + .038 + .035 * lift, .456 + HIGH + up * reach * off + along * .03 * lift), (1, .5, -.6), (.10, 0, 1), (0, -1, 0), of='world')
     for q, ph in (('R', .06), ('L', .56)):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
-        a.leg(q, (sg * (.105 + sg * along * away * off * .8), WALL + .1085 + .025 * lift, .115 + up * reach * off * .8), (sg * 1, -.35, .35), euler(-58, 0, sg * 22))
+        a.leg(q, (sg * (.105 + sg * along * away * off * .8), WALL + .1085 + .025 * lift, .115 + HIGH + up * reach * off * .8), (sg * 1, -.35, .35), euler(-58, 0, sg * 22))
     a.curl(.15)
     a.tail(-50, 18 - 12 * pull, 9, 5 - 4 * pull, wag=0 if still else 7, late=.2, t=t).hangs((4, 6 * pull, 0))
     a.ears(16, 6)
@@ -472,13 +473,13 @@ def over(t):
     foot = float(keys(t, (0, 0), (.18, .1), (.46, 1), (.66, 1), (1, 0)))
     hang_ = 1 - ease(t / .46)
     round_ = math.sin(math.pi * hang_)
-    a = body(at=(0, .016 * k, -.052 * max(k, 0) - .006), hips=(44 * k, 0, 0), chest=(8 * k + 2, 0, 0), neck=(-8 * k, 0, 0))
-    a.foot('L', .064, -.040 * foot + .050 * hang_, .012 * foot - .070 * hang_, 30 * hang_, 10, 26 * max(k, 0))
-    a.foot('R', .060, .050 * k, .010 * math.sin(math.pi * t) - .070 * hang_, 26 * max(k, 0) + 10 * hang_, 8, 24 * max(k, 0))
+    a = body(at=(0, .016 * k, -.052 * max(k, 0) - .006 + HIGH * hang_), hips=(44 * k, 0, 0), chest=(8 * k + 2, 0, 0), neck=(-8 * k, 0, 0))
+    a.foot('L', .064, -.040 * foot + .050 * hang_, .012 * foot + (HIGH - .070) * hang_, 30 * hang_, 10, 26 * max(k, 0))
+    a.foot('R', .060, .050 * k, .010 * math.sin(math.pi * t) + (HIGH - .070) * hang_, 26 * max(k, 0) + 10 * hang_, 8, 24 * max(k, 0))
     a.level_head((-3 * k, 0, 0), .85)
     kk = max(max(k, 0), hang_)
     for q in 'LR':
-        at = (lerp(.05, .115, kk) + .03 * round_, lerp(-.165, -.170, kk) - .03 * round_, lerp(lerp(.395, .075 - F.LIFT, max(k, 0)), .47, hang_))
+        at = (lerp(.05, .115, kk) + .03 * round_, lerp(-.165, -.170, kk) - .03 * round_, lerp(lerp(.395, .075 - F.LIFT, max(k, 0)), .47 + HIGH, hang_))
         a.hand(q, at, (1, .5, -.3 + .5 * k), (-.6 * (1 - kk), lerp(-.3, -1, kk), lerp(.7, .1, kk)), (-.3 * (1 - kk), .8 * (1 - kk), -kk), of='world')
     a.curl(.2)
     a.ears(20 * k, 4)
