@@ -11,7 +11,7 @@ export type Flow = 'turning' | 'pulling' | 'water' | 'heat' | 'smoke' | 'sound';
  */
 export const PART_KINDS = {
   weight: 'pulling', 'water wheel': 'turning', treadwheel: 'turning', fire: 'heat', flue: 'smoke',
-  cog: 'turning', shaft: 'turning', drum: 'pulling', pulley: 'pulling', lever: 'pulling',
+  cog: 'turning', pendulum: 'turning', shaft: 'turning', drum: 'pulling', pulley: 'pulling', lever: 'pulling',
   sluice: 'water', pipe: 'water', basin: 'water',
   bell: 'sound', hands: 'turning', works: undefined,
 } as const satisfies Record<string, Flow | undefined>;
@@ -30,7 +30,7 @@ export interface Part {
   readonly room: string | null;
   /** Its middle, in the drawing's coordinates. */
   readonly at: Vec;
-  /** The way it faces, as a turn about the upright: a wheel's axle points there. */
+  /** The way it faces, as a turn about the upright, 0 being z: a wheel's axle points there. */
   readonly yaw: number;
   /** From its middle to its edge, or its length for a shaft, a pipe or a rope, in grid units. */
   readonly size: number;
@@ -38,6 +38,10 @@ export interface Part {
   readonly to?: Vec;
   /** For a kind that comes in several: which. For `works`, what the castle has: *drawbridge*. */
   readonly what?: string;
+  /** What it gives, where that is not what its kind gives: a drum that a weight pulls round gives turning. */
+  readonly gives?: Flow;
+  /** How far what it moves goes, in grid units: a weight down, a rope up. */
+  readonly reach?: number;
   /** What it wants of the parts that drive it. Without any, it goes by itself: a weight, a fire. */
   readonly needs?: readonly Flow[];
   /** The parts that drive it. It goes only while all of them do. */
@@ -71,7 +75,7 @@ export function machineRefusals({ name, parts }: Machine): string[] {
   for (const { id, needs = [], by = [], back, ends, rate, starts = 0 } of parts) {
     const drivers = by.map((one) => byId.get(one));
     for (const one of by) if (!byId.has(one)) found.push(`The ${id} is driven by the ${one}, which is not there.`);
-    for (const need of needs) if (!drivers.some((one) => one && PART_KINDS[one.kind] === need)) found.push(`The ${id} needs ${need}, and nothing gives it.`);
+    for (const need of needs) if (!drivers.some((one) => one && (one.gives ?? PART_KINDS[one.kind]) === need)) found.push(`The ${id} needs ${need}, and nothing gives it.`);
     if (by.length && !needs.length) found.push(`The ${id} is driven, and does not say what it needs.`);
     if (back !== undefined && !ends) found.push(`The ${id} goes back, and has no ends.`);
     if (ends && (rate < 0 || starts < 0 || starts > 1)) found.push(`The ${id} goes from 0 to 1, and not so.`);

@@ -12,6 +12,8 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 | `room`, `at`, `yaw`, `size` | its room (null in the open), its middle, the way it faces and how large it is, in the drawing's coordinates |
 | `by`, `needs` | the parts that drive it, and what it wants of them. It goes only while **all** of them go |
 | `after` | seconds until it answers: so a change runs along the machine, and can be followed |
+| `gives` | what it gives, where that is not what its kind gives: a drum that a weight pulls round gives turning |
+| `reach` | how far what it moves goes: a weight down, a rope up, the arm of a pulley or an axle |
 | `rate` | how far it moves in a second: radians, one way or the other |
 | `to` | for a rope, a chain or a pipe: where it comes from. `at` is its end |
 | `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
@@ -21,7 +23,7 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 
 ## Going (`src/machines/run.ts`)
 
-`startMachine` gives a machine as one finds it: all that nothing stops has been going all along. Then `mend(id)`, `fail(id, fault)` and `tick(seconds)`, and to read: `stateOf` (*going*, *still*, *broken*, *shut*), `movedOf`, `speedOf` and `happenings` (*goes*, *rests*, *mended*, *fails*, *there*, *back*), numbered, for sounds.
+`startMachine` gives a machine as one finds it: all that nothing stops has been going all along. Then `mend(id)`, `fail(id, fault)` and `tick(seconds)`, and to read: `stateOf` (*going*, *still*, *broken*, *shut*), `movedOf`, `speedOf` and `happenings` (*goes*, *rests*, *mended*, *fails*, *there*, *back*, *rings*), numbered, for sounds. `ring(bell)` strikes a bell, whoever does it, and `rungAgo` says how long since. `put(id, moved)` sets where a part has got to.
 
 - **A puzzle** finds the castle's machines with `machinesInPlay(castle.dressed)` (`live.ts`), and what is wrong with them with `outOfOrder(runs)`: the part, its room and its fault. It plays its own game there and calls `mend`. The machine does the rest.
 - **What a machine works** is a part of the kind `works`, whose `what` names it. Whoever draws that thing reads `movedOf`, from 0 to 1.
@@ -30,13 +32,32 @@ Ed's rule holds for every part: "A game is elegant when features or mechanics ar
 
 The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in the address). The feature `machines` lays it as the castle is dressed (`dressed.machines`), and its view keeps it going and draws it.
 
-**A new machine:** a file in `src/castle/machines/` with a `MachineMaker`, whose `make` gets the castle as every feature does and gives the parts, or nothing where there is no space; and one line in `makers.ts`.
+**A new machine:** a file in `src/castle/machines/` with a `MachineMaker`, whose `make` gets the castle as every feature does and gives the parts, or nothing where there is no space; and one line in `makers.ts`. What it does by itself besides going round, such as striking the hour, is its `tends`.
 
 Its view puts what moves in its place by hand (`placeByHand`), for the castle's objects are otherwise kept where they were built.
 
-**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen.
+**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen. The shapes there are: cog, shaft, drum, pulley, weight, pendulum and a clock's face with its hands (`src/props/machineParts.ts`), all with teeth of one size, so that any two cogs meet: `meshedTurn` gives a wheel's `starts` for its teeth to stand in another's gaps.
 
 It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
+
+**What stands on the floor** is best a piece of furniture, as the clock's frame is (`src/furnitureFitting.ts`, and `wantsOf` in `src/castle/chambers.ts`): then the room keeps clear of it, people walk round it, and it is lit like the rest. The machine reads where it was put.
+
+**What is heard:** `src/machines/ears.ts`: a pendulum in its room, and a bell all over the castle. **What a bell hides:** for 2 s after each stroke a noise carries a quarter as far (`cover.ts`): the gaoler and the guards of a scene hear by that.
+
+## The clock
+
+Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as its grand feature could. `src/castle/machines/clock.ts` lays it, `src/machines/clock.ts` strikes it.
+
+*Weight → pulley → drum → great wheel → second wheel → crown wheel → pendulum*, in an iron frame at the foot of the bell tower; and from the second wheel three wheels that lie flat on the frame's plate, a shaft up past the bells, and one across to the *hands* outside. The tower's three bells are its own (`bells.ts`).
+
+- **The face** is chosen before the windows (`src/castle/clockFace.ts`): on the tower's highest two storeys, on the side that whoever comes to the gate sees best. There is no window behind it.
+- **The hour** is that of the castle's sky as one comes, and goes four times as fast as a watch: an hour of the clock is 15 minutes. So in a heist one sees the minute hand move and hears a quarter every 3¾ minutes: two small bells for each quarter gone, and the great bell for the hours.
+- **`untilItStrikes`** says how many seconds until then.
+- **Blown,** it is the great bell that tolls, where the castle has a clock.
+- **For Mouse:** the three wheels on the plate, at the height of the clockwork's bench: *first wheel*, *going wheel*, *last wheel*. With one of them `missing` the hands and the bells stand still, and the pendulum goes on. `FRAME` (`src/props/clockFrame.ts`) has the plate's place.
+- **For Bat:** `dressed.bells` has the bells, their beams and their ropes; `ring` swings a bell, sounds it and hides a noise.
+- **For Fox:** `dressed.clockFace` has the middle, the way it faces and the radius; `movedOf('hands')` is the hour, so the minute hand is at that share of a turn.
+- Of seeds 1 to 40, 36 have it. Three have no great tower, and one has no wall free for the frame.
 
 ## The water
 
@@ -60,4 +81,8 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 
 ## Tests
 
-`test/castleWater.test.ts`: the water's way from part to part, and the wheel's place in the river. `test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
+`test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, and the mill's gearing.
+
+`test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
+
+`test/clock.test.ts`: what is struck and when, heard and hidden; and in eight castles, that the clock is whole and goes, its teeth meet, its shafts stay inside the tower and clear of the beams, and its face is on a clear wall with no window behind.

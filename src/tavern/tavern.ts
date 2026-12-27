@@ -1,5 +1,6 @@
 // The tavern, whole: the room, the crew, the plan and the air, a camera that breathes, and the finish over it. A page gives it
 // a canvas and tells it what to show (docs/TAVERN.md).
+import { createSmuggled, disposeSmuggled } from './smuggled';
 import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
 import type { FloorPlan } from '../floorplan/floorPlan';
@@ -77,6 +78,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
   const [crew, air, finish, skyline] = [createTavernCrew(room, seed, own.fire, present), createAir(seed, own.fire), createFinish(isPhone ? 2 : 4), createSkyline()];
   const scene = new THREE.Scene();
   scene.add(room.object, crew.object, air.object, skyline.object);
+  // The long shot's pieces, standing about where a sharp player may see them (#276). With the crew, for the candle's shadows.
+  const smuggled = createSmuggled(name, crew.lit);
+  if (smuggled) crew.object.add(smuggled);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
   let [time, lit, size] = [0, 1, ''];
@@ -207,6 +211,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
     posed: () => crew.posed(),
     dispose() {
       for (const one of [room, crew, air, finish, sheet, skyline]) one.dispose();
+      if (smuggled) disposeSmuggled(smuggled);
       renderer.dispose();
       // A phone gives the memory back only once the graphics are let go.
       renderer.forceContextLoss();

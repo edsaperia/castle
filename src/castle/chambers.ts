@@ -439,7 +439,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       return [beds, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
     }
     // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
-    case 'bell tower': return [['Desk', 'Reading table'], 'Ropes', 'Chest', 'Globe'];
+    case 'bell tower': return [['Desk', 'Reading table'], ...(as.hasClock ? ['Clock frame'] as const : []), 'Ropes', 'Chest', 'Globe'];
     case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
@@ -487,7 +487,7 @@ export interface RoomOrder {
   /** Whether it has a lamp. A room without one has candles where it can. */
   isLit: boolean;
   /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
-  as?: { isAsked?: boolean; hasNoFourPoster?: boolean };
+  as?: { isAsked?: boolean; hasNoFourPoster?: boolean; /** The castle's clock is to stand in it. */ hasClock?: boolean };
   /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
   door?: Point;
   /** The room's own choices. */

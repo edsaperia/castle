@@ -36,7 +36,7 @@ export const mill: MachineMaker = {
       { id: 'wheel', kind: 'water wheel', room: null, at: before(wall, 0, out, MILL.axle), yaw: facing(outwards), size: WHEEL.radius, rate: speed, ...(side === undefined ? {} : { by: ['sluice'], needs: ['water' as const], after: 0.8 }) },
       // Seen from inside it goes the other way round.
       { id: 'pit wheel', kind: 'cog', what: 'pit wheel', ...inside, at: before(wall, 0, MILL.pit.deep, MILL.axle), size: MILL.pit.radius, rate: -speed, ...driven('wheel'), after: 0.1 },
-      { id: 'upright shaft', kind: 'shaft', what: 'upright', ...inside, at: before(wall, 0, MILL.stones.deep, 0), size: MILL.stones.high, rate: -speed * MILL.pit.gain, ...driven('pit wheel'), after: 0.1 },
+      { id: 'upright shaft', kind: 'shaft', what: 'mill shaft', ...inside, at: before(wall, 0, MILL.stones.deep, 0), size: MILL.stones.high, rate: -speed * MILL.pit.gain, ...driven('pit wheel'), after: 0.1 },
       { id: 'millstones', kind: 'works', what: 'millstones', ...inside, at: before(wall, 0, MILL.stones.deep, 0), size: MILL.stones.radius, rate: -speed * MILL.pit.gain, ...driven('upright shaft'), after: 0.3 },
       ...(wall.hasHoist ? [{ id: 'sack hoist', kind: 'works', what: 'sack hoist', ...inside, at: before(wall, 0, MILL.hoist.deep, 0), size: MILL.hoist.high, rate: 0.09, ...driven('upright shaft'), after: 0.3 } satisfies Part] : []),
     );

@@ -8,7 +8,7 @@ import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
 import { DRAWN } from '../machines/drawn';
 import { machineSolids } from '../machines/gateWorks';
-import { makersOf } from '../machines/makers';
+import { MAKERS, makersOf } from '../machines/makers';
 
 declare module '../feature' {
   interface Made { machines: readonly Machine[] }
@@ -44,6 +44,7 @@ export const machines = feature({
   view: ({ materials }) => ({ castle: { dressed }, rooms }) => {
     if (!dressed.machines.length) return {};
     const runs = dressed.machines.map(startMachine);
+    const tends = runs.flatMap((run) => MAKERS.find(({ name }) => name === run.machine.name)?.tends?.(run) ?? []);
     setMachinesInPlay(dressed, runs);
     const outside = new THREE.Group();
     outside.name = 'Machines';
@@ -52,7 +53,7 @@ export const machines = feature({
       if (!own) return [];
       const { at, yaw, room, id } = part;
       own.object.position.set(at.x, at.y, at.z);
-      own.object.rotation.y = yaw;
+      own.object.rotation.set(own.object.rotation.x, yaw, 0, 'YXZ');
       if (room !== null) lightInRoom(own.object, materials.light, dressed.roomNumbers.get(room)!, SKY_SHARE);
       (room === null ? outside : rooms.get(room)!).add(own.object);
       return [{ run, id, room, shown: NaN, ...own }];
@@ -66,6 +67,7 @@ export const machines = feature({
         const seconds = Math.min(LONGEST, Math.max(0, time - (last ?? time)));
         last = time;
         for (const run of runs) run.tick(seconds);
+        for (const tend of tends) tend(seconds);
         for (const one of drawn) {
           const moved = one.run.movedOf(one.id);
           if (!one.show || moved === one.shown || (seen && !(one.room === null ? seen.outside : seen.rooms.has(one.room)))) continue;
