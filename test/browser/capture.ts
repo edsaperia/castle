@@ -10,7 +10,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
-import { playEvadeOut } from '../helpers/playEvade.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -42,7 +41,21 @@ for (const isBonked of [true, false]) {
   });
   await beginWatch(page);
   assert.equal(await read('heist.capture'), undefined);
-  await playEvadeOut(page, true);
+  // Straight on, and at the nearest guard as soon as he notices, until he has them.
+  await page.evaluate(() => {
+    const { playing } = (window as any).castleChecks.minigames;
+    const { run } = playing;
+    const tick = playing.tick;
+    const way = run.watch.straight;
+    let gone = 0;
+    playing.tick = (seconds: number) => {
+      const { x, z, yaw } = run.player;
+      while (gone < way.length - 1 && Math.hypot(way[gone].x - x, way[gone].z - z) < 0.2) gone++;
+      const guard = run.guards.every(({ state }: { state: string }) => state === 'patrolling') ? way[gone] : run.guards.reduce((best: any, one: any) => (Math.hypot(one.x - x, one.z - z) < Math.hypot(best.x - x, best.z - z) ? one : best));
+      const turn = Math.atan2(x - guard.x, z - guard.z) - yaw;
+      tick.call(playing, seconds, { right: 0, up: 1, press: false, isHeld: false, turnLeft: Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, seconds * 6) });
+    };
+  });
   await page.waitForFunction(() => /nabbed/.test(document.querySelector('#minigame-now')!.textContent!), null, { timeout: 120_000 });
   const said = await page.textContent('#minigame-now');
   if (isBonked) await picture('nabbed');
