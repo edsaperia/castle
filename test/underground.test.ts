@@ -14,7 +14,10 @@ const CASES: [string, RecipeRequest, number][] = [
   ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 1], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 9], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
   ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 9], ['one across a gorge', { ...VALLEY, siteKind: 'gorge', floorsBelow: 2 }, 4],
   ['a plain one', { floorsBelow: 1 }, 1], ['a plain one with two floors', { floorsBelow: 2 }, 3], ['a mirrored one', { symmetry: 'mirror', floorsBelow: 2 }, 9],
-  ['one that turns by quarters', { symmetry: 'quarterTurn', pathsToTopRoom: 4, floorsBelow: 2 }, 10], ['one of two floors', { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 0, floorsBelow: 2 }, 5],
+  ['one that turns by quarters', { symmetry: 'quarterTurn', pathsToTopRoom: 4, floorsBelow: 2 }, 10],
+  ['one whose other routes offer a short cut', { ...VALLEY, floorsBelow: 1 }, 58], ['one whose route goes down between two chambers', { floorsBelow: 2 }, 13], ['one whose routes pass over each other where one could go down', { floors: 3, pathsToTopRoom: 2, floorsBelow: 1 }, 56],
+  ['one with grand rooms', { ...VALLEY, roomSizes: 'grand', floorsBelow: 1 }, 46], ['one with little earth left between its rooms', { symmetry: 'mirror', floorsBelow: 2 }, 41],
+  ['one of two floors', { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 0, floorsBelow: 2 }, 5],
 ];
 
 const BELOW: readonly Room['kind'][] = ['crypt', 'cellar', 'storeRoom'];
