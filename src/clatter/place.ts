@@ -62,6 +62,8 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
   const rng = createRng(seed ^ 0x7c1a);
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
+  // A beat begins where whoever's it is left off, which may be nobody's first place.
+  const begins: Vec[] = [...starts, ...ways.map(({ path: [first] }) => ({ x: graph.x[first], y: Number.isNaN(graph.height[first]) ? heightOfFloor(graph.floor[first]) : graph.height[first], z: -graph.y[first] }))];
   const heightOf = (id: number) => (Number.isNaN(graph.height[id]) ? undefined : graph.height[id]);
   /** Every join of the graph, on the floor it is on, by where it is: any way that somebody may walk. */
   const joins = new Map<string, [number, number][]>();
@@ -129,8 +131,9 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     return SEEN.from.every((far) => {
       if (s < far) return true;
       const [on, next, last] = [at(s - far), at(s - far + LOOKS), at(Math.max(0, s - far - LOOKS))];
-      // On the way itself, and where somebody is who cuts its corners.
-      return [on, { ...on, x: (on.x + (last.x + next.x) / 2) / 2, y: (on.y + (last.y + next.y) / 2) / 2 }].every((from) => isPlainFrom(from, next));
+      // On the way itself, and where somebody is who cuts its corners by a little or all the way.
+      const [cutX, cutY] = [(last.x + next.x) / 2 - on.x, (last.y + next.y) / 2 - on.y];
+      return [0, 0.5, 1].every((share) => isPlainFrom({ ...on, x: on.x + cutX * share, y: on.y + cutY * share }, next));
     });
   }));
   /** Whether it is out of the way of the doorways, further from those that somebody comes in by, who has had no time to look. */
@@ -172,7 +175,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
           .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
         const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6
-          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, starts, APART.starts)
+          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, begins, APART.starts)
           && isClearOfDoors(x, y, on.room, radius, wayIn) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
         if (!best) return undefined;
         const spot = { x: best.x, y: floor, z: -best.y };

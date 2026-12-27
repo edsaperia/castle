@@ -61,7 +61,12 @@ export function shownFor({ level, graph }: HeistCastle, path: readonly number[],
       const far = Math.hypot(dx, dy, dz);
       const aside = Math.atan2(-dx, -dz) - seen.yaw;
       if (Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) > TO_A_SIDE || far > metres(9)) return;
-      if (!level.cast!(seen.x, seen.y, seen.z, dx / far, dy / far, dz / far, far - radius)) shown.set(i, (shown.get(i) ?? 0) + 4 / 60);
+      // Its middle, or either side of it.
+      const isSeen = [0, -0.8, 0.8].some((share) => {
+        const [sx, sz] = [dx - (dz / far) * radius * share, dz + (dx / far) * radius * share];
+        return !level.cast!(seen.x, seen.y, seen.z, sx / far, dy / far, sz / far, far - radius);
+      });
+      if (isSeen) shown.set(i, (shown.get(i) ?? 0) + 4 / 60);
     });
   });
   return new Map([...met].map((i) => [i, shown.get(i) ?? 0]));
