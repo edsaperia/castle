@@ -424,17 +424,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function openDoors(player: Player, seconds: number) {
     for (const one of doors) {
       const { at: [x, y, z], out } = one.door;
-      if (one.share > 0) {
-        one.share = Math.min(1, one.share + seconds / DOOR_OPENS);
-        if (one.share === 1) castle?.shut.delete(one.door);
-        continue;
-      }
+      if (one.share > 0) continue;
       const [dx, dy] = [player.x - x, -player.z - y];
       const isOnItsSide = dx * out[0] + dy * out[1] > 0;
       if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
         one.share = Math.min(1, seconds / DOOR_OPENS);
         cue('right');
       }
+    }
+  }
+
+  /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */
+  function swingDoors(seconds: number) {
+    for (const one of doors) {
+      if (one.share <= 0 || one.share >= 1) continue;
+      one.share = Math.min(1, one.share + seconds / DOOR_OPENS);
+      if (one.share === 1) castle?.shut.delete(one.door);
     }
   }
 
@@ -760,6 +765,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
+      swingDoors(seconds);
       placeMore(share);
       isCounting = false;
       // Between two scenes: the clock and the guide wait for the change.

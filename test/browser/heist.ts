@@ -272,6 +272,8 @@ for (let i = 0; i < count; i++) {
   // A link: the door that one of the crew unbars for another is shut and solid until they come up to it on its barred side.
   const link = await heist<{ share: number; door: { at: [number, number, number]; out: [number, number]; for: number } } | undefined>(`heist.doors.find(({ door }) => door.by === ${i})`);
   if (link) {
+    // Once the change to this scene is over.
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
     const solid = () => page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.castle().level.nearest(x, -y, z + 0.3, z + 1.2, 0.05) !== undefined, link.door.at);
     assert.equal(link.share, 0);
     assert.equal(await solid(), true, 'the door is solid while it is shut');
