@@ -49,7 +49,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'dachshund' },
+    recipe: { house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {

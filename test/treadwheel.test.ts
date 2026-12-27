@@ -17,7 +17,7 @@ import { TREADWHEEL, TREADWHEEL_HIGH } from '../src/props/treadwheel';
 import { metres } from '../src/scale';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
-const dressed = (seed: number) => dressCastle(planFor(settle({ ...houndsmoor, entrance: 'moat', machine: 'treadwheel' }, seed), seed, true).plan);
+const dressed = (seed: number) => dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan);
 
 describe('the treadwheel in the gate hall', () => {
   it.each([3, 5, 9])('stands clear in castle %i, with nothing on it or hanging in its chains', (seed) => {
@@ -53,11 +53,11 @@ describe('the treadwheel in the gate hall', () => {
   });
 
   it('is in none that does not ask for it', () => {
-    expect(dressCastle(planFor(settle(houndsmoor, 3), 3, true).plan).machines).toEqual([]);
+    expect(dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan).machines).toEqual([]);
   });
 
   it('shuts the gate and lets the bridge be walked, as far as the machine has them', () => {
-    const { plan } = planFor(settle({ ...houndsmoor, entrance: 'moat', machine: 'treadwheel' }, 3), 3, true);
+    const { plan } = planFor(settle(houndsmoor, 3), 3, true);
     const castle = dressCastle(plan);
     const level = withGateWorks(createMeshLevel(machineSolids(castle.machines)), castle, plan);
     const run = startMachine(castle.machines[0]);
