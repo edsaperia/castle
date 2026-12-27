@@ -16,7 +16,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
-describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
+describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
   let [dressed, graph, level, plan, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide];
   beforeAll(() => {
     dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
@@ -165,7 +165,7 @@ describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
       const isSeen = [bend.first, ...past].some((from) => canSee(dressed.storeys, room, floor, from, exit));
       if (!isSeen) { more++; expect(words, `${floor} ${room}`).toMatch(/, then (left|right) and round the next corner: /); }
     }
-    if (seed === 107) expect(more).toBeGreaterThan(0);
+    if (seed === 109) expect(more).toBeGreaterThan(0);
   });
 
   it('never say “Go right to the end”, which was read as all the way on', () => {

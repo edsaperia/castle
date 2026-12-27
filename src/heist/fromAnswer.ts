@@ -45,10 +45,14 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
     const next = stops.find((other) => other.given && !askedOf(other).wayIn && askedOf(other).who === who);
     const towards = next?.given ? placesIn(graph, next.room, inside) : [];
     let node: number | undefined;
-    if (one.given) {
+    // The window that is climbed to is chosen as the castle is dressed, and need not be the one its plan gave.
+    const climbTo = wayIn === 'by a window' ? dressed.climbTo : undefined;
+    const entry = climbTo ? { cell: climbTo.cell, beyond: climbTo.way[0].cell } : one.given ? one.entry : undefined;
+    if (climbTo) node = placesIn(graph, climbTo.room, inside).find((id) => graph.cell[id] === climbTo.cell);
+    if (node === undefined && one.given) {
       const own = placesIn(graph, one.room, inside);
       // Else where the most ways meet, clear of the walls, so that they are seen and not only their back wall.
-      node = own.find((id) => graph.cell[id] === one.entry?.cell) ?? [...own].sort((a, b) => graph.next[b].length - graph.next[a].length || a - b)[0];
+      node = own.find((id) => graph.cell[id] === entry?.cell) ?? [...own].sort((a, b) => graph.next[b].length - graph.next[a].length || a - b)[0];
     }
     if (node === undefined) {
       const far = (id: number) => (towards.length ? Math.abs((routeTo(graph, id, towards)?.length ?? Infinity) - NEARBY) : 0);
@@ -62,8 +66,8 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
     const [x, y] = [graph.x[node], graph.y[node]];
     // In from the open air, or to where they leave the room.
     let ahead: readonly [number, number] = [0, 1];
-    if (one.given && one.entry && graph.cell[node] === one.entry.cell && dressed.storeys.cells.has(one.entry.beyond)) {
-      const [ox, oy] = centre(one.entry.beyond);
+    if (entry && graph.cell[node] === entry.cell && dressed.storeys.cells.has(entry.beyond)) {
+      const [ox, oy] = centre(entry.beyond);
       ahead = [x - ox, y - oy];
     } else {
       const path = towards.length ? findPathToAny(graph, node, new Set(towards)) : undefined;
@@ -146,7 +150,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   function wayOut(who: CrewName, by: Start['by'], startRoom: string, round: number): WayOut {
     const from = walkers.get(who)!.at;
     const given = critical!.waysOut.filter((one) => one.who === who && one.round <= round && beats.some((beat) => beat.who === who)).at(-1);
-    const out = given ?? { by, rooms: [startRoom] };
+    // One goes out at the window that was climbed to, or wherever the climb did come in, and not at the one its plan gave.
+    const out = given && given.by !== 'by a window' ? given : { by, rooms: [startRoom] };
     const start = starts.find(({ where, by: own }) => own === out.by && where.room === out.rooms.at(-1));
     const end = out.by === 'gate' ? atGate : start?.node;
     const route = routeTo(graph, from, end !== undefined ? [end] : placesIn(graph, out.rooms.at(-1)!, inside), crownPlaces)

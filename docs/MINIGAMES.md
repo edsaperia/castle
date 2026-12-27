@@ -21,7 +21,10 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 
 ## The climb (`src/minigames/climb/`)
 
-Up the castle's outside wall and over the battlements on to the wall-walk. It starts with the climber already on a ledge.
+Up the castle's outside wall. There are two kinds:
+
+- **To an open window**, high up in a tall wall: how a heist opens (Ed, 2026-12-27: "we should zoom in on fox in the middle of scaling a tall wall and help him up to an open window"). The climber is part of the way up already, a paw out for the next hold, and hauls itself in over the sill at the end.
+- **Over the battlements** on to the wall-walk: everywhere else, and in a heist whose castle has no such window. It starts on a ledge.
 
 **The skill:** point at a hold and press *Leap*. **Leap again just as the paws land and it is a clean spring**, which goes a third further, faster, and tires nothing; so good climbers skip holds, and go up in a third of the time that careful ones take. A white ring closes on the paws as they land: that is the moment. Pressed far too soon, in the air, it is a fumble, and the paws need a moment. A gold ring shows the hold the button goes to, in the air as well; a pale one, a hold that only a clean spring reaches. Pressed where there is nothing to hold, or it is too far, the paws feel about and stay: falls come only from what gives, from tired paws and from the rope. The stick alone reaches slowly from hold to near hold.
 
@@ -52,10 +55,21 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `wall.ts` | Finds walls on any castle: outside wall with a wall-walk on top, 6 to 14 m wide, straight or gently bent, with air before it for the camera. It lays each out flat, tries the real stone for ledges, slits and buttresses, and finds the low places in the battlements. A climb is on one of the best three, chosen by the seed |
 | `holds.ts` | Lays the holds: a way up in legs across the wall, too far apart to skip from one to the next, in which each hold is a plain leap from the one before; and a few others beside it. Off the castle's banners, torches, ivy and roses |
 | `climb.ts` | The climb itself, tick by tick, as plain numbers on the flat wall |
-| `onPage.ts` | The climber's body and the camera on the real wall. `climbIn(castle, round, seed)` is the climb a castle has, and **`climbStart(climb)` is where it begins**: the climber's feet and facing, and the camera's place, for a flight to end at |
+| `onPage.ts` | The climber's body and the camera on the real wall. `climbToWindow(castle, round, seed)` is the climb to the castle's open window, if it has one; `climbIn(castle, round, seed)` is the climb a castle has, and **`climbStart(climb)` is where it begins**: the climber's feet and facing, and the camera's place, for a flight to end at |
 | `view.ts`, `src/props/climbingHolds.ts` | The drawing: about ten draws |
 | `words.ts` | All that is said |
 | `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)), from the run's `happenings` |
+
+**The open window** (`src/castle/climbWindow.ts`). A heist's castle has one, chosen as its stone is dressed, for only then is it known what stands before a wall:
+
+- in a room or corridor on the fourth floor or higher (12 m), over two storeys or more of straight wall at least 4.6 m wide, with 4.8 m of open air before it, and clear of balconies and roofs;
+- among those, the best by how near it is on foot to the climber's first stop (no more than 38 cells), and then by more clear storeys, more air, more width, and how far one sees from there.
+
+The dressing leaves out its glass, and any window right under it, buttresses, flying buttresses and banners on that wall, and keeps the way on from it clear of furniture. `features/openWindow.ts` draws its casements, its curtain and its light, and puts something solid in it, so that nobody who walks in the room falls out. `Sightlines` is told of it, for one sees in and out by it.
+
+**Its camera** is up to 7.4 m out and turned up to 35° along the wall, to whichever side shows the most beyond it (`seenFrom` in `wall.ts`). It begins over the climber, looking down past them, and comes level as the window nears; at the end it follows them in.
+
+**How many castles have one:** 38 of the seeds 1 to 40, with a walk of 53 m from the window to the fox's first room, against 118 m from the battlements before. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 
@@ -99,6 +113,7 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 - The shot's marks are its own: the castle's chandeliers and torches can't be shot out, and nothing gets darker when a lantern goes out. A lantern hit does not call the guards off, nor the bell call them.
 
-- **A climb up a tower or a high hall.** Tried for balconies, two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera. The floor plan ([#106](https://github.com/edsaperia/castle/pull/106)) could leave room for one.
+- **A climb to a balcony.** Tried two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera.
+- **A climb from the ground to the top.** The climb to a window is 6 to 8 m of wall. The generator has no wall that is bare for much more.
 - Any of the crew climbs in the same way; the bat might rather flutter.
 - No music of its own: in a heist the band goes on, and follows the plan's clock.

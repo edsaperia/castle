@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, DEMO_RECIPE, firstHeistPlan, planFor } from '../src/castle/createCastle';
+import { castleSolids, DEMO_RECIPE, firstHeistPlan, firstPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
 import { settle } from '../src/castle/wish';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -43,7 +43,7 @@ describe('a heist written before its castle', () => {
 
   it('gives each of the crew a way in of their own, before any beat', () => {
     expect(writeAsk(1).stops.slice(0, 4).map(({ who, wayIn, round }) => [who, wayIn, round])).toEqual([
-      ['fox', 'over the wall', undefined], ['mouse', 'in a chest', undefined], ['bat', 'from above', undefined], ['dachshund', 'underneath', undefined],
+      ['fox', 'by a window', undefined], ['mouse', 'in a chest', undefined], ['bat', 'from above', undefined], ['dachshund', 'underneath', undefined],
     ]);
   });
 
@@ -100,7 +100,7 @@ describe('a heist written before its castle', () => {
 describe('a castle for a heist', () => {
   // Each of these gave one beat of seven or eight while its great towers, or its great arches, had the space.
   it.each([1, 32, 34])('has most of its beats, whatever the page rolls: castle %i', (seed) => {
-    const plan = planFor(settle({}, seed), seed, true).plan;
+    const plan = firstPlan((own) => heistRecipe(settle({}, seed), own), seed);
     expect(plan.seed).toBe(seed);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     expect(beats.filter(({ given }) => given).length).toBeGreaterThan(beats.length / 2);
@@ -193,20 +193,21 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
     expect(expected.length - played.length).toBeLessThanOrEqual(told.dropped.length);
   });
 
-  it('starts each of the crew inside, in the room of their way in, and the fox on the wall-walk facing in', () => {
+  it('starts each of the crew inside, in the room of their way in, and the fox behind the open window facing in', () => {
     const { critical, rooms } = dressed.storeys.plan;
     const { starts, crew } = told.plan;
     expect(starts!.map(({ who }) => who)).toEqual(crew);
     for (const { who, where } of starts!) {
       const one = critical!.stops.find(({ asked }) => asked.who === who && asked.wayIn)!;
-      if (one.given) expect(where.room).toBe(one.room);
+      if (who === 'fox') expect(where).toEqual({ room: dressed.climbTo!.room, floor: dressed.climbTo!.floor });
+      else if (one.given) expect(where.room).toBe(one.room);
       else expect(where.floor).toBe(1);
     }
     const fox = starts![0];
-    expect(rooms.find(({ id }) => id === fox.where.room)!.kind).toBe('wallWalk');
+    expect(fox.by).toBe('by a window');
+    expect(rooms.find(({ id }) => id === fox.where.room)!.floor).toBeGreaterThan(3);
     // Forward is (-sin yaw, -cos yaw) in the drawing: from the open air outside, to where the fox stands.
-    const entry = critical!.stops[0].given ? critical!.stops[0].entry! : undefined;
-    const [x, y] = dressed.storeys.cells.get(entry!.beyond)!.centre;
+    const [x, y] = dressed.storeys.cells.get(dressed.climbTo!.way[0].cell)!.centre;
     const [dx, dz] = [fox.at.x - x, fox.at.z + y];
     expect((-Math.sin(fox.yaw) * dx - Math.cos(fox.yaw) * dz) / Math.hypot(dx, dz)).toBeCloseTo(1);
   });

@@ -18,7 +18,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, 16), 16, true).plan);
+    dressed = dressCastle(planFor(settle({}, 21), 21, true).plan);
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
@@ -64,13 +64,13 @@ describe('the minigames in a heist', () => {
 
   describe('the climb it opens with', () => {
     const search = () => {
-      const looking = findOpeningClimb({ dressed, level }, graph, told.starts!.find(({ who }) => who === 'fox'), 1, 16);
+      const looking = findOpeningClimb({ dressed, level }, graph, told.starts!.find(({ who }) => who === 'fox'), 1, 21);
       for (;;) {
         const { done, value } = looking.next();
         if (done) return value!;
       }
     };
-    it('comes out where the fox can walk on to its first beat, about as far as from its own start', () => {
+    it('comes in at the open window, where the plan has the fox start, and it can walk on from there to its first beat', () => {
       const { climb, route } = search();
       const first = told.beats.find(({ who }) => who === 'fox')!;
       expect(graph.room[route.path.at(-1)!]).toBe(first.where.room);
@@ -78,8 +78,9 @@ describe('the minigames in a heist', () => {
       const [node] = route.path;
       expect(Math.hypot(graph.x[node] - x, graph.y[node] + z)).toBeLessThan(1);
       expect(Math.abs(graph.height[node] - y)).toBeLessThan(0.4);
-      // 118 m, against 135 m.
-      expect(route.length).toBeLessThan(first.route.length + 10);
+      expect(climb.wall.goal).toBe('window');
+      expect(node).toBe(told.starts![0].node);
+      expect(route.length).toBeCloseTo(first.route.length);
     });
     it('is the same again', () => expect(search().climb.holds).toEqual(search().climb.holds));
   });
