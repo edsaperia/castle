@@ -1,15 +1,23 @@
-// What is heard of a thing that rocks or falls, piece by piece, with sounds that there are already until it has its own.
+// What is heard of a thing that rocks or falls, piece by piece.
 import type { HeardAt } from '../sounds/ears';
 import type { ClatterEvent } from './clatter';
 import type { FallKind } from './kinds';
 
+/** Heard as loud as this for so far round, 10 m. */
+const NEAR = 5;
+
 export function heardOf({ kind, at, shape, hard = 0 }: ClatterEvent, of: FallKind): HeardAt[] {
-  const one = (name: HeardAt['name'], loud: number, pitch: number): HeardAt => ({ name, loud, pitch, at, near: 5 });
-  if (kind === 'rocks') return [one('hook bites', 0.25 + 0.3 * hard, of === 'vase' ? 1.6 : 1.1)];
+  const one = (name: HeardAt['name'], loud: number, pitch = 1): HeardAt => ({ name, loud, pitch, at, near: NEAR });
+  if (kind === 'rocks') return [one(of === 'vase' ? 'vase chinks' : 'armour clinks', 0.5 + 0.5 * hard, of === 'armour' ? 0.9 : 1.15)];
   if (kind !== 'lands') return [];
-  const loud = 0.4 + hard;
-  if (shape === 'vase') return [one('hook bites', 1.6, 1.9), one('bolt on stone', 1.5, 1.5)];
-  if (shape === 'shard' || shape === 'candle') return [one('claws', loud, 1.6)];
-  if (shape === 'pedestal' || shape === 'stool') return [one('bolt in a target', loud * 1.4, 0.7)];
-  return [one('hook bites', loud * 1.5, shape === 'lid' || shape === 'pan' ? 1.3 : shape === 'helmet' ? 0.8 : 0.95)];
+  const loud = 0.35 + 0.65 * hard;
+  switch (shape) {
+    case 'vase': return [one('vase breaks', 1)];
+    case 'shard': return hard > 0.25 ? [one('vase chinks', 0.6 * loud, 1.2)] : [];
+    case 'candle': return [one('claws', loud, 0.8)];
+    case 'pedestal': case 'stool': return [one('bolt in a target', loud, 0.7)];
+    case 'lid': case 'shield': return [one('lid rings', loud, shape === 'lid' ? 1.15 : 0.85)];
+    case 'pan': return [one(hard > 0.5 ? 'armour lands' : 'lid rings', loud, 1.2)];
+    default: return [one('armour lands', loud, shape === 'helmet' ? 1.1 : shape === 'breastplate' ? 0.8 : shape === 'tall candlestick' ? 1.35 : 1)];
+  }
 }

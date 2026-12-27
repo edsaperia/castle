@@ -2,13 +2,14 @@
 // near any way through the room that one who keeps to its middle has less than the round's free room. Each is found by
 // trying the castle's own stone and furniture. Plans' places are the graph's: x and y in plan, which are the drawing's x and -z.
 import type { Storeys } from '../castle/storeys';
-import type { NavGraph } from '../guards/navigation';
+import { heightOf as heightOfFloor, type NavGraph } from '../guards/navigation';
+import { FOLLOW } from '../player/followCamera';
 import type { Level } from '../player/level';
 import { BODY_RADIUS, EYE_HEIGHT } from '../player/measures';
 import { createRng } from '../rng';
 import type { Placed, Vec } from './clatter';
 import { FALLS, type FallKind } from './kinds';
-import { APART, MOST, PLACING, SEEN_FROM } from './measures';
+import { APART, MOST, PLACING, SEEN } from './measures';
 
 /** A way that is walked, as places of the graph, and the round that it is walked in, from 1. */
 export interface Way { readonly path: readonly number[]; readonly round: number }
@@ -18,6 +19,8 @@ export interface PlacingAsked {
   readonly keepOff: readonly Vec[];
   readonly starts: readonly Vec[];
   readonly seed: number;
+  /** So many rounds on in how near they stand and how many there are, for a harder heist. */
+  readonly harder?: number;
 }
 
 /** What stands in which rooms, the likeliest twice. Nothing in a stair, on a wall-walk or under the sky. */
@@ -32,6 +35,10 @@ const ROUND = 16;
 const STEP = 0.35;
 /** A corner is cut from so far before it to so far after. */
 const CUTS = 1.1;
+/** A way that comes no nearer to a thing than this has nothing to do with it. */
+const PASSES = 0.9;
+/** One who walks a way looks so far on along it. */
+const LOOKS = 0.7;
 /** The floor under it is flat to this. */
 const FLAT = 0.01;
 
@@ -44,7 +51,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** It stops every few places tried, for a page that has pictures to draw. */
-export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, starts, seed }: PlacingAsked): Generator<void, Placed[]> {
+export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, starts, seed, harder = 0 }: PlacingAsked): Generator<void, Placed[]> {
   const rng = createRng(seed ^ 0x7c1a);
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
@@ -54,9 +61,12 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
   const boxOf = (x: number, y: number, height: number) => `${Math.round(height)} ${Math.floor(x / 3)} ${Math.floor(y / 3)}`;
   graph.next.forEach((next, a) => next.forEach((b) => {
     if (b < a) return;
-    const height = heightOf(a) ?? heightOf(b);
-    if (height === undefined) return;
-    const boxes = new Set([0, 0.5, 1].map((k) => boxOf(graph.x[a] + (graph.x[b] - graph.x[a]) * k, graph.y[a] + (graph.y[b] - graph.y[a]) * k, height)));
+    // A way up is kept clear of on both its floors, and steps from the floor that they stand on.
+    const known = [heightOf(a), heightOf(b)].filter((height) => height !== undefined);
+    const heights = known.length ? [...new Set(known)] : [heightOfFloor(graph.floor[a])];
+    // In every box that it goes through, or by the corner of, however long it is.
+    const parts = Math.ceil(Math.hypot(graph.x[b] - graph.x[a], graph.y[b] - graph.y[a]) / 1.5) + 1;
+    const boxes = new Set(Array.from({ length: parts + 1 }, (_, i) => i / parts).flatMap((k) => heights.map((height) => boxOf(graph.x[a] + (graph.x[b] - graph.x[a]) * k, graph.y[a] + (graph.y[b] - graph.y[a]) * k, height))));
     for (const key of boxes) joins.set(key, [...(joins.get(key) ?? []), [a, b]]);
   }));
   /** How near any way passes to a place. */
@@ -72,9 +82,8 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => Math.abs((level.surfaceBelow(x + i * radius, -y + j * radius, floor + 0.05, floor - 0.1) ?? 9) - floor) < FLAT);
   };
 
-  for (const { path, round } of [...ways].sort((a, b) => a.round - b.round)) {
-    const { room: free, every } = PLACING[Math.min(PLACING.length, Math.max(1, round)) - 1];
-    // How far along the way each place on it is.
+  /** Each way with how far along it things are, and the doorways that it comes in by. */
+  const walked = [...ways].sort((a, b) => a.round - b.round).map(({ path, round }) => {
     const along = [0];
     for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(graph.x[path[i]] - graph.x[path[i - 1]], graph.y[path[i]] - graph.y[path[i - 1]]));
     const at = (s: number) => {
@@ -84,44 +93,79 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
       const k = Math.min(1, Math.max(0, (s - along[i - 1]) / Math.max(1e-6, along[i] - along[i - 1])));
       return { x: graph.x[a] + (graph.x[b] - graph.x[a]) * k, y: graph.y[a] + (graph.y[b] - graph.y[a]) * k, height: heightOf(a) !== undefined && heightOf(a) === heightOf(b) ? heightOf(a) : undefined, room: graph.room[a] || graph.room[b] };
     };
-    let next = every * (0.35 + 0.4 * rng());
+    const length = along.at(-1) ?? 0;
+    return { path, round, at, length, steps: Array.from({ length: Math.ceil(length / STEP) }, (_, i) => ({ s: i * STEP, ...at(i * STEP) })) };
+  });
+
+  /** Where the camera behind a shoulder is, for somebody at a place who looks along a way of length 1: nearer than it would be, with stone behind them. */
+  const cameraOf = (x: number, y: number, z: number, dx: number, dz: number, right: number) => {
+    const [bx, by, bz] = [-dx * FOLLOW.behind - dz * right, FOLLOW.above, -dz * FOLLOW.behind + dx * right];
+    const long = Math.hypot(bx, by, bz);
+    const free = Math.max(0, (level.cast?.(x, y + FOLLOW.pivot, z, bx / long, by / long, bz / long, long)?.distance ?? long + FOLLOW.clearance) - FOLLOW.clearance) / long;
+    return { x: x + bx * free, y: y + FOLLOW.pivot + by * free, z: z + bz * free };
+  };
+  /** Whether everybody who comes by a place on any of the ways has it in plain sight all the way up to it, and ahead of them. */
+  const isPlain = (x: number, y: number, floor: number, height: number, radius: number) => walked.every(({ at, steps }) => steps.every(({ s, x: px, y: py, height: here }, i) => {
+    const near = (k: number) => (steps[k] ? Math.hypot(steps[k].x - x, steps[k].y - y) : Infinity);
+    // Each time that the way comes nearest to it, if that is near.
+    if (here === undefined || Math.abs(here - floor) > 1 || Math.hypot(px - x, py - y) > PASSES || near(i - 1) < near(i) || near(i + 1) <= near(i)) return true;
+    return SEEN.from.every((far) => {
+      if (s < far) return true;
+      const [from, next] = [at(s - far), at(s - far + LOOKS)];
+      const [foot, going] = [from.height ?? floor, Math.atan2(next.y - from.y, next.x - from.x)];
+      const aside = Math.atan2(y - from.y, x - from.x) - going;
+      if (Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) > SEEN.within) return false;
+      return [{ x: from.x, y: foot + EYE_HEIGHT, z: -from.y }, ...[FOLLOW.right, -FOLLOW.right].map((right) => cameraOf(from.x, foot, -from.y, Math.cos(going), -Math.sin(going), right))].every((eye) => {
+        const [dx, dy, dz] = [x - eye.x, floor + height * 0.75 - eye.y, -y - eye.z];
+        const long = Math.hypot(dx, dy, dz);
+        return !level.cast?.(eye.x, eye.y, eye.z, dx / long, dy / long, dz / long, long - radius);
+      });
+    });
+  }));
+  /** Whether it is out of the way of the doorways, further from those that somebody comes in by, who has had no time to look. */
+  const isClearOfDoors = (x: number, y: number, room: string, radius: number) => walked.every(({ path }) => path.every((id, i) =>
+    graph.kind[id] !== 'way' || Math.hypot(graph.x[id] - x, graph.y[id] - y) > radius + (path.slice(i + 1, i + 3).some((next) => graph.room[next] === room) ? APART.wayIn : APART.doorway)));
+
+  for (const { round, at, length } of walked) {
+    const { room: free, every, pairs } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
     let tried = 0;
-    for (let s = next; s < (along.at(-1) ?? 0) - 1 && placed.length < MOST; s += STEP) {
+    for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < MOST; s += STEP) {
       if (++tried % 2 === 0) yield;
       const on = at(s);
       const room = rooms.get(on.room);
       const kinds = room && kindsIn(room);
       if (!kinds || on.height === undefined || room.openToSky) continue;
-      const kind = kinds[Math.floor(rng() * kinds.length)];
-      const { radius, height } = FALLS[kind];
-      const off = free + BODY_RADIUS + radius;
-      const before = at(Math.max(0, s - SEEN_FROM));
+      const floor = on.height;
       // Where one who cuts the corner goes by: half way from a little before to a little after.
       const [from, to] = [at(Math.max(0, s - CUTS)), at(s + CUTS)];
-      const spin = rng() * 2 * Math.PI;
-      let best: { x: number; y: number; by: number } | undefined;
-      for (let k = 0; k < ROUND; k++) {
-        const angle = spin + (k / ROUND) * 2 * Math.PI;
-        const [x, y] = [on.x + Math.cos(angle) * (off + 0.02), on.y + Math.sin(angle) * (off + 0.02)];
-        const by = nearestWay(x, y, on.height);
-        const cut = offLine(x, y, from.x, from.y, to.x, to.y);
-        if (by < off - 1e-6 || (best && cut >= best.by)) continue;
-        const isApart = (all: readonly Vec[], far: number) => all.every((one) => Math.abs(one.y - on.height!) > 1.5 || Math.hypot(one.x - x, one.z + y) > far + radius);
-        if (!isApart(placed.map((one) => one.at), APART.others) || !isApart(keepOff, APART.things) || !isApart(starts, APART.starts)) continue;
-        if (path.some((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - x, graph.y[id] - y) < APART.doorway + radius)) continue;
-        if (!stands(x, y, on.height, radius, height)) continue;
-        // Plain to see from a few steps before it: its upper half, from the eye.
-        const eye = { x: before.x, y: (before.height ?? on.height) + EYE_HEIGHT, z: -before.y };
-        const [dx, dy, dz] = [x - eye.x, on.height + height * 0.7 - eye.y, -y - eye.z];
-        const far = Math.hypot(dx, dy, dz);
-        if (level.cast?.(eye.x, eye.y, eye.z, dx / far, dy / far, dz / far, far - radius)) continue;
-        best = { x, y, by: cut };
-      }
-      if (!best) continue;
-      // Armour looks at whoever comes by.
-      const face = Math.atan2(on.x - best.x, on.y - best.y);
-      placed.push({ kind, at: { x: best.x, y: on.height, z: -best.y }, turn: kind === 'armour' ? -face : rng() * 6, room: on.room });
-      s = next = s + every * (0.75 + 0.5 * rng());
+
+      /** Puts one there, on the side that is asked for if one is: the nearest to where corners are cut of the places that will do. */
+      const put = (beside?: Vec): Vec | undefined => {
+        const kind = kinds[Math.floor(rng() * kinds.length)];
+        const { radius, height } = FALLS[kind];
+        const off = free + BODY_RADIUS + radius;
+        const spin = rng() * 2 * Math.PI;
+        const isApart = (x: number, y: number, all: readonly Vec[], far: number) => all.every((one) => Math.abs(one.y - floor) > 1.5 || Math.hypot(one.x - x, one.z + y) > far + radius);
+        const others = placed.map((one) => one.at).filter((one) => one !== beside);
+        const spots = Array.from({ length: ROUND }, (_, k) => spin + (k / ROUND) * 2 * Math.PI)
+          .map((angle) => ({ x: on.x + Math.cos(angle) * (off + 0.02), y: on.y + Math.sin(angle) * (off + 0.02) }))
+          // The other of a pair is over the way from the first.
+          .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
+          .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
+        const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6
+          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, APART.things) && isApart(x, y, starts, APART.starts)
+          && isClearOfDoors(x, y, on.room, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
+        if (!best) return undefined;
+        const spot = { x: best.x, y: floor, z: -best.y };
+        // Armour looks at whoever comes by.
+        placed.push({ kind, at: spot, turn: kind === 'armour' ? -Math.atan2(on.x - best.x, on.y - best.y) : rng() * 6, room: on.room });
+        return spot;
+      };
+
+      const first = put();
+      if (!first) continue;
+      if (rng() < pairs && placed.length < MOST) put(first);
+      s += every * (0.75 + 0.5 * rng());
     }
   }
   return placed;

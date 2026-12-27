@@ -52,6 +52,8 @@ export interface HeistPlay {
   readonly attempt: number;
   /** Something was heard: the crew keep still until it is quiet again, which costs time. */
   noise(): void;
+  /** Something else that home tells, after what each of the crew did. */
+  tellAtHome(more: () => readonly string[]): void;
   readonly clock: Clock;
   /** What each of the castle's rooms is called, once there is a plan. */
   readonly names: ReadonlyMap<string, NamedRoom> | undefined;
@@ -170,6 +172,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
   let attempt = 0;
+  let toldToo: () => readonly string[] = () => [];
   let clearing: ((ms: number) => boolean) | undefined;
   /** The search for the climb it opens with, while it goes on, and what it found. */
   let seeking: ReturnType<typeof findOpeningClimb> | undefined;
@@ -438,6 +441,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get plan() { return plan; },
     get graph() { return graph; },
     get attempt() { return attempt; },
+    tellAtHome(more) { toldToo = more; },
     noise() { if (clock.state === 'running') clock = { ...clock, elapsed: clock.elapsed + HEIST.hush }; },
     get clock() { return clock; },
     get names() { return names; },
@@ -461,7 +465,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan || words === undefined) return undefined;
       const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
       const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds);
-      return { ending: words, headline, carried: held(), deeds: crewDeeds(plan, clock.took.length, held(), leaving?.blownOn) };
+      return { ending: words, headline, carried: held(), deeds: [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()] };
     },
     get offerWays() {
       if (!offer || !graph) return undefined;

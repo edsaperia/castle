@@ -1,0 +1,44 @@
+# Things that can fall
+
+Ed, 2026-12-27: "I thought walking could be about navigating as well as trying to not knock over vases/armour etc (avoid running into them)".
+
+Beside the ways of a heist stand things that can be knocked over: **vases** on pedestals, **suits of armour**, **tall candlesticks**, and in a kitchen or a store **stacks of pans**. They are there only in a heist, and are worked out from its plan as it begins.
+
+| What the player does | What the thing does |
+|---|---|
+| Passes clear of it, or pushes at it crouched, for however long | Nothing |
+| Brushes it at a walk | Rocks, with a clink; whoever did it pricks up their ears |
+| Goes on leaning on it, for 0.9 s | Goes over |
+| Runs into it | Goes over at once, and takes most of the runner's pace |
+
+One that goes over comes apart, each piece in its own time (the armour's helmet is last, and rolls), and the pieces lie there until the heist begins again. They are in nobody's way then. A crash costs `HEIST.hush` on the clock, the same as any other noise in a heist, and a wince. It never ends a heist by itself. Home at the tavern says who knocked over what.
+
+## Where they stand
+
+`src/clatter/place.ts` goes along each beat's way and looks for places, by the round (`PLACING` in `measures.ts`):
+
+| Round | Room left | One for every, where there is a place | In pairs |
+|---|---|---|---|
+| 1 | 25 cm | 18 m | 35% |
+| 2 | 18 cm | 14 m | 50% |
+| 3 and later | 13 cm | 11 m | 70% |
+
+*Hard* takes each round's from the next row, and *Easy* from the one before. Over twelve castles that is 17 of them in an easy heist, 19 in a usual one and 20 in a hard one: what bounds them is how many places will do, so they come nearer more than they grow in number.
+
+- **Room left** is between the thing and the body of somebody who walks the middle of **any** way through the castle, not only the heist's. So whoever keeps to the middle never touches one.
+- They stand on the inside of bends, where somebody who cuts the corner would go. **A pair** is one on either side of the way, with a gap to go through.
+- Each is **in plain sight** on the way up to it, from 2.6, 2 and 1.4 m, both from the player's eye and from the camera behind either shoulder. Every way that passes near it is asked, whichever beat it is.
+- None stands within 1.5 m of a doorway that somebody comes in by, 1 m of any other, 1.5 m of a thing to be taken, or 2.6 m of where a beat begins; nor on a stair, a wall-walk or under the sky.
+
+## How it is built
+
+- **They are not in the `Level`.** The player's movement knows nothing of them. Each tick of walking is taken first, and `walk.settle` puts it right afterwards. So what `movement.ts` does to help the body round a corner (*Going round*) can neither steer anybody round one of these, nor into one, and until the touch a run is exactly the run it would have been.
+- `kinds.ts` has each kind's size and pieces; `clatter.ts` the rules; `pieces.ts` the falls; `play.ts` joins them to the page, `live.ts` to the drawing. All are plain data. `src/props/clatter.ts` has the shapes, and `src/castle/features/clatter.ts` draws all pieces of one shape in one draw, lit as the stone near them is.
+- **A crash is told** to whoever asks: `clatter.onCrash(({ at, room, by, kind }) => …)`, with the place in the drawing's coordinates. The page's clock listens; a guard who can hear should too.
+- **A new kind** needs a line in `FallKind`, its entry in `FALLS`, a shape for each new piece, its rooms in `place.ts`, its name in `words.ts` and its sounds in `sounds.ts`.
+
+The suits of armour and candelabra that a castle has anyway are part of its stone and don't fall.
+
+## Checks
+
+`test/clatter.test.ts` has the rules, and `test/clatterCastle3.test.ts` and `test/clatterCastle9.test.ts` what holds in a castle. `npm run clatter` asserts the same of forty castles, seeds 1 to 40, in about five minutes; run it after a change to `place.ts` or to the rooms or furniture near the ways. The walkers in `test/helpers/heistWalkers.ts` stand for players: one careful, one hasty, one who runs and looks, one who runs and doesn't, one who creeps.

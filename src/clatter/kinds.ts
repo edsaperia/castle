@@ -62,7 +62,7 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
     radius: m(0.24), height: m(1.32), called: 'a stack of pans',
     pieces: [
       piece('stool', 0, 0.24, 0, 1.3, 0.2),
-      piece('pot', 0, 0.62, 0, 0.75, 0.15), piece('pan', 0, 0.82, 0, 0.55, 0.05, 'flat', { goes: 'rings' }), piece('pan', 0.01, 0.92, 0, 0.36, 0.05, 'flat', { turn: 2.1 }), piece('pot', 0, 1.05, 0, 0.2, 0.13),
+      piece('pot', 0, 0.62, 0, 0.75, 0.15), piece('pan', 0, 0.82, 0, 0.55, 0.05, 'flat'), piece('pan', 0.01, 0.92, 0, 0.36, 0.05, 'flat', { turn: 2.1 }), piece('pot', 0, 1.05, 0, 0.2, 0.13),
       piece('pan', 0, 1.2, 0, 0.12, 0.05, 'flat', { turn: 4 }), piece('lid', 0, 1.29, 0, 0.05, 0.02, 'flat', { goes: 'rings' }),
     ],
   },

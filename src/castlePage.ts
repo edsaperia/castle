@@ -94,6 +94,7 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
 /** What can be knocked over on the ways of a heist (src/clatter/). */
 const clatter = createClatterPlay();
 clatter.onCrash(() => heistPlay.noise());
+heistPlay.tellAtHome(() => clatter.told);
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
@@ -532,7 +533,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const guards = guardsPlay.bodies();
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0, hasClatter: clatter.clatter !== undefined,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
@@ -568,7 +569,7 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
-    sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name));
+    sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

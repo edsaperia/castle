@@ -1,7 +1,8 @@
 // A playtest of the heist by fresh eyes (docs/HEIST.md, *Playtests*): the real castle in a browser, played a turn at a
 // time by someone who has only what a player has, the picture on the screen and the words, through a few commands over
 // HTTP. Between turns the castle is held still (`castleChecks.hold`), so that thinking costs no time on the heist's clock.
-//   node test/browser/heistPlaytest.ts <site, e.g. http://localhost:4400/castle/> <port> <seed> <folder for pictures and the log>
+//   node test/browser/heistPlaytest.ts <site, e.g. http://localhost:4400/castle/> <port> <seed> <folder for pictures and the log> [more of the address]
+// With `&walks` in that, the beats' minigames are left out, for a playtest of the walking alone; `&time=night` has it dark.
 // Then, from the player's side:
 //   curl -s localhost:<port>/look            the picture and the words, as they are
 //   curl -s localhost:<port>/turn?deg=-45     turn on the spot: left is negative, right positive
@@ -17,7 +18,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-const [site, portText, seedText, folder] = process.argv.slice(2);
+const [site, portText, seedText, folder, more = ''] = process.argv.slice(2);
 if (!site || !portText || !seedText || !folder) throw new Error('usage: node test/browser/heistPlaytest.ts <site> <port> <seed> <folder>');
 mkdirSync(folder, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -26,7 +27,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
-await page.goto(`${site}?heist&tavern=no&slack=900&seed=${seedText}&time=noon&season=summer&weather=clear`);
+await page.goto(`${site}?heist${more}&tavern=no&slack=900&seed=${seedText}&time=noon&season=summer&weather=clear`);
 const limit = { timeout: 300_000 };
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
@@ -36,6 +37,7 @@ await page.addStyleTag({ content: '#help { display: none !important; }' });
 // Where the game puts them: the heist's own start, from which its first line is told. The clock starts as they set out.
 await page.waitForTimeout(500);
 await page.evaluate(() => (window as any).castleChecks.hold(true));
+if (more.includes('&walks')) await page.evaluate(() => { (window as any).castleChecks.minigames.begin = () => false; });
 // What a player would hear of the things that can fall, put into words.
 await page.evaluate(() => {
   const { clatter } = (window as any).castleChecks;

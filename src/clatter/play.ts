@@ -8,13 +8,16 @@ import type { Walk } from '../player/walk';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
 import { createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
+import type { Hardness } from '../heist/hardness';
+import type { FallKind } from './kinds';
 import { setClatterInPlay } from './live';
 import { standing, type Lying } from './pieces';
 import { placeFallible } from './place';
 import { heardOf } from './sounds';
+import { breakagesTold, type Broken } from './words';
 
 /** A thing has gone over: where, for whoever hears it. */
-export interface Crash { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string | undefined; readonly by: string }
+export interface Crash { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string | undefined; readonly by: string; readonly kind: FallKind }
 
 export interface ClatterPlay {
   /** A castle that can be walked in now. */
@@ -22,17 +25,21 @@ export interface ClatterPlay {
   /** Makes a walk meet them. */
   meet(walk: Walk): void;
   /** Lets time pass: places them once there is a plan, and says what is to be heard. `who` is played. */
-  advance(seconds: number, heist: HeistPlay, who: string): readonly HeardAt[];
+  advance(seconds: number, heist: HeistPlay, who: string, hardness?: Hardness): readonly HeardAt[];
   /** What a touch or a crash does to the face, for a moment. */
   readonly feels: Doing['feels'];
-  /** How many have gone over in this heist, and who had each of them over. */
-  readonly broken: readonly string[];
+  /** What has gone over in this heist, and who had each of them over; and that in words, or nothing where nothing could. */
+  readonly broken: readonly Broken[];
+  readonly told: readonly string[];
   onCrash(act: (crash: Crash) => void): void;
   readonly clatter: Clatter | undefined;
 }
 
 /** A wince lasts so long, and a held breath. */
 const [WINCES, HOLDS] = [1.5, 0.7];
+
+/** How many rounds on each hardness is, in how near they stand and how many there are. */
+const HARDER: Readonly<Record<Hardness, number>> = { easy: -1, usual: 0, hard: 1 };
 
 /** A candle burns for as long as it stands. */
 const withFlames = (pieces: readonly Lying[]): readonly Lying[] => [...pieces, ...pieces.filter(({ shape }) => shape === 'candle').map((one): Lying => ({ ...one, shape: 'flame', y: one.y + metres(0.1), turn: [0, 0, 0, 1] }))];
@@ -43,9 +50,9 @@ export function createClatterPlay(): ClatterPlay {
   let things: readonly Placed[] = [];
   let placing: ReturnType<typeof placeFallible> | undefined;
   /** The plan that they were placed for, and the going at it that they are standing for. */
-  let [placedFor, attempt]: [object | undefined, number] = [undefined, -1];
+  let [placedFor, placedAt, attempt]: [object | undefined, Hardness, number] = [undefined, 'usual', -1];
   let face: { feels: Doing['feels']; left: number } | undefined;
-  let broken: string[] = [];
+  let broken: Broken[] = [];
   let version = 0;
   let who = '';
   let waiting = 0;
@@ -65,6 +72,7 @@ export function createClatterPlay(): ClatterPlay {
   return {
     get feels() { return face?.feels; },
     get broken() { return broken; },
+    get told() { return clatter && things.length ? breakagesTold(broken) : []; },
     get clatter() { return clatter; },
     onCrash(act) { acts.push(act); },
     open(next) {
@@ -74,7 +82,7 @@ export function createClatterPlay(): ClatterPlay {
     meet(walk) {
       walk.settle = (before: Player, after: Player) => clatter?.settle(before, after) ?? after;
     },
-    advance(seconds, heist, playing) {
+    advance(seconds, heist, playing, hardness = 'usual') {
       who = playing;
       const { plan, graph } = heist;
       if (!castle || !heist.isOn || !plan || !graph) {
@@ -86,9 +94,10 @@ export function createClatterPlay(): ClatterPlay {
       }
       // The plan is copied as its times change: its seed's ways are the same, whatever they are.
       const [key] = plan.beats;
-      if (placedFor !== castle && key) {
-        placedFor = castle;
+      if ((placedFor !== castle || (placedAt !== hardness && heist.clock.state === 'waiting')) && key) {
+        [placedFor, placedAt] = [castle, hardness];
         placing = placeFallible(graph, castle.dressed.storeys, castle.level, {
+          harder: HARDER[hardness],
           ways: plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 })), seed: plan.seed,
           keepOff: plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (plan.starts ?? []).map(({ at }) => at),
         });
@@ -118,12 +127,13 @@ export function createClatterPlay(): ClatterPlay {
       }
       events = [...clatter.heard()];
       if (face) face = face.left > seconds ? { ...face, left: face.left - seconds } : undefined;
-      for (const { kind, at } of events) {
+      for (const { kind, at, of } of events) {
         if (kind === 'rocks' && !face) face = { feels: 'alert', left: HOLDS };
         if (kind !== 'goes over') continue;
         face = { feels: 'afraid', left: WINCES };
-        broken.push(who);
-        for (const act of acts) act({ at, room: heist.room, by: who });
+        const { kind: over, room } = things[of];
+        broken.push({ who, kind: over });
+        for (const act of acts) act({ at, room, by: who, kind: over });
       }
       show(isBusy || events.length > 0);
       return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));
