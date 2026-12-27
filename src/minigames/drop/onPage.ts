@@ -104,6 +104,8 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
       }
     },
     get body() {
+      // Over, Bat is down on the floor beside whoever it was.
+      if (run.result) return { ...drop.ends, standing: true, vy: 0, doing: {} };
       const { at, yaw } = run;
       return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: false, vy: 0, doing: { ...doing(), feels: feelingOf(run) } };
     },

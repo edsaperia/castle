@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { throughs } from '../src/heist/watches';
 import { findBringing, type Bringing } from '../src/heist/drops';
 import { dropsIn, type Drop } from '../src/minigames/drop/lay';
-import { FLYING, HELP, MEASURES, STANDS } from '../src/minigames/drop/measures';
+import { HELP, MEASURES, STANDS } from '../src/minigames/drop/measures';
 import { inPicture, leaning } from '../src/minigames/drop/seat';
 import { startDrop } from '../src/minigames/drop/drop';
 import { onOval } from '../src/minigames/drop/space';
@@ -129,10 +129,13 @@ describe('the drop in a castle built round its heist', () => {
     expect(drop.friend).toBeDefined();
   });
 
-  it('ends for the page on the floor, with Bat’s name on it', () => {
+  it('is Bat’s, who is in the air until it is over, and then on the floor where it ends', () => {
     const playing = dropping(easy[0], castle.level);
     expect(playing.who).toBe('bat');
-    expect(playing.ends).toEqual(easy[0].ends);
-    expect(FLYING.hangs).toBeGreaterThan(0);
+    playing.tick(TICK, { right: 0, up: 0, press: false, isHeld: false });
+    expect(playing.body.standing).toBe(false);
+    expect(playing.body.y).toBeGreaterThan(easy[0].oval.floor + metres(3));
+    playOut(playing.run, dropper(DROPPERS.practised, 1));
+    expect(playing.body).toMatchObject({ ...easy[0].ends, standing: true });
   });
 });
