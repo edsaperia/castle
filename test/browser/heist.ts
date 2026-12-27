@@ -75,7 +75,14 @@ await page.evaluate(() => {
   // Each addition, and the countdown as it shows in the next picture, "+" and all: a slow machine's pictures are far apart.
   addEventListener('heist-countdown', (event) => {
     (window as any).added.push((event as CustomEvent).detail);
-    if ((event as CustomEvent).detail.added) requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
+    if (!(event as CustomEvent).detail.added) return;
+    // In the first of the next pictures that has the "+", which is there for 2.5 s of play: on a slow machine, two pictures or three.
+    const look = (more: number) => requestAnimationFrame(() => {
+      const face = document.querySelector('#heist-countdown')!.textContent!;
+      if (face.includes('+') || more === 0) (window as any).faces.push(face);
+      else look(more - 1);
+    });
+    look(4);
   });
   addEventListener('heist-cut', (event) => (window as any).cuts.push({ ...(event as CustomEvent).detail, state: (window as any).castleChecks.heist.clock.state }));
 });
