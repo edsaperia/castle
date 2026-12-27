@@ -155,3 +155,25 @@ export function stoneSquaresShape(open: Uint8Array, width: number, height: numbe
   }
   return parts.length > 0 ? joined(parts) : undefined;
 }
+
+/**
+ * Three barrels standing together on a square `size` across, too heavy for Dog to shift: round and taller than a crate, so
+ * that what can't be moved is never taken for what can. It stands on the origin.
+ */
+export function barrelsShape(size: number): THREE.BufferGeometry {
+  const radius = size * 0.22;
+  const tall = size * 0.78;
+  // Wider at the middle than at the ends, as a barrel is.
+  const profile = [0, 0.18, 0.5, 0.82, 1].map((k) => new THREE.Vector2(radius * (0.86 + 0.14 * Math.sin(Math.PI * k)), tall * k));
+  const parts: THREE.BufferGeometry[] = [];
+  for (const turn of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+    const [x, z] = [Math.cos(turn) * radius * 1.15, Math.sin(turn) * radius * 1.15];
+    parts.push(tinted(new THREE.LatheGeometry(profile, 12).translate(x, 0, z), PLANK));
+    parts.push(tinted(new THREE.CircleGeometry(radius * 0.86, 12).rotateX(-Math.PI / 2).translate(x, tall, z), DARK_PLANK));
+    for (const k of [0.16, 0.84]) {
+      const at = radius * (0.86 + 0.14 * Math.sin(Math.PI * k)) + 0.002;
+      parts.push(tinted(new THREE.CylinderGeometry(at, at, tall * 0.05, 12, 1, true).translate(x, tall * k, z), IRON));
+    }
+  }
+  return joined(parts);
+}

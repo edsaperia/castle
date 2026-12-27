@@ -83,6 +83,17 @@ export function texture(pixels: Uint8ClampedArray, { width, height, tiles }: Pic
   return result;
 }
 
+/**
+ * The same material with other colours, as a house's livery dyes it (`livery.ts`): its normal map and the rest are
+ * shared, so nothing is worked out again but the colours.
+ */
+export function withColours(material: THREE.MeshStandardMaterial, colour: Uint8ClampedArray, size: Pick<Surface, 'width' | 'height' | 'tiles'>): THREE.MeshStandardMaterial {
+  const dyed = material.clone();
+  dyed.map = texture(colour, size, true);
+  Object.assign(dyed.map, { wrapS: material.map!.wrapS, wrapT: material.map!.wrapT });
+  return dyed;
+}
+
 /** A Three.js material that shows a surface, with its normal map, and its glow if it has one. */
 export const surfaceMaterial = (surface: Surface): THREE.MeshStandardMaterial => pictureMaterial(surfacePicture(surface));
 
