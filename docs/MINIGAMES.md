@@ -55,6 +55,7 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `onPage.ts` | The climber's body and the camera on the real wall. `climbIn(castle, round, seed)` is the climb a castle has, and **`climbStart(climb)` is where it begins**: the climber's feet and facing, and the camera's place, for a flight to end at |
 | `view.ts`, `src/props/climbingHolds.ts` | The drawing: about ten draws |
 | `words.ts` | All that is said |
+| `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)), from the run's `happenings` |
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 
@@ -73,4 +74,4 @@ Of the first 15 castles that the page makes, 14 have a wall to climb; the other,
 
 - **A climb up a tower or a high hall.** Tried for balconies, two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera. The floor plan ([#106](https://github.com/edsaperia/castle/pull/106)) could leave room for one.
 - Any of the crew climbs in the same way; the bat might rather flutter.
-- No sounds. `happenings` on a run lists what has happened, for the music (#103).
+- No music of its own: in a heist the band goes on, and follows the plan's clock.
