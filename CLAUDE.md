@@ -41,6 +41,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The third-person camera: `src/player/followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
   - The crew the player can play as (fox, mouse, bat, dachshund): `src/crew/`, a file for each animal and a line in `crew.ts`; `figure.ts` draws any of them, `motion.ts` and `acts.ts` move them all ([docs/CREW.md](docs/CREW.md), [docs/FOX.md](docs/FOX.md)).
   - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing, carrying and wearing the crown, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
+  - The heist's plan and its clock (`?heist`): `src/heist/` makes a plan of beats for any castle, times it and tells it a line at a time; `src/castle/features/heist.ts` draws its things; `heist.html` shows a plan as a timeline ([docs/HEIST.md](docs/HEIST.md)).
   - Guards (prototype mode, `?play`): `src/guards/` walks, senses and draws them, `src/castle/features/guards.ts` puts them in the castle, and `src/prototypes/` holds the mode switch and the targets bolts strike ([docs/GUARDS.md](docs/GUARDS.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
@@ -48,11 +49,11 @@ When this file describes the code differently from how it is, follow the code, s
   - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
   - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/crew/` (but not its `motion.ts`, `acts.ts` and `showing.ts`) and `src/play/playView.ts`.
-- **The pages:** `npm run dev` serves twelve:
+- **The pages:** `npm run dev` serves thirteen:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
   - `terrain.html`: the terrain. `materials.html`: the materials and props. `sky.html`: the sky.
-  - `walk.html`: the player. `light.html`: light from the windows. `floorplan.html`: the floor plan. `furnishings.html`: furnishings that fit any space.
+  - `walk.html`: the player. `light.html`: light from the windows. `floorplan.html`: the floor plan. `furnishings.html`: furnishings that fit any space. `heist.html`: a heist's plan as a timeline.
   - `crew.html`: the crew side by side, in any pose.
 - **The checks:** `npm test`, `npm run typecheck` and `npm run build`. `npm test` runs the speed tests, whose names end `[timed]`, after the rest and one file at a time, so that heavy files running beside them don't slow them down. A new speed test is named the same way.
 - **Screenshots never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.

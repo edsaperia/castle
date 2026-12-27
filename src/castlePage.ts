@@ -28,6 +28,7 @@ import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
+import { createHeistPlay } from './heist/play';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -57,7 +58,10 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
 controls.gateJump(() => abilities.jump());
 /** What the prototypes have the fox doing, and what was seen of them at the last picture. */
 let seenDoing: Watch = NOTHING_SEEN;
-const guardsPlay = createGuardsPlay(prototypes);
+/** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
+const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
+const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
+const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -202,6 +206,7 @@ async function build(seed: number) {
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
+    heistPlay.open(castle);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -280,6 +285,7 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
 onPress(element('#start-again'), () => {
   startWalk();
   guardsPlay.reset();
+  heistPlay.reset();
 });
 onPress(element('#new-castle'), () => build(anySeed()));
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
@@ -382,6 +388,7 @@ function walkAndDraw(now: number) {
     abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+    heistPlay.advance(seconds, walk.player);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third';
@@ -534,5 +541,6 @@ Object.assign(window, {
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
+    heist: heistPlay,
   },
 });
