@@ -513,27 +513,28 @@ function chain(mason: Mason, from: readonly [number, number, number], to: readon
 }
 
 /** The deck of the bridge is this high over the castle's ground, and its planks this thick. */
-const DECK = 0.1;
+export const DECK = 0.1;
 /** Between one plank of the drawbridge and the next. */
 const PLANK_GAP = 0.012;
 /** How deep the stone stands that is in the moat. */
 const IN_MOAT = 2.8;
 
-function moatBridge(mason: Mason, { halfWidth: half, from, lands, to }: MoatBridge, arch: ArchLine) {
+/** `isWound`: its drawbridge moves, and is drawn by the machine that winds it (`drawbridge` in src/props/drawbridge.ts). */
+function moatBridge(mason: Mason, { halfWidth: half, from, lands, to }: MoatBridge, arch: ArchLine, isWound: boolean) {
   // The drawbridge: planks across on three beams, with iron at its end, let down on to the stone.
   const planks = Math.round((lands - from) / 0.19);
-  for (let i = 0; i < planks; i++) {
+  if (!isWound) for (let i = 0; i < planks; i++) {
     const [v0, v1] = [from + ((lands - from) * i) / planks, from + ((lands - from) * (i + 1)) / planks - PLANK_GAP];
     mason.block('Rough timber', [-half, half], [v0, v1], [DECK - 0.05, DECK], { under: true });
   }
-  for (const u of [-half + 0.12, 0, half - 0.12]) mason.block('Rough timber', [u - 0.06, u + 0.06], [from, lands - 0.03], [DECK - 0.17, DECK - 0.05], { under: true, top: false });
-  for (const v of [from + 0.35, lands - 0.12]) mason.block(DARK, [-half - 0.01, half + 0.01], [v - 0.035, v + 0.035], [DECK - 0.055, DECK + 0.008]);
+  if (!isWound) for (const u of [-half + 0.12, 0, half - 0.12]) mason.block('Rough timber', [u - 0.06, u + 0.06], [from, lands - 0.03], [DECK - 0.17, DECK - 0.05], { under: true, top: false });
+  if (!isWound) for (const v of [from + 0.35, lands - 0.12]) mason.block(DARK, [-half - 0.01, half + 0.01], [v - 0.035, v + 0.035], [DECK - 0.055, DECK + 0.008]);
   for (const side of [-1, 1]) {
     const [u, z] = [side * (arch.half + 0.12), arch.top + 0.13];
     const face = mason.looking(u, from, Math.PI / 2);
     face.block('Carved stone', [-0.11, 0.11], [-0.04, 0.045], [z - 0.11, z + 0.13], { under: true, back: false });
     face.front(DARK, [-0.06, 0.06], 0.05, [z - 0.06, z + 0.08]);
-    chain(mason, [u, from + 0.05, z], [side * (half - 0.05), lands - 0.12, DECK + 0.02]);
+    if (!isWound) chain(mason, [u, from + 0.05, z], [side * (half - 0.05), lands - 0.12, DECK + 0.02]);
   }
 
   // The stone it lands on: a pier in the moat, and an arch from there to the far bank.
@@ -675,11 +676,11 @@ export function buildApproach(maker: MeshMaker, approach: Approach) {
 export const ROAD = 0.03;
 
 /** Draws what stands before a gate. A plain gate has nothing. */
-export function buildEntrance(maker: MeshMaker, entrance: Entrance) {
+export function buildEntrance(maker: MeshMaker, entrance: Entrance, isWound = false) {
   const mason = new Mason(maker, entrance);
   const { gatehouse: house, bridge } = entrance;
   if (house) gatehouse(mason, house, entrance.back, bridge);
-  if (house && bridge) moatBridge(mason, bridge, house.arch);
+  if (house && bridge) moatBridge(mason, bridge, house.arch, isWound);
   if (house && entrance.barbican) barbican(mason, entrance.barbican, house.arch);
   if (entrance.porch) porch(mason, entrance.porch, entrance.back);
 }

@@ -4,6 +4,7 @@ import type { Machine } from '../../machines/machine';
 import type { MachineChoice, MachineName } from '../../machines/names';
 import type { Building } from '../feature';
 import { mill } from './mill';
+import { treadwheel } from './treadwheel';
 import { waterworks } from './waterworks';
 
 export interface MachineMaker {
@@ -13,6 +14,6 @@ export interface MachineMaker {
   make(castle: Building): Machine | undefined;
 }
 
-export const MAKERS: readonly MachineMaker[] = [waterworks, mill];
+export const MAKERS: readonly MachineMaker[] = [treadwheel, waterworks, mill];
 
 export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name }) => asked === 'all' || asked === name);

@@ -7,7 +7,7 @@ import { box, Parts } from './parts';
 import { POOL } from './water';
 
 /** How broad the wheel is across its paddles, where its outer bearing is, and how far its axle goes in through the wall. */
-export const WHEEL = { broad: 0.55, bearing: 0.55, inwards: 1.7, paddles: 18 } as const;
+export const WHEEL = { broad: 0.55, bearing: 0.55, inwards: 1.4, paddles: 18 } as const;
 
 /**
  * An undershot wheel, which the river turns by its paddles. Its axle points along x, out over the water, where it lies on

@@ -8,6 +8,8 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { walkToo } from './askedRooms';
+import { isByMill } from './machines/millPlace';
+import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
@@ -172,6 +174,7 @@ class Dresser {
       return !this.isBlind(this.storeys, room.floor, cell.id, i) && !this.hasWay(room.floor, cell.id, side) && !this.along.isAlong(this.storeys, room.floor, cell.id, i)
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     });
+    for (const place of machinesStandOn(this.storeys)) walkToo(this.storeys.plan, place);
     if (this.climbTo) for (const way of plan.climbingTower ? roundStops(this.storeys, this.climbTo.way) : [[...this.climbTo.way]]) walkToo(this.storeys.plan, way);
     this.chooseWindows();
     this.castle = this.building();
@@ -226,7 +229,7 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
-    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side);
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side) || isByMill(storeys, floor, cell, side);
     return {
       plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),

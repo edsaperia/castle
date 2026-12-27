@@ -7,6 +7,7 @@ import { startMachine } from '../../machines/run';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
 import { DRAWN } from '../machines/drawn';
+import { machineSolids } from '../machines/gateWorks';
 import { makersOf } from '../machines/makers';
 
 declare module '../feature' {
@@ -38,6 +39,8 @@ export const machines = feature({
     return [made];
   }),
 
+  solids: machineSolids,
+
   view: ({ materials }) => ({ castle: { dressed }, rooms }) => {
     if (!dressed.machines.length) return {};
     const runs = dressed.machines.map(startMachine);
@@ -45,7 +48,7 @@ export const machines = feature({
     const outside = new THREE.Group();
     outside.name = 'Machines';
     const drawn = runs.flatMap((run) => run.machine.parts.flatMap((part) => {
-      const own = DRAWN[part.kind]?.(part, materials);
+      const own = DRAWN[part.kind]?.(part, materials, dressed.storeys.plan);
       if (!own) return [];
       const { at, yaw, room, id } = part;
       own.object.position.set(at.x, at.y, at.z);

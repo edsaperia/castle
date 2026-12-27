@@ -53,7 +53,7 @@ describe('the waterworks of Goosemere', () => {
 
 describe('the mill of Bearbridge', () => {
   let castle: DressedCastle;
-  inHooks('bearbridge', 3, (made) => { castle = made; });
+  inHooks('bearbridge', 2, (made) => { castle = made; });
 
   it('has its wheel in the river, with nothing but sky over it', () => {
     const { at: { x, y, z }, size } = partOf(castle.machines[0], 'wheel');
@@ -65,12 +65,32 @@ describe('the mill of Bearbridge', () => {
     for (const floor of [1, 2]) expect(castle.storeys.at(floor, cell)).toBeUndefined();
   });
 
+  it('drives its stones and its hoist from the wheel, part by part, all in one room but the wheel', () => {
+    const [machine] = castle.machines;
+    expect(['wheel', 'pit wheel', 'upright shaft', 'millstones', 'sack hoist'].map((id) => partOf(machine, id).by)).toEqual([['sluice'], ['wheel'], ['pit wheel'], ['upright shaft'], ['upright shaft']]);
+    expect(new Set(['pit wheel', 'upright shaft', 'millstones', 'sack hoist'].map((id) => partOf(machine, id).room)).size).toBe(1);
+  });
+
+  it('turns the stones 24 times to 9 of the wheel, as its pegs and staves have it', () => {
+    const run = startMachine(castle.machines[0]);
+    run.tick(10);
+    expect(Math.abs(run.movedOf('millstones') / run.movedOf('wheel'))).toBeCloseTo(24 / 9, 6);
+    // Facing in from the wall, it is seen to go the other way round from the wheel, which faces out.
+    expect(run.movedOf('pit wheel')).toBeCloseTo(-run.movedOf('wheel'), 6);
+  });
+
+  it('has nothing of the furniture where its works are', () => {
+    const stones = partOf(castle.machines[0], 'millstones');
+    const near = castle.furnishings.pieces.filter(({ room, at: [x, y], block }) => room === stones.room && block && Math.hypot(x - stones.at.x, y + stones.at.z) < 0.75);
+    expect(near).toEqual([]);
+  });
+
   it('turns while its sluice is up', () => {
     const run = startMachine(castle.machines[0]);
     expect(run.stateOf('wheel')).toBe('going');
     run.fail('sluice', 'shut');
     run.tick(4);
-    expect(run.speedOf('wheel')).toBe(0);
+    for (const id of ['wheel', 'pit wheel', 'millstones', 'sack hoist']) expect(run.speedOf(id), id).toBe(0);
   });
 });
 
