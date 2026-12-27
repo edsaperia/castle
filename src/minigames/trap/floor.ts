@@ -71,10 +71,10 @@ export function workOut(floor: TrapFloor, opened: ReadonlySet<number>, known: Re
   for (const a of facts) for (const b of facts) {
     if (a === b) continue;
     const onlyA = [...a.of].filter((stone) => !b.of.has(stone));
-    if (!onlyA.length || onlyA.length === a.of.size) continue;
+    if (onlyA.length === a.of.size) continue;
     const onlyB = [...b.of].filter((stone) => !a.of.has(stone));
-    // As many more are false round one as it has stones of its own: then all of those are, and none of the other's own.
-    if (a.count - b.count === onlyA.length) return { sound: onlyB, isFalse: onlyA, thought: 2 };
+    // As many more are false round one as it has stones of its own, which may be none: then all of those are, and none of the other's own.
+    if (onlyA.length + onlyB.length > 0 && a.count - b.count === onlyA.length) return { sound: onlyB, isFalse: onlyA, thought: 2 };
   }
   return undefined;
 }
