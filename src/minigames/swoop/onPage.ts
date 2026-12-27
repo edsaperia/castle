@@ -17,7 +17,9 @@ import { INTRO, resultWords, saysNow, taskOf } from './words';
 /** The middle of his body as he lies on the air, over his feet. */
 const MIDDLE = metres(0.7);
 /** Behind him as he flies: so far, so high over him, and how quickly it follows; and how long the camera takes down and up. */
-const CHASE = { back: metres(3.1), over: metres(1.15), ahead: metres(2.2), follows: 5 } as const;
+const CHASE = { back: metres(3.1), over: metres(1.5), ahead: metres(2.6), follows: 5 } as const;
+/** The bow is seen from so far, at the height of his chest. */
+const BOW = { far: metres(2.8), chest: metres(0.8) } as const;
 const COMES = 1.15;
 const OFF_STONE = metres(0.25);
 
@@ -34,12 +36,35 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
   const fingers = new Set<number>();
   let behind: { yaw: number; x: number; y: number; z: number } | undefined;
 
-  /** Where the eye was as he came to the end of the line: it stays there, and he takes his bow to it. */
+  /** Where the eye was as he came to the end of the line. From there it goes to `box`, where nothing is between it and him, and he takes his bow to it. */
   let stays: View | undefined;
+  let box: { x: number; y: number; z: number } | undefined;
+  /** The nearest to where the eye is of the places round him with room enough before him. */
+  function boxFor({ x, y, z }: View) {
+    const { ends } = run;
+    const chest = ends.y + BOW.chest;
+    const now = Math.atan2(x - ends.x, z - ends.z);
+    const all = Array.from({ length: 24 }, (_, i) => {
+      const way = now + (i * Math.PI) / 12;
+      const [dx, dz] = [Math.sin(way), Math.cos(way)];
+      const far = Math.min(BOW.far, (level.cast?.(ends.x, chest, ends.z, dx, 0, dz, BOW.far + OFF_STONE)?.distance ?? Infinity) - OFF_STONE);
+      return { x: ends.x + dx * far, y: chest + metres(0.15), z: ends.z + dz * far, worth: far / BOW.far - Math.abs(turnBy(now, way)) * 0.12 };
+    });
+    const best = all.reduce((a, b) => (b.worth > a.worth ? b : a));
+    const [dx, dy, dz] = [best.x - x, best.y - y, best.z - z];
+    const far = Math.hypot(dx, dy, dz);
+    // With stone on the way there, it is a cut.
+    const isShut = far > 0.01 && (level.cast?.(x, y, z, dx / far, dy / far, dz / far, far)?.distance ?? Infinity) < far;
+    if (isShut) stays = { ...stays!, x: best.x, y: best.y, z: best.z, yaw: Math.atan2(best.x - run.at.x, best.z - run.at.z), pitch: 0 };
+    return best;
+  }
 
   function chase(seconds: number): View {
     const { at, yaw } = run;
     if (stays && (run.doing === 'lands' || run.doing === 'bows')) {
+      box ??= boxFor(stays);
+      const nears = 1 - Math.exp(-4.5 * seconds);
+      stays = { ...stays, x: stays.x + (box.x - stays.x) * nears, y: stays.y + (box.y - stays.y) * nears, z: stays.z + (box.z - stays.z) * nears };
       const [dx, dy, dz] = [at.x - stays.x, at.y + metres(0.75) - stays.y, at.z - stays.z];
       const share = 1 - Math.exp(-4 * seconds);
       return (stays = { ...stays, yaw: stays.yaw + turnBy(stays.yaw, Math.atan2(-dx, -dz)) * share, pitch: stays.pitch + (Math.atan2(dy, Math.hypot(dx, dz)) - stays.pitch) * share });
@@ -94,7 +119,7 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     get says() {
       const now = saysNow(run);
       const left = run.lit.filter(Boolean).length;
-      return { task: taskOf(run), left: left > 0 ? `${left} alight` : 'all out', ...(now && { now }) };
+      return { task: taskOf(run), left: `${left > 0 ? `${left} alight` : 'all out'}${run.style > 0 ? ` · style ${run.style}` : ''}`, ...(now && { now }) };
     },
     intro: INTRO,
     // The whole picture is the button; the word is for a computer's key.
@@ -107,7 +132,7 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     counts: { clean: ['one candle', 'candles'], mistakes: ['one only flickered', 'only flickered'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run); },
-    ends: hall.ends,
+    get ends() { return run.ends; },
     others: [],
     // On his face as he bows.
     get shines() { return stays && run.doing === 'bows' ? { x: run.at.x + (stays.x - run.at.x) * 0.45, y: run.at.y + metres(1.5), z: run.at.z + (stays.z - run.at.z) * 0.45 } : undefined; },
@@ -129,6 +154,7 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
 export const swoop: Minigame = {
   name: 'swoop',
   label: 'One swoop',
+  beginLaid: (castle, laid) => swooping(laid as Hall, castle.level),
   begin(castle: OpenCastle, round, seed, room) {
     const search = findHall(castle, round, seed, room);
     for (;;) {

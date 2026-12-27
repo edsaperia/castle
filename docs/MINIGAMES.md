@@ -186,6 +186,16 @@ A rope and a bag of flour fall shorter than the rest, for the air slows them. Ev
 
 **In a heist:** Bat's own way seldom goes through a hall high enough, but Bat needs no way to one. So `src/heist/drops.ts` finds a room that a later beat of *another* of the crew goes through, where Bat can bring them something first and knock out whoever guards it: `findBringing(plan, castle, round, 'key')`. It is not in the plan yet: that is for the links between scenes ([HEIST.md](HEIST.md)). Of castles 1 to 12 all have a place for a drop, and seven have one on another's way. The search stops every few milliseconds, 9 ms at the longest on a computer, and takes 0.3 to 8 s in all. By itself the page looks for one all at once, in the largest rooms in an order from the seed: 0.1 to 1.7 s, and 5 s in castle 1, whose court is the largest.
 
+## One swoop (`src/minigames/swoop/`)
+
+Bat's third, and rough: it is being tried in heists (#222). A hall or a chamber is seen from above with its lid off, with 4 to 9 candles on stands. A finger draws **one line** through all of them, as long as his **breath** lasts; let go, he flies it, with the camera down behind him, and puts them out; and at the last he lands, turns and bows.
+
+- **What is shown is what he flies** (`line.ts`): he is languid, makes for a place a little ahead of him, and swings wide of a corner. A candle that he will put out turns blue. A line touched is taken up again from there; lifted with some left, it waits.
+- **Hold, and he rolls:** faster, and a trick, but with his wings shut he puts out nothing. A candle rolled past flickers and burns on, the row is broken, and it wants another line. Let go, he hurries round; the line is red where it is too late to begin a roll. Wings open again only just in time is a **close shave**. What a trick is worth, his **style**, grows with how many things went right in a row.
+- **Help:** after three lines that ran out of breath there is more of it; after 45 s the best line is shown in dots; after 100 s of nothing drawn he flies that by himself.
+- **Where:** any room of three cells or more with a ceiling and 20 m² of free air at the height of a flame (`hall.ts`). It is laid out with the best line through the candles worked out, and flown, before it is used, so there always is one; the breath is that line's length and 1.7 (round 1) to 1.12 (round 5) times as much.
+- **Rough:** the candles are its own, and the castle's lamps stay lit; there is no movement of his for rolling with his wings shut; its sounds are the others'.
+
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,

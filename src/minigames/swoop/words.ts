@@ -16,9 +16,10 @@ export function saysNow({ time, doing, happenings, lit, taken, line, isDrawing, 
   const last = happenings.at(-1);
   if (doing !== 'draws') {
     if (!last || time - last.at > SAID_FOR) return undefined;
-    if (last.kind === 'flickers') return 'It flickers, and burns on. Wings open!';
+    if (happenings.some(({ kind, at }) => kind === 'flickers' && time - at < SAID_FOR)) return 'It flickers, and burns on. Wings open!';
     if (last.kind === 'loop') return 'Oh, a loop.';
-    if (last.kind === 'opens' && last.run! > 1) return `${upper(inWords(last.run!))} in a row.`;
+    if (last.kind === 'out' && last.isShave) return 'By a whisker!';
+    if (last.kind === 'opens') return last.run! > 1 ? `Roll, and that is ${inWords(last.run!)} without a slip.` : 'And over.';
     if (last.kind === 'all out') return 'And out.';
     return undefined;
   }
@@ -32,7 +33,7 @@ export function saysNow({ time, doing, happenings, lit, taken, line, isDrawing, 
 
 export function resultWords({ hall, tricks, happenings, result }: SwoopRun): string {
   const lines = happenings.filter(({ kind }) => kind === 'sets off').length;
-  const did = [tricks.loops && `${inWords(tricks.loops)} loop${tricks.loops > 1 ? 's' : ''}`, tricks.rolls && `${inWords(tricks.rolls)} roll${tricks.rolls > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  const did = [tricks.shaves && `${inWords(tricks.shaves)} close shave${tricks.shaves > 1 ? 's' : ''}`, tricks.loops && `${inWords(tricks.loops)} loop${tricks.loops > 1 ? 's' : ''}`, tricks.rolls && `${inWords(tricks.rolls)} roll${tricks.rolls > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   const candles = `${upper(inWords(hall.candles.length))} candles, ${lines === 1 ? 'one swoop' : `${inWords(lines)} swoops`}`;
   return result!.grade === 'badly' && !did ? 'Dark, in the end.' : did ? `${candles}, ${did}.` : `${candles}.`;
 }

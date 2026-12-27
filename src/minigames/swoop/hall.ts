@@ -44,8 +44,9 @@ export interface Hall {
   /** A line through all of them, and how long he flies along it. */
   readonly best: readonly Place[];
   readonly length: number;
-  /** Where he comes down. */
+  /** Where he comes down at the end of that line, and other clear places on the floor, for the end of any other. */
   readonly ends: Spot;
+  readonly clear: readonly Place[];
   /** The room's own corners, on its floor. */
   readonly corners: readonly Place[];
 }
@@ -141,7 +142,7 @@ export function airOf(x0: number, z0: number, wide: number, deep: number, free: 
 const isHall = (room: Room) => !room.openToSky && !/stair|bridge|gallery|wallWalk/i.test(room.kind);
 
 /** The rooms that may do, the most of them first. */
-export const hallsOf = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isHall(room) && room.cells.length >= 4).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
+export const hallsOf = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isHall(room) && room.cells.length >= 3).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
 
 /** The free air in a room, all in one piece, or none if there is too little. It stops now and then. */
 function* airIn(storeys: Storeys, level: Level, room: Room, floor: number): Generator<void, Air | undefined> {
@@ -261,9 +262,14 @@ export function* layHall({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     const last = chosen[order.at(-1)!];
     const beside = Array.from({ length: 12 }, (_, k) => ({ x: last.x + Math.cos((k * Math.PI) / 6) * metres(1.3), z: last.z + Math.sin((k * Math.PI) / 6) * metres(1.3) })).find((one) => stands(one, metres(0.4)));
     if (!beside) continue;
+    const clear: Place[] = [];
+    for (const [k, at] of air.places.entries()) {
+      if (k % 40 === 0) yield;
+      if ([...chosen, ...clear].every((one) => Math.hypot(one.x - at.x, one.z - at.z) > metres(1)) && stands(at, metres(0.4))) clear.push(at);
+    }
     const heading = (from: Place, to: Place) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
     const corners = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.map(({ from: [x, y] }) => ({ x, z: -y })));
-    return { room: room.id, round, seed, floor, y: floor + HALL.high, air, start: { ...start, y: floor, yaw: heading(start, best[0]) }, candles: chosen, best, length: flown.at(-1)!.s, ends: { ...beside, y: floor, yaw: heading(beside, last) }, corners };
+    return { room: room.id, round, seed, floor, y: floor + HALL.high, air, start: { ...start, y: floor, yaw: heading(start, best[0]) }, candles: chosen, best, length: flown.at(-1)!.s, ends: { ...beside, y: floor, yaw: heading(beside, last) }, clear, corners };
   }
   return undefined;
 }

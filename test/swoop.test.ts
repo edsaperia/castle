@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { airOf, bestOrder, type Air, type Hall, type Place } from '../src/minigames/swoop/hall';
 import { createLine, flownAlong, passes } from '../src/minigames/swoop/line';
-import { FLYING, HALL, MEASURES } from '../src/minigames/swoop/measures';
+import { FLYING, HALL, MEASURES, TOO_LATE } from '../src/minigames/swoop/measures';
 import { onPicture, overHall, underFinger } from '../src/minigames/swoop/picture';
 import { startSwoop, type SwoopRun } from '../src/minigames/swoop/swoop';
 import { ROUNDS } from '../src/minigames/frame';
@@ -15,7 +15,7 @@ const CANDLES: Place[] = [{ x: 3, z: 1.5 }, { x: 7, z: 1.5 }, { x: 8.5, z: 5 }, 
 const START = { x: 1, z: 2, y: 0, yaw: -Math.PI / 2 };
 function hallOf(candles = CANDLES): Hall {
   const best = bestOrder(START, candles, air).flatMap((i, k, order) => air.round(k === 0 ? START : candles[order[k - 1]], candles[i]));
-  return { room: 'hall', round: 1, seed: 1, floor: 0, y: HALL.high, air, start: START, candles, best, length: flownAlong(START, best, air).at(-1)!.s, ends: { x: 2, y: 0, z: 7, yaw: 0 }, corners: [{ x: 0, z: 0 }, { x: 10, z: 8 }] };
+  return { room: 'hall', round: 1, seed: 1, floor: 0, y: HALL.high, air, start: START, candles, best, length: flownAlong(START, best, air).at(-1)!.s, ends: { x: 2, y: 0, z: 7, yaw: 0 }, clear: [{ x: 1, z: 1 }, { x: 8, z: 7 }, { x: 5, z: 7.4 }, { x: 9.4, z: 1 }], corners: [{ x: 0, z: 0 }, { x: 10, z: 8 }] };
 }
 const NONE = { touches: [], isHeld: false };
 /** Draws through some places without lifting, a tick for each, and lifts. */
@@ -101,6 +101,34 @@ describe('the swoop', () => {
     wait(run, ({ result }) => result !== undefined);
     expect(run.result!.mistakes).toBeGreaterThan(0);
     expect(run.lit.some(Boolean)).toBe(false);
+  });
+
+  it('hurries round in a roll once let go, and is open again in time for a candle that is not yet too near', () => {
+    const begins = (before: number, isLong = false) => {
+      const run = startSwoop(hallOf());
+      draw(run, [START, ...run.hall.best]);
+      const by = passes(run.line.flown, CANDLES[1])!.s;
+      wait(run, ({ s, speed }) => by - s < before * speed);
+      for (let i = 0; i < (isLong ? 30 : 1); i++) run.tick(TICK, { touches: [], isHeld: true });
+      wait(run, ({ s, doing }) => s > by + 0.1 || doing !== 'flies');
+      return { isOut: !run.lit[1], rolls: run.tricks.rolls };
+    };
+    expect(begins(TOO_LATE + 0.05)).toEqual({ isOut: true, rolls: 1 });
+    expect(begins(TOO_LATE - 0.15).isOut).toBe(false);
+    expect(begins(TOO_LATE + 0.05, true).isOut).toBe(false);
+  });
+
+  it('comes down on clear floor by the end of the line that was flown, whichever that was', () => {
+    const [run, other] = [startSwoop(hallOf()), startSwoop(hallOf())];
+    draw(run, [START, ...CANDLES]);
+    draw(other, [START, CANDLES[3], CANDLES[2], CANDLES[1], CANDLES[0]]);
+    for (const one of [run, other]) {
+      wait(one, ({ result }) => result !== undefined);
+      expect(one.lit.some(Boolean)).toBe(false);
+      expect(one.at).toMatchObject({ x: one.ends.x, y: 0, z: one.ends.z });
+    }
+    expect(run.ends).toMatchObject({ x: 5, z: 7.4 });
+    expect(other.ends).toMatchObject({ x: 1, z: 1 });
   });
 
   it('is over for one who does nothing at all', () => {

@@ -7,6 +7,8 @@ import type { View } from '../../player/walk';
 import { CLATTER_SHAPES } from '../../props/clatter';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
+import { FLYING, TOO_LATE } from './measures';
+import { passes } from './line';
 import type { SwoopRun } from './swoop';
 
 export interface SwoopView {
@@ -22,7 +24,7 @@ const WALLS = metres(1.2);
 const STAND = metres(0.7);
 const WICKS = [[0, 0.82], [0.16, 0.74], [-0.16, 0.74]] as const;
 const MOST = 2400;
-const [WARM, COOL, TAKEN, SMOKE] = [0xffb45a, 0xcdbcff, 0x8fd8ff, 0xb9b4c4].map((hex) => new THREE.Color(hex));
+const [WARM, COOL, TAKEN, SMOKE, SHUT] = [0xffb45a, 0xcdbcff, 0x8fd8ff, 0xb9b4c4, 0xff5a3c].map((hex) => new THREE.Color(hex));
 
 function glow(): THREE.DataTexture {
   const size = 64;
@@ -94,6 +96,8 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
   const [us, vs] = [corners.map(({ x, z }) => x * axes.right.x + z * axes.right.z), corners.map(({ x, z }) => x * axes.away.x + z * axes.away.z)];
   const extent = { left: Math.min(...us), right: Math.max(...us), near: Math.min(...vs), far: Math.max(...vs) };
   const colour = new THREE.Color();
+  /** Where on the line he comes by each candle; worked out once for each line flown. */
+  let [flownLine, bys]: [unknown, (number | undefined)[]] = [undefined, []];
 
   return {
     draw(run, seconds, lift) {
@@ -111,7 +115,7 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
         if (!lit[i] && one.level === 1) one.outAt = time;
         one.level = lit[i] ? 1 : Math.max(0, one.level - seconds / 0.22);
         const bent = run.happenings.some(({ kind, candle, at }) => kind === 'flickers' && candle === i && time - at < 0.7);
-        const trembles = 1 + 0.06 * Math.sin(time * 11 + i * 2) + 0.04 * Math.sin(time * 17 + i) - (bent ? 0.5 + 0.3 * Math.sin(time * 40) : 0);
+        const trembles = 1 + 0.06 * Math.sin(time * 11 + i * 2) + 0.04 * Math.sin(time * 17 + i) - (bent ? 0.3 + 0.2 * Math.sin(time * 40) : 0);
         const isTaken = taken[i] && doing === 'draws';
         (one.pool.material as THREE.MeshBasicMaterial).opacity = 0.75 * one.level * trembles;
         const halo = one.halo.material as THREE.SpriteMaterial;
@@ -133,6 +137,8 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
       });
       flames.instanceMatrix.needsUpdate = true;
       const skip = Math.max(1, Math.ceil(flown.length / MOST));
+      if (doing === 'flies' && flownLine !== flown) [flownLine, bys] = [flown, candles.map((one) => passes(flown, one)?.s)];
+      const late = Math.max(FLYING.speed * 0.5, run.speed) * TOO_LATE;
       let n = 0;
       if (doing !== 'bows' && doing !== 'lands') for (let i = 0; i < flown.length; i += skip) {
         const { x, z, yaw, s: along } = flown[i];
@@ -141,7 +147,10 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
         const [ox, oz] = [Math.cos(yaw) * wide, -Math.sin(yaw) * wide];
         places.set([x - ox, high, z - oz, x + ox, high, z + oz], n * 6);
         colour.copy(COOL).lerp(TAKEN, 0.5 + 0.5 * Math.sin(along * 2.2));
-        const shown = isPast ? Math.max(0, 0.5 - (s - along) * 0.4) : doing === 'flies' ? 0.4 * Math.max(0.25, 1 - (along - s) * 0.12) : 0.95;
+        // Too late here to begin a roll.
+        const isLate = doing === 'flies' && !isPast && bys.some((by, k) => by !== undefined && lit[k] && along <= by && by - along < late);
+        if (isLate) colour.copy(SHUT);
+        const shown = isLate ? 0.9 : isPast ? Math.max(0, 0.5 - (s - along) * 0.4) : doing === 'flies' ? 0.4 * Math.max(0.25, 1 - (along - s) * 0.12) : 0.95;
         for (const k of [0, 4]) shades.set([colour.r, colour.g, colour.b, shown], n * 8 + k);
         n++;
       }

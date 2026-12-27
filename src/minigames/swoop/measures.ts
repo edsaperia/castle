@@ -9,24 +9,24 @@ export interface RoundMeasures {
   readonly breath: number;
 }
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { candles: 4, breath: 1.9 },
-  2: { candles: 5, breath: 1.6 },
-  3: { candles: 6, breath: 1.4 },
-  4: { candles: 7, breath: 1.28 },
-  5: { candles: 8, breath: 1.18 },
+  1: { candles: 4, breath: 1.7 },
+  2: { candles: 5, breath: 1.42 },
+  3: { candles: 7, breath: 1.26 },
+  4: { candles: 8, breath: 1.18 },
+  5: { candles: 9, breath: 1.12 },
 };
 
 export const HALL = {
   /** He flies so high over the floor, at the height of the candles' flames, and needs so much round him, and over him to rise into between two. */
   high: metres(1.5),
-  body: metres(0.55),
-  rise: metres(0.8),
+  body: metres(0.45),
+  rise: metres(0.55),
   /** The floor of a hall that will do: so much free air, in square units, and no more than this across, for it all to be seen. */
-  least: 12,
+  least: 5,
   widest: metres(26),
   /** Candles stand so far from each other, from where he begins, and from stone. */
-  apart: metres(2.4),
-  off: metres(0.75),
+  apart: metres(1.8),
+  off: metres(0.55),
 } as const;
 
 export const FLYING = {
@@ -34,7 +34,7 @@ export const FLYING = {
   speed: metres(5.2),
   inBends: 0.55,
   /** The tightest bend he makes: he is languid, and swings wide of a corner. */
-  bend: metres(0.95),
+  bend: metres(0.8),
   /** He makes for the line so far ahead of him. */
   ahead: metres(0.8),
   /** Wings open, he puts out a candle that he passes as near as this. */
@@ -42,12 +42,21 @@ export const FLYING = {
   /** Rolling, he goes so much faster, and each roll takes so long. */
   rolling: 1.2,
   roll: 0.6,
+  /** Let go in the middle of one, he hurries round so many times as fast. */
+  hurries: 2.4,
   /** From the floor to the line, and from the last of it to the floor again. */
   up: 0.9,
   down: 0.9,
   /** How long he takes his bow. */
   bow: 1.7,
 } as const;
+
+/** Begun nearer to a candle than this, in seconds, a roll is not over in time, however short the touch: the line is red there. */
+export const TOO_LATE = 0.3;
+/** Out of a roll so short a time before a candle is a close shave. */
+export const SHAVES = 0.28;
+/** What a trick is worth, times how many have gone right in a row. */
+export const WORTH = { roll: 10, loop: 25, shave: 30 } as const;
 
 /** After so many lines that left one burning, a line drawn is flown whatever is left, and there is more breath; after so many more they are left alone. */
 export const HELP = { after: 3, breath: 1.4, gives: 6 } as const;

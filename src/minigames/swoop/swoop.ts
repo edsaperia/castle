@@ -3,12 +3,13 @@
 // is a trick, but with his wings shut he puts out nothing.
 import { judge, type Happening, type MinigameResult } from '../frame';
 import type { Hall, Place } from './hall';
+import type { Spot } from '../minigame';
 import { createLine, passes, type Flown, type Line } from './line';
-import { FLYING, HALL, HELP, MEASURES, PLANNED } from './measures';
+import { FLYING, HALL, HELP, MEASURES, PLANNED, SHAVES, WORTH } from './measures';
 
 /** `on the line` is a candle that the line being drawn has come by; `flickers` one that he rolled past; `out of breath` a line as long as it can be. */
 export type SwoopKind = 'on the line' | 'out of breath' | 'some left' | 'sets off' | 'out' | 'flickers' | 'rolls' | 'opens' | 'loop' | 'all out' | 'lands' | 'shown';
-export interface SwoopHappening extends Happening<SwoopKind> { readonly candle?: number; /** How many one after another, with the line unbroken. */ readonly run?: number }
+export interface SwoopHappening extends Happening<SwoopKind> { readonly candle?: number; /** How many one after another, with the line unbroken. */ readonly run?: number; /** His wings were open again only just in time for it. */ readonly isShave?: boolean }
 
 /** What a finger did in this tick, where it is over the hall, and whether anything is held. */
 export interface SwoopAsked { readonly touches: readonly { readonly kind: 'down' | 'move' | 'up' | 'lost'; readonly at: Place }[]; readonly isHeld: boolean }
@@ -35,12 +36,16 @@ export interface SwoopRun {
   /** How far along the line he is. */
   readonly s: number;
   /** Tricks done, and how many things went right one after another. */
-  readonly tricks: { readonly rolls: number; readonly loops: number };
+  readonly tricks: { readonly rolls: number; readonly loops: number; readonly shaves: number };
+  /** What the showing off is worth: each trick by how many went right in a row before it. */
+  readonly style: number;
   readonly combo: number;
   /** The best line is shown, for one who has been at it for long. */
   readonly isShown: boolean;
   readonly happenings: readonly SwoopHappening[];
   readonly par: number;
+  /** Where he comes down: as near as there is clear floor to the end of the line he flew. */
+  readonly ends: Spot;
   readonly result: MinigameResult | undefined;
   tick(seconds: number, asked: SwoopAsked): void;
 }
@@ -52,6 +57,9 @@ const [SHOWN, FLOWN] = [45, 100];
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
+
+/** What the plan gives for a hall. */
+export const parFor = ({ candles, length }: Pick<Hall, 'candles' | 'length'>): number => Math.round(PLANNED.looks + candles.length * PLANNED.each + length / FLYING.speed);
 
 export function startSwoop(hall: Hall): SwoopRun {
   const { candles, air, round, y: high, floor } = hall;
@@ -67,12 +75,21 @@ export function startSwoop(hall: Hall): SwoopRun {
   let passed: { candle: number; s: number }[] = [];
   /** How far round he has gone one way, for a loop. */
   let wound = 0;
-  const tricks = { rolls: 0, loops: 0 };
+  const tricks = { rolls: 0, loops: 0, shaves: 0 };
+  let style = 0;
+  /** When his wings last came open again after a roll. */
+  let openAt = -9;
+  /** Something went right: the row grows, and a trick in it is worth as much as the row is long. */
+  const goesOn = (worth = 0) => {
+    combo++;
+    style += worth * combo;
+  };
   let [combo, flickers, clean] = [0, 0, 0];
   let [isShown, isHelped] = [false, false];
   let isOutOfBreath = false;
+  let { ends } = hall;
   let result: MinigameResult | undefined;
-  const par = Math.round(PLANNED.looks + candles.length * PLANNED.each + hall.length / FLYING.speed);
+  const par = parFor(hall);
   const happenings: SwoopHappening[] = [];
   const tell = (kind: SwoopKind, more: Partial<SwoopHappening> = {}) => { happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time, ...more }); };
   const now = (next: SwoopRun['doing']) => { [doing, since] = [next, time]; };
@@ -136,10 +153,11 @@ export function startSwoop(hall: Hall): SwoopRun {
     lean += (clamp(bend * FLYING.bend, -1, 1) - lean) * (1 - Math.exp(-7 * seconds));
     if (isRolling) {
       if (roll === 0) tell('rolls');
-      roll += seconds / FLYING.roll;
+      roll += (seconds / FLYING.roll) * (isHeld ? 1 : FLYING.hurries);
       if (roll >= 1) {
         tricks.rolls++;
-        combo++;
+        goesOn(WORTH.roll);
+        openAt = time;
         tell('opens', { run: combo });
         // Still held, he goes straight into another.
         roll = isHeld ? 1e-6 : 0;
@@ -156,8 +174,11 @@ export function startSwoop(hall: Hall): SwoopRun {
       } else {
         lit[candle] = false;
         clean++;
-        combo++;
-        tell('out', { candle, run: combo });
+        // Open again only just in time.
+        const isShave = time - openAt < SHAVES;
+        if (isShave) tricks.shaves++;
+        goesOn(isShave ? WORTH.shave : 0);
+        tell('out', { candle, run: combo, ...(isShave && { isShave }) });
       }
     }
     // Round and round one way is a loop; a bend the other way begins again.
@@ -166,7 +187,7 @@ export function startSwoop(hall: Hall): SwoopRun {
     if (Math.abs(wound) > Math.PI * 1.9) {
       wound = 0;
       tricks.loops++;
-      combo++;
+      goesOn(WORTH.loop);
       tell('loop', { run: combo });
     }
     const off = Math.min(...passed.filter(({ candle, s: by }) => lit[candle] || Math.abs(by - s) < 2).map(({ s: by }) => Math.abs(by - s)), 9);
@@ -185,6 +206,9 @@ export function startSwoop(hall: Hall): SwoopRun {
       now('draws');
     } else {
       tell('all out', { run: combo });
+      const off = (one: Place) => Math.hypot(one.x - from.x, one.z - from.z);
+      const down = hall.clear.filter((one) => air.isOpen(from, one)).sort((a, b) => off(a) - off(b))[0];
+      if (down) ends = { x: down.x, y: floor, z: down.z, yaw: from.yaw };
       now('lands');
     }
   }
@@ -196,18 +220,18 @@ export function startSwoop(hall: Hall): SwoopRun {
     get at() {
       if (doing === 'flies') { const { x, z } = on(s); return { x, y, z }; }
       if (doing === 'draws') return { ...from, y };
-      const { ends } = hall;
       const k = doing === 'bows' ? 1 : ease((time - since) / FLYING.down);
       return { x: from.x + (ends.x - from.x) * k, y: y + (ends.y - y) * k, z: from.z + (ends.z - from.z) * k };
     },
     get yaw() {
       if (doing === 'flies') return on(s).yaw;
       if (doing === 'draws') return from.yaw;
-      const turn = Math.atan2(Math.sin(hall.ends.yaw - from.yaw), Math.cos(hall.ends.yaw - from.yaw));
+      const turn = Math.atan2(Math.sin(ends.yaw - from.yaw), Math.cos(ends.yaw - from.yaw));
       return from.yaw + turn * (doing === 'bows' ? 1 : ease((time - since) / FLYING.down));
     },
+    get ends() { return ends; },
     get lean() { return lean; }, get roll() { return roll; }, get speed() { return doing === 'flies' ? speed : 0; }, get s() { return s; },
-    get combo() { return combo; }, get isShown() { return isShown; }, get result() { return result; },
+    get combo() { return combo; }, get style() { return style; }, get isShown() { return isShown; }, get result() { return result; },
     tick(seconds, asked) {
       if (result) return;
       time += seconds;
@@ -236,7 +260,7 @@ export function startSwoop(hall: Hall): SwoopRun {
         tell('lands');
         now('bows');
       } else if (doing === 'bows' && time - since >= FLYING.bow) {
-        result = judge({ seconds: time, par: par + (tricks.rolls + tricks.loops) * PLANNED.trick, noises: 0, mistakes: flickers, clean }, isHelped);
+        result = judge({ seconds: time, par: par + (tricks.rolls + tricks.loops + tricks.shaves) * PLANNED.trick, noises: 0, mistakes: flickers, clean }, isHelped);
       }
     },
   };
