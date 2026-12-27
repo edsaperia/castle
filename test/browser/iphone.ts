@@ -824,6 +824,28 @@ async function heist() {
   }
   step(`with a step ticked, the line and the beat, three lines, the words are still clear of the cog, the stick and the buttons: ${Math.round(tallest.bottom - tallest.top)} px high`);
 
+  // Each transition between the crew on its own, as the cog's *Cuts* and *Try a cut* play it, on a phone held sideways;
+  // and the copy of the last picture, taken in the picture it is drawn in, has a picture in it: an iPhone hands back an
+  // empty one otherwise.
+  for (const kind of ['wipe', 'iris', 'straight'] as const) {
+    await page.evaluate((kind: string) => {
+      const select = document.querySelector<HTMLSelectElement>('#heist-cuts')!;
+      select.value = kind;
+      select.dispatchEvent(new Event('change'));
+      document.querySelector<HTMLButtonElement>('#heist-try-cut')!.click();
+    }, kind);
+    // Held as it begins, and put part of its way for its picture: a slow machine draws too few pictures to catch it.
+    await page.waitForFunction(() => { const checks = (window as any).castleChecks; if (!checks.cut().isPlaying) return false; checks.hold(true); return true; }, null, { ...limit, polling: 'raf' });
+    await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), kind === 'straight' ? 0.2 : 0.4);
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await phone.picture(`heist-cut-${kind}`);
+    await page.evaluate(() => (window as any).castleChecks.hold(false));
+    const copied = await page.evaluate(() => (window as any).castleChecks.cut().copied);
+    assert.equal(copied, true, `the copy of the picture for a ${kind} has nothing in it`);
+    await page.waitForFunction(() => !(window as any).castleChecks.cut().isPlaying && !(window as any).castleChecks.heist.isCutting, null, limit);
+  }
+  step('each transition plays on its own from the cog, over the whole picture, and its copy of the last picture is not empty');
+
   await page.reload();
   await phone.made();
   await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);

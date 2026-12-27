@@ -68,6 +68,8 @@ step(`a plan of ${count} beats is made; the player is the fox on the wall-walk, 
 await page.evaluate(() => {
   (window as any).heard = [];
   addEventListener('heist-cue', (event) => (window as any).heard.push((event as CustomEvent).detail));
+  (window as any).cuts = [];
+  addEventListener('heist-cut', (event) => (window as any).cuts.push((event as CustomEvent).detail));
 });
 // A few steps along from the start on the wall-walk.
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
@@ -135,6 +137,8 @@ if (segments.length >= 3) {
 
 // Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
 let isThingSeen = false;
+/** The kinds of cut a picture has been taken of. */
+const pictured = new Set<string>();
 const whose = await heist<string[]>('heist.plan.beats.map(({ who }) => who)');
 /** Where each of the crew was last. */
 const last = new Map(starts.map(({ who, at }) => [who, at]));
@@ -161,6 +165,19 @@ for (let i = 0; i < count; i++) {
     step(`a beat's place reached is said bigger: "${arrived}"`);
   }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
+  // A cut to the next of the crew, if it is someone else's beat: a picture of each kind, held part of the way through.
+  if (pictures && i < count - 1 && whose[i + 1] !== whose[i]) {
+    // Held as it begins, and put part of its way: a slow machine draws too few pictures to catch it.
+    const playing = await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (heist.cut && cut().isPlaying) { hold(true); return heist.cut.kind; } return !heist.isCutting && heist.clock.beat > 0 && 'over'; }, null, { timeout: 15_000, polling: 'raf' });
+    const kind = await playing.jsonValue() as string;
+    if (kind !== 'over' && !pictured.has(kind)) {
+      await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), kind === 'straight' ? 0.2 : 0.4);
+      await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+      await picture(`heist-cut-${kind}-to-the-${whose[i + 1]}`);
+      pictured.add(kind);
+    }
+    await page.evaluate(() => (window as any).castleChecks.hold(false));
+  }
   last.set(whose[i], end);
   if (i < count - 1) {
     // The picture is of whoever is next, where they were, and the next beat's line.
@@ -196,6 +213,16 @@ step(`each beat shows in turn; the last, the crown, takes it off its stand and e
 const heard = await page.evaluate(() => (window as any).heard as string[]);
 for (const cue of ['right', 'arrived', ...(isWrongTried ? ['wrong'] : [])]) assert.ok(heard.includes(cue), `the cue "${cue}" among ${JSON.stringify(heard)}`);
 step(`the cues for sounds were sent: ${[...new Set(heard)].join(', ')}`);
+// The cuts between the crew: each begun, its picture changed and ended, and the copy of the last picture not empty (an
+// iPhone hands back an empty one if it is not taken in the picture it is drawn in).
+const cuts: { kind: string; from: string; to: string; phase: string }[] = await page.evaluate(() => (window as any).cuts);
+const kinds = [...new Set(cuts.map(({ kind }) => kind))];
+if (new Set(whose).size > 1) {
+  for (const phase of ['start', 'switch', 'end']) assert.ok(cuts.some((one) => one.phase === phase), `a cut's ${phase} among ${JSON.stringify(cuts)}`);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
+  assert.equal(cuts.filter(({ phase }) => phase === 'start').length, cuts.filter(({ phase }) => phase === 'end').length);
+}
+step(`the picture cut between the crew ${cuts.filter(({ phase }) => phase === 'start').length} times, by ${kinds.join(', ')}; the copy of the picture was not empty`);
 
 // Start again, and wait at the gate too long: the plan is blown.
 await page.click('#heist button');
