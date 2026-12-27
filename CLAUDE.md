@@ -63,8 +63,13 @@ When this file describes the code differently from how it is, follow the code, s
   - The swing (Bat along his own way, from chandelier to beam to bell rope, a rough minigame): `src/minigames/swing/` ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The swing*).
   - Dog's push (Sokoban in the castle's rooms, a minigame): `src/minigames/push/`, seen from high above with the room's lid off as off a doll's house (`src/castle/lid.ts`) ([docs/PUSH.md](docs/PUSH.md)).
   - Dog's barge (wind up, let go, and slide through whatever is in the way, a minigame; rough): `src/minigames/barge/`, on the push's floor and under its lid ([docs/BARGE.md](docs/BARGE.md)).
+<<<<<<< HEAD
   - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
   - Dog's topple (armour, bookcases and columns turned to fall one on another, and one ram; a minigame, rough): `src/minigames/topple/`, on the barge's floor and set ([docs/TOPPLE.md](docs/TOPPLE.md)).
+=======
+  - Dog's topple (armour, bookcases and columns turned to fall one on another, and one ram; a minigame, rough): `src/minigames/topple/`, on the barge's floor and set ([docs/TOPPLE.md](docs/TOPPLE.md)).
+  - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
+>>>>>>> origin/claude/night-batch-26
   - The narrator's voice, which is Fox's: `src/narrator/` says the heist's lines from recordings joined together (`recordings.pack`), told what to say by `src/heist/spoken.ts`; `tools/narrator/` chooses the phrases and makes the recordings ([docs/NARRATOR.md](docs/NARRATOR.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
   - `src/castle/`: the combined castle ([docs/CASTLE.md](docs/CASTLE.md)): it dresses a floor plan as stone, furnishes it, puts it on its land, all on other threads (`tasks.ts`), and draws what can be seen.
@@ -186,8 +191,14 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **the drop**: the minigame in which Bat lets things go on guards' heads and into friends' paws. **mark** (of the drop): where it would fall if let go now, green when that is a hit. **ring** (of the drop): the circle round whoever it is for. **seat**: the one place it is seen from. **bringing**: a drop for another of the crew, where their own way goes later.
 - **one swoop**: the minigame in which Bat flies one drawn line and puts out every candle. **breath**: how long the line may be. **style**: what his tricks are worth: a **roll**, a **loop** or a **close shave**, wings open again only just before a candle.
 - **the barge**: Dog's minigame of sliding on a polished floor. **charge** (hers): one run of it. **force**: how hard she is wound up, 1 to 4, and so how much she breaks before she stops. **barricade** / **bars**: what is over the way out / how much force it takes.
+<<<<<<< HEAD
 - **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
 - **the topple**: Dog's minigame of dominoes. **run** (of the topple): what comes down for one ram. **weight** (of the barricade): how many a run must bring down to break it. **reach** (of a thing that falls): how many squares it falls over.
 - **the swing**: the minigame in which Bat swings through rooms and never touches the floor. **row**: how many tricks in it are joined, one to the next. **bell rope**: the last thing he swings on.
+=======
+- **the topple**: Dog's minigame of dominoes. **run** (of the topple): what comes down for one ram. **weight** (of the barricade): how many a run must bring down to break it. **reach** (of a thing that falls): how many squares it falls over.
+- **the swing**: the minigame in which Bat swings through rooms and never touches the floor. **row**: how many tricks in it are joined, one to the next. **bell rope**: the last thing he swings on.
+- **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
+>>>>>>> origin/claude/night-batch-26
 - **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
 - **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.
