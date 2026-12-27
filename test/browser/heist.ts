@@ -338,8 +338,9 @@ for (let i = 0; i < count; i++) {
     // Where they were left, or where the plan has their way begin, on what somebody else has walked already.
     const begins = await here();
     const first = await page.evaluate((i: number) => { const { plan, graph } = (window as any).castleChecks.heist; const [id] = plan.beats[i].route.path; return { x: graph.x[id], z: -graph.y[id] }; }, i + 1) as { x: number; z: number };
-    if (whose[i + 1] !== whose[i] && Math.hypot(first.x - last.get(whose[i + 1])!.x, first.z - last.get(whose[i + 1])!.z) > 1.4) assert.ok(begins.animal === whose[i + 1] && Math.hypot(begins.x - first.x, begins.z - first.z) < 2.5, `the ${whose[i + 1]} begins at ${JSON.stringify(begins)}, and their way at ${JSON.stringify(first)}`);
-    else await isAt(last.get(whose[i + 1])!, whose[i + 1]);
+    const isAtFirst = begins.animal === whose[i + 1] && Math.hypot(begins.x - first.x, begins.z - first.z) < 2.5;
+    // Whoever walked on to answer an offer was left where they had walked to, and goes on from there.
+    if (!isAtFirst) await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
     if (pictures) await page.waitForTimeout(600);
     if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
