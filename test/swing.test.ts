@@ -29,18 +29,16 @@ function plays(run: SwingRun, waits = 0.1, until = (_: SwingRun) => false) {
 }
 
 describe('the way of the swing', () => {
-  it('has things each of which can be reached from the last, in every round, with the bell rope at the end', () => {
-    for (const round of ROUNDS) for (const seed of [1, 2, 3]) {
-      const { things, length } = courseOf(round, seed)!;
-      expect(things.length).toBeGreaterThanOrEqual(MEASURES[round].things[0]);
-      expect(things.at(-1)!.kind).toBe('bell rope');
-      expect(things.at(-1)!.s).toBeLessThanOrEqual(length - WAY.last + 1e-6);
-      things.forEach((thing, i) => {
-        expect(thing.top).toBeLessThan(3.6);
-        expect(thing.top - thing.long - BODY.hangs - BODY.feet).toBeGreaterThanOrEqual(WAY.clear - 1e-6);
-        if (i) expect(momentOf(things[i - 1], thing, MEASURES[round].reach, () => 3.6)).toBeGreaterThanOrEqual(MEASURES[round].moment);
-      });
-    }
+  it.each(ROUNDS.flatMap((round) => [1, 2, 3].map((seed) => [round, seed] as const)))('has things each of which can be reached from the last, with the bell rope at the end: round %i, seed %i', (round, seed) => {
+    const { things, length } = courseOf(round, seed)!;
+    expect(things.length).toBeGreaterThanOrEqual(MEASURES[round].things[0]);
+    expect(things.at(-1)!.kind).toBe('bell rope');
+    expect(things.at(-1)!.s).toBeLessThanOrEqual(length - WAY.last + 1e-6);
+    things.forEach((thing, i) => {
+      expect(thing.top).toBeLessThan(3.6);
+      expect(thing.top - thing.long - BODY.hangs - BODY.feet).toBeGreaterThanOrEqual(WAY.clear - 1e-6);
+      if (i) expect(momentOf(things[i - 1], thing, MEASURES[round].reach, () => 3.6)).toBeGreaterThanOrEqual(MEASURES[round].moment);
+    });
   });
 
   it('is none where it is too short, too low, or under the sky, and hangs nothing from the sky on the way', () => {
@@ -59,14 +57,12 @@ describe('the way of the swing', () => {
 });
 
 describe('the swing', () => {
-  it('is done in one line by letting go when the way ahead is green', () => {
-    for (const round of ROUNDS) {
-      const run = plays(startSwing(courseOf(round)!));
-      expect(run.result, `${round}`).toMatchObject({ grade: 'well', mistakes: 0 });
-      expect(run.joined).toBe(run.course.things.length - 1);
-      expect(run.y).toBeCloseTo(BODY.feet, 5);
-      expect(run.s).toBeCloseTo(run.course.things.at(-1)!.s, 5);
-    }
+  it.each(ROUNDS)('is done in one line by letting go when the way ahead is green, in round %i', (round) => {
+    const run = plays(startSwing(courseOf(round)!));
+    expect(run.result, `${round}`).toMatchObject({ grade: 'well', mistakes: 0 });
+    expect(run.joined).toBe(run.course.things.length - 1);
+    expect(run.y).toBeCloseTo(BODY.feet, 5);
+    expect(run.s).toBeCloseTo(run.course.things.at(-1)!.s, 5);
   });
 
   it('is green just where letting go carries him to the next', () => {
@@ -94,13 +90,14 @@ describe('the swing', () => {
   });
 
   it('is worth more for a later catch, which leaves time for a turn', () => {
-    const late = startSwing(courseOf(3)!);
+    const course = courseOf(3)!;
+    const late = startSwing(course);
     let good = 0;
     while (!late.result && late.time < 200) {
       good = late.ahead?.isGood ? good + TICK : 0;
       late.tick(TICK, late.doing === 'hangs' ? good <= 0.1 : late.doing === 'flies' ? late.isNear && late.spin > 2 * Math.PI * 0.95 : true);
     }
-    const early = startSwing(courseOf(3)!);
+    const early = startSwing(course);
     good = 0;
     while (!early.result && early.time < 200) {
       good = early.ahead?.isGood ? good + TICK : 0;
@@ -109,6 +106,21 @@ describe('the swing', () => {
     expect(early.turns).toBe(0);
     expect(late.turns).toBeGreaterThan(0);
     expect(late.style).toBeGreaterThan(early.style);
+  });
+
+  it('warns, for most of a quarter of a second, before the next is out of reach', () => {
+    const run = plays(startSwing(courseOf(1)!), 0.1, ({ doing }) => doing === 'flies');
+    let [near, late, wasLate] = [0, 0, false];
+    while (run.doing === 'flies') {
+      if (run.isNear) near++;
+      if (run.isLate) late++;
+      if (run.isNear) wasLate = run.isLate;
+      run.tick(TICK, false);
+    }
+    expect(wasLate).toBe(true);
+    expect(late).toBeGreaterThanOrEqual(9);
+    expect(late).toBeLessThanOrEqual(16);
+    expect(near).toBeGreaterThan(late * 1.5);
   });
 
   it('is over for one who does nothing at all, or only holds on', () => {
