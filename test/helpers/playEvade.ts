@@ -37,7 +37,7 @@ export function playEvade(run: EvadeRun, late = 0): EvadeRun {
 
 interface Page { evaluate<A>(act: (asked: A) => void, asked: A): Promise<void> }
 
-/** The same in the castle's page, for the browser checks, looking the way they go. With `straight`, they walk on with no thought of the guards. */
+/** The same in the castle's page, for the browser checks, looking the way they go. With `straight`, they walk on with no thought of the guards, and stand still as soon as one notices them. */
 export const playEvadeOut = (page: Page, straight = false): Promise<void> => page.evaluate((straight) => {
   const { playing } = (window as any).castleChecks.minigames;
   const { run } = playing;
@@ -65,6 +65,8 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
         to = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
       }
     }
+    // With no thought of the guards, until one of them notices: then they stand stock still in his light.
+    if (straight && run.guards.some(({ state }: { state: string }) => state !== 'patrolling')) to = { x, z };
     const [dx, dz] = [(to.x - x) * 5, (to.z - z) * 5];
     const size = Math.max(1, Math.hypot(dx, dz));
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];

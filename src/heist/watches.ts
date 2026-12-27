@@ -40,6 +40,15 @@ export function* placeScenes(plan: Plan, dressed: Pick<DressedCastle, 'storeys'>
   return yield* placeWatches(yield* placeGames(plan, dressed, level, names), dressed, level, names, graph);
 }
 
+/** The same all at once, for a page that has nothing else to do. */
+export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
+  const placing = placeScenes(...asked);
+  for (;;) {
+    const { done, value } = placing.next();
+    if (done) return value;
+  }
+}
+
 export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'storeys'>, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x3e19);
   const beats = [...plan.beats];
