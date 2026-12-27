@@ -33,6 +33,8 @@ export interface TrapPlace { readonly ground: TrapGround; readonly board: Board 
 /** Mouse's own height, under which a stone has to be clear; and how level with the rest it has to be. */
 const HEAD = metres(1.2);
 const LEVEL = metres(0.05);
+/** Nothing stands so near a stone's middle: a column's foot where four stones meet is on all of them. */
+const REACH = SLAB * 0.6;
 /** Of a board's stones, at least so many have to be there and to be come to. */
 const ENOUGH = 0.8;
 /** The room's plan is this much larger than its stones, for its walls. */
@@ -78,7 +80,7 @@ function clearIn({ dressed: { storeys }, level }: Castle, room: Room): { y: numb
     if (!([[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const).every(([a, b]) => own.has(storeys.cellAt(px + (ax * a + bx * b) * reach, py + (ay * a + by * b) * reach) ?? ''))) continue;
     inside[row * wide + column] = 1;
     const at = level.surfaceBelow(px, -py, y + metres(0.5), y - metres(0.5));
-    if (at !== undefined && Math.abs(at - y) < LEVEL && !level.nearest(px, -py, y + metres(0.08), y + HEAD, SLAB * 0.45)) clear[row * wide + column] = 1;
+    if (at !== undefined && Math.abs(at - y) < LEVEL && !level.nearest(px, -py, y + metres(0.08), y + HEAD, REACH)) clear[row * wide + column] = 1;
   }
   return { y, from, wide, high, clear, inside };
 }

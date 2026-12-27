@@ -58,8 +58,8 @@ describe.each([2, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
       if (!floor.open[stone]) continue;
       const at = stoneAt(place.ground, stone % floor.wide, Math.floor(stone / floor.wide));
       expect(stoneOn(place.ground, floor, at)).toBe(stone);
-      // Nothing from a hand's breadth over the stone to over Mouse's head, within a quarter of a metre of its middle.
-      expect(castle.level.nearest(at.x, at.z, at.y + metres(0.15), at.y + metres(1), metres(0.25))).toBeUndefined();
+      // Nothing from a hand's breadth over the stone to over Mouse's head, to beyond its edges and nearly to its corners: no column's foot between four of them.
+      expect(castle.level.nearest(at.x, at.z, at.y + metres(0.15), at.y + metres(1), metres(0.39))).toBeUndefined();
       expect(castle.level.surfaceBelow(at.x, at.z, at.y + metres(0.3), at.y - metres(0.3))).toBeCloseTo(at.y, 1);
     }
     expect(crossByThought(floor)).toBeDefined();
