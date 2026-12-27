@@ -28,6 +28,10 @@ export function planAt(share: number, told: number, isOffer = false): { readonly
   return { own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
 }
 
+/** Straight on from an answer given on the plan: what is done is drawn already, and only the pen goes on. */
+const GOES_ON = 2.1;
+export const goingOnAt = (share: number): ReturnType<typeof planAt> => ({ own: share, way: 1, tick: 1, gives: 1, on: share });
+
 /** The biggest choice in the game takes longer to read. */
 const OFFERED = 5.5;
 /** And with something told before it, there is still time for its words, which come after that. */
@@ -64,6 +68,8 @@ export interface TimelineAsk {
   readonly isSeen?: boolean;
   /** The offer between rounds is made on the plan, which is held for it. */
   readonly isOffer?: boolean;
+  /** The plan is on the picture already, with the offer just answered on it. */
+  readonly isAnswered?: boolean;
   /** For whoever has asked their device for less motion: no way down into the drawing. */
   readonly isStill?: boolean;
   /** The next begins in the sky with a way in of its own, so there is no opening shot. */
@@ -72,14 +78,14 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? planFor(isOffer, told) + told : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told) : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);
@@ -101,10 +107,10 @@ const SECOND = { usual: 0.55, offer: 0.25 } as const;
  * How far the telling over the plan has got, while a narrator may lengthen it. It never goes back: a plan made longer half
  * way through is, for a while, less far on, and would say its first line again, and lengthen itself again, for ever.
  */
-export function createTelling(isOffer: boolean, told = 0): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
+export function createTelling(isOffer: boolean, told = 0, isAnswered = false): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
   // What one has made so for another is told in the first line's time, so the second waits until it has been shown.
   const [part, usual] = [shareTold(told, isOffer), isOffer ? SECOND.offer : SECOND.usual];
-  const second = told > 0 ? part + Math.max(PLAN.told, usual) * (1 - part) : usual;
+  const second = isAnswered ? 0 : told > 0 ? part + Math.max(PLAN.told, usual) * (1 - part) : usual;
   let furthest = 0;
   const line = () => (furthest < second ? 0 : 1);
   return {

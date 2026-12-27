@@ -13,6 +13,8 @@ export async function toWatch(page: Page): Promise<number> {
   await until(page, 'heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
   const own: number = await read(page, 'heist.plan.beats.findIndex(({ game }) => game?.watch)');
   for (let i = 0; i < 60 && await read(page, 'heist.clock.beat') < own; i++) {
+    // The offer waits on the plan until it is answered.
+    await page.evaluate(() => { const { scenes } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); });
     await letBatIn(page);
     if (await read(page, 'minigames.isPlaying && minigames.playing.who !== "bat"')) {
       await playOut(page);
@@ -28,7 +30,12 @@ export async function toWatch(page: Page): Promise<number> {
     // Long enough to land and be cut away from: a cut waits until they stand.
     await page.waitForTimeout(2000);
   }
-  await until(page, `heist.clock.beat === ${own} && !heist.isCutting`);
+  // The offer before it waits on the plan until it is answered.
+  await page.waitForFunction((own: number) => {
+    const { heist, scenes } = (window as any).castleChecks;
+    if (scenes.isAsking) scenes.answer('deeper');
+    return heist.clock.beat === own && !heist.isCutting;
+  }, own, { timeout: 60_000, polling: 200 });
   await letBatIn(page);
   return own;
 }

@@ -4,7 +4,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import type { CriticalAnswer, FloorPlan, Room } from '../src/floorplan/floorPlan';
 import { nameRooms } from '../src/heist/places';
-import { criticalRefusals, type CriticalRoute, type CriticalStop, type CriticalWay } from '../src/recipe/criticalRoute';
+import { criticalRefusals, withWaysIn, type CriticalPlace, type CriticalRoute, type CriticalStop, type CriticalWay } from '../src/recipe/criticalRoute';
 import { readRecipe } from '../src/recipe/recipe';
 import { crewPaths, floorsFor, floorsOf } from '../src/topology/criticalStops';
 import { randomAsk } from './helpers/criticalAsks';
@@ -335,6 +335,30 @@ describe('an ask that cannot be read', () => {
     expect(rounds(0)).toEqual(['The critical route\'s stop "r0" is in round 0. Rounds are 1, 2, 3 and so on.']);
     const reading = readRecipe({ criticalRoute: { stops: [{ ...ASK.stops[1], purpose: 'observatory' as 'way' }], ways: [] } });
     expect(reading).toEqual({ ok: false, refusals: ['The critical route\'s stop "s2" is for "observatory", which no room is.'] });
+  });
+});
+
+describe('the places of an ask', () => {
+  const stop = (id: string, who: string): CriticalStop => ({ id, who, purpose: 'way', where: { height: 'low' }, rank: 'would like' });
+  const way = (from: string, to: string): CriticalWay => ({ from, to, climb: 'level', mostRooms: 8, rank: 'would like' });
+  const asked = (place: object): CriticalRoute => ({
+    stops: [stop('d1', 'dachshund'), stop('m1', 'mouse'), stop('m2', 'mouse')], ways: [way('m1', 'm2')],
+    places: [{ id: 'p', is: 'crossing', by: [{ who: 'dachshund', at: 'd1' }, { who: 'mouse', from: 'm1', to: 'm2' }], where: { height: 'low' }, least: { squares: [3, 3] }, rank: 'would like', ...place } as CriticalPlace],
+  });
+  it('are read, with somebody at each of them or on the way through', () => expect(criticalRefusals(asked({}))).toEqual([]));
+  it('are kept as the ways in are read', () => expect(withWaysIn(asked({})).places).toEqual(asked({}).places));
+  it.each([
+    ['another kind', { is: 'ballroom' }, 'is a "ballroom", which no place is'],
+    ['nobody', { is: 'great hall', by: [] }, 'has nobody who comes there'],
+    ['one alone at a crossing', { by: [{ who: 'mouse', at: 'm1' }] }, 'is a crossing, which takes two of the crew'],
+    ['somebody else’s stop', { by: [{ who: 'mouse', at: 'd1' }, { who: 'dachshund', at: 'd1' }] }, 'is to have mouse\'s stop "d1", and there is none'],
+    ['a way that nobody has', { by: [{ who: 'mouse', from: 'm2', to: 'm1' }, { who: 'dachshund', at: 'd1' }] }, 'is on mouse\'s way from "m2" to "m1", and there is none'],
+    ['no height', { where: {} }, 'has no height: "ground", "low", "high" or "top"'],
+    ['no squares', { least: { squares: [3, 0] } }, 'asks for less than nothing: its squares are two whole numbers, and its height is one'],
+  ])('are refused with %s', (_, change, why) => expect(criticalRefusals(asked(change))).toEqual([`The critical route's place "p" ${why}.`]));
+  it('are refused by one name twice', () => {
+    const { places, ...rest } = asked({});
+    expect(criticalRefusals({ ...rest, places: [...places!, ...places!] })).toEqual(['Two places of the critical route are called "p".']);
   });
 });
 

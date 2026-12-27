@@ -42,6 +42,8 @@ export interface BargeFloor {
   };
 }
 
+/** How many squares across and along each round's floor is. */
+export type SizeOf = (round: Round) => readonly [number, number];
 /** Rooms on either side of it: the one she came from, and the one she goes on to. Without them, any will do. */
 export interface OnTheWay { readonly from?: string; readonly to?: string }
 
@@ -62,10 +64,10 @@ const WALLS = metres(1.2);
 const KINDS: ReadonlySet<Room['kind']> = new Set(['chamber', 'corridor', 'storeRoom', 'cellar', 'crypt', 'gateHall', 'greatHall', 'destinationRoom', 'topRoom', 'cloister'] as Room['kind'][]);
 
 /** The floor a room has for a round, or for an easier one if that is all it has. It stops now and then, for a page with pictures to draw. */
-export function* findBargeFloor(storeys: Storeys, level: Level, round: Round, room: Room, { from, to }: OnTheWay = {}): Generator<void, BargeFloor | undefined> {
+export function* findBargeFloor(storeys: Storeys, level: Level, round: Round, room: Room, { from, to }: OnTheWay = {}, sizeOf: SizeOf = (one) => BARGE[one].size): Generator<void, BargeFloor | undefined> {
   if (!isIndoors(room) || !KINDS.has(room.kind)) return undefined;
   const own = new Set(room.cells);
-  const least = BARGE[1].size;
+  const least = sizeOf(1);
   // A cell is some 20 m², so a room of one or two has not the floor.
   if (room.cells.length < 3) return undefined;
   const cellsOf = (id: string | undefined) => (id === undefined ? undefined : new Set(storeys.plan.rooms.find((one) => one.id === id)?.cells));
@@ -133,7 +135,7 @@ export function* findBargeFloor(storeys: Storeys, level: Level, round: Round, ro
       if (++looked % 40 === 0) yield;
     }
 
-    for (const size of ROUNDS.filter((one) => one <= round).reverse().map((one) => BARGE[one].size).concat([[6, 4], [5, 4], [7, 3]])) {
+    for (const size of ROUNDS.filter((one) => one <= round).reverse().map(sizeOf).concat([[6, 4], [5, 4], [7, 3]])) {
       let best: { floor: BargeFloor; worth: number } | undefined;
       const [width, depth] = size;
       // The doorway ahead of the camera, to its right or to its left: never behind the near edge.
@@ -151,7 +153,8 @@ export function* findBargeFloor(storeys: Storeys, level: Level, round: Round, ro
           const square = facing === 0 ? (depth - 1) * width + slide : facing === 1 ? slide * width + width - 1 : slide * width;
           const joined = joinedFrom(open, width, depth, square);
           const count = joined.reduce((sum, one) => sum + one, 0);
-          const worth = count - Math.abs(slide - (slides - 1) / 2) * 0.1 + (facing === 0 ? 0 : 0.5);
+          // Straight ahead is best, and the right least: the buttons are there.
+          const worth = count - Math.abs(slide - (slides - 1) / 2) * 0.1 + (facing === 0 ? 1.5 : facing === 3 ? 1 : 0);
           if (count < ENOUGH * width * depth || (best && worth <= best.worth)) continue;
           const right = facing === 0 ? side : facing === 1 ? out : { x: -out.x, z: -out.z };
           const away = { x: right.z, y: 0, z: -right.x };
@@ -193,14 +196,14 @@ function seen(floor: BargeFloor): BargeFloor {
 }
 
 /** One anywhere in a castle, for a round and a seed: in `inRoom` if one is named. */
-export function* anyBargeFloor({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, BargeFloor | undefined> {
+export function* anyBargeFloor({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, inRoom?: string, sizeOf: SizeOf = (one) => BARGE[one].size): Generator<void, BargeFloor | undefined> {
   const rng = createRng((seed * 6151) ^ 0x2c9);
   const rooms = storeys.plan.rooms.filter((room) => (inRoom === undefined ? room.cells.length >= 4 && KINDS.has(room.kind) : room.id === inRoom)).map((room) => ({ room, order: rng() })).sort((a, b) => a.order - b.order);
   let small: BargeFloor | undefined;
   for (const { room } of rooms) {
-    const floor = yield* findBargeFloor(storeys, level, round, room);
+    const floor = yield* findBargeFloor(storeys, level, round, room, {}, sizeOf);
     if (!floor) continue;
-    if (floor.width * floor.height >= BARGE[round].size[0] * BARGE[round].size[1]) return floor;
+    if (floor.width * floor.height >= sizeOf(round)[0] * sizeOf(round)[1]) return floor;
     if (!small || floor.width * floor.height > small.width * small.height) small = floor;
   }
   return small;

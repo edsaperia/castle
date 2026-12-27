@@ -3,6 +3,11 @@
 export async function goDeeper(page: any): Promise<boolean> {
   const isOffered = () => page.evaluate(() => (window as any).castleChecks.heist.offer !== undefined) as Promise<boolean>;
   if (!await isOffered()) return false;
+  if (await page.evaluate(() => (window as any).castleChecks.scenes.isAsking)) {
+    await page.tap('.offer-answer[data-answer=deeper]');
+    await page.waitForFunction(() => (window as any).castleChecks.heist.offer === undefined, null, { timeout: 30_000 });
+    return true;
+  }
   await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays?.deeper, null, { timeout: 30_000 });
   const rooms = await page.evaluate(() => (window as any).castleChecks.heist.offerWays.deeper.segments) as { room: string; floor: number }[];
   for (let k = 1; k < rooms.length && await isOffered(); k++) {

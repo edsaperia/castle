@@ -1,0 +1,158 @@
+// Dog's topple as the page plays it: the run on its floor, turned into her body, a camera high over it that every fall
+// shakes, and words.
+import type { OpenCastle } from '../../castle/createCastle';
+import type { DressedCastle } from '../../castle/dressCastle';
+import type { Level } from '../../player/level';
+import { createRng } from '../../rng';
+import { metres } from '../../scale';
+import { WINDS } from '../barge/measures';
+import { anyBargeFloor, findBargeFloor, type BargeFloor, type OnTheWay } from '../barge/place';
+import { craned, ease } from '../crane';
+import type { Round } from '../frame';
+import type { Minigame, Playing, Spot } from '../minigame';
+import { SQUARE } from '../push/measures';
+import { yawOf } from '../push/onPage';
+import { squareAt } from '../push/place';
+import { AHEAD } from '../push/puzzle';
+import { layTopple, type LaidTopple } from './lay';
+import { HELP_AFTER, TOPPLE } from './measures';
+import { startTopple, type ToppleRun } from './run';
+import { createToppleEars } from './sounds';
+import { createToppleView, type ToppleView } from './view';
+import { resultWords, saysNow, taskOf } from './words';
+
+const RISE = 1.1;
+const LID_SHARE = 0.6;
+/** The last crash is seen from above for so long, and then the picture cuts to her going out over it, so far behind her, so high, and looking down so much. */
+const AFTER = 1.35;
+const BEHIND = { back: metres(1.7), high: metres(1.6), pitch: -0.28 };
+/** She comes from so many squares before the way out. */
+const COMES_FROM = 0.1;
+/** On what has come down she stands so much higher. */
+const ON_TOP = metres(0.22);
+const SHAKES: Readonly<Record<string, number>> = { strikes: metres(0.1), lands: metres(0.12), thud: metres(0.09), rocks: metres(0.05), face: metres(0.07), barricade: metres(0.12), burst: metres(0.55) };
+const SHAKE_LASTS = 0.4;
+
+export function toppling(floor: BargeFloor, run: ToppleRun): Playing & { run: ToppleRun; floor: BargeFloor } {
+  let view: ToppleView | undefined;
+  let [lift, off] = [0, 0];
+  const ears = createToppleEars(run);
+  const { sightFrom } = floor.camera;
+  const { door } = floor;
+  const isOut = () => run.burstAt !== undefined && run.time - run.burstAt >= AFTER;
+  const spot = (): Spot => {
+    const { moving, wound, time, burstAt } = run;
+    if (isOut()) {
+      const [c, r] = AHEAD[door.way];
+      const far = -COMES_FROM + (COMES_FROM + door.through) * Math.min(1, (time - burstAt! - AFTER) / 0.8);
+      return { x: door.at.x + (floor.right.x * c + floor.away.x * r) * far * SQUARE, y: door.at.y, z: door.at.z + (floor.right.z * c + floor.away.z * r) * far * SQUARE, yaw: yawOf(floor, door.way) };
+    }
+    const from = squareAt(floor, moving ? moving.from : run.dog);
+    let far = moving ? Math.min(moving.of, moving.along) : 0;
+    const latest = run.happenings.at(-1);
+    if (wound !== undefined && run.force > 1) far -= 0.16 * Math.min(1, wound / WINDS[3]) + 0.012 * Math.sin(time * 80);
+    else if (!moving && latest && time - latest.at < 0.5 && ['thud', 'rocks', 'face', 'strikes', 'barricade'].includes(latest.kind)) {
+      const since = time - latest.at;
+      far += 0.3 * Math.exp(-since * 12) - 0.1 * Math.sin(Math.min(1, since / 0.3) * Math.PI);
+    }
+    const [c, r] = AHEAD[run.facing];
+    const here = moving ? moving.from + (Math.round(far) * (c + r * floor.width)) : run.dog;
+    const isOnTop = run.pieces.some(({ square, isDown }) => isDown && square === here);
+    return { x: from.x + (floor.right.x * c + floor.away.x * r) * far * SQUARE, y: from.y + (isOnTop ? ON_TOP : 0), z: from.z + (floor.right.z * c + floor.away.z * r) * far * SQUARE, yaw: yawOf(floor, run.facing) };
+  };
+  return {
+    round: run.round,
+    who: 'dachshund',
+    tick: (seconds, asked) => run.tick(seconds, asked),
+    get body() {
+      const { moving, wound, burstAt, falling, turning, time, force } = run;
+      return {
+        ...spot(), standing: true, vy: 0,
+        doing: burstAt !== undefined ? { feels: 'delighted' as const, ...(isOut() && { play: time - burstAt < AFTER + 0.8 ? 'run' : 'proud' }) }
+          : wound !== undefined && force > 1 ? { feels: 'straining' as const, play: 'run' }
+          : moving?.isRam ? { feels: 'straining' as const, play: 'lean on it' }
+          : turning ? { feels: 'straining' as const, play: 'push' }
+          : falling && !falling.isOver ? { feels: 'delighted' as const } : {},
+      };
+    },
+    camera() {
+      lift = isOut() ? 0 : run.burstAt !== undefined ? 1 : ease(run.time / RISE);
+      off = ease(lift / LID_SHARE);
+      const { x, y, z } = spot();
+      const [c, r] = AHEAD[door.way];
+      const low = isOut() ? { x: x - (floor.right.x * c + floor.away.x * r) * BEHIND.back, y: y + BEHIND.high, z: z - (floor.right.z * c + floor.away.z * r) * BEHIND.back, yaw: yawOf(floor, door.way), pitch: BEHIND.pitch } : floor.close;
+      const seen = lift >= 1 ? floor.camera : craned({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
+      let shake = 0;
+      // Each fall in a run shakes it more than the last.
+      for (const { kind, at } of run.happenings) if (kind in SHAKES && run.time - at < SHAKE_LASTS) shake += SHAKES[kind] * (kind === 'lands' ? 1 + run.count * 0.12 : 1) * (1 - (run.time - at) / SHAKE_LASTS) ** 2;
+      return shake === 0 ? seen : { ...seen, x: seen.x + shake * Math.sin(run.time * 83), y: seen.y + shake * Math.sin(run.time * 97 + 1), z: seen.z + shake * Math.cos(run.time * 89) };
+    },
+    get says() {
+      const now = saysNow(run);
+      return { task: taskOf(run), left: `${run.rams} ${run.rams === 1 ? 'ram' : 'rams'}`, ...(now && { now }) };
+    },
+    intro: 'Dog can’t break that by herself. But look at all this furniture.',
+    get button() { return run.wound !== undefined && run.force > 1 ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
+    get actions() {
+      return [
+        { name: 'again', label: 'Again', key: 'KeyR' },
+        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
+      ];
+    },
+    act(name) {
+      if (name === 'again') run.beginAgain();
+      if (name === 'undo') run.undo();
+    },
+    meter: undefined,
+    meterName: '',
+    get seconds() { return run.took; },
+    par: run.par,
+    another: 'Another room',
+    counts: { clean: ['one down', 'down in one run'], mistakes: ['one ram more than it takes', 'rams more than it takes'] },
+    get result() { return run.result; },
+    get verdict() { return run.result && resultWords({ ...run.result, isHelped: run.took >= run.par * HELP_AFTER }, run); },
+    get ends() { return spot(); },
+    get leaves() { return run.result && { room: floor.room, crates: [], plates: [], fact: 'way clear' as const }; },
+    others: [],
+    heard: ears,
+    draw(stage) { (view ??= createToppleView(stage, floor, run)).draw(run, off, spot()); },
+    dispose() {
+      view?.dispose();
+      view = undefined;
+    },
+    run, floor,
+  };
+}
+
+const sizeOf = (round: Round) => TOPPLE[round].size;
+export const layOn = (floor: BargeFloor, round: Round, seed: number) => layTopple(floor, floor.door, TOPPLE[round], createRng((seed * 4409 + round * 211) ^ 0x61d));
+
+export interface LaidOut { readonly floor: BargeFloor; readonly laid: LaidTopple; readonly round: Round }
+
+/** One in a room on somebody's way, for a heist, with the barricade where the way goes on. */
+export function* toppleOnTheWay({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, room: string, way: OnTheWay): Generator<void, LaidOut | undefined> {
+  const own = storeys.plan.rooms.find(({ id }) => id === room);
+  const floor = own && (yield* findBargeFloor(storeys, level, round, own, way, sizeOf));
+  const laid = floor && (yield* layOn(floor, round, seed));
+  return floor && laid && { floor, laid, round };
+}
+
+const begun = ({ floor, laid, round }: LaidOut) => toppling(floor, startTopple(laid, round, TOPPLE[round].par));
+
+export const topple: Minigame = {
+  name: 'topple',
+  label: 'The topple',
+  begin({ dressed, level }: OpenCastle, round, seed, room) {
+    const floor = found(anyBargeFloor(dressed, level, round, seed, room, sizeOf));
+    const laid = floor && found(layOn(floor, round, seed));
+    return floor && laid && begun({ floor, laid, round });
+  },
+  beginLaid: (_, laid) => begun(laid as LaidOut),
+};
+
+function found<Found>(search: Generator<void, Found>): Found {
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+}
