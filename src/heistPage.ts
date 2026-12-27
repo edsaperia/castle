@@ -75,7 +75,7 @@ function show(seed: number) {
       item.textContent = words;
       crewList.append(item);
     };
-    for (const { who, by, where } of plan.starts!) say(`The ${who} starts ${by}, in ${called(names.get(where.room)!)} on the ${floorName(where.floor)}.`);
+    for (const { who, by, where } of plan.starts!) say(`The ${who} starts ${by}, in ${called(names.get(where.room)!, true)} on the ${floorName(where.floor)}.`);
     for (const round of new Set(plan.beats.map((beat) => beat.round))) {
       say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `the ${who} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
     }
