@@ -4,7 +4,7 @@ import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { createFurnishingsView, createModelStore } from '../src/castle/furnishingsView';
-import { AGAINST_WALLS as ON_WALLS, modelKey, type Model } from '../src/castle/furnish';
+import { AGAINST_WALLS as ON_WALLS, modelKey, type Furnishing, type Model } from '../src/castle/furnish';
 import { createModelMaker, type PackedModels } from '../src/castle/models';
 import { hasCandles, hasFire, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
@@ -139,19 +139,28 @@ describe('the models of the furnishings', () => {
     });
   });
 
-  it('press their shadows on the floor or the wall behind them, seen only with their rooms', () => {
-    const [castle] = CASTLES;
+});
+
+describe('the furnishings that lie or hang flat', () => {
+  const [castle] = CASTLES;
+  let some: readonly Furnishing[];
+  let view: ReturnType<typeof createFurnishingsView>;
+  beforeAll(() => {
     const { furnishings: { models, pieces } } = castle;
     // One rug and one painting, in different rooms, and a bookshelf, which is no flat thing.
     const rug = pieces.find(({ model }) => models[model].kind === 'Large rug')!;
     const picture = pieces.find(({ model, room }) => models[model].kind === 'Landscape painting' && room !== rug.room)!;
     const shelf = pieces.find(({ model, room }) => models[model].kind === 'Bookshelf' && room !== rug.room && room !== picture.room)!;
-    const some = [rug, picture, shelf];
+    some = [rug, picture, shelf];
     const furnishings = { models: some.map(({ model }) => models[model]), pieces: some.map((piece, i) => ({ ...piece, model: i })) };
     const library = createMaterialLibrary(1);
     const store = createModelStore(createCastleMaterials(library));
     store.add(furnishings.models, createModelMaker(library)(furnishings.models));
-    const view = createFurnishingsView(furnishings, castle.propLight.furnishings, castle.roomNumbers, store);
+    view = createFurnishingsView(furnishings, castle.propLight.furnishings, castle.roomNumbers, store);
+  });
+
+  it('press their shadows on the floor or the wall behind them, seen only with their rooms', () => {
+    const [rug, picture, shelf] = some;
     const shadows = view.object.children.filter(({ name }) => name === 'Contact shadows') as THREE.Mesh[];
     expect(shadows).toHaveLength(2);
     const seenWith = (rooms: string[]) => {

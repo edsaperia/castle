@@ -26,6 +26,7 @@ import { makeLand, type Land } from './land';
 import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
 import { landWithout, pitsMap, pitsOf } from './pits';
 import { Storeys, type Grille } from './storeys';
+import { watersIn, type Waters } from './waters';
 
 /**
  * A grand castle without symmetry or magic, which the tests and the fault hunter keep as a fixed example. It was the
@@ -189,10 +190,7 @@ export function bothLevels(one: Level, other: Level): Level {
 
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
-  return joinCastle(buildStone(recipe, seed, planned), buildLand(recipe, seed, planned));
-}
-
-export function joinCastle({ plan, dressed, level: stone }: Stone, { ground, onLand, start, level: land }: Outdoors): Castle {
+  const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
   return { plan, dressed, ground, onLand, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
 }
 
@@ -206,7 +204,7 @@ export interface PackedStone {
 }
 /** The same before its level is worked out, which another thread can do. */
 export type PackedShape = Omit<PackedStone, 'level'>;
-export interface PackedLand { land: Land; turn: number; toPlan: number[]; onLand: MadeOnLand; stone: MeshData[]; start: Player; grounds: PackedGrounds | null; pits: Uint8Array<ArrayBuffer> | null; level: PackedLevel }
+export interface PackedLand { land: Land; turn: number; toPlan: number[]; onLand: MadeOnLand; stone: MeshData[]; start: Player; grounds: PackedGrounds | null; waters: Waters; pits: Uint8Array<ArrayBuffer> | null; level: PackedLevel }
 
 /** The grounds, and the map of them that the ground is drawn with. */
 export interface PackedGrounds extends Grounds { map: Uint8Array<ArrayBuffer> }
@@ -223,7 +221,7 @@ export const packShape = ({ plan, storeys, ...dressed }: DressedCastle): PackedS
 export const packStone = ({ dressed, level }: Stone): PackedStone => ({ ...packShape(dressed), level });
 export const packLand = ({ ground: { terrain, turn, toPlan, grounds }, onLand, stone, start, level, pits }: Outdoors): PackedLand => ({
   land: makeLand(terrain, toPlan.elements), turn, toPlan: toPlan.toArray(), onLand, stone, start, level, pits,
-  grounds: grounds && { ...grounds, map: groundsMap(grounds) },
+  grounds: grounds && { ...grounds, map: groundsMap(grounds) }, waters: watersIn(terrain, toPlan),
 });
 
 /** What the page needs of a castle to draw it. */
@@ -238,13 +236,15 @@ export interface CastleShape {
   stoneOnLand: MeshData[];
   start: Player;
   grounds: PackedGrounds | null;
+  /** Where there is water near by. */
+  waters: Waters;
   pits: Uint8Array<ArrayBuffer> | null;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape { level: Level }
 
-export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, pits };
+export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits };
 }
 export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
   ({ ...shape, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)) });

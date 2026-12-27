@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { isPaved } from '../src/castle/paving';
 import { underfootIn, type Underfoot } from '../src/castle/underfoot';
-import { castleInSteps } from './helpers/castleInSteps';
+import { castleInHooks } from './helpers/castleInHooks';
 
 describe('what is under the feet', () => {
   let castle: Castle;
   let under: (x: number, y: number, z: number) => Underfoot;
-  castleInSteps(DEMO_RECIPE, 7, (made) => {
+  castleInHooks(DEMO_RECIPE, 7, (made) => {
     castle = made;
     under = underfootIn({ plan: castle.plan, dressed: castle.dressed, onLand: castle.onLand, grounds: castle.ground.grounds });
   });

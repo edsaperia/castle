@@ -9,13 +9,13 @@ const [folder = 'music-out'] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });
 const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = <T>(path: string) => server.ssrLoadModule(path) as Promise<T>;
-const { effect, EFFECT_RATE: RATE, loop, LOOPS, SURFACES, VERSIONS } = await load<typeof import('../../src/sounds/effects')>('/src/sounds/effects.ts');
+const { effect, EFFECT_RATE: RATE, loop, LOOPS, rateOf, SURFACES, VERSIONS } = await load<typeof import('../../src/sounds/effects')>('/src/sounds/effects.ts');
 const { levelled } = await load<typeof import('../../src/sounds/levelled')>('/src/sounds/levelled.ts');
 const { EFFECT_LEVELS, LOOP_LEVELS } = await load<typeof import('../../src/sounds/worldSizes')>('/src/sounds/worldSizes.ts');
 const { PACES, TREADS } = await load<typeof import('../../src/sounds/ears')>('/src/sounds/ears.ts');
 type Name = keyof typeof VERSIONS;
 
-let out = new Float32Array(240 * RATE);
+let out = new Float32Array(300 * RATE);
 let at = 0.3;
 const say = (words: string) => console.log(`${`${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, '0')}`}  ${words}`);
 /** Adds samples made at some rate, played so much faster. */
@@ -26,7 +26,11 @@ function add(samples: Float32Array, from: number, loud = 1, faster = 1) {
     out[start + k] += loud * (samples[i] * (1 - share) + samples[i + 1] * share);
   }
 }
-const sound = (name: Name, version: number) => levelled(effect(name, version % VERSIONS[name]), EFFECT_LEVELS[name], 'peak');
+/** At the file's own rate, whatever it is made at. */
+const sound = (name: Name, version: number) => {
+  const [own, share] = [levelled(effect(name, version % VERSIONS[name]), EFFECT_LEVELS[name], 'peak'), rateOf(name) / RATE];
+  return Float32Array.from({ length: Math.floor((own.length - 1) / share) }, (_, k) => { const at = k * share; const i = Math.floor(at); return own[i] + (own[i + 1] - own[i]) * (at - i); });
+};
 const steps = (surface: (typeof SURFACES)[number], who: string, pace: keyof typeof PACES, count: number, apart: number) => {
   const { loud, pitch, claws } = TREADS[who];
   for (let k = 0; k < count; k++, at += apart) {
@@ -54,7 +58,7 @@ for (const name of (Object.keys(VERSIONS) as Name[]).filter((own) => !own.starts
     at += own.length / RATE + 0.3;
   }
 }
-for (const name of ['fire', 'torch', 'wind'] as const) {
+for (const name of Object.keys(LOOPS) as (keyof typeof LOOPS)[]) {
   say(`${name}, close by`);
   add(levelled(loop(name), LOOP_LEVELS[name], 'average').slice(0, 6 * LOOPS[name].rate), at, 1, LOOPS[name].rate / RATE);
   at += 6.5;

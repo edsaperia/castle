@@ -1,0 +1,70 @@
+// The briefing: what the narrator says over the picture before the crew set out, a line at a time, written from the plan and
+// the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
+import type { FloorPlan } from '../floorplan/floorPlan';
+import type { CrewName } from '../heist/ask';
+import { thingName } from '../heist/beats/pickUp';
+import { behind, lateness, type Clock } from '../heist/clock';
+import { time } from '../heist/hud';
+import { called, type NamedRoom } from '../heist/places';
+import { totalTarget, type Plan } from '../heist/plan';
+import type { WayIn } from '../recipe/criticalRoute';
+import type { Outcome } from './narration';
+
+export interface Line {
+  /** Whom it is said to, with the camera on them; or it is about the plan. */
+  readonly who?: CrewName;
+  readonly words: string;
+}
+
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const count = (many: number, one: string, more = `${one}s`) => `${NUMBERS[many] ?? many} ${many === 1 ? one : more}`;
+const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
+
+const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
+  valley: 'down in its valley', crag: 'up on its crag', coast: 'on the edge of the sea', river: 'with a river running through it', gorge: 'astride its gorge',
+};
+const WALLS: Readonly<Record<FloorPlan['recipe']['curtainWall'], string>> = {
+  square: 'a square wall round it', octagonal: 'an eight-sided wall round it', irregular: 'a crooked wall round it', concentric: 'one wall inside another',
+};
+
+/** What can be said as soon as there is a floor plan: the castle, and what is wanted from it. */
+export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
+  return [
+    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}: ${count(recipe.floors, 'floor')}, and ${WALLS[recipe.curtainWall]}.` },
+    { words: 'Its crown is in the room at the top. By morning it is to be on this table.' },
+  ];
+}
+
+const WAYS: Readonly<Record<WayIn, string>> = {
+  'over the wall': 'You go over the wall', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
+};
+
+/** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
+export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, blownAfter: number): Line[] {
+  const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])];
+  const crew = order.map((who): Line => {
+    const by = plan.starts?.find((start) => start.who === who)?.by;
+    const way = by ? WAYS[by] : 'You walk in at the gate';
+    const stops = plan.beats.filter((beat) => beat.who === who).map(({ where, item }) => {
+      const place = names.get(where.room);
+      const room = place ? called(place) : 'a room';
+      return item ? `${room}, for the ${thingName(item.kind)}` : room;
+    });
+    if (!stops.length) return { who, words: `${way}, and wait. There may yet be need of you.` };
+    return { who, words: `${way}. ${capital(stops.join('; then '))}.` };
+  });
+  const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
+  return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. Fall ${blownAfter} seconds behind, and the plan is blown.` }];
+}
+
+/** How a heist went, once it is over. */
+export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>): Outcome {
+  const late = lateness(behind(plan, clock));
+  return {
+    words: clock.state === 'done' ? `You have the crown. ${capital(late)}.` : `The plan is blown: ${late}.`,
+    beats: plan.beats.map(({ where, target }, i) => {
+      const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
+      return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };
+    }),
+  };
+}

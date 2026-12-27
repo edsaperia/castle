@@ -6,9 +6,11 @@ import { dressCastle } from '../src/castle/dressCastle';
 import { wayThrough } from '../src/castle/measures';
 import { settle } from '../src/castle/wish';
 import { leftOf, direction } from '../src/architecture/plan';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { facesOf } from './helpers/castleChecks';
-import { standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 /** Grand castles, by seed. */
 const SEEDS = [2, 3, 4];
@@ -19,7 +21,7 @@ const isClear = ({ level }: Standing, [x, y]: Point, floor: number) =>
 
 describe.each(SEEDS)('the chapel of castle %i', (seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle(DEMO_RECIPE, seed); });
+  standInHooks(DEMO_RECIPE, seed, (made) => { castle = made; });
 
   const chapelOf = () => {
     const { chapel } = castle.dressed;
@@ -113,10 +115,9 @@ function badlyPlaced({ plan, dressed }: Pick<Standing, 'plan' | 'dressed'>): str
 // Found by the fault hunter: altars in a window's sill, a pulpit up in a low vault, and altars in a doorway.
 describe.each([606845, 923605, 1477935, 290085, 234652, 1620477])('the chapel of the page’s castle %i', (seed) => {
   let castle: Pick<Standing, 'plan' | 'dressed'>;
-  beforeAll(() => {
-    const { plan } = planFor(settle({}, seed), seed);
-    castle = { plan, dressed: dressCastle(plan) };
-  });
+  let plan: FloorPlan;
+  beforeAll(() => { ({ plan } = planFor(settle({}, seed), seed)); });
+  beforeAll(() => { castle = { plan, dressed: dressCastle(plan) }; });
   it('has nothing in the stone or in a doorway', () => {
     expect(castle.dressed.chapel.pieces.filter(({ model }) => castle.dressed.chapel.models[model].kind === 'Altar')).toHaveLength(1);
     expect(badlyPlaced(castle)).toEqual([]);

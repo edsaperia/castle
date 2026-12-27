@@ -16,8 +16,9 @@ export type EffectName =
   | 'taken' | 'put down'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
+  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'thunder'
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
-export type LoopName = 'fire' | 'torch' | 'wind';
+export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
 
 /** How many versions of each there are. */
 export const VERSIONS: Readonly<Record<EffectName, number>> = {
@@ -26,12 +27,30 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   taken: 2, 'put down': 2,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
+  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, thunder: 2,
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
 /** The sampling rate they are made at: enough for all they have. */
 export const EFFECT_RATE = 24000;
 export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readonly rate: number }>> = {
   fire: { seconds: 17, rate: 24000 }, torch: { seconds: 7, rate: 12000 }, wind: { seconds: 21, rate: 8000 },
+  rain: { seconds: 9, rate: 24000 }, river: { seconds: 13, rate: 16000 }, lapping: { seconds: 19, rate: 8000 }, sea: { seconds: 34, rate: 12000 }, fountain: { seconds: 8, rate: 24000 },
+};
+/** Those with nothing high in them are made at a lower rate, for a phone's memory. */
+const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
+export const rateOf = (name: EffectName): number => LOWER[name] ?? EFFECT_RATE;
+
+/** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
+export type EffectGroup = 'always' | 'minigames' | 'guards' | 'storm';
+const GROUPED: Readonly<Record<Exclude<EffectGroup, 'always'>, readonly EffectName[]>> = {
+  minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
+  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans'],
+  storm: ['thunder'],
+};
+export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
+  if (group !== 'always') return GROUPED[group];
+  const others = new Set(Object.values(GROUPED).flat());
+  return (Object.keys(VERSIONS) as EffectName[]).filter((name) => !others.has(name));
 };
 
 const blank = (seconds: number, rate: number) => new Float32Array(Math.round(seconds * rate));
@@ -107,8 +126,29 @@ function sigh(out: Float32Array, rate: number, rng: Rng, at: number, seconds: nu
   }
 }
 
+/** How a man grunts it: each syllable's length, the pitch it goes from and to as shares of his own, its vowel, its size and the gap after it. */
+type Syllable = readonly [seconds: number, from: number, to: number, vowel: readonly [number, number], size: number, gap: number];
+const [OO, OH, AH, EH, MM] = [[320, 780], [470, 850], [720, 1150], [540, 1650], [240, 1000]] as const;
+/** `rough` is how much of the voice is breath and gravel. */
+function grunts(rate: number, rng: Rng, pitch: number, syllables: readonly Syllable[], rough = 0.06): Float32Array {
+  const out = blank(syllables.reduce((sum, [seconds, , , , , gap]) => sum + seconds + gap, 0.08), rate);
+  let [at, phase] = [0.02, 0];
+  for (const [seconds, from, to, vowel, size, gap] of syllables) {
+    const mouth = [bandPass(rate, vowel[0], 4), bandPass(rate, vowel[1], 6)];
+    const [start, count] = [Math.round(at * rate), Math.round(seconds * rate)];
+    for (let k = 0; k < count; k++) {
+      const share = k / count;
+      phase += (pitch * (from + (to - from) * share) * (1 + 0.012 * Math.sin((2 * Math.PI * 5.5 * k) / rate))) / rate;
+      const x = Math.exp(14 * (Math.cos(2 * Math.PI * phase) - 1)) - 0.1 + rough * noise(rng);
+      if (start + k < out.length) out[start + k] += size * Math.sin(Math.PI * share ** 0.7) ** 0.6 * (mouth[0](x) + 0.6 * mouth[1](x));
+    }
+    at += seconds + gap;
+  }
+  return out.map(lowPass(rate, 2600));
+}
+
 /** Makes one version of a sound. */
-export function effect(name: EffectName, version: number, rate = EFFECT_RATE): Float32Array {
+export function effect(name: EffectName, version: number, rate = rateOf(name)): Float32Array {
   const rng = createRng(name.length * 7919 + name.charCodeAt(name.length - 1) * 101 + name.charCodeAt(0) * 13 + version * 977 + 1);
   return endSoftly(raw(name, rate, rng), rate);
 }
@@ -406,6 +446,38 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       const fades = 1.2 * rate;
       return out.map((x, k) => x * Math.min(1, (out.length - k) / fades));
     }
+    // A guard, to himself: a few low syllables that fall, as of somebody whose feet hurt.
+    case 'guard mutters': {
+      const count = 4 + Math.floor(rng() * 5);
+      return grunts(rate, rng, about(98, 0.06), Array.from({ length: count }, (_, n): Syllable => {
+        const from = 1.12 - (0.25 * n) / count + 0.08 * noise(rng);
+        return [0.09 + 0.13 * rng(), from, from - 0.06, [OO, OH, AH, EH, MM][Math.floor(rng() * 5)], 0.6 + 0.4 * rng(), rng() < 0.2 ? 0.22 : 0.025];
+      }));
+    }
+    // One great syllable, or two, that carry down a passage.
+    case 'guard shouts': return grunts(rate, rng, about(168, 0.06), [...(rng() < 0.6 ? [[0.12, 0.85, 1.05, OH, 0.75, 0.03] as Syllable] : []), [about(0.42), 1.25, 0.95, rng() < 0.5 ? EH : AH, 1, 0]], 0.2);
+    // Disgusted: a growl that falls, and a breath through the nose.
+    case 'guard grumbles': {
+      const own = grunts(rate, rng, about(94, 0.05), [[about(0.2), 1.05, 0.98, MM, 0.8, 0.05], [about(0.5), 1.1, 0.72, rng() < 0.5 ? OH : AH, 1, 0.45]], 0.12);
+      sigh(own, rate, rng, 0.85, 0.35, [900, 600], 0.25);
+      return own;
+    }
+    case 'guard groans': return grunts(rate, rng, about(120, 0.05), [[0.08, 1.5, 1.3, AH, 1, 0.03], [about(0.7), 1.1, 0.62, OH, 0.7, 0]], 0.16);
+    // It cracks, if it is near, and rolls on round the hills.
+    case 'thunder': {
+      const seconds = 6.5;
+      const out = blank(seconds, rate);
+      const [low, deep] = [lowPass(rate, 210), chain(lowPass(rate, 90), highPass(rate, 28))];
+      const rolls = Array.from({ length: 7 }, (_, n) => ({ at: 0.05 + n * (0.45 + 0.35 * rng()), size: (0.5 + 0.5 * rng()) * 0.82 ** n, dies: 0.45 + 0.5 * rng() }));
+      for (let k = 0; k < out.length; k++) {
+        const t = k / rate;
+        const x = noise(rng);
+        const roll = rolls.reduce((sum, { at, size, dies }) => sum + (t < at ? 0 : size * Math.min(1, (t - at) / 0.06) * Math.exp(-(t - at) / dies)), 0);
+        out[k] = (low(x) + 2.2 * deep(x)) * roll * Math.min(1, (seconds - t) / 1.5);
+      }
+      burst(out, rate, rng, { at: 0.05, size: 0.7, dies: 0.05, filter: lowPass(rate, 1400) });
+      return out;
+    }
     // A short fluted phrase, lazy and never twice the same, that ends in a scratch.
     case 'blackbird': {
       const out = blank(2.6, rate);
@@ -460,6 +532,27 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
   }
 }
 
+/** One bubble closing: it rings, and its note goes up as it does. */
+function bubble(out: Float32Array, rate: number, at: number, hertz: number, size: number): void {
+  const [start, dies] = [Math.round(at * rate), 0.004 + 9 / hertz];
+  let phase = 0;
+  for (let k = 0; k < dies * 6 * rate && start + k < out.length; k++) {
+    const t = k / rate;
+    phase += (hertz * (1 + (0.12 * t) / dies)) / rate;
+    out[start + k] += size * Math.min(1, t / 0.001) * Math.exp(-t / dies) * Math.sin(2 * Math.PI * phase);
+  }
+}
+/** Bubbles all through, the small ones more often than the large. */
+function bubbles(out: Float32Array, rate: number, rng: Rng, { perSecond, low, high, size }: { perSecond: number; low: number; high: number; size: number }): void {
+  const count = Math.round((perSecond * out.length) / rate);
+  for (let n = 0; n < count; n++) bubble(out, rate, (rng() * out.length) / rate, low * (high / low) ** rng() ** 0.8, size * rng() ** 2);
+}
+/** Drops all through, each a click. */
+function drops(out: Float32Array, rate: number, rng: Rng, { perSecond, low, high, dies, size }: { perSecond: number; low: number; high: number; dies: number; size: number }): void {
+  const count = Math.round((perSecond * out.length) / rate);
+  for (let n = 0; n < count; n++) burst(out, rate, rng, { at: (rng() * out.length) / rate, size: size * rng() ** 3, dies, filter: bandPass(rate, low * (high / low) ** rng(), 1) });
+}
+
 export function loop(name: LoopName): Float32Array {
   const { seconds, rate } = LOOPS[name];
   if (name === 'fire') return fire(seconds, rate, 11);
@@ -469,6 +562,64 @@ export function loop(name: LoopName): Float32Array {
     return goesRound(seconds, rate, (length) => {
       const [flame, flap, gust] = [bandPass(rate, 480, 0.6), wander(rate, 11, rng), wander(rate, 1.7, rng)];
       return Float32Array.from({ length }, () => flame(noise(rng)) * 0.5 * (0.55 + 0.45 * flap()) * (0.8 + 0.2 * gust()));
+    });
+  }
+  if (name === 'rain') {
+    // A hiss of drops too many to tell apart, and over it those that fall near.
+    return goesRound(seconds, rate, (length) => {
+      const [hiss, patter, gust] = [bandPass(rate, 5200, 0.5), bandPass(rate, 1500, 0.6), wander(rate, 0.5, rng)];
+      const out = Float32Array.from({ length }, () => { const x = noise(rng); return (hiss(x) * 0.5 + patter(x) * 0.22) * (0.88 + 0.12 * gust()); });
+      drops(out, rate, rng, { perSecond: 90, low: 1400, high: 6500, dies: 0.0022, size: 0.7 });
+      return out;
+    });
+  }
+  if (name === 'river') {
+    // The rush of it, that never rests, and under it the bubbles that ring as they close.
+    return goesRound(seconds, rate, (length) => {
+      const [rush, deep, swell, eddy] = [bandPass(rate, 900, 0.45), lowPass(rate, 260), wander(rate, 0.6, rng), wander(rate, 2.3, rng)];
+      const out = Float32Array.from({ length }, () => { const x = noise(rng); return (rush(x) * 0.6 + deep(x) * 0.5) * (0.8 + 0.12 * swell() + 0.08 * eddy()); });
+      bubbles(out, rate, rng, { perSecond: 34, low: 330, high: 1300, size: 0.16 });
+      return out;
+    });
+  }
+  if (name === 'fountain') {
+    // Thin streams into a basin: a bright splash, and quick small bubbles.
+    return goesRound(seconds, rate, (length) => {
+      const [splash, spray, waver] = [bandPass(rate, 2600, 0.6), bandPass(rate, 6000, 0.7), wander(rate, 3, rng)];
+      const out = Float32Array.from({ length }, () => { const x = noise(rng); return (splash(x) * 0.4 + spray(x) * 0.16) * (0.85 + 0.15 * waver()); });
+      bubbles(out, rate, rng, { perSecond: 75, low: 700, high: 2800, size: 0.2 });
+      return out;
+    });
+  }
+  if (name === 'lapping') {
+    // Still water against a bank: now and then a small wave, and nothing between.
+    return goesRound(seconds, rate, (length) => {
+      const out = new Float32Array(length);
+      for (let at = 0.3; at < length / rate - 0.8; at += 0.7 + 1.5 * rng()) {
+        burst(out, rate, rng, { at, size: 0.4 + 0.5 * rng(), dies: 0.16 + 0.12 * rng(), rises: 0.14, filter: bandPass(rate, 420 + 350 * rng(), 0.8) });
+        for (let n = 0; n < 3; n++) bubble(out, rate, at + 0.1 + 0.35 * rng(), 380 + 500 * rng(), 0.14 * rng());
+      }
+      return out;
+    });
+  }
+  if (name === 'sea') {
+    // Waves that gather, break and draw back over the stones, each about eight seconds after the last.
+    return goesRound(seconds, rate, (length) => {
+      const waves: { at: number; size: number }[] = [];
+      for (let at = -3; at < length / rate; at += 6.5 + 3.5 * rng()) waves.push({ at, size: 0.6 + 0.4 * rng() });
+      const [low, high, far] = [lowPass(rate, 420), bandPass(rate, 2300, 0.4), lowPass(rate, 180)];
+      return Float32Array.from({ length }, (_, k) => {
+        const t = k / rate;
+        const x = noise(rng);
+        let [body, foam] = [0, 0];
+        for (const { at, size } of waves) {
+          const since = t - at;
+          if (since < 0 || since > 12) continue;
+          body += size * (since < 2.6 ? (since / 2.6) ** 2 : Math.exp(-(since - 2.6) / 1.1));
+          foam += size * (since < 2.5 ? 0 : Math.min(1, (since - 2.5) / 0.5) * Math.exp(-(since - 2.5) / 2.2));
+        }
+        return low(x) * body + high(x) * 0.5 * foam + far(x) * 0.35;
+      });
     });
   }
   // The wind: breath at several pitches at once, each coming and going by itself, as it finds its way round corners.

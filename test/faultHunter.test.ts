@@ -34,7 +34,11 @@ function box(material: 'Ashlar wall' | 'Carved stone', [x, y, z]: readonly numbe
 
 describe('the fault hunter finds what is planted in a castle', () => {
   let castle: ReturnType<typeof buildToHunt>;
-  beforeAll(() => { castle = buildToHunt(SMALL, 1); });
+  let planned: Planned;
+  let stone: Stone;
+  beforeAll(() => { planned = planFor(SMALL, 1); });
+  beforeAll(() => { stone = buildStone(SMALL, 1, planned); });
+  beforeAll(() => { castle = putTogether(stone, buildLand(SMALL, 1, planned)); });
 
   it('a block of stone in the air, and not the castle’s own pieces near it', () => {
     const { plan: { gate: { edge: [p] } } } = castle;

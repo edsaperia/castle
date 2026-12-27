@@ -21,9 +21,21 @@ export function each<T extends { plan: FloorPlan }>(castles: readonly T[], check
 /** Level ground under a castle, with the holes that its land has. */
 export const flatGround = (storeys: DressedCastle['storeys']) => landWithout(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0), pitsOf(storeys));
 
-/** Every triangle of a castle's stone, glass and iron, with the room it belongs to; and the ground that hides the rooms below it, if there are any and it is asked for. */
-export function facesOf({ rooms, outside, storeys }: DressedCastle, hasGround = false) {
-  const land = hasGround && storeys.plan.underground && flatGround(storeys);
+interface Faces { tree: MeshBVH; owners: string[] }
+const known = [new WeakMap<DressedCastle, Faces>(), new WeakMap<DressedCastle, Faces>()];
+
+/**
+ * Every triangle of a castle's stone, glass and iron, with the room it belongs to; and the ground that hides the rooms
+ * below it, if there are any and it is asked for. Made once for each castle, as it is slow.
+ */
+export function facesOf(dressed: DressedCastle, hasGround = false): Faces {
+  const withGround = hasGround && !!dressed.storeys.plan.underground;
+  const own = known[Number(withGround)];
+  if (!own.has(dressed)) own.set(dressed, makeFaces(dressed, withGround));
+  return own.get(dressed)!;
+}
+function makeFaces({ rooms, outside, storeys }: DressedCastle, hasGround: boolean): Faces {
+  const land = hasGround && flatGround(storeys);
   const ground = land ? [{ id: 'outside', mesh: { positions: land.getAttribute('position').array as Float32Array, index: land.getIndex()!.array as Uint32Array } }] : [];
   const all = [...ground, ...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
@@ -40,6 +52,9 @@ export function facesOf({ rooms, outside, storeys }: DressedCastle, hasGround = 
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
   return { tree: new MeshBVH(geometry, { indirect: true }), owners };
 }
+
+/** A castle with every other one of its rooms, to look round it in two tests. */
+export const halfOf = <T extends { plan: FloorPlan }>(castle: T, half: 0 | 1): T => ({ ...castle, plan: { ...castle.plan, rooms: castle.plan.rooms.filter((_, i) => i % 2 === half) } });
 
 /** Looks 60 ways from the middle of every cell of every room with a ceiling. What a look meets is placed in plan, with z up. */
 export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean; at: readonly [number, number, number] } | null) => void) {

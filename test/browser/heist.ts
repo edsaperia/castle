@@ -1,6 +1,6 @@
 // The heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heist.ts [folder for pictures, or -]
-// With `?heist`, the castle is built round its heist, and the player starts as the fox on the wall-walk; the clock starts as
+// With `?heist`, and no tavern before it (`tavernStart.ts` has that), the castle is built round its heist, and the player starts as the fox on the wall-walk; the clock starts as
 // they set out; each next beat puts the player where its own one of the crew is, as that animal;
 // each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
 // its target; and a plan left too long is blown, and *Start again* puts the player back at the start. The box of words
@@ -41,7 +41,7 @@ await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beat
 await upright.close();
 step('the timeline page scrolls to its last beat on a phone');
 
-await page.goto('http://localhost:4398/castle/?heist&seed=3&time=noon&season=summer&weather=clear');
+await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);

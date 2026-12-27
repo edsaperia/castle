@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
-import { buildLand, buildStone, openCastle, packLand, packStone } from '../src/castle/createCastle';
+import { buildLand, buildStone, openCastle, packLand, packStone, planFor, type Planned } from '../src/castle/createCastle';
 import { layTile, makeLand, MOST_IN_TILE, type Land } from '../src/castle/land';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { buffersIn } from '../src/castle/packed';
@@ -80,11 +80,10 @@ describe('a castle handed from one thread to another', () => {
   let packed: ReturnType<typeof packStone>;
   let land: ReturnType<typeof packLand>;
   let outdoors: ReturnType<typeof buildLand>;
-  beforeAll(() => {
-    made = buildStone(recipe, 3);
-    packed = packStone(made);
-    land = packLand(outdoors = buildLand(recipe, 3));
-  });
+  let planned: Planned;
+  beforeAll(() => { planned = planFor(recipe, 3); });
+  beforeAll(() => { packed = packStone(made = buildStone(recipe, 3, planned)); });
+  beforeAll(() => { land = packLand(outdoors = buildLand(recipe, 3, planned)); });
 
   it('is the same castle, and can be walked', () => {
     // As the browser does it: what is given away is gone from here.

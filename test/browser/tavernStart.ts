@@ -1,0 +1,268 @@
+// The opening of a heist in the built castle page, on `vite preview`, at the size of a phone held sideways:
+//   node test/browser/tavernStart.ts [folder for pictures, or -] [seed]
+// With `?heist` the four are at their table while the castle is made; every setting works by touch and is kept; *Let's go*
+// is told by the narrator, goes down to the plan, flies round the castle and leaves the player with the fox on the wall, whom the stick takes over the
+// top, where the clock starts; a press in the air skips it; and it says how much graphics memory each part holds, counted
+// from what is asked of the browser's graphics. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
+const seed = process.argv[3] ?? '12';
+const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-start-'));
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const page = await context.newPage();
+const limit = { timeout: 90_000 };
+const step = (text: string) => console.log(`ok  ${text}`);
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()); });
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 85 }); };
+const stage = () => page.evaluate(() => (window as any).castleChecks.opening.stage) as Promise<string>;
+const until = (wanted: string) => page.waitForFunction((wanted: string) => (window as any).castleChecks?.opening.stage === wanted, wanted, limit);
+
+/** Counts, for each canvas, the bytes of the pictures and buffers its graphics hold. Runs before the page's own scripts. */
+function countGraphics() {
+  const held = new Map<HTMLCanvasElement, Map<object | string, number>>();
+  const at = (gl: any) => held.get(gl.canvas) ?? held.set(gl.canvas, new Map()).get(gl.canvas)!;
+  const gl2 = WebGL2RenderingContext.prototype as any;
+  const size = (format: number) => ({ 0x881a: 8, 0x8814: 16, 0x88f0: 4, 0x8cac: 4, 0x81a6: 4, 0x8229: 1, 0x822b: 2 } as Record<number, number>)[format] ?? 4;
+  const bound: Record<number, any> = {};
+  const wrap = (name: string, act: (gl: any, args: any[]) => void) => { const own = gl2[name]; gl2[name] = function (...args: any[]) { act(this, args); return own.apply(this, args); }; };
+  wrap('bindTexture', (gl, [target, texture]) => { gl.__bound = { ...gl.__bound, [target]: texture }; });
+  wrap('bindRenderbuffer', (gl, [, buffer]) => { gl.__render = buffer; });
+  wrap('texStorage2D', (gl, [target, levels, format, w, h]) => { const texture = gl.__bound?.[target]; if (texture) at(gl).set(texture, w * h * size(format) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1)); });
+  wrap('texImage2D', (gl, args) => { const texture = gl.__bound?.[args[0]]; const [w, h] = args.length > 6 ? [args[3], args[4]] : [args[5]?.width ?? 0, args[5]?.height ?? 0]; if (texture && args[1] === 0) at(gl).set(texture, w * h * size(args[2])); });
+  wrap('renderbufferStorage', (gl, [, format, w, h]) => { if (gl.__render) at(gl).set(gl.__render, w * h * size(format)); });
+  wrap('renderbufferStorageMultisample', (gl, [, samples, format, w, h]) => { if (gl.__render) at(gl).set(gl.__render, w * h * size(format) * Math.max(1, samples)); });
+  wrap('deleteTexture', (gl, [texture]) => { if (texture) at(gl).delete(texture); });
+  wrap('deleteRenderbuffer', (gl, [buffer]) => { if (buffer) at(gl).delete(buffer); });
+  void bound;
+  Object.assign(window, { graphicsHeld: () => [...held].map(([canvas, all]) => ({ canvas: canvas.className || canvas.id, isThere: canvas.isConnected, mb: Math.round([...all.values()].reduce((sum, bytes) => sum + bytes, 0) / 1e6) })) });
+}
+await page.addInitScript(countGraphics);
+// When each stage began, and what the heist's words were a moment after the wall was reached.
+await page.addInitScript(() => {
+  const w = window as any;
+  [w.began, w.cuts] = [{}, []];
+  addEventListener('heist-cut', (event) => { w.cuts.push({ ...(event as CustomEvent).detail, at: performance.now(), clock: w.castleChecks.heist.clock.state }); });
+  addEventListener('castle opening', (event) => {
+    const stage = (event as CustomEvent<string>).detail;
+    w.began[stage] = performance.now();
+    if (stage !== 'wall' || w.onWall) return;
+    // In the picture it is reached in, and after the next two.
+    const words = () => { const box = document.querySelector<HTMLElement>('#heist')!; return { words: box.hidden ? '' : box.textContent, isFaded: box.classList.contains('faded') }; };
+    const atOnce = words();
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.words }; })));
+  });
+});
+const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
+
+await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
+await page.waitForSelector('.tavern-go', limit);
+assert.equal(await stage(), 'table');
+for (const hidden of ['#cog', '#help', '#making', '#jump']) assert.equal(await page.isVisible(hidden), false, hidden);
+await page.waitForFunction((seed: string) => document.querySelector('.by-plan .tavern-now')?.textContent === `Seed ${seed}`, seed, limit);
+await held('at the table, the castle on its way');
+step('with ?heist the four are at their table, and the castle’s page is out of sight');
+
+// Every setting is on the picture, large enough for a thumb, and off the others.
+const boxes = await page.locator('.tavern-words, .tavern-go').evaluateAll((all: Element[]) => all.map((one) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return { left, top, right, bottom }; })) as { left: number; top: number; right: number; bottom: number }[];
+assert.equal(boxes.length, 5);
+boxes.forEach((one, i) => {
+  assert.ok(one.left >= 0 && one.top >= 0 && one.right <= 844 && one.bottom <= 390 && one.bottom - one.top >= 44, JSON.stringify(one));
+  for (const other of boxes.slice(i + 1)) assert.ok(one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top, `${JSON.stringify(one)} over ${JSON.stringify(other)}`);
+});
+await page.waitForTimeout(1800); // The scene comes up from black; only the picture waits for it.
+await picture('start-table');
+step('five things to press, each at least 44 px high and clear of the rest');
+
+await page.tap('.tavern-words.by-dice');
+await picture('start-how-hard');
+await page.tap('.tavern-choice:has-text("Hard")');
+assert.equal(await page.textContent('.by-dice .tavern-now'), 'Hard');
+assert.equal(await page.evaluate(() => localStorage.getItem('castle heist hardness')), 'hard');
+assert.equal(await page.isVisible('.tavern-card'), false);
+step('how hard: chosen, shown and kept');
+
+await page.tap('.tavern-words.by-window');
+await picture('start-hour');
+await page.tap('.tavern-choice:has-text("Dusk")');
+assert.match((await page.textContent('.by-window .tavern-now'))!, /^Dusk, clear$/);
+assert.equal(await page.textContent('.by-plan .tavern-now'), `Seed ${seed}`);
+await page.tap('.tavern-choice:has-text("Night")');
+await page.touchscreen.tap(560, 210);
+assert.equal(await page.isVisible('.tavern-card'), false);
+step('the hour changes, the castle stays, and a press beside the card closes it');
+
+await page.tap('.tavern-words.by-corner');
+assert.ok(await page.isVisible('#controls'));
+assert.ok(await page.isVisible('#music-on'));
+await picture('start-controls');
+await page.touchscreen.tap(420, 200);
+assert.equal(await page.isVisible('#controls'), false);
+step('the controls and the music open over the table, and close');
+
+await page.tap('.tavern-words.by-plan');
+await page.tap('.tavern-choice:has-text("Another castle")');
+await page.waitForFunction((seed: string) => /^Seed \d+$/.test(document.querySelector('.by-plan .tavern-now')!.textContent!) && document.querySelector('.by-plan .tavern-now')!.textContent !== `Seed ${seed}`, seed, limit);
+step('another castle is drawn');
+
+// Back to a castle that is known, and off.
+await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
+await page.waitForSelector('.tavern-go', limit);
+await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
+const inAll = () => page.evaluate(() => (window as any).castleChecks.heist.plan.beats.reduce((sum: number, { target }: { target: number }) => sum + target, 0)) as Promise<number>;
+const hard = await inAll();
+await page.tap('.tavern-words.by-dice');
+await page.tap('.tavern-choice:has-text("Easy")');
+// 1.35 of the plan's own times, where Hard was 0.8.
+assert.ok(Math.abs((await inAll()) / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${await inAll()} s`);
+step('how hard, chosen when the plan is ready, changes the times that are played');
+await page.tap('.tavern-go');
+assert.equal(await stage(), 'briefing');
+await page.waitForTimeout(500); // The words at the table fade from under the narrator's.
+const plan = await page.evaluate(() => { const { plan } = (window as any).castleChecks.heist; return { crew: plan.crew, first: plan.beats[0].who }; }) as { crew: string[]; first: string };
+const told: { who: string; words: string }[] = [];
+for (let i = 0; await stage() === 'briefing'; i++) {
+  assert.ok(i < 12, 'the briefing never ends');
+  const said = { who: (await page.locator('.tavern-who').allTextContents())[0] ?? '', words: (await page.textContent('.tavern-line'))! };
+  const [line, skip] = await Promise.all(['.tavern-said', '.tavern-skip'].map((selector) => page.locator(selector).boundingBox()));
+  assert.ok(line!.x >= 0 && line!.y + line!.height <= 390 && line!.x + line!.width <= skip!.x && skip!.height >= 44, `${JSON.stringify(line)} and ${JSON.stringify(skip)}`);
+  told.push(said);
+  await page.waitForTimeout(pictures ? 2500 : 300);
+  await picture(`briefing-${i + 1}`);
+  await page.touchscreen.tap(300, 140);
+}
+assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => `The ${who}`).sort());
+assert.equal(told.find(({ who }) => who)!.who, `The ${plan.first}`);
+step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);
+assert.ok(['waiting', 'down'].includes(await stage()));
+await until('down');
+await held('with the castle behind the table');
+await until('air');
+await picture('start-air');
+await page.waitForFunction(() => !document.querySelector('#tavern'), null, limit);
+await held('in the air');
+// Longer than the heist's words stand before they fade: they are for the wall, and not for the way there.
+await page.waitForFunction(() => performance.now() - (window as any).began.air > 5500, null, limit);
+await page.touchscreen.tap(600, 200);
+await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.opening.stage), null, limit);
+await page.waitForTimeout(500);
+const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
+assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
+assert.match(onWall.words, /^Over the wall\./);
+assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
+await picture('start-wall');
+const low = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
+const playedAs = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
+assert.equal(await playedAs(), 'fox');
+step('*Let’s go*: down to the plan, into the air, and a press goes straight to the wall');
+
+// Up with the stick, as a thumb does it.
+const cdp = await context.newCDPSession(page);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+await page.evaluate(() => {
+  const at = () => { const w = window as any; if (w.castleChecks.opening.stage === 'wall') w.highest = Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]); requestAnimationFrame(at); };
+  at();
+});
+await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'over', null, limit);
+const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.heard) as string[];
+assert.ok(climbed.includes('climbing') && !climbed.some((name) => name.startsWith('step on')), `heard on the wall: ${climbed.join(', ')}`);
+const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
+if (first !== 'fox') {
+  // The picture cuts to them as it does later on: by an iris, for they have not been met, from the fox where it is.
+  const kind = await (await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (!heist.cut || !cut().isPlaying) return false; hold(true); return heist.cut.kind; }, null, { ...limit, polling: 'raf' })).jsonValue();
+  const saidMeanwhile = (await page.textContent('#heist'))!;
+  for (const [name, t] of [['closing', 0.25], ['opening', 0.8]] as const) {
+    await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), t);
+    await page.waitForTimeout(pictures ? 700 : 100);
+    await picture(`cut-from-the-wall-${name}`);
+  }
+  await page.evaluate(() => (window as any).castleChecks.hold(false));
+  assert.equal(kind, 'iris');
+  assert.match(saidMeanwhile, new RegExp(`^Meanwhile, the ${first}…`));
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
+  console.log(`    the heist cuts to the ${first}, whose beat is first, by an iris`);
+}
+assert.equal(await playedAs(), first);
+// Whoever it is sets out.
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+const high = await page.evaluate(() => (window as any).highest) as number;
+assert.ok(high > low + 0.5, `from ${low} to ${high}`);
+await picture('start-over');
+step(`the stick takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
+assert.equal(await page.isVisible('#cog'), true);
+
+await page.tap('#cog');
+await page.tap('#start-again');
+await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'wall' && (window as any).castleChecks.heist.clock.state === 'waiting', null, limit);
+assert.equal(await playedAs(), 'fox');
+step('*Start again* puts the fox back on the wall');
+
+// The whole heist, by putting the player where each beat's way ends; then home.
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
+for (let i = 0; i < beats; i++) {
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
+  await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, limit);
+}
+await until('home');
+// First the last look at each of the others, to its end, and only then home.
+const looks = await page.evaluate(() => { const { cuts, began } = window as any; return { home: began.home, ends: cuts.filter(({ clock, phase }: any) => clock === 'done' && phase === 'end').map(({ at }: any) => at) }; }) as { home: number; ends: number[] };
+assert.equal(looks.ends.length, plan.crew.length - 1);
+assert.ok(looks.home - looks.ends.at(-1)! > 1500, `home ${looks.home - looks.ends.at(-1)!} ms after the last look began`);
+await page.waitForSelector('.tavern-outcome', limit);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
+assert.equal(await page.locator('.tavern-outcome li').count(), beats);
+assert.equal(await page.isVisible('#heist'), false);
+// The castle's fires, torches and steps are not heard from the tavern.
+assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.lamps), 0);
+const soFar = await page.evaluate(() => (window as any).castleChecks.sounds.heard.length);
+await page.waitForTimeout(1500);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.heard.length), soFar);
+await page.waitForTimeout(pictures ? 4000 : 500);
+await picture('home-crown');
+await held('home at the table, beside the castle');
+step('the crown taken, each of the others is looked at in turn, and then they are back at the table, with each beat and its time');
+await page.tap('.tavern-outcome button:has-text("Again")');
+await until('wall');
+assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.clock.state), 'waiting');
+assert.equal(await playedAs(), 'fox');
+assert.equal(await page.locator('#tavern').count(), 0);
+step('*Again*: the same heist, from the wall');
+
+// Blown: hardly anywhere, for longer than the plan allows.
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
+await until('home');
+await page.waitForSelector('.tavern-outcome', limit);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^The plan is blown: \d+ s behind\.$/);
+await page.waitForTimeout(pictures ? 4000 : 500);
+await picture('home-blown');
+await page.tap('.tavern-outcome button:has-text("Plan another")');
+await until('table');
+await page.waitForFunction((seed: string) => { const now = document.querySelector('.by-plan .tavern-now')?.textContent; return now && /^Seed \d+$/.test(now) && now !== `Seed ${seed}`; }, seed, limit);
+step('blown, the table is bare; *Plan another* draws another castle on it');
+assert.deepEqual(errors, []);
+await browser.close();
+await new Promise((done) => server.httpServer.close(done));
+rmSync(outDir, { recursive: true, force: true });
