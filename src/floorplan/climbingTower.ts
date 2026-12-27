@@ -111,8 +111,9 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
     return beside.has(one) && beside.has(other) || beside.has(one) !== beside.has(other) && (beside.has(one) || beside.has(other)) ? { ...opening, edge: sharedEdge(lattice, octagons, one, other)! } : opening;
   };
   const left = own.filter((cell) => cell !== stair);
-  const count = (kind: Room['kind']) => plan.rooms.filter((room) => room.kind === kind).length;
-  const [chambers, towers] = [count('chamber'), count('stairTower')];
+  // Some numbers may be left out, of rooms that were joined to others.
+  const lastOf = (kind: Room['kind']) => Math.max(0, ...plan.rooms.filter((room) => room.kind === kind).map((room) => Number(room.id.split('-')[1])));
+  const [chambers, towers] = [lastOf('chamber'), lastOf('stairTower')];
   const storeys = range(to - entry + 1).map((i) => entry + i);
   const plain = { openToSky: false, place: null, connection: null };
   const rooms = storeys.map((floor, i): Room => ({ id: `chamber-${chambers + i + 1}`, kind: 'chamber', floor, floorsHigh: 1, cells: left.map(id), ...plain }));
