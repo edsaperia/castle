@@ -176,7 +176,7 @@ describe('how hard a heist is', () => {
     expect(paced(plan, HARDNESS.easy.times).beats.map(({ target }) => target)).toEqual([27, 67.5]);
     expect(paced(plan, HARDNESS.usual.times)).toBe(plan);
     expect(paced(plan, HARDNESS.hard.times).beats.map(({ target }) => target)).toEqual([16, 40]);
-    expect([HARDNESS.easy.blownAfter, HARDNESS.usual.blownAfter, HARDNESS.hard.blownAfter]).toEqual([60, 30, 20]);
+    expect([HARDNESS.easy.inHand, HARDNESS.usual.inHand, HARDNESS.hard.inHand]).toEqual([60, 30, 20]);
   });
 
   it('is kept on the device, and is the usual where nothing sensible is kept', () => {

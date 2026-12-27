@@ -13,8 +13,8 @@ export const HEIST = {
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */
   leastGiven: 0.5,
   castlesTried: 5,
-  /** So far behind in all, and the plan is blown. */
-  blownAfter: 30,
+  /** Seconds on the countdown to begin with (countdown.ts), at the usual *How hard*; the music's levels are shares of it. */
+  inHand: 30,
   /** A thing is picked up within this reach of the feet, on the same floor: 1.4 m, for a book lies in the middle of a table 1.6 m deep. */
   reach: 0.7,
   /** What each bolt gone wide costs in a minigame, or each time a guard hears: the crew keep still until it is quiet again. */

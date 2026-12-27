@@ -42,6 +42,8 @@ export interface OpeningPage {
   controls(): void;
   /** Draws the castle from a place, to have it ready behind the table. */
   draw(view: View): void;
+  /** The table is there to be seen, after a heist. */
+  home(): void;
   /** Has something stand in the castle's scene, lit as the player is. */
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Puts the player somewhere, as the fox. */
@@ -69,6 +71,8 @@ export interface Opening {
   readonly hasPlayer: boolean;
   /** The climb over the wall: moves the player for `seconds`, or says that it is over and they walk. */
   climb(walk: Walk, seconds: number, wish: Wish): boolean;
+  /** Whether a heist ends at the table. */
+  readonly hasTable: boolean;
   /** What the paws do while it lasts. */
   readonly doing: Doing | undefined;
   /** The camera's place, given the page's own. */
@@ -93,8 +97,8 @@ const HAND_OVER = 1.2;
 /** The share of a flight after which it comes in to the wall. */
 const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
-/** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after the last of the crew is looked at; and at most so long. */
-const HOME_AFTER = { end: 5, look: 2, most: 25 } as const;
+/** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after all of the crew are away; and at most so long. */
+const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
 export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
@@ -117,7 +121,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The narrator's lines, while the briefing lasts, or how the heist went. */
   let briefing: ReturnType<typeof narrate> | undefined;
   let outcome: Narration | undefined;
-  /** Seconds since the heist was over, and since the last look at the others. */
+  /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
   /** The fox is over the wall, and the camera stays there until the picture has cut to somebody else. */
   let isParting = false;
@@ -201,9 +205,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     {
       by: 'dice', name: 'How hard', now: () => HARDNESS[page.hardness.now].label,
       groups: () => [{ name: 'How hard', choices: HARDNESSES.map((one) => {
-        const { label, times, blownAfter } = HARDNESS[one];
+        const { label, times, inHand } = HARDNESS[one];
         const pace = times === 1 ? 'The plan’s own times' : `${Math.round(Math.abs(times - 1) * 100)}% ${times > 1 ? 'more' : 'less'} time`;
-        return { label, note: `${pace}; blown at ${blownAfter} s behind`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
+        return { label, note: `${pace}; ${inHand} s in hand to begin with`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
       }) }],
     },
     { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
@@ -238,6 +242,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       else sitDown();
       tavern.draw(0);
       whole.classList.add('is-lit');
+      if (home) page.home();
     } catch (error) {
       if (own !== opened) return;
       // The heist can be played without its table.
@@ -320,7 +325,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (i < known.length) return known[i];
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
-      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].blownAfter)[i - known.length];
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
       tavern?.address(said?.who);
@@ -415,6 +420,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   return {
     get stage() { return stage; },
+    get hasTable() { return isWanted; },
     get hasPlayer() { return stage === 'air' || stage === 'wall'; },
     get doing() { return !game && (stage === 'air' && foothold || stage === 'wall') ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
 

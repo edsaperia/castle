@@ -1,0 +1,511 @@
+// The change from one scene of a heist to the next, played on the castle's page: what the scene was for is seen to be
+// done, the plan on the tavern's table shows how far they have got, and then it is down into the drawing and in to whoever
+// is next (Ed, 2026-12-27: "they should be a bit more cinematic, and they give the player a chance to breathe and
+// reorient"; "The scene cuts could go via the blueprint, which is kind of a progress bar?"). The heist's clock stands still
+// meanwhile. The page asks it each picture where the camera is, where the player is, and what the paws do.
+import type { Blueprint } from '../../castle/blueprint';
+import type { Doing } from '../../crew/acts';
+import { mixLimb } from '../../crew/acts';
+import type { Limb, Pose } from '../../crew/motion';
+import type { FollowView } from '../../player/followCamera';
+import type { Level } from '../../player/level';
+import { FIELD_OF_VIEW } from '../../player/measures';
+import { STAND_STILL, type Player } from '../../player/movement';
+import type { View, Walk } from '../../player/walk';
+import { metres } from '../../scale';
+import type { CrewName } from '../ask';
+import type { CutKind } from '../cuts';
+import type { Carried, ThingToTake } from '../live';
+import type { Escape, Escapes } from './escapes';
+import { NAMES } from './goals';
+import { createPlanView, type Inked } from './planView';
+import type { Progress } from './progress';
+import { closingShot, ease, openingShot, type Shot } from './shots';
+import { timelineOf, type Part, type Timeline } from './timeline';
+
+/** A change, as the heist asks for it. */
+export interface Change {
+  readonly from: CrewName;
+  /** Whoever is next; nobody, at the end of a heist. */
+  readonly to?: CrewName;
+  /** Who gets away now, each with the best of what they carry. Those with no way out in this castle's shots are left out. */
+  readonly escapes?: readonly { readonly who: CrewName; readonly load?: ThingToTake; readonly words: string }[];
+  /** How the picture goes over to the plan, and from the castle to whoever is next. */
+  readonly kind: CutKind;
+  readonly side: 'left' | 'right';
+  readonly isLate: boolean;
+  /** How many changes there have been in this heist before it. */
+  readonly before?: number;
+  /** Its end has been seen already; and the offer between rounds, after which the same one goes on. */
+  readonly isSeen?: boolean;
+  readonly isOffer?: boolean;
+  /** Whoever is next begins in the sky, by a flight of their own. */
+  readonly isFlown?: boolean;
+  /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
+  readonly thing?: ThingToTake;
+  readonly progress: Progress;
+  /** What the narrator says: of the scene just done, and of the next. */
+  readonly words: readonly [done: string, next: string];
+}
+
+/** The narrator's line, for whoever speaks it: `hold` has the plan stay for at least so many seconds from its beginning. */
+export interface Says { readonly words: string; readonly to?: CrewName; hold(seconds: number): void }
+
+export interface ScenesPage {
+  level(): Level | undefined;
+  blueprint(): Blueprint | undefined;
+  /** Where the paws are, as drawn. */
+  paws(): { x: number; y: number; z: number };
+  /** How the arms must be for the paws to be on a thing, for somebody who stands and faces so. */
+  reach(player: Player, facing: number, at: { x: number; y: number; z: number }, lean: number): readonly [Limb, Limb];
+  /** Whether whoever is played has a movement of this name (src/crew/storybook/), which only the storybook ones have. */
+  can(movement: string): boolean;
+  /** Where a crown sits on the head, as drawn. */
+  head(): { x: number; y: number; z: number; turn: number };
+  /** How each of the crew gets away in this castle, as far as they have been found. */
+  escapes(): Escapes | undefined;
+  /** The player is one of the crew, there, for the length of a shot. */
+  become(who: CrewName, at: { x: number; y: number; z: number; yaw: number }): void;
+  /** A cart or a hole in the ground, at a place, or neither. */
+  prop(kind: Escape['prop'], at?: { x: number; y: number; z: number; yaw: number; pitch: number }): void;
+  /** The player becomes the next of the crew, unseen under the plan. */
+  goOn(): void;
+  /** It is over, and the heist goes on; or it is the end of the heist, whose plan stays on the picture until `stop`. */
+  over(isEnd: boolean): void;
+}
+
+export interface Scenes {
+  readonly isPlaying: boolean;
+  /** What part of the change is shown, for the page and the checks. */
+  readonly part: Part | undefined;
+  begin(change: Change, from: View, player: Player, facing: number): void;
+  /** Lets time pass, and moves the player's body while it is acted. */
+  advance(seconds: number, walk: () => Walk): void;
+  /** Where the camera was over the castle, once a change has ended there. */
+  readonly over: FollowView | undefined;
+  readonly doing: Doing;
+  readonly facing: number | undefined;
+  /** The pose, with what the scene has its arms and head do. */
+  pose(own: Pose): Partial<Pose> | undefined;
+  view(own: FollowView): FollowView;
+  /** Where the little light they carry is held, to be seen by: before the face, from the camera's side. */
+  light(seen: View, body: View): View;
+  /** The picture just drawn is to be copied, and gone from by this transition; asked once each time. */
+  takeCut(): { readonly kind: CutKind; readonly name: string; readonly side: 'left' | 'right' } | undefined;
+  /** Straight to the end of it. */
+  skip(): void;
+  /** Says a line over the castle's picture for so long, outside a change: the first goal, in the air. */
+  tell(words: string, who: CrewName, seconds: number): void;
+  stop(): void;
+  /** For the checks: puts it on to a time, and never back, for whoever is next is played by then. */
+  seek(time: number): void;
+  readonly time: number;
+}
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+/** The blueprint is turned an eighth from the plan (src/castle/blueprint.ts). */
+const EIGHTH = Math.PI / 4;
+
+/** Their own movement for it, in seconds from when they stand at the table: the paws close on it, it is put away, it is gone; and all of it, after so long to step up. */
+const OWN = { taken: 0.55, held: 1.65, gone: 0.42, all: 3.1, steps: 0.55 } as const;
+/** How far before each of them the thing is in that, and the heights of table that it is made for, in metres. */
+const REACHES: Readonly<Record<CrewName, number>> = { fox: metres(0.53), mouse: metres(0.39), bat: metres(0.45), dachshund: metres(0.53) };
+const TABLES = [0.5, 1] as const;
+/** Got to a place with nothing to take: a look about, and the next one is waved on. */
+const LOOKS = 0.55;
+/** Taking the thing without that, in seconds from the beginning: the paws out, on it, up with it before the chin, a look at it, and away. */
+const TAKING = { reaches: [0.4, 0.95], lifts: [1, 1.45], away: [2.2, 2.65], crowns: [1.75, 2.3], all: 2.9 } as const;
+/** The crown is smaller on a head than on its stand: as the prototypes have it. */
+const WORN = 0.4;
+/** How a thing is held to be looked at, and how it is put away, under the cloak. */
+const HELD: readonly [Limb, Limb] = [{ swing: 1.25, spread: 0.0, bend: 1.05 }, { swing: 1.25, spread: 0.0, bend: 1.05 }];
+const AWAY: readonly [Limb, Limb] = [{ swing: 0.15, spread: 0.15, bend: 0.5 }, { swing: -0.7, spread: 0.35, bend: 1.5 }];
+const CROWNING: Limb = { swing: 2.6, spread: 0.1, bend: 0.9 };
+/** How far ahead of the paws a thing is held, clear of the muzzle. */
+const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: metres(0.06), bat: metres(0.06), dachshund: metres(0.16) };
+/** How near one stands to a thing to take it, the nearest first, and the body's own half width with a little over. */
+const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
+/** Up to it at a walk, in grid units a second, but never for longer than this. */
+const [STEPS, LONGEST] = [0.75, 0.85];
+/** A press sooner than this is a thumb still walking, in seconds. */
+const TOO_SOON = 1;
+/** From one who is away to the next: each of a film's ways in turn. */
+const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
+/** Shares of the plan's time: the way is inked, its thing ticked, and the pen goes on. */
+const PLAN = { inked: [0.12, 0.44], ticked: [0.42, 0.54], on: [0.52, 1] } as const;
+/** How much nearer the roofs it comes, once the lines are the real castle's. */
+const NEARER = 0.22;
+const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
+
+export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: HTMLElement = document.body): Scenes {
+  const planView = createPlanView(canvas);
+  const says = document.createElement('p');
+  says.id = 'heist-says';
+  says.setAttribute('role', 'status');
+  says.hidden = true;
+  const skipWords = document.createElement('p');
+  skipWords.id = 'heist-skip';
+  skipWords.textContent = 'Press to skip';
+  skipWords.hidden = true;
+  body.append(says, skipWords);
+
+  let change: Change | undefined;
+  let timeline: Timeline | undefined;
+  let time = 0;
+  let part: Part | undefined;
+  /** Which piece of the timeline is shown, and the escape it is, if it is one. */
+  let index = 0;
+  let escape: Escape | undefined;
+  /** At the end of a heist, the finished plan is held until the tavern is there. */
+  let isHeldAtEnd = false;
+  let left: FollowView | undefined;
+  /** The player and the camera as they were, where one stands to take the thing, and which way that faces. */
+  let start: { player: Player; facing: number } | undefined;
+  let stand: { x: number; z: number; yaw: number } | undefined;
+  /** The arms out to the thing, how far between the ways of holding them, and the thing's place beside the paws as they take it. */
+  let arms: readonly [Limb, Limb] | undefined;
+  let holding: { out: number; up: number; away: number; on?: number } = { out: 0, up: 0, away: 0 };
+  /** Whether it is taken by their own movement; and the table's height over their feet, in metres. */
+  let own: { readonly table: number } | undefined;
+  let grip: { x: number; y: number; z: number } | undefined;
+  let closing: Shot | undefined;
+  let opening: Shot | undefined;
+  let cut: ReturnType<Scenes['takeCut']>;
+  let isGoneOn = false;
+  let doing: Doing = {};
+  let facing: number | undefined;
+  /** The player, as they are now: whoever is next, once the plan is shown. */
+  let here: Player | undefined;
+
+  /** The words are gone: told to the window too, for a narrator who holds other lines back for them. */
+  const hush = () => { says.hidden = true; globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words: '', hold() {} } })); };
+  const say = (words: string, who = change?.to) => {
+    if (says.hidden ? !words : says.textContent === words) return;
+    if (!words) return hush();
+    says.textContent = words;
+    says.hidden = false;
+    if (!change) return;
+    const began = time;
+    const own = change;
+    const detail: Says = { words, to: who, hold: (seconds) => {
+      if (change !== own || !timeline || part !== 'plan') return;
+      const least = began + seconds - timeline.startOf(index);
+      if (least > timeline.pieces[index].seconds) timeline = timed(own, least);
+    } };
+    globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail }));
+  };
+
+  const carry = (to: Carried | undefined) => { if (change?.thing) change.thing.carried = to; };
+  /** The escapes that this castle has shots of. */
+  const shotsOf = (own: Change) => (own.escapes ?? []).flatMap(({ who, load, words }) => { const shot = page.escapes()?.[who]; return shot ? [{ shot, load, words }] : []; });
+  let shots: ReturnType<typeof shotsOf> = [];
+  /** Asked of the device each time, for it can be changed. */
+  const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+
+  /** Nothing of an escape is left in the picture. */
+  function putAway() {
+    for (const { load } of shots) if (load) load.carried = undefined;
+    page.prop(undefined);
+    escape = undefined;
+  }
+
+  function goOn() {
+    if (isGoneOn) return;
+    isGoneOn = true;
+    carry(undefined);
+    putAway();
+    [doing, facing, arms] = [{}, undefined, undefined];
+    page.goOn();
+  }
+
+  function stop() {
+    carry(undefined);
+    putAway();
+    [shots, isHeldAtEnd, index] = [[], false, 0];
+    planView.hide();
+    if (!says.hidden) hush();
+    skipWords.hidden = true;
+    body.classList.remove('in-change', 'heist-ended');
+    [change, timeline, part, closing, opening, cut, start, stand, arms, grip, doing, facing, own] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined, undefined];
+    holding = { out: 0, up: 0, away: 0 };
+  }
+
+  function finish() {
+    if (!change || isHeldAtEnd) return;
+    if (change.to === undefined) {
+      // The plan stays, as far as they got, until the table is under it.
+      if (part !== 'plan') { time = timeline!.startOf(timeline!.pieces.length - 1); index = timeline!.pieces.length - 1; reach('plan'); }
+      drawPlan('plan', 1);
+      isHeldAtEnd = true;
+      body.classList.add('heist-ended');
+      skipWords.hidden = true;
+      page.over(true);
+      return;
+    }
+    goOn();
+    const from: FollowView | undefined = change.isFlown ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
+    stop();
+    left = from;
+    page.over(false);
+  }
+
+  /** Where to stand to take a thing: as near as the arms want, where nothing is in the way there or on the way there. */
+  function standBy(level: Level, player: Player, { at }: ThingToTake): { x: number; z: number; yaw: number } {
+    const isFree = (x: number, z: number) => level.nearest(x, z, player.y + 0.2, player.y + 0.6, BODY) === undefined;
+    const isOpen = (x: number, z: number) => {
+      const steps = Math.ceil(Math.hypot(x - player.x, z - player.z) / 0.08);
+      for (let i = 1; i <= steps; i++) if (!isFree(mix(player.x, x, i / steps), mix(player.z, z, i / steps))) return false;
+      return true;
+    };
+    const sees = (x: number, z: number) => {
+      const from = player.y + metres(0.85);
+      const [dx, dy, dz] = [at.x - x, at.y + metres(0.1) - from, at.z - z];
+      const long = Math.hypot(dx, dy, dz);
+      return (level.cast?.(x, from, z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.1);
+    };
+    let best = { x: player.x, z: player.z };
+    let least = (own ? Math.abs(Math.hypot(player.x - at.x, player.z - at.z) - REACHES[change!.from]) * 6 + 0.8 : Math.hypot(player.x - at.x, player.z - at.z) * 2) + (sees(player.x, player.z) ? 0 : 0.6);
+    for (const far of own ? [1, 0.88, 1.15, 0.75, 1.3].map((k) => REACHES[change!.from] * k) : ARMS) {
+      for (let i = 0; i < 24; i++) {
+        const round = (i / 24) * 2 * Math.PI;
+        const [x, z] = [at.x + Math.sin(round) * far, at.z + Math.cos(round) * far];
+        // Not over the back of a chair, though the arms would reach.
+        const worse = (own ? Math.abs(far - REACHES[change!.from]) * 6 + 0.8 : far * 2) + Math.hypot(x - player.x, z - player.z) * 0.35 + (sees(x, z) ? 0 : 0.6);
+        if (worse < least && isOpen(x, z)) [best, least] = [{ x, z }, worse];
+      }
+    }
+    return { ...best, yaw: Math.atan2(best.x - at.x, best.z - at.z) };
+  }
+
+  /** How far it bends to a thing that is further off than its arms are long. */
+  const leaning = ({ at }: ThingToTake) => (stand ? Math.min(0.7, Math.max(0, Math.hypot(stand.x - at.x, stand.z - at.z) - ARMS[1]) * 3) : 0);
+
+  /** The scene's end, acted. */
+  function act(walk: Walk, seconds: number) {
+    if (!change || !start || !timeline) return;
+    const pace = timeline.pieces[index].seconds / (change.thing ? (own ? OWN.all : TAKING.all) : 2.1);
+    const t = time / pace;
+    const { thing } = change;
+    if (!thing || !stand) {
+      // Nothing to take: a look round, as whoever has got where they were going.
+      walk.advance(seconds, STAND_STILL, (player) => ({ ...player, vx: 0, vz: 0 }));
+      [doing, facing] = [t < LOOKS || !page.can('wave on') ? { play: 'look', feels: 'sly' } : { play: 'wave on', feels: 'sly' }, start.facing];
+      return;
+    }
+    const steps = own ? OWN.steps : Math.min(LONGEST, Math.max(0.35, Math.hypot(stand.x - start.player.x, stand.z - start.player.z) / STEPS));
+    const k = Math.min(1, t / steps);
+    const smooth = k * k * (3 - 2 * k);
+    const [x, z] = [mix(start.player.x, stand.x, smooth), mix(start.player.z, stand.z, smooth)];
+    walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x, z, vx: seconds > 0 ? (x - player.x) / seconds : 0, vz: seconds > 0 ? (z - player.z) / seconds : 0, standing: true }));
+    facing = start.facing + wrap(stand.yaw - start.facing) * ease(t / steps);
+    if (own) {
+      const since = t - steps;
+      const [isTaking, isAway] = [since >= 0 && since < OWN.held, since >= OWN.held];
+      doing = isTaking ? { play: 'take', tableAt: own.table, feels: since > 0.9 ? 'delighted' : 'sly' } : isAway ? { play: 'put away', feels: 'sly' } : { feels: 'sly' };
+      if (since < OWN.taken) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
+      if (since >= OWN.held + OWN.gone) return carry(undefined);
+      // Between the paws, from where it was beside them as they closed on it.
+      const paws = page.paws();
+      grip ??= { x: thing.at.x - paws.x, y: thing.at.y - paws.y, z: thing.at.z - paws.z };
+      const [up, away] = [ease((since - OWN.taken) / 0.5), ease((since - OWN.held) / OWN.gone)];
+      const far = AHEAD[change.from] * (1 - away);
+      return carry({
+        x: paws.x + mix(grip.x, -Math.sin(facing) * far, up), y: paws.y + mix(grip.y, -metres(0.03), up), z: paws.z + mix(grip.z, -Math.cos(facing) * far, up),
+        turn: (thing.turn ?? 0) + Math.max(0, since - 1) * 0.8, size: 1 - away * 0.85,
+      });
+    }
+    arms ??= page.reach({ ...start.player, x: stand.x, z: stand.z }, stand.yaw, { ...thing.at, y: thing.at.y + metres(0.05) }, leaning(thing));
+    holding = { out: ease(within(TAKING.reaches, t)), up: ease(within(TAKING.lifts, t)), away: ease(within(TAKING.away, t)) };
+    doing = { feels: t > TAKING.lifts[0] ? 'delighted' : 'sly' };
+    const { up, away } = holding;
+    if (t < TAKING.lifts[0]) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
+    // The crown goes on the head, and stays there.
+    if (thing.kind === 'Crown' && t > TAKING.lifts[1]) {
+      const [paws, head] = [page.paws(), page.head()];
+      const on = ease(within(TAKING.crowns, t));
+      const way = { x: -Math.sin(facing) * metres(0.06), z: -Math.cos(facing) * metres(0.06) };
+      holding.away = 0;
+      holding.on = on;
+      return carry({ x: mix(paws.x + way.x, head.x, on), y: mix(paws.y, head.y, on) + metres(0.12) * Math.sin(Math.PI * on), z: mix(paws.z + way.z, head.z, on), turn: facing, size: mix(1, WORN, on) });
+    }
+    if (away >= 1) return carry(undefined);
+    // Where it is beside the paws as they close on it, and then between them and a little ahead.
+    const paws = page.paws();
+    grip ??= { x: thing.at.x - paws.x, y: thing.at.y - paws.y, z: thing.at.z - paws.z };
+    const ahead = AHEAD[change.from] - away * metres(0.3);
+    carry({
+      x: paws.x + mix(grip.x, -Math.sin(facing) * ahead, up), y: paws.y + mix(grip.y, change.from === 'dachshund' ? metres(0.05) : -metres(0.04), up), z: paws.z + mix(grip.z, -Math.cos(facing) * ahead, up),
+      turn: (thing.turn ?? 0) + Math.max(0, t - TAKING.lifts[1]) * 0.8, size: 1 - away * 0.9,
+    });
+  }
+
+  /** One of them getting away, at so many seconds of it. */
+  function getAway(walk: Walk, t: number, seconds: number) {
+    if (!escape || !timeline) return;
+    const { body: at, doing: does, load, prop } = escape.at(t);
+    const next = escape.at(t + 0.05).body;
+    walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x: at.x, y: at.y, z: at.z, yaw: at.yaw, vx: at.rides ? 0 : (next.x - at.x) / 0.05, vz: at.rides ? 0 : (next.z - at.z) / 0.05, crouching: at.crouching ?? false, vy: at.vy, standing: at.standing }));
+    // It is where the shot has it, whole ticks or not.
+    [doing, facing] = [does, at.yaw];
+    page.prop(escape.prop, prop);
+    const own = shots[timeline.pieces[index].which].load;
+    if (!own) return;
+    if (own.kind === 'Crown') own.carried = { ...page.head(), size: WORN };
+    else if (load === 'paws') {
+      const paws = page.paws();
+      const far = AHEAD[escape.who];
+      own.carried = { x: paws.x - Math.sin(at.yaw) * far, y: paws.y, z: paws.z - Math.cos(at.yaw) * far, turn: at.yaw, size: 1 };
+    } else own.carried = { x: load.x, y: load.y, z: load.z, turn: load.yaw, size: 1 };
+  }
+
+  /** Straight over the place of whoever is next, so high that so much of the castle is in sight, or nearer by a share. */
+  function over(nearer: number): View {
+    const [u, v] = change!.progress.next?.at ?? change!.progress.offer?.out[0] ?? [0, 0];
+    return { x: (u + v) * Math.SQRT1_2, z: -(v - u) * Math.SQRT1_2, y: (planView.tall / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)) * (1 - nearer), yaw: -EIGHTH, pitch: -Math.PI / 2 };
+  }
+
+  /** The plan, at a share of its part. */
+  function drawPlan(now: Part, share: number) {
+    if (now === 'plan' || now === 'down') {
+      const inked: Inked = now === 'down' ? { way: 1, tick: 1, on: 1, table: 1 - within([0.55, 1], share) }
+        : { way: mix(-0.25, 1, within([PLAN.inked[0] - 0.08, PLAN.inked[1]], share)), tick: within(PLAN.ticked, share), on: within(PLAN.on, share), table: 1 };
+      planView.draw(now === 'down' ? share : 0, inked, time);
+    } else if (now === 'above') planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
+  }
+
+  /** At once to the next: the end of a change between scenes, or the next of those who are getting away. */
+  function skip() {
+    if (!change || !timeline || isHeldAtEnd) return;
+    const isShot = change.to === undefined && index < timeline.pieces.length - 1;
+    if (isShot) time = Math.max(time, timeline.startOf(index + 1));
+    else finish();
+  }
+  const press = () => { if (change && time > TOO_SOON) skip(); };
+  window.addEventListener('pointerdown', press);
+  window.addEventListener('keydown', ({ repeat }) => { if (!repeat) press(); });
+
+  function reach(next: Part) {
+    const before = part;
+    part = next;
+    if (!change) return;
+    const blueprint = page.blueprint();
+    if (next === 'escape') {
+      const { shot } = shots[timeline!.pieces[index].which];
+      putAway();
+      carry(undefined);
+      [doing, facing, arms] = [{}, undefined, undefined];
+      const { body: at } = shot.at(0);
+      page.become(shot.who, at);
+      escape = shot;
+    }
+    if (next === 'plan') {
+      if (blueprint) planView.show(blueprint, change.progress);
+      if (change.to === undefined) putAway();
+      else goOn();
+    }
+    if (next === 'opening') goOn();
+    if (next === 'opening') planView.hide();
+    if (before && next !== before) skipWords.hidden = false;
+  }
+
+  return {
+    get isPlaying() { return change !== undefined; },
+    get part() { return part; },
+    get time() { return time; },
+    get over() { return left; },
+    get doing() { return doing; },
+    get facing() { return facing; },
+    pose(own) {
+      if (part !== 'closing' || !arms || holding.out <= 0) return undefined;
+      const { out, up, away, on = 0 } = holding;
+      const both = own.arms.map((arm, i) => mixLimb(mixLimb(mixLimb(arm, arms![i], out), HELD[i], up), AWAY[i], away)).map((arm) => (on > 0 ? mixLimb(arm, on < 0.99 ? CROWNING : { swing: 0.1, spread: 0.12, bend: 0.3 }, ease(on)) : arm));
+      // Down at what they take, and at what they have.
+      const bent = change?.thing ? leaning(change.thing) * out * (1 - up) : 0;
+      return { arms: [both[0], both[1]], ...(bent > 0.01 && { lean: own.lean + bent }), head: { pitch: mix(own.head.pitch, -0.3, out) * (1 - up * 0.45), yaw: 0, roll: 0.14 * up * (1 - away) } };
+    },
+    begin(next, from, player, faced) {
+      const level = page.level();
+      if (!level) return;
+      stop();
+      [change, time, isGoneOn] = [next, 0, false];
+      const table = next.thing ? (next.thing.at.y - player.y) / metres(1) : 0;
+      own = next.thing && next.thing.kind !== 'Crown' && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
+      shots = shotsOf(next);
+      timeline = timed(next);
+      start = { player, facing: faced };
+      stand = next.thing && standBy(level, player, next.thing);
+      const at = { x: stand?.x ?? player.x, y: player.y, z: stand?.z ?? player.z };
+      closing = closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
+      body.classList.add('in-change');
+      reach(timeline.pieces[0].part);
+    },
+    advance(seconds, walk) {
+      if (!change || !timeline) return;
+      if (isHeldAtEnd) return;
+      time += seconds;
+      const now = timeline.at(time);
+      if (!now) return finish();
+      here = walk().player;
+      if (now.index !== index) {
+        // The picture is copied before it goes: over to the plan, from one who is away to the next, and from the castle's
+        // roofs to whoever is under them.
+        if (now.part === 'plan') cut = { kind: change.kind, name: '', side: change.side };
+        else if (now.part === 'escape') cut = { kind: change.isLate ? 'straight' : AWAYS[now.which % AWAYS.length], name: '', side: now.which % 2 ? 'left' : 'right' };
+        else if (now.part === 'opening') cut = { kind: change.kind, name: change.isOffer || !change.to ? '' : NAMES[change.to], side: change.side };
+        else {
+          index = now.index;
+          reach(now.part);
+        }
+      }
+      if (part === 'closing') act(walk(), seconds);
+      else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
+      // Whoever is next finds their feet while nobody sees.
+      else walk().advance(seconds, STAND_STILL);
+      if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
+      if (part === 'plan') say(now.share < (change.isOffer ? 0.25 : 0.55) ? change.words[0] : change.words[1]);
+      if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, index === now.index ? now.share : 1);
+      if (part === 'opening') say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
+    },
+    takeCut() {
+      const asked = cut;
+      if (!asked || !timeline) return undefined;
+      cut = undefined;
+      const now = timeline.at(time);
+      index = now?.index ?? timeline.pieces.length - 1;
+      reach(now?.part ?? timeline.pieces[index].part);
+      return asked;
+    },
+    view(own) {
+      if (!change || !timeline || !part) return own;
+      const share = isHeldAtEnd ? 1 : Math.min(1, (time - timeline.startOf(index)) / timeline.pieces[index].seconds);
+      const from = (view: View, distance = 10): FollowView => ({ ...own, ...view, distance, isFirstPerson: false });
+      if (part === 'closing') return closing ? from(closing(isStill() ? 1 : share)) : own;
+      if (part === 'escape') return escape ? from(escape.camera(share * escape.seconds)) : own;
+      if (part === 'plan' || part === 'down') return from(over(0));
+      if (part === 'above') return from(over(share * NEARER));
+      const level = page.level()!;
+      if (!here) return own;
+      opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);
+      const view = opening(isStill() ? 1 : share);
+      return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
+    },
+    light(seen, own) {
+      if (part !== 'closing' && part !== 'opening' && part !== 'escape') return own;
+      const [dx, dy, dz] = [seen.x - own.x, seen.y - own.y, seen.z - own.z];
+      const far = Math.max(1e-3, Math.hypot(dx, dy, dz));
+      const out = Math.min(far * 0.7, metres(1.3)) / far;
+      return { x: own.x + dx * out, y: own.y + dy * out + metres(0.15), z: own.z + dz * out, yaw: Math.atan2(dx, dz), pitch: 0 };
+    },
+    skip,
+    tell(words, who, seconds) {
+      says.textContent = words;
+      says.hidden = false;
+      globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
+      setTimeout(() => { if (!change && !says.hidden && says.textContent === words) hush(); }, seconds * 1000);
+    },
+    stop,
+    seek(to) { time = Math.max(time, to); },
+  };
+}
