@@ -143,7 +143,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 `signs.ts` hangs them once the beats' ways are known, for the forks those ways pass; `Plan.signs` holds them, `marksOf` gives them to the guide, and the lines are told again. The shield itself is `src/props/signShield.ts`.
 
-- The colours are red, blue, green, gold, black and white, dealt by the seed (`signColours.ts`). Two in one room always differ in how light they look, by 12 at least of the 100 from black to white, by day and by candlelight, to usual eyes and to those that cannot tell red from green. So red and blue, which are as light as each other, never hang in one room.
+- The colours are red, blue, green, gold, black and white, dealt by the seed (`signColours.ts`). In a castle that is somebody's, the two nearest its livery are left out, so that a sign stands out because all else is one livery (#213): the mice's castle has red, green, gold and black, the geese's blue, green, gold and black. Two in one room always differ in how light they look, by 12 at least of the 100 from black to white, by day and by candlelight, to usual eyes and to those that cannot tell red from green. So red and blue, which are as light as each other, never hang in one room.
 - A sign hangs on flat, bare wall, so much nearer its own way out than any other (1 m) that nobody can take it for another's, 1.2 m from the next sign, and clear of the castle's own arms, which have shields too.
 - One by a wrong way out, which the words never name, need only be nearest to its own.
 - It is never round a corner from its way out: from before the sign some of the doorway is in plain view. Two playtesters saw a shield on a wall whose door was round the corner.

@@ -144,11 +144,15 @@ const PAINTERS: Record<GlazingDesign, Painter> = {
     };
   },
 
-  Shields(glass, scheme, rng, salt) {
-    const [field, second] = [pick([scheme.ring, scheme.ground[0]], rng()), pick([scheme.borderA, scheme.borderB, PEARL], rng())];
+  Shields(glass, scheme, rng, salt, arms) {
+    const rolledField = pick([scheme.ring, scheme.ground[0]], rng());
+    const rolledSecond = pick([scheme.borderA, scheme.borderB, PEARL], rng());
     const division = pick(['plain', 'halves', 'quarters', 'chief'] as const, rng());
-    const charge = pick(CHARGES, rng());
-    const metal: Colour = second === PEARL || rng() < 0.6 ? [252, 208, 84] : PEARL;
+    const rolledCharge = pick(CHARGES, rng());
+    const rolledMetal: Colour = rolledSecond === PEARL || rng() < 0.6 ? [252, 208, 84] : PEARL;
+    // In a castle that is somebody's, the shields are theirs, in its colours and with its beast, divided as rolled (#213).
+    const lit = (colour: Colour): Colour => mix(colour, [255, 255, 255], 0.18);
+    const [field, second, metal, charge] = arms ? [lit(arms.field), lit(arms.second), lit(arms.metal), arms.figure] : [rolledField, rolledSecond, rolledMetal, rolledCharge];
     return (x, y) => {
       const ax = Math.abs(x);
       const side = sideBorder(glass, x, y, scheme.ring, pick(PALE_GLASS, 0.5));

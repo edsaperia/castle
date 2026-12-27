@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { bannerCloth } from '../materials/heraldry';
+import { liveryArms } from '../materials/flags';
+import type { HouseName } from '../houses';
 import { surfaceMaterial, type MaterialLibrary } from '../materials/library';
 import { paintingPicture } from '../materials/paintings';
 import { paintingPixels, UPRIGHT, type PaintingChoice, type PaintingFrame } from '../paintingFitting';
@@ -114,11 +116,13 @@ export interface BannerSize {
   /** How far it stands out from the wall. */
   depth: number;
   seed: number;
+  /** Whose castle it hangs in, and which form of their arms (`liveryArms`); left out, arms of its own seed. */
+  livery: { house: HouseName; form: number };
 }
 
 /** Painted cloth with two points, hung from a pole. Its back is at z = 0, for the wall, and its points at height 0. */
 export function banner(library: MaterialLibrary, {
-  width = metres(1), height = metres(2.1), depth = metres(0.16), seed = library.seed,
+  width = metres(1), height = metres(2.1), depth = metres(0.16), seed = library.seed, livery,
 }: Partial<BannerSize> = {}): THREE.Group {
   const parts = new Parts(library);
   const knob = Math.min(width * 0.035, depth * 0.4);
@@ -140,7 +144,7 @@ export function banner(library: MaterialLibrary, {
     position.setXYZ(i, u * clothWidth / 2, height * 0.13 - bottom + v * (poleY - height * 0.13 + bottom), poleZ + knob * 0.6 * (v ** 4) + fold * (depth / 2 - knob) * 0.8 * (1 - v));
   }
   cloth.computeVertexNormals();
-  const material = surfaceMaterial(bannerCloth(seed));
+  const material = surfaceMaterial(bannerCloth(seed, livery && liveryArms(livery.house, livery.form)));
   material.side = THREE.DoubleSide;
   parts.addWith(material, cloth);
   const group = parts.build('Banner');
