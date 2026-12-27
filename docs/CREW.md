@@ -74,7 +74,7 @@ Every animal has the fox's bones by name, at its own places, and may add its own
 
 - `test/foxUnchanged.test.ts`: the fox's corners, colours, bones and twelve acts beside a record made from `main` before the crew. Only a meant change to the fox makes the record again (`RECORD_FOX=1`).
 - `test/crewMotion.test.ts`, `test/crewActs.test.ts`, `test/crewFigure.test.ts`: the fox's tests on every animal, one to a test, and besides: arms on the wall, paws at the ceiling (the bat's feet), on the rope and out before the body, feet on the floor at every pace, under 3,000 triangles, and each one's own habits.
-- `test/storybookFox.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
+- `test/storybook.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
 - `node test/browser/crewFilm.ts`: film strips of anything on `crew.html`, for judging by eye. It asserts nothing.
 - `node test/browser/iphone.ts - views`: *Play as* in the cog, at once and kept after a reload.
 

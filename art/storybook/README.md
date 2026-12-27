@@ -14,7 +14,7 @@ cd art/storybook
 ~/castle-art/bin/python strip.py walk.png --yaw 60 --frames 10 walk run # film strips of clips, by name
 ```
 
-After `export.py`, run `npx vitest run test/storybookFox.test.ts`, and see it as the game plays it: `node test/browser/crewFilm.ts out.png fox 1.57 10 "Walking@1/.065"` (a pose's name on `crew.html`, the second it begins and the seconds between pictures; `^` after the name for its face).
+After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as the game plays it: `node test/browser/crewFilm.ts out.png fox 1.57 10 "Walking@1/.065"` (a pose's name on `crew.html`, the second it begins and the seconds between pictures; `^` after the name for its face).
 
 ## The files
 

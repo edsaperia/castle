@@ -1,4 +1,4 @@
-"""Writes a figure for the game: python export.py ../../src/crew/storybook/fox.glb
+"""Writes a figure for the game: python export.py fox ../../src/crew/storybook/fox.glb
 
 A standard GLB file (any viewer, and Blender's own importer, opens it): one mesh on a skeleton, its faces as shape keys, its
 clips as animations and its stitches and patches as a small picture. Besides, each triangle has its own colour and how softly
@@ -10,13 +10,13 @@ import struct
 import sys
 import numpy as np
 from PIL import Image, ImageDraw
-import fox_shape as F
-from acting import SCALE
+from acting import load
 from crewkit import CLOTH, FUR, hexrgb, unit, A
-from fox_moves import CLIPS
 
 Q = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # to the game's axes: it faces -z, its right is +x, up is +y
-place = lambda p: (np.asarray(p, float) @ Q.T) * SCALE
+F, MOVES = load(sys.argv[1])
+CLIPS = MOVES.CLIPS
+place = lambda p: (np.asarray(p, float) @ Q.T) * F.SCALE
 SIZE = 512
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.clip(c, 0, None) + .055) / 1.055) ** 2.4)
 
@@ -29,8 +29,22 @@ SHAPES['look up'] = {**N, 'look': (0, .42), 'up': 40}
 SHAPES['speak'] = {**N, 'jaw': 17, 'smile': .3, 'skew': .2}
 
 
+class Full(Exception):
+    pass
+
+
 def picture(M):
-    """The painted cloth: each surface that has flat shapes on it, laid out flat; white elsewhere."""
+    """The painted cloth, as large as it goes in the picture."""
+    for size in (1, .9, .8, .7):
+        try:
+            return painted(M, size)
+        except Full:
+            pass
+    raise Full
+
+
+def painted(M, size):
+    """Each surface that has flat shapes on it, laid out flat; white elsewhere."""
     big = 3
     im = Image.new('RGB', (SIZE * big, SIZE * big), '#ffffff')
     d = ImageDraw.Draw(im)
@@ -39,7 +53,7 @@ def picture(M):
     for s, *_ in M.D:
         if s not in surfs:
             surfs.append(s)
-    x, y = 6, 6
+    x, y, tall = 6, 6, 0
     cols = {i: t[3] for i, t in enumerate(M.T)}
     at = {}
     for i, t in enumerate(M.T):
@@ -54,6 +68,13 @@ def picture(M):
             r0, r1 = 0, R - 1
         n = C if s.closed else C - 1
         cw, ch = (40, 50) if s is M.cape else (27, 34)
+        cw, ch = cw * size, ch * size
+        # Beside the last one if there is room, and under it if not.
+        if x + n * cw + 6 > SIZE:
+            x, y, tall = 6, y + tall + 14, 0
+        tall = max(tall, (r1 - r0) * ch)
+        if y + tall + 14 >= SIZE:
+            raise Full
         where[id(s)] = (x, y, cw, ch, r0, r1, n)
         sid = M.S.index(s)
         for (r, c), cell in s.cells.items():
@@ -63,8 +84,7 @@ def picture(M):
                 # A little past its edges, so that nothing of the next bleeds in.
                 e = [4 if c == 0 else 0, 4 if r == r0 else 0, 4 if c == n - 1 else 0, 4 if r == r1 - 1 else 0]
                 d.rectangle([(box[0] - e[0]) * big, (box[1] - e[1]) * big, (box[2] + e[2]) * big, (box[3] + e[3]) * big], fill=k)
-        y += (r1 - r0) * ch + 14
-    assert y < SIZE, y
+        x += n * cw + 14
     for s, poly, col, lift, mat in M.D:
         x0, y0, cw, ch, r0, r1, n = where[id(s)]
         for shift in ((-n, 0, n) if s.closed else (0,)):
@@ -113,7 +133,7 @@ class Glb:
     def sparse(self, a):
         """Changes of place, most of them none: only those that are."""
         a = a.astype('f4')
-        i = np.where(np.abs(a).max(1) > 2e-5)[0]
+        i = np.where(np.abs(a).max(1) > F.STILL)[0]
         iv, vv = self.view(i.astype('u2').tobytes()), self.view(a[i].tobytes())
         self.accs.append({'componentType': 5126, 'count': len(a), 'type': 'VEC3', 'min': a.min(0).tolist(), 'max': a.max(0).tolist(),
                           'sparse': {'count': len(i), 'indices': {'bufferView': iv, 'componentType': 5123}, 'values': {'bufferView': vv}}})
@@ -205,12 +225,12 @@ def main(out):
         at = place(F.RIG.at(b)) - (place(F.RIG.at(par)) if par else 0)
         kids = [bones.index(c) for c in bones if F.RIG.bones[c][0] == b]
         nodes.append({'name': b, 'translation': [round(float(v), 5) for v in at], **({'children': kids} if kids else {})})
-    nodes.append({'name': 'Fox', 'mesh': 0, 'skin': 0})
+    nodes.append({'name': sys.argv[1].title(), 'mesh': 0, 'skin': 0})
     ibm = np.tile(np.eye(4), (len(bones), 1, 1))
     ibm[:, :3, 3] = -np.array([place(F.RIG.at(b)) for b in bones])
     inverse = g.acc(ibm.transpose(0, 2, 1).astype('f4'), 'MAT4')
 
-    anims, about = [], {}
+    anims, about, told = [], {}, {}
     for name, c in CLIPS.items():
         n = c['frames'] + 1
         times = np.linspace(0, c['seconds'], n)
@@ -222,7 +242,7 @@ def main(out):
             S = p.solve()
             for b in bones:
                 par = F.RIG.bones[b][0]
-                own = S[b][0] if par is None else S[par][0].T @ S[b][0]
+                own = S[b][0] if par is None or b in F.HANGS else S[par][0].T @ S[b][0]
                 R[b].append(quat(Q @ own @ Q.T))
             move.append(place(S['root'][1]) - place(F.RIG.at('root')))
         g.shared = None
@@ -247,12 +267,17 @@ def main(out):
             return 1
         samplers, channels = [], []
 
-        def add(target, path, vals, kind, still, rest, norm=False):
-            if still and np.abs(vals[0] - rest).max() < 1e-3:
+        def add(target, path, vals, kind, still, rest, norm=False, near=.0008):
+            if still and np.abs(vals[0] - rest).max() < max(1e-3, near * .4 if norm else 0):
                 return
-            k = 0 if still else fewest(vals, .0022 if norm else .0008)
+            k = 0 if still else fewest(vals, near)
             vals = vals[::k] if k else vals[:1]
-            a = g.acc(np.round(vals * 32767).astype('i2') if norm else vals.astype('f4'), kind, norm)
+            data = np.round(vals * 32767).astype('i2') if norm else vals.astype('f4')
+            # What stands still is often the same from clip to clip: a paw held shut is told once.
+            key = (kind, data.tobytes())
+            if k or key not in told:
+                told[key] = g.acc(data, kind, norm)
+            a = told[key]
             samplers.append({'input': every(k), 'output': a})
             channels.append({'sampler': len(samplers) - 1, 'target': {'node': target, 'path': path}})
         for i, b in enumerate(bones):
@@ -260,7 +285,9 @@ def main(out):
             for k in range(1, n):        # the short way round
                 if q[k] @ q[k - 1] < 0:
                     q[k] *= -1
-            add(i, 'rotation', q, 'VEC4', np.abs(q - q[0]).max() < 8e-4, np.array([0, 0, 0, 1.]), True)
+            # What trails need not be as exact as what holds on.
+            near = F.NEAR if b in F.TRAILS or b.startswith('ear') else .0022
+            add(i, 'rotation', q, 'VEC4', np.abs(q - q[0]).max() < near * .36, np.array([0, 0, 0, 1.]), True, near)
         move = np.array(move)
         add(0, 'translation', move + np.array(nodes[0]['translation']), 'VEC3', np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
         anims.append({'name': name, 'samplers': samplers, 'channels': channels})
@@ -269,18 +296,18 @@ def main(out):
     g.shared = None
     image = g.view(png)
     skull = max(p[2] for p, w in zip(M.V, M.W) if set(w) == {'head'} and abs(p[0]) < .05)
-    ear = {k: [round(float(v), 1) for v in F.FACES[k].get('ear', (0, 0, 0))[:2]] for k in ('neutral', *list(SHAPES)[:5])}
+    ear = {k: [round(float(v), 1) for v in F.FACES[k].get('ear', (0, 0, 0))[:2]] + ([round(float(F.FACES[k]['flop'] - F.FLOP), 1)] if 'flop' in F.FACES[k] else []) for k in ('neutral', *list(SHAPES)[:5])}
     doc = {
         'asset': {'version': '2.0', 'generator': 'art/storybook/export.py'},
         'scene': 0, 'scenes': [{'nodes': [0, len(bones)]}], 'nodes': nodes,
-        'meshes': [{'name': 'Fox', 'primitives': [{'attributes': attrs, 'indices': indices, 'material': 0, 'targets': targets, 'extras': {'faces': faces}}],
+        'meshes': [{'name': sys.argv[1].title(), 'primitives': [{'attributes': attrs, 'indices': indices, 'material': 0, 'targets': targets, 'extras': {'faces': faces}}],
                     'weights': [0] * len(targets), 'extras': {'targetNames': list(SHAPES)}}],
-        'materials': [{'name': 'Fox', 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .85}}],
+        'materials': [{'name': sys.argv[1].title(), 'doubleSided': True, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': .85}}],
         'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
         'animations': anims,
-        'extras': {'clips': about, 'ears': ear, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))]},
+        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))]},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],
     }
     while len(g.bytes) % 4:
@@ -294,4 +321,4 @@ def main(out):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[2])

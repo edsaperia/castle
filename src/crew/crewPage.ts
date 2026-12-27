@@ -125,7 +125,8 @@ function draw(size?: readonly [number, number], nearer = 1) {
   const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
   // For a film of its face, it looks close at its head.
   if (nearer > 1) {
-    const face = metres(1.45);
+    // Its muzzle is a quarter of a metre under the top of its head.
+    const face = shown[0].figure.attach('head').getWorldPosition(new THREE.Vector3()).y - metres(0.25);
     camera.position.set(0, face + (away / nearer) * 0.06, away / nearer);
     camera.lookAt(0, face, 0);
   } else {
@@ -208,7 +209,7 @@ function frame(now: number) {
   if (still === undefined) pass(seconds);
   if (isOn(turning)) turn += seconds * 0.6;
   draw();
-  document.documentElement.dataset.models = CREW.every(({ model }) => !model || model.model) ? 'here' : 'coming';
+  document.documentElement.dataset.models = shown.every(({ animal: { model } }) => !model || model.model) ? 'here' : 'coming';
   document.documentElement.dataset.shown = `${showing().name}, ${shown.map(({ animal }) => animal.name).join(' ')}`;
 }
 requestAnimationFrame(frame);
