@@ -102,9 +102,9 @@ const [WALK, RUN] = [1.4, 3.5];
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
-/** The furthest the head turns towards where the camera looks, and how much of the way. */
 /** Metres over the feet of the things that `take` and `take high` are made for. */
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
+/** The furthest the head turns towards where the camera looks, and how much of the way. */
 const NECK = 1.0;
 const NOD = 0.45;
 const HEAD_FOLLOWS = 0.7;
