@@ -95,11 +95,12 @@ const isSame = <T>(some: readonly T[], others: readonly T[]) => some.length === 
 export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
-  const placed = pieces.map(({ at: [x, y, z], facing, room, model }, i) => ({
+  // What can be knocked over is drawn by whoever does the falling.
+  const placed = pieces.flatMap(({ at: [x, y, z], facing, room, model, isLoose }, i) => (isLoose ? [] : [{
     room, model, place: new THREE.Vector3(x, z, -y),
     matrix: new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y),
     light: [((roomNumbers.get(room) ?? 0) & 255) / 255, ((roomNumbers.get(room) ?? 0) >> 8) / 255, light[i * 4 + 2] / 255, light[i * 4 + 3] / 255] satisfies CornerLight,
-  }));
+  }]));
   type Placed = (typeof placed)[number];
   const byRoom = new Map<string, Placed[]>();
   for (const piece of placed) byRoom.set(piece.room, [...(byRoom.get(piece.room) ?? []), piece]);

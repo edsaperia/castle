@@ -9,7 +9,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
+import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
@@ -54,6 +54,14 @@ export interface HeistPlay {
   reset(): void;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
+  /** The castle's ways, which the plan's own are on. */
+  readonly graph: NavGraph | undefined;
+  /** Counts the goings at it: one more whenever everything is put back. */
+  readonly attempt: number;
+  /** Something was heard: the crew keep still until it is quiet again, which costs time. */
+  noise(): void;
+  /** Something else that home tells, after what each of the crew did. */
+  tellAtHome(more: () => readonly string[]): void;
   readonly clock: Clock;
   /** The countdown: seconds left, and the last addition. At zero the plan is blown. */
   readonly countdown: Countdown;
@@ -181,6 +189,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
+  let attempt = 0;
+  let toldToo: () => readonly string[] = () => [];
   let clearing: ((ms: number) => boolean) | undefined;
   /** The search for the climb it opens with, while it goes on, and what it found. */
   let seeking: ReturnType<typeof findOpeningClimb> | undefined;
@@ -241,6 +251,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   });
 
   function reset(isAgain = true) {
+    attempt++;
     if ((game && !game.isOver) || flown === 'flying') minigames.stop();
     flown = 'not yet';
     [game, owed, isOver] = [undefined, 0, false];
@@ -387,7 +398,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The countdown on the screen: while the clock runs, but not at the offer, which says it itself, nor once it is out. */
   function showCountdown() {
     const isShown = clock.state === 'running' && !offer && !leaving?.isBlown;
-    hud.countdown(isShown ? { left: countdown.left, added: countdown.added } : undefined);
+    hud.countdown(isShown ? { left: countdown.left, added: countdown.added, lost: countdown.lost } : undefined);
   }
 
   function tryCut() {
@@ -512,6 +523,19 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   return {
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
+    get graph() { return graph; },
+    get attempt() { return attempt; },
+    tellAtHome(more) { toldToo = more; },
+    noise() {
+      if (clock.state !== 'running') return;
+      clock = { ...clock, elapsed: clock.elapsed + HEIST.hush };
+      // Once the plan is blown there is no countdown to take it off.
+      if (!isCounting) return;
+      const was = countdown.left;
+      countdown = loseTime(countdown, HEIST.hush);
+      const warning = warningBetween(was, countdown.left);
+      if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: countdown.left } }));
+    },
     get clock() { return clock; },
     get countdown() { return countdown; },
     get isCounting() { return isCounting; },
@@ -609,7 +633,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan || words === undefined) return undefined;
       const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
       const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds);
-      return { ending: words, headline, carried: held(), deeds: crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), left: countdown.left };
+      return { ending: words, headline, carried: held(), deeds: [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
     },
     get offerWays() {
       if (!offer || !graph) return undefined;

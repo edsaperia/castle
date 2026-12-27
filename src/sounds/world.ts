@@ -32,6 +32,8 @@ export interface Now extends Moment {
   readonly size?: number;
   /** In a minigame, which tells its own sounds with `hear`: walking, climbing and the rest are not listened to. */
   readonly isInMinigame?: boolean;
+  /** There are things that can be knocked over (src/clatter/). */
+  readonly hasClatter?: boolean;
   /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
   readonly hasGuards?: boolean;
   /** How many things the player has picked up so far in the heist. */
@@ -287,6 +289,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       // Whoever plays a minigame may meet its guard.
       if (now.isInMinigame) want('minigames', 'guards');
       if (now.hasGuards) want('guards');
+      if (now.hasClatter) want('clatter');
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);
       for (const { name, at } of calls) {
