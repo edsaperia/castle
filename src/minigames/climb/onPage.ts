@@ -1,7 +1,7 @@
 // The climb as the page plays it: the run on its wall, turned into a body on the castle's stone, a camera behind it, and
 // words. `climbStart` says where it begins, for whoever brings the camera there first.
 import type { OpenCastle } from '../../castle/createCastle';
-import type { Doing } from '../../crew/acts';
+import type { Doing, Feeling } from '../../crew/acts';
 import type { GuardBody } from '../../guards/guards';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
@@ -9,7 +9,7 @@ import type { Round } from '../frame';
 import type { Body, Minigame, Playing, Spot } from '../minigame';
 import { startClimb, type ClimbRun } from './climb';
 import { layHolds, type Climb } from './holds';
-import { OVER, PAWS_UP } from './measures';
+import { GUARD, OVER, PAWS_UP } from './measures';
 import { createClimbView, type ClimbView } from './view';
 import { clearanceAt, findWalls, leafKey, placeOn, type ClimbWall, type Cover, type Leaves } from './wall';
 import { resultWords, saysNow, TASK } from './words';
@@ -133,6 +133,14 @@ function bodyOf(run: ClimbRun, off: number): Body {
   }
 }
 
+/** What shows on the climber's face, when it is seen. */
+function feelingOf({ doing, grip, guard, spot, streak }: ClimbRun): Feeling {
+  if (doing.kind === 'goes over' || doing.kind === 'done') return 'delighted';
+  if (doing.kind === 'falls' || (guard && Math.abs(guard.u - spot.u) < GUARD.hears)) return 'afraid';
+  if (grip < 0.35) return 'straining';
+  return streak > 1 ? 'sly' : 'alert';
+}
+
 function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
   const { wall } = climb;
@@ -162,7 +170,10 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       off += (want - off) * (1 - Math.exp(-9 * seconds));
       if (run.guard && !run.guard.isLooking) stride += seconds * 1.5;
     },
-    get body() { return bodyOf(run, off); },
+    get body() {
+      const body = bodyOf(run, off);
+      return { ...body, doing: { ...body.doing, feels: feelingOf(run) } };
+    },
     camera(seconds) {
       const { doing, spot, aim } = run;
       // It looks a little on, to where the button would go, and stays steady over a swing.

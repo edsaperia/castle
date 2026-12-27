@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import { HEIST } from '../heist/measures';
+import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
@@ -49,14 +51,30 @@ const LOW_BARRIER = 1.5;
 /** Seeds tried, one after the other, before giving up. */
 const SEEDS_TRIED = 40;
 
-/** The plan for a seed, or for the first one after it that has a plan. The options can differ from seed to seed. */
-export function firstPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+/** What a castle is asked for: the same for every seed, or, for a heist, its own for each. */
+type RecipeFor = RecipeRequest | ((seed: number) => RecipeRequest);
+
+/** The plan for a seed, or for the first one after it that has a plan. The recipe and the options can differ from seed to seed. */
+export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   for (let next = seed; ; next++) {
     try {
-      return createFloorPlan(recipe, next, typeof options === 'function' ? options(next) : options);
+      return createFloorPlan(typeof recipe === 'function' ? recipe(next) : recipe, next, typeof options === 'function' ? options(next) : options);
     } catch (error) {
       if (!(error instanceof NoFloorPlan) || next >= seed + SEEDS_TRIED - 1) throw error;
     }
+  }
+}
+
+/**
+ * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
+ * most of its heist. A small castle may never have.
+ */
+export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  for (let next = seed, tried = 1; ; tried++) {
+    const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
+    const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
+    if (tried >= HEIST.castlesTried || beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
+    next = plan.seed + 1;
   }
 }
 
@@ -116,10 +134,13 @@ export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
 export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
 
-/** The plan of a castle. A wall that follows the edge of its site has to know the land first; any other does not. */
-export function planFor(recipe: RecipeRequest, seed: number): Planned {
+/**
+ * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
+ * site has to know the land first; any other does not.
+ */
+export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
   let terrain: Terrain | undefined;
-  const plan = firstPlan(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
+  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
     terrain = terrainFor(recipe, own);
     return { edge: siteEdge(terrain, turnFor(terrain)) };
   });
