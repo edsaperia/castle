@@ -8,6 +8,8 @@ export type GaolerState = 'asleep' | 'stirring' | 'awake' | 'up' | 'down';
 
 export interface Gaoler {
   readonly state: GaolerState;
+  /** Whether any noise wakes him, or he only stirs. */
+  readonly canWake: boolean;
   /** How near he is to waking, 0 to 1. */
   readonly roused: number;
   /** Whether the keys are on his belt. */
@@ -57,6 +59,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false }: Gaoler
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
     get state() { return state; },
+    canWake: soundness < 1,
     get roused() { return roused; },
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
