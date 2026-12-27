@@ -57,11 +57,8 @@ const starts = await heist<{ who: string; by: string; at: { x: number; y: number
 assert.deepEqual(starts.map(({ who }) => who), ['fox', 'mouse', 'bat', 'dachshund']);
 const here = () => page.evaluate(() => { const { heist, fox } = (window as any).castleChecks; return { ...heist.player, animal: fox().animal }; }) as Promise<{ x: number; y: number; z: number; animal: string }>;
 const isAt = async (spot: { x: number; z: number }, animal: string) => {
-  // The player is where the last picture had them, and a slow machine draws the first one after a cut late: up to 5 s for it.
-  await page.waitForFunction(([x, z, animal]: [number, number, string]) => {
-    const { heist, fox } = (window as any).castleChecks;
-    return heist.player && Math.hypot(heist.player.x - x, heist.player.z - z) < 0.3 && fox().animal === animal;
-  }, [spot.x, spot.z, animal] as [number, number, string], { timeout: 5_000 }).catch(() => {});
+  // The player is where the last picture had them.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   const now = await here();
   assert.ok(Math.hypot(now.x - spot.x, now.z - spot.z) < 0.3 && now.animal === animal, `the ${now.animal} at ${now.x}, ${now.z}, and not the ${animal} at ${spot.x}, ${spot.z}`);
 };
@@ -165,7 +162,11 @@ for (let i = 0; i < count; i++) {
   if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    await placeAt(end);
+    // Unless the beat is over with the game: the player is the next of the crew then, who would be put here.
+    await page.evaluate(([i, x, y, z]: number[]) => {
+      const { heist, placePlayer } = (window as any).castleChecks;
+      if (heist.clock.beat === i && !heist.isCutting) placePlayer(x, y + 0.02, z, 0);
+    }, [i, end.x, end.y, end.z]);
   }
   if (i === 0) {
     // The place reached said bigger, for a moment: read as it shows.
