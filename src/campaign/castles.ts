@@ -73,8 +73,5 @@ export const CASTLES: readonly CampaignCastle[] = [
 
 export const castleNamed = (id: string | null): CampaignCastle | undefined => CASTLES.find((one) => one.id === id);
 
-/** What they call each other. */
-export const CALLED: Readonly<Record<CrewName, string>> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
-
 /** Who goes to a castle. */
 export const crewOf = ({ recipe }: Pick<CampaignCastle, 'recipe'>): readonly CrewName[] => CREW_NAMES.slice(0, recipe.pathsToTopRoom);

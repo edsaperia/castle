@@ -2,7 +2,8 @@
 // drawn as the plan on the tavern's table is, in pencil on blue. Each castle's sketch follows its recipe, so that a change
 // of the list changes the map with it.
 import type { CrewName } from '../heist/ask';
-import { ANIMALS, CALLED, CASTLES, crewOf, type CampaignCastle } from './castles';
+import { ANIMALS, CASTLES, crewOf, type CampaignCastle } from './castles';
+import { NAMES } from '../heist/crewNames';
 import { shield } from './arms';
 import { CREW_HEADS } from './heads';
 import { chance, curve, pencil, type Place } from './pencil';
@@ -186,7 +187,7 @@ export function drawMap({ record, link }: MapState): string {
     if (!record.isOpen(castle)) return `<g class="castle is-far" aria-hidden="true">${drawn}</g>${locked}`;
     const [x, y] = spotOf(castle);
     const row = y - tall(castle) - 10;
-    const said = `${castle.name}, ${castle.setting}. The house of the ${ANIMALS[castle.recipe.house]}. ${stars ? `Won, with ${stars} of 3 stars.` : `Not won yet.${castle.frees ? ` ${CALLED[castle.frees]} is locked up here.` : ''}`}`;
+    const said = `${castle.name}, ${castle.setting}. The house of the ${ANIMALS[castle.recipe.house]}. ${stars ? `Won, with ${stars} of 3 stars.` : `Not won yet.${castle.frees ? ` ${NAMES[castle.frees]} is locked up here.` : ''}`}`;
     const [top, half, foot] = [row - 62, Math.max(84, wideOf(castle) / 2 + 24), tavernSpot(castle)[1] + 20];
     return `<a class="castle${castle === record.furthest ? ' is-next' : ''}" data-castle="${castle.id}" href="${escaped(link(castle))}" aria-label="${escaped(said)}">`
       + `<rect class="press" x="${x - half}" y="${top}" width="${half * 2}" height="${foot - top}" rx="14"/>${drawn}${locked}${tavern(castle)}`
