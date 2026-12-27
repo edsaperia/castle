@@ -28,7 +28,7 @@ const NEXT: Record<string, string> = {
     for (const one of [...run.chalked.keys()].sort((a, b) => (b % wide) - (a % wide))) for (const [dx, dy] of [[1, 0], [1, 1], [1, -1], [0, 1], [0, -1], [-1, 0]]) {
       const [x, y] = [one % wide + dx, Math.floor(one / wide) + dy]; const stone = y * wide + x;
       if (x < 0 || y < 0 || x >= wide || y >= high || !open[stone] || isFalse[stone] || run.chalked.has(stone)) continue;
-      const [u, v] = [(x + 0.5) / 3 - 0.25, (y + 0.5) / 3 - 0.25];
+      const [u, v] = [x / 3, y / 3];
       return { from: [origin.x + right.x * u + away.x * v, origin.y + 0.05, origin.z + right.z * u + away.z * v] };
     }`,
   // The next slide of the fewest, by trying every one.

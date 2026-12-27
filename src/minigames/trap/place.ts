@@ -67,8 +67,7 @@ function clearIn({ dressed: { storeys }, level }: Castle, room: Room): { y: numb
   const from = [Math.min(...columns), Math.min(...rows)] as const;
   const [wide, high] = [Math.max(...columns) - from[0] + 1, Math.max(...rows) - from[1] + 1];
   const height = (room.floor - 1) * 2;
-  // On the middle of a stone, for the joints between them are deeper.
-  const [cx, cy] = slabMiddle(...slabAt(storeys.cells.get(room.cells[0])!.centre));
+  const [cx, cy] = storeys.cells.get(room.cells[0])!.centre;
   const y = level.surfaceBelow(cx, -cy, height + metres(0.6), height - metres(0.6));
   if (y === undefined) return undefined;
   const [clear, inside] = [new Uint8Array(wide * high), new Uint8Array(wide * high)];

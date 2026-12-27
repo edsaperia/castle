@@ -8,6 +8,9 @@ import { TRAP } from '../src/minigames/trap/measures';
 import { crossing } from '../src/minigames/trap/onPage';
 import { stoneAt, stoneOn, type TrapPlace } from '../src/minigames/trap/place';
 import type { TrapFloor } from '../src/minigames/trap/floor';
+import { chanceOf } from '../src/castle/chance';
+import { floorOf } from '../src/castle/floorOf';
+import { slabAt, slabMiddle } from '../src/castle/slabs';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -30,6 +33,23 @@ describe.each([2, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
     const [{ beat, laid }] = found;
     expect([beat.who, beat.game!.isRough, laid.place.ground.room]).toEqual(['mouse', true, beat.game!.room]);
     expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + TRAP[beat.game!.round].par);
+  });
+
+  it('is played on the room’s own flagstones, each on one that the castle was laid with', () => {
+    const { place: { ground }, floor } = found[0].laid;
+    const { storeys, workRooms } = castle.dressed;
+    const room = storeys.plan.rooms.find(({ id }) => id === ground.room)!;
+    expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed))).toBe('Slab floor');
+    const taken = new Set<string>();
+    floor.open.forEach((isOpen, stone) => {
+      if (!isOpen) return;
+      const at = stoneAt(ground, stone % floor.wide, Math.floor(stone / floor.wide));
+      const slab = slabAt([at.x, -at.z]);
+      const [x, y] = slabMiddle(...slab);
+      expect(Math.hypot(at.x - x, -at.z - y)).toBeLessThan(1e-6);
+      taken.add(slab.join());
+    });
+    expect(taken.size).toBe(floor.open.reduce((sum, one) => sum + one, 0));
   });
 
   it('has floor under every stone and nothing standing on it, and can be crossed by thought', () => {
