@@ -33,8 +33,10 @@ import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHardness } from './heist/hardness';
 import { createHeistPlay } from './heist/play';
-import { createOpening } from './tavern/opening';
-import { createHeistMusic, setUpMusicControls, wakeOnTouch } from './music/heistMusic';
+import { createOpening, overTheWall } from './tavern/opening';
+import { createHeistMusic, setUpMusicControls } from './music/heistMusic';
+import { createSpeaker, wakeOnTouch } from './sounds/speaker';
+import { createTavernAir } from './sounds/tavernAir';
 import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
@@ -78,9 +80,9 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
-const band = createMusicPlayer({ onSilent: 'quiet' });
-const heistMusic = createHeistMusic(deviceStore, band);
-wakeOnTouch(band, () => heistMusic.settings.isOn && heistPlay.isOn);
+const speaker = createSpeaker({ onSilent: 'quiet' });
+const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
+wakeOnTouch(speaker, () => heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn));
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -167,7 +169,7 @@ const opening = createOpening({
     fox.become(animalNamed('fox'));
   },
   arrive: () => heistPlay.arrive('fox', walk!.player),
-  cue: (name) => heistMusic.cue(name),
+  music: heistMusic.opening,
 });
 const isDrawing = () => document.body.classList.contains('drawing');
 
@@ -449,7 +451,6 @@ function walkAndDraw(now: number) {
   if (opening.advance(seconds)) {
     // The heist's plan is made while the crew talk.
     if (walk) heistPlay.advance(0, walk.player, '');
-    heistMusic.follow(heistPlay.plan ? heistPlay : opening.toHear, 'fox');
     return;
   }
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
@@ -461,7 +462,7 @@ function walkAndDraw(now: number) {
     if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-    heistPlay.advance(seconds, walk.player, isClimbing ? 'Over the wall. The clock starts at the top.' : undefined);
+    heistPlay.advance(seconds, walk.player, isClimbing ? overTheWall(heistPlay.plan?.beats[0]?.who) : undefined);
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

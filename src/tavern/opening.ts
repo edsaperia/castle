@@ -10,17 +10,15 @@ import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
-import type { Beat } from '../heist/plan';
+import type { CrewName } from '../heist/ask';
 import type { Grip } from '../play/climb';
-import { startClock } from '../heist/clock';
-import type { CueName } from '../music/game/cues';
-import type { HeistToHear } from '../music/heistMusic';
+import type { OpeningMusic } from '../music/heistMusic';
 import { createFollowCamera } from '../player/followCamera';
 import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import { createWalk, type View, type Walk } from '../player/walk';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
-import { flightTo, onPicture, overhead, type Flight } from './flight';
+import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { createMenu, type Menu, type Setting } from './menu';
 import { sheetScale } from './planSheet';
@@ -45,8 +43,8 @@ export interface OpeningPage {
   place(player: Player): void;
   /** The fox is in. Whether the player goes on as the fox: else the heist has just cut to whoever goes first. */
   arrive(): boolean;
-  /** A short sound that falls into the heist's music. */
-  cue(name: CueName): void;
+  /** The band in the corner and what it plays for the flight. */
+  readonly music: OpeningMusic;
 }
 
 export interface Opening {
@@ -68,8 +66,6 @@ export interface Opening {
   view<Own extends View>(own: Own): Own;
   /** Puts the player on the wall again, as at the start, if there is a heist and a wall to climb. */
   again(): void;
-  /** For the music, until the heist has a plan: the walk up's, as if a band played it in the corner. */
-  readonly toHear: HeistToHear;
   /** For the browser checks and the music: what it has got to. Each change is told to the window as `castle opening`. */
   readonly stage: Stage;
 }
@@ -86,6 +82,9 @@ const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
 const BACK = 1.1;
+
+/** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
+export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
@@ -142,6 +141,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       push.textContent = matchMedia('(pointer: coarse)').matches ? 'Push up to climb' : 'Hold W to climb';
       body.append(push);
     }
+    if (next === 'wall' || next === 'over') page.music.landed();
     window.dispatchEvent(new CustomEvent('castle opening', { detail: next }));
   }
 
@@ -190,6 +190,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const own = ++opened;
     close();
     go('table');
+    page.music.tavern({ flight: FLIES_FOR });
     whole = document.createElement('div');
     whole.id = 'tavern';
     const picture = document.createElement('canvas');
@@ -311,6 +312,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       opened++;
       close();
       grip = undefined;
+      page.music.end();
       go('over');
     }
   });
@@ -318,7 +320,6 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   if (page.mode.isOn() && isWanted) void open();
 
   return {
-    toHear: { isOn: true, plan: { seed: 0, crew: ['fox'], beats: [{} as Beat] }, clock: startClock(), room: undefined },
     get stage() { return stage; },
     get hasPlayer() { return stage === 'air' || stage === 'wall'; },
     get doing() { return stage === 'air' && foothold || stage === 'wall' ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
@@ -383,7 +384,6 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage === 'waiting') {
         isOut = false;
         whole!.classList.add('is-diving');
-        page.cue('iris');
         tavern.look('over the plan');
         go('down');
       } else if (stage === 'down') {
@@ -391,7 +391,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         if (share > BLOWN_AT && !isOut) {
           isOut = true;
           tavern.light(false);
-          page.cue('straight cut');
+          page.music.candleOut();
         }
         drawLines(above(), Math.min(1, Math.max(0, (share - 0.9) / 0.1)));
         if (share < 1) return true;
@@ -402,6 +402,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         if (foothold) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
         if (flight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           go('air');
+          page.music.flight(flight.seconds);
           skip = document.createElement('p');
           skip.id = 'tavern-skip';
           skip.textContent = 'Press to skip';

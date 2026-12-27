@@ -20,7 +20,7 @@ export interface Flight {
 /** The blueprint is turned an eighth from the plan, to have the gate at its foot (src/castle/blueprint.ts). */
 const EIGHTH = Math.PI / 4;
 /** How long it takes, and how much of that it looks down on the plan before it moves. */
-const SECONDS = 11;
+export const FLIES_FOR = 11;
 const HELD = 0.07;
 /** Seconds between the places tried for stone. */
 const TRIED = 0.05;
@@ -87,7 +87,7 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }
   const swept = around(endAngle - from) + (turn > 0 ? (around(endAngle - from) < 0.6 * Math.PI ? 2 * Math.PI : 0) : (around(endAngle - from) > -0.6 * Math.PI ? -2 * Math.PI : 0));
   const out = reach + wide;
   const at = (seconds: number): View => {
-    const t = Math.min(1, Math.max(0, (seconds / SECONDS - HELD) / (1 - HELD)));
+    const t = Math.min(1, Math.max(0, (seconds / FLIES_FOR - HELD) / (1 - HELD)));
     if (t <= 0) return start;
     if (t >= 1) return camera;
     const angle = from + swept * smooth(0.06, 0.86, t);
@@ -106,7 +106,7 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }
     const yaw = seen.yaw + around(start.yaw - seen.yaw) * first;
     return { ...place, yaw: yaw + around(camera.yaw - yaw) * last, pitch: mix(mix(seen.pitch, start.pitch, first), camera.pitch, last) };
   };
-  return { seconds: SECONDS, at };
+  return { seconds: FLIES_FOR, at };
 }
 
 /** Whether the camera would touch stone or ground anywhere on its way. The last of it, close by the wall, only must not go through. */

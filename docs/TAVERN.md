@@ -8,7 +8,7 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 2. ***Let's go.*** If the castle is not ready, the button says *Nearly ready…* and the scene goes on until it is.
 3. **Down to the plan** (2.6 s). The camera goes down until it is straight over the sheet, and the candle goes out, so that only the plan's lines are left, glowing. They lie just where the real castle's walls are from above, for the two pictures are of one size.
 4. **The flight** (11 s, one shot): the lines fade from the castle as the camera backs off, goes round it, passes the other three where they wait (the mouse in a chest on a cart at the gate, the bat on the battlements, the dachshund digging at the foot of the wall, each with a lantern), and comes in to the fox on the wall. *Press to skip* goes straight there. Whoever has asked their device for less motion gets a cut.
-5. **The wall.** The player has the fox part of the way up. The camera is straight out from the wall, with the top in sight, and the words by the stick are *Push up to climb*. Nobody falls. At the top the heist's clock starts, and they walk.
+5. **The wall.** The player has the fox part of the way up. The camera is straight out from the wall, with the top in sight, and the words by the stick are *Push up to climb*. Nobody falls. At the top the heist's clock starts, and they walk. It is always the fox on the wall. In a castle with no room for the fox's first beat, somebody else's is first: the fox is left at the top, and the player goes on as them, at their own way in, where the clock starts as they set out.
 
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 
@@ -24,7 +24,7 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 
 **For the climb** ([#113](https://github.com/edsaperia/castle/pull/113)): `foothold.ts` is a plain climb until the minigame takes over. `look` in `opening.ts` is the one place that asks where the fox is and where the camera ends; it is to take `climbStart` there, and begin the minigame in `leave` and at the end of `view`.
 
-**For the music:** the road's music plays from the first tap at the table, and there are two sounds, as the start is pressed and as the candle goes out. Each change of stage is told to the window as a `castle opening` event.
+**The music** is the band's own ([MUSIC.md](MUSIC.md), *The opening*): `opening.ts` tells `heistMusic.opening` that the tavern is shown, that the candle is out, that the flight begins and how long it lasts, and that the fox is on the wall, or that a press got it there early. Each change of stage is also told to the window as a `castle opening` event.
 
 ## What is seen
 
@@ -59,6 +59,10 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | `tavernPage.ts`, `tavern.css` | The page |
 | `pictures/` | Made by the scripts; not to be edited |
 
+## Its sound
+
+The theme as a band in the corner plays it, the fire, and a few people talking, from the first tap: [MUSIC.md](MUSIC.md), *The opening*, which also has the calls for the candle and the flight.
+
 ## Making the pictures again
 
 After a change to `room.py`, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes on four cores.
@@ -76,18 +80,18 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. The fox at the table is still the plain fox: the storybook fox comes from a file, after the figures are fitted, and its legs are shorter ([CREW.md](CREW.md), *Not done*).
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook fox is, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, a blink, a mouth that moves when it speaks). It sits nearer the edge of its chair, for its arms are shorter. If its file cannot be had, its plain figure sits there.
 
 ## What it takes
 
 - **To fetch:** about 480 kB of pictures and shapes, and 27 kB of code (11 kB packed) besides Three.js.
 - **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
-- **To keep:** 61 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 116 MB once it is drawn, so 177 MB just before the flight. All of the table's goes back as the plan's lines fade.
+- **To keep:** 63 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 114 MB once it is drawn, so 177 MB just before the flight. All of the table's goes back as the plan's lines fade.
 - It has not been tried on a real phone.
 
 ## Checks
 
-- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look; the flicker; the size of it all.
+- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, with the plain fox and with the storybook fox, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look; the flicker; the size of it all.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.
 - `node test/browser/tavernStart.ts [folder] [seed]`: the whole opening by touch, from the table to the top of the wall, and the graphics memory held on the way. CI does not run it.
