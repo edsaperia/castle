@@ -1,12 +1,12 @@
 // The castles on the map, one drawing for each: castles and nothing but, each plainly larger than the one before it (Ed, #207:
 // "They should just look like progressively larger castles"), with its house's colours on its roofs and its tallest tower. Whose
-// it is, its arms beside its stars say, and one small thing to find nearby. The middle of each one's foot, where its gate is, is
+// it is, its arms beside its stars say, and one small thing to find nearby. Each has its one grand feature (#213) where the eye goes. The middle of each one's foot, where its gate is, is
 // at 0,0. They follow the castles' recipes by eye, not by rule: `castles.ts` says what each is, and `wideOf` and `tall` in
 // `drawMap.ts` how large.
 import { HOUSE_ARMS } from '../materials/houseArms';
 import type { HouseName } from '../houses';
 import { filled } from './pen';
-import { at, bend, blob, dome, faint, faintBend, gate, hatch, keep, line, lit, path, ring, roof, shade, shape, slits, smoke, tower, wall, wash, waves } from './shapes';
+import { at, bend, blob, dome, faint, faintBend, gate, hatch, keep, line, lit, litRound, path, ring, roof, shade, shape, slits, smoke, tower, wall, wash, waves } from './shapes';
 
 /** The house's colours, flying: its field, and a stripe of its metal. */
 function flag(house: HouseName, x: number, y: number, size = 1): string {
@@ -22,13 +22,16 @@ const towers = (...all: readonly (readonly [x: number, wide: number, high: numbe
 const pair = (x: number, wide: number, high: number, tall: number) => towers([-x, wide, high, tall], [x, wide, high, tall]);
 /** A hall end on, under its gable. */
 const hall = (x: number, wide: number, high: number, tall: number) => { const [l, r] = [x - wide / 2, x + wide / 2]; return shape(l, 0, l, -high, r, -high, r, 0) + shade(r, 0, wide * 0.3, high) + roof(l - 3, -high, x, -high - tall, r + 3, -high) + wash('shade', x + 2, -high, x, -high - tall, r + 3, -high); };
+/** The top of a tree in a garden. */
+const tree = (x: number, y: number, r: number) => path(filled(Array.from({ length: 10 }, (_, i): [number, number] => [x + r * Math.cos(i * 0.628), y + r * 0.85 * Math.sin(i * 0.628)])), 'paper') + path(filled(Array.from({ length: 10 }, (_, i): [number, number] => [x + r * Math.cos(i * 0.628), y + r * 0.85 * Math.sin(i * 0.628)])), 'wood') + ring(x, y, r, 'ink', r * 0.85);
 /** The rock that a castle on a crag stands on, so far to each side. */
 const crag = (half: number) => faint(-half - 34, 46, -half - 19, 22, -half - 24, 8, -half - 6, 4, -half - 1, 0, half + 1, 0, half + 10, 9, half + 6, 20, half + 22, 28, half + 34, 46)
   + Array.from({ length: Math.round(half / 8) }, (_, i) => (i + 0.5) * 16 - half).filter((x) => Math.abs(x) > 14).map((x, i) => hatch(15 + (i % 3) * 7, -6, x, 7 + (i % 2) * 5, x + 5, 8 + (i % 2) * 6)).join('');
 
-/** One small square wall, a gatehouse and a modest keep, in a meadow. */
+/** One small square wall, a gatehouse and a modest keep, in a meadow; and a kitchen that is too large for it, with its chimney going. */
 const mousehold = () => flag('crumb', 0, -76, 0.75)
-  + towers([0, 25, 54, 23]) + slits(-5, -45) + lit(5, -40, 5, 7) + smoke(17, -30, 0.7)
+  + towers([0, 22, 54, 23]) + slits(0, -46)
+  + shape(-33, -20, -33, -54, -25, -54, -25, -20) + line(-35, -54, -23, -54) + smoke(-29, -57, 1) + hall(-22, 28, 29, 15) + litRound(-22, -30, 4)
   + wall(0, -40, -17, 40, -17) + pair(11, 10, 23, 10) + gate(0, 0, 6, 16)
   + grass(-56, 6, 54, 8, -30, 12);
 /** A haystack, or what a mouse would have for one: a wedge of cheese. */
@@ -36,50 +39,54 @@ const cheese = () => shape(-19, 0, -19, -14, 16, -20, 19, -8, 19, 0) + line(-19,
 
 /** Small and square, up on its crag: a tower with a bell in it, and a porch at the head of its steps. */
 const belfry = () => crag(51)
-  + flag('dangle', 9, -82, 0.75)
-  + towers([-19, 15, 46, 18], [9, 24, 62, 21]) + slits(-19, -38)
-  // The bell, in its arch.
-  + shape(3, -43, 3, -53, 9, -58, 15, -53, 15, -43) + blob(5, -45, 7, -49, 7, -53, 11, -53, 11, -49, 13, -45)
-  + wall(0, -51, -19, 51, -19) + pair(45, 12, 29, 14)
+  + flag('dangle', 10, -87, 0.5)
+  + hall(-17, 30, 28, 13)
+  // One tower, far over all the rest, open at the top for its bell.
+  + shape(0, 0, 0, -50, 20, -50, 20, 0) + shade(20, 0, 7, 50) + slits(10, -38) + shape(-3, -50, 23, -50, 23, -54, -3, -54) + line(0, -54, 0, -70) + line(20, -54, 20, -70)
+  + blob(3, -56, 5, -60, 6, -67, 14, -67, 15, -60, 17, -56) + ring(10, -55, 1.8) + roof(-4, -70, 10, -88, 24, -70) + wash('shade', 12, -70, 10, -88, 24, -70)
+  + wall(0, -51, -17, 51, -17) + pair(45, 12, 23, 12)
   + shape(-12, 0, -12, -17, 0, -28, 12, -17, 12, 0) + gate(0, 0, 6, 16) + [0, 1, 2].map((n) => line(-9 - n * 2.5, 3 + n * 4, 9 + n * 2.5, 3 + n * 4)).join('');
 /** What hangs on the line here hangs by its feet. */
 const hanging = () => line(-24, 0, -24, -30) + line(24, 0, 24, -30) + bend(-26, -29, 0, -25, 26, -29)
   + [-13, 0, 13].map((x) => blob(x - 4, -25, x - 4, -14, x, -9, x + 4, -14, x + 4, -25) + line(x - 3, -9, x - 1, -13) + line(x + 3, -9, x + 1, -13)).join('');
 
-/** Low and broad on its moor: a wall that goes up and down with the ground, square towers with nothing on top, a hall and a gatehouse. */
+/** Low and broad on its moor: a wall that goes up and down with the ground, square towers with nothing on top, a gatehouse, and a hall for the feasting of a great many hounds. */
 const houndsmoor = () => faintBend(-92, 6, -66, -2, -40, 3, 0, 1, 34, 4, 62, -2, 94, 7)
   + flag('drool', 25, -83)
-  + keep(-37, 0, 16, 56) + keep(25, 0, 28, 78) + slits(-37, -46, 18, -66, 32, -66) + lit(25, -46, 6, 9)
-  + hall(-10, 36, 38, 21) + ring(-10, -45, 4)
+  + keep(25, 0, 24, 78) + slits(20, -66, 30, -66)
+  + hall(-14, 60, 40, 30) + [-31, -14, 3].map((x) => lit(x, -36, 7, 13)).join('') + ring(-14, -54, 5)
   + wall(0, -62, -21, -34, -28, -12, -19, 14, -20, 38, -31, 62, -23) + keep(-55, 0, 14, 37, 2) + keep(55, 0, 14, 42, 2) + slits(-55, -28, 55, -33)
   + keep(-13, 0, 11, 30, 2) + keep(13, 0, 11, 30, 2) + gate(0, 0, 7, 19)
   + grass(-76, 8, 78, 9, -56, 14, 60, 15);
 /** Somebody's larder. */
 const bone = () => faintBend(-24, 2, -12, -8, 6, -9, 24, 2) + at(1, -8, blob(-4, 0, -3, -14, -8, -17, -7, -23, -1, -22, 1, -23, 7, -24, 9, -18, 4, -14, 5, 0)) + faint(-14, -2, -10, -4) + faint(12, -4, 15, -2);
 
-/** Eight sides in its own water, a bridge to the gate, and the towers of the middle over all of it. */
+/** Eight sides in its own water, a bridge to the gate, and in the middle, over the wall, a garden with a cloister round it. */
 const goosemere = () => {
   const goose = (x: number, y: number, size = 1) => at(x, y, blob(-11, -3, -6, -9, 4, -8, 10, -12, 11, -6, 6, -1, -6, 0) + bend(-9, -6, -13, -13, -10, -20) + blob(-11, -23, -7, -22, -8, -17, -12, -18) + line(-12, -21, -17, -19), size);
   return wash('sea', -112, 4, -96, -10, -66, -16, 66, -16, 96, -10, 112, 4, 78, 19, 18, 27, -18, 27, -78, 19)
     + faintBend(-112, 4, -96, -10, -66, -16) + faintBend(112, 4, 96, -10, 66, -16) + faintBend(-112, 4, -78, 19, -14, 27) + faintBend(112, 4, 78, 19, 16, 27)
     + flag('honk', 0, -113)
-    + towers([-38, 17, 60, 23], [38, 17, 68, 23], [-19, 16, 74, 24], [0, 28, 86, 29]) + slits(-38, -50, 38, -58, -19, -66, 0, -58) + lit(-6, -76, 5, 8) + lit(6, -76, 5, 8)
-    + wall(0, -73, -21, -34, -29, 34, -29, 73, -21) + pair(67, 13, 34, 18) + pair(33, 14, 42, 19) + pair(12, 9, 34, 12) + gate(0, 0, 6, 20)
+    + towers([-52, 17, 62, 23], [52, 17, 68, 23], [0, 28, 86, 29]) + slits(-52, -52, 52, -58) + lit(-6, -76, 5, 8) + lit(6, -76, 5, 8)
+    // The far side of the cloister, and the tops of the trees before it.
+    + roof(-43, -56, -38, -64, 38, -64, 43, -56) + shape(-41, -20, -41, -56, 41, -56, 41, -20) + Array.from({ length: 7 }, (_, i) => gate(-33 + i * 11, -38, 3.6, 14)).join('')
+    + [[-27, -30, 9], [-9, -28, 8], [10, -29, 9], [28, -30, 8]].map(([x, y, r]) => tree(x, y, r)).join('')
+    + wall(0, -73, -19, -34, -23, 34, -23, 73, -19) + pair(67, 13, 32, 17) + pair(33, 13, 32, 16) + pair(12, 9, 27, 11) + gate(0, 0, 6, 20)
     + shape(-7, 0, 7, 0, 10, 26, -8, 26) + line(-7, 9, 8, 9) + line(-8, 18, 9, 18)
     + waves(-86, 4, -46, 11, 46, 11, 86, 4, -30, 20) + goose(-94, 0, 0.7) + goose(-65, 14, 0.55);
 };
 /** A sign that means what it says. */
 const crossing = () => line(0, 1, 0, -18) + shape(-15, -18, 0, -44, 15, -18) + at(1, -20, blob(-6, -2, -3, -6, 3, -5, 6, -8, 6, -3, 3, 0, -4, 0) + bend(-5, -4, -6, -9, -4, -13) + line(-4, -13, -8, -12) + line(-1, 0, -1, 2) + line(2, 0, 2, 2)) + faint(-9, 2, 9, 2);
 
-/** Long, and all of it on a bridge, with the river through the arches. */
+/** Long, and all of it on a bridge, with the river through the arches and a grand hall over it. */
 const bearbridge = () => {
   /** The piers' middles, and the crowns of the arches between them. */
   const piers = [-88, -53, -18, 18, 53, 88];
   const under = piers.flatMap((x, i) => [...(i ? [x - 27, 9, x - 17.5, 1, x - 8, 9] : []), x - 6, 24, x + 6, 24]);
-  return flag('scratch', 22, -125)
-    + hall(0, 64, 56, 26) + lit(-12, -42, 6, 10) + lit(0, -42, 6, 10) + lit(12, -42, 6, 10)
-    + towers([-56, 18, 66, 24], [58, 18, 58, 24], [-31, 18, 88, 25], [22, 24, 98, 28]) + slits(-56, -56, 58, -48, -31, -78, 16, -86, 28, -86)
-    + wall(0, -95, -30, 95, -30) + pair(87, 15, 46, 20) + pair(46, 15, 40, 19) + slits(-87, -38, 87, -38)
+  return flag('scratch', -8, -125)
+    + towers([-60, 18, 62, 24], [68, 18, 62, 24], [-38, 19, 82, 25], [-8, 24, 98, 28]) + slits(-60, -52, 68, -52, -38, -72, -14, -86, -2, -86)
+    + hall(35, 60, 56, 32) + [16, 28.5, 41.5, 54].map((x) => lit(x, -46, 7, 17)).join('') + ring(35, -70, 6)
+    + wall(0, -95, -27, 95, -27) + pair(87, 15, 42, 20) + towers([-46, 15, 38, 19]) + slits(-87, -38, 87, -38)
     + shape(-95, -6, 95, -6, 94, 24, ...Array.from({ length: under.length / 2 }, (_, i) => under.length / 2 - 1 - i).flatMap((i) => [under[i * 2], under[i * 2 + 1]]), -94, 24)
     + pair(13, 11, 38, 14) + gate(0, 0, 7, 23);
 };
@@ -96,7 +103,9 @@ const owlscar = () => {
   return faint(-118, 0, -30, 0, -20, 16, -26, 34, -16, 62) + faint(148, 0, 30, 0, 19, 20, 24, 38, 14, 62) + [-98, -72, -46, 46, 72, 98].map((x, i) => faint(x, 7, x - Math.sign(x) * 4, 20 + (i % 3) * 7)).join('')
     + Array.from({ length: snow.length / 2 }, (_, i) => at(snow[i * 2], snow[i * 2 + 1], faint(-3, 0, 3, 0) + faint(0, -3, 0, 3))).join('')
     + flag('hoot', 0, -149) + towers(...all) + all.map((one) => cap(one)).join('')
-    + slits(-60, -72, 60, -64, -37, -92, 36, -86, -8, -76, 8, -76) + lit(-7, -101, 6, 10) + lit(7, -101, 6, 10)
+    + slits(-60, -72, 60, -64, -37, -92, 36, -86)
+    // Its great stairwell, a gallery at every turn.
+    + [-98, -78, -58, -38].map((y) => [-10.5, 0, 10.5].map((x) => gate(x, y, 3.4, 13)).join('') + line(-19, y + 1, 19, y + 1)).join('')
     + wall(0, -95, -31, 95, -31) + towers(...low) + low.map((one) => cap(one)).join('') + slits(-86, -40, 86, -40)
     // The bridge under its middle, and the barbican.
     + shape(-32, 0, 32, 0, 21, 9, 11, 5, 0, 4, -11, 5, -21, 9)

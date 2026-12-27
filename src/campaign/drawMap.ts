@@ -23,6 +23,9 @@ export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52'
 /** A thin wash of each house's colour, for its roofs. */
 const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', scratch: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
 
+/** And of its stone: all of them pale, and none quite as another (#213). */
+const STONES: Readonly<Record<string, string>> = { crumb: '#f3e2ba', dangle: '#ddd6c6', drool: '#ecd6a6', honk: '#f0eee4', scratch: '#f0d79c', hoot: '#e0e6ea', swank: '#d3c6ae' };
+
 export const spotOf = (castle: CampaignCastle): Place => SPOTS[CASTLES.indexOf(castle)];
 /** How wide it is drawn: more than its size alone would have it, so that each is seen to be larger than the last. */
 export const wideOf = ({ recipe: { size = 24 } }: CampaignCastle) => 80 + (size - 14) * 11;
@@ -37,7 +40,7 @@ const star = (x: number, y: number, r: number): Place[] => Array.from({ length: 
 function sketch(castle: CampaignCastle): string {
   const { castle: drawn, find, findAt } = CASTLE_PICTURES[castle.id];
   const [x, y] = spotOf(castle);
-  return at(x, y, drawn() + at(findAt[0], findAt[1], find()));
+  return at(x, y, `<g class="walls">${drawn()}</g>` + at(findAt[0], findAt[1], find()));
 }
 
 /** How far under its walls the land that a castle stands on reaches. */
@@ -134,7 +137,7 @@ export function drawMap({ record, link }: MapState): string {
     const row = y - tall(castle) - 10;
     const said = `${castle.name}, ${castle.setting}. The house of the ${ANIMALS[castle.recipe.house]}. ${stars ? `Won, with ${stars} of 3 stars.` : `Not won yet.${castle.frees ? ` ${NAMES[castle.frees]} is locked up here.` : ''}`}`;
     const [top, half, foot] = [row - 62, Math.max(84, wideOf(castle) / 2 + 24), tavernSpot(castle)[1] + 20];
-    return `<a class="castle${castle === record.furthest ? ' is-next' : ''}" data-castle="${castle.id}" style="--roof:${ROOFS[castle.recipe.house]}" href="${escaped(link(castle))}" aria-label="${escaped(said)}">`
+    return `<a class="castle${castle === record.furthest ? ' is-next' : ''}" data-castle="${castle.id}" style="--roof:${ROOFS[castle.recipe.house]};--stone:${STONES[castle.recipe.house]}" href="${escaped(link(castle))}" aria-label="${escaped(said)}">`
       + `<rect class="press" x="${x - half}" y="${top}" width="${half * 2}" height="${foot - top}" rx="14"/>${drawn}${locked}${tavern(castle)}`
       + `<text class="name" x="${x}" y="${row - 32}">${escaped(castle.name)}</text>`
       + shield(castle.recipe.house, x - 44, row - 5)

@@ -352,3 +352,7 @@ text {
   font-size: 10px;
   text-anchor: middle;
 }
+
+.walls .paper {
+  fill: var(--stone);
+}
