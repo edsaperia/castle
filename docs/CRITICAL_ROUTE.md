@@ -1,11 +1,40 @@
 # A castle built round a critical route
 
-**Not built yet: this is the design** ([issue #94](https://github.com/edsaperia/castle/issues/94), part B). Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest."
+Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest." A **critical route** is the rooms and ways that one of the crew uses in a heist's plan, in order. The plan is written first and asks for them; the castle is made round them, and says which it could give. Without an ask every castle is the same as before.
 
-A **critical route** is the rooms and ways one of the crew uses in a heist's plan, in order. A heist asks for them (`src/heist/ask.ts`), the castle is made round them, and the castle says which it could give.
+## The ask (`src/recipe/criticalRoute.ts`, the recipe's `criticalRoute`)
 
-1. **Recipe:** takes the ask, or none. With none, every castle is the same as before.
-2. **Topology:** each of the crew gets one of the castle's separate paths, and their stops are destination rooms on it, in order. The rest is drawn at random as before.
-3. **Floor plan:** the stops are placed first on their floors, each as large and as tall as its purpose needs.
-4. **Dressing:** a stop's room is furnished for its purpose, and no other room is given a purpose that is to be the only one.
-5. **Answer:** the plan lists each stop and way as given, with its rooms, or not given, with the reason. What stands in the rooms is answered once they are furnished.
+- **Stops**, in order, each somebody's (`who`): what its room is for (`purpose`), how high it is (`ground`, `low`, `high`, `top`), whether it is to be the castle's only one (`isOnly`), and whether the plan can do without it (`rank`: `must` or `would like`).
+- **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
+
+These are the parts of `src/heist/ask.ts` that the generator reads. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
+
+## How the castle is made round it
+
+1. **Floors** (`src/topology/criticalStops.ts`). *Low* and *high* are the lower and the higher half of the floors between the ground and the top. Each stop gets the floor of its height that makes the climbs as asked and is nearest to the stops before and after it.
+2. **Topology.** Each of the crew has one of the castle's separate paths. Their stops are destination rooms on it, in the order they are passed going up. A **chapel**, a **bath room** and a **best bedchamber** stand beside the path, with one door. Nothing else is hung on the part of a path that somebody walks. A second way is a link to the next path before the one stop, and one back after the other. Open stairwells and ways down again go to paths that nobody has, if there are any.
+3. **Floor plan** (`placeStop` in `layOut.ts`). A stop is six cells or more where they fit. A chapel is three cells wide and four or five long, two storeys high, with an octagon for its apse, and is entered at the other end; or else a plain long room. Great halls are two storeys high too, and kitchens and stables stand by a court if they can. The next stair up is near. None of the castle's own rooms opens from a stop.
+4. **Dressing** (`src/castle/askedRooms.ts` and those who use it). The room is furnished for its purpose. It keeps some walls without windows, and has no balcony and mostly no fireplace, for its shelves, racks or pictures. No other room is made what is to be the only one: it is a parlour or a picture gallery instead. A castle may still have other great halls, on other floors.
+
+Stops of three kinds are not rooms of their own, but are found on the finished plan: the **gate hall** and the **crown room**, the nearest **court**, and a **way**, which is a room on its floor near the stops before and after it.
+
+## What can't be given
+
+The ground floor takes no more than about four stops. If no castle is found with everything in two tries, stops are given up after each further try, one, then two, then four: the *would likes* first, from the last one on, and the *musts* last. With none left it is the castle without. So there is always a castle where the recipe has one.
+
+## The answer (`plan.critical`)
+
+- **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
+- **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
+- **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
+
+A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, the stairwell's landings have another.
+
+The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/places.ts`) reads that from the finished castle.
+
+## Known limits
+
+- A castle that is symmetric about its middle gives only the gate, the crown, courts and bare ways, since none of its paths is anybody's own. A mirrored one has paths for half as many of the crew. A stop's mirror image is an ordinary room.
+- Two stops on one floor are often one stretch of corridor apart.
+- Rooms for two of the crew to meet in are there by chance, and there are few.
+- With an ask, a castle may have fewer open stairwells and ways down than its recipe says.

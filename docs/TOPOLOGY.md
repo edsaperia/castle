@@ -18,6 +18,8 @@ The first stage of the [generator](GENERATOR.md): a castle recipe and a seed go 
 
 `readRecipe` fills in what is left out, or refuses the recipe with every reason at once. One floor is refused because the top room would not be above the entrance, and no paths because the top room could not be reached. The upper limits are not a rule of the game: Ed asked for larger ones for the combined demo (2026-12-26), and the generator is tested on every recipe within them. A property it does not know is refused, so that a misspelling is not ignored.
 
+`criticalRoute` is the rooms and ways that a heist's plan asks for, and none by default ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md)).
+
 **Adding a property:** give it a default that means what castles did before it existed, and every old recipe still reads the same.
 
 **Paths and the mirror.** Mirrored paths come in pairs, except one that lies on the mirror line. So an odd number of paths always has exactly one there, and an even number has none; two separate paths cannot both follow one line. The generator arranges this itself, so three mirrored paths are accepted: one in the middle and two mirrored. The other kinds of symmetry can only have some numbers of paths and rooms, and refuse the rest with the reason.
