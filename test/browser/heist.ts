@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -232,7 +233,8 @@ for (let i = 0; i < count; i++) {
   await placeAt(end);
   // A minigame in that room is played first.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+  // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     // Unless the beat is over with the game: the player is the next of the crew then, who would be put here.
@@ -290,6 +292,7 @@ for (let i = 0; i < count; i++) {
   // Further in, the one played is left where the walk took them.
   last.set(whose[i], further ?? end);
   if (i < count - 1) {
+    if (await letBatIn(page)) step('the bat flies in, and its beat goes on from the window');
     // The picture is of whoever is next, where they were, and the next beat's line.
     await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
@@ -379,7 +382,15 @@ await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 const firstRound = await heist<number>('heist.plan.beats.filter(({ round }) => round === 1).length');
 for (let i = 0; i < firstRound; i++) {
+  await letBatIn(page);
   await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
+  // A minigame in that room is played first, as above.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    if (await heist<number>('heist.clock.beat') === i) await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
+  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
   await change();
 }

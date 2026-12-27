@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { planningShare } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
-import { crewDeeds, endingHeadline, endingWords, furtherIn, offerHeld, offerNext, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
+import { crewDeeds, endingHeadline, endingWords, endOf, furtherIn, offerHeld, offerNext, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
 
 /** A beat with only what the rounds read: its kind, round and thing. */
@@ -90,5 +91,34 @@ describe('the heist in rounds', () => {
     expect(endingHeadline([], false, 1, 3)).toBe('Out after round 1 of 3, with nothing.');
     expect(endingHeadline(['Silver ewer'], true, 2, 3)).toBe('Blown in round 2, but not empty-handed.');
     expect(endingHeadline([], true, 1, 3)).toBe('Blown in round 1, and away with nothing.');
+  });
+
+  it('gives the end as data, for the escapes: which end, and each one’s way, room and what they carried', () => {
+    const at = (who: string, kind: string, room: string, thing?: ThingKind) => ({ ...beat(kind, 1, thing), who, where: { room, floor: 1 }, words: '' }) as Beat;
+    const way = (who: string, round: number, by: string) => ({ who, round, by, route: { path: [], length: 0, through: [] }, target: 0 });
+    const plan = {
+      crew: ['fox', 'mouse', 'bat'],
+      beats: [at('fox', 'pick up', 'hall', 'Silver ewer'), at('bat', 'pick up', 'chapel', 'Reliquary'), at('fox', 'out', 'gate hall')],
+      starts: [{ who: 'fox', where: { room: 'wall' } }, { who: 'mouse', where: { room: 'cellar' } }, { who: 'bat', where: { room: 'tower' } }],
+      waysOut: [way('fox', 1, 'gate'), way('mouse', 1, 'underneath'), way('bat', 1, 'from above'), way('fox', 2, 'over the wall')],
+    } as unknown as Plan;
+    // Left after round 1: the fox out by the gate with the ewer; the mouse never left the cellar; the bat, blown on, carried nothing.
+    expect(endOf(plan, 3, ['Silver ewer'], 'blown', 1, 1)).toEqual({
+      kind: 'blown',
+      escapes: [
+        { who: 'fox', by: 'gate', room: 'gate hall', carrying: ['Silver ewer'] },
+        { who: 'mouse', by: 'underneath', room: 'cellar', carrying: [] },
+        { who: 'bat', by: 'from above', room: 'tower', carrying: [] },
+      ],
+    });
+    // After round 2 the fox's way out is over the wall.
+    expect(endOf(plan, 3, ['Silver ewer', 'Reliquary'], 'crown', 2).escapes.map(({ by, carrying }) => `${by} ${carrying.join()}`)).toEqual(['over the wall Silver ewer', 'underneath ', 'from above Reliquary']);
+  });
+});
+
+describe('making the plan', () => {
+  // At 60, 30, 15, 5 and 2 pictures a second.
+  it('is given more of each picture where pictures come slowly, and never more than 60 ms', () => {
+    expect([16, 32, 64, 200, 480, 5000].map(planningShare)).toEqual([4, 4, 8, 25, 60, 60]);
   });
 });

@@ -44,3 +44,8 @@ export const ROUNDS: readonly Round[] = [
   { beats: [2, 3], height: 'high', rooms: ['study', 'bath room', 'best bedchamber'], allowance: 0.6 },
 ];
 
+/**
+ * How long each picture gives to making the plan, in milliseconds: 4, or where pictures come slowly an eighth of the time
+ * from one to the next, up to 60, which a slow phone does not notice and has its plan by several times sooner.
+ */
+export const planningShare = (sinceLast: number) => Math.max(4, Math.min(60, sinceLast / 8));

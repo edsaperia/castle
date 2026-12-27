@@ -37,6 +37,8 @@ export interface Change {
   /** Its end has been seen already; and the offer between rounds, after which the same one goes on. */
   readonly isSeen?: boolean;
   readonly isOffer?: boolean;
+  /** Whoever is next begins in the sky, by a flight of their own. */
+  readonly isFlown?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   readonly progress: Progress;
@@ -77,6 +79,8 @@ export interface Scenes {
   begin(change: Change, from: View, player: Player, facing: number): void;
   /** Lets time pass, and moves the player's body while it is acted. */
   advance(seconds: number, walk: () => Walk): void;
+  /** Where the camera was over the castle, once a change has ended there. */
+  readonly over: FollowView | undefined;
   readonly doing: Doing;
   readonly facing: number | undefined;
   /** The pose, with what the scene has its arms and head do. */
@@ -153,6 +157,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let escape: Escape | undefined;
   /** At the end of a heist, the finished plan is held until the tavern is there. */
   let isHeldAtEnd = false;
+  let left: FollowView | undefined;
   /** The player and the camera as they were, where one stands to take the thing, and which way that faces. */
   let start: { player: Player; facing: number } | undefined;
   let stand: { x: number; z: number; yaw: number } | undefined;
@@ -192,7 +197,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -234,7 +239,9 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       return;
     }
     goOn();
+    const from: FollowView | undefined = change.isFlown ? { ...over(NEARER), distance: 10, isFirstPerson: false } : undefined;
     stop();
+    left = from;
     page.over(false);
   }
 
@@ -401,6 +408,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get isPlaying() { return change !== undefined; },
     get part() { return part; },
     get time() { return time; },
+    get over() { return left; },
     get doing() { return doing; },
     get facing() { return facing; },
     pose(own) {

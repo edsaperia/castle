@@ -432,6 +432,36 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
     }
   });
 
+  // Only the bat flies.
+  if (who === 'bat') it('leans its whole body as it flies, about its own middle, and comes upright again when it lands', () => {
+    const figure = createFigure(fox);
+    const paws = () => (['handL', 'handR'] as const).map((side) => { figure.object.updateMatrixWorld(true); return figure.attach(side)!.getWorldPosition(new THREE.Vector3()); });
+    const motion = createMotion(0, fox.habits);
+    const go = (seconds: number, doing: Doing, more: Partial<Player> = {}) => {
+      for (let i = 0; i < seconds * 60; i++) motion.advance(at(0, 5, 0, { standing: false, vy: -1, ...more }), TICK, 0, doing);
+      figure.place(0, 5, 0, 0, 0);
+      figure.apply(motion.pose());
+      return paws();
+    };
+    const level = go(1.4, { flies: { left: 0, up: 0 } });
+    // Over to its left by 0.6: its left paw goes down and its right one up. It faces -z, so its left is -x.
+    const [left, right] = go(1.4, { flies: { left: 0.6, up: 0 } });
+    expect(left.x).toBeLessThan(right.x);
+    expect(right.y - left.y - (level[1].y - level[0].y)).toBeGreaterThan(0.15);
+    // Between its paws it is about where it was: a turn about its feet or a rope would take it 40 cm to the side.
+    expect(left.clone().add(right).distanceTo(level[0].clone().add(level[1])) / 2).toBeLessThan(0.15);
+    // Nose down, its head goes on ahead of where it was, and lower.
+    const head = () => { figure.object.updateMatrixWorld(true); return figure.attach('head')!.getWorldPosition(new THREE.Vector3()); };
+    go(1.4, { flies: { left: 0, up: 0 } });
+    const before = head();
+    go(1.4, { flies: { left: 0, up: -0.6 } });
+    expect(head().z).toBeLessThan(before.z - 0.05);
+    expect(head().y).toBeLessThan(before.y);
+    const [l, r] = go(2.5, {}, { standing: true, vy: 0 });
+    expect(Math.abs(l.y - r.y)).toBeLessThan(0.06);
+    figure.dispose();
+  });
+
   it('follows joints given in place of its own, and only those', () => {
       const motion = play(60, () => ({ player: at(0, 0, 0) }), () => {});
       const turn = (name: string) => meshOf(figure).skeleton.bones.find((bone) => bone.name === name)!.quaternion.clone();

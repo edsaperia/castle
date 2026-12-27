@@ -25,6 +25,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
   bat: ['flits to *', 'steals into *', 'slips into *'],
   dachshund: ['pads to *', 'noses into *', 'plods to *'],
 };
+/** Its first scene, which begins with a flight in at a window. */
+const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
 const FOR_THE_CROWN: readonly string[] = ['takes the crown', 'swipes the crown', 'lifts the crown'];
 
@@ -50,6 +52,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   // Its floor is for the directions, which come later: "a great hall on the ground floor" is only "a great hall" here.
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
   const does = beat.kind === 'out' ? 'gets out'
+    : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
     : beat.game?.name === 'shot' ? any(WITH_A_SHOT)

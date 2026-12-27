@@ -11,6 +11,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -122,7 +124,12 @@ try {
   // Each beat at once, which is far ahead of the plan.
   const count = await checks<number>('checks.heist.plan.beats.length');
   for (let i = 0; i < count - 1; i++) {
-    await playBeat(page, i);
+    await letBatIn(page);
+    while (await playBeat(page, i) === 'minigame') {
+      if (await letBatIn(page)) continue;
+      await playShotOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
+    }
     await skipChange(page);
   }
   await heard('Swagger');

@@ -10,13 +10,16 @@ import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withGames } from './heist/games';
+import { findBatFlight, startsFlown, withFlight } from './heist/batFlight';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
+import { markHeist } from './heist/mode';
 import { called, floorName, marksOf, nameRooms } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
+import { SITE } from './site/site';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const [crewList, seedInput, status, timeline, list, problemsList, play] = [find('#crew'), find<HTMLInputElement>('#seed'), find('#status'), find('#timeline'), find('#beats'), find('#problems'), find<HTMLAnchorElement>('#play')];
@@ -41,15 +44,19 @@ function show(seed: number) {
     const looking = findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed);
     let found = looking.next();
     while (!found.done) found = looking.next();
-    const { plan: told, dropped, unkept } = planFromAnswer(dressed, graph, level, found.value ? startsOver(own, found.value, graph) : own)!;
+    const flying = findBatFlight({ dressed, level }, graph, own.find(({ who }) => who === 'bat'), dressed.plan.seed);
+    let flight = flying.next();
+    while (!flight.done) flight = flying.next();
+    const over = found.value ? startsOver(own, found.value, graph) : own;
+    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, flight.value ? startsFlown(over, flight.value, graph) : over)!;
+    const told = flight.value ? withFlight(walked, flight.value) : walked;
     const names = nameRooms(dressed);
     const plan = withGames(told, dressed, level, names);
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
-    params.set('heist', '');
-    play.href = `./?${params.toString().replace('heist=', 'heist')}`;
+    play.href = `./?${markHeist(params, true, SITE).toString().replace('heist=', 'heist')}`;
     status.textContent = `Castle ${dressed.plan.seed}${dressed.plan.seed !== seed ? ` (the first with a plan from ${seed})` : ''}: ${plan.beats.length} beats, ${clock(total)} in all. Made in ${((performance.now() - began) / 1000).toFixed(1)} s.`;
     plan.beats.forEach((beat, i) => {
       const place = names.get(beat.where.room)!;
@@ -57,7 +64,7 @@ function show(seed: number) {
       bar.className = beat.kind.replace(' ', '-');
       bar.style.flex = `${beat.target} 0 0`;
       bar.title = beat.words;
-      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}${beat.game ? ` + ${beat.game.name}` : ''}\n${clock(beat.target)}`;
+      bar.textContent = `${i + 1} ${beat.who}: ${beat.comesIn ? `${beat.comesIn.name} + ` : ''}${beat.kind}${beat.game ? ` + ${beat.game.name}` : ''}\n${clock(beat.target)}`;
       bar.style.whiteSpace = 'pre';
       timeline.append(bar);
 

@@ -21,6 +21,8 @@ export interface Doing {
   readonly threw?: boolean;
   /** Set for the one picture in which it takes something it came for, which is put away at once. */
   readonly took?: boolean;
+  /** Flying, its whole body turned about its middle, in radians: leaning over to its left, and its nose up. */
+  readonly flies?: { readonly left: number; readonly up: number };
   /** What its face shows, in place of what comes of itself: for a cut, a briefing, or a guard that has seen it. */
   readonly feels?: Feeling;
   /** A clip of its own to play for as long as this is set, such as `sit`, for an animal that has it. One that does not go round stays at its end. */

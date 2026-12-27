@@ -11,7 +11,7 @@ import { linesAlong, type Guide } from './guide';
 import { LOOT } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
-import type { Beat, Plan } from './plan';
+import type { Beat, Plan, WayOut } from './plan';
 
 
 /** The round a beat is in; a plan with no rounds is all one. */
@@ -148,4 +148,38 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
     const said = deeds.length === 1 ? deeds[0] : `${deeds.slice(0, -1).join(', ')}, and ${deeds.at(-1)}`;
     return `The ${who} ${said}.`;
   });
+}
+
+/** Which end a heist came to: the crown taken, left early at an offer, or blown and scrambled out of. */
+export type EndKind = 'crown' | 'left early' | 'blown';
+
+/** How one of the crew got out, for the escapes (src/heist/scenes/): by which way, from which room, with what. */
+export interface Escape {
+  readonly who: CrewName;
+  /** Their way out: the gate, or the way they came in. */
+  readonly by: WayOut['by'];
+  /** The room they got out from: where their way out ends, or where they stood if they never left it. */
+  readonly room: string;
+  /** The things they themselves picked up and carried out. */
+  readonly carrying: readonly ThingKind[];
+}
+
+export interface HeistEnd { readonly kind: EndKind; readonly escapes: readonly Escape[] }
+
+/**
+ * The end, as data: which end it was, and each of the crew's escape. `done` is how many beats were done, `taken` what was
+ * picked up, `round` the last round played (the plan's last, for the crown), `blownOn` the beat it was blown on.
+ */
+export function endOf(plan: Plan, done: number, taken: readonly ThingKind[], kind: EndKind, round: number, blownOn?: number): HeistEnd {
+  const escapes = plan.crew.flatMap((who): Escape[] => {
+    const way = (plan.waysOut ?? []).filter((one) => one.who === who && one.round <= round).at(-1);
+    if (!way) return [];
+    const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
+    const out = own.find((beat) => beat.kind === 'out');
+    const last = out ?? own.at(-1);
+    const room = last?.where.room ?? plan.starts?.find((start) => start.who === who)?.where.room ?? way.route.through[0] ?? '';
+    const carrying = own.flatMap(({ kind: beatKind, item }) => (beatKind !== 'out' && item && taken.includes(item.kind) ? [item.kind] : []));
+    return [{ who, by: way.by, room, carrying }];
+  });
+  return { kind, escapes };
 }

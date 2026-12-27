@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview, type Plugin } from 'vite';
+import { SITES } from '../../src/site/sites.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -25,7 +26,7 @@ function createSite(port: number) {
         name: 'mark-the-build',
         transform: (code, id) => (id.endsWith('/src/castlePage.ts') ? `${code}\ndocument.body.dataset.build = '${name}';` : undefined),
       };
-      const plain = { configFile: false as const, base: '/castle/' };
+      const plain = { configFile: false as const, base: SITES.castle.base, define: { 'import.meta.env.VITE_SITE': JSON.stringify(JSON.stringify(SITES.castle)) } };
       await build({ logLevel: 'silent', ...(withOffline ? {} : plain), build: { outDir, emptyOutDir: true }, plugins: [mark] });
     },
     // `mpa`, so that a missing file is a 404 as on GitHub Pages, and not the front page.

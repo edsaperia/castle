@@ -76,6 +76,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 - **Blown** is not the end but the same way out, as a scramble: the beat it was blown on is over as long as it took, the line starts *"Blown!"*, and the clock cannot blow again.
 - **The end** says what was got away with and what was left: *"Out after round 1 of 3, away with the silver ewer, worth 10. Left further in: the reliquary and the crown."*, *"Blown in round 1, but away with nothing. …"* or *"You have the crown. Away with … and the crown, worth 245."*. What each thing is worth is `LOOT` in `loot.ts` (the crown 200). *Start again* starts the whole plan again.
 - **Home** (`src/tavern/`): leaving, the scramble and the crown all end at the table, which shows what came of it, what was carried out with each thing's worth and the worth of it all, and what each of the crew did (*"The fox took the silver ewer, went ahead to one place, and got out by the gate."*). After a scramble with something carried out they are glad, not sorry: with rounds a blown plan need not mean an empty table. Before home each of them is seen to get away.
+- **The end, as data** (`endOf` in `rounds.ts`, `HeistPlay.end`), for the escapes the scenes draw: which end it was (`crown`, `left early` or `blown`), and for each of the crew `{ who, by, room, carrying }`: their way out after the last round played, the room they got out from, and what they themselves carried out.
 - **The minigames** keep to their rounds: the opening climb is before round 1, before the clock starts; a shot is placed in a room of its own round's beats; and a way out has none.
 
 ## The plan, as data (`src/heist/`)
@@ -117,6 +118,13 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 - **The clock starts at the top,** and each noise on the way up has cost 3 s already.
 - **If the first beat is somebody else's,** the picture cuts to them once the fox is over.
+
+**The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
+
+- **The cut goes to the sky.** The glide is held still, as it will begin, until the cut is over. Then the beat's clock goes on by what the flight took, and 3 s for each time it was noticed; the beat's target has the flight's own time added.
+- **Its window:** the one by the room that the ask starts the bat in often looks on to a court too narrow to fly in. So the plan's way goes from another window, the one whose walk to the bat's first beat is nearest in length to the planned one; never the crown room's or the first beat's own.
+- **Too far to walk:** in 3 castles of 16 none is within 80 m of that length. Then the bat flies in at the best there is, and the picture cuts from the window to where the ask had it.
+- **It is looked for after the opening climb and before the plan is told,** 9 ms in each picture, while the crew talk at the table. All of 16 castles tried have one. It took 0.1 to 1.8 s in all on a computer.
 
 ## The signs
 

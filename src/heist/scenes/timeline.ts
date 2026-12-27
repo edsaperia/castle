@@ -36,18 +36,20 @@ export interface TimelineAsk {
   readonly isOffer?: boolean;
   /** For whoever has asked their device for less motion: no way down into the drawing. */
   readonly isStill?: boolean;
+  /** The next begins in the sky with a way in of its own, so there is no opening shot. */
+  readonly isFlown?: boolean;
   /** Nobody is next: it ends with the plan. */
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, isLate, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, isLate, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : 1;
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);

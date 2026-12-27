@@ -51,6 +51,9 @@ describe('when each part of a change is', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isOffer: true }).pieces[1]).toMatchObject({ part: 'plan', seconds: 5.5 });
     expect(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
   });
+  it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
+    expect(timelineOf({ hasThing: false, isLate: false, isFlown: true }).pieces.at(-1)!.part).toBe('above');
+  });
   it('has no way down for a device set to less motion', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isStill: true }).pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'opening']);
   });
@@ -265,6 +268,12 @@ describe('the goal of a scene', () => {
     const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour + 20 / 3600 } : one));
     expect(goalOf(plan, 2, names).joins).not.toBe('Meanwhile,');
     expect(goalOf({ ...plan, beats }, 2, names).words).toMatch(/^Meanwhile, /);
+  });
+  it('is of the way in by the air for the bat’s first scene, and of no other', () => {
+    const { plan, names } = heistOf(7);
+    const i = plan.beats.findIndex(({ who }) => who === 'bat');
+    const beats = plan.beats.map((one, k) => (k === i ? { ...one, comesIn: { name: 'glide' } as unknown as Beat['comesIn'] } : one));
+    expect(goalOf({ ...plan, beats }, i, names).words).toMatch(/ Bat (glides down to a window|drops in at a window|comes in by the sky)\.$/);
   });
   it('is of the shot where a scene has one', () => {
     const { plan, names } = heistOf(5);
