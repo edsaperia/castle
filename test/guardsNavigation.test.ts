@@ -132,7 +132,7 @@ describe('the guards’ graph of a castle', () => {
           if ([a, b].some((id) => raw.kind[id] === 'round')) continue;
           const kinds = [a, b].map((id) => raw.roomKind[id]).filter(Boolean);
           expect(kinds.length).toBeGreaterThan(0);
-          for (const kind of kinds) expect(['chamber', 'greatHall', 'destinationRoom', 'courtyard', 'topRoom', 'towerRoom', 'gateHall']).toContain(kind);
+          for (const kind of kinds) expect(['chamber', 'greatHall', 'destinationRoom', 'courtyard', 'topRoom', 'towerRoom', 'gateHall', 'crypt', 'cellar', 'storeRoom']).toContain(kind);
         }
       });
       expect(lost).toBeGreaterThan(0);

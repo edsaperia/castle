@@ -50,6 +50,8 @@ With `large` or `grand` rooms a route walks through one room after another, and 
 
 In the walkable castle these rooms are lit by the way through them, and are parlours, studies, games rooms, libraries, picture galleries and guard rooms. None is a bath room or a store room ([FURNITURE.md](FURNITURE.md)).
 
+With a **critical route** in the recipe the castle is laid out round the rooms and ways that a heist's plan uses: [CRITICAL_ROUTE.md](CRITICAL_ROUTE.md).
+
 ## Grand architecture (`grand.ts`)
 
 Eight dials in the recipe, all off by default. Ed's ruling: "mostly buildable, some magic".

@@ -25,7 +25,7 @@ describe('the floor plan as blocks', () => {
   });
 
   it('goes down as far as the castle does, with the floors of sunken halls and the shafts of light wells in the ground', () => {
-    const plan = firstPlan({ ...DEMO_RECIPE, siteKind: 'valley', floorsBelow: 2 }, 1);
+    const plan = firstPlan({ ...DEMO_RECIPE, siteKind: 'valley', floorsBelow: 2 }, 7);
     const blocks = buildBlocks(plan);
     expect(blocks.map(({ floor }) => floor)).toEqual(Array.from({ length: plan.floors.length + 2 }, (_, i) => i - 1));
     const lowestOf = (floor: number) => { const { under } = blocks.find((one) => one.floor === floor)!; under.computeBoundingBox(); return under.boundingBox!.min.z; };

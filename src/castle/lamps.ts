@@ -2,6 +2,7 @@
 // large the castle, what lights a stone is always a short list.
 import { direction, leftOf } from '../architecture/plan';
 import { isWayThrough, type Room } from '../floorplan/floorPlan';
+import type { StopPurpose } from '../recipe/criticalRoute';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
@@ -44,6 +45,8 @@ const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach
 
 /** Torches are fixed this high over the floor: over the player's head where they stand out. */
 const TORCH_HEIGHT = 0.9;
+/** Rooms that a heist's plan asked for that may have a fireplace. */
+const WARM: ReadonlySet<StopPurpose> = new Set(['great hall', 'games room', 'bath room']);
 /** Two torches of one room are at least so far apart: 5 m. */
 const TORCHES_APART = 2.5;
 /** From a corner's two walls to the middle of a candelabrum. */
@@ -204,6 +207,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'gateHall':
         return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
       case 'destinationRoom':
+        // One that a heist's plan asked for keeps its walls and corners for what it is.
+        if (room.purpose && !WARM.has(room.purpose)) return chandeliers(room, 2);
         return [...(room.cells.length >= 4 ? chandeliers(room, 2) : []), ...(!hasVault(room) || room.cells.length >= 6 ? fire(room) : []), ...candelabra(room, 2)];
       case 'corridor':
         return room.cells.length > 1 || isLit(0.4) ? torches(room, 3, room.floor) : [];

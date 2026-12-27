@@ -226,7 +226,7 @@ class Digger {
     const [from, own] = [this.in(upper, before), this.in(upper, head)];
     if (!from || !this.isSquare(head) || !this.isSquare(foot) || ![head, foot, after].every((cell) => this.isFree(upper - 1, cell))) return false;
     if (upper < 1) return ['corridor', 'cellar', 'crypt'].includes(from.kind) && from.connection === null && [head, foot].every((cell) => this.isFree(upper, cell));
-    if (!own || own.floorsHigh > 1 || own.place !== null) return false;
+    if (!own || own.floorsHigh > 1 || own.place !== null || own.purpose !== undefined) return false;
     const ways = [head, foot].flatMap((cell) => this.waysThrough(upper, cell));
     if (own.kind === 'corridor') {
       // Nothing may hang on it that would be cut off: the corridor, or the route, only goes on past its two ends.

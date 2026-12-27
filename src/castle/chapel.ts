@@ -62,7 +62,10 @@ function longWay(storeys: Storeys, room: Room): { way: Point; length: number } {
 
 /** The rooms that could be chapels, best first: by their kind, then the longest. A castle with many destination rooms has two chapels, any other one. */
 export function chapelRooms(plan: FloorPlan, storeys: Storeys): { candidates: Room[]; wanted: number } {
-  const destinations = plan.rooms.filter(({ kind }) => kind === 'destinationRoom');
+  // One that a heist's plan asked for is the chapel, whatever its size. No room asked for something else is.
+  const asked = plan.rooms.filter(({ purpose }) => purpose === 'chapel');
+  if (asked.length > 0) return { candidates: asked, wanted: asked.length };
+  const destinations = plan.rooms.filter(({ kind, purpose }) => kind === 'destinationRoom' && !purpose);
   const tierOf = (room: Room) => TIERS.findIndex((isFit) => isFit(room));
   const candidates = destinations.filter((room) => tierOf(room) >= 0)
     .sort((a, b) => tierOf(a) - tierOf(b) || longWay(storeys, b).length - longWay(storeys, a).length || a.id.localeCompare(b.id));
@@ -174,8 +177,17 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
       return undefined;
     };
 
-    // The altar against the east wall, best where no window is.
-    const altarAt = againstWall('Altar', (wall) => {
+    /** In an apse, an octagon by itself at the east end, the altar stands free, a little behind its middle. */
+    function inApse(): { at: Point; facing: number } | undefined {
+      const [last, next] = room.cells.map((id) => storeys.cells.get(id)!).sort((a, b) => eastOf(b.centre) - eastOf(a.centre));
+      if (room.purpose !== 'chapel' || last.cell.shape !== 'octagon' || !next || eastOf(last.centre) - eastOf(next.centre) < 0.5) return undefined;
+      const facing = Math.atan2(-east[1], -east[0]);
+      const behind = [0.4, 0.3, 0.2].map((by): Point => [last.centre[0] + east[0] * by, last.centre[1] + east[1] * by]).find((at) => fits(at, facing, PIECES.Altar, false));
+      return behind && { at: behind, facing };
+    }
+
+    // The altar in the apse, or against the east wall, best where no window is.
+    const altarAt = inApse() ?? againstWall('Altar', (wall) => {
       const westward = -(wall.inward[0] * east[0] + wall.inward[1] * east[1]);
       return westward > 0.5 ? 10 + eastOf(wall.middle) + westward - (wall.window ? 0.3 : 0) : 0;
     });

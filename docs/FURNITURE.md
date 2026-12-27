@@ -76,6 +76,8 @@ It goes by the room's **floor area as measured**, not by its cells, by where it 
 | Beside a bedchamber | mostly a dressing room or a bath room |
 | Any other | any but a store room |
 
+A room that a heist's plan asked for is what it was asked to be, and no other room is the same if it is to be the only one ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md)).
+
 **No bedchamber is below the first floor** (Ed, 2026-12-26: "No bedrooms below the first floor."), nor a dressing room or a bath room, which go with them. The first floor is taken as the one over the ground: the plan's floor 2 (`LOWEST_BEDCHAMBER`). A room on the ground floor that would have been a solar is a plain chamber or a guard room, or for a destination room a feast hall or a gallery.
 
 Each purpose has a list of what it would have (`wantsOf`). Without its first piece it is no such room, and another purpose is tried. The rest come in turn until a third of the floor is taken. A floor over 32 m² has a second purpose too: a bedchamber is also a parlour, and a study a games room. That brings only what is not there yet.

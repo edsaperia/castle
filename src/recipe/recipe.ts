@@ -1,4 +1,5 @@
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
+import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
 export type { Symmetry };
 
@@ -89,6 +90,8 @@ export interface CastleRecipe {
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
+  /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
+  criticalRoute: CriticalRoute | null;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -118,6 +121,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   floorsBelow: 0,
   siteKind: 'valley',
   entrance: 'plain',
+  criticalRoute: null,
 };
 
 type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -292,6 +296,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...grandRefusals(recipe), ...channelRefusals(recipe));
+  refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {
     if (!(property in DEFAULT_RECIPE)) refusals.push(`A castle recipe has no property called "${property}".`);
