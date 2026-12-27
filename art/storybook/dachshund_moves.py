@@ -73,7 +73,7 @@ def stand(t):
     """It rocks on its heels with its paws on its pockets, and its tail goes slowly from side to side: all as expected."""
     r = wave(t, 0, 2)
     b = wave(t, .1, 2)
-    a = body(at=(.004 * wave(t), .012 * r, -.012), hips=(4 - 3.0 * r, -3 * wave(t), 0), belly=(1, 0, 0), spine=(4, 0, 0), chest=(8 + 1.2 * b, 0, 0), neck=(4, 0, 0))
+    a = body(at=(0, .012 * r, -.012), hips=(4 - 3.0 * r, 0, 0), belly=(1, -3 * wave(t), 0), spine=(4, 4 * wave(t), 0), chest=(8 + 1.2 * b, 0, 0), neck=(4, 0, 0))
     for s, x, y in (('L', .100, -.025), ('R', .100, .020)):
         a.foot(s, x, y, 0, 9 * max(0, -r) - 8 * max(0, r), 14)
     thumbs(a, 'L', .004 * b), thumbs(a, 'R', .004 * b)
