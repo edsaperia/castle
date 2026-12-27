@@ -17,6 +17,8 @@ import { leftOf, resultWords, saysNow, taskOf } from './words';
 const LEAN = 0.35;
 /** How long the camera takes to rise as the lid comes off, at the start, and to come down again at the end, in seconds. */
 const RISE = 1.2;
+/** The lid comes off over the first share of the camera's way up, and goes on again over the last share of its way down. */
+const LID_SHARE = 0.6;
 
 /** Smoothly from 0 to 1. */
 const ease = (k: number) => {
@@ -84,7 +86,8 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     camera() {
       const done = run.took < run.time ? run.time - run.took : 0;
       lift = done > 0 ? 1 - ease((done - (PROUD - RISE)) / RISE) : ease(run.time / RISE);
-      off = done > 0 ? lift : ease(run.time / (RISE * 0.6));
+      // The lid is off before the camera is up, and on again only once it is down: none of the room is ever across the picture.
+      off = ease(lift / LID_SHARE);
       // Down at the end to behind the dog where it is now, as it came in.
       const low = done > 0 ? (() => {
         const { x, z } = spot();

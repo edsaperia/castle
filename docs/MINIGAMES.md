@@ -119,8 +119,9 @@ The lantern's light goes to and fro across the way; whoever is in it is seen, wh
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
-made backwards from its solution; how hard is the number of moves in the best one. Everything about it is in
-[PUSH.md](PUSH.md).
+made backwards from its solution; how hard is the number of moves in the best one. It is seen from high above, with
+the room's lid off as off a doll's house (`src/castle/lid.ts`): a minigame's camera may say where what is in sight is
+worked out from (`View.sightFrom`) and how much narrower it sees (`View.zoom`). Everything about it is in [PUSH.md](PUSH.md).
 
 ## Tuning by playing
 

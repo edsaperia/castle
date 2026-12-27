@@ -9,7 +9,8 @@ Ed, 2026-12-27: "I think the dog is about pushing and pulling; we can have sokob
 - **The floor** is squares of about a metre, laid over a real room's floor: a store room's, a cellar's, a crypt's or a
   hall's. A square under a wall, a pillar or furniture is stone. Each square played on is a large flagstone of the
   castle's own carved stone, a little raised, with a joint round it and its own tone, and a lamp hangs over the middle of
-  the floor so that crates, stone and plates are told apart at a glance, by night too.
+  the floor so that crates, stone and plates are told apart at a glance, by night too. `?pushFloor=joints` shows instead
+  only dark joints on the castle's own floor, to compare.
 - **The goal:** every **plate** held down by a crate. A plate glows gold once it is held, and its rim shows beyond the
   crate. The crates are lower than they are wide, so that from the camera it is plain which square each stands on, and a
   soft gold square on the floor shows the dog's.
@@ -26,7 +27,9 @@ Ed, 2026-12-27: "I think the dog is about pushing and pulling; we can have sokob
   with undos is not *in the fewest pushes and pulls*. The clock runs throughout.
 - **After twice the par**, paw prints by a crate show the next move of the best solution, all the way to the end. That
   is the slower way round, so that nobody is stuck for good; the result is then *badly* at best.
-- **The camera** stands high over the near end of the floor, under the room's own ceiling, and sees every square.
+- **The room's lid comes off**, as off a doll's house (below), and **the camera** looks down on the whole floor from high
+  above, straight on to it. It rises there from behind the dog's shoulder in the first second, and comes down again to
+  behind the dog at the end.
 
 ## How a puzzle is made (`puzzle.ts`)
 
@@ -46,37 +49,44 @@ starts** (first moves that bring it no nearer), and no crate already on a plate 
 | 4 | 8×5 | 3 | 14–19 | 65 s |
 | 5 | 9×5 | 3 | 18–24 | 85 s |
 
-The floors are wide and shallow because a camera inside a room one storey high, 4 m, sees no more than five rows well,
-and a phone is held sideways. Where a castle has no room for the round's size, the next smaller is taken, and the puzzle
+The floors are wide and shallow because a phone is held sideways. Where a castle has no room for the round's size, the next smaller is taken, and the puzzle
 asks for a little less (at least the round before's least). Every number is in `measures.ts`. None has been ruled on by Ed.
 
 ## Where (`place.ts`)
 
-- Rooms are tried in this order: store rooms and cellars below ground, store rooms above, crypts, gate halls, great halls,
-  destination rooms, chambers. Of the first five that have a floor, the one with the clearest floor and the camera
-  highest over it is taken.
+- Rooms are looked at in an order that is the seed's alone, the kinds it suits best first: store rooms and cellars below
+  ground, store rooms above, crypts, gate halls, great halls, destination rooms, chambers. Round 1 takes the first with a
+  floor of its size; round 3 the first that is not round 1's room; round 5 the first that is neither, wherever the castle
+  has such rooms; rounds 2 and 4 look as the round before them does. Each room is tried with its own numbers from the
+  seed, so that whether it has a floor never hangs on the rooms tried before it.
 - A square is floor if the ground under its middle and four of its corners is within 6 cm of the room's floor, and nothing
   stands within it up to 1.3 m.
-- The camera is tried from as high as the ceiling lets it down to 2.6 m, and from 3.6 squares back to 0.6. Every corner of
-  every square must be in a picture 60° high and 1.75 times as wide, under the words at its top and over the buttons at its
-  foot, and every square must be in its sight at the height of a crate's middle and top. The picture's two lower corners,
-  where the stick and the buttons are, are kept clear too, and the far row is kept in it as high as the dog stands. A
-  chandelier counts as a ball 2 m across in the way of the sight. A square it cannot see is left
-  out of the puzzle, as stone, and too many of those (8% of the floor) and that place will not do. Where nothing fits,
-  half those margins will do.
+- **The camera** looks straight along the rows, 55° to 60° down, and sees four times narrower than the walk's own view
+  (`View.zoom`), from as far off: the far rows are then nearly as deep as the near ones. Of those pitches it takes the one
+  whose shallowest square is deepest, and comes as near as it can with every corner of every square, and the dog and the
+  crates on the far row, in the picture: below the words at its top, above its foot, and out of its two lower corners,
+  where on a phone 844 by 390 the stick reaches 143 px in and the small buttons start 712 px in and 215 px down. On such a
+  phone every square is at least 44 px deep in both castles the checks look at (45 px in round 5, 58 px and more in round 1).
+- What is in sight is worked out from inside the room, all round (`View.sightFrom`), and not from the camera, which is far
+  outside it.
 
-## Dog's bearing
+## The lid (`src/castle/lid.ts`)
 
-While a crate moves the dog plays `creep` with *straining* on its face, and the whole figure leans into a push and back
-from a pull (as the glide leans the bat); while it holds one, *straining*, leaning back a little; at the end, `preen` and
-*delighted*, and the camera stays on it. Clips that would suit it better, not made yet: `push` (shoulder to it, haunches down, paws
-digging in), `pull` (teeth on a rope, leaning back) and `proud` (chest out, nose up).
+Each of the castle's materials is given, when the castle is shown, a test that leaves out, while a lid is off and only
+higher than a knee over the floor (0.45 m):
 
-## What is heard (`sounds.ts`)
+- whatever stands between the camera and the board: what the line from the camera through it would go on to meet the
+  floor within the board, or a little round it (a pillar, a chandelier and its flames, the vault);
+- the front of the room, in its plan, from its near wall to the board, as a doll's house's front comes away;
+- whatever is higher than the room's walls are kept (2.2 m), in its plan or nearer the camera: the vault, the floors and
+  roofs above.
 
-Sounds there are already: a step on stone for each square walked; a scrape (*paws scrabble*) and a thud (*sack lands*)
-for each crate moved; a clunk (*stone lands*) and a note for each plate held, each a step higher; a soft knock when it
-won't go; and a high note at the end.
+So the far walls, what stands against them, the stumps of pillars, and the lamps' light stay: it is still that room. The
+test is in every shader from the start, so taking the lid off makes no new shaders. Shaders of their own (the flames,
+the glass) are given it where they put a corner on the picture, whatever they call that place; a shader it cannot find
+its way into is left as it is. The lid comes off from 8 m over the floor down to those heights over the first 60% of the
+camera's way up, and goes on again over the last 60% of its way down, so that the room is never across the picture. Dark
+ground a little under the floor fills what the rooms round it, not drawn from inside, would leave as sky.
 
 ## The files
 
@@ -84,7 +94,7 @@ won't go; and a high note at the end.
 |---|---|
 | `src/minigames/push/measures.ts` | Every number |
 | `puzzle.ts` | The rules, the best solution, and puzzles made backwards from it, as plain numbers |
-| `place.ts` | A floor in any castle, and its camera |
+| `place.ts` | A floor in any castle, its camera high over it, and where that rises from |
 | `run.ts` | The push played, tick by tick |
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts`, `src/props/pushThings.ts` | The body, the camera and the words; the drawing (six draws); what is said and heard; the shapes |
 
@@ -93,7 +103,8 @@ each with a key. The push's are *Again* and *Undo*; the others have none.
 
 ## What it costs
 
-Finding a floor takes 0.2 to 0.4 s on a computer, and making the puzzle under 0.6 s, at the start.
+Finding a floor takes 0.05 to 0.5 s on a computer, round 5 the longest, since it looks past the rooms rounds 1 and 3 took;
+making the puzzle under 0.6 s; both once, at the start.
 
 ## Checks
 
@@ -101,8 +112,13 @@ Finding a floor takes 0.2 to 0.4 s on a computer, and making the puzzle under 0.
   puzzles over every round on three kinds of floor, each solved in exactly the moves it says, within its band, and played
   to the end by the dog's own steps; the same seed, the same puzzle; and the run: the stick snapped, taking hold and
   pulling to the end, taking hold of what the stick points at without pushing it, undo, begin again, and help.
-- `test/pushCastle.test.ts`: on two real castles, one of them small, a floor for every round, indoors, level and clear,
-  every square in the camera's sight, and a puzzle on it solved in as few moves as it says.
+- `test/pushCastle.test.ts`: on two real castles, one of them small, a floor for every round, indoors, level and clear;
+  the camera straight on, 55° to 60° down, every corner in the picture clear of the words and the thumbs, every square at
+  least 44 px deep on a phone; what is in sight worked out from inside the room; the camera's low place in the open air;
+  three rooms for rounds 1, 3 and 5; and a puzzle on it solved in as few moves as it says.
+- `test/lid.test.ts`: the lid's test given to the castle's own shaders, to the flames' shader of its own, and once only,
+  after what a material did before; not to the minigame's own stage, raw shaders, or one it cannot find its way into; off
+  until it is taken off.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
 
