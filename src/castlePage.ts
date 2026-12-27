@@ -52,6 +52,7 @@ import { createOpening, overTheWall } from './tavern/opening';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
 import { createClatterPlay } from './clatter/play';
+import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -225,9 +226,11 @@ const KEY = { inside: 1.1, outside: 1.5 } as const;
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
-  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
+  // A minigame has those of them in it that it needs, where it needs them.
+  const friends: readonly Friend[] = minigames.isPlaying ? minigames.playing?.friends ?? [] : [];
+  const others = [...friends, ...(heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [])].filter(({ who }, i, all) => who !== fox.animal.name && all.findIndex((one) => one.who === who) === i);
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
-  for (const { who, at } of others) {
+  for (const { who, at, ...more } of others) {
     let one = waiting.get(who);
     if (!one) {
       const animal = animalNamed(who);
@@ -237,7 +240,7 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
       waiting.set(who, one);
     }
     const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true };
-    one.motion.advance(standing, seconds, at.yaw);
+    one.motion.advance(standing, seconds, at.yaw, 'doing' in more ? more.doing : undefined);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
     one.figure.apply(one.motion.pose());
   }

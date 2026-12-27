@@ -1,0 +1,165 @@
+// The drawing of the drop: the thing in the bat's feet, in the air and on the floor, the mark where it would come down, the
+// light on whoever it is for, and the puff of flour. It reads the run, and changes nothing in it.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lightByCarried } from '../../castle/carriedLight';
+import { metres } from '../../scale';
+import type { MinigameStage } from '../stage';
+import type { DropRun } from './drop';
+import { FLYING, MEASURES } from './measures';
+import type { ThingName } from './things';
+
+export interface DropView { draw(run: DropRun, seconds: number): void; dispose(): void }
+
+const m = metres;
+const tinted = (geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry => {
+  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
+  for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
+  const { r, g, b } = new THREE.Color(colour);
+  return loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: loose.getAttribute('position').count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
+};
+const joined = (parts: THREE.BufferGeometry[]) => {
+  const geometry = mergeGeometries(parts)!;
+  for (const part of parts) part.dispose();
+  return geometry;
+};
+const [BRASS, HEMP, HAM, FAT, BONE, CLAY, LEAF, PETAL, SACK, STRING] = [0xd9a441, 0xb08a55, 0xa8483a, 0xe8c9a0, 0xf2ead8, 0xb5603a, 0x4f7d3a, 0xe0508a, 0xe9e0c8, 0x7a5a36];
+
+/** Each a little larger than life, to be told from above. */
+const SHAPES: Readonly<Record<ThingName, () => THREE.BufferGeometry>> = {
+  // A ring with three keys on it.
+  key: () => joined([tinted(new THREE.TorusGeometry(m(0.1), m(0.014), 6, 16), BRASS), ...[-0.5, 0, 0.5].flatMap((turn) => [
+    tinted(new THREE.CylinderGeometry(m(0.013), m(0.013), m(0.2), 6).translate(0, -m(0.2), 0).rotateZ(turn), BRASS),
+    tinted(new THREE.BoxGeometry(m(0.06), m(0.05), m(0.015)).translate(m(0.035), -m(0.28), 0).rotateZ(turn), BRASS),
+  ])]),
+  rope: () => joined([0, 1, 2].map((k) => tinted(new THREE.TorusGeometry(m(0.15 - 0.012 * k), m(0.028), 6, 16).rotateX(Math.PI / 2).translate(0, m(0.05 * (k - 1)), 0), HEMP))),
+  ham: () => joined([
+    tinted(new THREE.SphereGeometry(1, 12, 8).scale(m(0.17), m(0.21), m(0.14)), HAM), tinted(new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, 1.1).scale(m(0.178), m(0.218), m(0.148)).rotateX(Math.PI), FAT),
+    tinted(new THREE.CylinderGeometry(m(0.025), m(0.03), m(0.18), 7).translate(0, m(0.27), 0), BONE), ...[-1, 1].map((side) => tinted(new THREE.SphereGeometry(m(0.035), 7, 5).translate(side * m(0.025), m(0.36), 0), BONE)),
+  ]),
+  flowerpot: () => joined([
+    tinted(new THREE.CylinderGeometry(m(0.13), m(0.09), m(0.2), 12), CLAY), tinted(new THREE.CylinderGeometry(m(0.145), m(0.145), m(0.045), 12).translate(0, m(0.1), 0), CLAY),
+    ...[0, 1, 2].flatMap((k) => { const [x, z] = [Math.cos(k * 2.1) * 0.05, Math.sin(k * 2.1) * 0.05]; return [tinted(new THREE.CylinderGeometry(m(0.01), m(0.01), m(0.16), 5).translate(m(x), m(0.2), m(z)), LEAF), tinted(new THREE.SphereGeometry(m(0.05), 7, 5).translate(m(x * 1.5), m(0.3), m(z * 1.5)), PETAL)]; }),
+  ]),
+  flour: () => joined([tinted(new THREE.SphereGeometry(1, 11, 8).scale(m(0.16), m(0.19), m(0.14)), SACK), tinted(new THREE.TorusGeometry(m(0.05), m(0.015), 5, 10).rotateX(Math.PI / 2).translate(0, m(0.18), 0), STRING), tinted(new THREE.ConeGeometry(m(0.08), m(0.1), 8).rotateX(Math.PI).translate(0, m(0.23), 0), SACK)]),
+};
+
+/** A picture made of a strength for each place from the middle, 0 to 1. */
+function rounds(at: (r: number) => number): THREE.DataTexture {
+  const size = 96;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const r = Math.hypot(((i % size) + 0.5) / (size / 2) - 1, (Math.floor(i / size) + 0.5) / (size / 2) - 1);
+    pixels.set([255, 255, 255, Math.round(255 * Math.min(1, Math.max(0, at(r))))], i * 4);
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 - Math.abs(r - at) / wide) * 1.8);
+
+/** Colours of the mark, off and on whoever it is for, and of the light on them. */
+const [OFF, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+/** Over the floor by so much, to clear a rug. */
+const OVER = metres(0.05);
+const PUFFS = 14;
+const PUFF_FOR = 1.1;
+
+export function createDropView({ group, carried }: MinigameStage, { drop }: DropRun): DropView {
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a2118 }), carried);
+  const shapes = new Map<ThingName, THREE.BufferGeometry>();
+  const root = new THREE.Group();
+  group.add(root);
+  const shapeOf = (name: ThingName) => {
+    let shape = shapes.get(name);
+    if (!shape) shapes.set(name, shape = SHAPES[name]());
+    return shape;
+  };
+  const heldMesh = new THREE.Mesh(shapeOf(drop.things[0].name), material);
+  root.add(heldMesh);
+  const lying: THREE.Mesh[] = [];
+  const maps = [rounds((r) => Math.max(band(r, 0.82, 0.12), r < 0.2 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.9, 0.08) * 0.9 + Math.max(0, 1 - r) * 0.25)];
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const decal = (map: THREE.Texture, order: number) => {
+    const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const mesh = new THREE.Mesh(flat, own);
+    mesh.renderOrder = order;
+    root.add(mesh);
+    return mesh;
+  };
+  const mark = decal(maps[0], 4);
+  const wanted = [...(drop.friend ? [0] : []), ...drop.guards].map(() => decal(maps[2], 3));
+  const puffs = Array.from({ length: PUFFS }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: maps[1], transparent: true, depthWrite: false, fog: false, color: 0xfff8ea }));
+    sprite.visible = false;
+    root.add(sprite);
+    return sprite;
+  });
+  const own = MEASURES[drop.round];
+
+  return {
+    draw(run) {
+      const { at, yaw, held, mark: falls, plain, loose, time, guards } = run;
+      heldMesh.visible = held !== undefined;
+      if (held) {
+        heldMesh.geometry = shapeOf(held.name);
+        heldMesh.position.set(at.x, at.y - FLYING.hangs, at.z);
+        heldMesh.rotation.set(0.25 * Math.sin(time * 3), yaw, 0.3 * Math.sin(time * 2.2));
+      }
+      while (lying.length < loose.length) {
+        const mesh = new THREE.Mesh(shapeOf('ham'), material);
+        lying.push(mesh);
+        root.add(mesh);
+      }
+      lying.forEach((mesh, i) => {
+        const one = loose[i];
+        // In a friend's paws it is theirs, and put away.
+        mesh.visible = one !== undefined && !one.isCaught;
+        if (!mesh.visible) return;
+        mesh.geometry = shapeOf(one.thing.name);
+        mesh.position.set(one.x, one.y, one.z);
+        mesh.rotation.set(one.isFalling ? one.turn : Math.PI / 2, one.turn, 0);
+      });
+      const isShown = falls !== undefined && plain > 0;
+      mark.visible = isShown;
+      if (isShown) {
+        mark.position.set(falls.x, falls.y + OVER, falls.z);
+        mark.scale.setScalar(metres(0.42) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
+        mark.material.color.copy(falls.isOn ? ON : OFF);
+        mark.material.opacity = plain;
+      }
+      // A ring round each of those that this thing is for.
+      const rings = [...(drop.friend ? [{ at: drop.friend, isFor: held?.for === 'friend', size: own.paws, colour: FOR_FRIEND }] : []), ...guards.map((guard) => ({ at: guard.at, isFor: held?.for === 'guard' && guard.downAt === undefined, size: own.head, colour: FOR_GUARD }))];
+      rings.forEach(({ at: spot, isFor, size, colour }, i) => {
+        const ring = wanted[i];
+        ring.visible = isFor;
+        ring.position.set(spot.x, spot.y + OVER * 0.7, spot.z);
+        ring.scale.setScalar(size * (1.1 + 0.05 * Math.sin(time * 4)));
+        ring.material.color.copy(colour);
+        ring.material.opacity = 0.85;
+      });
+      const burst = run.happenings.filter(({ kind, thing }) => (kind === 'knocked' || kind === 'missed') && thing?.name === 'flour').at(-1);
+      const age = burst ? time - burst.at : 9;
+      puffs.forEach((sprite, i) => {
+        sprite.visible = age < PUFF_FOR;
+        if (!sprite.visible) return;
+        const angle = i * 2.4;
+        const out = metres(0.25 + 1.1 * Math.sqrt(age) * (0.5 + 0.5 * ((i * 7) % 5) / 4));
+        const { x, y, z } = burst!.where!;
+        sprite.position.set(x + Math.cos(angle) * out, y + metres(burst!.kind === 'knocked' ? 1.6 : 0.2) + metres(0.5) * Math.sin(i) * age, z + Math.sin(angle) * out);
+        sprite.scale.setScalar(metres(0.5 + 0.9 * age));
+        (sprite.material as THREE.SpriteMaterial).opacity = 0.75 * (1 - age / PUFF_FOR);
+      });
+    },
+    dispose() {
+      root.removeFromParent();
+      for (const shape of shapes.values()) shape.dispose();
+      for (const map of maps) map.dispose();
+      for (const mesh of [mark, ...wanted]) mesh.material.dispose();
+      for (const sprite of puffs) sprite.material.dispose();
+      flat.dispose();
+      material.dispose();
+    },
+  };
+}

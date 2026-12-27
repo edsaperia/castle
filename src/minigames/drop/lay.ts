@@ -1,0 +1,148 @@
+// Lays out one drop: the bat's way round a room, what it drops in turn, and where the friend and the guards are, each where
+// something let go on its way does come down. So there is always a moment that hits.
+import type { DressedCastle } from '../../castle/dressCastle';
+import type { Level } from '../../player/level';
+import { createRng } from '../../rng';
+import type { Round } from '../frame';
+import type { Spot } from '../minigame';
+import { FLYING, MEASURES, STANDS } from './measures';
+import { landingOf, onOval, ovalIn, tallRooms, type Oval } from './space';
+import { THINGS, type Thing } from './things';
+
+export interface Vec { readonly x: number; readonly y: number; readonly z: number }
+/** A guard's round: from one place to the other and back, `phase` of it done as it begins. */
+export interface GuardPost { readonly from: Vec; readonly to: Vec; readonly phase: number }
+
+export interface Drop {
+  readonly round: Round;
+  readonly seed: number;
+  readonly oval: Oval;
+  /** How far to each side it may leave its way, in steps along it. */
+  readonly room: readonly { readonly left: number; readonly right: number }[];
+  readonly friend: Spot | undefined;
+  readonly guards: readonly GuardPost[];
+  readonly things: readonly Thing[];
+  /** Where it begins, along its way. */
+  readonly from: number;
+}
+
+/** The way round has so many steps, and so many places to each side of it are tried for somebody to stand at. */
+export const STEPS = 64;
+const ASIDE = [0, 0.3, -0.3, 0.55, -0.55] as const;
+/** A floor is flat to this, and is where the room's own is to this. */
+const FLAT = 0.03;
+const ITS_FLOOR = 0.35;
+
+/** Free air to one side of the way at each step. */
+function sideRoom(level: Level, oval: Oval, s: number, side: 1 | -1): number {
+  const { x, z, yaw } = onOval(oval, s);
+  const [rx, rz] = [Math.cos(yaw) * side, -Math.sin(yaw) * side];
+  let free = 0;
+  while (free < FLYING.furthest && !level.nearest(x + rx * (free + 0.1), z + rz * (free + 0.1), oval.y - 0.35, oval.y + 0.45, 0.4)) free += 0.1;
+  return Math.min(FLYING.furthest, free);
+}
+
+export function layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, oval: Oval): Drop | undefined {
+  const own = MEASURES[round];
+  const rng = createRng(seed * 41 + round);
+  const room = Array.from({ length: STEPS }, (_, i) => {
+    const s = (i / STEPS) * oval.length;
+    return { left: sideRoom(level, oval, s, -1), right: sideRoom(level, oval, s, 1) };
+  });
+  const sorts = { friend: THINGS.filter((thing) => thing.for === 'friend'), guard: THINGS.filter((thing) => thing.for === 'guard') };
+  const first = { friend: Math.floor(rng() * sorts.friend.length), guard: Math.floor(rng() * sorts.guard.length) };
+  const things = own.drops.map((who) => sorts[who][first[who]++ % sorts[who].length]);
+
+  /** The floor at a place, if somebody can stand there. */
+  const floorAt = (x: number, z: number): number | undefined => {
+    const y = level.surfaceBelow(x, z, oval.floor + ITS_FLOOR, oval.floor - ITS_FLOOR);
+    if (y === undefined || level.nearest(x, z, y + 0.06, y + STANDS.height, STANDS.radius)) return undefined;
+    const cell = storeys.cellAt(x, -z);
+    if (!cell || !storeys.plan.rooms.find(({ id }) => id === oval.room)!.cells.includes(cell)) return undefined;
+    const isFlat = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => Math.abs((level.surfaceBelow(x + i * STANDS.radius, z + j * STANDS.radius, y + 0.2, y - 0.2) ?? 9) - y) < FLAT);
+    return isFlat ? y : undefined;
+  };
+  /** Nothing is in the way of what falls to there. */
+  const isOpenAbove = (path: readonly Vec[], head: number) => path.every(({ x, y, z }) => y < head || !level.nearest(x, z, y - 0.1, y + 0.1, 0.12));
+
+  const stood: Vec[] = [];
+  const isApart = (at: Vec, least: number = STANDS.apart) => stood.every((one) => Math.hypot(one.x - at.x, one.z - at.z) > least);
+  /** Somewhere that `thing` comes down when it is let go somewhere on the way. */
+  function place(thing: Thing): Vec | undefined {
+    const start = Math.floor(rng() * STEPS);
+    for (let n = 0; n < STEPS; n++) {
+      // All round it, and not one after another.
+      const i = (start + n * 23) % STEPS;
+      const s = (i / STEPS) * oval.length;
+      for (const share of ASIDE) {
+        const right = share * (share > 0 ? room[i].right : room[i].left);
+        const landing = landingOf(oval, s, right, 0, own.speed, thing.drag, oval.floor);
+        const y = floorAt(landing.x, landing.z);
+        if (y === undefined || !isApart({ ...landing, y }) || !isOpenAbove(landing.path, y + STANDS.height)) continue;
+        return { x: landing.x, y, z: landing.z };
+      }
+    }
+    return undefined;
+  }
+
+  let friend: Spot | undefined;
+  const guards: GuardPost[] = [];
+  for (const thing of things) {
+    if (thing.for === 'friend') {
+      if (friend) continue;
+      const at = place(thing);
+      if (!at) return undefined;
+      stood.push(at);
+      friend = { ...at, yaw: Math.atan2(at.x - oval.x, at.z - oval.z) };
+      continue;
+    }
+    const at = place(thing);
+    if (!at) return undefined;
+    // His round goes through there, as far to each side as there is floor for him and nobody else.
+    const turn = rng() * Math.PI;
+    let post: GuardPost = { from: at, to: at, phase: rng() };
+    let widest = 0;
+    for (let k = 0; own.walks > 0 && k < 8; k++) {
+      const angle = turn + (k * Math.PI) / 8;
+      const reach = (side: number) => {
+        let far = 0;
+        while (far < own.walks) {
+          const next = { x: at.x + Math.cos(angle) * (far + 0.15) * side, y: at.y, z: at.z + Math.sin(angle) * (far + 0.15) * side };
+          const y = floorAt(next.x, next.z);
+          if (y === undefined || Math.abs(y - at.y) > FLAT || !isApart(next, STANDS.apart * 0.7)) break;
+          far += 0.15;
+        }
+        return far;
+      };
+      const [there, back] = [reach(1), reach(-1)];
+      if (there + back <= widest) continue;
+      widest = there + back;
+      const end = (far: number) => ({ x: at.x + Math.cos(angle) * far, y: at.y, z: at.z + Math.sin(angle) * far });
+      post = { ...post, from: end(-back), to: end(there) };
+    }
+    stood.push(at, post.from, post.to);
+    guards.push(post);
+  }
+  return { round, seed, oval, room, friend, guards, things, from: rng() * oval.length };
+}
+
+/** Every room of a castle that has one, the largest first. It stops at each room, for a page that has pictures to draw. */
+export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lamps'>; level: Level }, round: Round, seed: number, wanted?: string): Generator<Drop | undefined, undefined> {
+  const { storeys, lamps } = castle.dressed;
+  for (const room of tallRooms(castle.dressed)) {
+    if (wanted !== undefined && room.id !== wanted) continue;
+    const oval = ovalIn(storeys, lamps, castle.level, room);
+    yield oval && layDrop(castle.dressed, castle.level, round, seed, oval);
+  }
+  return undefined;
+}
+/** So many rooms are found before one is chosen from the seed. */
+const CHOSEN_FROM = 3;
+export function dropIn(castle: Parameters<typeof dropsIn>[0], round: Round, seed: number, wanted?: string): Drop | undefined {
+  const found: Drop[] = [];
+  for (const drop of dropsIn(castle, round, seed, wanted)) {
+    if (drop) found.push(drop);
+    if (found.length >= CHOSEN_FROM) break;
+  }
+  return found[Math.floor(createRng(seed * 7 + 3)() * found.length)];
+}
