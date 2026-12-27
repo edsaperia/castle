@@ -43,3 +43,16 @@ jobs:
         run: |
           echo "test: $TEST, build: $BUILD"
           [ "$TEST" = success ] && [ "$BUILD" = success ]
+
+  # Lines that Fox has not recorded yet are shown and not said: red here says so, and holds nothing back (docs/NARRATOR.md).
+  to-be-recorded:
+    name: to be recorded
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:recorded
