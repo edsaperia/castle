@@ -31,6 +31,7 @@ parser.add_argument('--crew')
 parser.add_argument('--only', default='room,front')
 parser.add_argument('--lights', default='candle,fire,moon')
 parser.add_argument('--above', action='store_true', help='only the table from straight over the plan, for the plan between the scenes')
+parser.add_argument('--slant', action='store_true', help='the same, but aslant, from the viewer’s side')
 args = parser.parse_args(argv)
 os.makedirs(args.folder, exist_ok=True)
 
@@ -738,9 +739,10 @@ def front_box():
     return [max(0, min(xs) - 0.008), max(0, min(ys) - 0.012), min(1, max(xs) + 0.008), min(1, max(ys) + 0.012)]
 
 
-if args.above:
+if args.above or args.slant:
     # The same way up as the sheet lies, for the page to draw on it: `tall` metres of the table from the picture's foot to its top.
-    above = PLACES['above']
+    kind = 'slant' if args.slant else 'above'
+    above = PLACES[kind]
     blue = bpy.data.materials.new('blueprint')
     blue.use_nodes = True
     blue.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.032, 0.13, 0.35, 1)
@@ -749,8 +751,10 @@ if args.above:
         if thing.get('part') == 'plan':
             thing.data.materials.clear()
             thing.data.materials.append(blue)
-    camera.location = Vector((*PLAN['at'], TABLE['top'] + above['over']))
-    camera.rotation_euler = (0, 0, PLAN['turn'])
+    # Round the sheet's middle, as far off whether from straight above or aslant.
+    pitch = math.radians(above.get('pitch', 90))
+    camera.location = Vector((*PLAN['at'], TABLE['top'])) + Matrix.Rotation(PLAN['turn'], 3, 'Z') @ Vector((0, -math.cos(pitch), math.sin(pitch))) * above['over']
+    camera.rotation_euler = (math.pi / 2 - pitch, 0, PLAN['turn'])
     lens.sensor_fit = 'VERTICAL'
     lens.angle = 2 * math.atan(above['tall'] / 2 / above['over'])
     render = scene.render
@@ -762,9 +766,9 @@ if args.above:
         for other, group in lamps.items():
             for lamp in group:
                 lamp.hide_render = other != name
-        render.filepath = os.path.join(args.folder, f'above-{name}.exr')
+        render.filepath = os.path.join(args.folder, f'{kind}-{name}.exr')
         bpy.ops.render.render(write_still=True)
-        print('made above', name, flush=True)
+        print('made', kind, name, flush=True)
     sys.exit()
 
 FRONT = front_box()

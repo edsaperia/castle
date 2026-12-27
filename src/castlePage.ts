@@ -24,6 +24,7 @@ import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
+import { OPENING_GOAL } from './heist/scenes/goals';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
 import { reachTo } from './crew/reach';
@@ -149,6 +150,7 @@ const scenes = createScenes({
     // The left paw on its left side, and the right on its right.
     return [reachTo(fox, pose, 0, [at.x - Math.cos(facing) * beside, at.y, at.z + Math.sin(facing) * beside]), reachTo(fox, pose, 1, [at.x + Math.cos(facing) * beside, at.y, at.z - Math.sin(facing) * beside])];
   },
+  can: (movement) => fox.animal.habits.clips?.()?.[movement] !== undefined,
   head() {
     const at = fox.attach('head');
     at.updateWorldMatrix(true, false);
@@ -186,6 +188,8 @@ function lookForEscapes() {
 }
 let blueprint: Blueprint | undefined;
 const keyLight = createKeyLight();
+/** The share of it that is left near a wall or a pillar, which it would burn white. */
+const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1, Math.max(0.06, (castle?.level.nearest(x, z, y - 0.4, y + 0.4, 0.9)?.distance ?? 0.9) / 0.9) ** 2);
 /** How strong it is in a shot: more under the open sky, where nothing gives it back. */
 const KEY = { inside: 0.9, outside: 1.5 } as const;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
@@ -294,6 +298,8 @@ const opening = createOpening({
   music: heistMusic.opening,
   heist: heistPlay,
 });
+// In the air, what the first of them is to do, where there is a wall for it.
+addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -571,6 +577,9 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 let before = performance.now();
+/** A cut into or out of the plan, or from one escape to the next, told to the window as the heist's own are, for its sound. */
+let sceneCutOn: { kind: string; from: string; to: string } | undefined;
+const tellCut = (phase: string) => window.dispatchEvent(new CustomEvent('heist-cut', { detail: { ...sceneCutOn, phase } }));
 let pictures = 0;
 /** For the playtests (test/browser/heistPlaytest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
 let isHeld = false;
@@ -672,7 +681,7 @@ function walkAndDraw(now: number) {
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
-    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] : 0);
+    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();
@@ -684,10 +693,15 @@ function walkAndDraw(now: number) {
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);
+      sceneCutOn = { kind: sceneCut.kind, from: fox.animal.name, to: sceneCut.name };
+      tellCut('start');
     } else if (cutView.isPlaying) {
       // By the walk's time, which only a playtest or a check holds still, to look at a transition half way.
       const phase = cutView.advance(seconds);
-      if (phase) heistPlay.cutPhase(phase);
+      if (phase && sceneCutOn) {
+        tellCut(phase);
+        if (phase === 'end') sceneCutOn = undefined;
+      } else if (phase) heistPlay.cutPhase(phase);
     }
     canvas.dataset.camera = `${settings.view} ${seen.isFirstPerson ? 'at the eye' : 'behind'} ${[seen.x, seen.y, seen.z, seen.distance].map((value) => value.toFixed(3)).join(' ')}`;
     // Where the player is and what the picture took, for the browser checks.

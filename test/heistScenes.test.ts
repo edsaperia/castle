@@ -4,14 +4,19 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
 import { buildLand, buildStone, openCastle, packLand, packStone, planFor, type OpenCastle } from '../src/castle/createCastle';
 import { CREW_NAMES } from '../src/heist/ask';
+import { LOOT } from '../src/heist/loot';
+import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
+import { goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
 import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
+import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
+import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
 import { timelineOf } from '../src/heist/scenes/timeline';
-import { doneWords, homeWords, nextWords } from '../src/heist/scenes/words';
+import { doneWords, homeWords } from '../src/heist/scenes/words';
 import type { Level } from '../src/player/level';
 import { createFollowCamera } from '../src/player/followCamera';
 import { placePlayer } from '../src/player/movement';
@@ -21,16 +26,16 @@ import { isRoom } from '../src/castle/storeys';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 describe('when each part of a change is', () => {
-  it('takes 7 to 10 seconds, as Ed was told, and is quicker when late but still a breath', () => {
+  it('takes about 10 seconds, as Ed was told, and is quicker when late but still a breath', () => {
     const [taken, walked, late] = [{ hasThing: true, isLate: false }, { hasThing: false, isLate: false }, { hasThing: true, isLate: true }].map(timelineOf);
-    // By hand: 2.9 + 3.1 + 0.9 + 0.55 + 2.4.
-    expect(taken.total).toBeCloseTo(9.85, 6);
-    expect(walked.total).toBeCloseTo(8.75, 6);
+    // By hand: 3.1, or 2.1 for a walk, + 3.4 + 1.1 + 0.45 + 2.2.
+    expect(taken.total).toBeCloseTo(10.25, 6);
+    expect(walked.total).toBeCloseTo(9.25, 6);
     expect(late.total).toBeGreaterThan(7);
     expect(late.total).toBeLessThan(walked.total);
     expect(taken.pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'down', 'above', 'opening']);
-    expect(taken.at(3)).toMatchObject({ part: 'plan', index: 1 });
-    expect(taken.at(9.9)).toBeUndefined();
+    expect(taken.at(3.2)).toMatchObject({ part: 'plan', index: 1 });
+    expect(taken.at(10.3)).toBeUndefined();
   });
   it('waits on the plan for a line that takes long to say', () => {
     const long = timelineOf({ hasThing: true, isLate: false, plan: 6 });
@@ -85,10 +90,9 @@ describe('what is on the plan', () => {
 
 describe('what is said', () => {
   const names = new Map([['hall', { room: 'hall', kind: 'hall', name: 'guard room', isOnly: true, landmark: 'the arms' } as unknown as NamedRoom]]);
-  it('is what is ours, then who is next and what for', () => {
+  it('is what is ours', () => {
     expect(doneWords(PLAN, 0, names)).toBe('The book is yours.');
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
-    expect(nextWords(PLAN, 2, undefined, names)).toMatch(/^Now the bat: to the .*guard room, for the crown\.$/);
   });
   it('at the end is never of more than was carried out', () => {
     expect([homeWords('left', 1), homeWords('left', 0), homeWords('blown', 0)]).toEqual(['Enough for one night. Home.', 'Not a night for it. Home.', 'Home. Quietly.']);
@@ -128,8 +132,7 @@ describe('in a real castle', () => {
         const view = camera(time);
         const said = `the ${who} at ${time.toFixed(1)} s`;
         expect(isInAir(outside.level, view), said).toBe(true);
-        // The dachshund begins under the ground.
-        if (who !== 'dachshund' || time > 1.5) expect(sees(outside.level, view, { x: body.x, y: body.y + 0.42, z: body.z }), said).toBe(true);
+        expect(sees(outside.level, view, { x: body.x, y: body.y + 0.42, z: body.z }), said).toBe(true);
         expect(isRoom(storeys.under(body.x, body.y, body.z)) && who !== 'bat', said).toBe(false);
       }
     }
@@ -145,7 +148,9 @@ describe('in a real castle', () => {
     expect(far(ends(bat))).toBeGreaterThan(8);
     expect(ends(bat)[0].y).toBeGreaterThan(5);
     expect(far(ends(mouse))).toBeGreaterThan(3);
-    expect(ends(dachshund)[1].y - ends(dachshund)[0].y).toBeGreaterThan(0.4);
+    // Its own movement brings it up; the hole is behind it.
+    expect(dachshund!.at(1).doing.play).toBe('out of the hole');
+    expect(Math.hypot(dachshund!.at(1).prop!.x - ends(dachshund)[0].x, dachshund!.at(1).prop!.z - ends(dachshund)[0].z)).toBeCloseTo(0.3, 2);
     // Away from the walls, and by no tree: nothing stands within arm's reach of it.
     for (const tree of outside.trees) expect(Math.hypot(tree.x - ends(dachshund)[0].x, tree.z - ends(dachshund)[0].z)).toBeGreaterThan(2);
   });
@@ -207,5 +212,108 @@ describe('a camera round somebody', () => {
   it('looks at what it is of', () => {
     expect(lookAt({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: -1 })).toMatchObject({ pitch: Math.PI / 4 });
     expect(Math.abs(lookAt({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }).yaw)).toBeCloseTo(Math.PI, 6);
+  });
+});
+
+describe('the goal of a scene', () => {
+  const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
+  const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket'] as const;
+  const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;
+  /** A heist as they are written: its stops in order, one after the other. */
+  const heistOf = (seed: number) => {
+    const stops = writeAsk(seed).stops.filter(({ wayIn }) => !wayIn);
+    let hour = 23.5;
+    const beats = stops.map((stop, i) => {
+      const item = stop.thing ? { kind: stop.thing } : undefined;
+      const own = beat(stop.who, stop.round ?? 1, [0, 1], { kind: item ? 'pick up' : 'walk', where: { room: `r${i}`, floor: 1 }, hour, target: 60, ...(item && { item: item as Beat['item'] }) });
+      hour += 60 / 3600;
+      return own;
+    });
+    return { plan: { seed, beats } as unknown as Plan, names: new Map(stops.map(({ purpose }, i) => [`r${i}`, room(purpose === 'way' ? 'great hall' : purpose)])) };
+  };
+  it('is one short sentence for every scene of 48 heists, that says who and what, and promises only what is there', () => {
+    const said = new Set<string>();
+    for (const seed of SEEDS) {
+      const { plan, names } = heistOf(seed);
+      plan.beats.forEach((own, i) => {
+        const { joins, words, does } = goalOf(plan, i, names);
+        expect(words).toMatch(/^(First,|Next,|Then|Here|Last of all,) (Fox|Mouse|Bat|Dog) .+\.$/);
+        expect(words.split(' ').length, words).toBeLessThanOrEqual(10);
+        expect(joins === 'First,').toBe(i === 0);
+        expect(joins === 'Last of all,').toBe(own.item?.kind === 'Crown');
+        // The thing is named if and only if there is one, and no guard, rope or window is.
+        for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
+        expect(words).not.toMatch(/guard(?! room)|rope|window|climb|shot|paw\b/);
+        said.add(does.replace(/ the .*/, ''));
+      });
+      const joins = plan.beats.map((_, i) => goalOf(plan, i, names).joins);
+      joins.slice(1).forEach((one, i) => expect(one).not.toBe(joins[i]));
+    }
+    // Not the same few words each time.
+    expect(said.size).toBeGreaterThan(18);
+  });
+  it('says Meanwhile only where the plan has two things going on at once', () => {
+    const { plan, names } = heistOf(3);
+    const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour + 20 / 3600 } : one));
+    expect(goalOf(plan, 2, names).joins).not.toBe('Meanwhile,');
+    expect(goalOf({ ...plan, beats }, 2, names).words).toMatch(/^Meanwhile, /);
+  });
+  it('is of the shot where a scene has one', () => {
+    const { plan, names } = heistOf(5);
+    const i = plan.beats.findIndex(({ item }) => !item);
+    const beats = plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'shot' } as unknown as Beat['game'] } : one));
+    expect(goalOf({ ...plan, beats }, i, names).does).toMatch(/shot|steady paw|takes aim/);
+  });
+});
+
+describe('pencil lines', () => {
+  const walls = [[[0, 0], [1, 0]], [[1, 0], [2, 0]], [[2, 0], [2, 1]], [[5, 5], [6, 5]]] as const;
+  it('are one stroke for a wall that goes straight on, and stop at a corner', () => {
+    const runs = joined(walls).map(([a, b]) => [a, b].map(([u, v]) => `${u},${v}`).sort().join(' '));
+    expect(runs.sort()).toEqual(['0,0 2,0', '2,0 2,1', '5,5 6,5']);
+  });
+  it('are the same each time, near where the wall is, and run over a little at the corners', () => {
+    expect(sketched(walls)).toEqual(sketched(walls));
+    const points = pencilled([[0, 0], [6, 0]]).flatMap(({ points: own }) => own);
+    for (const [u, v] of points) {
+      expect(Math.abs(v)).toBeLessThan(0.12);
+      expect(u).toBeGreaterThan(-0.21);
+      expect(u).toBeLessThan(6.21);
+    }
+    expect(points.some(([, v]) => Math.abs(v) > 0.01)).toBe(true);
+    // A way ends just where it ends.
+    expect(wandering([[0, 0], [3, 0], [3, 2]]).at(-1)).toEqual([3, 2]);
+  });
+});
+
+describe('the camera over the table', () => {
+  it('from straight above has everything to one scale, and aslant has what is further off smaller and nearer the middle', () => {
+    const over = project({ at: [0, 0], pitch: PITCH.above, tall: 1 }, 800, 400);
+    // By hand: 400 pixels to a metre from straight above, and 1.15 m off.
+    expect(over(0.1, 0.2).at.map(Math.round)).toEqual([440, 120]);
+    expect(over(0.1, 0.2).metre).toBeCloseTo(400, 6);
+    const aslant = project({ at: [0, 0], pitch: PITCH.slant, tall: 1 }, 800, 400);
+    expect(aslant(0, 0).at.map(Math.round)).toEqual([400, 200]);
+    expect(aslant(0, 0.3).metre).toBeLessThan(aslant(0, -0.3).metre);
+    expect(200 - aslant(0, 0.3).at[1]).toBeLessThan(120);
+    // What stands up is higher in the picture.
+    expect(aslant(0, 0, 0.1).at[1]).toBeLessThan(200);
+  });
+  it('lays a picture of the table just under what is drawn on it, whichever picture and wherever the camera', () => {
+    const size = 1000;
+    for (const table of Object.values(PICTURES)) {
+      const camera = { at: [0.12, -0.07], pitch: 1.2, tall: 0.6 } as const;
+      const m = laid(table, camera, 844, 390, size).slice(9, -1).split(',').map(Number);
+      const own = project(table.camera, table.aspect * 390, 390);
+      const seen = project(camera, 844, 390);
+      for (const [x, y] of [[0, 0], [0.4, 0.3], [-0.45, -0.3], [0.2, -0.1]]) {
+        // Where the picture has the place, in the laid out picture's own pixels, and then turned as CSS turns it.
+        const [px, py] = own(x, y).at.map((one) => (one * size) / (table.aspect * 390));
+        const w = m[3] * px + m[7] * py + m[15];
+        const at = [(m[0] * px + m[4] * py + m[12]) / w, (m[1] * px + m[5] * py + m[13]) / w];
+        expect(at[0]).toBeCloseTo(seen(x, y).at[0], 2);
+        expect(at[1]).toBeCloseTo(seen(x, y).at[1], 2);
+      }
+    }
   });
 });

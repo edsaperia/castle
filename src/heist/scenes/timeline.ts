@@ -5,8 +5,8 @@
 export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening';
 
 /** How long each part is. With a thing taken there is more to see than where a walk only ends. */
-const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 2.9, plan: 3.1, down: 0.9, above: 0.55, opening: 2.4 };
-const WALKED = 1.8;
+const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2 };
+const WALKED = 2.1;
 /** Between two who are getting out, one who is still inside is gone on to at once. */
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 /** The biggest choice in the game takes longer to read. */
@@ -34,18 +34,20 @@ export interface TimelineAsk {
   readonly isSeen?: boolean;
   /** The offer between rounds is made on the plan, which is held for it. */
   readonly isOffer?: boolean;
+  /** For whoever has asked their device for less motion: no way down into the drawing. */
+  readonly isStill?: boolean;
   /** Nobody is next: it ends with the plan. */
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, isLate, plan = 0, escapes = [], isSeen = false, isOffer = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, isLate, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : 1;
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (['plan', 'down', 'above', 'opening'] as const).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);

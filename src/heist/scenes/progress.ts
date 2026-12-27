@@ -21,6 +21,8 @@ export interface Progress {
   readonly marks: readonly Mark[];
   /** Who is next, where they are on the sheet, and the first of their way. */
   readonly next?: { readonly who: CrewName; readonly at: OnSheet; readonly floor: number };
+  /** A carved pawn for each of the crew who is still in the castle, where they are; at the end of a heist, `goes` is where it leaves the sheet. */
+  readonly pawns: readonly { readonly who: CrewName; readonly at: OnSheet; readonly goes?: OnSheet }[];
   /** Between two rounds: the way out from where they are, and the way further in. */
   readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
   /** How far across the castle is, to draw things by. */
@@ -37,8 +39,19 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
   }));
   const next = ended ? undefined : plan.beats[done];
   const at = next && spotOf(next.who);
+  const [middle, half] = [[(extent.left + extent.right) / 2, (extent.low + extent.top) / 2], Math.max(extent.right - extent.left, extent.top - extent.low) / 2];
+  const pawns = plan.crew.flatMap((who) => {
+    const spot = spotOf(who);
+    if (!spot) return [];
+    const place = onSheet(spot.x, -spot.z);
+    if (!ended) return [{ who, at: place }];
+    // Off the sheet by the side they are nearest to, and the mouse always by the gate, which is at its foot.
+    const [du, dv] = who === 'mouse' ? [0.05, -1] : [place[0] - middle[0], place[1] - middle[1]];
+    const far = (half * 1.7) / (Math.hypot(du, dv) || 1);
+    return [{ who, at: place, goes: [middle[0] + du * far, middle[1] + dv * far] as const }];
+  });
   return {
-    ways, extent,
+    ways, extent, pawns,
     // Getting out is no scene of the plan's, though its way is inked in.
     marks: plan.beats.flatMap(({ kind, who, round = 1, item }, i): Mark[] => (kind === 'out' ? [] : [{
       who, round, isCrown: item?.kind === 'Crown',

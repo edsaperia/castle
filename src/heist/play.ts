@@ -4,7 +4,7 @@
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, type NavGraph } from '../guards/navigation';
-import { placePlayer, type Player } from '../player/movement';
+import { type Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
@@ -29,7 +29,8 @@ import { routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { onSheet, progressOf } from './scenes/progress';
-import { awayWords, doneWords, homeWords, nextWords } from './scenes/words';
+import { goalOf } from './scenes/goals';
+import { awayWords, doneWords, homeWords } from './scenes/words';
 import { LATE } from './cuts';
 import type { Blueprint } from '../castle/blueprint';
 
@@ -467,7 +468,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const late = behind(plan, clock);
       const item = plan.beats[beat].item;
       const at = spots.get(to);
-      const room = at && castle ? roomOf(placePlayer(at.x, at.y, at.z, at.yaw)) : undefined;
       return {
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE,
         kind: choice !== 'moment' ? choice : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
@@ -475,7 +475,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
         progress: progressOf(plan, beat + 1, graph, (who) => spots.get(who), extent),
-        words: [doneWords(plan, beat, names), nextWords(plan, beat + 1, room, names)],
+        words: [doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
       };
     },
     goOn() {

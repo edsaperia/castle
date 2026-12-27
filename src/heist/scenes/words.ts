@@ -14,22 +14,12 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
   return place ? `${capital(called(place))}, as planned.` : 'As planned.';
 }
 
-/** Of the next: "Now the mouse, in the store room: to the bath room, for the scent bottle." `room` is where they are. */
-export function nextWords(plan: Plan, beat: number, room: string | undefined, names: ReadonlyMap<string, NamedRoom>): string {
-  const { who, item, where } = plan.beats[beat];
-  const [here, there] = [room === undefined ? undefined : names.get(room), names.get(where.room)];
-  // On a wall-walk, a bridge or a stair, and in anything else; without its floor, which the plan shows.
-  const on = here && ['wallWalk', 'bridge', 'straightStair', 'stairTower', 'stairwell'].includes(here.kind) ? 'on' : 'in';
-  const goal = there ? `to ${called(there)}${item ? `, for the ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()}` : ''}` : 'and on';
-  return `Now the ${who}${here?.landmark && here !== there ? `, ${on} ${called(here, true)}` : ''}: ${goal}.`;
-}
-
 /** Of each as they get away; and with the plan blown. */
 const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
-  fox: ['The fox goes out the way it came in.', 'The fox does not wait to be shown out.'],
-  mouse: ['The mouse leaves by the road, as luggage.', 'The mouse leaves by the road. Quickly.'],
-  bat: ['The bat has never used a door.', 'The bat is over the roofs already.'],
-  dachshund: ['And the dachshund, from below.', 'Where the dachshund is, nobody looks: down.'],
+  fox: ['Fox goes out the way in.', 'Fox does not wait to be shown out.'],
+  mouse: ['Mouse leaves by the road, as luggage.', 'Mouse leaves by the road. Quickly.'],
+  bat: ['Bat has never used a door.', 'Bat is over the roofs already.'],
+  dachshund: ['And Dog, from below.', 'Where Dog is, nobody looks: down.'],
 };
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
 

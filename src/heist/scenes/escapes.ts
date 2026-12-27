@@ -198,7 +198,7 @@ export function* batAway({ level, extent }: Outside): Generator<void, Escape | u
           const rises = over(time + 0.05) > over(time);
           return {
             body: { ...spot, yaw, standing: !flies, vy: flies ? (rises ? 1 : -1) : 0 },
-            doing: flies ? { feels: 'delighted' } : { play: 'look', feels: 'sly' },
+            doing: flies ? { play: rises || time < leaps + 0.6 ? 'fly' : 'glide', feels: 'delighted' } : { play: 'look', feels: 'sly' },
             // In its feet once it is off, and before that on the roof beside them.
             load: { x: spot.x + way.x * metres(0.24), y: spot.y - (flies ? metres(0.16) * share(leaps, leaps + 0.3, time) : 0), z: spot.z + way.z * metres(0.24), yaw },
           };
@@ -325,22 +325,24 @@ export function* dachshundAway({ level, trees, extent, isWet }: Outside): Genera
       const yaw = facing({ x, z }, at);
       const off = yaw + (aside > 0 ? -1 : 1) * 1.15;
       const way = ahead(off);
-      const [up, shakes, goes, seconds] = [1.5, 2.1, 2.7, 4];
-      const deep = metres(1.45);
+      // Its own movement brings it out, to stand beside the hole, with a shake at the end of it.
+      const [up, goes, seconds] = [2.9, 3.1, 4.3];
+      const forward = ahead(yaw);
+      const hole = { x: x - forward.x * metres(0.6), y, z: z - forward.z * metres(0.6), yaw, pitch: 0 };
+      // What it has comes out before it does, and lies on the grass until it is up.
+      const beside = { x: x + forward.z * metres(0.5), z: z - forward.x * metres(0.5) };
       return {
         who: 'dachshund', seconds, prop: 'earth',
         at(time) {
-          // Two heaves.
-          const risen = 0.62 * ease(share(0.15, 0.75, time)) + 0.38 * ease(share(0.95, up, time));
           const gone = metres(1.35) * Math.max(0, time - goes);
           const [bx, bz] = [x + way.x * gone, z + way.z * gone];
           const on = time > goes ? groundAt(level, bx, bz, y, 1, 1.5) ?? y : y;
           const turn = Math.atan2(Math.sin(off - yaw), Math.cos(off - yaw)) * ease(share(goes - 0.3, goes + 0.4, time));
           return {
-            body: { x: bx, y: on - deep * (1 - risen), z: bz, yaw: yaw + turn + (time > up && time < shakes ? 0.12 * Math.sin(time * 34) : 0), standing: true, vy: 0 },
-            doing: { isCarrying: true, feels: time < up ? 'straining' : 'delighted' },
-            load: 'paws',
-            prop: { x, y, z, yaw, pitch: 0 },
+            body: { x: bx, y: on, z: bz, yaw: yaw + turn, standing: true, vy: 0 },
+            doing: time < up ? { play: 'out of the hole', feels: time < 1.9 ? 'straining' : 'delighted' } : { isCarrying: true, feels: 'delighted' },
+            load: time > up ? 'paws' : { x: mix(hole.x, beside.x, share(0.05, 0.6, time)), y: y + metres(0.7) * Math.sin(Math.PI * share(0.05, 0.6, time)) - metres(0.35) * (1 - share(0.05, 0.3, time)), z: mix(hole.z, beside.z, share(0.05, 0.6, time)), yaw: yaw + 4 * share(0.05, 0.6, time) },
+            prop: hole,
           };
         },
         camera: (time) => lookAt({ ...camera, y: camera.y + 0.03 * time }, { x: x + way.x * metres(0.35) * ease(share(goes, seconds, time)), y: y + mix(metres(0.75), metres(0.95), share(0, up, time)), z: z + way.z * metres(0.35) * ease(share(goes, seconds, time)) }),

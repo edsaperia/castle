@@ -11,6 +11,7 @@
   "moonGoes": [0.5, -0.62, 1.0],
   "back": -1.9,
   "above": { "over": 1.15, "tall": 1.02, "aspect": 2.2 },
+  "slant": { "over": 1.15, "tall": 1.02, "aspect": 2.2, "pitch": 50 },
   "plan": { "at": [-0.02, 0.16], "wide": 0.94, "high": 0.66, "turn": -7 },
   "seats": {
     "fox": { "at": [-0.93, 0.02], "high": 0.56 },
