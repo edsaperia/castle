@@ -129,7 +129,8 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
         const to = graph.next[crossing.way].find((id) => graph.kind[id] === 'cell' && graph.room[id] === crossing.to);
         if (to === undefined) continue;
         const route = routeTo(graph, from, [to], new Set([crossing.way]), true);
-        if (!route || route.length > LINK_DOOR.farthest || (best && best.route.length <= route.length)) continue;
+        // Somebody already at the door is not sent: there would be no way to walk, and no scene.
+        if (!route || route.path.length < 2 || route.length > LINK_DOOR.farthest || (best && best.route.length <= route.length)) continue;
         best = { door: doorOf(graph, crossing, need, need + 1), route, who, to };
       }
     }
