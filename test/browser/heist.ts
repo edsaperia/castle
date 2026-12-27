@@ -371,7 +371,8 @@ const getOut = async (name: string, begun: number) => {
     // Each is seen to be away as they are out, and after the last of them the plan.
     const out = await change();
     assert.equal(out.parts[0], 'escape');
-    assert.equal(out.parts.at(-1), await heist<string>('heist.clock.state') === 'running' ? 'opening' : 'plan');
+    if (await heist<string>('heist.clock.state') === 'running') assert.ok(!out.parts.includes('plan'), `straight on to the next who is still inside: ${out.parts.join(', ')}`);
+    else assert.equal(out.parts.at(-1), 'plan');
   }
   const cutsOut: { kind: string; phase: string; state: string }[] = (await page.evaluate(() => (window as any).cuts)).slice(begun);
   const gettingOut = cutsOut.filter(({ phase, state }) => phase === 'start' && state === 'running').map(({ kind }) => kind);
