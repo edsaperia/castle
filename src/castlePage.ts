@@ -583,6 +583,11 @@ let before = performance.now();
 /** A cut into or out of the plan, or from one escape to the next, told to the window as the heist's own are, for its sound. */
 let sceneCutOn: { kind: string; from: string; to: string } | undefined;
 const tellCut = (phase: string) => window.dispatchEvent(new CustomEvent('heist-cut', { detail: { ...sceneCutOn, phase } }));
+/** At its end, or where a press has gone on to the next before that. */
+function endSceneCut() {
+  if (sceneCutOn) tellCut('end');
+  sceneCutOn = undefined;
+}
 let pictures = 0;
 /** For the playtests (test/browser/heistPlaytest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
 let isHeld = false;
@@ -694,19 +699,21 @@ function walkAndDraw(now: number) {
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
+      endSceneCut();
       heistPlay.beginCut();
       cutView.play(cut.kind, `The ${cut.to}`, cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);
+      endSceneCut();
       sceneCutOn = { kind: sceneCut.kind, from: fox.animal.name, to: sceneCut.name };
       tellCut('start');
     } else if (cutView.isPlaying) {
       // By the walk's time, which only a playtest or a check holds still, to look at a transition half way.
       const phase = cutView.advance(seconds);
       if (phase && sceneCutOn) {
-        tellCut(phase);
-        if (phase === 'end') sceneCutOn = undefined;
+        if (phase === 'end') endSceneCut();
+        else tellCut(phase);
       } else if (phase) heistPlay.cutPhase(phase);
     }
     canvas.dataset.camera = `${settings.view} ${seen.isFirstPerson ? 'at the eye' : 'behind'} ${[seen.x, seen.y, seen.z, seen.distance].map((value) => value.toFixed(3)).join(' ')}`;
