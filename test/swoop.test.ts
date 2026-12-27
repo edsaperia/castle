@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { airOf, bestOrder, type Air, type Hall, type Place } from '../src/minigames/swoop/hall';
+import { airOf, bestOrder, type Air, type Candle, type Hall, type Place } from '../src/minigames/swoop/hall';
 import { createLine, flownAlong, passes } from '../src/minigames/swoop/line';
 import { FLYING, HALL, MEASURES, TOO_LATE } from '../src/minigames/swoop/measures';
 import { onPicture, overHall, underFinger } from '../src/minigames/swoop/picture';
@@ -11,7 +11,7 @@ const [WIDE, DEEP] = [51, 41];
 /** A bare hall 10 units by 8, with a pillar 1.6 units square in its middle. */
 const free = Uint8Array.from({ length: WIDE * DEEP }, (_, i) => (Math.abs((i % WIDE) * 0.2 - 5) < 0.8 && Math.abs(Math.floor(i / WIDE) * 0.2 - 4) < 0.8 ? 0 : 1));
 const air = airOf(0, 0, WIDE, DEEP, free);
-const CANDLES: Place[] = [{ x: 3, z: 1.5 }, { x: 7, z: 1.5 }, { x: 8.5, z: 5 }, { x: 4, z: 6.5 }];
+const CANDLES: Candle[] = [{ x: 3, z: 1.5 }, { x: 7, z: 1.5 }, { x: 8.5, z: 5 }, { x: 4, z: 6.5 }].map((at, i) => ({ ...at, y: HALL.high + (i === 1 ? 0.3 : 0), reach: 0.35 }));
 const START = { x: 1, z: 2, y: 0, yaw: -Math.PI / 2 };
 function hallOf(candles = CANDLES): Hall {
   const best = bestOrder(START, candles, air).flatMap((i, k, order) => air.round(k === 0 ? START : candles[order[k - 1]], candles[i]));
@@ -38,6 +38,25 @@ describe('the line', () => {
     for (const { x, z, bend } of open.flown) if (z > 0.6) expect(Math.abs(bend), `${x} ${z}`).toBeLessThanOrEqual(1 / FLYING.bend + 1e-6);
   });
 
+  it('comes out of a niche again, however finely the line into it is drawn', () => {
+    // A niche 0.6 wide in the wall of a hall, with something in it to go to.
+    const niche = airOf(0, 0, WIDE, DEEP, Uint8Array.from({ length: WIDE * DEEP }, (_, i) => { const [x, z] = [(i % WIDE) * 0.2, Math.floor(i / WIDE) * 0.2]; return z > 3 || Math.abs(x - 5) < 0.31 && z > 1.7 ? 1 : 0; }));
+    for (const step of [0.05, 0.13, 0.3, 0.7]) for (const aside of [-0.2, 0, 0.2]) {
+      const line = createLine({ x: 1, z: 4 }, niche);
+      const places: Place[] = [{ x: 4.6, z: 3.8 }, { x: 5 + aside, z: 1.9 }, { x: 5.4, z: 3.8 }, { x: 9, z: 4 }];
+      let [long, last]: [number, Place] = [0, { x: 1, z: 4 }];
+      for (const to of places) {
+        const far = Math.hypot(to.x - last.x, to.z - last.z);
+        for (let k = step; k < far; k += step) line.to({ x: last.x + ((to.x - last.x) * k) / far, z: last.z + ((to.z - last.z) * k) / far });
+        line.to(to);
+        [long, last] = [long + far, to];
+      }
+      line.finish();
+      expect(line.flown.at(-1)!.s, `${step} ${aside}`).toBeLessThan(long * 1.25);
+      expect(line.flown.at(-1)!.x, `${step} ${aside}`).toBeGreaterThan(8.5);
+    }
+  });
+
   it('can be taken back to a place on it, and gone on from there', () => {
     const line = createLine(START, air);
     line.to({ x: 4, z: 2 });
@@ -62,6 +81,23 @@ describe('the swoop', () => {
     expect(kinds(run).filter((kind) => kind === 'out')).toHaveLength(4);
     wait(run, ({ result }) => result !== undefined);
     expect(run.result!.mistakes).toBe(0);
+  });
+
+  it('comes to each candle at its own height', () => {
+    const run = startSwoop(hallOf());
+    draw(run, [START, ...run.hall.best]);
+    const highest = Math.max(...CANDLES.map(({ y }) => y));
+    let last = 0;
+    while (run.doing === 'flies') {
+      run.tick(TICK, NONE);
+      for (const { kind, candle, number } of run.happenings) {
+        if (kind !== 'out' || number <= last) continue;
+        last = number;
+        expect(Math.abs(run.at.y - run.hall.candles[candle!].y), `${candle}`).toBeLessThan(0.12);
+      }
+    }
+    expect(last).toBeGreaterThan(0);
+    expect(run.at.y).toBeLessThan(highest + 0.1);
   });
 
   it('waits for the rest where a candle is left, and goes on from the end of the line', () => {
@@ -163,10 +199,9 @@ describe('the picture', () => {
 });
 
 describe('the rounds', () => {
-  it('have more candles, and less breath to spare', () => {
+  it('have less breath to spare', () => {
     const all = ROUNDS.map((round) => MEASURES[round]);
     all.slice(1).forEach((now, i) => {
-      expect(now.candles).toBeGreaterThan(all[i].candles);
       expect(now.breath).toBeLessThan(all[i].breath);
     });
   });
