@@ -72,6 +72,7 @@ const { effort } = await now();
 await page.evaluate(() => {
   const { heist } = (window as any).castleChecks;
   const noise = heist.noise;
+  window.addEventListener('heist-noise', (event) => { (window as any).noise = (event as CustomEvent).detail; });
   heist.noise = () => { const was = heist.clock.elapsed; noise(); (window as any).hush = heist.clock.elapsed - was; };
 });
 await page.keyboard.down('ShiftLeft');
@@ -85,6 +86,8 @@ assert.equal(after.isOver, true);
 assert.deepEqual(after.broken, [{ who: after.who, kind: after.kind }]);
 assert.match(after.told[0], new RegExp(`^The ${after.who} knocked over a`));
 assert.ok(Math.abs(await page.evaluate(() => (window as any).hush) - 3) < 1e-6);
+const noise = await page.evaluate(() => (window as any).noise);
+assert.ok(noise.carries >= 5 && Math.abs(noise.at.y) < 100, 'the noise is told on the window');
 step(`run into, it goes over: "${after.told[0]}" and 3 s on the clock`);
 await page.waitForTimeout(6500);
 assert.ok((await now()).heard.some((name: string) => /^(vase breaks|armour lands|lid rings|bolt in a target)/.test(name)), 'a crash is heard');

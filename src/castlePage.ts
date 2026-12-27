@@ -95,7 +95,11 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
 }, hardness, minigames);
 /** What can be knocked over on the ways of a heist (src/clatter/). */
 const clatter = createClatterPlay();
-clatter.onCrash(() => heistPlay.noise());
+clatter.onCrash(({ at, carries }) => {
+  heistPlay.noise();
+  // Whoever may be near enough to hear it, such as the guards of a scene.
+  window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at, carries } }));
+});
 heistPlay.tellAtHome(() => clatter.told);
 // On the heist's own site there is nothing to turn off.
 if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();

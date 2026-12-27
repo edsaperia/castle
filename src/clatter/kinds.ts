@@ -27,6 +27,8 @@ export interface FallShape {
   readonly radius: number;
   readonly height: number;
   readonly pieces: readonly Piece[];
+  /** How far its crash is heard, in grid units. */
+  readonly carries: number;
   readonly called: string;
 }
 
@@ -35,12 +37,12 @@ const piece = (shape: PieceShape, x: number, y: number, z: number, leaves: numbe
 
 export const FALLS: Readonly<Record<FallKind, FallShape>> = {
   vase: {
-    radius: m(0.19), height: m(1.45), called: 'a vase',
+    radius: m(0.19), height: m(1.45), called: 'a vase', carries: m(12),
     pieces: [piece('pedestal', 0, 0.46, 0, 0.28, 0.14), piece('vase', 0, 1.17, 0, 0.12, 0.16, 'side', { goes: 'breaks' }), piece('vase lid', 0, 1.455, 0, 0.05, 0.075, 'side', { goes: 'rolls' })],
   },
   // It comes apart from the hands down, and the helmet is last.
   armour: {
-    radius: m(0.3), height: m(1.88), called: 'a suit of armour',
+    radius: m(0.3), height: m(1.88), called: 'a suit of armour', carries: m(16),
     pieces: [
       piece('armour base', 0, 0.045, 0, 9, 0.045, 'flat'),
       piece('shield', -0.36, 1.02, -0.02, 0.05, 0.03, 'flat', { goes: 'rings', isOnEdge: true }),
@@ -51,7 +53,7 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
     ],
   },
   candlestick: {
-    radius: m(0.2), height: m(1.62), called: 'a tall candlestick',
+    radius: m(0.2), height: m(1.62), called: 'a tall candlestick', carries: m(10),
     pieces: [
       piece('tall candlestick', 0, 0.72, 0, 0.2, 0.05),
       piece('candle', 0, 1.55, 0, 0.16, 0.025, 'side', { goes: 'rolls' }), piece('candle', 0.16, 1.47, 0, 0.12, 0.025, 'side', { goes: 'rolls' }), piece('candle', -0.16, 1.47, 0, 0.2, 0.025, 'side', { goes: 'rolls' }),
@@ -59,7 +61,7 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
   },
   // One after another off the top, and the lid rings on when all the rest is still.
   pans: {
-    radius: m(0.24), height: m(1.32), called: 'a stack of pans',
+    radius: m(0.24), height: m(1.32), called: 'a stack of pans', carries: m(16),
     pieces: [
       piece('stool', 0, 0.24, 0, 1.3, 0.2),
       piece('pot', 0, 0.62, 0, 0.75, 0.15), piece('pan', 0, 0.82, 0, 0.55, 0.05, 'flat'), piece('pan', 0.01, 0.92, 0, 0.36, 0.05, 'flat', { turn: 2.1 }), piece('pot', 0, 1.05, 0, 0.2, 0.13),

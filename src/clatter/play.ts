@@ -9,7 +9,7 @@ import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
 import { createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
 import type { Hardness } from '../heist/hardness';
-import type { FallKind } from './kinds';
+import { FALLS, type FallKind } from './kinds';
 import { setClatterInPlay } from './live';
 import { standing, type Lying } from './pieces';
 import { placeFallible, suitsOf } from './place';
@@ -17,7 +17,7 @@ import { heardOf } from './sounds';
 import { breakagesTold, type Broken } from './words';
 
 /** A thing has gone over: where, for whoever hears it. */
-export interface Crash { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string | undefined; readonly by: string; readonly kind: FallKind }
+export interface Crash { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string | undefined; readonly by: string; readonly kind: FallKind; /** How far it is heard, in grid units: half as far through a wall. */ readonly carries: number }
 
 export interface ClatterPlay {
   /** A castle that can be walked in now. */
@@ -32,9 +32,13 @@ export interface ClatterPlay {
   readonly broken: readonly Broken[];
   readonly told: readonly string[];
   onCrash(act: (crash: Crash) => void): void;
+  /** Takes away those that stand within a metre and a half of places that something else needs clear, such as a way past the guards. */
+  keepOff(places: readonly { readonly x: number; readonly y: number; readonly z: number }[]): void;
   readonly clatter: Clatter | undefined;
 }
 
+/** What is kept clear for something else, round each of its places. */
+const NEEDS = metres(1.5);
 /** A wince lasts so long, and a held breath. */
 const [WINCES, HOLDS] = [1.5, 0.7];
 
@@ -75,6 +79,11 @@ export function createClatterPlay(): ClatterPlay {
     get told() { return clatter && things.length ? breakagesTold(broken) : []; },
     get clatter() { return clatter; },
     onCrash(act) { acts.push(act); },
+    keepOff(places) {
+      clatter?.clear((at) => places.some(({ x, y, z }) => Math.abs(y - at.y) < 1 && Math.hypot(x - at.x, z - at.z) < NEEDS));
+      if (clatter) things = clatter.things.map(({ placed }) => placed);
+      show(true);
+    },
     open(next) {
       [castle, clatter, placing, placedFor, face, broken] = [next, undefined, undefined, undefined, undefined, []];
       show(true);
@@ -133,7 +142,7 @@ export function createClatterPlay(): ClatterPlay {
         face = { feels: 'afraid', left: WINCES };
         const { kind: over, room } = things[of];
         broken.push({ who, kind: over });
-        for (const act of acts) act({ at, room, by: who, kind: over });
+        for (const act of acts) act({ at, room, by: who, kind: over, carries: FALLS[over].carries });
       }
       show(isBusy || events.length > 0);
       return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));

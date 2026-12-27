@@ -52,13 +52,16 @@ export interface Clatter {
   tick(seconds: number): void;
   /** What has happened since it was last asked. */
   heard(): readonly ClatterEvent[];
+  /** Takes away those that still stand where they are not wanted, for as long as this castle is played. */
+  clear(isUnwanted: (at: Vec) => boolean): void;
   /** All of it standing again. */
   reset(): void;
 }
 
 interface Own { placed: Placed; lean: number; pace: number; away: [number, number]; leaning: number; isTouched: boolean; fallen: Strewn | undefined; rng: Rng }
 
-export function createClatter(placed: readonly Placed[], level: Level, seed: number): Clatter {
+export function createClatter(first: readonly Placed[], level: Level, seed: number): Clatter {
+  let placed = first;
   const fresh = (): Own[] => placed.map((one, i) => ({ placed: one, lean: 0, pace: 0, away: [0, -1], leaning: 0, isTouched: false, fallen: undefined, rng: createRng(seed * 131 + i) }));
   let all = fresh();
   let events: ClatterEvent[] = [];
@@ -168,6 +171,11 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
       const now = events;
       events = [];
       return now;
+    },
+    clear(isUnwanted) {
+      const isKept = ({ placed: one, fallen }: Own) => fallen !== undefined || !isUnwanted(one.at);
+      all = all.filter(isKept);
+      placed = placed.filter((one) => !isUnwanted(one.at));
     },
     reset() {
       all = fresh();

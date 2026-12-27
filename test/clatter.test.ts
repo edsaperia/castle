@@ -159,6 +159,17 @@ describe('what has fallen', () => {
     expect(clatter.heard()).toEqual([]);
   });
 
+  it('leaves the rest when some are cleared away, for good, and what has fallen lies', () => {
+    const all = [0, 3, 6].map((x) => ({ kind: 'vase' as const, at: { x, y: 0, z: 0 }, turn: 0 }));
+    const clatter = createClatter(all, level, 1);
+    let player = placePlayer(0, 0.01, 1.5);
+    for (let i = 0; i < 90; i++) player = clatter.settle(player, tick(level, player, RUN));
+    clatter.clear(({ x }) => x < 4);
+    expect(clatter.things.map(({ placed, isOver }) => [placed.at.x, isOver])).toEqual([[0, true], [6, false]]);
+    clatter.reset();
+    expect(clatter.things.map(({ placed }) => placed.at.x)).toEqual([6]);
+  });
+
   it('stands again when the heist begins again', () => {
     const { clatter } = walkAt('vase', RUN, 0, 2);
     clatter.reset();
