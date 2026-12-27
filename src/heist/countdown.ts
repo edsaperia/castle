@@ -10,10 +10,14 @@ export const COUNTDOWN = {
    * Each scene adds its beats' targets times this. The targets are the walk at walking pace and a set allowance for each
    * kind of beat (measures.ts). The playtests (#110, #133) matched them only because the castle was held still while the
    * testers thought; a real player reads, turns, hesitates and goes wrong with the clock running, and Ed found the
-   * directions "hard to follow (in a fun way)". So half as long again, to be tuned by playing.
+   * directions "hard to follow (in a fun way)". Ten of those playtests (#110), with each turn counted at 1.5 s (in them a
+   * turn cost nothing), took 1.45 times their targets for the beats done, at the median; at 3 s a turn, 1.73. With 1.75
+   * none of their 31 walks would have been blown, and 9 of 10 got through their first round: tight for one who turns slowly,
+   * easy for one who does not. To be tuned by playing.
    */
-  give: 1.5,
-  /** In the last so many seconds it shows larger and warmer. */
+  give: 1.75,
+  /** At so many seconds left it warns, by look, sound and music: then more urgently, larger and warmer. */
+  warn: 30,
   low: 10,
   /** How long an addition, "+0:45", is shown beside the clock. */
   shown: 2.5,
@@ -54,6 +58,13 @@ export function beginScene(countdown: Countdown, plan: Plan, i: number): Countdo
   if (countdown.scenes.includes(start)) return countdown;
   const seconds = sceneSeconds(plan, start);
   return { left: countdown.left + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
+}
+
+/** The warning that time passing from `before` to `after` seconds left has crossed, if any: 30, or 10. */
+export function warningBetween(before: number, after: number): 30 | 10 | undefined {
+  if (before > COUNTDOWN.low && after <= COUNTDOWN.low) return 10;
+  if (before > COUNTDOWN.warn && after <= COUNTDOWN.warn) return 30;
+  return undefined;
 }
 
 /** Time passes in play. It never goes below zero. */

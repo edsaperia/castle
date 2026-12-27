@@ -157,7 +157,8 @@ assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), pla
 assert.equal(told.find(({ who }) => who)!.who, `The ${plan.first}`);
 step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);
 assert.ok(['waiting', 'down'].includes(await stage()));
-await until('down');
+// By what the page noted in each picture: the way down is two or three pictures long on a slow machine, and is over before it is asked for.
+await page.waitForFunction(() => (window as any).began.down, null, limit);
 await held('with the castle behind the table');
 await until('air');
 await picture('start-air');

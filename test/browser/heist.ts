@@ -75,7 +75,7 @@ await page.evaluate(() => {
   // Each addition, and the countdown as it shows in the next picture, "+" and all: a slow machine's pictures are far apart.
   addEventListener('heist-countdown', (event) => {
     (window as any).added.push((event as CustomEvent).detail);
-    requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
+    if ((event as CustomEvent).detail.added) requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
   });
   addEventListener('heist-cut', (event) => (window as any).cuts.push({ ...(event as CustomEvent).detail, state: (window as any).castleChecks.heist.clock.state }));
 });
@@ -380,7 +380,7 @@ if (new Set(whose).size > 1) {
 }
 step(`the picture cut between the crew ${cuts.filter(({ phase }) => phase === 'start').length} times, by ${kinds.join(', ')}; the copy of the picture was not empty`);
 // Each scene added its time as it began, for the music to hear: one for each change of who is played, and the first.
-const added: { added: number; left: number }[] = await page.evaluate(() => (window as any).added);
+const added: { added: number; left: number }[] = await page.evaluate(() => (window as any).added.filter((one: { added?: number }) => one.added));
 const changes = whose.filter((who, i) => i > 0 && who !== whose[i - 1]).length;
 assert.ok(added.length >= changes + 1 && added.every(({ added: seconds, left }) => seconds > 0 && left >= seconds), `the additions: ${JSON.stringify(added)}`);
 step(`each scene added its time as it began: ${added.map(({ added: seconds }) => `+${seconds} s`).join(', ')}`);
@@ -455,8 +455,16 @@ await intoRoom(segments[1].room, segments[1].floor);
 // check does, for the first scene alone is minutes long.
 await page.waitForFunction(() => (window as any).castleChecks.heist.isCounting, null, { timeout: 10_000 });
 const big = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize));
+// Half a minute left: it warns, by look and by sound, and then again at ten seconds.
+const toWarning = await page.evaluate(() => (window as any).castleChecks.heist.left - 28);
+await page.evaluate((seconds: number) => { const { heist } = (window as any).castleChecks; heist.advance(seconds, heist.player); }, toWarning);
+await page.waitForFunction(() => document.querySelector('#heist-countdown')!.classList.contains('is-warned'), null, { timeout: 10_000 });
+await page.waitForTimeout(400);
+await picture('heist-countdown-warned');
 const nearly = await page.evaluate(() => (window as any).castleChecks.heist.left - 8);
 await page.evaluate((seconds: number) => { const { heist } = (window as any).castleChecks; heist.advance(seconds, heist.player); }, nearly);
+const warnings = await page.evaluate(() => (window as any).added.filter((one: { warning?: number }) => one.warning).map((one: { warning: number }) => one.warning));
+assert.deepEqual(warnings.slice(-2), [30, 10], `the warnings: ${JSON.stringify(warnings)}`);
 await page.waitForFunction(() => document.querySelector('#heist-countdown')!.classList.contains('is-low'), null, { timeout: 10_000 });
 await page.waitForTimeout(400);
 const low = await page.evaluate(() => ({ face: document.querySelector('#heist-countdown .heist-time')!.textContent, size: parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) }));
@@ -468,7 +476,7 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, n
 await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '').startsWith('Blown! '), null, { timeout: 10_000 });
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
-step(`the countdown reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
+step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
 const scramble = await getOut('scramble', (await page.evaluate(() => (window as any).cuts.length)) as number);
 const scrambled = await words();
 assert.match(scrambled, /^Blown in round 1, but away with nothing\. Left further in: .*the crown\./);
