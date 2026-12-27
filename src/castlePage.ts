@@ -1,3 +1,4 @@
+import { createBlownWord } from './heist/blown';
 import { CARRIED_IN_A_HEIST } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
@@ -239,6 +240,7 @@ const scenes = createScenes({
     if (isEnd && !opening.hasTable) scenes.stop();
   },
 }, canvas);
+const blownWord = createBlownWord(document.body);
 /** How each of the crew gets away in this castle, looked for a little in each picture once its heist is planned (src/heist/scenes/). */
 let escapes: Escapes | undefined;
 let escapesLooked: Generator<void, Escapes> | undefined;
@@ -803,6 +805,8 @@ function walkAndDraw(now: number) {
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
+    blownWord.show(heistPlay.scramble);
+    if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);

@@ -173,6 +173,12 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).castleChecks.heist.plan.crew), ['fox', 'mouse']);
   assert.notEqual(secondSeed, firstSeed);
   await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
+  // The word, and the scramble: whoever only stands there is out all the same, after so long.
+  await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === 'Blown!', null, { timeout: 10_000 });
+  await picture('belfry-blown');
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.filter(({ kind }: { kind: string }) => kind === 'out').length), 1, 'only one has to run for it');
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
+  assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Belfry Crag is not won\. /);
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
