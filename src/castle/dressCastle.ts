@@ -1,6 +1,7 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
+import type { StopPurpose } from '../recipe/criticalRoute';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
@@ -92,6 +93,9 @@ const BROKEN_WALLS = 0.07;
 export function dressCastle(plan: FloorPlan): DressedCastle {
   return new Dresser(plan).dress();
 }
+
+/** How many walls a room needs without windows, by what a heist's plan asked for it to be. */
+const KEPT_WALLS: Partial<Record<StopPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
 
 class Dresser {
   private readonly storeys: Storeys;
@@ -260,19 +264,32 @@ class Dresser {
     return this.glass.get(key)!.index;
   }
 
+  /** The widest walls of a room that a heist's plan asked for, which its shelves, racks or pictures are to stand or hang against: they have no window. */
+  private wallsToKeep({ purpose, cells, floor }: Room): ReadonlySet<string> {
+    const { storeys } = this;
+    const most = purpose ? KEPT_WALLS[purpose] ?? 2 : 0;
+    if (most === 0) return new Set();
+    const plain = cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
+      const stand = storeys.standing(floor, id, side);
+      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length }] : [];
+    }));
+    return new Set(plain.sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
+  }
+
   private chooseWindows() {
     const { storeys, plan } = this;
     for (const room of plan.rooms) {
       if (room.openToSky || room.kind === 'cloister') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
+      const kept = this.wallsToKeep(room);
       const isWell = room.kind === 'stairwell';
       // Where steps go up along a wall there is no window.
       const steps = new Set(isWell ? plan.stairs.flatMap(({ bottom, over }) => (over ?? []).map((cell) => `${bottom.floor} ${cell}`)) : []);
       for (const id of room.cells) {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
-          if (side.length < 0.99 || this.isBlind(storeys, room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
+          if (side.length < 0.99 || kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || this.chance(`window ${room.id} ${id} ${i}`) > share) return;
           const covered = (floor: number) => (steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;

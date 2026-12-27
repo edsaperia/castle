@@ -46,9 +46,9 @@ const APSED: readonly Shape[] = [4, 5].flatMap((long) => [[1, 0], [-1, 0], [0, 1
   return { cells: [...Array.from({ length: long * 3 }, (_, k) => along(Math.floor(k / 3), (k % 3) - 1)), along(long, 0)], octagons: [along(long, 0)] };
 }));
 const LONG: readonly Shape[] = [rect(2, 4), rect(4, 2), rect(2, 3), rect(3, 2)];
-const AMPLE: readonly Shape[] = [rect(2, 3), rect(3, 2), rect(2, 3), rect(3, 2), rect(2, 2)];
+const AMPLE: readonly Shape[] = [rect(2, 3), rect(3, 2)];
 const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
-  chapel: [...APSED, ...LONG], 'great hall': [rect(3, 4), rect(4, 3), rect(3, 3), ...LONG], study: [rect(2, 3), rect(3, 2), rect(2, 2)], 'bath room': [rect(2, 2)],
+  chapel: [...APSED, ...LONG], 'great hall': [rect(3, 4), rect(4, 3), rect(3, 3), ...LONG], 'bath room': [rect(2, 2), rect(2, 3), rect(3, 2)],
 };
 const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
 /** Rooms two storeys high, where there is a floor over them. */
@@ -652,7 +652,7 @@ export class LayoutMaker {
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
     for (const [group, floorsHigh] of [...(high > 1 ? [[wanted, high] as const] : []), [wanted, 1] as const, [LEAST, 1] as const]) {
       for (const shape of group) {
-        const bias = 0.7 * (most - shape.cells.length);
+        const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {
           if (!this.isAnchor(anchor, side)) continue;
           const [a, b] = [lattice.a(anchor), lattice.b(anchor)];
