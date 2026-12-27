@@ -9,7 +9,7 @@ import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
-import { onlyPurposes } from './askedRooms';
+import { onlyPurposes, walksOf } from './askedRooms';
 import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
@@ -135,7 +135,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
   const fires: RoomLamp[] = [];
-  const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. So are those by a grille, to look through it. */
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);

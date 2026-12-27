@@ -57,7 +57,7 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models take the seats without a change here; run the scripts again for the fire's shadows.
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. The fox at the table is still the plain fox: the storybook fox comes from a file, after the figures are fitted, and its legs are shorter ([CREW.md](CREW.md), *Not done*).
 
 ## What it takes
 

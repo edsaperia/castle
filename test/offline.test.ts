@@ -43,6 +43,8 @@ describe('the files kept for offline', () => {
     const expected = Object.fromEntries(files.map((file) => [file, createHash('sha256').update(readFileSync(join(first, file))).digest('hex')]));
     expect(files.length).toBeGreaterThan(20);
     expect(siteOf(first).files).toEqual(expected);
+    // The storybook fox, whom only a script asks for.
+    expect(files.filter((file) => /^assets\/fox-.*\.glb$/.test(file))).toHaveLength(1);
   });
 
   it('hold every page of the repository, and everything the pages name', () => {

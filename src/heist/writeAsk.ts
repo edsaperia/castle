@@ -1,0 +1,109 @@
+// The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
+// round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
+import type { ThingKind } from '../play/carry';
+import { DEFAULT_RECIPE, readRecipe, type RecipeRequest } from '../recipe/recipe';
+import type { Climb, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import { createRng } from '../rng';
+import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
+import { ROUNDS } from './measures';
+
+/** How each of the crew gets in (#94): the fox climbs, the mouse hides in a chest, the bat flies and the dachshund digs. */
+const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Height }> = {
+  fox: { wayIn: 'over the wall', purpose: 'wall-walk', height: 'ground' },
+  mouse: { wayIn: 'in a chest', purpose: 'store room', height: 'ground' },
+  bat: { wayIn: 'from above', purpose: 'way', height: 'high' },
+  dachshund: { wayIn: 'underneath', purpose: 'cellar', height: 'ground' },
+};
+
+const LEVELS: readonly Height[] = ['ground', 'low', 'high', 'top'];
+/** Work is done on the ground floor, and nobody sleeps or baths there. The rest can be on any. */
+const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
+  kitchen: ['ground'], stables: ['ground'], 'bath room': ['low', 'high'], 'best bedchamber': ['low', 'high'],
+};
+/** What can be picked up in a room, as places.ts finds it there. */
+const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
+  kitchen: 'Goblet', chapel: 'Candlestick', 'great hall': 'Goblet', library: 'Book', 'games room': 'Chess king', study: 'Book',
+};
+/** The share of the rooms with something to pick up where it is asked for. */
+const PICKED = 0.7;
+
+/** Things passed at most between two stops on one floor, for each floor climbed, and from the wall, as castles can give them (#106). */
+const MOST_LEVEL = 8;
+const MOST_PER_FLOOR = 13;
+
+function shuffled<T>(items: readonly T[], rng: () => number): T[] {
+  const own = [...items];
+  for (let i = own.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [own[i], own[j]] = [own[j], own[i]];
+  }
+  return own;
+}
+
+/**
+ * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and three rounds of two or three
+ * beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
+ */
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length): HeistAsk {
+  const rng = createRng((seed * 104_729) ^ 0x5a17);
+  const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
+  const turns = [crew[0], ...shuffled(crew.slice(1), rng)];
+  const stops: HeistStop[] = crew.map((who, i) => {
+    const { wayIn, purpose, height } = WAY_IN[who];
+    // No castle has a passage from underneath yet, so it is not worth trying again for.
+    return { id: `s${i + 1}`, who, wayIn, purpose, where: { height }, rank: wayIn === 'underneath' ? 'would like' : 'must' };
+  });
+  const left = new Set(ROUNDS.flatMap(({ rooms }) => shuffled(rooms, rng)));
+  let turn = 0;
+  ROUNDS.forEach(({ beats: [least, most], height: own, rooms }, i) => {
+    const count = least + Math.floor(rng() * (most - least + 1));
+    for (let k = 0; k < count; k++) {
+      const who = turns[turn++ % turns.length];
+      const id = `s${stops.length + 1}`;
+      const round = i + 1;
+      if (round === ROUNDS.length && k === count - 1) {
+        stops.push({ id, who, round, purpose: 'crown room', where: { height: 'top', near: 'crown' }, isOnly: true, thing: 'Crown', rank: 'must' });
+        break;
+      }
+      // Whoever came in high up stays there: for them deeper is only nearer the crown.
+      const height = LEVELS.indexOf(WAY_IN[who].height) > LEVELS.indexOf(own) ? WAY_IN[who].height : own;
+      const fits = (purpose: StopPurpose) => ONLY_ON[purpose]?.includes(height) ?? true;
+      const purpose = [...left].find((one) => rooms.includes(one) && fits(one)) ?? [...left].find(fits) ?? 'way';
+      left.delete(purpose);
+      const thing = THINGS[purpose] && rng() < PICKED ? THINGS[purpose] : undefined;
+      stops.push({ id, who, round, purpose, where: { height, near: 'the stop before' }, isOnly: purpose !== 'way', ...(thing ? { thing } : {}), rank: 'would like' });
+    }
+  });
+  const ways = crew.flatMap((who): CriticalWay[] => {
+    const own = stops.filter((stop) => stop.who === who);
+    return own.slice(1).map((to, i) => {
+      const from = own[i];
+      const floors = LEVELS.indexOf(to.where.height) - LEVELS.indexOf(from.where.height);
+      const climb: Climb = from.wayIn === 'over the wall' ? 'down' : floors > 0 ? 'up' : floors < 0 ? 'down' : 'level';
+      return { from: from.id, to: to.id, climb, mostRooms: climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
+    });
+  });
+  return { stops, ways };
+}
+
+/**
+ * What takes the space that a heist's rooms need, where there is little: great towers inside two rings of walls, and
+ * great arches as well over a river, which leaves the castle no ground floor in its middle. The figures are in docs/HEIST.md.
+ */
+function madeRoomIn(recipe: RecipeRequest): RecipeRequest {
+  if (recipe.siteKind === 'river') return { ...recipe, greatTowers: 0, greatArches: 0, ...(recipe.stairwells ? {} : { magic: 0 }) };
+  if (recipe.curtainWall === 'concentric') return { ...recipe, greatTowers: 0, ...(recipe.stairwells || recipe.greatArches ? {} : { magic: 0 }) };
+  return recipe;
+}
+
+/**
+ * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
+ * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
+ */
+export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest {
+  const paths = recipe.pathsToTopRoom ?? DEFAULT_RECIPE.pathsToTopRoom;
+  const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
+  // What can't be had together stays as it was asked for.
+  const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths)) };
+}
