@@ -67,11 +67,13 @@ const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 
 const [MARK_EDGE, RING_EDGE] = [0.9, 0.95];
 
 /** Colours of the mark, off and on whoever it is for, and of the light on them. */
-const [OFF, NEARLY, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0xffe04a, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+const [OFF, NEARLY, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0xffe04a, 0x3df06a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
 /** White, warmer as it comes up to somebody, so that the moment can be told before it is there, and green on them. */
 const colourOf = (colour: THREE.Color, { isOn, near }: NonNullable<DropRun['mark']>) => (isOn ? colour.copy(ON) : colour.copy(OFF).lerp(NEARLY, near));
 /** They are drawn so much larger than they are, to be told from across a hall. */
 const LARGER = 1.7;
+/** And a little more on their way down, to be followed. */
+const FALLING_LARGER = 2.2;
 /** Over the floor by so much, to clear a rug. */
 const OVER = metres(0.05);
 const PUFFS = 14;
@@ -153,12 +155,12 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
         mesh.visible = one !== undefined && !one.isCaught;
         if (!mesh.visible) return;
         mesh.geometry = shapeOf(one.thing.name);
-        mesh.scale.setScalar(LARGER);
+        mesh.scale.setScalar(one.isFalling ? FALLING_LARGER : LARGER);
         mesh.position.set(one.x, one.y + (one.isFalling ? 0 : one.thing.lies * (LARGER - 1)), one.z);
         mesh.rotation.set(one.isFalling ? one.turn : Math.PI / 2, one.turn, 0);
       });
       const isShown = falls !== undefined && plain > 0;
-      pool.material.opacity = 0.5 + 0.03 * Math.sin(time * 9) * Math.sin(time * 3.1);
+      pool.material.opacity = 0.36 + 0.03 * Math.sin(time * 9) * Math.sin(time * 3.1);
       mark.visible = isShown;
       dots.forEach((sprite, i) => {
         sprite.visible = isShown;

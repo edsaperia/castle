@@ -166,12 +166,17 @@ dropWords.forEach((a, i) => dropWords.slice(0, i).forEach((b) => {
 }));
 assert.equal(await page.textContent('#jump'), 'Let go');
 await picture('minigames-d1-the-drop');
+// The left thumb leans them to a side of their way, and let go they come back to it.
+await point('touchStart', [{ x: 120, y: 280, id: 8 }]);
+await point('touchMove', [{ x: 172, y: 280, id: 8 }]);
+await page.waitForFunction(() => Math.abs((window as any).castleChecks.minigames.playing.run.right) > 0.25, null, { timeout: 10_000 });
+await point('touchEnd', []);
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await listen();
 await page.evaluate(() => { (window as any).noises = []; window.addEventListener('heist-noise', (event: any) => (window as any).noises.push(event.detail)); });
 await playDropOut(page);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.friend.doing === 'caught', null, limit);
-assert.equal(await page.evaluate(() => (window as any).castleChecks.drawn().includes('dachshund') || (window as any).castleChecks.minigames.playing.friends.length > 0), true);
+assert.deepEqual(await run('minigames.playing.friends.map(({ who }) => who)'), ['dachshund']);
 await picture('minigames-d2-caught');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
 await picture('minigames-d3-dropped');

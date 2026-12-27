@@ -4,7 +4,7 @@ import { HELP } from './measures';
 import type { DropRun } from './drop';
 
 export const INTRO = 'You fly round by yourself. Let go when the mark turns green.';
-export const THE_STICK = 'Lean with the stick to bring the mark over them.';
+export const theStick = (who: string): string => `Lean with the stick, to bring the mark over ${who}.`;
 /** They are said for so long, one after the other. */
 const [INTRO_FOR, STICK_FOR] = [4, 5];
 /** How long something that has just happened is spoken of. */
@@ -32,13 +32,15 @@ export function saysNow({ time, happenings, held, misses }: DropRun, friend: str
   }
   if (happenings.some(({ kind, at }) => kind === 'looks up' && time - at < SAID_FOR)) return '“What was that?”';
   if (time < INTRO_FOR) return INTRO;
-  if (time < INTRO_FOR + STICK_FOR && held) return THE_STICK;
+  if (time < INTRO_FOR + STICK_FOR && held) return theStick(held.for === 'friend' ? friend : 'a guard');
   if (held && misses >= HELP.after) return 'Anywhere near will do.';
   return undefined;
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult): string {
   if (grade === 'well') return mistakes === 0 ? `${clean === 1 ? 'One drop' : 'Every drop'} on the mark. Nobody saw a thing.` : 'All dropped where they should be, near enough.';
+  // Without a miss there was no clatter; done badly, some of it may have been left undone.
+  if (mistakes === 0) return grade === 'slowly' ? 'Every one on the mark, in the end.' : clean > 0 ? 'Done, in the end.' : 'Nothing was dropped at all.';
   if (grade === 'slowly') return 'Done, with some clatter.';
   return upper('done, and half the castle heard it.');
 }

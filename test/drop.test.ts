@@ -4,7 +4,7 @@ import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
 import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
 import { hungIn, inPicture, isBehind, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
-import { INTRO, resultWords, saysNow, taskOf, THE_STICK } from '../src/minigames/drop/words';
+import { INTRO, resultWords, saysNow, taskOf, theStick } from '../src/minigames/drop/words';
 import { ROUNDS } from '../src/minigames/frame';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { metres } from '../src/scale';
@@ -317,12 +317,14 @@ describe('what is said', () => {
   it('says how it goes, then what the stick does, and then nothing', () => {
     const run = startDrop(dropOf({ friend: { x: 0, y: 0, z: 0, yaw: 0 } }));
     const said = [1, 5, 10].map((at) => { wait(run, at - run.time); return saysNow(run, 'Dog'); });
-    expect(said).toEqual([INTRO, THE_STICK, undefined]);
+    expect(said).toEqual([INTRO, theStick('Dog'), undefined]);
   });
 
   it('has a verdict for however it went', () => {
     const words = (['well', 'slowly', 'badly'] as const).map((grade) => resultWords({ grade, quality: 1, seconds: 1, par: 1, noises: 1, mistakes: 1, clean: 1 }));
     expect(new Set(words).size).toBe(3);
+    // Slow, but without a miss: there was no clatter.
+    for (const grade of ['slowly', 'badly'] as const) expect(resultWords({ grade, quality: 1, seconds: 60, par: 1, noises: 0, mistakes: 0, clean: 3 })).not.toMatch(/clatter|heard/);
   });
 });
 
