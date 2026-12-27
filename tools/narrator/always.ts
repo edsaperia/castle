@@ -34,6 +34,8 @@ export const ALWAYS: readonly string[] = [
   ...[2, 3].flatMap((rounds) => Array.from({ length: rounds - 1 }, (_, i) => `Out after round ${i + 1} of ${rounds}.`)), ...[1, 2, 3].map((round) => `Blown in round ${round}, but not empty-handed.`), 'And away with nothing. With nothing.',
   ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.',
  'Then: out by the gate; or deeper.', 'Out over the wall: the way you came.', 'Out the way you came.', 'Deeper.',
+  // Springing a friend (`beats/`), and home with them.
+  ...NAMES.flatMap((name) => [`Find the keys, and let ${name} out.`, `You have the keys. Now ${name}’s door.`, `Out after round 1 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'Look for the barred cells.',
   // As a minigame begins, and when somebody is caught.
   beginning(undefined), FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', GROANS,
   'Thirty seconds.', 'Ten seconds. Quickly, now.',

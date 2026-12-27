@@ -61,7 +61,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(27);
-  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), GROANS, FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', beginning(undefined)])).toEqual([]);
+  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), GROANS, ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: find the keys, and let ${name} out.`, `The dungeon: you have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: look for the barred cells.', FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', beginning(undefined)])).toEqual([]);
 });
 
 describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
