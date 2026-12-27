@@ -266,7 +266,7 @@ for (let i = 0; i < count; i++) {
   // A minigame in that room is played first.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
-  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) {
     await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     // Unless the beat is over with the game: the player is the next of the crew then, who would be put here.
@@ -438,7 +438,7 @@ for (let i = 0; i < firstRound; i++) {
   await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
   // A minigame in that room is played first, as above.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) {
     await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     if (await heist<number>('heist.clock.beat') === i) await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));

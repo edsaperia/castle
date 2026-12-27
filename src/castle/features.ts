@@ -9,6 +9,7 @@ import { buttresses } from './features/buttresses';
 import { chapel } from './features/chapel';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
+import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
 import { crypts } from './features/crypts';
@@ -25,6 +26,7 @@ import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
+import { machines } from './features/machines';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
 import { openWindow } from './features/openWindow';
@@ -47,6 +49,7 @@ export const FEATURES: readonly AnyFeature[] = [
   stairs,
   bridgePiers,
   greatArches,
+  bells,
   corbelledTowers,
   overChannel,
   wideHalls,
@@ -71,6 +74,7 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   openWindow,
+  machines,
   wallParts,
   guards,
   heist,

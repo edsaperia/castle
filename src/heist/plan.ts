@@ -3,7 +3,7 @@
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
-import type { WayIn } from '../recipe/criticalRoute';
+import type { PlaceKind, WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { Name } from '../minigames/minigame';
@@ -131,6 +131,8 @@ export interface WayOut {
 /** A place where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md): in which room, in which beats, and what it offers a minigame. */
 export interface PlanPlaceShared {
   id: string;
+  /** A crossing, or the castle's own grand feature. */
+  is: PlaceKind;
   room: string;
   floor: number;
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */

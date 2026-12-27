@@ -12,6 +12,7 @@ import { swing } from './swing';
 import { swoop } from './swoop';
 import { topple } from './topple';
 import { trap } from './trap';
+import { tug } from './tug';
 
 export const HEIST_GAMES: readonly HeistGame[] = [
   shot,
@@ -22,6 +23,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   barge,
   bank,
   topple,
+  tug,
   box,
   paw,
   cogs,

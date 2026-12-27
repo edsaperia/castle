@@ -19,7 +19,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 | 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse | 0 |
 | 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat | 1 |
 | 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog | 1 |
-| 4 | Goosemere | geese (`honk`) | its own water | 80 m | all four | 3 | Usual | | 1 |
+| 4 | Goosemere | geese (`honk`) | its own water | 88 m | all four | 3 | Usual | | 1 |
 | 5 | Bearbridge | bears (`scratch`) | across a river | 96 m | all four | 3 | Usual | | 2 |
 | 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | | 2 |
 | 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | | 3 |

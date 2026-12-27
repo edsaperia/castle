@@ -12,25 +12,31 @@ export const SCRAMBLE = {
   word: 1.8,
 } as const;
 
+/** So little is left of it for as long as it has to go on, in seconds. */
+const LAST = 0.01;
+
 export interface Scramble {
   /** Seconds left of it; undefined while there is none. */
   readonly left: number | undefined;
   begin(): void;
-  /** Lets time pass. Whether the bell is struck in it, and whether it has just come to its end. */
-  tick(seconds: number): { readonly tolls: boolean; readonly isOver: boolean };
+  /** Lets time pass. Whether the bell is struck in it, and whether it has just come to its end; while it `goesOn` it cannot, for somebody is where nobody can stop. */
+  tick(seconds: number, goesOn?: boolean): { readonly tolls: boolean; readonly isOver: boolean };
   stop(): void;
 }
 
 export function createScramble(): Scramble {
   let left: number | undefined;
+  /** For how long it has gone on, for the bell. */
+  let gone = 0;
   return {
     get left() { return left; },
-    begin() { left ??= SCRAMBLE.seconds; },
-    tick(seconds) {
+    begin() { if (left === undefined) [left, gone] = [SCRAMBLE.seconds, 0]; },
+    tick(seconds, goesOn = false) {
       if (left === undefined || left <= 0) return { tolls: false, isOver: false };
-      const [before, now] = [SCRAMBLE.seconds - left, SCRAMBLE.seconds - Math.max(0, left - seconds)];
-      left = Math.max(0, left - seconds);
-      return { tolls: before === 0 || Math.floor(now / SCRAMBLE.tolls) > Math.floor(before / SCRAMBLE.tolls), isOver: left === 0 };
+      const before = gone;
+      gone += seconds;
+      left = Math.max(goesOn ? Math.min(left, LAST) : 0, left - seconds);
+      return { tolls: before === 0 || Math.floor(gone / SCRAMBLE.tolls) > Math.floor(before / SCRAMBLE.tolls), isOver: left === 0 };
     },
     stop() { left = undefined; },
   };

@@ -11,7 +11,7 @@ import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -69,6 +69,8 @@ export interface Playing {
   readonly par: number;
   /** Nothing hangs on how long it takes, so it is not said to be late: a heist's opening climb. */
   readonly isUnhurried?: boolean;
+  /** Once it is under way it goes on to its end, though the heist's plan be blown meanwhile: nobody can stop on it. */
+  readonly isUnstoppable?: boolean;
   /** What aims, if anything does, in the middle of the picture: how steady it is, whether it is on its mark, and how nearly ready, each from 0 to 1. */
   readonly aim?: { readonly steady: number; readonly isOn: boolean; readonly ready: number };
   /** What to call the same minigame somewhere else in the castle: "Another wall". */
