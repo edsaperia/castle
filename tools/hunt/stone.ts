@@ -16,7 +16,7 @@ const toDrawn = (x: number, y: number, z: number) => new THREE.Vector3(x, z, -y)
 
 /** Looks round from every room (`look` in test/helpers): holes, back faces, and rooms seen that are not drawn from there. */
 export function lookFindings(castle: Built): Finding[] {
-  const { tree } = facesOf(castle.dressed);
+  const { tree } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
   const sightlines = new Sightlines(castle.dressed.storeys);
   let last = { at: '', sight: sightlines.from(0, 0, 0) };

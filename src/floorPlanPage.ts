@@ -26,6 +26,7 @@ const scales = find<HTMLSelectElement>('#scales');
 const magic = find<HTMLSelectElement>('#magic');
 const walkways = find<HTMLSelectElement>('#walkways');
 const cloisters = find<HTMLInputElement>('#cloisters');
+const below = find<HTMLInputElement>('#below');
 const seed = find<HTMLInputElement>('#seed');
 const look = find<HTMLSelectElement>('#look');
 let shownPlan: FloorPlan | null = null;
@@ -56,6 +57,9 @@ const KIND_NAMES: Partial<Record<RoomKind | 'solid', string>> = {
   stairwell: 'Open stairwell',
   courtyard: 'Courtyard',
   cloister: 'Cloister',
+  crypt: 'Crypt',
+  cellar: 'Cellar',
+  storeRoom: 'Store room',
   solid: 'Solid wall',
 };
 
@@ -86,13 +90,15 @@ function describe(plan: FloorPlan): string {
     ...several(plan.stairwells.length, 'open stairwell', 'open stairwells'),
     ...(['gallery', 'balcony', 'outsideStair'] as const).flatMap((kind) => several(plan.walkways.filter((walkway) => walkway.kind === kind).length, WALKWAY_NAMES[kind][0], WALKWAY_NAMES[kind][1])),
     ...several(plan.cloisters.length, 'cloister', 'cloisters'),
+    ...several(plan.rooms.filter(({ kind }) => kind === 'crypt' || kind === 'cellar' || kind === 'storeRoom').length, 'room below ground', 'rooms below ground'),
+    ...several(plan.underground?.sunkenHalls.length ?? 0, 'sunken hall', 'sunken halls'), ...several(plan.underground?.lightWells.length ?? 0, 'light well', 'light wells'),
   ];
   return `${plan.rooms.length} rooms and corridors. ${routes}${crossings}${descending}${crossed}${grand.length > 0 ? ` It has ${grand.join(', ')}.` : ''}`;
 }
 
 function showFloors() {
   const [highest, all] = [shown.valueAsNumber, Number(shown.max)];
-  shownFloors.textContent = highest === all ? `All ${all}` : highest === 1 ? 'Floor 1' : `1 to ${highest}`;
+  shownFloors.textContent = highest < 1 ? (highest === 0 ? '1 below' : '2 below') : highest === all ? `All ${all}` : highest === 1 ? 'Floor 1' : `1 to ${highest}`;
   view.showFloors(highest);
 }
 
@@ -127,6 +133,7 @@ function show() {
     magic: Number(magic.value),
     walkways: walkways.value as Walkways,
     cloisters: cloisters.valueAsNumber,
+    floorsBelow: below.valueAsNumber,
   };
   const reading = readRecipe(request);
   const refusals = reading.ok ? [] : reading.refusals;
@@ -151,6 +158,7 @@ function show() {
   const wasAll = shown.max === '' || shown.value === shown.max;
   // Great towers go on over the castle's own floors.
   shown.max = String(plan.floors.length);
+  shown.min = String(plan.underground?.lowest ?? 1);
   if (wasAll) shown.value = shown.max;
   const kinds = new Set<string>(plan.rooms.map(({ kind }) => (kind === 'straightStair' ? 'stairTower' : kind)));
   legend.replaceChildren(
@@ -191,6 +199,7 @@ scales.value = String(DEFAULT_RECIPE.scales);
 magic.value = String(DEFAULT_RECIPE.magic);
 walkways.value = DEFAULT_RECIPE.walkways;
 cloisters.valueAsNumber = DEFAULT_RECIPE.cloisters;
+below.valueAsNumber = DEFAULT_RECIPE.floorsBelow;
 // `floorplan.html?seed=12` opens a given seed.
 const asked = Number(new URLSearchParams(location.search).get('seed') ?? 1);
 seed.valueAsNumber = Number.isInteger(asked) ? asked : 1;

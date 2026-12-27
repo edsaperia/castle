@@ -90,23 +90,23 @@ function turned(maker: MeshMaker, material: CastleMaterial, [x, y]: Point, [from
 }
 
 /** Which parts of a pillar's height are in one storey: whether its plinth is, and how far it goes down into the ground; and where its capital's top is, if it is. */
-export interface PillarStorey { base: number; hasFoot: boolean; head?: number; sink?: number }
+export interface PillarStorey { base: number; hasFoot: boolean; head?: number; sink?: number; /** Its foot is so far down, in a sunken hall. */ drop?: number; /** The storey's own height, if it is not a whole one. */ height?: number }
 
 /** A shaft's profile in one storey. */
-function shaftProfile(r: number, { hasFoot, head }: PillarStorey): [number, number][] {
+function shaftProfile(r: number, { hasFoot, head, height = FLOOR }: PillarStorey): [number, number][] {
   const foot: [number, number][] = hasFoot
     ? [[r + 0.014, PLINTH], [r + 0.014, PLINTH + 0.045], [r + 0.005, PLINTH + 0.07], [r + 0.01, PLINTH + 0.09], [r, PLINTH + BASE]]
     : [[r, 0]];
-  if (head === undefined) return [...foot, [r, FLOOR]];
+  if (head === undefined) return [...foot, [r, height]];
   // A ring at the necking, and a bell that flares out to the abacus.
   const neck = head - CAPITAL;
   return [...foot, [r, neck], [r + 0.012, neck + 0.015], [r, neck + 0.03], [r + 0.03, head - ABACUS - 0.03], [r + 0.04, head - ABACUS]];
 }
 
 /** The core's profile in one storey: the plinth, the core itself, and the abacus over all the capitals. */
-function coreProfile({ core, shaft, plinth }: PillarSize, { hasFoot, head, sink = 0 }: PillarStorey): [number, number][] {
+function coreProfile({ core, shaft, plinth }: PillarSize, { hasFoot, head, sink = 0, height = FLOOR }: PillarStorey): [number, number][] {
   const foot: [number, number][] = hasFoot ? [[plinth, -sink], [plinth, PLINTH - 0.05], [plinth - 0.02, PLINTH], [core, PLINTH]] : [[core, 0]];
-  if (head === undefined) return [...foot, [core, FLOOR]];
+  if (head === undefined) return [...foot, [core, height]];
   const reach = core + 0.4 * shaft + shaft + 0.045;
   // Its top is against the vault, and never seen.
   return [...foot, [core, head - ABACUS], [reach, head - ABACUS], [reach, head]];
@@ -117,6 +117,11 @@ function coreProfile({ core, shaft, plinth }: PillarSize, { hasFoot, head, sink 
  * Each shaft's capital may be at its own height, under its own rib.
  */
 export function compoundPier(maker: MeshMaker, { at, from, to }: Corner, size: PillarSize, storey: PillarStorey, shafts: readonly PillarShaft[], style: ShaftStyle = 'round') {
+  if (storey.drop && storey.hasFoot) {
+    // What is below the ground, as a storey of its own.
+    compoundPier(maker, { at, from, to }, size, { base: storey.base - storey.drop, hasFoot: true, height: storey.drop }, shafts, style);
+    storey = { ...storey, hasFoot: false };
+  }
   const segments = Math.max(1, Math.round((to - from) / (Math.PI / 4)));
   // The core runs up to the highest capital, and the abacus over it is at the lowest: a shaft under a higher rib goes on past it.
   const heads = shafts.map(({ top }) => top);
@@ -131,8 +136,8 @@ export function compoundPier(maker: MeshMaker, { at, from, to }: Corner, size: P
 }
 
 /** The narrow flat band down the face of a filleted shaft, from its base to its necking. */
-function fillet(maker: MeshMaker, [x, y]: Point, { angle, part }: PillarShaft, r: number, { base, hasFoot, head }: PillarStorey) {
-  const [low, high] = [hasFoot ? PLINTH + BASE : 0, head === undefined ? FLOOR : head - CAPITAL];
+function fillet(maker: MeshMaker, [x, y]: Point, { angle, part }: PillarShaft, r: number, { base, hasFoot, head, height = FLOOR }: PillarStorey) {
+  const [low, high] = [hasFoot ? PLINTH + BASE : 0, head === undefined ? height : head - CAPITAL];
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const [width, proud] = [r * 0.45, 0.012];
   const at = (side: number, out: number, z: number): Place => [x + c * out - s * side, y + s * out + c * side, base + z];

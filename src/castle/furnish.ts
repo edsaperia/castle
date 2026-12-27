@@ -107,6 +107,8 @@ const ROUND_CARPET = 0.18;
 /** The foot of a tapestry, over the floor. */
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
+/** What is stored below the ground is of so many sorts. */
+const SORTS_BELOW = 4;
 /** A few candles on a table: less than a candelabrum. */
 const MOST_CANDLELIT = 3;
 const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
@@ -153,11 +155,15 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
 
   const lanes = new Map<string, Lanes>();
+  /** What something solid takes up of a floor. */
+  function blockAt([x, y]: readonly [number, number], facing: number, { width, from, to }: Pick<Block, 'width' | 'from' | 'to'>): Footprint {
+    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+    return { at: [x + (fx * (from + to)) / 2, y + (fy * (from + to)) / 2], run: [-fy, fx], long: width / 2, wide: (to - from) / 2 };
+  }
   /** Whether something solid can stand somewhere on a room's floor and leave its doorways and its necks clear, and the lanes between its doorways too, unless it is walked round. */
   function isOffLanes(room: Room, [x, y]: readonly [number, number], facing: number, { width, from, to }: Block, isWalkedRound = false): boolean {
     if (!lanes.has(room.id)) lanes.set(room.id, lanesOf(storeys, room));
-    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
-    const own: Footprint = { at: [x + (fx * (from + to)) / 2, y + (fy * (from + to)) / 2], run: [-fy, fx], long: width / 2, wide: (to - from) / 2 };
+    const own = blockAt([x, y], facing, { width, from, to });
     const { doorways, necks, between } = lanes.get(room.id)!;
     return ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
   }
@@ -167,7 +173,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
   /** Cells in straight rows, each open to the next: what a long table or carpet can lie along. */
   function rowsOf(room: Room, isFree: (cell: string) => boolean): { cells: string[]; way: number }[] {
-    const free = new Set(room.cells.filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare' && isFree(id)));
+    const free = new Set(storeys.levelCells(room).filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare' && isFree(id)));
     const next = (id: string, way: number) => {
       const { centre: [x, y] } = storeys.cells.get(id)!;
       return storeys.cells.get(id)!.sides.find(({ beyond, length }) => {
@@ -233,7 +239,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** The walls of a room with nothing in them or on them yet. */
   function plainWalls(room: Room): PlainWall[] {
     const own = lamps.filter((lamp) => lamp.room === room.id);
-    return room.cells.flatMap((id) => {
+    return storeys.levelCells(room).flatMap((id) => {
       const { sides } = storeys.cells.get(id)!;
       return Array.from({ length: storeys.topFloorOf(room, id) - room.floor + 1 }, (_, i) => room.floor + i).flatMap((floor) => sides.flatMap((side, i): PlainWall[] => {
         const stand = storeys.standing(floor, id, side);
@@ -246,7 +252,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
         const [start, end] = corners.map(clearOf);
         const [length, along] = [side.length - start - end, (side.length + start - end) / 2 / side.length];
         const middle = [side.from[0] + (side.to[0] - side.from[0]) * along + nx * HALF_WALL, side.from[1] + (side.to[1] - side.from[1]) * along + ny * HALF_WALL] as const;
-        const near = own.filter(({ at }) => Math.abs(at[2] - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
+        const near = own.filter(({ at }) => Math.abs(at[2] + storeys.dropOf(room) - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
         if (near.some(({ kind }) => kind === 'Wall torch' || kind === 'Fireplace')) return [];
         return [{ length, middle, facing, floor, hasStand: near.length > 0, name: `${room.id} ${id} ${i} ${floor}`, cell: id, side, isBroad: corners.every(({ from, to }) => to - from > Math.PI / 2 - 0.01) }];
       }));
@@ -382,12 +388,21 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const armed = new Set<string>();
   /** Walls with something low before them, over which a picture may hang. */
   const lowBefore = new Set<string>();
+  /** Where the suits of armour stand so far. */
+  const suits: { room: string; floor: number; own: Footprint }[] = [];
   /** Suits of armour against the walls of cells that nobody walks through. */
   function standArmour(room: Room, most: number, taken: ReadonlySet<string> = new Set()) {
     const stand: Block = { width: ARMOUR.width, from: 0, to: ARMOUR.depth, height: ARMOUR.height };
     const walls = plainWalls(room).filter(({ cell, floor, length, hasStand, isBroad, name, middle, facing }) => floor === room.floor && !hasStand && isBroad && length >= ARMOUR.width + 0.1 && !armed.has(name)
       && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell) && isOffLanes(room, middle, facing, stand));
-    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`)).slice(0, most)) {
+    let stood = 0;
+    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`))) {
+      if (stood >= most) break;
+      const own = blockAt(middle, facing, stand);
+      // Not in another by the same corner.
+      if (suits.some((other) => other.room === room.id && other.floor === floor && overlaps(other.own, own))) continue;
+      suits.push({ room: room.id, floor, own });
+      stood++;
       add({ kind: 'Suit of armour', width: ARMOUR.width, length: ARMOUR.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, stand);
       armed.add(name);
     }
@@ -460,6 +475,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   function ownUseOf(room: Room): Use {
     const work = workRooms.get(room.id);
     if (work) return work.use;
+    if (storeys.dropOf(room) > 0) return 'feast';
     const roll = chance(`use ${room.id}`);
     // What would be a solar over it is another room on the ground floor.
     const isLow = room.floor < LOWEST_BEDCHAMBER;
@@ -467,6 +483,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       case 'topRoom': return 'crown';
       case 'greatHall': return 'feast';
       case 'gateHall': return 'guard';
+      case 'cellar': case 'storeRoom': return 'store room';
       case 'destinationRoom': return roll < 0.28 ? 'library' : roll < (isLow ? 0.65 : 0.52) ? 'feast' : roll < 0.78 && !isLow ? 'solar' : 'gallery';
       case 'chamber': case 'towerRoom':
         if (isWayThrough(room)) return roll < 0.14 ? 'library' : roll < 0.4 ? 'gallery' : roll < 0.5 ? 'guard' : 'plain';
@@ -504,7 +521,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
-    const own = (name: string) => chance(`${room.id} ${name}`);
+    // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
+    const store = room.floor < 1 ? 'below' : room.id;
+    const own = (name: string) => chance(`${store} ${name}`);
     const floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id) });
     const neighbours = new Set([...besides.get(room.id) ?? []].flatMap((id) => purposes.get(id) ?? []));
     const walls = plainWalls(room).filter((wall) => wall.floor === room.floor);
@@ -519,7 +538,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, chance: own });
       if (placed.length) break;
     }
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
@@ -585,7 +604,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || apart.has(room.id)) continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.
@@ -657,5 +676,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
-  return { models, pieces, candles, fires };
+  // In a sunken hall all that is in its ground storey goes down with its floor.
+  const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
+  const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
+  const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
+  return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }

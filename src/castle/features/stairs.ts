@@ -3,10 +3,12 @@ import { direction, facesTowards } from '../../architecture/plan';
 import type { FloorPlan, Room, Stairwell } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
 import { feature, type Building } from '../feature';
-import { guardSide, openFlight, slab } from '../flights';
+import { guardSide, openFlight, slab, sunkenSteps } from '../flights';
+import { frameOf } from '../halfWall';
 import { FLOOR } from '../measures';
 import type { MeshMaker } from '../meshData';
 import { spiralFlight, straightFlight } from '../stairs';
+import { pointKey } from '../storeys';
 import { guardBay, type Rails } from '../walkways';
 import { OUTDOORS } from '../doors';
 
@@ -24,9 +26,27 @@ export const stairs = feature({
     const rails: Rails = { bays: [], posts: [] };
     for (const stair of castle.storeys.plan.stairs) buildStair(castle, rails, stair);
     buildLandings(castle, rails);
+    buildSunkenSteps(castle, rails);
     return rails;
   },
 });
+
+/** The steps inside the doors of sunken halls. Where two flights go down side by side there is nothing between them. */
+function buildSunkenSteps({ storeys, inRoom }: Building, rails: Rails) {
+  for (const [id, { depth, steps }] of storeys.sunken) {
+    if (!steps) continue;
+    const { door: { from, to } } = steps;
+    const room = storeys.at(1, id) as Room;
+    const isOpen = (end: Point) => {
+      const side = storeys.cells.get(id)!.sides.find((one) => one !== steps.door && one !== steps.foot && [one.from, one.to].some((p) => pointKey(p) === pointKey(end)))!;
+      if (storeys.standing(1, id, side).kind !== 'clear') return false;
+      const beside = storeys.sunken.get(side.beyond!)?.steps?.door;
+      const [d, e] = [direction(from, to), beside ? direction(beside.from, beside.to) : [0, 0]];
+      return !beside || d[0] * e[0] + d[1] * e[1] < 0.99;
+    };
+    sunkenSteps(inRoom(room.id), (a, b) => guardBay(rails, room.id, a, b), frameOf(from, to, 0), depth, [isOpen(from), isOpen(to)]);
+  }
+}
 
 /** Which room a stairwell's balustrades are in. */
 const wellRoom = ({ storeys }: Building, { isMagic, cells, from }: Stairwell) => (isMagic ? OUTDOORS : (storeys.at(from, cells[4]) as Room).id);

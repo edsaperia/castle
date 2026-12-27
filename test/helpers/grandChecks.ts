@@ -7,18 +7,15 @@ import { Sightlines } from '../../src/castle/sight';
 import type { Point } from '../../src/grid/grid';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
-import { facesOf, look } from './castleChecks';
+import { facesOf, flatGround, look } from './castleChecks';
 import { waypointsOf, walkTo, wayUp } from './walkRoutes';
 import { USUAL_RECIPE } from './usualRecipe';
-
-/** The flat ground a castle stands on where its land is not what is looked at. */
-export const flatLand = () => new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
 
 /** A dressed castle on flat ground, to walk in and to look at. */
 export function standCastle(request: RecipeRequest, seed: number) {
   const plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed);
   const dressed = dressCastle(plan);
-  return { plan, dressed, level: createMeshLevel([flatLand(), ...castleSolids(dressed)]), start: startBefore(plan) };
+  return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), start: startBefore(plan) };
 }
 export type Standing = ReturnType<typeof standCastle>;
 
@@ -49,7 +46,7 @@ export function lookRound(castle: Standing) {
 
 /** What a look from one place to another meets first, or null. Places are in plan, with z up. */
 export function looker(castle: Standing) {
-  const { tree, owners } = facesOf(castle.dressed);
+  const { tree, owners } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
   return ([x, y, z]: readonly [number, number, number], [dx, dy, dz]: readonly [number, number, number]) => {
     ray.origin.set(x, z, -y);

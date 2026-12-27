@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -7,7 +6,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { buildNavGraph, clearJoins, findPath, heightOf, pathLength, reachable, type NavGraph } from '../src/guards/navigation';
 import { guardCount, planPatrols, type Patrol } from '../src/guards/patrols';
 import type { Point } from '../src/grid/grid';
-import { each } from './helpers/castleChecks';
+import { each, flatGround } from './helpers/castleChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; raw: NavGraph; guards: { graph: NavGraph; patrols: Patrol[] } }
@@ -15,8 +14,7 @@ let castles: Walked[] = [];
 beforeAll(() => {
   castles = [firstPlan(DEMO_RECIPE, 1), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
-    const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-    const level = createMeshLevel([flat, ...castleSolids(dressed)]);
+    const level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     const raw = { ...graph, next: graph.next.map((next) => [...next]) };
     // As the page does, before any guard walks.
@@ -130,9 +128,11 @@ describe('the guards’ graph of a castle', () => {
         for (const b of next) {
           if (graph.next[a].includes(b)) continue;
           lost++;
+          // A light well's cell can have a wall on one side.
+          if ([a, b].some((id) => raw.kind[id] === 'round')) continue;
           const kinds = [a, b].map((id) => raw.roomKind[id]).filter(Boolean);
           expect(kinds.length).toBeGreaterThan(0);
-          for (const kind of kinds) expect(['chamber', 'greatHall', 'destinationRoom', 'courtyard', 'topRoom', 'towerRoom', 'gateHall']).toContain(kind);
+          for (const kind of kinds) expect(['chamber', 'greatHall', 'destinationRoom', 'courtyard', 'topRoom', 'towerRoom', 'gateHall', 'crypt', 'cellar', 'storeRoom']).toContain(kind);
         }
       });
       expect(lost).toBeGreaterThan(0);
