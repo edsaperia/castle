@@ -109,11 +109,17 @@ export interface CastleRecipe {
   criticalRoute: CriticalRoute | null;
   /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
   rounds: number;
+  /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
+  frees: Captive | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
 }
+
+/** Those who can be locked up: the fox comes for them. */
+export const CAPTIVES = ['mouse', 'bat', 'dachshund'] as const;
+export type Captive = (typeof CAPTIVES)[number];
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
 export type RecipeRequest = Partial<CastleRecipe>;
@@ -148,6 +154,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   house: 'none',
   criticalRoute: null,
   rounds: 3,
+  frees: null,
   watches: 3,
   loot: 'chance',
 };
@@ -348,6 +355,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...sizeRefusals(recipe), ...grandRefusals(recipe), ...channelRefusals(recipe));
+  if (recipe.frees !== null && !(CAPTIVES as readonly unknown[]).includes(recipe.frees)) refusals.push(`Whoever is locked up must be "mouse", "bat" or "dachshund", or nobody. This recipe asks for "${String(recipe.frees)}".`);
   refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {

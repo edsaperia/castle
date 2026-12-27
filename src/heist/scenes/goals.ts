@@ -25,6 +25,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
   bat: ['flits to *', 'steals into *', 'slips into *'],
   dachshund: ['pads to *', 'noses into *', 'plods to *'],
 };
+/** The scene that lets a friend out: "First, I spring Mouse from the dungeon." */
+const springing = (name: string) => `springs ${name} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
@@ -49,7 +51,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -80,6 +82,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   // Its floor is for the directions, which come later: "a great hall on the ground floor" is only "a great hall" here.
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
   const does = beat.kind === 'out' ? 'gets out'
+    : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)

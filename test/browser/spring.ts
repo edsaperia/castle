@@ -1,0 +1,146 @@
+// A friend is sprung from the jail in a real Chromium (docs/HEIST.md, *Springing a friend*), in the castles of the campaign:
+//   npm run build && npx vite preview --port 4391 &
+//   node test/browser/spring.ts [folder for pictures, or -] [phone, or -] [one castle]
+// They wave and whisper as one comes; the keys, then the door, by walking up to each; both are seen as they meet; the offer
+// begins with them; leaving, each is seen to get away, them too; and Start again has them behind bars again. It places the
+// player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so CI does not
+// run it. It needs a global Playwright, as `offline.ts`.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
+const isPhone = process.argv[3] === 'phone';
+const step = (text: string) => console.log(`ok  ${text}`);
+const limit = { timeout: 180_000 };
+/** Each castle with a seed whose jail is come to on foot, without the bat's flight, and who is in it. */
+const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 78, 'dachshund', 'Dog']] as const;
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+for (const [castle, seed, who, name] of CASTLES) {
+  if (process.argv[4] && process.argv[4] !== castle) continue;
+  const context = await browser.newContext({ viewport: isPhone ? { width: 844, height: 390 } : { width: 1280, height: 720 }, deviceScaleFactor: 1, isMobile: isPhone, hasTouch: isPhone });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error: Error) => errors.push(error.message));
+  /** With whatever scene is on held still, for a picture takes longer than a moment of it. */
+  const picture = async (what: string) => {
+    if (!pictures) return;
+    await page.evaluate(() => { const { scenes } = (window as any).castleChecks; scenes.goes = scenes.advance; scenes.advance = () => {}; });
+    await page.screenshot({ path: join(pictures, `${castle}-${what}${isPhone ? '-phone' : ''}.jpg`), type: 'jpeg', quality: 85 });
+    await page.evaluate(() => { const { scenes } = (window as any).castleChecks; scenes.advance = scenes.goes; });
+  };
+  await page.goto(`http://localhost:4391/castle/?heist&castle=${castle}&seed=${seed}&tavern=no&slack=600`);
+  await page.waitForFunction(() => (window as any).castleChecks?.heist.plan?.beats.length, null, limit);
+  await page.waitForTimeout(3000);
+
+  /** Skips whatever scene is on, until the player has the stick again. */
+  const settle = async () => {
+    for (let i = 0; i < 80; i++) {
+      const isOn = await page.evaluate(() => { const c = (window as any).castleChecks; if (c.scenes.isPlaying) c.scenes.skip(); return c.scenes.isPlaying || c.heist.isChanging || c.heist.cut !== undefined; });
+      if (!isOn) return;
+      await page.waitForTimeout(300);
+    }
+  };
+  const put = (at: { x: number; y: number; z: number; yaw: number }) => page.evaluate((to: typeof at) => (window as any).castleChecks.placePlayer(to.x, to.y + 0.02, to.z, to.yaw), at);
+  const says = () => page.evaluate(() => { const own = document.querySelector<HTMLElement>('#heist-says'); return own && !own.hidden ? own.textContent : ''; });
+
+  const jail: number = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.findIndex((beat: any) => beat.friend));
+  for (let beat = 0; beat < jail; beat++) {
+    for (let again = 0; ; again++) {
+      assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
+      await settle();
+      if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
+      await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
+      await page.waitForTimeout(1200);
+    }
+  }
+
+  // In sight of their door, further from it than it opens, and not by the keys.
+  const places = await page.evaluate(() => {
+    const c = (window as any).castleChecks;
+    const [{ dungeon, level }, { friend }] = [c.castle(), c.heist.plan.beats.find((beat: any) => beat.friend)];
+    const { x, y, z, yaw } = dungeon.cells[friend.cell].door;
+    const ahead = (spot: { x: number; y: number; z: number; yaw: number }, far: number) => ({ x: spot.x - Math.sin(spot.yaw) * far, y: spot.y, z: spot.z - Math.cos(spot.yaw) * far, yaw: spot.yaw + Math.PI });
+    let seen: any;
+    for (let far = 0.95; far < 2; far += 0.1) for (let turn = -0.8; turn <= 0.8; turn += 0.1) {
+      const [px, pz] = [x - Math.sin(yaw + turn) * far, z - Math.cos(yaw + turn) * far];
+      const isFree = !level.nearest(px, pz, y + 0.1, y + 0.9, 0.18) && level.surfaceBelow(px, pz, y + 0.3, y - 0.3) !== undefined
+        && !level.cast(px, y + 0.7, pz, Math.sin(yaw + turn), 0, Math.cos(yaw + turn), far - 0.1) && Math.hypot(px - dungeon.keys.x, pz - dungeon.keys.z) > 0.65;
+      if (isFree) seen = { x: px, y, z: pz, yaw: Math.atan2(px - x, pz - z) };
+    }
+    return { seen, keys: { ...ahead(dungeon.keys, 0.4), y }, door: ahead({ x, y, z, yaw }, 0.6) };
+  });
+  assert(places.seen, 'there is a place that their door is seen from');
+  await put(places.seen);
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'waves through', who, limit);
+  assert.match(await says(), new RegExp(`whispers ${name}`));
+  await page.waitForTimeout(700);
+  await picture('1-wave');
+  step(`${castle}: ${name} waves through the bars, and whispers`);
+
+  await put(places.door);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
+  await put(places.keys);
+  await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
+  await put(places.door);
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
+  await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one}`), name, limit);
+  await picture('2-out');
+  step(`${castle}: the keys, the door, and ${name} is out`);
+
+  // On a slow machine the plan may have gone by already, while the last picture was taken.
+  await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
+  await picture('3-plan');
+  await settle();
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`Leave now with ${one}`), name, limit);
+  await page.waitForTimeout(600);
+  await picture('4-offer');
+  step(`${castle}: the offer begins with ${name}`);
+
+  // Leaving: into the first room that is only on the way out, and from there to each one's own way out.
+  await page.evaluate(() => {
+    const c = (window as any).castleChecks;
+    const { out, deeper } = c.heist.offerWays;
+    const further = new Set(deeper.segments.map(({ room }: any) => room));
+    const { storeys } = c.castle().dressed;
+    const only = out.segments.find(({ room: own }: any) => !further.has(own));
+    // Or where the way deeper goes on through all of them, at the way out itself.
+    if (!only) { const { x, y, z } = c.heist.offerWays.outAt; return c.placePlayer(x, y + 0.02, z, 0); }
+    const room = storeys.plan.rooms.find(({ id }: any) => id === only.room);
+    const [x, y] = storeys.cells.get(room.cells[0]).centre;
+    c.placePlayer(x, (room.floor - 1) * 2 + 0.02, -y, 0);
+  });
+  await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, limit);
+  const seen = new Set<string>();
+  for (let i = 0; i < 400 && !await page.evaluate(() => document.body.classList.contains('heist-ended') || !(window as any).castleChecks.heist.isChanging && (window as any).castleChecks.heist.clock.state === 'done'); i++) {
+    const now = await page.evaluate(() => {
+      const c = (window as any).castleChecks;
+      if (c.scenes.part === 'escape') return c.fox().animal;
+      if (!c.heist.isChanging && c.heist.clock.state === 'running') { const to = c.heist.endOf(c.heist.clock.beat); if (to) c.placePlayer(to.x, to.y + 0.02, to.z, 0); }
+      return undefined;
+    });
+    if (now === who && !seen.has(now)) { await page.waitForTimeout(500); await picture('5-away'); }
+    if (now) seen.add(now);
+    await page.waitForTimeout(250);
+  }
+  const story = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return { ...heist.story, away: heist.end.escapes.map(({ who: own }: any) => own) }; });
+  assert.equal(story.freed, true);
+  assert(story.away.includes(who), `${name} is not left behind`);
+  assert.match(story.headline, new RegExp(`with ${name}\\.$`));
+  assert(seen.has(who) || !await page.evaluate((one: string) => (window as any).castleChecks.escapes?.[one], who), `${name} is seen to get away`);
+  step(`${castle}: ${name} gets away with the rest (${[...seen].join(', ')} seen). ${story.deeds.join(' ')}`);
+
+  await page.evaluate(() => (window as any).castleChecks.heist.reset());
+  await page.waitForTimeout(500);
+  assert.deepEqual(await page.evaluate((one: string) => { const c = (window as any).castleChecks; const { dungeon } = c.castle(); return [dungeon.keys.isTaken, dungeon.things.isGone, ...dungeon.cells.map(({ door }: any) => door.share), c.heist.story, c.heist.others().some(({ who: own }: any) => own === one)]; }, who),
+    [false, false, ...Array.from({ length: await page.evaluate(() => (window as any).castleChecks.castle().dungeon.cells.length) }, () => 0), undefined, true]);
+  step(`${castle}: started again, ${name} is behind bars, and the keys are on their board`);
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+await browser.close();

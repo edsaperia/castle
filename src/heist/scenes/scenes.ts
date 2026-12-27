@@ -16,12 +16,14 @@ import { metres } from '../../scale';
 import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
+import { tallerBy } from '../../crew/storybook/together';
+import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
 import { NAMES } from '../crewNames';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
-import { closingShot, ease, openingShot, type Shot } from './shots';
-import { createTelling, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
+import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
+import { createTelling, FREED, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -43,6 +45,8 @@ export interface Change {
   readonly isFlown?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
+  /** Or if it is a friend, who comes out now. */
+  readonly friend?: Freed;
   readonly progress: Progress;
   /** What the narrator says: of the scene just done, and of the next. */
   readonly words: readonly [done: string, next: string];
@@ -74,11 +78,16 @@ export interface ScenesPage {
   over(isEnd: boolean): void;
 }
 
+/** Another of the crew in a scene, who walks and acts in it. */
+export interface Cast { readonly who: CrewName; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }; readonly vx: number; readonly vz: number; readonly doing: Doing }
+
 export interface Scenes {
   readonly isPlaying: boolean;
   /** What part of the change is shown, for the page and the checks. */
   readonly part: Part | undefined;
   begin(change: Change, from: View, player: Player, facing: number): void;
+  /** Somebody else in the picture, who moves in it: in place of where the heist has them. */
+  readonly cast: Cast | undefined;
   /** Lets time pass, and moves the player's body while it is acted. */
   advance(seconds: number, walk: () => Walk): void;
   /** Where the camera was over the castle, once a change has ended there. */
@@ -128,6 +137,8 @@ const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: me
 const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
 /** Up to it at a walk, in grid units a second, but never for longer than this. */
 const [STEPS, LONGEST] = [0.75, 0.85];
+/** A friend let out, in seconds: the other steps back, they come out, and they greet each other, and speak. */
+const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
 /** From one who is away to the next: each of a film's ways in turn. */
@@ -169,6 +180,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Whether it is taken by their own movement; and the table's height over their feet, in metres. */
   let own: { readonly table: number } | undefined;
   let grip: { x: number; y: number; z: number } | undefined;
+  let cast: Cast | undefined;
   let closing: Shot | undefined;
   let opening: Shot | undefined;
   let cut: ReturnType<Scenes['takeCut']>;
@@ -203,7 +215,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -215,6 +227,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   function goOn() {
     if (isGoneOn) return;
     isGoneOn = true;
+    cast = undefined;
     carry(undefined);
     putAway();
     [doing, facing, arms] = [{}, undefined, undefined];
@@ -224,7 +237,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   function stop() {
     carry(undefined);
     putAway();
-    [shots, isHeldAtEnd, index] = [[], false, 0];
+    [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -283,9 +296,28 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** How far it bends to a thing that is further off than its arms are long. */
   const leaning = ({ at }: ThingToTake) => (stand ? Math.min(0.7, Math.max(0, Math.hypot(stand.x - at.x, stand.z - at.z) - ARMS[1]) * 3) : 0);
 
+  /** A friend comes out of their cell to whoever let them out, and they greet each other. */
+  function meet(walk: Walk, { who, from, to, stands, words }: Freed, t: number, seconds: number) {
+    const back = ease(within(GREETING.back, t));
+    const [x, z] = [mix(start!.player.x, stands.x, back), mix(start!.player.z, stands.z, back)];
+    walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x, z, vx: seconds > 0 ? (x - player.x) / seconds : 0, vz: seconds > 0 ? (z - player.z) / seconds : 0, standing: true }));
+    facing = start!.facing + wrap(stands.yaw - start!.facing) * ease(within([0, 0.7], t));
+    const comes = within(GREETING.comes, t);
+    const at = { ...to, x: mix(from.x, to.x, comes), z: mix(from.z, to.z, comes) };
+    const [vx, vz] = seconds > 0 && cast ? [(at.x - cast.at.x) / seconds, (at.z - cast.at.z) / seconds] : [0, 0];
+    // Both begin a hug in the same picture. To a bow, the other only looks on.
+    const isMeeting = t >= GREETING.greets;
+    const [play, other] = [GREETS[who], change!.from];
+    const greeting = (one: CrewName, beside: CrewName): Doing => ({ feels: 'delighted', ...(isMeeting && (play === 'hug' || one === who) ? { play, beside: tallerBy(one, beside) } : {}) });
+    doing = greeting(other, who);
+    cast = { who, at, vx, vz, doing: greeting(who, other) };
+    if (isMeeting) say(words, who);
+  }
+
   /** The scene's end, acted. */
   function act(walk: Walk, seconds: number) {
     if (!change || !start || !timeline) return;
+    if (change.friend) return meet(walk, change.friend, (time / timeline.pieces[index].seconds) * FREED, seconds);
     const pace = timeline.pieces[index].seconds / (change.thing ? (own ? OWN.all : TAKING.all) : 2.1);
     const t = time / pace;
     const { thing } = change;
@@ -418,6 +450,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get over() { return left; },
     get doing() { return doing; },
     get facing() { return facing; },
+    get cast() { return cast; },
     pose(own) {
       if (part !== 'closing' || !arms || holding.out <= 0) return undefined;
       const { out, up, away, on = 0 } = holding;
@@ -439,7 +472,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       start = { player, facing: faced };
       stand = next.thing && standBy(level, player, next.thing);
       const at = { x: stand?.x ?? player.x, y: player.y, z: stand?.z ?? player.z };
-      closing = closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
+      closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
       body.classList.add('in-change');
       reach(timeline.pieces[0].part);
     },

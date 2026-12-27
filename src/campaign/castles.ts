@@ -37,17 +37,17 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { house: 'crumb', watches: 0, ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { house: 'crumb', watches: 0, ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy',
-    recipe: { house: 'dangle', watches: 1, ...PLAIN, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
+    recipe: { house: 'dangle', watches: 1, ...PLAIN, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual',
-    recipe: { house: 'drool', watches: 1, ...PLAIN, roomSizes: 'large', size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { house: 'drool', watches: 1, ...PLAIN, roomSizes: 'large', size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'dachshund' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {
