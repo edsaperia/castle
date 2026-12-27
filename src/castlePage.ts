@@ -64,9 +64,12 @@ import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
+import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
-import { aloud, beginning, GROANS, WARNINGS } from './heist/spoken';
+import type { CrewName } from './heist/ask';
+import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
+import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
@@ -128,6 +131,7 @@ clatter.onCrash(({ at, carries }) => {
   heistPlay.noise();
   // Whoever may be near enough to hear it, such as the guards of a scene.
   window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at, carries } }));
+  if (heistPlay.isOn) narrator.own(fox.animal.name as CrewName, 'oh no');
 });
 heistPlay.tellAtHome(() => clatter.told);
 // On the heist's own site there is nothing to turn off.
@@ -344,6 +348,8 @@ const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasEleme
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
 if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
 if (heistMode.isOn()) asked.sky.time ??= 'night';
+/** When Fox began to say at home how it went, on the page's clock. */
+let toldAtHome: number | undefined;
 const opening = createOpening({
   mode: heistMode, hardness, campaign,
   sky: {
@@ -373,17 +379,25 @@ const opening = createOpening({
   music: heistMusic.opening,
   table: () => table,
   heist: heistPlay,
-  tell: (line) => narrator.tell(line && aloud(line)),
+  tell(line) {
+    toldAtHome = line && opening.stage === 'home' ? performance.now() : undefined;
+    narrator.tell(line && aloud(line));
+  },
 });
 // The lines of the plan between scenes (src/heist/scenes/), which the plan waits for; then the way again.
 addEventListener('heist-says', (event) => {
   const { words, hold } = (event as CustomEvent<{ words: string; hold(seconds: number): void }>).detail;
-  narrator.tell(aloud(words), hold);
+  // The last of the plan's lines is taken away after Fox has begun to say, at home, how it went.
+  if (words || toldAtHome === undefined) narrator.tell(aloud(words), hold);
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
 // A guard has one of the crew (src/heist/capture.ts).
-addEventListener('heist-capture', (event) => { if ((event as CustomEvent<{ phase: string } | undefined>).detail?.phase === 'led off') narrator.warn(GROANS); });
+addEventListener('heist-capture', (event) => {
+  const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
+  if (who && phase === 'led off') narrator.own(who, 'caught');
+  if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
+});
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -705,6 +719,8 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** A grunt or a gasp of whoever is played, now and then. */
+const smallSounds = createSmallSounds();
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
@@ -718,8 +734,34 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
-  if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
+  if (isInMinigame) {
+    const heard = minigames.heard(fox.animal.name);
+    sounds.hear([...heard, ...smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard })]);
+  } else sounds.hear(smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard: [] }));
 }
+/** Who has had a word of their own as they were first played in this heist, and as they sat down; and how often the table has been sat down at. */
+const greeted = new Set<string>();
+let tables = 0;
+/** What the crew say for themselves (src/narrator/crew.ts) at the table, and as each is first played. */
+function sayTheirOwn() {
+  if (!heistPlay.isOn) return;
+  const { stage } = opening;
+  if (stage === 'table' || stage === 'home') {
+    const { clock, plan, taken } = heistPlay;
+    const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
+    // Once Fox has said how it went.
+    if (greeted.has(stage) || (stage === 'home' && (toldAtHome === undefined || performance.now() - toldAtHome < 1000 || narrator.voice.isSpeaking))) return;
+    const who = speakerAt(stage === 'home' && plan ? plan.crew : table.crew, moment, tables);
+    if (!who || !narrator.own(who, moment)) return;
+    greeted.add(stage);
+    tables++;
+  } else if (heistPlay.clock.state === 'waiting') greeted.clear();
+  else if (stage === 'over' && heistPlay.clock.state === 'running' && !heistPlay.isChanging && !minigames.isPlaying) {
+    const who = fox.animal.name as CrewName;
+    if (!greeted.has(who) && narrator.own(who, 'first')) greeted.add(who);
+  }
+}
+addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
 /** Whether a minigame had the player in the picture before. */
 let wasInGame = false;
 function walkAndDraw(now: number) {
@@ -728,6 +770,7 @@ function walkAndDraw(now: number) {
   const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
+  sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk.
     if (walk) heistPlay.advance(0, walk.player, '');
@@ -755,6 +798,7 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     const line = heistPlay.takeLine();
