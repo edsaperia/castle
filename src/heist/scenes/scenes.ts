@@ -20,10 +20,12 @@ import { tallerBy } from '../../crew/storybook/together';
 import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
 import { NAMES } from '../crewNames';
+import type { Answer } from '../offering';
+import type { Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
-import { createTelling, FREED, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
+import { createTelling, FREED, goingOnAt, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -41,6 +43,8 @@ export interface Change {
   /** Its end has been seen already; and the offer between rounds, after which the same one goes on. */
   readonly isSeen?: boolean;
   readonly isOffer?: boolean;
+  /** The offer is answered on the plan, by a press: what its two buttons say. It is held until then. */
+  readonly asks?: Asks;
   /** Whoever is next begins in the sky, by a flight of their own. */
   readonly isFlown?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
@@ -76,6 +80,8 @@ export interface ScenesPage {
   prop(kind: Escape['prop'], at?: { x: number; y: number; z: number; yaw: number; pitch: number }): void;
   /** The player becomes the next of the crew, unseen under the plan. */
   goOn(): void;
+  /** The offer is answered. Whether this change goes on: else another begins at once. */
+  answer(way: Answer): boolean;
   /** It is over, and the heist goes on; or it is the end of the heist, whose plan stays on the picture until `stop`. */
   over(isEnd: boolean): void;
 }
@@ -103,8 +109,11 @@ export interface Scenes {
   light(seen: View, body: View): View;
   /** The picture just drawn is to be copied, and gone from by this transition; asked once each time. */
   takeCut(): { readonly kind: CutKind; readonly name: string; readonly side: 'left' | 'right' } | undefined;
-  /** Straight to the end of it. */
+  /** Straight to the end of it; or where it asks something, to that. */
   skip(): void;
+  /** The offer is on the plan, and waits for a press; and that press, for the checks. */
+  readonly isAsking: boolean;
+  answer(way: Answer): void;
   /** Says a line over the castle's picture for so long, outside a change: the first goal, in the air. */
   tell(words: string, who: CrewName, seconds: number): void;
   stop(): void;
@@ -152,7 +161,8 @@ const NEARER = 0.22;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
 export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: HTMLElement = document.body): Scenes {
-  const planView = createPlanView(canvas, page.table);
+  let answered: Answer | undefined;
+  const planView = createPlanView(canvas, page.table, (way) => { answered ??= way; });
   const says = document.createElement('p');
   says.id = 'heist-says';
   says.setAttribute('role', 'status');
@@ -172,6 +182,9 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let escape: Escape | undefined;
   /** At the end of a heist, the finished plan is held until the tavern is there. */
   let isHeldAtEnd = false;
+  /** The offer has still to be answered; and whether the change that begins follows on from an answer, with the plan there already. */
+  let isToAnswer = false;
+  let followsAnswer = false;
   let left: FollowView | undefined;
   /** The player and the camera as they were, where one stands to take the thing, and which way that faces. */
   let start: { player: Player; facing: number } | undefined;
@@ -217,7 +230,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -240,6 +253,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     carry(undefined);
     putAway();
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
+    [isToAnswer, answered] = [false, undefined];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -405,14 +419,18 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   function drawPlan(now: Part, share: number) {
     if (now === 'plan' || now === 'down') {
       const inked: Inked = now === 'down' ? { way: 1, tick: 1, gives: 1, on: 1, table: 1 - within([0.55, 1], share) }
-        : { ...planAt(share, toldIn(change!.progress), change!.isOffer), table: 1 };
+        : { ...(followsAnswer ? goingOnAt(share) : planAt(share, toldIn(change!.progress), change!.isOffer)), table: 1 };
       planView.draw(now === 'down' ? share : 0, inked, time);
     } else if (now === 'above') planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
   }
 
+  /** The last of the plan, at which an offer waits. */
+  const asksAt = () => { const i = timeline!.pieces.findIndex((one) => one.part === 'plan'); return timeline!.startOf(i) + timeline!.pieces[i].seconds - 1e-3; };
+
   /** At once to the next: the end of a change between scenes, or the next of those who are getting away. */
   function skip() {
     if (!change || !timeline || isHeldAtEnd) return;
+    if (isToAnswer) { time = Math.max(time, asksAt()); return; }
     const isShot = change.to === undefined && index < timeline.pieces.length - 1;
     if (isShot) time = Math.max(time, timeline.startOf(index + 1));
     else finish();
@@ -436,13 +454,15 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       escape = shot;
     }
     if (next === 'plan') {
-      if (blueprint) planView.show(blueprint, change.progress);
+      if (blueprint) planView.show(blueprint, change.progress, change.asks);
+      // A pointer that is locked to the castle has nothing to press with.
+      if (change.asks && document.pointerLockElement) document.exitPointerLock();
       if (change.to === undefined) putAway();
       else goOn();
     }
     if (next === 'opening') goOn();
     if (next === 'opening') planView.hide();
-    if (before && next !== before) skipWords.hidden = false;
+    if (before && next !== before) skipWords.hidden = isToAnswer;
   }
 
   return {
@@ -464,9 +484,10 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     begin(next, from, player, faced) {
       const level = page.level();
       if (!level) return;
+      const isAfterAnswer = followsAnswer;
       stop();
-      [change, time, isGoneOn] = [next, 0, false];
-      telling = createTelling(next.isOffer ?? false, toldIn(next.progress));
+      [change, time, isGoneOn, isToAnswer, followsAnswer] = [next, 0, false, next.asks !== undefined, isAfterAnswer && next.isSeen === true];
+      telling = createTelling(next.isOffer ?? false, toldIn(next.progress), followsAnswer);
       const table = next.thing ? (next.thing.at.y - player.y) / metres(1) : 0;
       own = next.thing && next.thing.kind !== 'Crown' && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
       shots = shotsOf(next);
@@ -481,7 +502,18 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     advance(seconds, walk) {
       if (!change || !timeline) return;
       if (isHeldAtEnd) return;
+      if (isToAnswer && answered) {
+        const goesOn = page.answer(answered);
+        [isToAnswer, answered] = [false, undefined];
+        if (!goesOn) {
+          stop();
+          followsAnswer = true;
+          return;
+        }
+        time = Math.max(time, asksAt() + 1e-3);
+      }
       time += seconds;
+      if (isToAnswer) time = Math.min(time, asksAt());
       const now = timeline.at(time);
       if (!now) return finish();
       here = walk().player;
@@ -537,6 +569,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       return { x: own.x + dx * out, y: own.y + dy * out + metres(0.15), z: own.z + dz * out, yaw: Math.atan2(dx, dz), pitch: 0 };
     },
     skip,
+    get isAsking() { return isToAnswer && part === 'plan' && time >= asksAt() - 1e-6; },
+    answer(way) { if (isToAnswer) answered ??= way; },
     tell(words, who, seconds) {
       says.textContent = words;
       says.hidden = false;

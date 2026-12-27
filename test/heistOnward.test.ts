@@ -1,0 +1,101 @@
+// Going on after an offer, and after a wrong turn: from where they stand, past where a minigame still to come begins, and
+// never by a way that has just been walked. And how the offer is answered.
+import { describe, expect, it } from 'vitest';
+import { onwardFrom, begunFrom, isGathered, standsBeside } from '../src/heist/goingOn';
+import { guideOn } from '../src/heist/guide';
+import { HEIST } from '../src/heist/measures';
+import { answeringOf } from '../src/heist/offering';
+import type { Beat, Plan } from '../src/heist/plan';
+import { goingOnAt, createTelling, timelineOf } from '../src/heist/scenes/timeline';
+import { ANOTHER_WAY, doneWords } from '../src/heist/scenes/words';
+import type { NavGraph } from '../src/guards/navigation';
+import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+
+/** Two ways from 0 to 4, all steps of 1 but those by 5 and 6: straight on by 1, 2 and 3; or round by 5 and 6, into the hall by its other door. */
+const graph = {
+  x: [0, 1, 2, 3, 4, 1, 3], y: [0, 0, 0, 0, 0, 2, 2], height: [0, 0, 0, 0, 0, 0, 0], floor: [1, 1, 1, 1, 1, 1, 1],
+  kind: Array(7).fill('cell'), cell: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], room: ['cellar', 'cellar', 'passage', 'hall', 'hall', 'kitchen', 'kitchen'],
+  next: [[1, 5], [0, 2], [1, 3], [2, 4, 6], [3], [0, 6], [5, 3]],
+} as unknown as NavGraph;
+const route = { path: [0, 5, 6, 3, 4], length: 9, through: ['kitchen'] };
+const guarded = { who: 'mouse', kind: 'walk', round: 2, route, target: 60, game: { name: 'evade', room: 'hall', watch: { start: { x: 3, y: 0, z: -2 } } } } as unknown as Beat;
+
+describe('going on from where they stand', () => {
+  it('goes by the doorway at which the guards’ scene begins, while it is still to come, and else straight on', () => {
+    expect(onwardFrom(graph, guarded, 0, true)!.path).toEqual([0, 5, 6, 3, 4]);
+    expect(onwardFrom(graph, guarded, 0, false)!.path).toEqual([0, 1, 2, 3, 4]);
+    expect(onwardFrom(graph, { route }, 0, true)!.path).toEqual([0, 1, 2, 3, 4]);
+    expect(onwardFrom(graph, guarded, 0, true)!.through).toEqual(['kitchen']);
+  });
+
+  it('sends nobody back a long way for it', () => {
+    const far = { ...graph, x: graph.x.map((x, i) => (i === 5 ? -40 : x)) } as NavGraph;
+    expect(onwardFrom(far, guarded, 0, true)!.path).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('makes a beat’s time shorter by the walk that is spared', () => {
+    const begun = begunFrom(graph, guarded, 6);
+    expect(begun.route.path).toEqual([6, 3, 4]);
+    // The walk is 1 + 2 by the one and by way of two steps of √5 and 2 more by the other.
+    const spared = Math.hypot(1, 2) + 2;
+    expect(route.length - begun.route.length).toBeCloseTo(spared);
+    expect(guarded.target - begun.target).toBeCloseTo(spared / HEIST.pace);
+    expect(begunFrom(graph, guarded, 0)).toBe(guarded);
+  });
+
+  it('is for the first beat of a round after another, unless they come in by a way of their own or are leaving', () => {
+    const plan = (...beats: object[]) => ({ beats }) as unknown as Plan;
+    expect([0, 1, 2].map((i) => isGathered(plan({ round: 1 }, { round: 2 }, { round: 2 }), i))).toEqual([false, true, false]);
+    expect(isGathered(plan({ round: 1 }, { round: 2, comesIn: {} }), 1)).toBe(false);
+    expect(isGathered(plan({ round: 1 }, { round: 2, kind: 'out' }), 1)).toBe(false);
+  });
+
+  it('stands them a step on from whoever was there, in the same room', () => {
+    expect(standsBeside(graph, { path: [0, 1, 2, 3], length: 3, through: [] }, { x: 0, z: 0 })).toBe(1);
+    // Nowhere else in the room: where the way begins.
+    expect(standsBeside(graph, { path: [2, 3], length: 1, through: [] }, { x: 2, z: 0 })).toBe(2);
+  });
+});
+
+describe('the offer', () => {
+  it('is answered by a press, unless the address or the cog says by walking', () => {
+    expect([answeringOf('', undefined), answeringOf('', 'walk'), answeringOf('?offer=press', 'walk'), answeringOf('?offer=walk', null), answeringOf('?offer=nonsense', 'nonsense')]).toEqual(['press', 'walk', 'press', 'walk', 'press']);
+  });
+
+  it('goes straight on from an answer: no way is inked again, and only the next scene is told', () => {
+    const { pieces } = timelineOf({ hasThing: false, isLate: false, isSeen: true, isAnswered: true });
+    expect(pieces.map(({ part }) => part)).toEqual(['plan', 'down', 'above', 'opening']);
+    expect(pieces[0].seconds).toBeLessThan(timelineOf({ hasThing: false, isLate: false, isSeen: true }).pieces[0].seconds);
+    expect(goingOnAt(0)).toMatchObject({ way: 1, tick: 1, on: 0 });
+    expect(createTelling(false, 0, true).line).toBe(1);
+  });
+});
+
+it('says of a scene that was missed only that it was another way', () => {
+  const plan = { beats: [{ who: 'fox', round: 1, where: { room: 'hall', floor: 1 } }] } as unknown as Plan;
+  expect(doneWords(plan, 0, new Map(), true)).toBe(ANOTHER_WAY);
+  expect(doneWords(plan, 0, new Map(), true)).not.toMatch(/planned/);
+  expect(doneWords(plan, 0, new Map())).toBe('As planned.');
+});
+
+describe.each([12, 31])('castle %i', (seed) => {
+  let castle: HeistCastle;
+  heistInHooks(seed, (one) => { castle = one; });
+
+  it('begins each round where the last one ended', () => {
+    const { beats } = castle.plan;
+    const firsts = beats.flatMap((beat, i) => (i > 0 && beat.round !== beats[i - 1].round ? [i] : []));
+    expect(firsts.length).toBeGreaterThan(0);
+    for (const i of firsts) expect(beats[i].route.path[0]).toBe(beats[i - 1].route.path.at(-1));
+  });
+
+  it('gives the directions from the room they stand in, and not from the beginning, once a minigame is over', () => {
+    const { graph: own, dressed, names, plan } = castle;
+    const { route: way } = plan.beats.find((beat) => new Set(beat.route.through).size >= 2)!;
+    const at = way.path.findIndex((id) => own.room[id] === way.through[1]);
+    const spot = { room: own.room[way.path[at]], floor: own.floor[way.path[at]], x: own.x[way.path[at]], y: own.y[way.path[at]], yaw: 0 };
+    const { state } = guideOn({ graph: own, storeys: dressed.storeys, names }, undefined, 0, way, 'look', spot, 0.1);
+    expect(state.segments[0].room).toBe(spot.room);
+    expect(state.segments.at(-1)!.room).toBe(own.room[way.path.at(-1)!] || state.segments.at(-1)!.room);
+  });
+});

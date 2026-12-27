@@ -6,6 +6,7 @@ import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { BEAT_KINDS } from './beats';
+import { isGathered } from './goingOn';
 import type { Plan } from './plan';
 import { nameRooms } from './places';
 import { gatePlace } from './route';
@@ -46,7 +47,9 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;
-    if (path[0] !== ats.get(beat.who)) say(`its way does not start where ${beat.who}’s beat before ended`);
+    // Whoever begins a new round goes on from where the last one ended.
+    if (isGathered(plan, i)) { if (path[0] !== plan.beats[i - 1].route.path.at(-1)) say('its way does not start where the round before ended'); }
+    else if (path[0] !== ats.get(beat.who)) say(`its way does not start where ${beat.who}’s beat before ended`);
     path.forEach((id, k) => { if (k > 0 && !graph.next[path[k - 1]].includes(id)) say(`its way is broken between places ${path[k - 1]} and ${id}`); });
     const end = path.at(-1)!;
     if (graph.room[end] !== beat.where.room) say('its way does not end in the room');

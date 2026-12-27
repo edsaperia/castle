@@ -23,6 +23,8 @@ export interface Guide {
   names: ReadonlyMap<string, NamedRoom>;
   /** What can be seen in each room, to tell a way out by (places.ts). */
   marks?: ReadonlyMap<string, readonly Mark[]>;
+  /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
+  onward?: (from: number) => PlanRoute | undefined;
 }
 
 /** Where the player is: their room (undefined outside or in a doorway), their floor, plan x and y, and the way they look. */
@@ -487,7 +489,7 @@ function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
   const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
   const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
   const from = anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))[0];
-  const route = from === undefined ? undefined : routeTo(graph, from, [end]);
+  const route = from === undefined ? undefined : (guide.onward ?? ((at) => routeTo(graph, at, [end])))(from);
   return route && segmentsOf(graph, route);
 }
 
@@ -497,8 +499,11 @@ function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
  */
 export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, route: PlanRoute, act: string, spot: Spot, seconds: number): { state: Guiding; cues: Cue[] } {
   const cues: Cue[] = [];
-  let now: Guiding = state?.beat === beat ? state : {
-    beat, segments: segmentsOf(guide.graph, route), at: 0, room: spot.room, facing: spot.yaw, last: { x: spot.x, y: spot.y },
+  const own = state?.beat === beat ? undefined : segmentsOf(guide.graph, route);
+  // Begun, or begun again after a minigame, from where they stand, which need not be where the way begins.
+  const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own : own;
+  let now: Guiding = !begun ? state! : {
+    beat, segments: begun, at: 0, room: spot.room, facing: spot.yaw, last: { x: spot.x, y: spot.y },
     still: 0, visits: spot.room ? { [spot.room]: 1 } : {}, isWrong: false, words: '', mood: 'go',
   };
   const moved = Math.hypot(spot.x - now.last.x, spot.y - now.last.y);

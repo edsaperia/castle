@@ -120,11 +120,18 @@ try {
   const firstSeed = await tried();
   // Every beat of the first round, and then the offer is taken.
   while (!(await now()).isOffered) await doBeat((await now()).beat);
-  await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays, null, limit);
-  // While it is still shown who was let out, the scene says where the player stands.
+  // On the plan, held until it is answered: a press anywhere else answers nothing.
   await skipChange(page);
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.isAsking, null, limit);
   await picture('mousehold-offer');
-  await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.offerWays.outAt; placePlayer(x, y + 0.02, z); });
+  await page.touchscreen.tap(420, 120);
+  await page.waitForTimeout(1200);
+  assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
+  const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
+  assert.match(answers[0].words, /^Leave\nMouse/);
+  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more\nOut of time, and the castle is not won$/);
+  assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
+  await page.tap('.offer-answer[data-answer=out]');
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
@@ -164,7 +171,7 @@ try {
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
   assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
-  await page.tap('.tavern-outcome button:has-text("Try again")');
+  await page.tap('.tavern-outcome button:has-text("Try again: another castle")');
   await until('table');
   await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);

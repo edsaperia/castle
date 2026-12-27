@@ -9,6 +9,8 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
+import type { Answer } from '../offering';
+import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { partOf, type OnSheet, type Progress } from './progress';
@@ -24,7 +26,8 @@ import './scenes.css';
 export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number }
 
 export interface PlanView {
-  show(blueprint: Blueprint, progress: Progress): void;
+  /** `asks`: the offer is answered here, by a press on one of two buttons. */
+  show(blueprint: Blueprint, progress: Progress, asks?: Asks): void;
   /** Draws it. The whole of the sheet is at a share of 0 of the way down, and `over` at 1. */
   draw(down: number, inked: Inked, time: number): void;
   /** The lines alone, over the real castle as a view has it, so strong. */
@@ -98,7 +101,7 @@ function crown(pen: CanvasRenderingContext2D) {
 type At = (place: OnSheet, high?: number) => { readonly at: OnPicture; readonly unit: number } | undefined;
 
 /** `own` is the table of the tavern they set out from; without it, or if it cannot be had, it is the smoky corner's, which the site always keeps. */
-export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant: string; readonly above: string }): PlanView {
+export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant: string; readonly above: string }, answer: (way: Answer) => void = () => {}): PlanView {
   const box = document.createElement('div');
   box.id = 'heist-plan';
   box.hidden = true;
@@ -133,6 +136,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   /** Where an offer's words are, once for each showing: they stay while the paw draws. */
   let labels: { readonly wide: number; readonly high: number; readonly all: readonly Placed[] } | undefined;
   let [wide, high, dense] = [1, 1, 1];
+  const buttons = createOfferButtons(box, answer);
+  let asks: Asks | undefined;
 
   function fit() {
     Object.assign(box.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
@@ -260,6 +265,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.strokeText(words, left, (top + foot) / 2);
       pen.fillText(words, left, (top + foot) / 2);
     });
+    if (asks) buttons.show(asks, both.map(([, , far]) => Math.min(1, far * 2)), ink);
   }
   function whereLabels(at: At, all: readonly ToPlace[], pawns: readonly OnSheet[]): Placed[] {
     const { left, right, low, top } = blueprint!.extent;
@@ -395,7 +401,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
       reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
-      if (down < 0.3) drawOfferWords(at, on, spots);
+      // Answered, the buttons are gone at once.
+      if (asks && down > 0) buttons.hide();
+      else if (down < 0.3) drawOfferWords(at, on, spots);
       return;
     }
     const isBack = share(0, 0.32, on);
@@ -497,7 +505,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   return {
     get isShown() { return !box.hidden; },
     tall: NEAR,
-    show(next, how) {
+    show(next, how, asked) {
+      buttons.hide();
+      asks = asked;
       if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
       [blueprint, progress, scale, labels] = [next, how, sheetScale(next), undefined];
       ways = how.ways.map(({ line }) => wandering(line));
@@ -551,6 +561,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);
     },
     hide() {
+      buttons.hide();
       box.hidden = true;
       box.style.opacity = '';
     },

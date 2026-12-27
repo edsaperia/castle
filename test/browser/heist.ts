@@ -43,7 +43,7 @@ await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beat
 await upright.close();
 step('the timeline page scrolls to its last beat on a phone');
 
-await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&time=noon&season=summer&weather=clear');
+await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&offer=walk&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
@@ -302,16 +302,16 @@ for (let i = 0; i < count; i++) {
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
     assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
-    // On the screen: larger, what each way is for plain at a glance, and the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?Leave.+Go deeper.+(in hand|behind)(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)$/);
+    // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(in hand|behind)$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });
       const over = others.filter(([, r]) => r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom).map(([selector]) => selector);
-      return { over, size: parseFloat(getComputedStyle(document.querySelector('#heist .heist-offer-title')!).fontSize) };
+      return { over, high: box.height / innerHeight, wide: box.right / innerWidth };
     });
     assert.deepEqual(clear.over, [], `the offer clear of the cog, the stick and the buttons`);
-    assert.ok(clear.size >= 20, `the offer's question at ${clear.size} px`);
+    assert.ok(clear.high < 0.45 && clear.wide < 0.6, `the offer leaves the doors to be seen: ${JSON.stringify(clear)}`);
     if (!offered.length) await picture('heist-offer');
     offered.push(offer);
     await choose('deeper');
@@ -335,7 +335,10 @@ for (let i = 0; i < count; i++) {
   if (i < count - 1) {
     if (await letBatIn(page)) step('the bat flies in, and its beat goes on from the window');
     // The picture is of whoever is next, where they were, and the next beat's line.
-    await isAt(last.get(whose[i + 1])!, whose[i + 1]);
+    // After an offer, they begin beside where it was taken.
+    const begins = await here();
+    if (further && whose[i + 1] !== whose[i]) assert.ok(Math.hypot(begins.x - further.x, begins.z - further.z) < 2.5, `the ${whose[i + 1]} begins at ${JSON.stringify(begins)}, and the offer was taken at ${JSON.stringify(further)}`);
+    else await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
     if (pictures) await page.waitForTimeout(600);
     if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);

@@ -99,7 +99,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   function end(isRound: boolean) {
     wentRound = isRound;
     happens(isRound ? 'another way' : 'past');
-    result = judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: timesCaught === 0 && noises === 0 ? 1 : 0, lost: cost });
+    result = { ...judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: timesCaught === 0 && noises === 0 ? 1 : 0, lost: cost }), ...(isRound && { isMissed: true }) };
   }
 
   function once(asked: Asked) {
