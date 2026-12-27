@@ -20,6 +20,10 @@ The step is two stairs high because, near the middle of a spiral stair, the body
 
 - **Ticks.** Movement is worked out 60 times a second, in steps of the same length however fast pictures are drawn, so the same inputs always give the same path. `walk.ts` turns real time into ticks, and smooths the view between them and up steps.
 - **The body** is an upright cylinder that starts one step's height above the feet. What is lower passes under it and is stepped on to. What is higher pushes the body away, level, which makes it slide along walls.
+- **Going round** (`wayRound`). Sliding alone stops a body dead on what it meets square on: a doorway's jamb, the edge of an open leaf, a pillar. So when something keeps it below 0.7 of its pace, it looks for a way that its whole body can walk, and steps that way at the same pace, until it is past:
+  - **round to an opening** close by: up to 0.48 m to either side for one who walks square on, 0.8 m for one who already heads that way, and 0.32 m back against that. An opening is somewhere the body could go on for 0.64 m, with ground under it, so no recess and no drop counts. The least turn is taken, and of two ways the nearer.
+  - **on through a doorway** it is in already, along its sides and off any moulding or leaf that stands out into it, where sliding would creep.
+  - It is only ever moved as walking moves it, so it goes through nothing. Along a plain wall it slides as before. Someone who walks past a doorway goes on past, unless they have drifted more than half their body into it.
 - **The ground** is looked for straight down from one step up. While standing, the feet follow it down by up to a step; further than that is a fall. A place where the body would not fit is never entered.
 - **Slopes** up to about 58° can be climbed, which follows from the step and the body's width.
 
