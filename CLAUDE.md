@@ -32,6 +32,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
   - Weathering of the stone, and ivy, wisteria and roses on the walls: `src/castle/weathering.ts`, `rainStreaks.ts` and `wallPlants.ts`, with pictures from `src/materials/climbers.ts` ([docs/WEATHERING.md](docs/WEATHERING.md)).
+  - The one plant of each house on its castle's walls (roses, creeper, brambles, wisteria, honeysuckle, old ivy, vine): painted in `src/materials/housePlants.ts`, grown by `src/castle/housePlants.ts` ([docs/WEATHERING.md](docs/WEATHERING.md), *A plant for each house*).
   - The castle's grounds (lawns and garden plots, which the road goes through): `src/castle/grounds.ts` ([docs/GROUNDS.md](docs/GROUNDS.md)).
   - Walkways at height (galleries, balconies, stairs up courts' walls, stone balustrades) and cloisters: placed on the finished plan by `src/floorplan/walkways.ts`, built by `src/castle/walkways.ts`, with the balusters in `src/props/balusters.ts` ([docs/WALKWAYS.md](docs/WALKWAYS.md)).
   - Arms (shields, weapons and armour on the walls): sized in `src/armsFitting.ts`, painted in `src/materials/arms.ts`, made in `src/props/arms.ts`, placed by `src/castle/furnish.ts` ([docs/ARMS.md](docs/ARMS.md)).
