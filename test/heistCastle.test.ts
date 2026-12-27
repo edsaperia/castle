@@ -83,6 +83,7 @@ describe('a heist written before its castle', () => {
     }));
     expect(empty(1)).toEqual([]);
     expect(empty(2)).toEqual([]);
+    expect(SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => [1, 2, 3].filter((round) => !writeAsk(seed, crew, 3, 'everyRound').stops.some((stop) => stop.round === round && stop.thing))))).toEqual([]);
     // With all three, a round of rooms that can have nothing is left as it was, for the castles built round them to stay the same.
     for (const round of empty(3)) expect(round.map(({ purpose }) => purpose).sort()).toEqual(['guard room', 'stables']);
   });

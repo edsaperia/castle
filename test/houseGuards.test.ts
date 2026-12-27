@@ -1,0 +1,169 @@
+// The guards of the houses: their files, what they do as their bodies go, and their arms on the castle's cloths.
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { readAddress, writeAddress } from '../src/castle/address';
+import { newStance, readModel, sampleClip, type Model } from '../src/crew/storybook/readModel';
+import type { GuardBody } from '../src/guards/guards';
+import { createGuardActing } from '../src/guards/storybook/acting';
+import { GUARD_MODELS } from '../src/guards/storybook/houses';
+import { createHouseGuard } from '../src/guards/storybook/view';
+import { HOUSE_NAMES, houseOf, nameHouse, namedHouses, takeHouses } from '../src/houses';
+import { housesOf } from '../src/materials/flags';
+import { readRecipe } from '../src/recipe/recipe';
+import { metres } from '../src/scale';
+
+const HOUSES = Object.keys(GUARD_MODELS) as (keyof typeof GUARD_MODELS)[];
+const files = Object.fromEntries(HOUSES.map((house) => [house, readFileSync(`src/guards/storybook/${house}.glb`)]));
+const read = (house: string): Model => { const file = files[house]; return readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); };
+const models = Object.fromEntries(HOUSES.map((house) => [house, read(house)]));
+
+const STILL: GuardBody = { x: 0, y: 0, z: 0, yaw: 0, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0, hasLantern: true };
+const TICK = 1 / 60;
+const EVERY = ['stand', 'walk', 'lead', 'run', 'turn', 'wonder', 'alarm', 'hold up', 'holding', 'fall', 'asleep', 'get up', 'habit begins', 'habit', 'habit ends'];
+
+/** The lowest of him, in metres, of the corners that go mostly with none of some bones. */
+function lowest(guard: ReturnType<typeof createHouseGuard>, model: Model, without: readonly string[]): number {
+  const mesh = guard.object.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  const left = new Set(without.map((name) => model.bones.findIndex((bone) => bone.name === name)));
+  const index = mesh.geometry.getAttribute('skinIndex');
+  const at = new THREE.Vector3();
+  let low = Infinity;
+  for (let i = 0; i < index.count; i++) {
+    if (left.has(index.getX(i))) continue;
+    mesh.getVertexPosition(i, at);
+    low = Math.min(low, at.applyMatrix4(mesh.matrixWorld).y);
+  }
+  return low / metres(1);
+}
+
+describe.each(HOUSES)('House %s', (house) => {
+  const model = models[house];
+
+  it('has a small file with every movement, whose rounds close', () => {
+    expect(files[house].byteLength).toBeLessThan(215_000);
+    expect(model.triangles.length / 3).toBeLessThan(3800);
+    for (const name of EVERY) expect(model.clips[name], name).toBeDefined();
+    const [first, last] = [newStance(model), newStance(model)];
+    for (const clip of Object.values(model.clips).filter(({ loops }) => loops)) {
+      sampleClip(model, clip, 0, first);
+      sampleClip(model, clip, 1, last);
+      for (let i = 0; i < first.turns.length; i += 4) {
+        const same = Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + first.turns[i + k] * last.turns[i + k], 0));
+        expect(same, `${clip.name} ${model.bones[i / 4].name}`).toBeGreaterThan(0.999);
+      }
+    }
+  });
+
+  it('keeps his feet on the floor as he stands, walks and runs, and lies on it when he is down', () => {
+    const guard = createHouseGuard(model);
+    const held = ['halberd', 'lantern', 'treat'];
+    for (const speed of [0, 1.1, 2.9]) {
+      const lows: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        guard.show({ ...STILL, speed: metres(speed) }, 1 / 20, 1, true);
+        // While one movement becomes another his feet are between the two.
+        if (i > 5 && i % 3 === 0) lows.push(lowest(guard, model, [...held, 'capeL2', 'capeM2', 'capeR2']));
+      }
+      expect(Math.min(...lows), `${speed} m/s`).toBeGreaterThan(-0.03);
+      expect(Math.max(...lows), `${speed} m/s`).toBeLessThan(0.08);
+    }
+    for (let i = 0; i < 60; i++) guard.show({ ...STILL, state: 'stunned', down: 1 }, 1 / 20, 1, true);
+    expect(guard.acting.clip).toBe('asleep');
+    expect(Math.abs(lowest(guard, model, held))).toBeLessThan(0.08);
+    guard.dispose();
+  });
+
+  it('falls asleep on duty, and is up again before he goes on', () => {
+    const acting = createGuardActing(model);
+    const seen: string[] = [];
+    const go = (seconds: number, body: Partial<GuardBody>) => {
+      for (let t = 0; t < seconds; t += TICK) {
+        acting.tick(TICK, { ...STILL, ...body });
+        if (seen.at(-1) !== acting.clip) seen.push(acting.clip);
+      }
+    };
+    go(1, { speed: metres(1.1) });
+    go(3, { state: 'stunned', down: 1 });
+    expect(acting.performance.face.asleep).toBe(1);
+    go(0.3, { state: 'stunned', down: 0.5 });
+    go(3, { state: 'searching', speed: metres(1.8) });
+    expect(seen).toEqual(['walk', 'fall', 'asleep', 'get up', 'stand', 'walk']);
+  });
+
+  it('puts down what he holds and leaves it there, whatever he does meanwhile', () => {
+    const guard = createHouseGuard(model);
+    const at = new THREE.Vector3();
+    const places: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      guard.show({ ...STILL, act: { clip: 'holding' } }, TICK * 2, 1, true);
+      if (i > 20) places.push(guard.at('halberd', at).toArray().map((value) => value.toFixed(3)).join());
+    }
+    expect(new Set(places).size).toBe(1);
+    expect(guard.acting.put('lantern')).toBeUndefined();
+    guard.dispose();
+  });
+
+  it('does what a scene tells him once, and what follows of itself', () => {
+    const acting = createGuardActing(model);
+    const seen: string[] = [];
+    for (let t = 0; t < 4; t += TICK) {
+      acting.tick(TICK, { ...STILL, act: { clip: 'habit begins' } });
+      if (seen.at(-1) !== acting.clip) seen.push(acting.clip);
+    }
+    expect(seen).toEqual(['habit begins', 'habit']);
+    acting.tick(TICK, { ...STILL, act: { clip: 'hold up', at: 0.5 } });
+    expect(acting.performance.layers.at(-1)!.clips[0]).toMatchObject({ clip: 'hold up', at: 0.5 });
+  });
+});
+
+it('Crumb has a biscuit in his habit, and only there', () => {
+  const acting = createGuardActing(models.crumb);
+  acting.tick(TICK, STILL);
+  expect(acting.showsTreat).toBe(false);
+  for (let i = 0; i < 90; i++) acting.tick(TICK, { ...STILL, act: { clip: 'habit begins' } });
+  expect([acting.clip, acting.showsTreat, acting.put('lantern') !== undefined]).toEqual(['habit', true, true]);
+});
+
+describe('whose castle it is', () => {
+  afterEach(() => { for (const [seed] of namedHouses()) nameHouse(seed); });
+
+  it('is in the arms of its seed, and its guests keep theirs', () => {
+    const before = housesOf(7);
+    nameHouse(7, 'crumb');
+    const [own, ...guests] = housesOf(7);
+    expect(own).toMatchObject({ field: [79, 168, 224], metal: [255, 255, 255], division: 'sides' });
+    expect(guests).toEqual(before.slice(1));
+    expect(housesOf(8)).toEqual(housesOf(8));
+    nameHouse(7, 'none');
+    expect(housesOf(7)).toEqual(before);
+  });
+
+  it('is told to another thread, and only what there is', () => {
+    nameHouse(3, 'drool');
+    nameHouse(4, 'nobody' as 'none');
+    const told = structuredClone(namedHouses());
+    takeHouses([]);
+    expect(houseOf(3)).toBeUndefined();
+    takeHouses(told);
+    expect([houseOf(3), houseOf(4)]).toEqual(['drool', undefined]);
+  });
+
+  it.each(HOUSE_NAMES)('gives House %s a beast that fills its shield', (house) => {
+    nameHouse(1, house);
+    const [{ figure }] = housesOf(1);
+    let on = 0;
+    for (let i = 0; i < 400; i++) if (figure((i % 20) / 10 - 0.95, Math.floor(i / 20) / 10 - 0.95)) on++;
+    expect(on).toBeGreaterThan(60);
+    expect(on).toBeLessThan(280);
+  });
+
+  it('is named by the recipe and the address', () => {
+    expect(readRecipe({ house: 'dangle' })).toMatchObject({ ok: true, recipe: { house: 'dangle' } });
+    expect(readRecipe({ house: 'fox' as 'none' }).ok).toBe(false);
+    const { recipe } = readAddress('?seed=3&house=crumb');
+    expect(recipe.house).toBe('crumb');
+    expect(new URLSearchParams(writeAddress('?seed=3', { symmetry: 'mirror', curtainWall: 'square', house: 'crumb' }, 3)).get('house')).toBe('crumb');
+    expect(new URLSearchParams(writeAddress('?seed=3&house=crumb', { symmetry: 'mirror', curtainWall: 'square' }, 3)).get('house')).toBeNull();
+  });
+});

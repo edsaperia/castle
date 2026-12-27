@@ -1,5 +1,7 @@
-// Whose table it is: the tavern near a castle, who sits there, and what they wear. A campaign's castles are named here by their
-// fixed names; every other castle has the smoky corner, with all four (docs/TAVERN.md, *A tavern for each castle*).
+// Whose table it is: the tavern near a castle, who sits there, and what they wear. Who goes to a castle of the campaign, and
+// whom it frees, is said with the castles themselves; its tavern and the outfit are said here, by its id. Every other castle
+// has the smoky corner, with all four (docs/TAVERN.md, *A tavern for each castle*).
+import { castleNamed, crewOf } from '../campaign/castles';
 import type { Outfit } from '../crew/storybook/outfits';
 import { SITTERS, type Sitter } from './crewAtTable';
 import { TAVERNS, type TavernName } from './taverns';
@@ -15,14 +17,17 @@ export interface Table {
 
 export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 2 };
 
-const AT_CASTLES: Readonly<Record<string, Table>> = {
-  mousehold: { at: 'barn', crew: ['fox'], freed: 'mouse', outfit: 1 },
-  'belfry-crag': { at: 'corner', crew: ['fox', 'mouse'], freed: 'bat', outfit: 2 },
-  houndsmoor: { at: 'shepherds', crew: ['fox', 'mouse', 'bat'], freed: 'dachshund', outfit: 3 },
+/** A castle that is not here yet has the corner, in what they have always worn. */
+const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
+  mousehold: { at: 'barn', outfit: 1 },
+  houndsmoor: { at: 'shepherds', outfit: 3 },
 };
 
-/** The table for a castle of that name, or the one for any other. */
-export const tableAt = (castle: string | null | undefined): Table => (castle && Object.hasOwn(AT_CASTLES, castle) ? AT_CASTLES[castle] : ANY_TABLE);
+/** The table for the campaign's castle of that id, or the one for any other. */
+export function tableAt(id: string | null | undefined): Table {
+  const castle = castleNamed(id ?? null);
+  return castle ? { ...ANY_TABLE, ...NEAR[castle.id], crew: crewOf(castle), ...(castle.frees && { freed: castle.frees }) } : ANY_TABLE;
+}
 
 /** Those who sit there at home, after a win or without one. */
 export const homeAt = ({ crew, freed }: Table, isWon: boolean): readonly Sitter[] => SITTERS.filter((who) => crew.includes(who) || (isWon && who === freed));
