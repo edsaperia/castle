@@ -79,10 +79,10 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
   const PAWS = /^(hand|fing)/;
 
   describe('its file', () => {
-    it('is light enough for a phone: under 500 KB, 3,000 triangles and one draw besides its shadow', () => {
+    it('is light enough for a phone: under 350 KB, 3,000 triangles and one draw besides its shadow', () => {
       const triangles = model.triangles.length / 3;
       console.log(`the ${who}: ${triangles} triangles, ${model.bones.length} bones, ${Object.keys(model.clips).length} clips, ${Math.round(bytes().byteLength / 1000)} KB`);
-      expect(bytes().byteLength).toBeLessThan(500_000);
+      expect(bytes().byteLength).toBeLessThan(350_000);
       expect(triangles).toBeLessThan(3000);
       const meshes: THREE.Mesh[] = [];
       figure.object.traverse((one) => { if (one instanceof THREE.Mesh) meshes.push(one); });
@@ -131,6 +131,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       // Turned on the spot, as by what it aims at; pulled in by the hook; and on the rope and the wall and ceiling without moving.
       for (const yaw of [2, -2]) play(60, () => ({ player: at(0, 0, 0), doing: { aim: { yaw, pitch: 0 } } }), note);
       play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: true } } }), note);
+      play(60, () => ({ player: at(0, 0, 0), doing: { play: 'take', tableAt: 0.9 } }), note);
       for (const doing of [WALL_AHEAD, CEILING, ROPE]) play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing }), note);
       expect(Object.keys(model.clips).filter((clip) => !played.has(clip))).toEqual([]);
     });
@@ -282,6 +283,70 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
         // They are up before it, higher than it carries.
         expect(figure.pawsAt().y * 2).toBeGreaterThan(holdsAt + 0.15);
       });
+    });
+  });
+
+  describe('its movements for the scenes', () => {
+    const metresOf = ({ x, y, z }: { x: number; y: number; z: number }) => new THREE.Vector3(x, y, z).multiplyScalar(2);
+    const pictures = (seconds: number) => Math.round(seconds / TICK);
+
+    it.each([0.6, 0.75, 0.9])('has both paws about a thing on a table %s m high as it takes it, and then lifts it', (tableAt) => {
+      const { taken } = model.clips.take.marks;
+      const places: THREE.Vector3[] = [];
+      play(pictures(1.9), () => ({ player: at(0, 0, 0), doing: { play: 'take', tableAt } }), (pose, i) => {
+        posed(pose);
+        if (i === pictures(taken)) {
+          for (const [side, sign] of [['L', -1], ['R', 1]] as const) {
+            const paw = corners(figure, new RegExp(`^(hand|fing)${side}`));
+            // The lowest of it is on the table, within 3 cm, and it is on its own side of the thing.
+            expect(Math.abs(least(paw.map(({ y }) => y)) - tableAt), side).toBeLessThan(0.03);
+            expect((sign * paw.reduce((sum, { x }) => sum + x, 0)) / paw.length, side).toBeGreaterThan(0.03);
+          }
+        }
+        places.push(metresOf(figure.pawsAt()));
+      });
+      // Within its reach, before it; and held before its chest or its face at the end, wherever it was from.
+      const [from, held] = [places[pictures(taken)], places.at(-1)!];
+      expect(-from.z).toBeGreaterThan(0.25);
+      expect(-from.z).toBeLessThan(0.6);
+      expect(-held.z).toBeGreaterThan(0.15);
+      expect(Math.abs(held.x)).toBeLessThan(0.03);
+      if (tableAt < 0.7) expect(held.y).toBeGreaterThan(from.y);
+    });
+
+    it('puts away what it holds from where it held it, and is done with it by the time it says', () => {
+      const { gone } = model.clips['put away'].marks;
+      const places: THREE.Vector3[] = [];
+      const motion = play(pictures(1.9), () => ({ player: at(0, 0, 0), doing: { play: 'take' } }), (pose) => { posed(pose); places.push(metresOf(figure.pawsAt())); });
+      const held = places.at(-1)!;
+      play(pictures(gone) + 1, () => ({ player: at(0, 0, 0), doing: { play: 'put away' } }), (pose) => { posed(pose); places.push(metresOf(figure.pawsAt())); }, motion);
+      expect(places[pictures(1.9)].distanceTo(held)).toBeLessThan(0.02);
+      // Drawn in against its body, and down.
+      expect(places.at(-1)!.y).toBeLessThan(held.y - 0.05);
+      expect(-places.at(-1)!.z).toBeLessThan(-held.z);
+    });
+
+    it('goes from each to the next with no bone that jumps', () => {
+      const turns = new Map<string, THREE.Quaternion>();
+      let most = { by: 0, what: '' };
+      const motion = createMotion(0, fox.habits);
+      const own = ['take', 'put away', 'wave on', 'fly', 'glide', 'out over the sill', 'on to the sill', 'out of the hole'].filter((clip) => clip in model.clips);
+      for (const clip of own) {
+        const { seconds, isAway } = model.clips[clip];
+        play(pictures(seconds) + 20, () => ({ player: at(0, 0, 0), doing: { play: clip, banks: 1 } }), (pose, i) => {
+          for (const bone of meshOf(posed(pose)).skeleton.bones) {
+            const { name } = bone;
+            const seen = model.hangs.includes(name) ? bone.getWorldQuaternion(new THREE.Quaternion()) : bone.quaternion.clone();
+            const by = turns.get(name)?.angleTo(seen) ?? 0;
+            // One that begins away from its place is cut to.
+            if (by > most.by && !(i === 0 && isAway[0])) most = { by, what: `${name} in ${clip}, picture ${i}` };
+            turns.set(name, seen);
+          }
+        }, motion);
+        turns.clear();
+      }
+      // As for the rest of what it does.
+      expect(most.by, most.what).toBeLessThan(0.7);
     });
   });
 
@@ -603,5 +668,99 @@ describe('the storybook dachshund, which goes on all fours', () => {
       expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe('what only one of them does', () => {
+  const metresOf = (value: number) => value * 2;
+  /** One of them doing something from its beginning: its lowest and highest corner, in metres, and any bone, at any second of it. */
+  function doing(who: string, what: Doing, standing = true) {
+    const file = readFileSync(new URL(`../src/crew/storybook/${who}.glb`, import.meta.url));
+    const animal = animalNamed(who);
+    const model = animal.model!.give(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    const figure = createFigure(animal);
+    const motion = createMotion(0, animal.habits);
+    let mesh: THREE.SkinnedMesh;
+    figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) mesh = one; });
+    // It stands a while first.
+    for (let i = 0; i < 30; i++) motion.advance({ ...placePlayer(0, 0, 0), standing }, 1 / 60);
+    let time = 0;
+    return {
+      model,
+      until(seconds: number) {
+        while (time < seconds - 1e-6) { motion.advance({ ...placePlayer(0, 0, 0), standing }, 1 / 60, undefined, what); time += 1 / 60; }
+        figure.place(0, 0, 0, 0);
+        figure.apply(motion.pose());
+        figure.object.updateMatrixWorld(true);
+        mesh!.skeleton.update();
+        const heights = Array.from({ length: mesh!.geometry.getAttribute('position').count }, (_, i) => metresOf(mesh!.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh!.matrixWorld).y));
+        const bone = (name: string) => { const { x, y, z } = mesh!.skeleton.bones.find((one) => one.name === name)!.getWorldPosition(new THREE.Vector3()); return { x: metresOf(x), y: metresOf(y), z: metresOf(z) }; };
+        return { low: heights.reduce((a, b) => Math.min(a, b)), high: heights.reduce((a, b) => Math.max(a, b)), bone };
+      },
+    };
+  }
+
+  it('the fox goes out over a sill 0.9 m up: on it, then outside by its paws with its face over the edge, then gone', () => {
+    const out = doing('fox', { play: 'out over the sill' });
+    const sat = out.until(1.15);
+    // The sill is from 0.35 to 0.7 m before it.
+    expect(-sat.bone('hips').z).toBeGreaterThan(0.35);
+    expect(-sat.bone('hips').z).toBeLessThan(0.7);
+    expect(sat.bone('hips').y).toBeGreaterThan(0.9);
+    const hangs = out.until(1.75);
+    expect(-hangs.bone('hips').z).toBeGreaterThan(0.75);
+    expect(hangs.bone('hips').y).toBeLessThan(0.7);
+    expect(hangs.bone('head').y).toBeGreaterThan(0.9);
+    for (const paw of ['handL', 'handR']) {
+      expect(Math.abs(hangs.bone(paw).y - 0.95)).toBeLessThan(0.05);
+      expect(-hangs.bone(paw).z).toBeLessThan(0.75);
+    }
+    expect(out.until(2.6).high).toBeLessThan(0.9);
+  });
+
+  it('the fox gets on to a sill from hanging below it, and ends crouched on it', () => {
+    const up = doing('fox', { play: 'on to the sill' });
+    // It hangs there at once, and is not brought there from where it stood.
+    const first = up.until(1 / 60);
+    expect(first.low).toBeLessThan(-0.9);
+    for (const paw of ['handL', 'handR']) expect(Math.abs(first.bone(paw).y - 0.05)).toBeLessThan(0.05);
+    const last = up.until(1.4);
+    expect(Math.abs(last.low)).toBeLessThan(0.015);
+    expect(last.high).toBeLessThan(1.6);
+  });
+
+  it('the bat flies with its wingtips well over its shoulders and well under them at each beat', () => {
+    const fly = doing('bat', { play: 'fly' }, false);
+    const tips: number[] = [];
+    // A wingtip is a hand's breadth on from the last bone of the longest rib.
+    for (let i = 60; i < 120; i++) { const { bone } = fly.until(i / 60); tips.push(bone('web3L').y - bone('armL').y); }
+    expect(Math.max(...tips)).toBeGreaterThan(0.15);
+    expect(Math.min(...tips)).toBeLessThan(-0.05);
+  });
+
+  it('the bat banks by lowering the wing on the side it turns to, as much either way, and looking there', () => {
+    const level = (banks: number) => { const { bone } = doing('bat', { play: 'glide', banks }, false).until(1.6); return bone('web3L').y - bone('web3R').y; };
+    expect(Math.abs(level(0))).toBeLessThan(0.02);
+    expect(level(1)).toBeLessThan(-0.08);
+    expect(level(-1)).toBeCloseTo(-level(1), 1);
+  });
+
+  it('the dachshund comes up out of a hole: not seen, then a head, then on the ground on its feet', () => {
+    const out = doing('dachshund', { play: 'out of the hole' });
+    expect(out.until(1 / 60).high).toBeLessThan(0);
+    const peeps = out.until(0.6);
+    expect(peeps.high).toBeGreaterThan(0.3);
+    expect(peeps.bone('chest').y).toBeLessThan(0);
+    // The hole's middle is 0.6 m behind where it ends.
+    expect(Math.abs(peeps.bone('chest').z - 0.6)).toBeLessThan(0.1);
+    const stands = out.until(2.9);
+    expect(Math.abs(stands.low)).toBeLessThan(0.015);
+    expect(stands.high).toBeGreaterThan(1.5);
+  });
+
+  it('one that is asked for what it can\'t do goes on standing', () => {
+    const { low, high } = doing('mouse', { play: 'fly' }).until(0.5);
+    expect(Math.abs(low)).toBeLessThan(0.015);
+    expect(high).toBeGreaterThan(1.3);
   });
 });
