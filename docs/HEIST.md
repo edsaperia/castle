@@ -76,6 +76,13 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 - **The clock starts at the top,** and each noise on the way up has cost 3 s already.
 - **If the first beat is somebody else's,** the picture cuts to them once the fox is over.
 
+**The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
+
+- **The cut goes to the sky.** The glide is held still, as it will begin, until the cut is over. Then the beat's clock goes on by what the flight took, and 3 s for each time it was noticed; the beat's target has the flight's own time added.
+- **Its window:** the one by the room that the ask starts the bat in often looks on to a court too narrow to fly in. So the plan's way goes from another window, the one whose walk to the bat's first beat is nearest in length to the planned one; never the crown room's or the first beat's own.
+- **Too far to walk:** in 3 castles of 16 none is within 80 m of that length. Then the bat flies in at the best there is, and the picture cuts from the window to where the ask had it.
+- **It is looked for after the opening climb and before the plan is told,** 9 ms in each picture, while the crew talk at the table. All of 16 castles tried have one. It took 0.1 to 1.8 s in all on a computer.
+
 ## The signs
 
 `signs.ts` hangs them once the beats' ways are known, for the forks those ways pass; `Plan.signs` holds them, `marksOf` gives them to the guide, and the lines are told again. The shield itself is `src/props/signShield.ts`.
