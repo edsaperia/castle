@@ -26,8 +26,8 @@ export interface Grille {
   between: [string, string];
   edge: [Point, Point];
   way: 'grille' | 'greatGrille' | 'railing' | 'railingOnBase' | 'cloisterArch';
-  /** An `open arch` has nothing in it, and only a low wall to keep people on either side. */
-  kind: 'iron gate' | 'portcullis' | 'railings' | 'open arch';
+  /** An `open arch` has nothing in it, and only a low wall to keep people on either side. The last two are the dungeon's, and can be opened. */
+  kind: 'iron gate' | 'portcullis' | 'railings' | 'open arch' | 'cell bars' | 'loose stones';
 }
 
 /**

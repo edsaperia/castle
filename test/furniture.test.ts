@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { designsOf, FURNITURE_KINDS, hasCandles, hasFire, sizesOf, type FurnitureFit, type FurnitureKind } from '../src/furnitureFitting';
+import { designsOf, footOf, FURNITURE_KINDS, hasCandles, hasFire, sizesOf, type FurnitureFit, type FurnitureKind } from '../src/furnitureFitting';
 import { FURNITURE_STUFFS, furnitureBox, furnitureSheet } from '../src/materials/furniture';
 import { createMaterialLibrary } from '../src/materials/library';
 import { furniture } from '../src/props/furniture';
@@ -19,12 +19,12 @@ describe('furniture', () => {
     })));
   }, 20_000);
 
-  it('is as large as its fit says, its back to the wall and its feet on the floor', () => {
-    for (const { name, fit: { width, depth, height }, shapes } of made) {
+  it('is as large as its fit says, its back to the wall and its feet on the floor, or as far over it as it hangs', () => {
+    for (const { name, kind, fit: { width, depth, height }, shapes } of made) {
       const box = new THREE.Box3();
       for (const { geometry } of shapes) box.union(new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute));
       // Within a centimetre each way, and two across a tub or a table's seats.
-      for (const [is, asked, by] of [[box.min.x, -width / 2, 0.02], [box.max.x, width / 2, 0.02], [box.min.y, 0, 0.006], [box.max.y, height, 0.01], [box.min.z, 0, 0.01], [box.max.z, depth, 0.01]] as const) {
+      for (const [is, asked, by] of [[box.min.x, -width / 2, 0.02], [box.max.x, width / 2, 0.02], [box.min.y, footOf(kind), footOf(kind) ? 0.03 : 0.006], [box.max.y, height, 0.01], [box.min.z, 0, 0.01], [box.max.z, depth, 0.01]] as const) {
         expect(Math.abs(is - asked), `${name}: ${is} for ${asked}`).toBeLessThanOrEqual(by);
       }
       expect(box.min.z, name).toBeGreaterThan(-0.001);

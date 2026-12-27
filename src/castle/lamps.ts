@@ -2,8 +2,7 @@
 // large the castle, what lights a stone is always a short list.
 import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
-import { isWayThrough, type Room } from '../floorplan/floorPlan';
-import type { StopPurpose } from '../recipe/criticalRoute';
+import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
@@ -47,7 +46,7 @@ const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach
 /** Torches are fixed this high over the floor: over the player's head where they stand out. */
 const TORCH_HEIGHT = 0.9;
 /** Rooms that a heist's plan asked for that may have a fireplace. */
-const WARM: ReadonlySet<StopPurpose> = new Set(['great hall', 'games room', 'bath room']);
+const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bath room']);
 /** Two torches of one room are at least so far apart: 5 m. */
 const TORCHES_APART = 2.5;
 /** From a corner's two walls to the middle of a candelabrum. */
@@ -187,6 +186,9 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     const isLit = (share: number) => chance(`lit ${room.id}`) < share;
     // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
     if (room.kind === 'chamber' && storeys.dropOf(room) > 0) return [...chandeliers(room, 2), ...fire(room), ...candelabra(room, 2)];
+    // One lamp for the gaoler, and none for whoever is locked up.
+    if (room.purpose === 'dungeon') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
+    if (room.purpose === 'dungeon cell') return [];
     switch (workRooms.get(room.id)?.use) {
       // A kitchen has the light of its own hearth besides (`furnish.ts`), and its walls are all wanted.
       case 'kitchen': return chandeliers(room, 2);

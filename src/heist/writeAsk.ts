@@ -106,7 +106,7 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       return { from: from.id, to: to.id, climb, mostRooms: climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
     });
   });
-  return { stops, ways };
+  return { stops, ways, dungeon: true };
 }
 
 /**

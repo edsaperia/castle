@@ -22,6 +22,9 @@ export type RoomKind =
   | 'gateHall' | 'topRoom' | 'destinationRoom' | 'greatHall' | 'chamber' | 'towerRoom'
   | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister' | 'crypt' | 'cellar' | 'storeRoom';
 
+/** What a room is asked to be: a stop's, or a cell of the dungeon, which is no stop of anybody's. */
+export type RoomPurpose = StopPurpose | 'dungeon cell';
+
 export interface Room {
   id: string;
   kind: RoomKind;
@@ -36,8 +39,8 @@ export interface Room {
   place: string | null;
   /** The topology connection it is part of, for a corridor or a stair between two places. */
   connection: { from: string; to: string } | null;
-  /** Only for a stop of a critical route: what it is to be furnished for. */
-  purpose?: StopPurpose;
+  /** Only for a stop of a critical route, or its dungeon: what it is to be furnished for. */
+  purpose?: RoomPurpose;
 }
 
 /** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
@@ -265,6 +268,20 @@ export interface Underground {
   wayUnder: WayUnder | null;
 }
 
+/**
+ * Where whoever is caught is locked up: the gaoler's room, and one to three cells beside it, each a room of one grid cell
+ * with bars for one of its sides. The bars are no opening of the plan's, so no way goes through them.
+ */
+export interface Dungeon {
+  /** The gaoler's room, and the floor: below ground, or high up in a castle with nothing there. */
+  room: string;
+  floor: number;
+  /** Each cell's room and grid cell, and the bars' edge, with the cell on the gaoler's side of it. */
+  cells: { room: string; cell: string; from: string; edge: [Point, Point] }[];
+  /** A wall between a cell and another room, which can be broken through from there: that room and its cell, the dungeon's, and the edge. */
+  breach: { room: string; from: string; cell: string; edge: [Point, Point] } | null;
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -336,6 +353,8 @@ export interface FloorPlan {
   channel?: Channel;
   /** In a castle that asks for floors below ground. `floors` are only those from the ground up. */
   underground?: Underground;
+  /** In a castle whose critical route asks for one, if there was a place for it. */
+  dungeon?: Dungeon;
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */
