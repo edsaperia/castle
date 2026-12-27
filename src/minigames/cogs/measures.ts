@@ -44,6 +44,8 @@ export const HELP = { after: 1.25, quiet: 7 } as const;
 export const PACE = { drives: 1.1, home: 30 } as const;
 /** From when every wheel turns as it should, in seconds: it runs faster, strikes so many times, and is over. */
 export const RUNS = { faster: 0.5, strikes: 1.3, each: 0.55, times: 3, over: 3.8 } as const;
+/** The same where it lifts a grille: the picture goes to it, it goes up for so long, and it is over. And before it all, how long the grille is looked at. */
+export const LIFTS = { goes: 1, comes: 0.9, from: 2, takes: 1.7, over: 4.6, first: 1.1 } as const;
 
 export const UNIT = metres(0.07);
 /** The bench it lies on: how high, and the middle of the board and the leather beside it, in its own units. */

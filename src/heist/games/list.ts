@@ -5,7 +5,9 @@ import { cogs } from './cogs';
 import type { HeistGame } from './game';
 import { box } from './box';
 import { paw } from './paw';
+import { brew } from './brew';
 import { shot } from './shot';
+import { echo } from './echo';
 import { swing } from './swing';
 import { swoop } from './swoop';
 import { topple } from './topple';
@@ -15,13 +17,15 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   shot,
   trap,
   swoop,
+  swing,
+  echo,
   barge,
   bank,
   topple,
-  swing,
   box,
   paw,
   cogs,
+  brew,
 ];
 
 export const heistGameNamed = (name: string | null | undefined, games: readonly HeistGame[] = HEIST_GAMES): HeistGame | undefined => games.find((one) => one.name === name);

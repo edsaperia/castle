@@ -23,8 +23,9 @@ export function saysNow({ time, doing, happenings, ahead, isAlone }: SwingRun): 
   return ahead?.isGood ? 'Now, let go.' : undefined;
 }
 
-export function resultWords({ course, turns, misses, joined }: SwingRun): string {
+export function resultWords({ course, turns, misses, joined, style }: SwingRun): string {
   const did = turns > 0 ? `, ${many(turns, 'turn')} in the air` : '';
-  if (misses === 0 && joined === course.things.length - 1) return `All in one line${did}.`;
-  return misses === 0 ? `Never touched the floor${did}.` : `There, with ${many(misses, 'flap')}${did}.`;
+  const worth = style > 0 ? ` Style ${style}.` : '';
+  if (misses === 0 && joined === course.things.length - 1) return `All in one line${did}.${worth}`;
+  return misses === 0 ? `Never touched the floor${did}.${worth}` : `There, with ${many(misses, 'flap')}${did}.${worth}`;
 }
