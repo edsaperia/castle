@@ -181,7 +181,7 @@ describe('a plan for a castle', () => {
     const problems = checkPlan(broken, dressed, graph, level).join('\n');
     expect(problems).toMatch(/beat 1 .*needs "a door unlocked", which no beat before leaves/);
     expect(problems).toMatch(/beat 2 .*no such room/);
-    expect(problems).toMatch(/beat 3 .*does not start where the beat before ended/);
+    expect(problems).toMatch(/beat 3 .*does not start where fox’s beat before ended/);
     expect(problems).toMatch(/beat 3 .*its way is broken/);
     expect(problems).toMatch(/beat 3 .*its words name courtyard-99, which is not on the way/);
     // With a slower way, a fact no one leaves is no fault.

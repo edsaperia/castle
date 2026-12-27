@@ -15,7 +15,7 @@ export interface Spot { readonly x: number; readonly y: number; readonly z: numb
 export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing }
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
-export interface Says { readonly task: string; readonly now?: string }
+export interface Says { readonly task: string; readonly now?: string; /** What there is only so much of: "4 bolts". */ readonly left?: string }
 
 /** A minigame under way. */
 export interface Playing {
@@ -30,6 +30,8 @@ export interface Playing {
   readonly button: string;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
   readonly meter: number | undefined;
+  /** What the meter is of, in a word. */
+  readonly meterName: string;
   readonly seconds: number;
   readonly par: number;
   /** What aims, if anything does, in the middle of the picture: how steady it is, whether it is on its mark, and how nearly ready, each from 0 to 1. */

@@ -1,0 +1,207 @@
+"""What clips are made with: curves through keys, feet that stay where they are put, paws put where they are wanted, and a tail
+that follows. A clip is a function of how far through itself it is, 0 to 1, that gives a `Pose`; `fox_moves.py` has the fox's.
+
+Everything is in the model's own units and axes: it faces -y, its left is +x, up is +z. `SCALE` metres go to a unit.
+"""
+import math
+import numpy as np
+from crewkit import A, Pose, euler, lerp, rad, rx, rz, unit
+
+SCALE = 1.13
+
+
+def m(metres):
+    return metres / SCALE
+
+
+def ease(u):
+    u = min(1, max(0, u))
+    return u * u * (3 - 2 * u)
+
+
+def keys(t, *points, loop=False):
+    """A smooth curve through (time, value) points: it stops at the ends, or goes round. Two points alike hold still between them."""
+    T = np.array([p[0] for p in points], float)
+    V = np.array([np.asarray(p[1], float) for p in points])
+    if loop:
+        t = t % 1
+        T = np.r_[T[-1] - 1, T, T[0] + 1]
+        V = np.concatenate([V[-1:], V, V[:1]])
+    if t <= T[0]:
+        return V[0]
+    if t >= T[-1]:
+        return V[-1]
+    i = int(np.searchsorted(T, t, 'right')) - 1
+    h = T[i + 1] - T[i]
+    s = (np.diff(V, axis=0).T / np.diff(T)).T
+
+    def slope(k):
+        # Level at the ends, at a hold and at a peak, so that nothing overshoots what was asked for.
+        if loop and k == 0:
+            return slope(len(T) - 2)
+        if loop and k == len(T) - 1:
+            return slope(1)
+        if k == 0 or k == len(T) - 1:
+            return V[0] * 0
+        a, b = s[k - 1], s[k]
+        same = a * b > 0
+        return np.where(same, 2 * a * b / np.where(same, a + b, 1), 0)
+    u = (t - T[i]) / h
+    return V[i] * (1 + 2 * u) * (1 - u) ** 2 + V[i + 1] * u * u * (3 - 2 * u) + h * (slope(i) * u * (1 - u) ** 2 - slope(i + 1) * u * u * (1 - u))
+
+
+def wave(t, late=0., n=1):
+    return math.sin(2 * math.pi * (t * n - late))
+
+
+# the sole: the ball it rolls over, the heel it lands on, and the ankle, from the point under the ankle
+BALL, HEEL, ANKLE = A(0, -.122, 0), A(0, .042, 0), A(0, 0, .075)
+TOES = A(0, -.152, .006)
+
+
+class Actor:
+    """Builds one pose. Turns are in degrees; `lean` forward, `side` to its left, `turn` to its left."""
+
+    def __init__(self, shape, at=(0, 0, 0), whole=(0, 0, 0), hips=(0, 0, 0), spine=(0, 0, 0), chest=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0)):
+        self.f = shape
+        self.p = Pose(shape.RIG, at=at, turn=whole, hips=hips, spine=spine, chest=chest, neck=neck, head=head)
+        self.p.solve()
+
+    def level_head(self, look=(0, 0, 0), keep=1.0):
+        """The head turned as the world has it, whatever the body does: `keep` of the way."""
+        p = self.p
+        R, _ = p.solved['neck']
+        want = p.turn @ euler(*look)
+        own = R.T @ want
+        p.rots['head'] = _part(own, keep)
+        p._one('head')
+        p._below('head')
+        return self
+
+    def foot(self, s, x, y, z=0., pitch=0., yaw=0., knee=0., roll=0.):
+        """A sole put on the ground at (x, y), or z over it; pitch lifts the heel (+) or the toes (-); knee turns the knee out."""
+        sg = 1 if s == 'L' else -1
+        Y = rz(sg * yaw)
+        o = A(sg * x, y, z)
+        pivot = BALL if pitch > 0 else HEEL
+        R = Y @ rx(pitch) @ euler(0, sg * roll, 0)
+        # Rolled up on to its toes, they are the lowest of it, and stay on the ground.
+        under = min(0, (R @ (TOES - pivot))[2]) if pitch > 0 else 0
+        ankle = o + Y @ pivot + R @ (ANKLE - pivot) - A(0, 0, under)
+        k = rad(knee + yaw * .6)
+        self.p.reach(self.f.LEG[s], ankle, (sg * math.sin(k), -math.cos(k), .15), R, rest_bend=(0, -1, 0))
+        return self
+
+    def leg(self, s, ankle, bend, end):
+        self.p.reach(self.f.LEG[s], ankle, bend, end, rest_bend=(0, -1, 0))
+        return self
+
+    def hand(self, s, at, bend, d, palm, of='chest'):
+        """A paw put at a place: given as in the body at rest (of the chest, so that it goes with it), or in the world."""
+        sg = 1 if s == 'L' else -1
+        p = self.p
+        q = lambda v: A(sg * v[0], v[1], v[2])
+        at, bend, d, palm = q(at), q(bend), q(d), q(palm)
+        if of == 'world':
+            p.reach(self.f.ARM[s], at, bend, p.paw(s, d, palm))
+        else:
+            R, o = p.solved[of]
+            rest = self.f.RIG.at(of)
+            p.reach(self.f.ARM[s], R @ (at - rest) + o, R @ bend, R @ p.paw(s, d, palm))
+        return self
+
+    def curl(self, left, right=None):
+        """The fingers: 0 as they are at rest, 1 closed round something."""
+        for s, c in (('L', left), ('R', left if right is None else right)):
+            sg = 1 if s == 'L' else -1
+            rest = self.f.RIG
+            d = unit(rest.at('hand' + s) - rest.at('fore' + s))
+            pm = A(-sg * .8, 0, -.4)
+            pm = unit(pm - d * pm.dot(d))
+            self.p.rots['fing' + s] = _about(np.cross(d, pm), 78 * c)
+            self.p._one('fing' + s)
+        return self
+
+    def tail(self, up, left, lift, swing, wag=0., late=0., along=.09, t=0., n=1, tip=0.):
+        """The tail: the first joint goes `up` and `left`, and each after it `lift` more and `swing` more to the left.
+        wag: a wave along it, each joint `along` of a turn later than the one before."""
+        for i, b in enumerate(self.f.TAIL):
+            v = wag * wave(t, late + along * i, n) * (.5 + .12 * i)
+            a, y = (up, left) if i == 0 else (lift * (1 + tip * (i - 4) / 4), swing)
+            self.p.rots[b] = rz(-(y + v)) @ rx(a)
+        self.p.solved.update({})
+        self.p._one('tail0')
+        self.p._below('tail0')
+        return self
+
+    def ears(self, back=0., out=0., right=None):
+        """Degrees laid back, and out to the sides."""
+        for s, b in (('L', back), ('R', back if right is None else right)):
+            sg = 1 if s == 'L' else -1
+            self.p.rots['ear' + s] = euler(-b, sg * out, 0)
+            self.p._one('ear' + s)
+        return self
+
+    def elbow_out(self, s):
+        """How many degrees that side of the cape has to lift for the elbow to stay under it."""
+        rest, (R, o) = self.f.RIG, self.p.solved['chest']
+        elbow = R.T @ (self.p.solved['fore' + s][1] - o) + rest.at('chest')
+        top, low = rest.at(f'cape{s}1'), rest.at(f'cape{s}2')
+        down = max(.10, top[2] - elbow[2])
+        cape = math.degrees(math.atan2(low[1] - top[1], top[2] - low[2]))
+        return math.degrees(math.atan2(elbow[1] + .095 - top[1], down)) - cape
+
+    def cloth(self, lift=0., side=0., ripple=0., t=0., scarf=None, spread=0., n=1):
+        """The cape lifted out behind by its middle; `side` swings it to its left; `spread` opens its edges."""
+        for s, sg, late in (('L', 1, .10), ('M', 0, 0), ('R', -1, .16)):
+            a = lift * (1 if s == 'M' else .75) + ripple * wave(t, late, n)
+            b = lift * .25 + ripple * 1.3 * wave(t, late + .18, n)
+            if sg:
+                a = max(a, self.elbow_out(s))
+            o = -sg * spread - side
+            self.p.rots[f'cape{s}1'] = euler(a, o, 0)
+            self.p.rots[f'cape{s}2'] = euler(b, o * .4, 0)
+            self.p._one(f'cape{s}1')
+            self.p._below(f'cape{s}1')
+        k = lift * 1.15 if scarf is None else scarf
+        self.p.rots['scarf1'] = euler(k + ripple * wave(t, .22, n), -side * 1.2 - 2 * ripple * .4 * wave(t, .1, n), 0)
+        self.p.rots['scarf2'] = euler(k * .3 + ripple * 1.8 * wave(t, .42, n), -ripple * wave(t, .35, n), 0)
+        self.p._one('scarf1')
+        self.p._below('scarf1')
+        return self
+
+
+def _about(axis, deg):
+    k = unit(axis)
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    a = rad(deg)
+    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
+
+
+def _part(R, k):
+    """k of a turn."""
+    c = np.clip((np.trace(R) - 1) / 2, -1, 1)
+    a = math.degrees(math.acos(c))
+    if a < 1e-4:
+        return R
+    v = A(R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1])
+    return _about(v, a * k)
+
+
+def step(phase, front, back, duty, lift, land=20, push=48, tuck=62, hold=.14):
+    """One foot through a stride: (y, z, pitch) of its sole. It is down for `duty` of it, from `front` ahead to `back` behind,
+    going back over the ground at one pace, so that it stays where it was put; then it comes through."""
+    u = phase % 1
+    if u < duty:
+        k = u / duty
+        y = lerp(-front, back, k)
+        pitch = keys(k, (0, -land), (hold, 0), (.55, 0), (1, push))
+        return y, 0., float(pitch)
+    k = (u - duty) / (1 - duty)
+    # It leaves and lands at the ground's own pace.
+    pace = (front + back) / duty * (1 - duty)
+    h00, h10, h01, h11 = 2 * k ** 3 - 3 * k ** 2 + 1, k ** 3 - 2 * k ** 2 + k, -2 * k ** 3 + 3 * k ** 2, k ** 3 - k ** 2
+    y = h00 * back + h10 * pace * .8 - h01 * front + h11 * pace * .8
+    z = lift * math.sin(math.pi * k ** .62) ** .9
+    pitch = keys(k, (0, push), (.25, tuck), (.72, 4), (1, -land))
+    return y, z, float(pitch)

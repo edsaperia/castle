@@ -10,15 +10,17 @@ import { createTargets } from '../../prototypes/hits';
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import {
-  BREATHES_IN, CAMERA, CENTRE, GASPING, LINGERS, ROPE, SHOT, SHOULDER, SIZES, STEADIES_IN, STILLEST, SWINGS_IN, SWIPE_SHARE, TURN_RATE, WIDEST, WIND,
+  BREATHES_IN, CENTRE, GASPING, HASTE, LINGERS, ROPE, SETTLES, SHOT, SHOULDER, SIZES, STEADIES_IN, STILLEST, SWINGS_IN, SWIPE_SHARE, TURN_RATE, WIDEST, WIND,
 } from './measures';
-import { middleOf, type Range } from './place';
+import { cameraAt, middleOf, type Range } from './place';
 
 export type ShotKind = 'loosed' | 'hit' | 'centre' | 'missed' | 'wound' | 'gasps' | 'empty';
 
 export interface ShotRun {
   readonly range: Range;
   readonly time: number;
+  /** How long it has taken: it stands still once all is done, though the last bell still swings. */
+  readonly took: number;
   /** The way the bow points now, sway and all; and as it was first turned. */
   readonly yaw: number;
   readonly pitch: number;
@@ -47,19 +49,14 @@ export interface ShotRun {
 }
 
 const MOST_KEPT = 24;
+/** Where the balls of a rope are, as shares of its length from its middle. */
+const ALONG = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45];
 /** Within so much of the line of sight, 6°, a mark is looked at. */
 const LOOKED_AT = 0.105;
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
 /** How long it is meant to take: to look about, and for each to be aimed at and wound for. */
 export const parOf = ({ marks }: Range): number => 5 + marks.length * 4;
-
-/** Where the camera is for a bow held at `eye` that points some way. */
-export function cameraAt(eye: Vec, yaw: number, pitch: number): Vec {
-  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  const ahead = lookWay(yaw, pitch);
-  return { x: eye.x - ahead.x * CAMERA.behind + cos * CAMERA.right, y: eye.y - ahead.y * CAMERA.behind + CAMERA.above, z: eye.z - ahead.z * CAMERA.behind - sin * CAMERA.right };
-}
 
 export function startShot(range: Range, level: Level): ShotRun {
   const { marks, round, feet, seed } = range;
@@ -80,6 +77,8 @@ export function startShot(range: Range, level: Level): ShotRun {
   let bolts = marks.length + own.spare;
   let [misses, clean] = [0, 0];
   let wasHeld = false;
+  /** How long the stick has been pushed all the way. */
+  let pushed = 0;
   let isGasping = false;
   let isOn = false;
   let lastMiss: ShotRun['lastMiss'];
@@ -92,7 +91,7 @@ export function startShot(range: Range, level: Level): ShotRun {
   };
   const middle = (i: number) => middleOf(marks[i], hitAt[i] ?? time, SWINGS_IN);
   /** The balls that a mark is hit as: a rope is a string of them. */
-  const balls = (i: number, at: Vec) => (marks[i].kind === 'rope' ? [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5].map((k) => vec(at.x, at.y + k * ROPE, at.z)) : [at]);
+  const balls = (i: number, at: Vec) => (marks[i].kind === 'rope' ? ALONG.map((k) => vec(at.x, at.y + k * ROPE, at.z)) : [at]);
 
   marks.forEach(({ kind }, i) => targets.add({
     hitAlong(ray, far) {
@@ -126,8 +125,8 @@ export function startShot(range: Range, level: Level): ShotRun {
       const own = seen(point);
       const offs = marks.flatMap((_, i) => {
         if (hitAt[i] !== undefined) return [];
-        const at = seen(middle(i));
-        return [{ right: -Math.atan2(Math.sin(own.side - at.side), Math.cos(own.side - at.side)), up: own.up - at.up }];
+        // From the nearest part of it, for a rope can only be missed to the side, or beyond its ends.
+        return balls(i, middle(i)).map(seen).map((at) => ({ right: -Math.atan2(Math.sin(own.side - at.side), Math.cos(own.side - at.side)), up: own.up - at.up }));
       });
       lastMiss = offs.sort((a, b) => Math.hypot(a.right, a.up) - Math.hypot(b.right, b.up))[0];
       tell('missed');
@@ -152,6 +151,16 @@ export function startShot(range: Range, level: Level): ShotRun {
     });
     return unit(sub(add(camera, way, far), eye));
   }
+  /** How far off the nearest mark is that is still there, as it is pointed. */
+  function nearestOff(): number {
+    const now = pointing();
+    const camera = cameraAt(eye, now.yaw, now.pitch);
+    const way = lookWay(now.yaw, now.pitch);
+    return Math.min(...marks.flatMap((_, i) => (hitAt[i] === undefined ? balls(i, middle(i)) : [])).map((ball) => {
+      const to = sub(ball, camera);
+      return Math.acos(clamp(dot(to, way) / length(to), -1, 1));
+    }));
+  }
   /** Whether a bolt loosed now would hit: flown ahead in thought, with what swings where it will be by then. */
   function wouldHit(): boolean {
     const way = aimed();
@@ -168,9 +177,14 @@ export function startShot(range: Range, level: Level): ShotRun {
 
   function step(seconds: number, asked: Asked) {
     time += seconds;
-    // Turned by the stick, gently near its middle, and by a swipe or the mouse.
+    // Turned by the stick, gently near a mark, and by a swipe or the mouse.
     const push = Math.hypot(asked.right, asked.up);
-    const rate = TURN_RATE * push * (steady > 0.5 ? 0.45 : 1) * seconds;
+    pushed = push > 0.9 && steady < 0.5 ? pushed + seconds : 0;
+    const haste = 1 + HASTE.more * clamp((pushed - HASTE.after) / HASTE.over);
+    const isNear = nearestOff() < SETTLES.within;
+    // Near a mark a hard push is slowed, and a gentle one is not.
+    const pace = steady > 0.5 ? 0.45 : isNear ? Math.min(1, SETTLES.share / (push || 1)) : haste;
+    const rate = TURN_RATE * push * pace * seconds;
     yaw += -asked.right * rate + (asked.turnLeft ?? 0) * SWIPE_SHARE;
     pitch += asked.up * rate + (asked.turnUp ?? 0) * SWIPE_SHARE;
     const side = Math.atan2(Math.sin(yaw - range.yaw), Math.cos(yaw - range.yaw));
@@ -220,6 +234,7 @@ export function startShot(range: Range, level: Level): ShotRun {
   return {
     range, par, quarrels, happenings, hitAt, middle,
     get time() { return time; },
+    get took() { return overAt ?? time; },
     get yaw() { return pointing().yaw; },
     get pitch() { return pointing().pitch; },
     get camera() { const now = pointing(); return cameraAt(eye, now.yaw, now.pitch); },

@@ -10,7 +10,6 @@ import { resultWords, saysNow, taskOf } from './words';
 
 function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
   const run = startShot(range, level);
-  const task = taskOf(range);
   const { feet } = range;
   let view: ShotView | undefined;
   const loosedAt = () => run.happenings.filter(({ kind }) => kind === 'loosed').at(-1)?.at ?? -1;
@@ -24,12 +23,13 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
     camera: () => ({ ...run.camera, yaw: run.yaw, pitch: run.pitch }),
     get says() {
       const now = saysNow(run);
-      return { task: `${task} ${run.bolts === 1 ? 'One bolt' : `${run.bolts} bolts`}.`, ...(now && { now }) };
+      return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
     get button() { return run.winding > 0 ? 'Winding' : run.steady > 0.2 ? 'Let go' : 'Hold'; },
     get meter() { return run.breath; },
+    meterName: 'Breath',
     get aim() { return { steady: run.steady, isOn: run.isOn, ready: 1 - run.winding / WIND }; },
-    get seconds() { return run.time; },
+    get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
     counts: { clean: ['one dead centre', 'dead centre'], mistakes: ['one bolt wasted', 'bolts wasted'] },

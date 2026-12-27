@@ -8,6 +8,7 @@ import { createRng } from '../rng';
 import { METRES_PER_UNIT } from '../scale';
 import type { Animal, CoreBone, Reach } from './animal';
 import { SHIN, THIGH, type Limb, type Pose } from './motion';
+import { createModelFigure, dressFor } from './storybook/modelFigure';
 
 /** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. */
 export type Attachment = 'handL' | 'handR' | 'back' | 'head';
@@ -120,8 +121,56 @@ const figureMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true,
 
 /** An animal to put in a scene. Several can share a `material`, which then outlives them. */
 export function createFigure(animal: Animal, shared?: THREE.MeshLambertMaterial): Figure {
-  const geometry = figureGeometry(animal);
   const material = shared ?? figureMaterial();
+  if (!animal.model) dressFor(material, undefined);
+  return animal.model ? createComingFigure(animal, animal.model, material, !shared) : createPartsFigure(animal, material, !shared);
+}
+
+const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'back', 'head'];
+
+/** An animal with a model file, drawn from its plain parts until its file has come: then it changes, wherever it is and whatever it has on. */
+function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>, material: THREE.MeshLambertMaterial, isOwn: boolean): Figure {
+  const object = new THREE.Group();
+  let where: Parameters<Figure['place']> | undefined;
+  let posed: Pose | undefined;
+  let isGone = false;
+  const made = (model: NonNullable<typeof source.model>) => createModelFigure(animal, model, material, shadowDisc(animal.shadow));
+  let figure: Figure = source.model ? made(source.model) : createPartsFigure(animal, material, false);
+  if (!source.model) {
+    dressFor(material, undefined);
+    void source.load().then((model) => {
+      if (!model || isGone) return;
+      const [before, next] = [figure, made(model)];
+      for (const at of ATTACHMENTS) {
+        const [old, now] = [before.attach(at), next.attach(at)];
+        // Its bones are its own; what was hung on it goes over.
+        for (const thing of [...old.children]) if (!(thing instanceof THREE.Bone)) now.add(thing);
+      }
+      object.remove(before.object);
+      before.dispose();
+      figure = next;
+      object.add(figure.object);
+      if (where) figure.place(...where);
+      if (posed) figure.apply(posed);
+    });
+  }
+  object.add(figure.object);
+  return {
+    object, material,
+    place: (...at) => figure.place(...(where = at)),
+    apply: (pose) => figure.apply(posed = pose),
+    attach: (at) => figure.attach(at),
+    pawsAt: () => figure.pawsAt(),
+    dispose() {
+      isGone = true;
+      figure.dispose();
+      if (isOwn) material.dispose();
+    },
+  };
+}
+
+function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, isOwn: boolean): Figure {
+  const geometry = figureGeometry(animal);
   const bones: Record<string, THREE.Bone> = {};
   for (const [name, [parent, at]] of Object.entries(animal.bones)) {
     const bone = new THREE.Bone();
@@ -236,7 +285,7 @@ export function createFigure(animal: Animal, shared?: THREE.MeshLambertMaterial)
     },
     dispose() {
       geometry.dispose();
-      if (!shared) material.dispose();
+      if (isOwn) material.dispose();
       (shadow.material as THREE.MeshBasicMaterial).map?.dispose();
       (shadow.material as THREE.MeshBasicMaterial).dispose();
       shadow.geometry.dispose();

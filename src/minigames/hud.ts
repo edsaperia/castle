@@ -42,6 +42,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
   meter.id = 'minigame-meter';
   meter.setAttribute('aria-hidden', 'true');
   const left = make('span', '', meter);
+  const meterName = make('b', '', meter);
   const aim = make('div', '', page);
   aim.id = 'minigame-aim';
   aim.setAttribute('aria-hidden', 'true');
@@ -68,17 +69,20 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
+      put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
       clock.classList.toggle('is-behind', playing.seconds > playing.par);
       if (says.now) put(now, says.now);
       now.classList.toggle('shown', says.now !== undefined);
       meter.classList.toggle('shown', playing.meter !== undefined && playing.meter < 0.995);
       meter.classList.toggle('low', (playing.meter ?? 1) < 0.3);
+      put(meterName, playing.meterName);
       left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
       aim.classList.toggle('shown', playing.aim !== undefined);
+      page.classList.toggle('minigame-aims', playing.aim !== undefined);
       if (playing.aim) {
         const { steady, isOn, ready } = playing.aim;
         aim.classList.toggle('on', isOn);
+        aim.classList.toggle('winding', ready < 1);
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
@@ -109,7 +113,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame');
+      page.classList.remove('minigame', 'minigame-aims');
       if (jump) put(jump, jumpWords);
     },
   };

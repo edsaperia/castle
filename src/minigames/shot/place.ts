@@ -4,12 +4,12 @@ import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import { fits } from '../../play/body';
 import { castIn } from '../../play/bolts';
-import { length, scale, sub, type Vec } from '../../play/vec';
+import { length, lookWay, scale, sub, type Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
 import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
-import { CAMERA, ROPE, SHOT, SHOULDER, SIZES, type TargetKind } from './measures';
+import { CAMERA, ROPE, SHOT, SHOULDER, SIZES, SWINGS_IN, type TargetKind } from './measures';
 
 export interface Mark {
   readonly kind: TargetKind;
@@ -36,13 +36,22 @@ export interface Range {
 
 /** The rooms it suits, the best first. */
 const KINDS: readonly Room['kind'][] = ['greatHall', 'courtyard', 'gateHall', 'topRoom', 'destinationRoom', 'chamber'];
-const CHAIN = { lantern: metres(0.4), bell: metres(0.18), rope: metres(1.3) } as const;
+const CHAIN = { lantern: metres(0.4), bell: metres(0.18), rope: ROPE } as const;
 /** How far out from its wall a thing hangs. */
 export const BRACKET = metres(0.45);
 /** Marks are at least so far apart as the shooter sees them, and all within so much of each other: in radians. */
 const APART = 0.16;
 const TOGETHER = 1.5;
-const TRIES = 26;
+const TRIES = 40;
+/** Nothing stands nearer to the camera than this, wherever it is pointed at a mark. */
+const OPEN = metres(3);
+
+/** Where the camera is for a bow held at `eye` that points some way. */
+export function cameraAt(eye: Vec, yaw: number, pitch: number): Vec {
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const ahead = lookWay(yaw, pitch);
+  return { x: eye.x - ahead.x * CAMERA.behind + cos * CAMERA.right, y: eye.y - ahead.y * CAMERA.behind + CAMERA.above, z: eye.z - ahead.z * CAMERA.behind - sin * CAMERA.right };
+}
 
 /** Where the middle of a mark is, `time` seconds in: for a rope, the middle of the part to hit. */
 export function middleOf(mark: Mark, time: number, swingsIn: number): Vec {
@@ -101,7 +110,7 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
       const reach = (kind === 'bell' ? 0 : own.swing) + SIZES[kind] + metres(0.08);
       return [-1, 0, 1].every((end) => {
         const middle = middleOf({ ...mark, swing: reach * end, phase: 0.25 }, 0, 1);
-        if (level.nearest(middle.x, middle.z, middle.y - SIZES[kind] - (kind === 'rope' ? ROPE : 0), middle.y + SIZES[kind], SIZES[kind] + metres(0.05))) return false;
+        if (level.nearest(middle.x, middle.z, middle.y - SIZES[kind] - (kind === 'rope' ? ROPE / 2 : 0), middle.y + SIZES[kind], SIZES[kind] + metres(0.05))) return false;
         const to = sub(middle, eye);
         const far = length(to);
         return !cast(eye, scale(to, 1 / far), far);
@@ -119,6 +128,15 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
   const back: Vec = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
   if (cast(eye, back, CAMERA.behind + metres(0.4))) return undefined;
   if (cast(eye, { x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) }, CAMERA.right + metres(0.3))) return undefined;
+  // And in plain sight of the camera, which is beside the bow, with nothing near filling the picture.
+  const seenFrom = (toward: number) => cameraAt(eye, toward, 0.06);
+  const isSeen = marks.every((mark) => {
+    const camera = seenFrom(mark.side);
+    const to = sub(middleOf(mark, -mark.phase * SWINGS_IN, SWINGS_IN), camera);
+    const far = length(to);
+    return !cast(camera, scale(to, 1 / far), far) && [-0.55, -0.35, -0.15, 0.15, 0.35, 0.55].every((aside) => !cast(camera, lookWay(mark.side + aside, 0), OPEN));
+  });
+  if (!isSeen) return undefined;
   return { round, seed, feet, yaw, pitch: 0.06, marks: marks.map(({ side: _, ...mark }) => mark), room: room.id };
 }
 

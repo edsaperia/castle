@@ -6,14 +6,14 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 ## What the player sees
 
-- On the road: *"Walk up to the castle. The clock starts at the gate."* for five seconds, and then the words fade, leaving the walk up to the castle (Ed's favourite part). The walk up is not timed.
-- At the gate (the first step into any of the castle's rooms) the clock starts, and the first line shows, with *"Beat 1 of 6 · on time"* under it.
+- The player starts as the fox, on the wall-walk, with the first line and *"8 beats · The clock starts as you set out"* under it. A step or two on, the clock starts, and the line under it says *"The fox · Beat 1 of 8 · on time"*.
+- At each next beat the player is the next of the crew, where that one is.
 - The way is told **in short stages as the player goes**, never a turn, an arrow, a marker, a distance or a map (Ed dislikes minimaps and waypoints): *"Through a corridor with tapestries."* Then, on reaching it, *"Up a stair."* Then *"The chapel: take the candlestick from the altar."* A stage is given where the way forks, and names what tells the player which way to take there: the next room, or the named room a corridor leads to. Where there is only one way on, nothing is said. The target time stays one for the beat.
 - **Off the way**, the stages start again from wherever the player is, to the same place, with no word of blame.
 - Climbs of several stairs one after another are one stage: *"Up the stairs to the third floor."*
 - The crown room is kept for the last beat: no way before it leads through it, and a room that could only be got to the long way round it is left for another. Once taken, the crown is gone from its stand.
 - Rooms are called what can be seen in them; corridors too, where they have something to tell them by: *a corridor with tapestries*, *a corridor of portraits*, *a corridor with shields*, *a corridor with the long rug*, *a corridor with paintings*. Floors are counted as in Britain: the ground floor, then the first floor.
-- A walk beat is done on stepping into its room. A pick-up beat is done by walking up to the thing, within 1.2 m on its floor; it then shows as *"Carrying: candlestick"*.
+- A walk beat is done on stepping into its room. A pick-up beat is done by walking up to the thing, within 1.4 m on its floor; it then shows as *"Carrying: candlestick"*.
 - Too far behind in all (30 s), and *"The plan is blown: 30 s behind."*, with each beat's time and *Start again*.
 - After the last beat (taking the crown): *"Done, 12 s ahead."*, each beat's time against its target, and *Start again*.
 
@@ -23,14 +23,16 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 
 | File | What it is |
 |---|---|
-| `plan.ts` | A **plan**: its seed, its crew (the fox) and its beats. A **beat**: who, where (a room and its floor), the hour, its kind, the thing to pick up if any, the way there on the guards' graph, a target time, the facts it needs and leaves, a slower way for each fact it needs, and its words |
+| `plan.ts` | A **plan**: its seed, its crew, its beats, where each of the crew starts and their ways out. A **beat**: who, in which round, where (a room and its floor), the hour, its kind, the thing to pick up if any, the way there on the guards' graph, a target time, the facts it needs and leaves, a slower way for each fact it needs, and its words |
 | `beats.ts`, `beats/` | The kinds of beat, each a file and a line in the list: what rooms it fits, its words there, and when it is done. `walk` and `pick up` only |
 | `places.ts` | What each room is called, by what can be seen in it, from the castle's own furniture: a kitchen by its big hearth, a chapel by its altar, a library by its tall bookcases, and so on. A name used twice gets its floor; still twice, it is "a" one |
 | `route.ts`, `words.ts` | The way from one place to the next on the guards' navigation graph (`src/guards/navigation.ts`), and the whole of it in one sentence, for the timeline page: at most two things named on the way, climbs first, then rooms the castle has only one of |
 | `stages.ts`, `following.ts` | Which rooms open onto which; the way in stages, one at each fork; a walker that knows only the stages and what it can see at each junction, and how often it has to guess; and, as the player goes, which stage they are on, or a new way from where they are |
-| `makePlan.ts` | A plan for any castle: about six of its rooms, the crown last, each next one of the three nearest to where the last ended, chosen by the seed, so that a heist keeps to part of the castle. A thing to pick up is asked for only where it can be walked up to with nothing in the way |
+| `ask.ts`, `writeAsk.ts`, `fromAnswer.ts` | What a heist asks of a castle, and the plan told from what it gave: see *The heist first, then its castle* |
+| `beatMaker.ts` | One beat, by a way that is found for it: its end, its words and its target |
+| `makePlan.ts` | A plan for a castle that was not built round one: about six of its rooms, the crown last, each next one of the three nearest to where the last ended, chosen by the seed, so that a heist keeps to part of the castle. A thing to pick up is asked for only where it can be walked up to with nothing in the way |
 | `checkPlan.ts` | What is wrong with a plan: a room that does not exist, a way that is broken, a thing not where it says, words that name something not on the way, a fact needed before it is left without a slower way |
-| `clock.ts` | The clock: it waits for the gate, and keeps one running total. Beats done count in full; the one being played counts once it is over its target |
+| `clock.ts` | The clock: it waits for the fox to set out, and keeps one running total. Beats done count in full; the one being played counts once it is over its target |
 | `measures.ts` | Every number: the walking pace targets are worked out at (1.4 m/s), each kind's allowance (12 s to walk, 18 s to pick up), how far behind is blown (30 s), the reach, and how many beats |
 | `play.ts`, `hud.ts`, `live.ts`, `heist.css` | On the page: the switch, the plan made once the castle can be walked in (its graph cleared of furniture a few milliseconds a picture, as the guards' is), the clock, things taken by walking up to them, the one line at a time |
 | `src/castle/features/heist.ts` | Draws the things to pick up where the plan says, and takes them away once taken. The crown is the castle's own |
@@ -46,4 +48,29 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 ## Checks
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
-- `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the clock from the gate, each line in turn, the result, *Start again*, a blown plan, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words clear of the cog, the stick and the buttons. CI runs neither.
+- `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, and every way out walked.
+- `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the fox on the wall-walk, the clock as they set out, each line in turn, each next one of the crew where they are, the result, *Start again*, a blown plan, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words clear of the cog, the stick and the buttons. CI runs neither.
+
+## The heist first, then its castle
+
+Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest." With the heist on, the page makes the seed's heist first, then the castle round it, then the plan from what the castle gave. The same seed gives the same heist again. With it off, a seed's castle is as it always was, so the two are different castles, and the switch in the cog makes the castle anew.
+
+1. **`writeAsk(seed, crew)`** (`src/heist/writeAsk.ts`) says who goes where in which round, before there is a castle:
+   - Each of the crew has a **way in**: the fox over the wall, the mouse in a chest, the bat from above, the dachshund underneath.
+   - Three **rounds** of two or three beats, dealt round the crew in turn, the fox first, so that the picture cuts at every beat. Each round is deeper: the ground floor, the low floors, the high ones. Whoever came in high up stays there. The crown is the last beat of the last round.
+   - No room is asked for twice, and most of the rooms that have something to pick up are asked for it.
+   - `ROUNDS` in `measures.ts` is the table to tune: how many beats, how high, which rooms, and how much of each beat's allowance is left (all of it, then 80%, then 60%). The walk itself is always given its whole time.
+2. **`heistRecipe(recipe, seed)`** puts that in the castle's recipe as its `criticalRoute` ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md)). The crew are as many as the castle has paths to its top room, four at most. A castle the same all round its middle has no path for one of the crew alone, so in a heist **a symmetry holds for the outline only**.
+   In two kinds of castle something grand gives way to the heist's rooms, whatever was asked for: **great towers inside two rings of walls**, and **great arches as well over a river**. With them, a castle with two rings gave about 35% of its beats, and without, 97%; one over a river 24%, and 95%.
+3. **`firstHeistPlan`** (`src/castle/createCastle.ts`) makes the castle. One that has fewer than half of its beats is passed over for the next seed's, up to three.
+4. **The dressing** keeps every way that was given clear of furniture, and the ways out (`walksOf`, `src/castle/askedRooms.ts`).
+5. **`planFromAnswer(castle, graph, level)`** (`src/heist/fromAnswer.ts`) tells the plan from `plan.critical`, without searching: a beat in each room given, by the way given, kept to its rooms, and else by the shortest way round the crown room. It gives back the plan, the stops `dropped`, and what else is not as asked (`unkept`). In the plan:
+   - `starts`: for each of the crew, the way in, the room, the place, its height and the way they face. The fox's is on the wall-walk, facing in from the edge they came over.
+   - `waysOut`: for each round and each of the crew, the way out from where they are then, by what, through which rooms, and how long the walk takes. For the offer to leave or go deeper, which is not made yet.
+   - Each beat has its `round`.
+
+**Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. No castle has a passage from underneath yet, so the dachshund starts in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
+
+`makePlan` still makes a plan for a castle that was built round none. Only the tests use it now.
+
+**What castles give** (108 castles as the page rolls them, of every symmetry, wall and site): 94% of the beats asked for, four at least and mostly seven or eight, the crown last in every one, and everyone a place to start. A walker who knows only the words guessed 756 times in 770 beats, at one in nine of the rooms they passed, between 2.4 ways on average. Signs at the forks come next.

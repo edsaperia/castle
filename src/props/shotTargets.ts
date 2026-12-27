@@ -6,9 +6,9 @@ import { metres } from '../scale';
 import { box, post, turned } from './parts';
 
 const IRON = 0x3a3a40;
-const BRONZE = 0xb98a3c;
+const BRONZE = 0xe0aa48;
 const SACK = 0xa98c5e;
-const CORD = 0xb59a68;
+const CORD = 0xe0c68c;
 
 function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
   const loose = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -35,7 +35,7 @@ export const bracket = (out: number): THREE.BufferGeometry => joined([
 
 /** A chain of one length, down from the origin, to be stretched. */
 export const chain = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.012), metres(0.012), 1, 5, 6).translate(0, -0.5, 0), IRON);
-export const cord = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.022), metres(0.022), 1, 6, 4).translate(0, -0.5, 0), CORD);
+export const cord = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.035), metres(0.035), 1, 6, 4).translate(0, -0.5, 0), CORD);
 
 /** The iron of a lantern, its middle at the origin, `radius` to its sides. Its glass is by itself. */
 export function lanternFrame(radius: number): THREE.BufferGeometry {

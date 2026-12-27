@@ -1,20 +1,24 @@
 // What is said during the shot: the task, what matters just now, and how it went.
 import type { MinigameResult } from '../frame';
+import { SHOT } from './measures';
 import type { Range } from './place';
 import type { ShotRun } from './shot';
 
-export function taskOf({ marks }: Range): string {
-  const count = (kind: string) => marks.filter((one) => one.kind === kind).length;
+/** What there is to do, less what is done. */
+export function taskOf({ marks }: Range, hitAt: ShotRun['hitAt'] = []): string {
+  const count = (kind: string) => marks.filter((one, i) => one.kind === kind && hitAt[i] === undefined).length;
   const jobs = [
     count('lantern') > 1 ? 'put out the lanterns' : count('lantern') ? 'put out the lantern' : '',
     count('rope') ? 'cut the sack’s rope' : '',
     count('bell') ? 'ring the bell' : '',
   ].filter(Boolean);
+  if (!jobs.length) return 'All done.';
   const all = jobs.length > 1 ? `${jobs.slice(0, -1).join(', ')} and ${jobs.at(-1)}` : jobs[0];
   return `${all[0].toUpperCase()}${all.slice(1)}.`;
 }
 
 const SAID_FOR = 1.9;
+const HIT = { lantern: 'Out it goes.', bell: 'There goes the bell.', rope: 'Down comes the sack.' } as const;
 /** Off by less than this, in radians, is not worth a word. */
 const NEAR = 0.012;
 
@@ -26,22 +30,30 @@ function ofMiss({ right, up }: { right: number; up: number }, isFirst: boolean):
 }
 
 export function saysNow(run: ShotRun): string | undefined {
-  const { happenings, time, range, bolts, lastMiss } = run;
+  const { happenings, time, range, bolts, lastMiss, hitAt } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('empty')) return 'No bolts left.';
   if (latest('missed') && lastMiss) return ofMiss(lastMiss, run.misses === 1);
-  if (latest('centre')) return 'Dead centre.';
+  const struck = range.marks[hitAt.indexOf(Math.max(...hitAt.map((at) => at ?? -1)))];
+  if (struck && (latest('centre') || latest('hit'))) return `${latest('centre') ? 'Dead centre. ' : ''}${HIT[struck.kind]}`;
   if (latest('gasps')) return 'Out of breath. Wait, and hold again.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
-  if (run.steady > 0.9 && !has('loosed')) return 'Steady. Let go to shoot.';
-  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold to steady the bow, and let go to shoot.';
+  if (SHOT[range.round].shows) {
+    // Until the first hit, what the ring says is said in words too.
+    if (hitAt.every((one) => one === undefined) && run.winding === 0) {
+      if (run.isOn) return run.steady > 0.9 ? 'Gold: let go!' : 'Gold. Hold, to steady the bow.';
+      if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
+    }
+  } else if (run.steady > 0.9 && !has('loosed')) return 'On a mark? Let go to shoot.';
+  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold to steady, let go to shoot.';
   if (bolts === 1 && run.winding === 0 && run.hitAt.includes(undefined)) return 'The last bolt.';
   return undefined;
 }
 
-export function resultWords({ grade, mistakes, clean }: MinigameResult, left: number, all: number): string {
+export function resultWords({ grade, mistakes, clean, seconds: took, par }: MinigameResult, left: number, all: number): string {
   if (left === all) return 'Not one. We’ll think of something.';
   if (left > 0) return `${left === 1 ? 'One' : String(left)} still there. It will have to do.`;
   if (mistakes === 0) return clean === all ? 'Every one, dead centre.' : 'Every one, and not a bolt wasted.';
+  if (grade === 'slowly' && took <= par) return 'Done, for a bolt or two more than we’d planned.';
   return grade === 'well' ? 'Done, and quick about it.' : grade === 'slowly' ? 'Done, in the end.' : 'Done. They will have heard that.';
 }

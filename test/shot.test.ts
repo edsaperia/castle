@@ -2,9 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
-import { rangeIn, turnTo, type Mark, type Range } from '../src/minigames/shot/place';
+import { cameraAt, rangeIn, turnTo, type Mark, type Range } from '../src/minigames/shot/place';
 import { startShot, type ShotRun } from '../src/minigames/shot/shot';
-import { resultWords, taskOf } from '../src/minigames/shot/words';
+import { resultWords, saysNow, taskOf } from '../src/minigames/shot/words';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -84,7 +84,8 @@ describe('the shot', () => {
   });
 
   it('looses nothing while the bow is being wound', () => {
-    const run = startShot(ahead(7), hall);
+    // Pointed well away from the lantern, or the first bolt would end it.
+    const run = startShot({ ...ahead(7), yaw: -Math.PI / 2 - 0.6 }, hall);
     for (let i = 0; i < 2; i++) {
       pass(run, 0.2, HOLD);
       run.tick(TICK, NOTHING_ASKED);
@@ -106,12 +107,51 @@ describe('the shot', () => {
 
   it('cuts a rope anywhere along it, but not beside it', () => {
     const rope: Partial<Mark> = { kind: 'rope', chain: 1.3 * M, hook: { x: -4 * M, y: 2.15 * M, z: 0 } };
-    for (const over of [-0.25, 0.3]) {
+    for (const over of [-0.55, 0, 0.55]) {
       const run = startShot(ahead(7, 1, rope), hall);
       shootAt(run, (0.08 + over) * M);
       pass(run, 0.5);
       expect(run.hitAt[0]).toBeDefined();
     }
+  });
+
+  it('says how a rope was missed from the nearest part of it', () => {
+    const run = startShot(ahead(7, 1, { kind: 'rope', chain: 1.3 * M, hook: { x: -4 * M, y: 2.15 * M, z: 0 } }), hall);
+    // Over the top of it by 25 cm, and 90 cm from its middle.
+    shootAt(run, 0.98 * M);
+    pass(run, 0.6);
+    expect(run.lastMiss!.up * 7).toBeCloseTo(0.3, 0);
+    expect(run.lastMiss!.up * 7).toBeLessThan(0.45);
+  });
+
+  it('turns slower near a mark, but no slower for a gentle push', () => {
+    const turned = (yaw: number, push: number) => {
+      const run = startShot({ ...ahead(7), yaw }, hall);
+      const from = run.yaw;
+      pass(run, 0.05, { ...NOTHING_ASKED, right: push });
+      const still = startShot({ ...ahead(7), yaw }, hall);
+      pass(still, 0.05);
+      return Math.abs(turnTo(from, run.yaw) - turnTo(from, still.yaw));
+    };
+    // The camera is to the right of the bow, and so points a little left at what is straight ahead.
+    const [on, off] = [-Math.PI / 2 + 0.1, -Math.PI / 2 - 0.6];
+    expect(turned(on, 1)).toBeCloseTo(turned(off, 1) / 2, 4);
+    expect(turned(on, 0.4)).toBeCloseTo(turned(off, 0.4), 4);
+  });
+
+  it('says what the gold ring means, what was hit, and what is left to do', () => {
+    const run = startShot(ahead(7), hall);
+    expect(saysNow(run)).toMatch(/^Point at a mark|^Gold/);
+    pass(run, 0.6, { ...HOLD, right: 1 });
+    expect(saysNow(run)).toBe('Bring the ring to a mark. Gold, and it will hit.');
+    const good = startShot(ahead(7), hall);
+    shootAt(good, 0.08 * M);
+    pass(good, 0.5);
+    expect(saysNow(good)).toMatch(/Out it goes\.$/);
+    expect(taskOf(ahead(7), good.hitAt)).toBe('All done.');
+    const took = good.took;
+    pass(good, 0.4);
+    expect(good.took).toBe(took);
   });
 
   it('ends when the bolts are spent, at best badly', () => {
@@ -193,6 +233,19 @@ describe('a place to shoot in a real castle', () => {
         expect(level2d).toBeLessThanOrEqual(FAR[i][1]);
       });
     });
+  });
+
+  it('has nothing near the camera, whichever mark it is pointed at', () => {
+    for (const range of ranges) {
+      const run = startShot(range, level);
+      const { x, y, z } = range.feet;
+      range.marks.forEach((_, k) => {
+        const at = run.middle(k);
+        const yaw = Math.atan2(-(at.x - x), -(at.z - z));
+        const from = cameraAt({ x, y: y + 1.5 * M, z }, yaw, 0);
+        for (const aside of [-0.5, 0, 0.5]) expect(level.cast!(from.x, from.y, from.z, -Math.sin(yaw + aside), 0, -Math.cos(yaw + aside), 2 * M)).toBeUndefined();
+      });
+    }
   });
 
   it('is the same for the same castle, round and seed', () => expect(rangeIn(dressed.storeys, level, 3, 1)).toEqual(ranges[2]));

@@ -19,7 +19,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const CRUMBS = 40;
 /** How long a bolt's trail is seen. */
-const TRAIL = 0.5;
+const TRAIL = 0.7;
 
 function glowPicture(): THREE.Texture {
   const size = 48;
@@ -40,6 +40,8 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
   const own = new THREE.Group();
   group.add(own);
   const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a2118 }), carried);
+  // What is not a light itself is a little brighter than the room, or it would be lost across it at night.
+  const seen = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x5c4a2c }), carried);
   const map = glowPicture();
   const add = <T extends THREE.Object3D>(one: T, to: THREE.Object3D = own) => {
     one.frustumCulled = false;
@@ -51,7 +53,7 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
     const arm = add(new THREE.Mesh(bracket(BRACKET), lit));
     arm.position.set(hook.x, hook.y, hook.z);
     arm.rotation.y = Math.atan2(out.x, out.z);
-    const line = add(new THREE.Mesh(kind === 'rope' ? cord() : chain(), lit));
+    const line = add(new THREE.Mesh(kind === 'rope' ? cord() : chain(), kind === 'rope' ? seen : lit));
     const thing = add(new THREE.Group());
     let glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
     let glow: THREE.Sprite | undefined;
@@ -60,17 +62,17 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
       glass = add(new THREE.Mesh(lanternGlass(SIZES.lantern), new THREE.MeshBasicMaterial({ color: 0xffd98a })), thing);
       glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffa640, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), thing);
       glow.scale.setScalar(metres(2));
-    } else add(new THREE.Mesh(kind === 'bell' ? bell(SIZES.bell) : sack(), lit), thing);
+    } else add(new THREE.Mesh(kind === 'bell' ? bell(SIZES.bell) : sack(), seen), thing);
     // What is on the wall behind, so that a thing far off can be found.
-    const pool = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: kind === 'lantern' ? 0xff9b3a : 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: kind === 'lantern' ? 0.55 : 0.2, polygonOffset: true, polygonOffsetFactor: -2 })));
+    const pool = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: kind === 'lantern' ? 0xff9b3a : 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: kind === 'lantern' ? 0.55 : 0.42, polygonOffset: true, polygonOffsetFactor: -2 })));
     pool.position.set(hook.x - out.x * (BRACKET - metres(0.03)), hook.y - metres(0.5), hook.z - out.z * (BRACKET - metres(0.03)));
     pool.rotation.y = arm.rotation.y;
     pool.scale.setScalar(metres(kind === 'lantern' ? 3.4 : 2.2));
     return { line, thing, glass, glow, pool, spin: arm.rotation.y };
   });
 
-  const bolts = add(new THREE.InstancedMesh(boltShape().scale(1.4, 1.4, 1.4), lit, 16));
-  const trails = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(metres(0.012), metres(0.012), 1, 4, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.4, depthWrite: false, fog: false }), 16));
+  const bolts = add(new THREE.InstancedMesh(boltShape().scale(2, 2, 1.6), lit, 16));
+  const trails = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(metres(0.03), metres(0.03), 1, 5, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.6, depthWrite: false, fog: false }), 16));
   /** Where each bolt was loosed. */
   const from = new Map<number, { at: Vec; since: number }>();
 
@@ -96,7 +98,7 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
         if (one.number <= told) continue;
         told = one.number;
         const bolt = now.quarrels.bolts.at(-1);
-        if (one.kind === 'missed' && bolt) scatter(bolt.at, 9, 0xd8cbb0);
+        if (one.kind === 'missed' && bolt) scatter(bolt.at, 16, 0xf0e2c0, 1.4);
       }
       marks.forEach((mark, i) => {
         const { line, thing, glass, glow, pool, spin } = drawn[i];
@@ -174,10 +176,11 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
         if (one instanceof THREE.Sprite) one.material.dispose();
         if (!(one instanceof THREE.Mesh)) return;
         one.geometry.dispose();
-        if (one.material !== lit) (one.material as THREE.Material).dispose();
+        if (one.material !== lit && one.material !== seen) (one.material as THREE.Material).dispose();
         if (one instanceof THREE.InstancedMesh) one.dispose();
       });
       lit.dispose();
+      seen.dispose();
       map.dispose();
     },
   };

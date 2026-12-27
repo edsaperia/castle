@@ -2,6 +2,7 @@
 // worked out from the room as it measures, not from its cells: a purpose from its floor's area and its neighbours, and
 // places from the free floor. Nothing blocks a window, a fire, a door or its swing, a route, or the way from any door
 // to any other, and there is floor to stand on before every piece.
+import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
 import { designsOf, isFreeStanding, sizesOf, type FurnitureKind } from '../furnitureFitting';
@@ -143,7 +144,7 @@ export class RoomFloor {
       if (kind === 'Floor candelabrum') this.bodies.push({ at: [x, y], run: [1, 0], long: CANDELABRUM, wide: CANDELABRUM });
     }
     // Along every route, from the middle of each cell to the ways on.
-    for (const route of storeys.plan.routes) {
+    for (const route of walksOf(storeys.plan)) {
       route.forEach((spot, i) => {
         const next = route[i + 1];
         if (!next || spot.floor !== floor || next.floor !== floor) return;
