@@ -802,4 +802,12 @@ def _dress(a, t, glad, wag, bars=False):
     return a.cloth(2 + 3 * max(0, glad), 0, .8, t)
 
 
-friends.add(clip, friends.Kin(F, lambda **k: Actor(F, **k), _dress, wide=.10, snout=(0, -.479, 1.40), girth=.15, arm=.437, squat=.36), stand)
+def _hung(a, t, kick):
+    # Its tail up between its legs.
+    o = a.p.solved['hips'][1]
+    a.p.chain(F.TAIL, [o + A(0, y, z) for y, z in ((.09, -.04), (.05, -.17), (-.10, -.20), (-.27, -.13), (-.36, .05), (-.36, .24 + .02 * kick), (-.30, .42 + .04 * kick))])
+    a.ears(26 + 8 * kick, 8)
+    return a.cloth(9, 0, 1.5, t)
+
+
+friends.add(clip, friends.Kin(F, lambda **k: Actor(F, **k), _dress, wide=.10, snout=(0, -.479, 1.40), girth=.15, arm=.437, squat=.36, held=.86, curls=1.5, hung=_hung), stand)
