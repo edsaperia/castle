@@ -11,12 +11,14 @@ import { facesOf, look } from './castleChecks';
 import { waypointsOf, walkTo, wayUp } from './walkRoutes';
 import { USUAL_RECIPE } from './usualRecipe';
 
+/** The flat ground a castle stands on where its land is not what is looked at. */
+export const flatLand = () => new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
+
 /** A dressed castle on flat ground, to walk in and to look at. */
 export function standCastle(request: RecipeRequest, seed: number) {
   const plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed);
   const dressed = dressCastle(plan);
-  const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+  return { plan, dressed, level: createMeshLevel([flatLand(), ...castleSolids(dressed)]), start: startBefore(plan) };
 }
 export type Standing = ReturnType<typeof standCastle>;
 

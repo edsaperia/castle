@@ -71,7 +71,7 @@ try {
   // A key held is no tap, but one let go is, so the mixer may be there by now and must have opened with it.
   const isOpen = await page.evaluate(() => (window as any).sound.contexts.map(({ state }: AudioContext) => state));
   await page.touchscreen.tap(422, 120);
-  await page.waitForFunction(() => (window as any).sound.meters.length > 0, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
   assert.equal(await page.evaluate(() => (window as any).sound.contexts.length), 1);
   step(`one mixer (${isOpen[0] ?? 'none'} after a key), and the sounds are made`);
 

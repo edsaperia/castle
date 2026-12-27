@@ -72,8 +72,8 @@ describe('blades of grass', () => {
     expect(grown).toBeGreaterThan(5_000);
   });
 
-  it('never come up through a floor or paving, or stand against a wall', () => {
-    CASTLES.forEach(({ dressed }, k) => {
+  it.each(CASTLES.map((_, k) => k))('never come up through a floor or paving, or stand against a wall: castle %i', (k) => {
+    for (const { dressed } of [CASTLES[k]]) {
       // The only other ashlar this low is stones fallen from a broken tower, and grass grows round those.
       const paving = { ...dressed, outside: dressed.outside.map((meshes) => meshes.filter(({ material }) => material !== 'Ashlar wall')) };
       const [floors, walls] = [facesOf(paving).tree, facesOf(dressed).tree];
@@ -93,7 +93,7 @@ describe('blades of grass', () => {
           if (beside && beside.distance < 0.04) throw new Error(`A wall ${beside.distance.toFixed(3)} from the grass at ${x.toFixed(2)}, ${y.toFixed(2)}`);
         }
       }
-    });
+    }
   });
 
   it('never stand in water', () => {

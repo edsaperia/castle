@@ -17,8 +17,15 @@ export function each<T extends { plan: FloorPlan }>(castles: readonly T[], check
   }
 }
 
-/** Every triangle of a castle's stone, glass and iron, with the room it belongs to. */
-export function facesOf({ rooms, outside }: DressedCastle) {
+interface Faces { tree: MeshBVH; owners: string[] }
+const known = new WeakMap<DressedCastle, Faces>();
+
+/** Every triangle of a castle's stone, glass and iron, with the room it belongs to: made once for each castle, as it is slow. */
+export function facesOf(dressed: DressedCastle): Faces {
+  if (!known.has(dressed)) known.set(dressed, makeFaces(dressed));
+  return known.get(dressed)!;
+}
+function makeFaces({ rooms, outside }: DressedCastle): Faces {
   const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
   const index = new Uint32Array(all.reduce((sum, { mesh }) => sum + mesh.index.length, 0));
@@ -34,6 +41,9 @@ export function facesOf({ rooms, outside }: DressedCastle) {
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
   return { tree: new MeshBVH(geometry, { indirect: true }), owners };
 }
+
+/** A castle with every other one of its rooms, to look round it in two tests. */
+export const halfOf = <T extends { plan: FloorPlan }>(castle: T, half: 0 | 1): T => ({ ...castle, plan: { ...castle.plan, rooms: castle.plan.rooms.filter((_, i) => i % 2 === half) } });
 
 /** Looks 60 ways from the middle of every cell of every room with a ceiling. What a look meets is placed in plan, with z up. */
 export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit: (from: { room: string; x: number; y: number; feet: number }, hit: { owner: string; isBack: boolean; at: readonly [number, number, number] } | null) => void) {

@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
 const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4396, strictPort: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4389, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const step = (text: string) => console.log(`ok  ${text}`);
 
@@ -49,7 +49,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(`http://localhost:4396/castle/tavern.html?seed=12&still=20&drawn${asked}`);
+  await page.goto(`http://localhost:4389/castle/tavern.html?seed=12&still=20&drawn${asked}`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.shown, null, { timeout: 60_000 });
   const light = await lightness(page);
   found.set(name, light);

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { BUTTRESS_WIDTH, PIER_HALF, PIER_SIDES, type Buttress, type FlyingButtress } from '../src/castle/buttresses';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
@@ -7,7 +7,8 @@ import { placePlayer } from '../src/player/movement';
 import type { Point } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { MOTIONS } from '../src/symmetry/symmetry';
-import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { looker, lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { walkTo } from './helpers/walkRoutes';
 
 /** Among them are flying buttresses over walks, courts, bridges and roofs, one arch and two. */
@@ -27,11 +28,11 @@ describe.each(CASES)('the buttresses of %s castle', (_, recipe, seed) => {
   let see: ReturnType<typeof looker>;
   let plain: readonly Buttress[];
   let flying: readonly FlyingButtress[];
-  beforeAll(() => {
-    castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed);
+  standInHooks({ ...recipe, entrance: 'gatehouse' }, seed, (made) => {
+    castle = made;
     see = looker(castle);
     ({ plain, flying } = castle.dressed.buttresses);
-  }, 60_000);
+  });
 
   it('are there', () => {
     expect(plain.length).toBeGreaterThan(3);

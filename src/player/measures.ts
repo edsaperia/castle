@@ -24,3 +24,6 @@ export const FASTEST_FALL = metres(30);
 export const STEEPEST_LOOK = (85 * Math.PI) / 180;
 /** Movement is worked out this many times a second, however often pictures are drawn. */
 export const TICKS_PER_SECOND = 60;
+
+/** Upright angle of view, in degrees. On a phone held sideways this shows about 100° across. */
+export const FIELD_OF_VIEW = 60;

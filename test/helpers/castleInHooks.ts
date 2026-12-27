@@ -1,0 +1,37 @@
+import { beforeAll } from 'vitest';
+import { bothLevels, buildLand, castleSolids, firstPlan, planFor, startBefore, type Castle, type Outdoors, type Planned } from '../../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../../src/castle/dressCastle';
+import type { FloorPlan } from '../../src/floorplan/floorPlan';
+import { createMeshLevel, openMeshLevel } from '../../src/player/meshLevel';
+import type { Level } from '../../src/player/level';
+import type { RecipeRequest } from '../../src/recipe/recipe';
+import { flatLand, type Standing } from './grandChecks';
+import { USUAL_RECIPE } from './usualRecipe';
+
+/*
+ * A castle made in hooks, a step in each, so that each step has a hook's own time. CI has taken over 10 s, which is all
+ * that a hook has, to make a whole castle in one. Each gives the castle to `done` in a hook of its own too, so what a
+ * test works out from the castle once has its own time as well.
+ */
+
+/** What `createCastle` makes. */
+export function castleInHooks(recipe: RecipeRequest, seed: number, done: (castle: Castle) => void) {
+  let [planned, dressed, stone, outdoors]: [Planned?, DressedCastle?, Level?, Outdoors?] = [];
+  beforeAll(() => { planned = planFor(recipe, seed); });
+  beforeAll(() => { dressed = dressCastle(planned!.plan); });
+  beforeAll(() => { stone = createMeshLevel(castleSolids(dressed!)); });
+  beforeAll(() => { outdoors = buildLand(recipe, seed, planned); });
+  beforeAll(() => {
+    const { ground, onLand, start, level } = outdoors!;
+    done({ plan: planned!.plan, dressed: dressed!, ground, onLand, level: bothLevels(stone!, openMeshLevel(level)), start });
+  });
+}
+
+/** What `standCastle` makes: a dressed castle on flat ground. */
+export function standInHooks(request: RecipeRequest, seed: number, done: (castle: Standing) => void) {
+  let [plan, dressed, level]: [FloorPlan?, DressedCastle?, Level?] = [];
+  beforeAll(() => { plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed); });
+  beforeAll(() => { dressed = dressCastle(plan!); });
+  beforeAll(() => { level = createMeshLevel([flatLand(), ...castleSolids(dressed!)]); });
+  beforeAll(() => { done({ plan: plan!, dressed: dressed!, level: level!, start: startBefore(plan!) }); });
+}

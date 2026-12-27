@@ -1,12 +1,39 @@
 # The tavern
 
-The game's opening scene (#94): "The four meet in a smoky corner of a tavern to plan their heist; they sit round a table with the blueprint on it. This is the opening scene; you can adjust settings and start the heist, which then cuts to their entrances." (Ed, 2026-12-27.) The page is `tavern.html`; the code is `src/tavern/`, and the room is made by the scripts in `art/tavern/`.
+The game's opening scene (#94): "The four meet in a smoky corner of a tavern to plan their heist; they sit round a table with the blueprint on it. This is the opening scene; you can adjust settings and start the heist, which then cuts to their entrances." (Ed, 2026-12-27.) With the heist on, the castle's page opens at the table; `tavern.html` shows the scene by itself. The code is `src/tavern/`, and the room is made by the scripts in `art/tavern/`.
 
-So far it is the scene by itself. The settings, the start, the briefing and the return to the table come after it.
+## The opening of a heist
+
+1. **At the table.** The castle is made behind the scene, and its plan is drawn on the sheet as soon as it is known. What can be chosen stands beside the thing it belongs to: the **hour and weather** by the window, the **castle** by its plan (*Another castle*, *Choose a castle*), **how hard** by the dice, and the **controls and music** in the corner, which open the cog's own panel. A heist is at night unless something else is asked for.
+2. ***Let's go*, and the briefing.** The narrator says a few short lines, written from the plan (`briefing.ts`): the castle, its crown, then each of the crew in the order they first have something to do, and the time there is. Whoever is spoken to looks up at the viewer, with their name under them and the camera on them, and the others turn to them. A press goes on, and *Skip* leaves the rest out. The first two lines need only the floor plan, so they cover some of the wait; if the castle is still not ready, *Nearly ready…* stands there and the scene goes on until it is.
+3. **Down to the plan** (2.6 s). The camera goes down until it is straight over the sheet, and the candle goes out, so that only the plan's lines are left, glowing. They lie just where the real castle's walls are from above, for the two pictures are of one size.
+4. **The flight** (11 s, one shot): the lines fade from the castle as the camera backs off, goes round it, passes the other three where they wait (the mouse in a chest on a cart at the gate, the bat on the battlements, the dachshund digging at the foot of the wall, each with a lantern), and comes in to the fox on the wall. *Press to skip* goes straight there. Whoever has asked their device for less motion gets a cut.
+5. **The wall.** The player has the fox part of the way up. The camera is straight out from the wall, with the top in sight, and the words by the stick are *Push up to climb*. Nobody falls. At the top the heist's clock starts, and they walk. It is always the fox on the wall. In a castle with no room for the fox's first beat, somebody else's is first: the fox is left at the top, and the picture cuts to them at their own way in, by an iris, as the heist's cuts do on a first meeting ([HEIST.md](HEIST.md), *Cast and cuts*). The clock starts as they set out.
+
+**Home.** After the crown comes the heist's last look at each of the others, and two seconds after the last of them they are back at the table; after a blown plan, in five seconds. With the crown won, everything taken is on the plan, and they are glad. If the plan was blown, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
+
+*Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
+
+| File | What it is |
+|---|---|
+| `opening.ts` | All of that in order; the castle's page tells it what is made, and lets it have the picture, the camera and the paws |
+| `menu.ts`, `menu.css` | The words at the table and their cards |
+| `briefing.ts` | The narrator's lines and how a heist went, as plain text from the plan |
+| `narration.ts`, `narration.css` | Shows those: a line at a time, and the times at the end |
+| `loot.ts` | What was taken, on the table: the castle's own shapes in the tavern's light, fitted round the crown by their sizes |
+| `flight.ts` | The way round the castle, as plain numbers, tried against the castle's own stone. Twelve ways are tried, the lowest and closest first |
+| `foothold.ts` | Finds a stretch of outside wall that can be climbed to the top, away from the gate, and climbs it |
+| `waiting.ts` | The other three, placed where the flight sees them well |
+| `skyline.ts` | The castle in the window: the outline of the one on the plan |
+| `src/heist/hardness.ts` | *Easy*, *Usual* and *Hard*: how much time each beat has, and how far behind blows the plan |
+
+**For the climb** ([#113](https://github.com/edsaperia/castle/pull/113)): `foothold.ts` is a plain climb until the minigame takes over. `look` in `opening.ts` is the one place that asks where the fox is and where the camera ends; it is to take `climbStart` there, and begin the minigame in `leave` and at the end of `view`.
+
+**The music** is the band's own ([MUSIC.md](MUSIC.md), *The opening*): `opening.ts` tells `heistMusic.opening` that the tavern is shown, that the candle is out, that the flight begins and how long it lasts, and that the fox is on the wall, or that a press got it there early. Each change of stage is also told to the window as a `castle opening` event.
 
 ## What is seen
 
-A corner of a tavern at night, by the light of one candle, a fire out of the picture to the right, and the moon. Through the window is a castle on its hill. All four begin bent over the plan, and then look about, at each other or at whoever speaks. The fox leans in from its chair with a paw on the plan, the mouse is up on a cask to see over the table, the bat hangs from the beam, and the dachshund has a stool, and nods off now and then. An empty stool stands on the viewer's side. The plan on the table is a real castle's, drawn in line by line. Nobody smokes: the smoke is the fire's.
+A corner of a tavern at night, by the light of one candle, a fire out of the picture to the right, and the moon. Through the window is the plan's own castle on its hill. All four begin bent over the plan, and then look about, at each other or at whoever speaks. The fox leans in from its chair with a paw on the plan, the mouse is up on a cask to see over the table, the bat hangs from the beam, and the dachshund has a stool, and nods off now and then. An empty stool stands on the viewer's side. The plan on the table is a real castle's, drawn in line by line. Nobody smokes: the smoke is the fire's.
 
 ## How the picture is made
 
@@ -29,6 +56,7 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | `room.ts` | The pictures laid on the shapes, and the look-up of the crew's shadows |
 | `crewAtTable.ts` | How each of the four sits, where its paws are and what it looks at: plain numbers |
 | `crew.ts` | The four drawn, lit, turning their heads, and their shadows |
+| `skyline.ts` | The castle in the window |
 | `planSheet.ts` | The plan: a castle's blueprint drawn on the sheet (`src/castle/blueprintView.ts` holds the pen) |
 | `smoke.ts` | The candle's flame and halo, and four sheets of smoke that drift through the light |
 | `finish.ts` | The brush over the whole picture |
@@ -57,20 +85,23 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. The four at the table are still the plain ones: the storybook crew come from files, after the figures are fitted, and their legs are shorter ([CREW.md](CREW.md), *Not done*).
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook ones are, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, alert when it is spoken to, delighted or afraid at the end). It sits nearer the edge of its chair, for its arms are shorter. The bat hangs by its own clip, *hang*, wrapped in its wings, and turns only its head. If its file cannot be had, its plain figure sits there.
 
 ## What it takes
 
 - **To fetch:** about 480 kB of pictures and shapes, and 27 kB of code (11 kB packed) besides Three.js.
-- **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second, at up to 1.75 pixels to a point.
-- **To keep:** by reckoning, some 90 MB of graphics memory on a phone, most of it for the smooth edges. `dispose` gives it all back.
+- **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
+- **To keep:** 65 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 117 MB once it is drawn, so 182 MB just before the flight. All of the table's goes back as the plan's lines fade. At the end of a heist it is the most: the castle's has grown to 143 MB, and the table's 65 MB come back beside it.
 - It has not been tried on a real phone.
 
 ## Checks
 
-- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look; the flicker; the size of it all.
+- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all.
+- `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
+- `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.
+- `node test/browser/tavernStart.ts [folder] [seed]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *Plan another*; and the graphics memory held on the way. CI does not run it.
 
 ## The page's address
 
-`?seed=12`, and a recipe, as the castle's page has. For pictures: `still=20` stops the time at 20 s, `drawn` has the plan done, `view=plan`, `over the plan` (straight down on it, till it fills the picture: the way out to the castle), `fox`, `mouse`, `bat` or `dachshund` moves the camera, `speaker=mouse` has the others look, and `candle=out`.
+`?seed=12`, and a recipe, as the castle's page has. For pictures: `still=20` stops the time at 20 s, `drawn` has the plan done, `view=plan`, `over the plan` (straight down on it, till it fills the picture: the way out to the castle), `fox`, `mouse`, `bat` or `dachshund` moves the camera, `speaker=mouse` has the narrator speak to it, `back=Crown,Book` has them home with those (`back=` with nothing), and `candle=out`.

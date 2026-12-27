@@ -11,6 +11,15 @@ const DRAWN_IN = 14;
 /** It moves on this many times a second, for each time the whole sheet goes to the graphics again. */
 const PACE = 15;
 const BLUE = '#34659f';
+/** Drawn small and enlarged so many times, for its lines to be thick enough to be seen across a table; and the margins of the small one. */
+const LARGER = 2.3;
+const MARGINS = [40, 30] as const;
+
+/** How many metres of the table one grid unit of the castle is, on its sheet. */
+export function sheetScale({ extent: { left, right, low, top } }: Pick<Blueprint, 'extent'>): number {
+  const pixels = LARGER * Math.min((WIDE / LARGER - MARGINS[0]) / (right - left), (HIGH / LARGER - MARGINS[1]) / (top - low));
+  return (pixels * PLAN.wide) / WIDE;
+}
 
 export interface PlanSheet {
   readonly texture: THREE.Texture;
@@ -46,11 +55,9 @@ export function createPlanSheet(): PlanSheet {
     pen.lineWidth = 4;
     pen.strokeRect(22, 22, WIDE - 44, HIGH - 44);
     if (blueprint) {
-      // Drawn small and enlarged, so that its lines are thick enough to be seen across a table.
-      const larger = 2.3;
-      pen.setTransform(larger, 0, 0, larger, 0, 0);
+      pen.setTransform(LARGER, 0, 0, LARGER, 0, 0);
       // Only the ground floor's walls, for all the floors together are a tangle from across a table.
-      drawBlueprint(pen, { ...blueprint, floors: blueprint.floors.slice(0, 1) }, share, WIDE / larger, HIGH / larger, [40, 30]);
+      drawBlueprint(pen, { ...blueprint, floors: blueprint.floors.slice(0, 1) }, share, WIDE / LARGER, HIGH / LARGER, MARGINS);
     }
     texture.needsUpdate = true;
   }

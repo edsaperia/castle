@@ -9,6 +9,7 @@ import { createMusicPlayer } from '../music/player';
 import { deviceStore } from '../player/settings';
 import { createSpeaker, wakeOnTouch } from '../sounds/speaker';
 import { createTavernAir } from '../sounds/tavernAir';
+import type { ThingKind } from '../play/carry';
 import { createWorldSounds } from '../sounds/world';
 import type { Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
@@ -36,12 +37,14 @@ async function open() {
     const planned = await workshop.make('plan', { recipe: settle(asked.recipe, seed), seed, isHeist: true });
     if (own !== castles) return;
     tavern.showPlan(blueprintOf(planned), address.has('drawn'));
+    tavern.showInWindow(planned);
     canvas.dataset.seed = String(planned.seed);
   }
   const planned = plan(asked.seed ?? Math.floor(Math.random() * 1_000_000));
   if (address.has('view')) tavern.look(address.get('view') as View);
   if (address.get('candle') === 'out') tavern.light(false);
-  if (address.has('speaker')) tavern.speak(address.get('speaker') as Sitter);
+  if (address.has('speaker')) tavern.address(address.get('speaker') as Sitter);
+  if (address.has('back')) tavern.back((address.get('back')!.split(',').filter(Boolean)) as ThingKind[]);
 
   if (still !== undefined) {
     await planned;

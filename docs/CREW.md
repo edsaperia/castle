@@ -87,7 +87,6 @@ Every animal has the fox's bones by name, at its own places, and may add its own
 
 - The shape `speak`, a mouth open to talk, is in every file, and nothing asks for it yet.
 - The game says that something was thrown as it leaves, so nobody can draw an arm back first.
-- The tavern ([TAVERN.md](TAVERN.md)) still has the plain crew at its table. Its seats, softened facets and painted shadows were made for them. The storybook ones have shorter legs (the fox's hips are 0.59 m up standing, where the plain fox's are 0.9 m) and come after the figures are fitted. Its clip `sit` is for a seat 0.46 m high.
 
 - Ears, wings and muzzles stick out of the body that collides, as the fox's tail does, so they can pass into a wall beside it. The mouse's ears are 0.8 m across, the body 0.5 m.
 - The camera, and the light in the paw, are where they are for the fox, so the smaller animals stand lower in the view.

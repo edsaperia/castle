@@ -574,7 +574,7 @@ def table():
 
 # ---------------------------------------------------------------- outside the window
 def outside():
-    """The night, painted on a sheet beyond the glass: a sky with the moon behind cloud, and the castle on its hill."""
+    """The night, painted on a sheet beyond the glass: a sky with a full moon, and the hill that the castle stands on."""
     glow = bpy.data.materials.new('night')
     glow.use_nodes = True
     nodes, links = glow.node_tree.nodes, glow.node_tree.links
@@ -617,27 +617,9 @@ def outside():
     at = lambda u, v, depth=0.0: (centre.x + u * size, 12.5 + depth, centre.z + v * size)
     hill = [at(-0.8, -0.8)] + [at(u, -0.36 + 0.3 * math.exp(-((u - 0.06) / 0.26) ** 2) + 0.02 * math.sin(u * 23)) for u in [k / 20 - 0.8 for k in range(33)]] + [at(0.8, -0.8)]
     put('hill', shape(hill, [tuple(range(len(hill)))]), dark(0x0d1a2a, 1), exported=False)
-    blocks = []
-    def tower(u, wide, foot, top, roof=0.0):
-        blocks.append(shape([at(u - wide / 2, foot, -0.1), at(u + wide / 2, foot, -0.1), at(u + wide / 2, top, -0.1), at(u - wide / 2, top, -0.1)], [(0, 1, 2, 3)]))
-        if roof:
-            blocks.append(shape([at(u - wide * 0.62, top, -0.1), at(u + wide * 0.62, top, -0.1), at(u, top + roof, -0.1)], [(0, 1, 2)]))
-        else:
-            for k in range(3):
-                x = u - wide / 2 + wide * (k + 0.5) / 3
-                blocks.append(shape([at(x - wide / 9, top - 0.004, -0.1), at(x + wide / 9, top - 0.004, -0.1), at(x + wide / 9, top + 0.014, -0.1), at(x - wide / 9, top + 0.014, -0.1)], [(0, 1, 2, 3)]))
-    tower(0.06, 0.34, -0.12, 0.02)
-    tower(-0.1, 0.07, -0.15, 0.1, 0.09)
-    tower(0.22, 0.065, -0.15, 0.08, 0.09)
-    tower(0.02, 0.09, -0.12, 0.17, 0.13)
-    tower(0.1, 0.05, -0.1, 0.24, 0.15)
-    tower(0.155, 0.045, -0.1, 0.13, 0.08)
-    tower(-0.045, 0.04, -0.1, 0.13, 0.08)
-    joined('castle', blocks, dark(0x14263a, 1), exported=False)
-    panes = [shape([at(u - 0.006, v, -0.15), at(u + 0.006, v, -0.15), at(u + 0.006, v + 0.02, -0.15), at(u - 0.006, v + 0.02, -0.15)], [(0, 1, 2, 3)]) for u, v in ((0.1, 0.2), (0.02, 0.1), (0.03, 0.04), (-0.1, 0.06), (0.21, 0.03), (0.12, -0.03))]
+    # The castle itself is the page's to draw, for it is the one on the plan.
     disc = [at(-0.27 + 0.052 * math.cos(a), 0.36 + 0.052 * math.sin(a), 0.2) for a in [k * math.pi / 12 for k in range(24)]]
     put('full moon', shape(disc, [tuple(range(24))]), dark(0xfff4d8, 5), exported=False)
-    joined('its windows', panes, dark(0xffb347, 6), exported=False)
 
 
 # ---------------------------------------------------------------- the lights, each by itself
@@ -772,7 +754,7 @@ for layer in args.only.split(','):
             for lamp in group:
                 lamp.hide_render = other != name
         # The night outside is the moon's.
-        for thing in ('sky', 'hill', 'castle', 'its windows', 'full moon'):
+        for thing in ('sky', 'hill', 'full moon'):
             bpy.data.objects[thing].hide_render = name != 'moon'
         # The candle's shadows of the crew are the page's own, for they move; the others' are in the pictures.
         if args.crew:

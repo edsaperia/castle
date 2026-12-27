@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { stainedGlassPointedWindow, stainedGlassRoseWindow, stainedGlassTraceriedWindow } from '../src/materials/glass';
 import { bannerCloth } from '../src/materials/heraldry';
 import { MATERIAL_NAMES, tilingSurface, type MaterialName } from '../src/materials/library';
@@ -36,9 +36,16 @@ describe('materials', () => {
   });
 
   describe.each(Object.entries(ALL))('%s', (_, make) => {
-    it('gives the same pixels for the same seed, and others for another', () => {
-      const [first, second, other] = [make(7), make(7), make(8)].map(pixelsOf);
+    let made: Surface;
+    beforeAll(() => { made = make(7); });
+
+    it('gives the same pixels for the same seed', () => {
+      const [first, second] = [made, make(7)].map(pixelsOf);
       first.forEach((map, i) => expect(same(map, second[i])).toBe(true));
+    });
+
+    it('gives others for another', () => {
+      const [first, other] = [made, make(8)].map(pixelsOf);
       expect(same(first[0], other[0])).toBe(false);
       expect(same(first[1], other[1])).toBe(false);
     });

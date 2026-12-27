@@ -90,9 +90,9 @@ describe('the carved mouldings of a castle', () => {
     expect(over).toBeGreaterThan(10);
   });
 
-  it('have a moulding over the windows of grand rooms and over the doorways of tall ones, with clear air before it', () => {
+  it.each(SEEDS)('have a moulding over the windows of grand rooms and over the doorways of tall ones, with clear air before it: castle %i', (seed) => {
     let [outside, within] = [0, 0];
-    each(castles, (castle) => {
+    each([castles[SEEDS.indexOf(seed)]], (castle) => {
       const { plan, dressed } = castle;
       const { hoods } = dressed.mouldings;
       const { tree } = facesOf(dressed);
@@ -109,8 +109,8 @@ describe('the carved mouldings of a castle', () => {
         expect(hit.face!.normal.dot(ray.direction)).toBeLessThan(-0.9);
       }
     });
-    expect(outside).toBeGreaterThan(50);
-    expect(within).toBeGreaterThan(10);
+    expect(outside).toBeGreaterThan(15);
+    expect(within).toBeGreaterThan(8);
   });
 
   it('are over the windows of every castle\'s crown tower', () => {
