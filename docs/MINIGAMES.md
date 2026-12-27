@@ -190,6 +190,29 @@ Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 `floor.ts` has the lights and `wayThrough`, which looks for a way that stays dark, moment by moment: a floor without one, from any of three moments, is not used. `sweep.ts` is the run, `place.ts` finds the floor, and `test/helpers/sweepers.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/sweep.ts`).
 
+## The beam and the ledge (`src/minigames/balance/`)
+
+The first rough stretch of **Fox's own way through a castle** ([issue #273](https://github.com/edsaperia/castle/issues/273): "fox sneaks and balances and climbs"): along a ledge outside, high up, from one window to another, and over a tall hall by a beam, from wall to wall. **Rough**: plain shapes, and sounds borrowed from the others.
+
+**The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours and nothing moves it. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and throw whoever is up.
+
+- **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
+- **Slipped,** Fox hangs by the paws, and is up again after 1.7 s where it was, a little steadier than before. Nobody falls.
+- **On a ledge** there is a wall to lean on, and the wind is always off it.
+- It is over at four times its par.
+
+| Round | Calm between two gusts | A lean grows | Steps rock it |
+|---|---|---|---|
+| 1 | 3.2 to 4.2 s | 2 | 1 |
+| 2 | 2.6 to 3.6 s | 2.7 | 1.5 |
+| 3 | 2.1 to 3.1 s | 3.4 | 2 |
+| 4 | 1.7 to 2.7 s | 4.1 | 2.5 |
+| 5 | 1.4 to 2.3 s | 4.8 | 3 |
+
+**What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 34 have a ledge and 30 a beam, and every one has either. By itself it is a ledge and then a beam, where there are both.
+
+**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be (docs/WAYS.md, on its own branch): then the castle is built with them, and a heist's way goes by them.
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).

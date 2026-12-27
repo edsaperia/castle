@@ -47,6 +47,8 @@ In the glide, with sounds from the others until it has its own:
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 
+On the beam and the ledge: steps on wood or stone, a board that creaks now and then, leaves for a gust, paws that catch as Fox gets down, and scrabbling paws and a gasp for a slip.
+
 In the drop, with sounds from the others until it has its own:
 
 | Sound | When |

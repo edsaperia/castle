@@ -1,0 +1,117 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
+import { parOf, startBalance, type BalanceRun } from '../src/minigames/balance/balance';
+import { BALANCE, GUST, SLIP } from '../src/minigames/balance/measures';
+import { beamsIn, findCourse, ledgesOn, type Course, type Stretch } from '../src/minigames/balance/place';
+import { fits } from '../src/play/body';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { metres } from '../src/scale';
+import { balancer, balanceOut, BALANCERS, plainCourse, TICK } from './helpers/balancers';
+
+const GO = { ...NOTHING_ASKED, isHeld: true };
+const until = (run: BalanceRun, is: () => boolean, asked = NOTHING_ASKED) => { for (let i = 0; i < 6000 && !is(); i++) run.tick(TICK, asked); };
+const kinds = (run: BalanceRun) => run.happenings.map(({ kind }) => kind);
+
+describe('balancing', () => {
+  it('goes while the button is held, and tips over by itself when nothing is done against it', () => {
+    const run = startBalance(plainCourse(3, 2));
+    until(run, () => run.time > 0.5);
+    expect(run.far).toBe(0);
+    until(run, () => run.slips > 0 || run.on === 1, GO);
+    expect(run.slips).toBe(1);
+    // Hung by the paws, and up again where it was.
+    const at = run.far;
+    until(run, () => run.hangs === undefined);
+    expect(run.far).toBe(at);
+    expect(run.lean).toBe(0);
+    expect(SLIP.takes).toBeGreaterThan(1);
+  });
+
+  it('is not moved by a gust when it is down for it, and is thrown by one when it is up', () => {
+    const down = startBalance(plainCourse(1, 1));
+    until(down, () => kinds(down).filter((kind) => kind === 'gust').length > 1);
+    expect(down.slips).toBe(0);
+    expect(Math.abs(down.lean)).toBeLessThan(0.2);
+    // Up in the last moment before it, however steady until then.
+    const up = startBalance(plainCourse(1, 1));
+    until(up, () => up.until < 0.05);
+    until(up, () => up.gust.blows > 0);
+    until(up, () => up.gust.blows === 0 || up.slips > 0, GO);
+    expect(up.slips).toBe(1);
+  });
+
+  it('gives a second back for getting down just before the gust, and none for getting down early', () => {
+    const letGo = (before: number) => {
+      const run = startBalance(plainCourse(1, 4));
+      // Up only for the last moment, for nothing else to go wrong.
+      until(run, () => run.until < before + 0.3);
+      until(run, () => run.until <= before, GO);
+      until(run, () => run.gust.blows > 0.5);
+      return run.whiskers;
+    };
+    expect([letGo(0.2), letGo(0.8)]).toEqual([1, 0]);
+  });
+
+  it('leans on the wall along a ledge, and falls only away from it', () => {
+    const run = startBalance(plainCourse(5, 3));
+    let least = 0;
+    until(run, () => { least = Math.min(least, run.lean); return run.on === 1 || run.time > 3; }, { ...GO, right: -1 });
+    // The wall is on the left of this one: `out` is to the right of its way.
+    expect(least).toBeGreaterThanOrEqual(-0.45);
+    expect(run.slips).toBe(0);
+  });
+
+  it('is seen coming in good time, and ends by itself when nothing is done', () => {
+    expect(GUST.warns).toBeGreaterThan(0.8);
+    const run = startBalance(plainCourse(1, 1));
+    for (let t = 0; t < parOf(run.course) * 4 + 3; t += TICK) run.tick(TICK, NOTHING_ASKED);
+    expect(run.result?.grade).toBe('badly');
+  });
+
+  it.each(ROUNDS)('at round %i can be gone all along without a slip, and even a poor player gets there', (round) => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = balanceOut(plainCourse(round, seed), balancer('master', seed));
+      expect([seed, run.isAcross, run.slips, run.result?.grade]).toEqual([seed, true, 0, 'well']);
+      for (const name of BALANCERS) expect([name, seed, balanceOut(plainCourse(round, seed), balancer(name, seed)).isAcross]).toEqual([name, seed, true]);
+    }
+    if (round > 1) expect(BALANCE[round].grows).toBeGreaterThan(BALANCE[(round - 1) as 1].grows);
+  });
+});
+
+describe('ways to balance on in a castle', () => {
+  let dressed: DressedCastle;
+  let level: Level;
+  beforeAll(() => { dressed = dressCastle(firstPlan({ floors: 5, pathsToTopRoom: 2, otherDestinationRooms: 4, symmetry: 'none', entrance: 'any', roomSizes: 'large' }, 3)); });
+  beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
+  const all = <T,>(search: Generator<void, T>): T => { for (;;) { const { done, value } = search.next(); if (done) return value; } };
+  const isClear = ({ from, to, lands }: Stretch) => {
+    for (const k of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+      const at = { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
+      expect(level.nearest(at.x, at.z, from.y + metres(0.1), from.y + metres(1.6), metres(0.13))).toBeUndefined();
+    }
+    expect(fits(level, lands)).toBe(true);
+  };
+  it('are beams from wall to wall over tall halls, and ledges outside under windows, high up and clear all along', () => {
+    const { storeys, windows, lamps } = dressed;
+    const beams = all(beamsIn(storeys, level, lamps));
+    const ledges = all(ledgesOn(storeys, level, windows));
+    expect(beams.length + ledges.length).toBeGreaterThan(0);
+    for (const beam of beams) {
+      expect(beam.drop).toBeGreaterThan(metres(3.3));
+      expect(dressed.plan.rooms.find(({ id }) => id === beam.room)!.floorsHigh).toBeGreaterThan(1);
+      isClear(beam);
+    }
+    for (const ledge of ledges.slice(0, 12)) {
+      expect(ledge.drop).toBeGreaterThanOrEqual(metres(3.5));
+      isClear(ledge);
+    }
+  });
+  it('are the same each time', () => {
+    const find = (): Course | undefined => all(findCourse(dressed, level, 1, 5));
+    expect(find()).toBeDefined();
+    expect(find()).toEqual(find());
+  });
+});

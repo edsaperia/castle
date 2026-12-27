@@ -1,4 +1,5 @@
 // Every minigame. A new one is a file or a folder of its own and one line here.
+import { balance } from './balance/onPage';
 import { bank } from './bank/onPage';
 import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
@@ -46,6 +47,7 @@ export const MINIGAMES: readonly Minigame[] = [
   cogs,
   brew,
   sweep,
+  balance,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
