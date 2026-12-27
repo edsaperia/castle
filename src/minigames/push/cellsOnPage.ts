@@ -156,7 +156,8 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
     : recent === 'wall' ? 'A wall that way.'
     : recent === 'narrow' ? 'Too narrow for that: only Dog goes through there.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
-    : run.holding !== undefined ? 'Walk away from it to drag it after you.' : undefined;
+    : recent === 'plate' && floor.grille ? 'On the plate: the grille is up.'
+    : run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined;
   return { task: `${task[0].toUpperCase()}${task.slice(1)}.`, ...(now && { now }) };
 }
 

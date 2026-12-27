@@ -45,7 +45,7 @@ async function begin(own: URLSearchParams): Promise<string> {
   sessions.set(out, { page, count: 0 });
   const isDogs = own.has('dogs');
   own.delete('dogs');
-  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs ? '&tavern=no&slack=900' : ''}`);
+  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs ? '&tavern=no&slack=36000' : ''}`);
   if (isDogs) {
     await page.waitForFunction(() => (window as any).castleChecks?.heist.clock && !document.body.classList.contains('making'), null, { timeout: 300_000 });
     await toDogsPush(page);

@@ -10,7 +10,7 @@ import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
-import { grilleUp, type PushRun } from './run';
+import { GRILLE_RISES, grilleUp, type PushRun } from './run';
 import type { CellRun } from './cellRun';
 import type { CellFloor } from './cellsOnPage';
 
@@ -230,6 +230,8 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const sacks = new THREE.InstancedMesh(sackShape(CELL_THING), material, Math.max(1, run.start.sacks.length));
   for (const mesh of [crates, sacks]) mesh.frustumCulled = false;
   const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  /** How far up the grille is, from 0 to 1 before it is eased, and the run's time at the last picture. */
+  let [grilleShare, drawnAt] = [0, 0];
   // A ring round the dog's cell: nothing like a plate.
   const here = new THREE.Mesh(new THREE.RingGeometry(CELL_MARK * 0.8, CELL_MARK, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   const held = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.9));
@@ -309,7 +311,11 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   return {
     draw(own, lift) {
       const { state, moving } = own;
-      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleUp(own);
+      // Up while the plate is held, and down again if the crate leaves it: as soon as it is held, whatever is left to do.
+      const isHeld = board.plates.length > 0 && board.plates.every((plate) => state.crates.includes(plate));
+      grilleShare = Math.min(1, Math.max(0, grilleShare + ((isHeld ? 1 : -1) * Math.max(0, own.time - drawnAt)) / GRILLE_RISES));
+      drawnAt = own.time;
+      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleShare * grilleShare * (3 - 2 * grilleShare);
       // Once it is over, the castle draws the things where Dog left them, and this draws nothing.
       const isOver = own.result !== undefined;
       for (const one of [grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws, beside]) one.visible = !isOver;
