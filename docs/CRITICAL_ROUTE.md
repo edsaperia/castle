@@ -53,7 +53,7 @@ A **crossing** is a room where one of the crew has a stop and another of them co
 
 - **Who and where** (`crossingsIn`, `src/heist/writeAsk.ts`). Dog is first and Mouse or Bat second where the turns allow it, and the order of turns after the first is chosen so that they mostly do. Best is one room for a stop of each, a **shared stop**, for it makes nobody's way longer; else a room of the first's that the second's way leads through. The room is what the second's stop is, and what there is to take there is theirs.
 - **Topology** (`crossingsOf`, `createTopology.ts`). The paths of the two are made neighbours. The room stands on the second's path, and a junction on the first's path has a door to it.
-- **Floor plan** (`placeStop`, `layOut.ts`). The room is a rectangle of whole tilted squares, 3 by 3 at the least, with arcades between, if one fits, near the first's path. If no castle is found with the places in it, it is tried again without them, and no stop is lost for one.
+- **Floor plan** (`placeStop`, `layOut.ts`). The room is a rectangle of whole tilted squares, 3 by 3 at the least, with arcades between, if one fits, near the first's path. If no castle is found with the places in it, it is tried again without those that are only a wish (a grand feature is a must), and no stop is lost for one.
 - **The answer.** The door that each comes in by and leaves by, and what the room `offers`: its cells, its squares, how many storeys high it is, whether it is open to the sky or over water, and the rooms with a gallery over it (`overlookedFrom`).
 - **The plan** (`Plan.places`, `src/heist/plan.ts`). A place is in it only if the beats go there, each in turn; `checkPlan` checks it. A place names no minigame, only what it offers.
 
