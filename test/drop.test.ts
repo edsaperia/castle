@@ -162,7 +162,7 @@ describe('the drop', () => {
 
   it('gets easier when it goes badly, and then goes on without, but not as if it had gone well', () => {
     const run = startDrop(dropOf({ round: 5 }));
-    expect(run.plain).toBeLessThan(0.5);
+    expect(run.plain).toBeLessThan(1);
     const plain: number[] = [];
     playOut(run, (own) => {
       plain[own.misses] = own.plain;

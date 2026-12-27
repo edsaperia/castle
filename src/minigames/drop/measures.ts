@@ -46,9 +46,9 @@ export interface RoundMeasures {
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
   1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), aside: 0.1, slows: 0.55, wind: 0, planned: 0.45 },
   2: { speed: metres(4.6), drops: ['guard', 'friend', 'guard'], walks: metres(1), walking: metres(0.4), mark: 1, head: metres(0.9), paws: metres(0.98), aside: 0.4, slows: 0.78, wind: 0, planned: 0.75 },
-  3: { speed: metres(5.1), drops: ['guard', 'friend', 'guard'], walks: metres(1.4), walking: metres(0.6), mark: 0.8, head: metres(0.85), paws: metres(0.94), aside: 0.55, slows: 0.88, wind: metres(0.3), planned: 1 },
-  4: { speed: metres(5.3), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(1.6), walking: metres(0.7), mark: 0.6, head: metres(0.83), paws: metres(0.92), aside: 0.55, slows: 0.88, wind: metres(0.35), planned: 1.1 },
-  5: { speed: metres(5.7), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(1.8), walking: metres(0.8), mark: 0.4, head: metres(0.78), paws: metres(0.87), aside: 0.6, slows: 0.94, wind: metres(0.45), planned: 1.35 },
+  3: { speed: metres(5.1), drops: ['guard', 'friend', 'guard'], walks: metres(1.4), walking: metres(0.6), mark: 0.9, head: metres(0.85), paws: metres(0.94), aside: 0.55, slows: 0.88, wind: metres(0.3), planned: 1 },
+  4: { speed: metres(5.3), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(1.6), walking: metres(0.7), mark: 0.8, head: metres(0.83), paws: metres(0.92), aside: 0.55, slows: 0.88, wind: metres(0.35), planned: 1.1 },
+  5: { speed: metres(5.7), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(1.8), walking: metres(0.8), mark: 0.7, head: metres(0.78), paws: metres(0.87), aside: 0.6, slows: 0.94, wind: metres(0.45), planned: 1.35 },
 };
 
 export const FLYING = {

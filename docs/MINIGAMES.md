@@ -165,9 +165,9 @@ Bat's second. "Bat drops things to knock people out, and also to deliver items b
 |---|---|---|---|---|---|---|---|---|
 | 1 | friend, guard, friend | – | whole | 1.05 m, 1.15 m | not at all | 0.55 | – | 3.9 m/s |
 | 2 | guard, friend, guard | 1 m each way | whole | 0.9 m, 0.98 m | 40% | 0.78 | – | 4.6 m/s |
-| 3 | guard, friend, guard | 1.4 m | a little fainter | 0.85 m, 0.94 m | 55% | 0.88 | light | 5.1 m/s |
-| 4 | friend, guard, friend, guard | 1.6 m | fainter | 0.83 m, 0.92 m | 55% | 0.88 | more | 5.3 m/s |
-| 5 | guard, friend, guard, guard | 1.8 m | faint | 0.78 m, 0.87 m | 60% | 0.94 | most | 5.7 m/s |
+| 3 | guard, friend, guard | 1.4 m | nearly whole | 0.85 m, 0.94 m | 55% | 0.88 | light | 5.1 m/s |
+| 4 | friend, guard, friend, guard | 1.6 m | a little fainter | 0.83 m, 0.92 m | 55% | 0.88 | more | 5.3 m/s |
+| 5 | guard, friend, guard, guard | 1.8 m | fainter | 0.78 m, 0.87 m | 60% | 0.94 | most | 5.7 m/s |
 
 *To be steered to* is how far off the middle of Bat's way somebody may be, as a share of the free air to that side.
 
@@ -270,6 +270,13 @@ Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`,
 Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 4, 5 and 4.5; fun 3, 4, 3, 4 and 3.5; all wanted another. Nobody missed that pieces turn. All their wrong drags but three were still of height, and all three asked to see where a held piece would land: so the rim, and the way of a near miss. The one at round 4 got stuck, emptied the lock and began it afresh, and nothing had told them that pieces come out: so that is said. In a small room the closing shot was from inside a wall: the eye now stays in the open. The full lock is shown for longer. The rim, the ways and the longer end have been played by nobody new.
 
 **The glide's playtests.** Six fresh players, given only pictures and words. The first three had two flights each: all got in, understood the goal at once, and gave it 4 of 5 for fun and 3 for how clear it was. They swung past rings after letting go, could not judge how far off a ring was, had the bat in the way, and were not told what most rings gave, which side a gust came from, or what *noticed* meant. So the spot was added, the bat levels at once, the camera went up, and each ring, gust and lantern has its words. The next three had one flight each, at rounds 1, 2 and 4: 8, 6 and 4 rings through the middle, against 1 to 3 in every flight before, with 0, 1 and 2 missed; clear 4, 4 and 3, fun 4 each. They took the spot for a firefly, lost it behind the bat, did not know what a flap was for, and overshot with small pushes. Since then the spot has a shape of its own and shows through the bat, the flap is told of once, and a small push does less; that has not been played by anybody new. *The plan says 24 s* was unclear to five of the six: a limit or a target? Those words are every minigame's.
+
+**The drop's playtests.** Fresh players, given only pictures and words, two or three games each, in four goes with changes between them. All knew at once what to do, and "Bonk! Out like a candle" was what most of them liked best.
+
+- **The first three** (a camera behind Bat): 6, 6 and 7 of 10, and 4 for round 5; 2 to 7 misses a game. The mark could touch the ring, or even be green, and miss; nothing said to wait for green, nor whether a miss was early or late; green was too short, and the picture turned too much to keep anybody in sight. So the ring became honest, the guards' rings go ahead of them, misses are told apart, and the view keeps to one place.
+- **The next two:** 12 and 15 s for round 1 and 2 without a miss in a court and a hall; but in halls the mark and Dog went off the picture, a banner hid a guard, and green was still too short. So the seat is chosen for everybody to be in sight, and the moment goes slower.
+- **The next three:** 4 to 7 of 10; one of them had 7 misses in round 5. Nothing said what the stick was for, and the pale mark, fainter still in the later rounds, was lost on a lit floor: "too hard because of eyesight, not skill". So the stick is told of, the mark and the rings have a dark edge, the mark is yellow before it is green, and it stays plain in every round.
+- **The last two:** 6 and 7 of 10; four games with 12 hits and 2 misses, both let go before green. They found it easy, so rounds 2 to 5 were made harder, and that has been played by nobody new. Both would like far guards easier to see: the rings have been bolder since, and light up as the mark comes to them.
 
 ## Checks
 
