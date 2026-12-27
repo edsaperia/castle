@@ -157,7 +157,9 @@ it('Dangle hangs by his feet from his bar, with his lantern on it', () => {
   expect(head.y).toBeLessThan(HANGING_BAR.high - 0.7);
   expect(Math.abs(lantern.y - HANGING_BAR.high)).toBeLessThan(0.04);
   expect(Math.abs(lantern.x)).toBeLessThan(HANGING_BAR.half);
-  expect(bar.max.z / metres(1)).toBeCloseTo(HANGING_BAR.out, 2);
+  // Its stays are let into the wall a little.
+  expect(bar.max.z / metres(1) - HANGING_BAR.out).toBeGreaterThanOrEqual(0);
+  expect(bar.max.z / metres(1) - HANGING_BAR.out).toBeLessThan(0.02);
   guard.dispose();
 });
 
