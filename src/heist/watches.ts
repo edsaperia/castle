@@ -53,10 +53,13 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
   const rng = createRng(plan.seed ^ 0x3e19);
   const beats = [...plan.beats];
   const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
-  for (const round of new Set(beats.map((beat) => beat.round))) {
-    if (round === undefined) continue;
-    const ways = beats.flatMap((beat, i) => (i > 0 && beat.round === round && !beat.game && !beat.comesIn ? throughs(beat, graph).map((through) => ({ beat, i, through, order: rng() })) : []))
-      .filter(({ through }) => !taken.has(through.room)).sort((a, b) => a.order - b.order).slice(0, MOST);
+  const rounds = [...new Set(beats.map((beat) => beat.round))].flatMap((round) => (round === undefined ? [] : [{ round, ways: beats.flatMap((beat, i) =>
+    (i > 0 && beat.round === round && !beat.game && !beat.comesIn ? throughs(beat, graph).map((through) => ({ beat, i, through, order: rng() })) : [])).sort((a, b) => a.order - b.order) }]));
+  let left = storeys.plan.recipe.watches;
+  // The later rounds first: where there are to be fewer than rounds, the first is the gentle one.
+  for (const { round, ways: all } of rounds.reverse()) {
+    if (left <= 0) break;
+    const ways = all.filter(({ through }) => !taken.has(through.room)).slice(0, MOST);
     search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {
       for (const { beat, i, through } of ways) {
         const seed = plan.seed * 37 + i;
@@ -69,6 +72,7 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
           words: `${beat.words} In ${place ? called(place) : 'a room on the way'}: past ${watch.guards.length > 1 ? 'two guards' : 'a guard'}, unseen.`,
         };
         taken.add(room);
+        left--;
         break search;
       }
     }
