@@ -1,5 +1,7 @@
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEMO_RECIPE } from '../src/castle/createCastle';
+import { DEMO_RECIPE, planFor } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
 import { settle } from '../src/castle/wish';
 import { Sightlines } from '../src/castle/sight';
@@ -11,7 +13,7 @@ import { placePlayer, tick } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { isInPit, pitsOf } from '../src/castle/pits';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
-import { flatGround } from './helpers/castleChecks';
+import { facesOf, flatGround } from './helpers/castleChecks';
 import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
@@ -135,6 +137,43 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
     expect(furnishings.pieces.filter(({ room, model }) => lowRooms.has(room) && ['Single bed', 'Truckle bed', 'Canopy bed', 'Four-poster bed'].includes(furnishings.models[model].kind))).toEqual([]);
     const cryptIds = below.filter(({ kind }) => kind === 'crypt').map(({ id }) => id);
     for (const { room, at } of crypts.pieces) expect([cryptIds.includes(room), at[2]]).toEqual([true, (below.find(({ id }) => id === room)!.floor - 1) * 2]);
+  });
+});
+
+describe('the sunken halls of seed 22', () => {
+  // Its wall follows the edge of its site.
+  let dressed: DressedCastle;
+  beforeAll(() => { dressed = dressCastle(planFor(settle({}, 22), 22).plan); }, 60_000);
+
+  it('are closed all round: whoever looks up in one sees out through its doors and windows alone', () => {
+    const { storeys } = dressed;
+    const { tree } = facesOf(dressed, true);
+    const ray = new THREE.Ray();
+    let looks = 0;
+    for (const { room, depth, steps } of storeys.plan.underground!.sunkenHalls) {
+      const own = new Set(storeys.plan.rooms.find(({ id }) => id === room)!.cells);
+      // From the cells furthest from its middle, one sees all the piers.
+      const middle = [0, 1].map((k) => [...own].reduce((sum, cell) => sum + storeys.cells.get(cell)!.centre[k] / own.size, 0));
+      const far = (cell: string) => Math.hypot(...storeys.cells.get(cell)!.centre.map((v, k) => v - middle[k]));
+      for (const cell of [...own].filter((id) => !steps.some((one) => one.cell === id)).sort((a, b) => far(b) - far(a)).slice(0, 2)) {
+        const [x, y] = storeys.cells.get(cell)!.centre;
+        for (let i = 0; i < 40_000; i++) {
+          // Close together, about where the walls end and the vaults spring.
+          const [turn, rise] = [i * 2.39996, 0.1 + ((i + 0.5) / 40_000) * 0.25];
+          const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
+          ray.origin.set(x, EYE_HEIGHT - depth, -y);
+          ray.direction.set(dx, rise, -dy).normalize();
+          looks++;
+          // Only fronts of faces are drawn.
+          if (tree.raycastFirst(ray, THREE.FrontSide)) continue;
+          let [at, out] = [cell, 0];
+          while (own.has(at)) at = storeys.cellAt(x + dx * (out += 0.02), y + dy * out)!;
+          const from = storeys.cellAt(x + dx * (out - 0.02), y + dy * (out - 0.02))!;
+          expect(storeys.opening(1, from, at), `${room} from ${cell}, ${turn}, ${rise}`).toBeDefined();
+        }
+      }
+    }
+    expect(looks).toBeGreaterThan(50_000);
   });
 });
 
