@@ -1,7 +1,7 @@
 // Which rooms the castle's work is done in: its kitchen, its stable, and the store rooms near the kitchen, as plain data
 // (docs/FURNITURE.md). They are chosen once the walls and windows are, before the floors, lamps, doors and furniture, which are each something else in them.
 import { distance } from '../architecture/plan';
-import type { Room } from '../floorplan/floorPlan';
+import { isWayThrough, type Room } from '../floorplan/floorPlan';
 import { sizesOf, type FurnitureKind } from '../furnitureFitting';
 import type { Point } from '../grid/grid';
 import { RoomFloor, type OpenWall } from './chambers';
@@ -90,7 +90,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
 
   // Store rooms are small, and near the kitchen.
   for (let k = 0; kitchen && k < STORES.most; k++) {
-    choose('store room', ({ room, area, at }) => room.floor === kitchen.room.floor && area < STORES.largest && distance(at, kitchen.at) < STORES.reach,
+    choose('store room', ({ room, area, at }) => !isWayThrough(room) && room.floor === kitchen.room.floor && area < STORES.largest && distance(at, kitchen.at) < STORES.reach,
       ({ area, at }) => distance(at, kitchen.at) + area);
   }
   return chosen;
