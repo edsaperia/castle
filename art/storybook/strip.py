@@ -65,6 +65,8 @@ def sets(name):
         h = (.9 if 'high' in name else .6) / F.SCALE
         near = {'fox': .34, 'mouse': .20, 'bat': .24, 'dachshund': .32}[sys.argv[1]] / F.SCALE
         return [slab((-.35, -near - .4, h - .03), (.35, -near, h), '#8d6a44')]
+    if name in ('push', 'pull', 'lean on it'):
+        return [slab((-.42, -1.41 / F.SCALE, 0), (.42, -.59 / F.SCALE, .82 / F.SCALE), '#b98d5a')]
     if name in ('at a lock', 'it gives'):
         y, z = -.39 / F.SCALE, 1.02 / F.SCALE
         return [slab((-.20, y - .02, z - .16), (.20, y, z + .16), '#b9b09c')]

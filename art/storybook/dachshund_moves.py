@@ -706,3 +706,65 @@ def out_of_hole(t):
 
 
 clip('out of the hole', 2.9, 87)(out_of_hole)
+
+
+# ---------------------------------------------------------------- moving crates
+
+CRATE = -m(.59)                      # a crate's near face, before it (src/minigames/push/): 0.82 m each way
+SHOVE = .50                          # metres in one time through, pushing or pulling: two to a square
+
+
+def shoving(t, moving=1., strain=0.):
+    """Its chest to it and its chin over the top, and all of a long dog behind that. The back legs do the work."""
+    duty = .62
+    reach = m(SHOVE) * duty
+    heave = cos(t, .1, 2)
+    a = body(at=(.018, .118 - .010 * heave * moving - .008 * strain, .330 - HIP + .008 * cos(t, .3, 2)), hips=(36 + 2 * heave, 0, 5 * wave(t) * moving), belly=(3 + 2 * heave, 0, 0), spine=(1, 0, -2), chest=(-3, -3, -3), neck=(-10, 0, 0))
+    for s, late in (('L', 0), ('R', .5)):
+        y, z, q = step(t + late, reach * .40, reach * .60, duty, .050, 0, 44, 46) if moving else (-.03 if s == 'L' else .13, 0, 34)
+        slip = .035 * max(0, wave(t, late)) ** 2 * (1 - moving)
+        a.foot(s, .120, .250 + y + slip, z, q, 8, 16)
+    for s, z in (('L', .560), ('R', .500)):
+        a.put(s, (.205, CRATE + .040, z), (1, .6, -.5), (.10, -.10, 1), (0, -1, -.1))
+    a.curl(.05)
+    a.level_head((-8 + 4 * heave, 4, 5), .95)
+    a.ear(8 + 6 * heave, 10, 5)
+    return a.tail(-30 + 5 * heave, 0, 9, 0, wag=5, t=t, along=.08, tip=.2)
+
+
+clip('push', SHOVE / 3.1, 24, loops=True, goes=SHOVE)(shoving)
+clip('lean on it', 1.3, 26, loops=True)(lambda t: shoving(t, 0., wave(t, 0, 2)))
+
+
+@clip('pull', SHOVE / 2.8, 24, loops=True, goes=SHOVE)
+def pull(t):
+    """Teeth in its top edge, a paw either side of them, haunches down, and backwards, like any dog with a rope."""
+    duty = .64
+    reach = m(SHOVE) * duty
+    tug = cos(t, .15, 2)
+    a = body(at=(.010 * wave(t), .225 + .012 * tug, .275 - HIP), hips=(22 - 2 * tug, 0, 0), belly=(6, 3 * wave(t), 0), spine=(8, 0, 0), chest=(6, -3 * wave(t), 0), neck=(4, 0, 0))
+    for s, late in (('L', 0), ('R', .5)):
+        # It goes backwards, so its paws do too.
+        y, z, q = step(-(t + late), reach * .5, reach * .5, duty, .040, 0, 14, 24)
+        a.foot(s, .135, .060 + y, z, q, 16, 34)
+        a.put(s, (.175, CRATE + .055, m(.82) + .012), (1, .5, -.4), (-.1, -1, -.1), (-.2, -.1, -1))
+    a.level_head((6 + 4 * tug, 7 * wave(t), 0), .95)
+    a.curl(.7)
+    a.ear(-4 + 7 * tug, 6, 6)
+    return a.tail(-40, 0, 12, 0, wag=22, t=t, n=2, along=.07, tip=.2)
+
+
+@clip('proud', 2.5, 50)
+def proud(t):
+    """Up; dusts one paw on its coat; chest out, nose in the air, and the tail says the rest."""
+    up = float(keys(t, (0, 0), (.22, 1), (1, 1)))
+    dust = sum(max(0, math.sin(math.pi * (t - s) / .11)) for s in (.26, .38) if s < t < s + .11)
+    rock = wave(t, 0, 2) * up
+    a = body(at=(0, -.006 * up, -.012 + .012 * up), hips=(4 - 6 * up, 0, 0), belly=(2 - 4 * up, 0, 0), spine=(4 - 7 * up, 0, 3 * up), chest=(8 - 17 * up, 0, 4 * up), neck=(4 - 8 * up, 0, 0))
+    feet(a)
+    a.hand('L', A(.150, -.235, .600) + A(.090 * up, .175 * up, -.045 * up), (1, .6, -.3), lerp(A(-.75, -.35, -.45), A(-.8, -.35, -.3), up), lerp(A(0, 1, .1), A(-.2, 1, 0), up))
+    a.hand('R', A(.150, -.235, .600) + A(-.030, -.025, .085 + .030 * dust) * up, (1, .45, -.4), (-.75, -.35, -.10), (0, 1, .1))
+    a.curl(.6, .4)
+    a.nose(20 * up + 2 * rock, 14 * up, 3 * rock)
+    a.ear(14 * up, 4, 4 * up)
+    return a.tail(-28 + 34 * up, 0, 15 - 4 * up, 0, wag=10 + 24 * up, t=t, n=5, along=.05, tip=.2)
