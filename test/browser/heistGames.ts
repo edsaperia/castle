@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { goDeeper } from '../helpers/goDeeper.ts';
+import { playGlideOut } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -80,6 +82,50 @@ await until('!minigames.isPlaying && heist.clock.state === "waiting"');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
 assert.equal(await page.locator('#minigame').isVisible(), false);
 step('Start again begins it afresh, and stops one that is under way');
+
+// The bat's first scene begins in the sky. Seed 12's second beat is the bat's.
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=12&time=night&season=summer&weather=clear');
+await until('heist.plan?.beats[1].comesIn', 120_000);
+assert.equal(await read('heist.plan.beats[1].who'), 'bat');
+const own = await read<{ x: number; y: number; z: number }>('heist.spotOf("bat")');
+await page.evaluate(() => {
+  // What was so in the picture in which the cut begins.
+  const { heist, minigames } = (window as any).castleChecks;
+  const at = () => { if (!minigames.isPlaying || !heist.isCutting) return requestAnimationFrame(at); return ((window as any).atTheCut = { isHeld: minigames.isHeld, seconds: minigames.playing.seconds, high: minigames.playing.run.at.y }); };
+  requestAnimationFrame(at);
+  const { x, y, z } = heist.player;
+  (window as any).castleChecks.placePlayer(x + 0.6, y, z, 0);
+});
+await until('heist.clock.state === "running"');
+const toTheEnd = () => page.evaluate(() => { const { x, y, z } = (window as any).castleChecks.heist.endOf(0); (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0); });
+await toTheEnd();
+// The first beat may have a shot on its way, which is played first.
+await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+if (await read('minigames.isPlaying && minigames.playing.who !== "bat"')) {
+  await playShotOut(page);
+  await until('!minigames.isPlaying', 120_000);
+  if (await read('heist.clock.beat') === 0) await toTheEnd();
+}
+await until('heist.clock.beat > 0');
+// That is the whole of round 1 here: they go deeper.
+await goDeeper(page);
+await page.waitForFunction(() => (window as any).atTheCut, null, limit);
+const atTheCut = await page.evaluate(() => (window as any).atTheCut) as { isHeld: boolean; seconds: number; high: number };
+assert.ok(atTheCut.isHeld && atTheCut.seconds === 0 && atTheCut.high > 20, JSON.stringify(atTheCut));
+await until('!minigames.isHeld && minigames.playing.seconds > 1');
+const clockBefore = await read<number>('heist.clock.elapsed');
+await picture('heist-games-3-the-bat-flies-in');
+await playGlideOut(page);
+await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1.6; });
+await until('!minigames.isPlaying', 120_000);
+const flight = await read<{ seconds: number; noises: number }>('minigames.playing.result');
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
+const [clockAfter, player] = await read<[number, { x: number; y: number; z: number }]>('[heist.clock.elapsed, heist.player]');
+assert.ok(clockAfter >= clockBefore + flight.seconds + flight.noises * 3 && clockAfter < clockBefore + flight.seconds + flight.noises * 3 + 3, `${clockAfter} s, after ${clockBefore} s and a flight of ${flight.seconds} s`);
+assert.ok(Math.hypot(player.x - own.x, player.y - own.y, player.z - own.z) < 0.6, `the bat is at ${JSON.stringify(player)}, and its way begins at ${JSON.stringify(own)}`);
+assert.equal(await read('heist.clock.beat'), 1);
+await picture('heist-games-4-and-walks-on');
+step(`the bat's first scene begins with its flight in, ${flight.seconds.toFixed(0)} s, held till the cut is over, and goes on from the window`);
 
 assert.deepEqual(errors, []);
 step('no errors on the page');

@@ -88,10 +88,14 @@ export interface Outcome {
   readonly words: string;
   /** Each beat: where, how long it took, if it was done, and how long it had. */
   readonly beats: readonly { readonly where: string; readonly took: string | undefined; readonly target: string; readonly isLate: boolean }[];
+  /** What was carried out, each with its worth, and all of it together. */
+  readonly haul?: { readonly things: readonly { readonly name: string; readonly worth: number }[]; readonly worth: number };
+  /** What each of the crew did, a line each. */
+  readonly deeds?: readonly string[];
 }
 
 /** How it went, with what can be done now. */
-export function showOutcome(into: HTMLElement, { words, beats }: Outcome, choices: readonly { readonly label: string; choose(): void }[]): Narration {
+export function showOutcome(into: HTMLElement, { words, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; choose(): void }[]): Narration {
   const box = make('div', 'tavern-outcome');
   const title = make('h2', '', words);
   title.setAttribute('role', 'status');
@@ -108,7 +112,31 @@ export function showOutcome(into: HTMLElement, { words, beats }: Outcome, choice
     button.addEventListener('click', choose, { once: true });
     return button;
   }));
-  box.append(title, list, buttons);
+  // What is on the table, and who did what: before the times, which matter less.
+  const above: HTMLElement[] = [];
+  if (haul) {
+    const table = make('ul', 'tavern-haul');
+    table.append(...haul.things.map(({ name, worth }) => {
+      const item = make('li', '');
+      item.append(make('span', '', name), make('span', 'tavern-time', `${worth}`));
+      return item;
+    }));
+    if (haul.things.length) {
+      const all = make('li', 'tavern-haul-all');
+      all.append(make('span', '', 'In all'), make('span', 'tavern-time', `${haul.worth}`));
+      table.append(all);
+    }
+    above.push(table);
+  }
+  if (deeds?.length) {
+    const told = make('div', 'tavern-deeds');
+    told.append(...deeds.map((line) => make('p', '', line)));
+    above.push(told);
+  }
+  // All but the title and the buttons scroll together, so that the buttons are always there.
+  const body = make('div', 'tavern-outcome-body');
+  body.append(...above, list);
+  box.append(title, body, buttons);
   into.append(box);
   return { remove: () => box.remove() };
 }

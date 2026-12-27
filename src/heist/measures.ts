@@ -7,7 +7,7 @@ export const HEIST = {
   /** Target times are worked out at the player's walking pace, 1.4 m/s: a player who runs has time in hand. */
   pace: WALK_SPEED,
   /** On top of the walk, for each kind of beat: to find the place, and to do what is asked there. */
-  allowance: { walk: 12, 'pick up': 18 } as Record<string, number>,
+  allowance: { walk: 12, 'pick up': 18, out: 6 } as Record<string, number>,
   /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
   beats: 6,
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, but only so many times. */
@@ -43,3 +43,9 @@ export const ROUNDS: readonly Round[] = [
   { beats: [2, 3], height: 'low', rooms: ['chapel', 'library', 'games room', 'portrait gallery'], allowance: 0.8 },
   { beats: [2, 3], height: 'high', rooms: ['study', 'bath room', 'best bedchamber'], allowance: 0.6 },
 ];
+
+/**
+ * How long each picture gives to making the plan, in milliseconds: 4, or where pictures come slowly an eighth of the time
+ * from one to the next, up to 60, which a slow phone does not notice and has its plan by several times sooner.
+ */
+export const planningShare = (sinceLast: number) => Math.max(4, Math.min(60, sinceLast / 8));
