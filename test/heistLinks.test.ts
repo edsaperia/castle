@@ -8,7 +8,7 @@ import { withShutWays } from '../src/castle/linkWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { doorFact, findDoorLink, LINK_DOOR, madeLinks, withLinks } from '../src/heist/links';
+import { doorFact, doorWords, everyLinkLine, findDoorLink, LINK_DOOR, madeLinks, withLinks } from '../src/heist/links';
 import type { Guide } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { LinkDoor, Plan } from '../src/heist/plan';
@@ -121,7 +121,7 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     expect(linked.beats[door.for].slower[fact]).toBe(LINK_DOOR.slower);
     const [link] = linked.beats[door.by].links!;
     expect(link).toMatchObject({ kind: 'door', for: linked.beats[door.for].who, beat: door.for });
-    expect(link.words).toMatch(/^(Fox|Mouse|Bat|Dog) unbars the door into .+, so that (Fox|Mouse|Bat|Dog) can come through\.$/);
+    expect(link.words).toBe(doorWords(linked.beats[door.by].who, linked.beats[door.for].who));
     expect(checkPlan(linked, dressed, graph, level)).toEqual([]);
     // Until its beat is done, the link is not on the plan handed on.
     expect(madeLinks(linked, door.by).beats[door.by].links).toBeUndefined();
@@ -134,5 +134,20 @@ describe('links over the castles', () => {
     // Said, so that how often is known; the castles that have none are left as they were.
     console.log(`a door to link in ${found.length} of ${CASTLES.length}: ${found.join('; ')}`);
     expect(found.length).toBe(CASTLES.length);
+  });
+});
+
+describe('the words of a link', () => {
+  it('are short, for they are said aloud, and Fox, who tells it, is "I"', () => {
+    expect(doorWords('dachshund', 'mouse')).toBe('Dog unbars a door, so that Mouse can come through.');
+    expect(doorWords('fox', 'dachshund')).toBe('I unbar a door, so that Dog can come through.');
+    expect(doorWords('bat', 'fox')).toBe('Bat unbars a door, so that I can come through.');
+  });
+
+  it('are all listed for whoever records them: each of the crew for each other, and the two lines at the door', () => {
+    const lines = everyLinkLine();
+    expect(lines).toHaveLength(4 * 3 + 2);
+    expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
+    expect(lines.slice(-2)).toEqual(['Unbar the door.', 'The door is unbarred.']);
   });
 });

@@ -269,11 +269,13 @@ for (let i = 0; i < count; i++) {
     assert.equal(link.share, 0);
     assert.equal(await solid(), true, 'the door is solid while it is shut');
     const goal = await heist<string>(`heist.plan.beats[${i}].links.map(({ words }) => words).join(' ')`);
-    assert.match(goal, /unbars the door into .+, so that (Fox|Mouse|Bat|Dog) can come through\./);
+    assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
+    // In the door's room, a step or two back from it and out of reach, facing it: the line is only "Unbar the door."
+    const [x, y, z] = link.door.at;
+    await placeAt({ x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) }, Math.atan2(link.door.out[0], -link.door.out[1]));
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 });
+    assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${i}).share`), 0);
     if (pictures) {
-      const [x, y, z] = link.door.at;
-      const back = { x: x + link.door.out[0] * 1.6, y: z, z: -(y + link.door.out[1] * 1.6) };
-      await placeAt(back, Math.atan2(link.door.out[0], -link.door.out[1]));
       await page.waitForTimeout(800);
       await picture('heist-link-door-barred');
     }

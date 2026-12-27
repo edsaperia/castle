@@ -11,7 +11,7 @@ import { NAMES } from './crewNames';
 import { kindOf } from './beats';
 import { linesAlong, type Guide } from './guide';
 import { HEIST, ROUNDS } from './measures';
-import { called, type NamedRoom } from './places';
+import { called } from './places';
 import type { Beat, LinkDoor, Plan, PlanLink, PlanRoute } from './plan';
 import { routeTo } from './route';
 
@@ -79,11 +79,24 @@ function doorOf(graph: NavGraph, { way, from, to, opening }: Crossing, by: numbe
   return { at: [x, y, graph.height[way]], out, half: width / 2, high: top, thick: LINK_DOOR.thick, room: to, other: from, by, for: need };
 }
 
-/** "Dog unbars the door into the chapel, so that Mouse can come through." */
-export function doorWords(plan: Plan, door: LinkDoor, names: ReadonlyMap<string, NamedRoom> | undefined): string {
-  const place = names?.get(door.room);
-  const into = place ? called(place) : 'the next room';
-  return `${NAMES[plan.beats[door.by].who]} unbars the door into ${into}, so that ${NAMES[plan.beats[door.for].who]} can come through.`;
+/** Who is named, in the words that are said aloud: Fox tells it, so Fox is "I" (Ed, 2026-12-27). */
+const named = (who: Beat['who']) => (who === 'fox' ? 'I' : NAMES[who]);
+
+/** What the one who unbars it does, for a goal: "unbars a door, so that Dog can come through". The plan shows where. */
+export const doorDoes = (forWho: Beat['who']): string => `unbars a door, so that ${named(forWho)} can come through`;
+
+/** The link in one short sentence: "I unbar a door, so that Dog can come through.", "Mouse unbars a door, so that I can come through." */
+export function doorWords(by: Beat['who'], forWho: Beat['who']): string {
+  return by === 'fox' ? `I unbar a door, so that ${named(forWho)} can come through.` : `${NAMES[by]} ${doorDoes(forWho)}.`;
+}
+
+/** What is said near the door, in place of the way's own line; and once it is open. */
+export const DOOR_LINES = { near: 'Unbar the door.', done: 'The door is unbarred.' } as const;
+
+/** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
+export function everyLinkLine(): string[] {
+  const crew = Object.keys(NAMES) as Beat['who'][];
+  return [...crew.flatMap((by) => crew.filter((other) => other !== by).map((other) => doorWords(by, other))), DOOR_LINES.near, DOOR_LINES.done];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -183,7 +196,7 @@ export function withLinks(plan: Plan, guide: Guide): Plan {
     door = sent.door;
   }
   const fact = doorFact(door);
-  const link: PlanLink = { words: doorWords(linked, door, names), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
+  const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
     if (i === door!.by) return { ...beat, links: [...(beat.links ?? []), link], leaves: [...beat.leaves, fact] };
     if (i === door!.for) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: LINK_DOOR.slower } };

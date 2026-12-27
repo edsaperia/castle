@@ -14,7 +14,7 @@ import { createHeistHud } from './hud';
 import { setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { placeGames } from './games';
-import { withLinks } from './links';
+import { DOOR_LINES, withLinks } from './links';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -850,7 +850,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       showCountdown();
       // Blown, the way out is a scramble, and said so.
-      const words = guiding && (leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words);
+      // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
+      const isAtDoor = clock.state === 'running' && plan.beats[clock.beat]?.kind === 'unbar' && room === plan.beats[clock.beat].where.room;
+      const words = guiding && (isAtDoor ? DOOR_LINES.near : leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words);
       hud.show(plan, clock, held(), (setting && { words: setting.words, mood: setting.mood }) ?? (guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
     },
     reset: () => reset(),

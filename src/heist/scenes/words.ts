@@ -1,6 +1,7 @@
 // What the narrator says between two scenes: what is ours now, and then who is next, where they are and what for.
 import type { CrewName } from '../ask';
 import { CROWNED } from '../crewNames';
+import { DOOR_LINES } from '../links';
 import { called, type NamedRoom } from '../places';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
@@ -11,8 +12,8 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>): string {
   const { item, where, kind, links } = plan.beats[beat];
   // A door unbarred for another of the crew (links.ts): said, for the next scene needs it.
-  const unbarred = links?.some((link) => link.kind === 'door') ? ' The door is unbarred.' : '';
-  if (kind === 'unbar') return 'The door is unbarred.';
+  const unbarred = links?.some((link) => link.kind === 'door') ? ` ${DOOR_LINES.done}` : '';
+  if (kind === 'unbar') return DOOR_LINES.done;
   if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.${unbarred}`;
   const place = names.get(where.room);
   return place ? `${capital(called(place))}, as planned.${unbarred}` : `As planned.${unbarred}`;

@@ -2,6 +2,7 @@
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
+import { doorDoes } from '../links';
 import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
 import { thingName } from '../beats/pickUp';
@@ -48,7 +49,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
       ...WITH_A_SHOT, ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another (links.ts).
-      ...places.flatMap((place) => (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => `unbars the door into ${place}, so that ${NAMES[other]} can come through`)),
+      ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -80,7 +81,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
   // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
-  const does = link ? link.words.replace(/^\S+ /, '').replace(/\.$/, '')
+  const does = link ? doorDoes(link.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)

@@ -83,7 +83,7 @@ export interface Beat {
 
 /** What a beat makes so for a later one, for the plan on the table and the narrator (#150's shape, agreed on #94). */
 export interface PlanLink {
-  /** One short sentence, in Ed's form: "Dog unbars the door into the chapel, so that Mouse can come through." */
+  /** One short sentence, in Ed's form, said aloud too: "Dog unbars a door, so that Mouse can come through." The plan shows where. */
   words: string;
   for: CrewMember;
   /** What is drawn on the plan. */
