@@ -33,6 +33,15 @@ class Full(Exception):
     pass
 
 
+def landings(pose, pictures=96):
+    """How far through a clip each foot comes down on the floor (and each front paw, of one that goes on them), for the sound of it."""
+    from strip import BONES, WT, bent
+    foot = [WT[:, [BONES.index(b) for b in on]].sum(1) > .5 for on in (('footL',), ('footR',), ('handL', 'fingL'), ('handR', 'fingR'))]
+    drawn = [bent(pose(i / pictures)) for i in range(pictures)]
+    down = np.array([[P[on, 2].min() * F.SCALE < .008 for on in foot] for P in drawn])
+    return sorted(round(i / pictures, 3) for i in range(pictures) for k in range(4) if down[i, k] and not down[i - 1, k])
+
+
 def picture(M):
     """The painted cloth, as large as it goes in the picture."""
     for size in (1, .9, .8, .7):
@@ -291,7 +300,7 @@ def main(out):
         move = np.array(move)
         add(0, 'translation', move + np.array(nodes[0]['translation']), 'VEC3', np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
         anims.append({'name': name, 'samplers': samplers, 'channels': channels})
-        about[name] = {'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {})}
+        about[name] = {'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {})}
 
     g.shared = None
     image = g.view(png)
@@ -307,7 +316,9 @@ def main(out):
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
         'animations': anims,
-        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))]},
+        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
+                   # Where one that goes on all fours has what it carries: in its mouth.
+                   **({'mouthAt': [round(float(v), 4) for v in place(F.MOUTH_AT)]} if hasattr(F, 'MOUTH_AT') else {})},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],
     }
     while len(g.bytes) % 4:

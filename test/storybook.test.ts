@@ -21,6 +21,7 @@ const KNOWN = [
   { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
   { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
   { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.76, run: 1.3, creep: 0.74 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
+  { name: 'dachshund', tall: [1.55, 1.65], hips: 0.33, goes: { walk: 0.72, run: 1.56, creep: 0.52 }, holdsAt: 0.5, crownAt: 0.8, hasBow: false, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
 ] as const;
 
 it('knows every one of the crew that has a model file', () => expect(KNOWN.map(({ name }) => name)).toEqual(CREW.filter(({ model }) => model).map(({ name }) => name)));
@@ -184,7 +185,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
 
     it('are heard as they come down: a step is counted as a sole touches the ground, at every pace', () => {
       for (const [pace, crouching] of [[0.7, false], [1.75, false], [0.45, true]] as const) {
-        const isDown = [true, true];
+        const isDown = [true, true, true, true];
         const [touched, counted]: number[][] = [[], []];
         let steps = 0;
         const motion = createMotion(0, fox.habits);
@@ -193,14 +194,15 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
           steps = motion.steps;
           if (i < 50) return;
           posed(pose);
-          ['footL', 'footR'].forEach((foot, k) => {
-            const now = least(corners(figure, new RegExp(`^${foot}`)).map(({ y }) => y)) < 0.008;
+          // A front paw comes down too, of one that goes on all fours.
+          [/^footL/, /^footR/, /^(hand|fing)L/, /^(hand|fing)R/].forEach((foot, k) => {
+            const now = least(corners(figure, foot).map(({ y }) => y)) < 0.008;
             if (now && !isDown[k]) touched.push(i);
             isDown[k] = now;
           });
         }, motion);
         expect(counted.length).toBeGreaterThan(5);
-        // Within 5 pictures of 60 a second: less than anybody hears.
+        // Each within 5 pictures of 60 a second: less than anybody hears.
         for (const step of counted.slice(1, -1)) expect(least(touched.map((one) => Math.abs(one - step))), `at ${pace * 2} m/s, picture ${step}`).toBeLessThanOrEqual(5);
       }
     });
@@ -529,5 +531,77 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       // As for the camera and the plain fox (followCameraSpeed.test.ts): a phone is perhaps five times slower than this machine.
       expect(each).toBeLessThan(0.5);
     });
+  });
+});
+
+describe('the storybook dachshund, which goes on all fours', () => {
+  const file = readFileSync(new URL('../src/crew/storybook/dachshund.glb', import.meta.url));
+  const dachshund = animalNamed('dachshund');
+  dachshund.model!.give(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+  const figure = createFigure(dachshund);
+  const metres = (v: number) => v * 2;
+  /** After a second and a half of it: how high its head and its lower front paw are, in metres, and where it has what it carries. */
+  function after(pace: number, more: Partial<Player>, doing: Doing) {
+    const motion = createMotion(0, dachshund.habits);
+    for (let i = 0; i < 90; i++) motion.advance({ ...placePlayer(0, 0, (-pace * i) / 60), standing: true, vz: -pace, ...more }, 1 / 60, undefined, doing);
+    figure.place(0, 0, 0, 0);
+    figure.apply(motion.pose());
+    figure.object.updateMatrixWorld(true);
+    const height = (at: 'head' | 'handL' | 'handR') => metres(figure.attach(at)!.getWorldPosition(new THREE.Vector3()).y);
+    const { x, y, z } = figure.pawsAt();
+    return { head: height('head'), paw: Math.min(height('handL'), height('handR')), holds: { x: metres(x), y: metres(y), z: metres(z) } };
+  }
+
+  it('is on two feet to stand and to walk, and on four to run, to hide and to creep', () => {
+    for (const pace of [0, 0.7]) {
+      const { head, paw } = after(pace, {}, {});
+      expect(head).toBeGreaterThan(1.3);
+      expect(paw).toBeGreaterThan(0.4);
+    }
+    for (const [pace, crouching] of [[1.75, false], [0, true], [0.45, true]] as const) {
+      const { head, paw } = after(pace, { crouching }, {});
+      expect(head).toBeLessThan(1.1);
+      expect(paw).toBeLessThan(0.2);
+    }
+  });
+
+  it('has what it carries in its paws on two, and in its mouth on four, clear of the floor', () => {
+    const walking = after(0.7, {}, { isCarrying: true });
+    expect(walking.holds.y).toBeGreaterThan(0.5);
+    for (const [pace, crouching] of [[1.75, false], [0, true], [0.45, true]] as const) {
+      const { holds, paw } = after(pace, { crouching }, { isCarrying: true });
+      // Its paws are on their way over the floor still, and what it carries is well before it and over them.
+      expect(paw).toBeLessThan(0.2);
+      expect(holds.y).toBeGreaterThan(0.21);
+      expect(holds.z).toBeLessThan(-0.3);
+    }
+  });
+
+  it('gets up once when it stops, and does not go down again to do it', () => {
+    const motion = createMotion(0, dachshund.habits);
+    const heads: number[] = [];
+    let z = 0;
+    for (let i = 0; i < 150; i++) {
+      // It runs for a second, and slows down to nothing in a fifth of one.
+      const pace = 1.75 * Math.min(1, Math.max(0, (72 - i) / 12));
+      z -= pace / 60;
+      motion.advance({ ...placePlayer(0, 0, z), standing: true, vz: -pace }, 1 / 60);
+      figure.place(0, 0, 0, 0);
+      figure.apply(motion.pose());
+      figure.object.updateMatrixWorld(true);
+      if (i > 50) heads.push(metres(figure.attach('head')!.getWorldPosition(new THREE.Vector3()).y));
+    }
+    expect(heads[0]).toBeLessThan(1.1);
+    expect(heads.at(-1)).toBeGreaterThan(1.4);
+    const upAt = heads.findIndex((head) => head > 1.3);
+    expect(Math.min(...heads.slice(upAt))).toBeGreaterThan(1.25);
+  });
+
+  it('gets up on two to aim, however it was going', () => {
+    for (const [pace, crouching] of [[1.75, false], [0, true]] as const) {
+      const { head, paw } = after(pace, { crouching }, { aim: { yaw: 0, pitch: 0 } });
+      expect(head).toBeGreaterThan(1.2);
+      expect(paw).toBeGreaterThan(0.5);
+    }
   });
 });
