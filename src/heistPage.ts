@@ -3,7 +3,7 @@
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
 import * as THREE from 'three';
 import { readAddress, writeAddress } from './castle/address';
-import { castleSolids, firstPlan } from './castle/createCastle';
+import { castleSolids, planFor } from './castle/createCastle';
 import { dressCastle } from './castle/dressCastle';
 import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
@@ -29,7 +29,7 @@ function show(seed: number) {
   setTimeout(() => {
     const began = performance.now();
     const recipe = settle(asked.recipe, seed);
-    const dressed = dressCastle(firstPlan(recipe, seed));
+    const dressed = dressCastle(planFor(recipe, seed).plan);
     const ground = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
