@@ -3,15 +3,25 @@
 // tsconfig of its own, because a worker's globals are not a page's.
 // What it does and why: docs/OFFLINE.md.
 
-/** The build this worker belongs to: its version, and each file of the site with its SHA-256. */
-declare const SITE: { version: string; files: Record<string, string> };
+/** The build this worker belongs to: its version, what its caches' names begin with, and each file of the site with its SHA-256. */
+declare const SITE: { version: string; cachePrefix: string; files: Record<string, string> };
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
-/** The origin is shared with Ed's other sites, so only caches with this name are the castle's. */
-const cachePrefix = 'castle ';
+const { cachePrefix } = SITE;
 const cacheName = cachePrefix + SITE.version;
 const seenNewer = 'newer-version-seen';
 const daysBehind = 3;
+
+/** The origin is shared with Ed's other sites, the castle or the heist among them, so only caches with this prefix are this one's. */
+const ownCaches = async () => (await caches.keys()).filter((name) => name.startsWith(cachePrefix));
+/** What is kept of an address: by this version, or else by another of this site's. `caches.match` alone would ask every site's. */
+async function keptAt(address: string): Promise<Response | undefined> {
+  for (const name of new Set([cacheName, ...await ownCaches()])) {
+    const kept = await caches.match(address, { cacheName: name });
+    if (kept) return kept;
+  }
+  return undefined;
+}
 
 const addressOf = (file: string) => new URL(file, worker.registration.scope).href;
 
@@ -26,7 +36,7 @@ async function getFile(file: string, hash: string) {
   const remade = (bytes: ArrayBuffer, from: Response) =>
     new Response(bytes, { headers: { 'content-type': from.headers.get('content-type') ?? '' } });
 
-  const kept = await caches.match(address);
+  const kept = await keptAt(address);
   if (kept) {
     const bytes = await kept.arrayBuffer();
     if (await hashOf(bytes) === hash) return remade(bytes, kept);
@@ -55,7 +65,7 @@ async function keepSite() {
 
 /** Keeps the version before this one too, for a page that was opened with it and still asks for its files. */
 async function dropOldVersions() {
-  const others = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && name !== cacheName);
+  const others = (await ownCaches()).filter((name) => name !== cacheName);
   await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
 }
 
@@ -63,7 +73,7 @@ async function answer(request: Request) {
   try {
     const path = new URL(request.url).pathname.slice(new URL(worker.registration.scope).pathname.length);
     const file = [path || 'index.html', `${path}.html`].find((name) => name in SITE.files) ?? path;
-    const kept = await caches.match(addressOf(file), { cacheName }) ?? await caches.match(addressOf(file));
+    const kept = await keptAt(addressOf(file));
     if (kept) return kept;
   } catch {
     // Whatever is wrong with what was kept, the site itself may still answer.
