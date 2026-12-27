@@ -1,0 +1,95 @@
+// The shapes of Dog's push (docs/PUSH.md): a crate of planks, a plate of stone in an iron ring, the chalk lines of the
+// squares, and the paw prints that show the next move once help comes. Each is one shape with its colours in its corners.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { metres } from '../scale';
+
+const PLANK = 0x8a6440;
+const DARK_PLANK = 0x5e4228;
+const IRON = 0x3d3b39;
+const PLATE = 0x9c968a;
+const PLATE_LIT = 0xd9b45a;
+const CHALK = 0xf2ecdc;
+const PAW = 0xf3d27a;
+
+function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
+  for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
+  const { r, g, b } = new THREE.Color(colour);
+  const count = loose.getAttribute('position').count;
+  loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
+  return loose;
+}
+
+const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+  const geometry = mergeGeometries(parts)!;
+  for (const part of parts) part.dispose();
+  return geometry;
+};
+
+/** A crate standing on the origin, `size` across: planks, darker battens round its edges, and iron corners. */
+export function crateShape(size: number): THREE.BufferGeometry {
+  const s = size;
+  const batten = s * 0.09;
+  const parts = [tinted(new THREE.BoxGeometry(s * 0.96, s * 0.96, s * 0.96).translate(0, s * 0.48, 0), PLANK)];
+  // Battens along the twelve edges.
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    parts.push(tinted(new THREE.BoxGeometry(batten, s, batten).translate((x * (s - batten)) / 2, s / 2, (z * (s - batten)) / 2), DARK_PLANK));
+  }
+  for (const y of [batten / 2, s - batten / 2]) {
+    for (const z of [-1, 1]) parts.push(tinted(new THREE.BoxGeometry(s, batten, batten).translate(0, y, (z * (s - batten)) / 2), DARK_PLANK));
+    for (const x of [-1, 1]) parts.push(tinted(new THREE.BoxGeometry(batten, batten, s).translate((x * (s - batten)) / 2, y, 0), DARK_PLANK));
+  }
+  // A cross brace on each side, so it reads as a crate from every way.
+  for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    parts.push(tinted(new THREE.BoxGeometry(s * 1.2, batten * 0.8, batten * 0.5).rotateZ(Math.PI / 4).translate(0, s / 2, s * 0.49).rotateY(turn), DARK_PLANK));
+  }
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    for (const y of [0, s]) parts.push(tinted(new THREE.BoxGeometry(batten * 1.3, batten * 1.3, batten * 1.3).translate((x * (s - batten)) / 2, y + (y ? -batten / 2 : batten / 2), (z * (s - batten)) / 2), IRON));
+  }
+  return joined(parts);
+}
+
+/** A plate set in the floor, `size` across: a slab in an iron ring, which glows gold when it is held down. */
+export function plateShape(size: number, isHeld: boolean): THREE.BufferGeometry {
+  const ring = tinted(new THREE.CylinderGeometry(size * 0.46, size * 0.48, metres(0.03), 24, 1).translate(0, metres(0.015), 0), IRON);
+  const slab = tinted(new THREE.CylinderGeometry(size * 0.38, size * 0.38, metres(0.04), 24, 1).translate(0, metres(0.02), 0), isHeld ? PLATE_LIT : PLATE);
+  // A paw cut in it, so it says what it is for.
+  const pad = tinted(new THREE.CylinderGeometry(size * 0.12, size * 0.12, metres(0.045), 12).scale(1, 1, 0.85).translate(0, metres(0.0225), size * 0.04), isHeld ? PLATE : IRON);
+  const toes = [-1.5, -0.5, 0.5, 1.5].map((k) => tinted(new THREE.CylinderGeometry(size * 0.045, size * 0.045, metres(0.045), 8).translate(k * size * 0.08, metres(0.0225), -size * 0.13 + Math.abs(k) * size * 0.03), isHeld ? PLATE : IRON));
+  return joined([ring, slab, pad, ...toes]);
+}
+
+/** The chalk lines between the squares that are played on: `open` says which, in rows of `width`, each `size` across. */
+export function chalkShape(open: Uint8Array, width: number, size: number): THREE.BufferGeometry {
+  const height = open.length / width;
+  const line = metres(0.025);
+  const isOpen = (column: number, row: number) => column >= 0 && row >= 0 && column < width && row < height && open[row * width + column] === 1;
+  const parts: THREE.BufferGeometry[] = [];
+  // Rows go away along -z here; the drawing turns the whole to the floor's way.
+  for (let row = 0; row <= height; row++) {
+    for (let column = 0; column < width; column++) {
+      if (!isOpen(column, row) && !isOpen(column, row - 1)) continue;
+      parts.push(tinted(new THREE.PlaneGeometry(size, line).rotateX(-Math.PI / 2).translate(column * size, 0, -(row - 0.5) * size), CHALK));
+    }
+  }
+  for (let column = 0; column <= width; column++) {
+    for (let row = 0; row < height; row++) {
+      if (!isOpen(column, row) && !isOpen(column - 1, row)) continue;
+      parts.push(tinted(new THREE.PlaneGeometry(line, size).rotateX(-Math.PI / 2).translate((column - 0.5) * size, 0, -row * size), CHALK));
+    }
+  }
+  return joined(parts);
+}
+
+/** Three paw prints leading along -z from the origin, for the next move once help comes. */
+export function pawsShape(size: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [k, side] of [[0, -1], [1, 1], [2, -1]]) {
+    const z = -k * size * 0.32;
+    const x = side * size * 0.08;
+    parts.push(tinted(new THREE.CircleGeometry(size * 0.07, 10).scale(1, 0.85, 1).rotateX(-Math.PI / 2).translate(x, 0, z), PAW));
+    for (const toe of [-1.5, -0.5, 0.5, 1.5]) parts.push(tinted(new THREE.CircleGeometry(size * 0.025, 6).rotateX(-Math.PI / 2).translate(x + toe * size * 0.035, 0, z - size * 0.085 + Math.abs(toe) * size * 0.012), PAW));
+  }
+  return joined(parts);
+}

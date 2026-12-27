@@ -6,7 +6,8 @@ import type { Round } from '../frame';
 export const SQUARE = metres(1);
 
 export interface PushRound {
-  /** The most squares across and along the floor that is played on. */
+  /** Squares across and along the floor that is played on: wide and shallow, as a phone is held, for a camera inside a room
+   * of one storey sees no more than five rows well. */
   readonly size: readonly [number, number];
   /** Crates, and so plates. */
   readonly crates: number;
@@ -17,11 +18,11 @@ export interface PushRound {
 }
 
 export const PUSH: Readonly<Record<Round, PushRound>> = {
-  1: { size: [5, 5], crates: 2, best: [5, 7], par: 25 },
-  2: { size: [6, 5], crates: 2, best: [8, 11], par: 35 },
-  3: { size: [6, 6], crates: 3, best: [11, 15], par: 50 },
-  4: { size: [7, 6], crates: 3, best: [14, 19], par: 65 },
-  5: { size: [7, 7], crates: 3, best: [18, 24], par: 85 },
+  1: { size: [6, 4], crates: 2, best: [5, 7], par: 25 },
+  2: { size: [7, 4], crates: 2, best: [8, 11], par: 35 },
+  3: { size: [7, 5], crates: 3, best: [11, 15], par: 50 },
+  4: { size: [8, 5], crates: 3, best: [14, 19], par: 65 },
+  5: { size: [9, 5], crates: 3, best: [18, 24], par: 85 },
 };
 
 /** Seconds for a step of the dog: walking, pushing and pulling. */

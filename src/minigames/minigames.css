@@ -235,3 +235,35 @@ body.minigame #help {
     font-size: 17px;
   }
 }
+
+/* A minigame's own small buttons, under its task, clear of both thumbs. */
+#minigame-actions {
+  position: fixed;
+  z-index: 2;
+  top: calc(84px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  display: flex;
+  gap: 8px;
+}
+
+#minigame-actions[hidden],
+.making #minigame-actions {
+  display: none;
+}
+
+#minigame-actions button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid rgb(250 247 240 / 70%);
+  border-radius: 8px;
+  background: rgb(36 32 28 / 72%);
+  color: #faf7f0;
+  font: 14px/1.2 system-ui, sans-serif;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#minigame-actions button:disabled {
+  opacity: 0.4;
+}
