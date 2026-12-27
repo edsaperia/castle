@@ -1,0 +1,24 @@
+// The taverns, from the poorest to the grandest. In each the table, the plan, the seats, the window and the camera are where
+// places.json has them, so whatever works in one works in all. The room, what is on the table and the light are its own.
+import type { Strengths } from './lights';
+import type { Place } from './places';
+
+export type TavernName = 'barn' | 'corner' | 'shepherds';
+
+export interface TavernLook {
+  /** What is to be seen, for whoever cannot see it. */
+  readonly words: string;
+  /** How strong each light burns when it is still, beside how it was rendered. `fire` is whatever else lights the room, from the right. */
+  readonly burns: Strengths;
+  /** The fire's colour, as it falls on the crew and in the smoke. */
+  readonly fire: Place;
+  /** How much of the fire's strength comes and goes, where 1 is a hearth and 0 a lamp. */
+  readonly flickers: number;
+}
+
+export const TAVERNS: Readonly<Record<TavernName, TavernLook>> = {
+  barn: { words: 'A leaking barn at night, with hay bales and a cow', burns: { candle: 2.1, fire: 0.35, moon: 3 }, fire: [1, 0.5, 0.18], flickers: 0.4 },
+  corner: { words: 'A smoky corner of a tavern at night', burns: { candle: 2.1, fire: 0.5, moon: 1.6 }, fire: [1, 0.36, 0.1], flickers: 1 },
+  shepherds: { words: 'A whitewashed inn on a moor at night, with a good fire, and a sheep by it with a wolf’s teeth', burns: { candle: 2, fire: 0.9, moon: 1.5 }, fire: [1, 0.44, 0.15], flickers: 1 },
+};
+export const TAVERN_NAMES = Object.keys(TAVERNS) as TavernName[];

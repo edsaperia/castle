@@ -37,6 +37,8 @@ export function walkWay(level: Level, graph: NavGraph, path: readonly number[], 
   const along = [0];
   for (let i = 1; i < points.length; i++) along.push(along[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
   const at = (s: number) => {
+    // A beat can begin where it ends, for one who comes in at its own room.
+    if (points.length === 1) return points[0];
     let i = 1;
     while (i < points.length - 1 && along[i] < s) i++;
     const k = Math.min(1, Math.max(0, (s - along[i - 1]) / Math.max(1e-6, along[i] - along[i - 1])));

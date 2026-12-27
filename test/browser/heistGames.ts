@@ -113,10 +113,15 @@ const clockBefore = await read<number>('heist.clock.elapsed');
 await picture('heist-games-3-the-bat-flies-in');
 await playGlideOut(page);
 await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1.6; });
+// The heist's clock in the first picture after the flight: on a slow machine some seconds of walking are over before it is asked for.
+await page.evaluate(() => {
+  const { heist, minigames } = (window as any).castleChecks;
+  const look = () => { if (minigames.isPlaying || document.querySelector<HTMLElement>('#heist')!.hidden) requestAnimationFrame(look); else (window as any).afterFlight = [heist.clock.elapsed, heist.player]; };
+  requestAnimationFrame(look);
+});
 await until('!minigames.isPlaying', 120_000);
 const flight = await read<{ seconds: number; noises: number }>('minigames.playing.result');
-await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
-const [clockAfter, player] = await read<[number, { x: number; y: number; z: number }]>('[heist.clock.elapsed, heist.player]');
+const [clockAfter, player] = await (await page.waitForFunction(() => (window as any).afterFlight, null, limit)).jsonValue() as [number, { x: number; y: number; z: number }];
 assert.ok(clockAfter >= clockBefore + flight.seconds + flight.noises * 3 && clockAfter < clockBefore + flight.seconds + flight.noises * 3 + 3, `${clockAfter} s, after ${clockBefore} s and a flight of ${flight.seconds} s`);
 assert.ok(Math.hypot(player.x - own.x, player.y - own.y, player.z - own.z) < 0.6, `the bat is at ${JSON.stringify(player)}, and its way begins at ${JSON.stringify(own)}`);
 assert.equal(await read('heist.clock.beat'), 1);

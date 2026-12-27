@@ -78,7 +78,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       const { says } = playing;
       put(task, says.task);
       put(clock, [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · '));
-      clock.classList.toggle('is-behind', isAlone && playing.seconds > playing.par);
+      clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);

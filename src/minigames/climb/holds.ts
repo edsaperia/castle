@@ -4,7 +4,7 @@
 import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
-import { CLIMB, DOWNHILL, LEAP, PAWS_UP, REACH, SPRING, UPHILL, type ClimbRound } from './measures';
+import { CLIMB, DOWNHILL, IVY_SLIDES, LEAP, PAWS_UP, REACH, SPRING, UPHILL, type ClimbRound } from './measures';
 import { isBare, type ClimbWall, type Top } from './wall';
 
 /**
@@ -57,6 +57,8 @@ const SWING_ROOM = metres(4);
 const LEAST_LEG = metres(1.7);
 /** A climb to a window has so much more of a way than one over a wall as high as a storey or two. */
 const LONGER = 1.7;
+/** Whoever takes hold of ivy may think for this share of the time that it holds before they leap on: 1.8 s in the first round, and 0.6 s in the last. */
+export const THINKS = 0.4;
 /** The last leg is so far under the top. */
 const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
@@ -98,7 +100,9 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
     holds.push({ kind, u, v, isOnWay: true });
   };
   for (let step = 0; step < 60; step++) {
-    if (leg === legs - 1 && swingLegs.size === 0 && effort(top.u - u, top.v - v) <= LEAP * 0.96 && top.v > v) {
+    // Ivy slides down with whoever holds it, and what comes after it is in reach all the same.
+    const slid = holds.at(-1)!.kind === 'ivy' ? IVY_SLIDES * own.ivyHolds * THINKS : 0;
+    if (leg === legs - 1 && swingLegs.size === 0 && effort(top.u - u, top.v - v + slid) <= LEAP * 0.96 && top.v > v) {
       if (Math.hypot(top.u - u, top.v - v) < APART) return undefined;
       add('top', top.u, top.v);
       return { holds, length };
@@ -138,7 +142,7 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
       const lift = isTurning ? 1.35 - rng() * 0.75 : Math.max(-0.5, Math.min(0.7, (level - v) * 0.9)) + (rng() - 0.5) * 0.8;
       const size = far / effort(Math.cos(lift), Math.sin(lift));
       const [nu, nv] = [u + (isTurning && k % 2 ? -way : way) * Math.cos(lift) * size, v + Math.sin(lift) * size];
-      if (nv < top.v - metres(0.35) && nv > lowest - metres(0.3) && isGood(nu, nv) && isFree(holds, nu, nv)) placed = { u: nu, v: nv };
+      if (nv < top.v - metres(0.35) && nv > lowest - metres(0.3) && isGood(nu, nv) && isFree(holds, nu, nv) && (!slid || effort(nu - u, nv - v + slid) <= LEAP * 0.98)) placed = { u: nu, v: nv };
     }
     if (!placed) return undefined;
     let kind: HoldKind = 'stone';
