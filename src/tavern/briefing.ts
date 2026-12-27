@@ -3,6 +3,7 @@
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { CrewName } from '../heist/ask';
 import { thingName } from '../heist/beats/pickUp';
+import { clockFace } from '../heist/countdown';
 import { LOOT } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
@@ -43,7 +44,7 @@ const WAYS: Readonly<Record<WayIn, string>> = {
 };
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
-export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, blownAfter: number): Line[] {
+export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, inHand: number): Line[] {
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])];
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by;
@@ -57,7 +58,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, b
     return { who, words: `${way}. ${capital(stops.join('; then '))}.` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. Fall ${blownAfter} seconds behind, and the plan is blown.` }];
+  return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. ${capital(count(inHand, 'second'))} in hand to begin with, and more as each of you sets out. If the time runs out, the plan is blown.` }];
 }
 
 /**
@@ -67,7 +68,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, b
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
   const late = lateness(behind(plan, clock));
   const told = story && {
-    words: `${story.headline} ${capital(late)}.`,
+    words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,
     haul: { things: story.carried.map((kind) => ({ name: capital(thingName(kind)), worth: LOOT[kind]?.worth ?? 0 })), worth: worth(story.carried) },
     deeds: story.deeds,
   };

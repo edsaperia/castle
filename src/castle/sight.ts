@@ -160,7 +160,8 @@ export class Sightlines {
             if (stand.kind === 'clear') {
               if (floor === room.floor) ways.push({ from: side.from, to: side.to, foot: (floor - 1) * FLOOR - storeys.dropOf(room), top: storeys.topFloorOf(room, id) * FLOOR, room: room.id, cell: side.beyond! });
             } else if (stand.kind === 'wall' && stand.opening) {
-              const isOut = !isBuilt(there);
+              // The secret passage is drawn with what is outside.
+              const isOut = !isBuilt(there) || storeys.isWayUnder(floor, id, side);
               const { width, springing, top } = wayThrough(stand.opening, side.length);
               const foot = (floor - 1) * FLOOR;
               ways.push({ from: side.from, to: side.to, foot, top: foot + top, room: isIndoors(there) ? there.id : null, cell: side.beyond! });

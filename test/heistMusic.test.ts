@@ -5,6 +5,7 @@ import { BAND } from '../src/music/band';
 import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
+import { TENSIONS, tensionAt } from '../src/music/game/tension';
 import { CREW, type Crew } from '../src/music/game/tunes';
 import { CASTLE_MUSIC, createHeistMusic, cueAfter, momentOf, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
@@ -185,6 +186,15 @@ describe('the cues', () => {
 });
 
 describe('the music follows the heist', () => {
+  // Seed 3's first scene is given 221 s, on top of the 30 s in hand.
+  it('with the countdown, is on plan from the start of a scene, and grows tense only as the last of its time runs down', () => {
+    const levelAt = (left: number, given: number) => TENSIONS[tensionAt(momentOf({ ...at({}, 'hall'), left, given })!.behind)].name;
+    expect([251, 150, 46, 45, 30, 20, 5, 0].map((left) => levelAt(left, 221))).toEqual(['On plan', 'On plan', 'On plan', 'Slipping', 'Slipping', 'Nearly blown', 'Nearly blown', 'Blown']);
+    // A minute kept from the scenes before.
+    expect(levelAt(281, 221)).toBe('Swagger');
+    expect(levelAt(266, 221)).toBe('On plan');
+  });
+
   it('knows where the heist has got to', () => {
     expect(momentOf(at({ state: 'waiting' }))).toEqual({ moment: 'road', behind: 0 });
     expect(momentOf(at({ elapsed: 70 }, 'hall'))).toEqual({ moment: 'in play', behind: 10 });

@@ -3,6 +3,7 @@
 // picture; other parts of the heist call `cue` for a short sound (the names are in game/cues.ts).
 import type { Plan } from '../heist/plan';
 import { behind, type Clock } from '../heist/clock';
+import { HEIST } from '../heist/measures';
 import { readSound, saveSound, type SoundSettings, type Store } from '../sounds/soundSwitch';
 import type { TavernAir } from '../sounds/tavernAir';
 import { cuesFor, type CueName, type Cues } from './game/cues';
@@ -25,12 +26,34 @@ export interface HeistToHear {
   readonly clock: Clock;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
+  /** Seconds left on the countdown, if there is one: the levels follow it in place of how far behind. */
+  readonly left?: number;
+  /** The seconds that the scene being played was given as it began. */
+  readonly given?: number;
+}
+
+/** The countdown as it sounds: from this many seconds left the music slips, and from this many it is nearly blown. */
+export const SLIPS = 45;
+export const NEARLY = 20;
+/** With so much more in hand than the scene was given, it swaggers. */
+export const AHEAD = 45;
+
+/**
+ * How late the countdown makes the music think it is, on the scale of `tensionAt`. A scene begins with all it was given and
+ * what was in hand: that is *On plan*, however many minutes it is, and so it stays till the last of them runs down.
+ */
+export function lateBy(left: number, given: number): number {
+  if (left > given + AHEAD) return -HEIST.inHand;
+  if (left > SLIPS) return 0;
+  // From the edge of *Slipping*, by that of *Nearly blown*, to *Blown* at none.
+  const [slips, nearly, blown] = [HEIST.inHand / 6, HEIST.inHand / 2, HEIST.inHand];
+  return left > NEARLY ? slips + ((SLIPS - left) / (SLIPS - NEARLY)) * (nearly - slips) : nearly + ((NEARLY - left) / NEARLY) * (blown - nearly);
 }
 
 /** Where the heist has got to, for the music; nothing while there is no plan. */
-export function momentOf({ isOn, plan, clock, room }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
+export function momentOf({ isOn, plan, clock, room, left, given }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
   if (!isOn || !plan?.beats.length) return undefined;
-  const late = behind(plan, clock);
+  const late = left === undefined ? behind(plan, clock) : lateBy(left, given ?? 0);
   if (clock.state === 'waiting') return { moment: 'road', behind: 0 };
   if (clock.state === 'done') return { moment: 'done', behind: late };
   const last = plan.beats.length - 1;

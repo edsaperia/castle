@@ -51,8 +51,18 @@ With a symmetry each comes with all its images if they fit, so there can be more
 
 `Storeys` answers for the heights: `floorAt` (the floor someone is on), `dropOf` (how far down a room's floor is), `levelCells` and `roundFloor` (its level floor, and what is round that).
 
+## The secret passage
+
+Ed's thieves each have a way in of their own, one of them from underneath ([#94](https://github.com/edsaperia/castle/issues/94)). It is a tunnel 1.3 m wide and 2 m high in the middle, of rough stone and unlit, from a cellar's wall straight out under the curtain wall to a hidden mouth outside. A castle has one at most, whatever its symmetry, and nearly every castle with rooms on the first floor below has it.
+
+- **The plan** (`src/floorplan/wayUnder.ts`) says where it leaves: `plan.underground.wayUnder` has the room, the cell and its edge, the way it runs and how far on it is clear of the wall. It is found last and changes nothing else. A cellar is taken before a store room, and that before a crypt. Its line goes through no room below, no sunken hall and no river, and it does not come up by a gate. It is no opening and no route, for it leads to nothing of the castle's.
+- **The land** says where it comes up (`src/castle/secretPassage.ts`, laid by `features/secretPassage.ts`): from 4 m to 48 m past the wall, preferably out of a hillside, off the lawns and near trees. It goes down first if a moat is in its way. At its end steps climb through a short open cut. Its mouth is **`hillside`** where the land falls and **`hatch`** where it is level, with old stones, brambles and long grass round it. A garden's plots are kept clear of, a lawn is left unmown round it, and trees in its way are cut down. Where it can come up nowhere, its roof has fallen in 7 m from the cellar: **`fallen`**.
+- **In a heist** a stop with the way in `underneath` is given that room, with the cell and the earth beyond it as its `entry`. Whoever comes in by it starts **at its inside end, in the cellar**, and can leave by it too.
+- It is drawn and walked on as part of what is outside, and its door is a way out in `sight.ts`. The tests' castles on flat ground have earth in its place.
+
 ## Known limits
 
 - With a quarter turn and `usual` rooms there is seldom a chamber that a stair fits in, so many of those castles have only sunken halls, or nothing.
 - Light wells open in courts, not in the ground outside the walls, where the moat, the road and the gardens are.
-- There is no way out under the walls, and no water gate, yet.
+- There is no water gate. On the rivers here the water stands about 2 m under the castle's ground, and a cellar's floor is 4 m down, so a way to the water would be under it, or have no roof. The coasts are cliffs of some 30 m.
+- In about one castle in twenty with a secret passage it can come up nowhere, and has fallen in.

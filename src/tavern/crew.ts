@@ -4,6 +4,7 @@ import type { Animal } from '../crew/animal';
 import { animalNamed } from '../crew/crew';
 import { createFigure, type Figure } from '../crew/figure';
 import type { Limb, Pose } from '../crew/motion';
+import { reachTo } from '../crew/reach';
 import type { ThingKind } from '../play/carry';
 import { metres } from '../scale';
 import { createRegards, faceOf, nodding, placeOf, SEAT_OF, sitting, SITTERS, type Mood, type Sitter } from './crewAtTable';
@@ -67,36 +68,6 @@ interface Sat {
   readonly who: Sitter; readonly animal: Animal; readonly figure: Figure; readonly head: THREE.Object3D; readonly mesh: THREE.SkinnedMesh;
   readonly paws: readonly [Limb | undefined, Limb | undefined];
   look: { yaw: number; pitch: number };
-}
-
-/** The way an arm has to be for its paw to be as near a place as it can be, found by trying. */
-function reachTo(figure: Figure, pose: Pose, side: 0 | 1, place: Place): Limb {
-  const [goal, at] = [new THREE.Vector3(...place), new THREE.Vector3()];
-  const hand = figure.attach(side === 0 ? 'handL' : 'handR');
-  const miss = ([swing, spread, bend]: number[]) => {
-    const arms: [Limb, Limb] = [...pose.arms];
-    arms[side] = { swing, spread, bend };
-    figure.apply({ ...pose, arms });
-    // An elbow out to the side is a little worse than one that hangs.
-    return hand.getWorldPosition(at).distanceTo(goal) + 0.015 * Math.abs(spread - 0.15);
-  };
-  let best = [1, 0.1, 0.8];
-  let least = miss(best);
-  for (let step = 0.5; step > 0.01; step *= 0.6) {
-    for (let again = true; again;) {
-      again = false;
-      for (let k = 0; k < 3; k++) {
-        for (const way of [-step, step]) {
-          const next = [...best];
-          next[k] += way;
-          if (next[2] < 0 || next[2] > 2.4 || Math.abs(next[1]) > 1.2) continue;
-          const found = miss(next);
-          if (found < least - 1e-5) [best, least, again] = [next, found, true];
-        }
-      }
-    }
-  }
-  return { swing: best[0], spread: best[1], bend: best[2] };
 }
 
 /** Rounds the figure's facets off, but for its sharpest edges: by candlelight a face is soft. */

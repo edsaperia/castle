@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
@@ -24,6 +23,7 @@ import { TICKS_PER_SECOND } from '../src/player/measures';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { readRecipe, type RecipeRequest, type Symmetry } from '../src/recipe/recipe';
+import { flatGround } from './helpers/castleChecks';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => i);
 
@@ -66,6 +66,25 @@ describe('a heist written before its castle', () => {
       const named = ask.stops.filter(({ wayIn, purpose }) => !wayIn && purpose !== 'way').map(({ purpose }) => purpose);
       expect(new Set(named).size).toBe(named.length);
     }
+  });
+
+  it('has as many rounds as it is asked for, the crown last', () => {
+    for (const rounds of [1, 2]) for (const seed of SEEDS) {
+      const beats = writeAsk(seed, 2, rounds).stops.filter(({ wayIn }) => !wayIn);
+      expect([...new Set(beats.map(({ round }) => round))]).toEqual([1, 2].slice(0, rounds));
+      expect(beats.filter(({ purpose }) => purpose === 'crown room')).toEqual([beats.at(-1)]);
+    }
+  });
+
+  it('puts something to take in every round', () => {
+    const empty = (rounds: number) => SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => {
+      const { stops } = writeAsk(seed, crew, rounds);
+      return Array.from({ length: rounds }, (_, i) => stops.filter(({ round }) => round === i + 1)).filter((own) => !own.some(({ thing }) => thing));
+    }));
+    expect(empty(1)).toEqual([]);
+    expect(empty(2)).toEqual([]);
+    // With all three, a round of rooms that can have nothing is left as it was, for the castles built round them to stay the same.
+    for (const round of empty(3)) expect(round.map(({ purpose }) => purpose).sort()).toEqual(['guard room', 'stables']);
   });
 
   it('is the same for the same seed, and another for another', () => {
@@ -113,7 +132,7 @@ describe('a castle for a heist', () => {
     let level: Level;
     let graph: NavGraph;
     beforeAll(() => { dressed = dressCastle(firstHeistPlan(recipe, seed)); });
-    beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+    beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
     beforeAll(() => {
       graph = buildNavGraph(dressed.storeys);
       while (!clearJoins(graph, level)(1000));
@@ -165,7 +184,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
   beforeAll(() => {
     dressed = dressCastle(firstHeistPlan(recipe, seed));
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     told = planFromAnswer(dressed, graph, level)!;
