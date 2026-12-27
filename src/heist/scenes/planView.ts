@@ -152,6 +152,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   let asks: Asks | undefined;
   /** The offer's two ways as last drawn, on the picture. */
   let drawn: (readonly (readonly [number, number])[])[] = [];
+  /** What was pressed, as last drawn, for the lines over the real castle. */
+  let inkedLast: Inked['chosen'];
   /** How much of a way is still there to be seen: the one that was not pressed is rubbed out. */
   const leftOf = (way: Answer, chosen: Inked['chosen']) => (chosen && chosen.way !== way ? 1 - ease(chosen.share * 1.6) : 1);
 
@@ -552,6 +554,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     },
     draw(down, inked, time) {
       if (!blueprint || !progress) return;
+      inkedLast = inked.chosen;
       fit();
       const to = progress.next?.at ?? progress.offer?.out[0] ?? middle;
       // Up over it first, then to the place, and then down, or the place would fly off the side.
@@ -589,7 +592,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const unit = high / NEAR;
       const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
       drawSheet(at, unit, { way: 1, tick: 1, gives: 1, on: 1, table: 0 }, 0, false);
-      drawOffer(at, unit, 1);
+      drawOffer(at, unit, 1, inkedLast);
       const { next } = progress;
       const place = next && at(next.at)?.at;
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);
