@@ -33,6 +33,8 @@ export interface Performance {
   readonly ears: Sway;
   readonly cape: Sway;
   readonly scarf: Sway;
+  /** How much what it carries is in its mouth, and not in its paws. */
+  readonly inMouth: number;
   /** How much of each shape of the face, by name. */
   readonly face: Readonly<Record<string, number>>;
 }
@@ -70,13 +72,18 @@ export interface Temper {
   readonly falls?: Feeling;
   /** How quickly a jump and a landing take over from what it was doing, a share a second: 16, unless there are wings to unfold. */
   readonly leaps?: number;
+  /** How quickly it swings up to a ceiling, likewise: 3.4, unless there is a lot of it to bring. */
+  readonly swingsUp?: number;
   /** How fast the head turns to what it looks at, a share a second, and how long it is content to stand. */
   readonly turns: number;
   readonly rests: readonly [least: number, most: number];
+  /** It hurries, hides and falls on all fours, so that what it carries is then in its mouth, and it gets up on two to aim or to throw. */
+  readonly isOnFours?: boolean;
 }
 export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8] };
 export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
 export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5] };
+export const WEARY: Temper = { creeps: 'alert', aims: 'alert', threw: 'sly', looks: 'alert', turns: 3, rests: [6, 11], isOnFours: true, swingsUp: 2.3 };
 
 export interface Performer {
   advance(cue: Cue): void;
@@ -150,6 +157,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   /** How far through a stride it is, and how much of each pace, eased. */
   let stride = 0;
   let [going, jog, low] = [0, 0, 0];
+  /** How much one that is on all fours for those has got up to use its paws. */
+  let up = 0;
   let [sinceStill, sinceFast, ranFor, stillFor] = [10, 10, 0, 0];
   /** Seconds of standing before it finds something to do, and between two such things. */
   let restless = between(temper.rests);
@@ -205,8 +214,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
         const own = once.filter(({ clip }) => STANDING.includes(clip)).map(({ clip, at, weight, most }) => ({ clip, at, weight: ease(weight) * most }));
         return [
           { clip: 'stand', at: loop('stand'), weight: 1 }, ...own.filter(({ clip }) => clip !== 'set off'),
-          { clip: 'walk', at: round(stride), weight: ease(going) }, { clip: 'run', at: round(stride), weight: ease(jog) },
-          { clip: 'crouch', at: loop('crouch'), weight: ease(low) }, { clip: 'creep', at: round(stride), weight: ease(low) * ease(going) },
+          { clip: 'walk', at: round(stride), weight: ease(going) }, { clip: 'run', at: round(stride), weight: ease(jog) * (1 - ease(up)) },
+          { clip: 'crouch', at: loop('crouch'), weight: ease(low) * (1 - ease(up)) }, { clip: 'creep', at: round(stride), weight: ease(low) * ease(going) * (1 - ease(up)) },
           ...own.filter(({ clip }) => clip === 'set off'),
         ];
       }
@@ -215,9 +224,19 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   /** What is done once while it stands, which the paces are laid over. */
   const STANDING = ['look', 'preen', 'pull up', 'set off', 'turn left', 'turn right'];
 
+  /** How much it is on all fours, of those that go so. */
+  function onFours(): number {
+    if (!temper.isOnFours) return 0;
+    // As it lands and as it pulls up it starts on them, and ends on two.
+    const rising = once.filter(({ clip }) => clip === 'land' || clip === 'pull up').map(({ at, weight }) => ease(weight) * (1 - ease((at - 0.3) / 0.5)));
+    const paces = Math.max(Math.max(ease(jog), ease(low)) * (1 - ease(up)), ...rising);
+    return states.reduce((share, { name, weight }, i) => share + ((name === 'ground' ? paces : name === 'jump' || name === 'fall' ? 1 : 0) - share) * (i === 0 ? 1 : ease(weight)), 0);
+  }
+
   function compose(): Performance {
+    const fours = onFours();
     const layers: Layer[] = states.map(({ name, weight }, i) => ({ clips: clipsOf(name), weight: i === 0 ? 1 : ease(weight), on: 'all' as const }));
-    if (carry > 0.001 && has('carry')) layers.push({ clips: [{ clip: 'carry', at: (time / clips.carry.seconds) % 1, weight: 1 }], weight: ease(carry), on: 'paws' });
+    if (carry > 0.001 && has('carry')) layers.push({ clips: [{ clip: 'carry', at: (time / clips.carry.seconds) % 1, weight: 1 }], weight: ease(carry) * (1 - fours), on: 'paws' });
     if (aim > 0.001 && has('aim')) {
       const kick = Math.min(1, sinceShot / clips.shot.seconds);
       const isStill = 1 - ease(going);
@@ -238,7 +257,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     return {
       layers, tilt, aimUp: aimUp * ease(aim), bow: ease((aim - 0.25) * 2.5),
       offset: ledge && over < 1 ? [-ledge.by[0] * across, -ledge.by[1] * up, -ledge.by[2] * across] : [0, 0, 0],
-      look: { left: headLeft, up: headUp }, tail: [t0, t1, t2], ears: ears.sways()[0], cape: cape.sways()[0], scarf: scarf.sways()[0],
+      look: { left: headLeft, up: headUp }, tail: [t0, t1, t2], inMouth: ease(carry) * fours, ears: ears.sways()[0], cape: cape.sways()[0], scarf: scarf.sways()[0],
       face: shown,
     };
   }
@@ -288,7 +307,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       if (state === 'play') playedAt = 0;
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: temper.swingsUp ?? 3.4, rope: 5.5, play: 4 }[state];
       states.push({ name: state, since: 0, weight: 0, comes });
     }
     for (const act of states) {
@@ -304,10 +323,13 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     const isStill = speed < STILL;
     const onFoot = state === 'ground';
     going = toward(going, onFoot ? clamp(speed / (WALK * 0.55), 0, 1) : 0, isStill ? 11 : 13);
-    jog = toward(jog, onFoot ? clamp((speed - WALK * 1.05) / (RUN - WALK * 1.05), 0, 1) : 0, 10);
+    // One that runs on all fours is either on them or off them, and stays on them until it has stopped or slowed for good.
+    const runs = temper.isOnFours ? (isFast || (jog > 0.5 && !isStill && sinceFast < 0.35) ? 1 : 0) : clamp((speed - WALK * 1.05) / (RUN - WALK * 1.05), 0, 1);
+    jog = toward(jog, onFoot ? runs : 0, 10);
     low = toward(low, cue.crouching && state !== 'play' ? 1 : 0, 9);
-    const goes = clips.walk.goes + (clips.run.goes - clips.walk.goes) * jog;
-    stride += (speed * seconds) / (goes + (clips.creep.goes - goes) * low);
+    up = temper.isOnFours ? Math.max(aim, ...once.filter(({ clip }) => clip === 'throw').map(({ weight }) => weight)) : 0;
+    const goes = clips.walk.goes + (clips.run.goes - clips.walk.goes) * jog * (1 - up);
+    stride += (speed * seconds) / (goes + (clips.creep.goes - goes) * low * (1 - up));
     // From standing, the first step is always a new one.
     if (isStill && going < 0.03) stride = 0.93;
     if (onFoot) {

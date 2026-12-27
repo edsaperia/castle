@@ -307,7 +307,9 @@ def main(out):
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
         'animations': anims,
-        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))]},
+        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
+                   # Where one that goes on all fours has what it carries: in its mouth.
+                   **({'mouthAt': [round(float(v), 4) for v in place(F.MOUTH_AT)]} if hasattr(F, 'MOUTH_AT') else {})},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],
     }
     while len(g.bytes) % 4:

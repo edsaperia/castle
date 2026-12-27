@@ -35,6 +35,8 @@ export interface Model {
   readonly picture: Uint8Array;
   readonly crownAt: readonly [number, number, number];
   readonly backAt: readonly [number, number, number];
+  /** Where one that goes on all fours has what it carries: in its mouth. */
+  readonly mouthAt?: readonly [number, number, number];
   /** Degrees each ear goes forward and out with a feeling, beside its neutral, and the tip of one that folds over. */
   readonly ears: Readonly<Record<string, readonly [ahead: number, out: number, tip?: number]>>;
   /** The bones that hang straight down from wherever they are, such as a bunch of keys: their clips say only how they swing. */
@@ -55,7 +57,7 @@ interface Json {
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   animations: { name: string; samplers: { input: number; output: number }[]; channels: { sampler: number; target: { node: number; path: string } }[] }[];
   images: { bufferView: number }[];
-  extras: { clips: Record<string, { seconds: number; loops: boolean; goes?: number }>; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number] };
+  extras: { clips: Record<string, { seconds: number; loops: boolean; goes?: number }>; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -117,7 +119,7 @@ export function readModel(file: ArrayBuffer): Model {
     places: read(attributes.POSITION) as Float32Array, uvs: read(attributes.TEXCOORD_0) as Float32Array,
     joints: read(attributes.JOINTS_0) as Uint8Array, weights: read(attributes.WEIGHTS_0) as Uint8Array,
     triangles: read(primitive.indices) as Uint16Array, faces: read(primitive.extras.faces) as Uint8Array,
-    picture: bytesOf(json.images[0].bufferView), crownAt: json.extras.crownAt, backAt: json.extras.backAt, ears: json.extras.ears, trails: json.extras.trails, hangs: json.extras.hangs,
+    picture: bytesOf(json.images[0].bufferView), crownAt: json.extras.crownAt, backAt: json.extras.backAt, mouthAt: json.extras.mouthAt, ears: json.extras.ears, trails: json.extras.trails, hangs: json.extras.hangs,
   };
 }
 
