@@ -26,13 +26,13 @@ export interface HeistPlay {
   advance(seconds: number, player: Player): void;
   /** The plan from the start, the clock waiting at the gate, every thing back where it was. */
   reset(): void;
+  /** How many of its things have been taken. */
+  readonly taken: number;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
-  /** How many things have been picked up. */
-  readonly taken: number;
   /** The line the player is given now. */
   readonly stage: string | undefined;
   /** Where the guide has the player, for the checks. */

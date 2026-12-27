@@ -1,14 +1,15 @@
 """Film strips of clips, drawn quickly and roughly, for looking at movement while making it.
 
-  python strip.py out.png [--yaw 60] [--frames 8] [--set wall] clip [clip ...]
+  python strip.py fox out.png [--yaw 60] [--frames 8] [--set wall] clip [clip ...]
 """
 import sys
 import numpy as np
 from PIL import Image, ImageDraw
-import fox_shape as F
-from acting import m
+from acting import load
 from crewkit import A, hexrgb, rz
-from fox_moves import CEILING, CLIPS, ROPE_END, WALL
+
+F, MOVES = load(sys.argv[1])
+CEILING, CLIPS, ROPE_END, WALL = MOVES.CEILING, MOVES.CLIPS, MOVES.ROPE_END, MOVES.WALL
 
 BASE = F.make('neutral')
 V0 = np.array(BASE.V)
@@ -83,7 +84,7 @@ def strip(names, yaw=60, frames=8, cell=190, high=1.95):
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]
+    a = sys.argv[2:]
     o = {}
     while '--yaw' in a or '--frames' in a:
         for k in ('--yaw', '--frames'):

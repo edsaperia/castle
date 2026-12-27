@@ -4,8 +4,13 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-NAME, TITLE, TALL = 'fox', 'The Fox', 1.45
-HEAD, HEADW, ZOOM = 1.29, .96, 1.0
+SCALE = 1.13           # metres in a unit
+# the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
+SOLE = A(0, -.122, 0), A(0, .042, 0), A(0, 0, .075), A(0, -.152, .006)
+NEAR = .0022           # how near its clips' keys keep what trails, in the file
+STILL = 2e-5           # metres a corner has to move for a face to say so
+HANGS = ()             # what hangs straight down from wherever it is
+ELBOW = .095           # how thick an arm the cape has to clear
 ORANGE, ORANGE_D, ORANGE_L, WHITE, SOCKS = '#e2712b', '#c4551f', '#ee8c42', '#fbeed6', '#46302f'
 
 KNIT = '#efe0bd'
@@ -40,6 +45,9 @@ RIG.bones = {k: (p, A(x[0], x[1], .075 if 'foot' in k else low(x[2]))) for k, (p
 ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}
 LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(8)]
+# what is left behind when it moves: which of the game's springs a bone follows, and how much of it, up and aside
+TRAILS = {**{b: (f'tail{min(2, i // 3)}', (.42, .36, .42)[min(2, i // 3)], (.42, .36, .42)[min(2, i // 3)]) for i, b in enumerate(TAIL)},
+          **{f'cape{s}1': ('cape', 1, 1) for s in 'LMR'}, **{f'cape{s}2': ('cape', .6, .5) for s in 'LMR'}, 'scarf1': ('scarf', 1, 1), 'scarf2': ('scarf', .7, .7)}
 
 FACES = {
     'neutral': dict(up=30, low=-50, tilt=2, browL=16, browR=3, browtilt=0, browbend=6, smile=.6, skew=.6),
