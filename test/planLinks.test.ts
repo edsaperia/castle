@@ -43,14 +43,14 @@ describe('a link on the plan', () => {
 });
 
 describe('who is on the plan', () => {
-  const plan = planOf([beat('fox', 1, { friend: { who: 'mouse', cell: 0, by: 'keys' } }), beat('fox', 2), beat('mouse', 2)], ['fox']);
+  const plan = planOf([beat('fox', 1, { friend: { who: 'mouse', cell: 0, by: 'keys', node: 0 } }), beat('fox', 2), beat('mouse', 2)], ['fox']);
   it('is a friend, from when they are sprung, and is set down once', () => {
     expect(at({ ...plan, beats: [beat('fox', 1), ...plan.beats] }, 1).pawns.map(({ who }) => who)).toEqual(['fox']);
     expect(at(plan, 1)).toMatchObject({ sprung: 'mouse', pawns: [{ who: 'fox' }, { who: 'mouse' }] });
     const later = at(plan, 2);
     expect(later.pawns).toHaveLength(2);
     expect(later.sprung).toBeUndefined();
-    expect(doneWords(plan, 0, new Map())).toBe('Mouse is out, and one of us.');
+    expect(doneWords(plan, 0, new Map())).toBe('Mouse is with us.');
   });
   it('is one who has been led off, in their cell', () => {
     const { pawns, caught } = at(planOf([beat('fox', 1), beat('bat', 1)]), 1, undefined, { caught: { who: 'mouse', at: { x: 1, z: 0 }, to: { x: 3, z: -1 }, isNew: true } });
@@ -94,12 +94,19 @@ describe('when it is told', () => {
   });
   it('fits in the offer’s longer plan too', () => {
     const plan = timelineOf({ hasThing: true, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1];
-    expect(plan.seconds).toBeCloseTo(7.2, 6);
+    // Its own 7 s, for its words come only after what is told, and 1.7 s.
+    expect(plan.seconds).toBeCloseTo(8.7, 6);
     expect(planAt(1, TOLD.gives, true)).toMatchObject({ gives: 1, on: 1 });
-    // By hand: half way through what is told, after 0.54 of the offer's own 5.5 s, which stand still meanwhile.
-    const half = planAt((0.54 * 5.5 + 0.85) / 7.2, TOLD.gives, true);
+    // By hand: half way through what is told, after 0.54 of the offer's own 7 s, which stand still meanwhile.
+    const half = planAt((0.54 * 7 + 0.85) / 8.7, TOLD.gives, true);
     expect(half.gives).toBeCloseTo(0.5, 6);
     expect(half.own).toBe(0.54);
+  });
+  it('leaves the offer’s own words 3 s at the least, after what is told', () => {
+    const plan = timelineOf({ hasThing: false, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1].seconds;
+    const telling = createTelling(true, TOLD.gives);
+    telling.on(1 - 3 / plan);
+    expect(telling.line).toBe(1);
   });
 });
 

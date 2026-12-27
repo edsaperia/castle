@@ -9,7 +9,7 @@ import { justDone } from './progress';
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of a friend sprung from a cell, and of one whom a guard has led off to it. Fox tells it, and says "me" of Fox. */
-export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am out, and with you again.' : `${NAMES[who]} is out, and one of us.`);
+export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am with you again.' : `${NAMES[who]} is with us.`);
 export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
 
 /** Of the scene just done: what it has made so for another, before what it was itself. */

@@ -80,7 +80,7 @@ const bears = () => {
   const hive = (x: number, high: number, wide: number) => shape(x - wide / 2, -4, x - wide / 2, -high, x + wide / 2, -high, x + wide / 2, -4) + shade(x + wide / 2, -4, wide * 0.34, high - 4)
     + dome(x - wide * 0.66, -high, x - wide * 0.62, -high - 12, x - wide * 0.36, -high - 24, x, -high - 30, x + wide * 0.36, -high - 24, x + wide * 0.62, -high - 12, x + wide * 0.66, -high)
     + bend(x - wide * 0.62, -high - 10, x, -high - 7, x + wide * 0.62, -high - 10) + bend(x - wide * 0.44, -high - 20, x, -high - 17, x + wide * 0.44, -high - 20);
-  return flag('preen', 0, -112, 0.85)
+  return flag('scratch', 0, -112, 0.85)
     + [-1, 1].map((k) => dome(33 * k - 14, -96, 33 * k - 9, -108, 33 * k + 3, -111, 33 * k + 13, -103, 33 * k + 14, -90, 33 * k + 4, -80, 33 * k - 10, -84) + ring(34 * k, -96, 6.5)).join('')
     + blob(-44, -20, -44, -62, -39, -88, -22, -104, 0, -109, 22, -104, 39, -88, 44, -62, 44, -20) + wash('shade', 24, -20, 28, -60, 24, -100, 38, -89, 44, -62, 44, -20)
     // Eyes nearly shut, a snout, and a nose.

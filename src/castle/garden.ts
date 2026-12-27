@@ -69,7 +69,7 @@ const BY_ROAD = 0.3;
 const STONE_REACH = 1.1;
 
 /** A beast or a bird now and then, among the plainer shapes. */
-export const topiaryShape = (roll: number): (typeof TOPIARY_SHAPES)[number] => (roll < 0.3 ? 'Cone' : roll < 0.52 ? 'Ball' : roll < 0.75 ? 'Spiral' : roll < 0.93 ? 'Tiers' : 'Peacock');
+export const topiaryShape = (roll: number): (typeof TOPIARY_SHAPES)[number] => (roll < 0.3 ? 'Cone' : roll < 0.52 ? 'Ball' : roll < 0.75 ? 'Spiral' : roll < 0.93 ? 'Tiers' : 'Bear');
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point, by = 1): Point => [a[0] + b[0] * by, a[1] + b[1] * by];

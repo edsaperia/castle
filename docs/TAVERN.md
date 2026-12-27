@@ -17,7 +17,7 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Belfry Crag | `corner`: the smoky corner, a roadside alehouse here | Fox and Mouse; Bat after a win | 2 | 475 |
 | Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and a sheep with a wolf's teeth | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 462 |
 | Goosemere | `harbour`: a fishermen's inn over the water, with an ear trumpet through the curtain, a lobster on the plan and a seal in a hatch | all four | 3 | 441 |
-| Peacock Bridge | `inn`: a coaching inn, with a good fire, socks over it, and the coachman asleep, who is a tortoise | all four | 4 | 481 |
+| Bearbridge | `inn`: a coaching inn, with a good fire, socks over it, and the coachman asleep, who is a tortoise | all four | 4 | 481 |
 | Owlscar | `lodge`: logs, furs and snow, an owl in the clock, a moose who has put its head in through the wall, and a bear asleep | all four | 4 | 435 |
 | Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, and the bill, which reaches the floor | all four | 5 | 438 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |

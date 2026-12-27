@@ -42,7 +42,7 @@ describe('the campaign’s castles', () => {
   });
 
   it('have a house each, whose arms are on the map', () => {
-    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank']);
+    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank']);
     const beasts = CASTLES.map(({ recipe }) => beastPath(recipe.house));
     expect(new Set(beasts).size).toBe(7);
     // As many dots as the arms themselves have.
@@ -50,6 +50,15 @@ describe('the campaign’s castles', () => {
       const dots = [...beasts[i].matchAll(/h(\d+)v/g)].reduce((sum, [, run]) => sum + Number(run), 0);
       expect(dots).toBe([...atob(HOUSE_ARMS[recipe.house].beast)].reduce((sum, one) => sum + one.charCodeAt(0).toString(2).replaceAll('0', '').length, 0));
     }
+  });
+
+  it('ask for more scenes past the guards the further along they are, and for none in the first', () => {
+    expect(CASTLES.map(({ recipe }) => recipe.watches)).toEqual([0, 1, 1, 1, 2, 2, 3]);
+    for (const { recipe } of CASTLES) expect(recipe.watches).toBeLessThanOrEqual(recipe.rounds!);
+  });
+
+  it('have no snow on their ground but on a crag or in winter', () => {
+    for (const { id, recipe, sky } of CASTLES) expect(recipe.ground === 'green', id).toBe(recipe.siteKind !== 'crag' && sky.season !== 'winter');
   });
 
   it('grow along the road, and each of the crew is there from the castle after the one that frees them', () => {

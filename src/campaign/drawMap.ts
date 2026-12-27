@@ -23,7 +23,7 @@ const WIDE = 6.6;
 export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };
 
 /** A thin wash of each house's colour, for its roofs. */
-const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', preen: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
+const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', scratch: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
 
 export const spotOf = (castle: CampaignCastle): Place => SPOTS[CASTLES.indexOf(castle)];
 export const wideOf = ({ recipe }: CampaignCastle) => (recipe.size ?? 24) * WIDE;
