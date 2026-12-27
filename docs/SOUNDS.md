@@ -21,6 +21,7 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | Thunder | in a storm, 14 to 48 s apart | how near it is: the nearer, the sharper. There is no lightning to go with it |
 | Water | a river 52 m off or nearer, the sea 220 m, a moat or a lake 16 m, a fountain 22 m | how far the nearest place on it is, and which side. A river rushes, still water laps now and then, waves break, a fountain splashes |
 | Guards | with the prototypes on, or wherever guards are | their boots, on whatever they walk on, louder as they run. On their rounds they mutter; *Who's there?*, a shout as they give chase and every few seconds of it, a grumble when they have lost the player, a groan when a bolt hits. Each has a voice of his own, never a word, and a wall takes most of it |
+| A house's guards | they are asleep, or at their habit | **a snore of their own**, one for each breath that is seen: Crumb's whistles, Dangle's squeaks on the way out, Drool's shakes his lips, Honk's ends in a small honk, Preen's can hardly be heard, Hoot's is *hoo*, Swank's is in tune. **Their habits**: Crumb's biscuit, Dangle's claws on the bar, Drool's sniffing, Preen's quills, the clicking of Hoot's neck, Swank's humming; and **Honk's honk**, three at a time with a rest after, heard further off than anything else a guard does, and which no wall keeps in. The dungeon's gaoler is heard snoring too |
 | Birds | blackbird, sparrows and rooks by day, and a tawny owl by night | the season and the weather: none in a storm, the blackbird most at dawn and dusk and not in autumn or winter |
 
 In a minigame ([MINIGAMES.md](MINIGAMES.md)) those of the player's own give way to the minigame's. In the climb:
@@ -78,6 +79,8 @@ Indoors, the player's own sounds have an echo that grows with the room.
 |---|---|
 | `effects.ts` | The sounds as samples, a few versions of each, and the loops of the fire, a torch and the wind |
 | `ears.ts` | What the player does in each picture, to what is heard of it. Plain data, with no browser |
+| `houseSounds.ts` | The sounds of each house's guards, with how many versions, how loud and at what rate |
+| `shaping.ts` | What the sounds are shaped with: bursts, rings, grains, whistles, creaks, breaths and grunts |
 | `places.ts` | How loud a sound is from where the player is and on which side, and which lamps are heard |
 | `nature.ts` | The birds' schedule, the wind's strength, the rain's and the thunder, from the sky |
 | `worldSizes.ts` | How loud each sound is, in decibels: the place to change the balance |
@@ -85,7 +88,7 @@ Indoors, the player's own sounds have an echo that grows with the room.
 | `soundSwitch.ts` | A switch and a volume in the cog, kept on the device; the music has the same |
 | `speaker.ts` | The page's one way out for sound |
 
-`src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, water, wind and sky a castle has. `src/castle/waters.ts` finds the water in the land, on the land's own thread. `src/guards/sounds.ts` listens to the guards.
+`src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, water, wind and sky a castle has. `src/castle/waters.ts` finds the water in the land, on the land's own thread. `src/guards/sounds.ts` listens to the guards, and `src/guards/storybook/heard.ts` says when each thing a house's guard does is heard.
 
 **Things that can fall** (`src/clatter/sounds.ts`) have five of their own, made only in a heist: *armour clinks*, *armour lands*, *vase chinks*, *vase breaks* and *lid rings*. One sound is played for each piece as it lands, so that a suit of armour takes a while to finish.
 
@@ -96,7 +99,7 @@ Indoors, the player's own sounds have an echo that grows with the room.
 | | |
 |---|---|
 | Download | 3 KB more than without the weather, the water and the guards, packed: there are no files of sound, only the code that makes them |
-| Memory | about 8 MB for a dry castle, and 1 to 2 MB more for each of rain, a river, a fountain and the sea. A minigame's sounds are 3 MB and the guards' 1 MB, made when the first is met |
+| Memory | about 8 MB for a dry castle, and 1 to 2 MB more for each of rain, a river, a fountain and the sea. A minigame's sounds are 3 MB and the guards' 1 MB, made when the first is met, with up to 0.6 MB more for the castle's own house |
 | Time | about a second on another thread of a computer, after the first tap; the picture does not wait. Each picture's own work is under a third of a millisecond |
 
 Those with nothing high in them are kept at half the sampling rate or less (`rateOf`).

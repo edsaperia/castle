@@ -15,8 +15,8 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { setGaolerInPlay } from './guards/live';
-import { nameHouse } from './houses';
+import { gaolerOf, setGaolerInPlay } from './guards/live';
+import { houseOf, nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -134,7 +134,9 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
-let guardEars: ReturnType<typeof createGuardEars> | undefined;
+let [guardEars, gaolerEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
+/** How near the gaoler has to be for his snoring to be listened to, in grid units. */
+const GAOLER_HEARD = 12;
 wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 // The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
 // the music hears for itself, from the clock.
@@ -444,7 +446,7 @@ async function build(seed: number) {
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
-    guardEars = createGuardEars(underfoot, castle.plan.seed);
+    [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     opening.ready(castle, heistPlay.spotOf('fox'));
   } catch (error) {
@@ -646,11 +648,15 @@ function frame(now: number) {
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   const guards = guardsPlay.bodies();
+  // The gaoler's snoring is heard about the dungeon, and all but nothing else of him.
+  const gaoler = castle && gaolerOf(castle.dressed)?.body;
+  const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0, hasClatter: clatter.clatter !== undefined,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
+  if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {

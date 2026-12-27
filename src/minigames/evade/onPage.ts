@@ -5,6 +5,7 @@ import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
 import { facing, yawTowards } from '../../guards/senses';
 import { createGuardEars } from '../../guards/sounds';
+import { houseOf } from '../../houses';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
@@ -87,7 +88,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
-  const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
+  const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed, houseOf(castle.plan.seed))];
   let view: EvadeView | undefined;
   let [walked, listened, aside] = [0, 0, 0];
   let from: number | undefined;

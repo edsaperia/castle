@@ -20,5 +20,14 @@ export const guardsInPlay = (dressed: object): GuardsInPlay | undefined => (curr
 /** The gaoler that a scene plays with, in the castle whose dungeon is his: the drawing has him asleep where none does. */
 let gaoler: { readonly dressed: object; readonly gaoler: Gaoler } | undefined;
 
+/** The one that is asleep where no scene has one, as his drawing has him. */
+let sleeper: { readonly dressed: object; readonly gaoler: Gaoler } | undefined;
+export const setSleepingGaoler = (dressed: object, own: Gaoler | undefined): void => {
+  if (own) sleeper = { dressed, gaoler: own };
+  else if (sleeper?.dressed === dressed) sleeper = undefined;
+};
+/** Whoever is at the dungeon's table of this castle, a scene's or not: for his snoring. */
+export const gaolerOf = (dressed: object): Gaoler | undefined => gaolerInPlay(dressed) ?? (sleeper?.dressed === dressed ? sleeper.gaoler : undefined);
+
 export const setGaolerInPlay = (dressed: object, own: Gaoler | undefined): void => { gaoler = own && { dressed, gaoler: own }; };
 export const gaolerInPlay = (dressed: object): Gaoler | undefined => (gaoler?.dressed === dressed ? gaoler.gaoler : undefined);
