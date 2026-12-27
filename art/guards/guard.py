@@ -48,6 +48,7 @@ class Body:
         for S, g, name in (('R', -1, 'halberd'), ('L', 1, 'lantern'), ('L', 1, 'treat')):
             h, d = A(*B[f'hand{S}'][1]), unit(A(*B[f'hand{S}'][1]) - A(*B[f'fore{S}'][1])); palm = A(-g * .8, 0, -.4)
             B[name] = (f'hand{S}', tuple(h + d * .052 + unit(palm - d * palm.dot(d)) * .030))
+        self.keys = self.on(-1.15, self.belt - .01, .035); B['keys'] = ('hips', tuple(self.keys))      # a gaoler's, at his right
         if 'treat' in b: B['treat'] = (b['treat'], B['tail0'][1])
         self.rig = Rig(B)
 
@@ -88,6 +89,12 @@ def buckle(M, B, hs):
     P2 = np.array([P[0], P[0] * A(1, 1, 1) + A(0, .03, 0)]); M.grid(P2[::-1], B.weights(B.belt), '#a87a2c', False, METAL); M.grid(np.array([P[-1], P[-1] + A(0, .03, 0)]), B.weights(B.belt), '#a87a2c', False, METAL)
     for g in (0, -1): M.grid(np.array([P[:, g], P[:, g] + A(0, .03, 0)] if g else [P[:, g] + A(0, .03, 0), P[:, g]]), B.weights(B.belt), '#a87a2c', False, METAL)
     for poly, tone in FIGURES[hs['figure']]: M.decal(s, np.array(poly) * 1.62 + A(n / 2, n / 2), '#2b2230' if tone else BRASS, .003 + .001 * (tone == 0))
+
+
+def keyring(M, B):
+    """A gaoler's keys, hanging from his belt: a ring as large as his responsibilities."""
+    c = B.keys; t = np.linspace(0, 2 * math.pi, 9); M.tube([c + A(0, math.sin(x) * .062, -.055 + math.cos(x) * .062) for x in t], [.007] * 9, 'keys', STEEL_D, n=4, mat=METAL)
+    for y, turn, L, col in ((-.022, -14, .17, BRASS), (.020, 16, .14, STEEL)): M.key(c + A(-.004, y, -.110), L, 'keys', rx(turn) @ rz(90), col)
 
 
 def neck(M, B, col, r=.080, up=.10):

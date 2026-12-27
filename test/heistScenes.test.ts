@@ -296,6 +296,14 @@ describe('the goal of a scene', () => {
     const beats = plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'shot' } as unknown as Beat['game'] } : one));
     expect(goalOf({ ...plan, beats }, i, names).does).toMatch(/shot|steady paw|takes aim/);
   });
+  it('is of the guards where a scene has them, whatever else is done there, and of as many as there are', () => {
+    const { plan, names } = heistOf(5);
+    const i = plan.beats.findIndex(({ item }) => item && item.kind !== 'Crown');
+    const guarded = (count: number) => ({ ...plan, beats: plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'evade', watch: { guards: Array(count).fill({}) } } as unknown as Beat['game'] } : one)) });
+    expect(goalOf(guarded(2), i, names).does).toMatch(/ the guards( the slip)?$/);
+    expect(goalOf(guarded(1), i, names).does).toMatch(/ the guard( the slip)?$/);
+    expect(everyGoal([], [])).toContain('Here Mouse evades the guards.');
+  });
 });
 
 describe('pencil lines', () => {

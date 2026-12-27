@@ -1,0 +1,228 @@
+// The run of a scene past the guards (docs/MINIGAMES.md): the player walks as they always do, the guards walk their rounds,
+// and see and hear by the guards' own rules (src/guards/). Seen for too long, they are caught by the scarf, which costs
+// time, and are put back where they last hid. It ends at the way out, or by another way round. Plain data, no drawing.
+import { CALM, think, type Mind } from '../../guards/brain';
+import type { GuardBody } from '../../guards/guards';
+import { crouchedTuning, hearingOf, sightOf, turnBetween, yawTowards, type Pace } from '../../guards/senses';
+import type { Level } from '../../player/level';
+import { STEEPEST_LOOK, WALK_SPEED } from '../../player/measures';
+import { placePlayer, tick as walkOn, type Player } from '../../player/movement';
+import { metres } from '../../scale';
+import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
+import { EVADE, tuningOf } from './measures';
+import { middleOf, type Watch } from './place';
+import { lookOf, poseAt, type Spot } from './round';
+import { byTheScarf, type Capture, type OnCaught } from './caught';
+import { isClearIn } from './sight';
+import { withPeople } from './solid';
+
+export type EvadeKind = 'unsure' | 'calm' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
+
+/** What the plan allows for it: a way past as it was found, once round to learn it, and a little more. */
+export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3 + EVADE.looksFor);
+
+/** They are out once they are so far through the doorway, and no further to the side of its middle than this. */
+const THROUGH = metres(0.35);
+const BESIDE = metres(1.2);
+/** A hiding place is one they are in within this of it. */
+const IN_HIDE = metres(0.8);
+/** Further on than this, it is another hiding place, and not the same one shuffled about in. */
+const ANOTHER = metres(1.5);
+/** His movement of holding somebody up is under way until so long after he saw them. */
+const HOLDS_UP = 1;
+/** Whoever is walking already goes on from where they are, if that is so near to the start. */
+export const JOINS = metres(4);
+const STEP = 1 / 60;
+
+export interface EvadeRun {
+  readonly watch: Watch;
+  readonly player: Player;
+  /** Since it began, without what being caught has cost; and with it. */
+  readonly time: number;
+  readonly took: number;
+  /** How far the guards see whoever plays, as they are now: less far when they are crouched. Their light is drawn just so far. */
+  readonly sees: number;
+  /** Whether it is still opening, with the look at the way out. The rounds go on, but nobody walks. */
+  readonly isLooking: boolean;
+  /** While they are held up by the scarf: for how long so far. */
+  readonly heldFor: number | undefined;
+  readonly guards: readonly GuardBody[];
+  /** Where they go back to when caught. */
+  readonly hide: Spot;
+  readonly timesCaught: number;
+  readonly happenings: readonly Happening<EvadeKind>[];
+  readonly par: number;
+  readonly result: MinigameResult | undefined;
+  /** They went round by some other way, and never got past. */
+  readonly wentRound: boolean;
+  tick(seconds: number, asked: Asked): void;
+  /** Something falls over, or makes any other noise, at a place: every guard within `carries` (grid units, half as far through a wall) turns to look there. It never shows them who did it. */
+  noise(at: Spot, carries: number): void;
+  /** Lets somebody who walks already go on from where they are, if that is at the way in, facing the guards. */
+  joins(player: Pick<Player, 'x' | 'y' | 'z'>): void;
+}
+
+export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf): EvadeRun {
+  const tuning = tuningOf(watch.round);
+  const low = crouchedTuning(tuning);
+  const isClear = isClearIn(level);
+  const par = parOf(watch);
+  const { start, exit } = watch;
+  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
+  let [time, cost, rounds, left] = [0, 0, watch.begins, 0];
+  let minds: Mind[] = watch.guards.map(() => CALM);
+  /** How far each has turned from his round to look at something. */
+  let aside = watch.guards.map(() => 0);
+  let held: { by: number; capture: Capture } | undefined;
+  let hide: Spot = start;
+  /** The one last told of. */
+  let told: Spot = start;
+  let [timesCaught, noises, number] = [0, 0, 0];
+  let looking: number = EVADE.looksFor;
+  let result: MinigameResult | undefined;
+  let wentRound = false;
+  const happenings: Happening<EvadeKind>[] = [];
+  const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
+
+  const lookers = () => watch.guards.map((round, i) => {
+    const pose = poseAt(round, rounds);
+    return { ...pose, look: lookOf(pose) + aside[i] };
+  });
+
+  const peopled = withPeople(level, lookers);
+
+  function paceOf({ vx, vz, crouching }: Player): Pace {
+    const speed = Math.hypot(vx, vz);
+    return speed < metres(0.15) ? 'still' : crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
+  }
+
+  function end(isRound: boolean) {
+    wentRound = isRound;
+    happens(isRound ? 'another way' : 'past');
+    result = judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: timesCaught === 0 && noises === 0 ? 1 : 0, lost: cost });
+  }
+
+  function once(asked: Asked) {
+    time += STEP;
+    if (looking > 0) {
+      looking -= STEP;
+      rounds += STEP;
+      if (time > EVADE.looksLeast && Math.hypot(asked.right, asked.up) > 0.3) {
+        // The picture cuts, and the guards are where they would have been: setting off sooner is no way round them.
+        rounds += Math.max(0, looking);
+        looking = 0;
+      }
+      return;
+    }
+    if (held) {
+      held.capture.tick(STEP);
+      if (!held.capture.isOver) return;
+      player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
+      minds = watch.guards.map(() => CALM);
+      aside = aside.map(() => 0);
+      held = undefined;
+      happens('put back');
+      return;
+    }
+    const pitch = Math.min(STEEPEST_LOOK, Math.max(-STEEPEST_LOOK, player.pitch + (asked.turnUp ?? 0)));
+    player = walkOn(peopled, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
+
+    const pace = paceOf(player);
+    const own = player.crouching ? low : tuning;
+    lookers().forEach((guard, i) => {
+      const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
+      const sight = sightOf(looker, player, 1, isClear, own);
+      // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
+      const hearing = sight > 0 ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const before = minds[i];
+      const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
+      minds[i] = mind;
+      if (before.state === 'patrolling' && mind.state === 'suspicious') {
+        noises++;
+        happens('unsure');
+      } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
+      if (mind.state !== 'chasing' || held) return;
+      held = { by: i, capture: onCaught(guard, player) };
+      timesCaught++;
+      cost += held.capture.costs;
+      happens('caught');
+    });
+    if (held) return;
+
+    // Whoever is unsure stands and turns to it, and every round waits for him, so that they stay as they were learnt.
+    const isCalm = minds.every(({ state }) => state === 'patrolling');
+    lookers().forEach((guard, i) => {
+      const { state, lastKnown } = minds[i];
+      const want = state === 'patrolling' || !lastKnown ? 0 : turnBetween(guard.look - aside[i], yawTowards(guard, lastKnown));
+      const turn = turnBetween(aside[i], want);
+      aside[i] = turnBetween(0, aside[i] + Math.sign(turn) * Math.min(Math.abs(turn), EVADE.turns * STEP));
+    });
+    if (isCalm && aside.every((one) => Math.abs(one) < 1e-3)) rounds += STEP;
+
+    if (isCalm) {
+      const near = watch.hides.find((one) => Math.hypot(one.x - player.x, one.z - player.z) < IN_HIDE && Math.abs(one.y - player.y) < metres(1) && isClear({ ...one, y: one.y + tuning.chestHeight }, { x: player.x, y: player.y + tuning.chestHeight, z: player.z }));
+      if (near && near !== hide) {
+        // The nearest of those about, or they would be put back a step from where they were.
+        const next = watch.hides.reduce((best, one) => (Math.hypot(one.x - player.x, one.z - player.z) < Math.hypot(best.x - player.x, best.z - player.z) ? one : best));
+        if (Math.hypot(next.x - told.x, next.z - told.z) > ANOTHER) {
+          told = next;
+          happens('hidden');
+        }
+        hide = next;
+      }
+    }
+    const isLevel = Math.abs(player.y - exit.y) < metres(1.2);
+    const [dx, dz] = [player.x - exit.x, player.z - exit.z];
+    if (isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
+    else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
+  }
+
+  return {
+    watch, par,
+    get player() { return held?.capture.player ?? player; },
+    get isLooking() { return looking > 0; },
+    get sees() { return (player.crouching ? low : tuning).sightRange; },
+    get time() { return time; },
+    get took() { return time + cost; },
+    get heldFor() { return held?.capture.since; },
+    get guards() {
+      return lookers().map((guard, i): GuardBody => {
+        const by = held?.by === i ? held.capture.guard : undefined;
+        const { x, y, z } = by ?? guard;
+        return {
+          x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
+          ...(by && !by.isRunning && { act: { clip: held!.capture.since < HOLDS_UP ? 'hold up' : 'holding' } }),
+          state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
+          stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
+        };
+      });
+    },
+    get hide() { return hide; },
+    get timesCaught() { return timesCaught; },
+    happenings,
+    get result() { return result; },
+    get wentRound() { return wentRound; },
+    tick(seconds, asked) {
+      left += seconds;
+      for (let first = true; left >= STEP - 1e-9 && !result; first = false) {
+        left -= STEP;
+        once(first ? asked : { ...asked, turnLeft: 0, turnUp: 0, press: false });
+      }
+    },
+    noise(at, carries) {
+      if (held || result) return;
+      lookers().forEach((guard, i) => {
+        const isInTheOpen = isClear({ x: guard.x, y: guard.y + tuning.eyeHeight, z: guard.z }, { x: at.x, y: at.y + tuning.chestHeight, z: at.z });
+        if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
+        if (minds[i].state === 'patrolling') {
+          noises++;
+          happens('unsure');
+        }
+        minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };
+      });
+    },
+    joins({ x, y, z }) {
+      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
+    },
+  };
+}

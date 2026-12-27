@@ -30,6 +30,9 @@ const springing = (name: string) => `springs ${name} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
+/** "Here Mouse evades the guards" (Ed, 2026-12-27). */
+const PAST_THE_GUARDS: readonly string[] = ['evades the guards', 'slips past the guards', 'gives the guards the slip'];
+const PAST_A_GUARD: readonly string[] = ['evades the guard', 'slips past the guard', 'gives the guard the slip'];
 const FOR_THE_CROWN: readonly string[] = ['takes the crown', 'swipes the crown', 'lifts the crown'];
 
 /** A sentence of the goal. What Fox does is told by Fox: "I lift", "I have". */
@@ -48,7 +51,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -82,6 +85,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
     : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
+    : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
     : beat.game?.name === 'shot' ? any(WITH_A_SHOT)
     : any(GOES[who]).replace('*', there);

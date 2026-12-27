@@ -168,7 +168,7 @@ export const IRON = 0x352d27;
 const GILT = 0xb98a35;
 
 /** The door in a cell's bars: its clear way, and the frame round it. */
-export const CELL_DOOR = { width: metres(0.92), height: metres(1.94), frame: metres(0.06), bar: metres(0.036), apart: metres(0.13) } as const;
+export const CELL_DOOR = { /** How far it swings, wide open. */ swing: (100 * Math.PI) / 180, width: metres(0.92), height: metres(1.94), frame: metres(0.06), bar: metres(0.036), apart: metres(0.13) } as const;
 
 const upright = (x: number, from: number, to: number, thick: number) => new THREE.BoxGeometry(thick, to - from, thick).rotateY(Math.PI / 4).translate(x, (from + to) / 2, 0);
 

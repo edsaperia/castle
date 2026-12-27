@@ -6,6 +6,7 @@ it is shaded, in the mesh's `extras`, which the game's reader (src/crew/storyboo
 """
 import io
 import json
+import math
 import struct
 import sys
 import numpy as np
@@ -170,6 +171,18 @@ def quat(R):
     return np.array(q) / np.linalg.norm(q)
 
 
+def in_three(turns):
+    """Turns as three numbers each: the largest of the four is left out, for the rest give it, and which it was is in the last bits of
+    the first two. A turn and its negative are one, so the one left out is always positive."""
+    out = np.zeros((len(turns), 3), 'i2')
+    for i, q in enumerate(turns):
+        w = int(np.abs(q).argmax())
+        rest = np.delete(q * (1 if q[w] > 0 else -1), w) / np.linalg.norm(q)
+        n = np.clip(np.round(rest * math.sqrt(2) * 16383), -16383, 16383).astype(int) * 2
+        out[i] = n + [w & 1, w >> 1, 0]
+    return out
+
+
 def main(out):
     M = F.make('neutral')
     rng = np.random.default_rng(11)
@@ -279,7 +292,7 @@ def main(out):
             if still and np.abs(vals[0] - rest).max() < max(1e-3, 0 if isMove else near * .4):
                 return
             vals = vals[:1] if still else vals[::fewest(vals, near)]
-            data = vals.astype('f4') if isMove else np.round(vals * 32767).astype('i2')
+            data = vals.astype('f4') if isMove else in_three(vals)
             into = moves if isMove else turns
             # What stands still is often the same from clip to clip: a paw held shut is told once.
             key = (isMove, data.tobytes())
@@ -293,7 +306,7 @@ def main(out):
                 if q[k] @ q[k - 1] < 0:
                     q[k] *= -1
             # What trails need not be as exact as what holds on.
-            near = F.NEAR if b in F.TRAILS or b.startswith('ear') else .0022
+            near = (F.NEAR if b in F.TRAILS or b.startswith('ear') else .0022) * c['near']
             add(i, q, False, np.abs(q - q[0]).max() < near * .36, np.array([0, 0, 0, 1.]), near)
         move = np.array(move)
         add(0, move + np.array(nodes[0]['translation']), True, np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
@@ -318,7 +331,7 @@ def main(out):
         'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
-        'extras': {'clips': about, 'tracks': told[0], 'turns': told[1], 'moves': told[2], 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
+        'extras': {'clips': about, 'tracks': told[0], 'turns': told[1], 'inThree': True, 'moves': told[2], 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
                    # Where one that goes on all fours has what it carries: in its mouth.
                    **({'mouthAt': [round(float(v), 4) for v in place(F.MOUTH_AT)]} if hasattr(F, 'MOUTH_AT') else {})},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],

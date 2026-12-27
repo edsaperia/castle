@@ -11,6 +11,20 @@ const WALKED = 2.1;
 export const FREED = 5.4;
 /** Between two who are getting out, one who is still inside is gone on to at once. */
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
+/** What one has made so for another, told on the plan: a key pushed over, a rope let down, a friend's pawn put there; and somebody led off. */
+export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
+/** Shares of the plan's own time: the way is inked, its thing ticked, and the pen goes on. What is told is told between the last two. */
+const PLAN = { inked: [0.04, 0.44], ticked: [0.42, 0.54], on: [0.54, 1], told: 0.54 } as const;
+const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
+
+/** How far each thing on the plan has got, at a share of its part, `told` seconds of which are for what is told. */
+export function planAt(share: number, told: number, isOffer = false): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number } {
+  const part = told / (told + (isOffer ? OFFERED : SECONDS.plan));
+  const from = PLAN.told * (1 - part);
+  const own = share < from ? share / (1 - part) : share < from + part ? PLAN.told : (share - part) / (1 - part);
+  return { own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
+}
+
 /** The biggest choice in the game takes longer to read. */
 const OFFERED = 5.5;
 /** With the plan running late: quicker, but still a breath. A blown plan's escapes are quicker too. */
@@ -34,6 +48,8 @@ export interface TimelineAsk {
   readonly hasFriend?: boolean;
   /** How many changes there have been in this heist before it. */
   readonly before?: number;
+  /** How many seconds of the plan are for what is told on it besides. */
+  readonly told?: number;
   /** The least the plan is shown for, for a line that takes so long to say. */
   readonly plan?: number;
   /** How long each of the escapes is, in their order. Then they take the closing shot's place, but for a thing just taken. */
@@ -50,14 +66,14 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isOffer ? OFFERED : SECONDS.plan) + told : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);

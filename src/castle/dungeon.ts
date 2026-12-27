@@ -5,19 +5,18 @@ import { distance } from '../architecture/plan';
 import type { Dungeon as DungeonPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
-import { BODY_HEIGHT } from '../player/measures';
 import { CELL_DOOR, GAOLER_TABLE, KEYS_AT } from '../props/dungeon';
 import { metres } from '../scale';
 import type { RoomFurnishings } from './furnish';
 import { FLOOR, wayThrough } from './measures';
 import type { Place } from './meshData';
+import { withShutWays, type ShutWay } from './shutWays';
 import type { Grille, Storeys } from './storeys';
+
+export type { ShutWay };
 
 /** Where somebody stands, in the drawing's coordinates, and the way they face, as the player's view has it. */
 export interface Spot { x: number; y: number; z: number; yaw: number }
-
-/** A way that is shut or open: the middle of its foot, the way through it in plan (out of a cell), and its half width. */
-export interface ShutWay { at: Place; out: Point; half: number; high: number; thick: number }
 
 /** What the castle's stone says of its dungeon. */
 export interface DungeonPlaces {
@@ -153,43 +152,6 @@ export function withDungeonWays(level: Level, places: DungeonPlaces | null | und
     ...places.cells.map(({ door }, i) => ({ way: door, state: dungeon.cells[i].door })),
     ...(places.breach ? [{ way: places.breach.way, state: dungeon.cells.find(({ breach }) => breach)!.breach! }] : []),
   ];
-  const shutNow = () => ways.filter(({ state }) => state.share < 1).map(({ way }) => way);
-  /** A place as a way has it: along it, and through it. */
-  const inWay = ({ at: [ax, ay], out: [ox, oy] }: ShutWay, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
-  return {
-    surfaceBelow: (x, z, top, bottom) => level.surfaceBelow(x, z, top, bottom),
-    nearest(x, z, bottom, top, radius) {
-      let best = level.nearest(x, z, bottom, top, radius);
-      for (const way of shutNow()) {
-        if (top < way.at[2] || bottom > way.at[2] + Math.max(way.high, BODY_HEIGHT)) continue;
-        const [along, across] = inWay(way, x, z);
-        const [a, b] = [Math.min(way.half, Math.max(-way.half, along)) - along, Math.min(way.thick / 2, Math.max(-way.thick / 2, across)) - across];
-        const far = Math.hypot(a, b);
-        const [ox, oy] = way.out;
-        if (far <= radius && (!best || far < best.distance)) best = { distance: far, dx: a * oy + b * ox, dz: a * ox - b * oy };
-      }
-      return best;
-    },
-    cast(x, y, z, dx, dy, dz, far) {
-      let best = level.cast?.(x, y, z, dx, dy, dz, far);
-      for (const way of shutNow()) {
-        const [along, across] = inWay(way, x, z);
-        const [ox, oy] = way.out;
-        const go = [dx * oy + dz * ox, dx * ox - dz * oy, dy];
-        const from = [along, across, y - way.at[2]];
-        const [low, high] = [[-way.half, -way.thick / 2, 0], [way.half, way.thick / 2, way.high]];
-        let [enter, leave, side] = [0, far, -1];
-        for (let k = 0; k < 3; k++) {
-          if (Math.abs(go[k]) < 1e-9) { if (from[k] < low[k] || from[k] > high[k]) leave = -1; continue; }
-          const [a, b] = [(low[k] - from[k]) / go[k], (high[k] - from[k]) / go[k]].sort((p, q) => p - q);
-          if (a > enter) [enter, side] = [a, k];
-          leave = Math.min(leave, b);
-        }
-        if (enter > leave || side < 0 || best && best.distance <= enter) continue;
-        const back = go[side] > 0 ? -1 : 1;
-        best = side === 2 ? { distance: enter, nx: 0, ny: back, nz: 0 } : side === 1 ? { distance: enter, nx: back * ox, ny: 0, nz: -back * oy } : { distance: enter, nx: back * oy, ny: 0, nz: back * ox };
-      }
-      return best;
-    },
-  };
+  /** Those that are not wholly open, as they are whenever it is asked. */
+  return withShutWays(level, { * [Symbol.iterator]() { for (const { way, state } of ways) if (state.share < 1) yield way; } });
 }

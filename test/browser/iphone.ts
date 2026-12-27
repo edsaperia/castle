@@ -803,7 +803,9 @@ async function heist() {
   await page.evaluate(() => {
     const { castle, placePlayer, heist } = (window as any).castleChecks;
     const { storeys } = castle().dressed;
-    const next = heist.guiding.segments[1];
+    // Not one with a shot in it, which puts the heist's words away.
+    const { game } = heist.plan.beats[heist.clock.beat];
+    const next = heist.guiding.segments.find(({ room }: { room: string }, i: number) => i > 0 && room !== game?.room);
     const room = storeys.plan.rooms.find(({ id }: { id: string }) => id === next.room);
     const [x, y] = storeys.cells.get(room.cells[0]).centre;
     placePlayer(x, (next.floor - 1) * 2 + 0.02, -y, 0);

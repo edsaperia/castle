@@ -41,7 +41,7 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
 }
 
 const WAYS: Readonly<Record<WayIn, string>> = {
-  'over the wall': 'You go over the wall', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
+  'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
 };
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */

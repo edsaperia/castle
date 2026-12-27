@@ -13,7 +13,8 @@ import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
-import { placeGames } from './games';
+import { beginsAt, placeScenes } from './watches';
+import { evading } from '../minigames/evade/onPage';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -124,7 +125,7 @@ const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get(
 
 /** Somebody behind bars sees so far, 12 m, and past their own door; and waves for so long, in every so many seconds. */
 const [SEES, THROUGH] = [6, 0.7];
-const WAVES = { for: 1.6, every: 3.4 } as const;
+const WAVES = { for: 1.8, every: 4.6 } as const;
 
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
@@ -203,7 +204,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The player has come over the top as the one who goes first: the clock starts there. */
   let isOver = false;
   /** The minigames being placed in the plan, once it is told. */
-  let placing: ReturnType<typeof placeGames> | undefined;
+  let placing: ReturnType<typeof placeScenes> | undefined;
   /** As it was made, and as it is played, by how hard it is to be. */
   let made: Plan | undefined;
   let plan: Plan | undefined;
@@ -304,7 +305,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever was locked up here, once they are out. */
   const sprung = (): CrewName | undefined => (plan?.friend && castle?.dungeon && !prisoners.has(plan.friend) ? plan.friend : undefined);
 
-  /** Those behind bars who see the player come: they turn to them, wave, and the first time, whisper. */
+  /** Those behind bars who see the player come: they wave, and the first time, whisper. */
   function lookOut(player: Player, seconds: number) {
     waved += seconds;
     for (const [who] of prisoners) {
@@ -318,12 +319,18 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const past = Math.min(far, THROUGH);
       const isHidden = far > past && castle!.level.cast?.(at.x + ux * past, at.y + 0.6, at.z + uz * past, ux, 0, uz, far - past) !== undefined;
       if (isHidden) { seenBy.delete(who); continue; }
-      spots.set(who, { ...at, yaw: Math.atan2(-dx, -dz) });
       if (!seenBy.has(who)) waved = 0;
       seenBy.add(who);
       if (!whispered.has(who)) line = { who, words: WHISPERS[who] };
       whispered.add(who);
     }
+  }
+
+  /** Holding on to the bars, until the door begins to go; and to whoever they see, waving through them. */
+  function behindBars(who: CrewName): Doing {
+    if (castle!.dungeon!.cells[prisoners.get(who)!].door.share > 0) return { feels: 'delighted' };
+    if (!seenBy.has(who)) return { play: 'behind bars' };
+    return { feels: 'delighted', play: waved % WAVES.every < WAVES.for ? 'waves through' : 'behind bars' };
   }
 
   /** The things picked up so far. */
@@ -495,11 +502,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function beginGame(asked: NonNullable<Beat['game']>): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
     game = own;
-    const isBegun = minigames.begin(asked.name, asked.round, asked.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!) : asked.name, asked.round, asked.seed, ({ seconds, noises, lost = 0 }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
-      // The countdown ran while it was played: only the noises are taken off it now.
-      countdown = runDown(countdown, noises * HEIST.hush);
+      // The countdown ran while it was played: only the noises, and what was lost at one go, are taken off it now.
+      countdown = runDown(countdown, noises * HEIST.hush + lost);
       // The player may stand elsewhere in the room now.
       guiding = undefined;
     }, asked.room);
@@ -605,7 +612,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { item } = plan.beats[beat];
         const line = ({ path }: PlanRoute) => path.map((id) => onSheet(graph!.x[id], graph!.y[id]));
         // Nobody is next yet: the same one goes on, one way or the other.
-        const { next: _, ...far } = progressOf(plan, beat + 1, graph, standsAt, extent);
+        const { next: _, ...far } = progressOf(plan, beat + 1, graph, standsAt, extent, undefined, { isSeen: changing.isSeen });
         return {
           from: playing, to: playing, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'wipe', isOffer: true,
           thing: item && things.find((one) => one.at === item.at), friend: freed,
@@ -625,7 +632,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         ...(!leaving && !changing.isSeen && freed ? { friend: freed } : {}),
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
-        progress: progressOf(plan, beat + 1, graph, standsAt, extent),
+        progress: progressOf(plan, beat + 1, graph, standsAt, extent, undefined, { isSeen: changing.isSeen }),
         words: [beat < 0 ? OVER_THE_WALL : doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
       };
     },
@@ -699,8 +706,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     tryCut,
     others() {
-      const isWaving = waved % WAVES.every < WAVES.for;
-      return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) && seenBy.has(who) ? { doing: { feels: 'delighted', ...(isWaving ? { play: 'wave on' } : {}) } as Doing } : {}) }));
+      return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) ? { doing: behindBars(who) } : {}) }));
     },
     takeLine() {
       const said = line;
@@ -748,7 +754,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           made = planFromAnswer(castle.dressed, graph, castle.level, own)?.plan;
           if (made && flight) made = withFlight(made, flight);
           names = nameRooms(castle.dressed);
-          placing = made && placeGames(made, castle.dressed, castle.level, names);
+          placing = made && placeScenes(made, castle.dressed, castle.level, names, graph);
           marks = marksOf(castle.dressed, made?.signs);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -831,7 +837,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
-        if (beat.game && game?.beat !== clock.beat && room === beat.game.room) {
+        if (beat.game && game?.beat !== clock.beat && beginsAt(beat.game, room, player)) {
           beginGame(beat.game);
           if (!game!.isOver) return;
         }

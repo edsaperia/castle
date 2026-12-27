@@ -106,6 +106,10 @@ const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
 /** Metres over the feet of the things that `take` and `take high` are made for. */
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
+/** Metres between the two that `hug high` and `hug low` are made for. */
+const MOST_BESIDE = 0.48;
+/** What it does on its wings, which each comes slowly over the last. */
+const FLIGHTS: readonly string[] = ['fly', 'glide', 'fly laden', 'glide laden', 'let go'];
 /** The furthest the head turns towards where the camera looks, and how much of the way. */
 const NECK = 1.0;
 const NOD = 0.45;
@@ -179,6 +183,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   let banked = 0;
   /** How much of `take` is from a high table. */
   let high = 0.5;
+  /** How far `hug` is made for one taller than it (up to 1) or shorter (down to -1). */
+  let reachesUp = 0;
   let tilt: Performance['tilt'] = { ahead: 0, left: 0 };
 
   let [carry, aim, aimUp, sinceShot] = [0, 0, 0, 10];
@@ -226,6 +232,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
         const also = (name: string, weight: number) => (weight > 0 && has(name) ? [{ clip: name, at, weight }] : []);
         if (clip === 'take') return [{ clip, at, weight: 1 }, ...also('take high', high)];
         if (clip === 'glide') return [{ clip, at, weight: 1 }, ...also('bank left', banked), ...also('bank right', -banked)];
+        if (clip === 'glide laden') return [{ clip, at, weight: 1 }, ...also('bank left laden', banked), ...also('bank right laden', -banked)];
+        if (clip === 'hug') return [{ clip, at, weight: 1 }, ...also('hug high', reachesUp), ...also('hug low', -reachesUp)];
         return [{ clip, at, weight: 1 }];
       }
       default: {
@@ -319,6 +327,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     if (standing || hold) fallingFor = 0;
     banked = toward(banked, clamp(doing.banks ?? 0, -1, 1), 7);
     if (doing.tableAt !== undefined) high = clamp((doing.tableAt - LOW_TABLE) / (HIGH_TABLE - LOW_TABLE), 0, 1);
+    if (doing.beside !== undefined) reachesUp = clamp(doing.beside / MOST_BESIDE, -1, 1);
     const clip = state === 'play' ? doing.play : undefined;
     const latest = states[states.length - 1];
     if (latest.name !== state || latest.clip !== clip) {
@@ -326,7 +335,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       const isCut = (clip !== undefined && clips[clip].isAway[0]) || (latest.clip !== undefined && clips[latest.clip].isAway[latest.since * 2 < clips[latest.clip].seconds ? 0 : 1]);
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: temper.swingsUp ?? 3.4, rope: 5.5, play: clip === 'fly' || clip === 'glide' ? 2.6 : 4 }[state];
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: temper.swingsUp ?? 3.4, rope: 5.5, play: clip !== undefined && FLIGHTS.includes(clip) ? 2.6 : 4 }[state];
       states.push({ name: state, since: 0, weight: isCut ? 1 : 0, comes, ...(clip && { clip }) });
     }
     for (const act of states) {

@@ -74,7 +74,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   });
   assert(places.seen, 'there is a place that their door is seen from');
   await put(places.seen);
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'wave on', who, limit);
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'waves through', who, limit);
   assert.match(await says(), new RegExp(`whispers ${name}`));
   await page.waitForTimeout(700);
   await picture('1-wave');

@@ -6,6 +6,8 @@ import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned
 import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
+import { metres } from '../src/scale';
 import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheBars, comingOut, letOut, REACH } from '../src/heist/friend';
@@ -117,6 +119,9 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     // And whoever is let out can walk from behind the bars to where they go on from, and back out of the jail.
     const { from, to, stands } = comingOut(dungeon, friend!, level);
     expect(from).toEqual(atTheBars(dungeon, friend!.cell, level));
+    // Their paws are on the bars, and the two are as far apart as a hug is made for.
+    expect(Math.hypot(from.x - door.x, from.z - door.z)).toBeCloseTo(metres(BARS_AHEAD), 6);
+    expect(Math.hypot(to.x - stands.x, to.z - stands.z)).toBeCloseTo(metres(HUG_APART), 6);
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
     expect(() => goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands), at(friend!.node), ...[...path].reverse().map(at)])).not.toThrow();
   });
@@ -153,9 +158,9 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     const at = plan.beats.indexOf(beat);
     const pawns = (done: number) => progressOf(plan, done, graph, () => ({ x: 0, y: 0, z: 0 }), { left: -9, right: 9, low: -9, top: 9 });
     expect(pawns(at).pawns.map(({ who }) => who)).not.toContain(frees);
-    expect(pawns(at).joins).toBeUndefined();
+    expect(pawns(at).sprung).toBeUndefined();
     expect(pawns(at + 1).pawns.map(({ who }) => who)).toContain(frees);
-    expect(pawns(at + 1).joins).toBe(frees);
+    expect(pawns(at + 1).sprung).toBe(frees);
   });
 
   it('is told by Fox', () => {

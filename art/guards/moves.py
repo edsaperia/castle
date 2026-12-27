@@ -15,7 +15,7 @@ class Blend(Between):
 
     def __init__(self, a, b, k, rig):
         super().__init__(a, b, k, rig); a, b = (getattr(x, 'p', x).solve() for x in (a, b))
-        for n in ('halberd', 'lantern', 'treat'): self.solved[n] = (a[n][0] @ _part(a[n][0].T @ b[n][0], k), self.solved[n][1])
+        for n in ('halberd', 'lantern', 'treat', 'keys'): self.solved[n] = (a[n][0] @ _part(a[n][0].T @ b[n][0], k), self.solved[n][1])
         # The foot of the halberd stays out of the floor: it comes up only as fast as his hand does.
         R, o = self.solved['halberd']; u = R[:, 2]; most = max(0, o[2]) / rig.hold
         if u[2] > most and np.hypot(u[0], u[1]) > 1e-3:
@@ -240,6 +240,7 @@ def of(F):
     if key == 'crumb': biscuit(F, G, clip, post, STANDS, LIT)
     if key == 'dangle': beam(F, G, clip, post, STANDS)
     if key == 'drool': nose(F, G, clip, post, far)
+    at_table(F, G, clip, post, STANDS, LIT, CLIPS)
     M = types.ModuleType(f'{key}_moves'); M.CLIPS, M.WALL, M.CEILING, M.ROPE_END = CLIPS, -.25, 1.85, 1.65; return M
 
 
@@ -392,3 +393,70 @@ def swaggers(F, G, clip, post, gait, POLE, LAMP, far, drop):
 
     @clip('habit ends', .4, 12)
     def ends(t): return through(t, B.rig, (0, drills(0)), (1, post(0)))
+
+
+# The gaoler's stool from where he stands behind it (castle.dungeon.gaoler), and his table: src/props/dungeon.ts.
+STOOL, SEAT, TABLE, EDGE = A(-.06, -.51, 0), .45, .74, -.64
+
+
+def at_table(F, G, clip, post, STANDS, LIT, CLIPS):
+    """The gaoler, whatever his house: on his stool, and mostly asleep on his table. He is placed where he will stand when he gets up."""
+    B = F.B; L = B.b['leg']; tall = B.kind == 'tall'; size = F.HS['big']; long = B.b.get('neckup', 0) > 0; hipz = SEAT + (.10 if not tall else .085); hung = L - .05
+    PUT = {'halberd': STANDS, 'lantern': LIT(.34, .10)}; puts = lambda n: {k: (0, n, *v) for k, v in PUT.items()}
+
+    def sat(lean, head, hands, look=0., sway=0., lift=0., bob=0.):
+        """On the stool, leaning so far over the table; `head` is how the world has his head turned, `hands` where they are."""
+        k = lean; a = G(at=(STOOL[0] + sway, STOOL[1] + .055, hipz + bob - L), hips=(k * .22, 0, 0), spine=(k * .36, 0, 0), chest=(k * .42, 0, 0), neck=(k * (.62 if long else .2), 0, 0)); p = a.p
+        if long: p.rots['neck2'] = euler(k * .5, 0, 0); p._one('neck2'); p._below('neck2')
+        d = unit(A(0, -.62, -.80) if tall else A(0, -.86, -.50)) * hung * .97
+        for S, g in (('L', 1), ('R', -1)): t = p.where(f'thigh{S}'); p.reach(F.LEG[S], t + d + A(g * .02, 0, 0), (g * .1, -1, .5), rx(14))
+        p._one('head', head); p._below('head')
+        for S, g in (('L', 1), ('R', -1)): x, y, z = hands[0 if g > 0 else 1]; a.free(S, A(STOOL[0] + x, EDGE + y, TABLE + z), (g, .5, .1), (-g * .75, -.65, 0), (0, 0, -1))
+        a.wings(4); return a.tail_()
+
+    DOWN = rx(34) @ ry(20) @ rz(14)       # his cheek on his arms
+
+    def chin(lean, head):
+        p = sat(lean, head, ARMS).p; R, o = p.solved['head']; return (o + R @ A(0, -.01, .13 * size))[2] - .150 * size
+    ARMS = ((.05, -.13, .045), (-.07, -.17, .040)); lo, hi = 0., 95.
+    for _ in range(18): mid = (lo + hi) / 2; lo, hi = (mid, hi) if chin(mid, DOWN) > TABLE + .035 else (lo, mid)
+    LOW = lo
+
+    def sleeps(t=0.): q = wave(t); return sat(LOW - 1.6 * q, DOWN @ rx(-1.6 * q), ARMS)
+
+    def bored(t=0., turn=0., up=0.):
+        q = wave(t); return sat(9 - 1.2 * q - up, euler(4 - up, 5, turn), ((.13, -.07, .045), (-.13, -.07, .045)))
+
+    def jail(name, seconds, frames, **k):
+        keep = clip(name, seconds, frames, puts=puts(seconds), **k)
+
+        def on(f): keep(f); CLIPS[name]['jail'] = True; return f
+        return on
+
+    @jail('seated asleep', 3.4, 24, loops=True, face='asleep')
+    def seated_asleep(t): return sleeps(t)
+
+    @jail('seated', 3.6, 24, loops=True)
+    def seated(t): return bored(t)
+
+    @jail('stirs', 2.4, 48, face='dazed')
+    def stirs(t):
+        half = lambda turn: sat(LOW * .52, euler(10, 8, turn), ARMS); return through(t, B.rig, (0, sleeps(0)), (.24, half(0)), (.42, half(26)), (.62, half(-18)), (.70, half(-14)), (1, sleeps(0)))
+
+    @jail('snorts', 1.5, 45, face='awake')
+    def snorts(t):
+        jolt = sat(-9, euler(-16, 0, 0), ((.24, -.02, .20), (-.24, -.02, .22)), bob=.05); return through(t, B.rig, (0, sleeps(0)), (.10, sat(LOW + 2, DOWN, ARMS)), (.24, jolt), (.36, bored(0, 0, 6)), (.52, bored(0, 48, 4)), (.62, bored(0, 48, 4)), (.80, bored(0, -48, 4)), (.88, bored(0, -44, 4)), (1, bored(0)))
+
+    @jail('nods off', 2.6, 52)
+    def nods(t):
+        droop = lambda k: sat(lerp(9, LOW, k), euler(lerp(4, 40, k), 8 * k, 0), ((.10, -.10, .045), (-.10, -.12, .045))); return through(t, B.rig, (0, bored(0)), (.26, droop(.34)), (.34, droop(.10)), (.60, droop(.55)), (.68, droop(.36)), (1, sleeps(0)))
+
+    @jail('slumps', .5, 15, face='dazed')
+    def slumps(t): return through(t, B.rig, (0, bored(0)), (.60, sat(LOW + 1, DOWN, ARMS)), (.78, sat(LOW * .93, DOWN, ARMS)), (1, sleeps(0)))
+
+    @clip('rises', 1.0, 30, puts={'halberd': (0, .80, *PUT['halberd']), 'lantern': (0, .72, *PUT['lantern'])})
+    def rises(t):
+        half = G(at=(-.04, -.24, -L * .16 + (.10 if not tall else 0)), hips=(20, 0, 0), chest=(12, 0, 0), head=(-20, 0, 0)); half.feet((-.17, .10 if not tall else 0, 0), (-.08, .10 if not tall else 0, 10), .02)
+        for S, g in (('L', 1), ('R', -1)): half.free(S, A(STOOL[0] + g * .17, EDGE - .02, TABLE + .05), (g, .5, 0), (0, -1, -.1), (0, 0, -1))
+        return through(t, B.rig, (0, bored(0)), (.45, half.tail_()), (1, post(0)))
+    CLIPS['rises']['jail'] = True

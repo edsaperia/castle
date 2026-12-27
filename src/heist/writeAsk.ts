@@ -9,7 +9,7 @@ import { ROUNDS } from './measures';
 
 /** How each of the crew gets in (#94): the fox climbs, the mouse hides in a chest, the bat flies and the dachshund digs. */
 const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Height }> = {
-  fox: { wayIn: 'over the wall', purpose: 'wall-walk', height: 'ground' },
+  fox: { wayIn: 'by a window', purpose: 'way', height: 'high' },
   mouse: { wayIn: 'in a chest', purpose: 'store room', height: 'ground' },
   bat: { wayIn: 'from above', purpose: 'way', height: 'high' },
   dachshund: { wayIn: 'underneath', purpose: 'cellar', height: 'ground' },
@@ -69,8 +69,8 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
   const turns = [crew[0], ...shuffled(crew.slice(1), rng)];
   const stops: HeistStop[] = crew.map((who, i) => {
     const { wayIn, purpose, height } = WAY_IN[who];
-    // The secret passage is found once the castle is done, and no other try is made for it.
-    return { id: `s${i + 1}`, who, wayIn, purpose, where: { height }, rank: wayIn === 'underneath' ? 'would like' : 'must' };
+    // The secret passage is found once the castle is done, and the window to climb to as it is dressed: no other try is made for them.
+    return { id: `s${i + 1}`, who, wayIn, purpose, where: { height }, rank: wayIn === 'underneath' || wayIn === 'by a window' ? 'would like' : 'must' };
   });
   const left = new Set(ROUNDS.flatMap(({ rooms }) => shuffled(rooms, rng)));
   let turn = 0;
