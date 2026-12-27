@@ -108,6 +108,8 @@ const BLINKS = [1.8, 5.2] as const;
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
 /** Metres between the two that `hug high` and `hug low` are made for. */
 const MOST_BESIDE = 0.48;
+/** Metres over the feet of the helmets that `bonk` and `bonk high` are made for. */
+const [LOW_HELMET, HIGH_HELMET] = [1.2, 1.75];
 /** What it does on its wings, which each comes slowly over the last. */
 const FLIGHTS: readonly string[] = ['fly', 'glide', 'fly laden', 'glide laden', 'let go'];
 /** The furthest the head turns towards where the camera looks, and how much of the way. */
@@ -185,6 +187,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   let high = 0.5;
   /** How far `hug` is made for one taller than it (up to 1) or shorter (down to -1). */
   let reachesUp = 0;
+  /** How much of `bonk` is for a high helmet. */
+  let leaps = 0.4;
   let tilt: Performance['tilt'] = { ahead: 0, left: 0 };
 
   let [carry, aim, aimUp, sinceShot] = [0, 0, 0, 10];
@@ -233,6 +237,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
         if (clip === 'take') return [{ clip, at, weight: 1 }, ...also('take high', high)];
         if (clip === 'glide') return [{ clip, at, weight: 1 }, ...also('bank left', banked), ...also('bank right', -banked)];
         if (clip === 'glide laden') return [{ clip, at, weight: 1 }, ...also('bank left laden', banked), ...also('bank right laden', -banked)];
+        if (clip === 'bonk') return [{ clip, at, weight: 1 }, ...also('bonk high', leaps)];
         if (clip === 'hug') return [{ clip, at, weight: 1 }, ...also('hug high', reachesUp), ...also('hug low', -reachesUp)];
         return [{ clip, at, weight: 1 }];
       }
@@ -327,6 +332,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     if (standing || hold) fallingFor = 0;
     banked = toward(banked, clamp(doing.banks ?? 0, -1, 1), 7);
     if (doing.tableAt !== undefined) high = clamp((doing.tableAt - LOW_TABLE) / (HIGH_TABLE - LOW_TABLE), 0, 1);
+    if (doing.strikesAt !== undefined) leaps = clamp((doing.strikesAt - LOW_HELMET) / (HIGH_HELMET - LOW_HELMET), 0, 1);
     if (doing.beside !== undefined) reachesUp = clamp(doing.beside / MOST_BESIDE, -1, 1);
     const clip = state === 'play' ? doing.play : undefined;
     const latest = states[states.length - 1];

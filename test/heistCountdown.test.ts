@@ -1,6 +1,6 @@
 // The heist's countdown (src/heist/countdown.ts), by hand-worked numbers.
 import { describe, expect, it } from 'vitest';
-import { beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
+import { loseTime, beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
 import type { Beat, Plan } from '../src/heist/plan';
 
 const beat = (who: string, round: number, target: number, kind = 'walk') => ({ who, round, target, kind }) as unknown as Beat;
@@ -48,5 +48,23 @@ describe('the countdown', () => {
     // A long picture past both says the more urgent.
     expect(warningBetween(40, 5)).toBe(10);
     expect(warningBetween(60, 45)).toBeUndefined();
+  });
+});
+
+describe('a crash', () => {
+  const at = (left: number) => ({ left, scenes: [] });
+  it('takes its seconds off at once, and is shown for a while, two close together as one', () => {
+    const once = loseTime(at(60), 3);
+    expect(once).toMatchObject({ left: 57, lost: { seconds: 3, ago: 0 } });
+    const later = runDown(once, 1);
+    expect(later).toMatchObject({ left: 56, lost: { seconds: 3, ago: 1 } });
+    expect(loseTime(later, 3)).toMatchObject({ left: 53, lost: { seconds: 6, ago: 0 } });
+    expect(loseTime(runDown(later, 5), 3).lost).toEqual({ seconds: 3, ago: 0 });
+  });
+
+  it('never blows a plan by itself: a second is left, or what there was', () => {
+    expect(loseTime(at(3.5), 3).left).toBe(1);
+    expect(loseTime(at(2), 3).left).toBe(1);
+    expect(loseTime(at(0.4), 3).left).toBe(0.4);
   });
 });

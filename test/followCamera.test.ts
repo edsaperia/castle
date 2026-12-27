@@ -56,6 +56,26 @@ const pivotOf = (eye: View) => new THREE.Vector3(eye.x, eye.y - 0.8 + 0.775, eye
 const placeOf = (seen: View) => new THREE.Vector3(seen.x, seen.y, seen.z);
 
 describe('the camera behind the fox', () => {
+  it('peeks past the fox at something close before it, smoothly there and back, and never through a wall', () => {
+    const [open, eye] = [createFollowCamera(createMeshLevel([floor])), eyeOf(0, 0, 0)];
+    let last = open.follow(eye, 0);
+    const usual = last.x;
+    for (const isPeeking of [true, false]) {
+      for (let i = 0; i < 180; i++) {
+        const now = open.follow(eye, 1 / 60, false, isPeeking);
+        // No more than 5 cm in a picture.
+        expect(Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z)).toBeLessThan(0.025);
+        last = now;
+      }
+      // 45 cm further to the right, and back.
+      expect(last.x - usual).toBeCloseTo(isPeeking ? 0.225 : 0, 3);
+      expect(last.yaw).toBe(0);
+    }
+    // A wall 0.35 to the right: it keeps 0.1 from it.
+    const walled = createFollowCamera(createMeshLevel([floor, box(0.35, 0, -5, 0.45, 4, 5)]));
+    for (let i = 0; i < 180; i++) expect(walled.follow(eye, 1 / 60, false, true).x).toBeLessThan(0.251);
+  });
+
   it('stands behind, over the right shoulder and a little above, in the open', () => {
     const seen = settle([floor], eyeOf(0, 0, 0));
     expect(seen.isFirstPerson).toBe(false);

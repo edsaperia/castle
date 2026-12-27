@@ -16,7 +16,7 @@ import { createRng } from '../src/rng';
 import type { Grip } from '../src/play/climb';
 import { climbStart, climbToWindow } from '../src/minigames/climb/onPage';
 import { settle } from '../src/castle/wish';
-import { flightTo, isClear, onPicture, overhead, type Flight } from '../src/tavern/flight';
+import { flightTo, isClear, onPicture, overhead, thenLookDown, type Flight } from '../src/tavern/flight';
 import { atOnce, climbOn, climbUp, findFoothold, type Foothold } from '../src/tavern/foothold';
 import { onSheet, sheetScale } from '../src/tavern/planSheet';
 import { castleNamed } from '../src/campaign/castles';
@@ -167,7 +167,7 @@ describe('the flight to a window high in the castle', () => {
   let plan: ReturnType<typeof planFor>['plan'];
   let dressed: DressedCastle;
   // Each step in a hook of its own, for CI's machines are slow.
-  beforeAll(() => { plan = planFor(settle({}, 2), 2, true).plan; });
+  beforeAll(() => { plan = planFor(settle({}, 6), 6, true).plan; });
   beforeAll(() => { dressed = dressCastle(plan); });
   beforeAll(() => {
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
@@ -183,6 +183,30 @@ describe('the flight to a window high in the castle', () => {
     expect(isClear(flight!, level)).toBe(true);
     // 20 m over it or more while it goes round, and then down.
     expect(flight!.at(flight!.seconds * 0.5).y).toBeGreaterThan(last.y + 10);
+  });
+
+  it('may end with a look from over the fox, straight down the wall, and then swings round to where the climb is seen from', () => {
+    const above = end.above!;
+    const drawn = blueprintOf(plan);
+    const { x, y, z } = end.body;
+    const toAbove = atOnce(flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: above, fox: { x, y: y + 0.6, z } }, level))!;
+    const whole = thenLookDown(toAbove, end.camera);
+    // A second after it has come there it has hardly moved: over the fox, and looking down.
+    const looking = whole.at(toAbove.seconds + 0.95);
+    expect(Math.hypot(looking.x - above.x, looking.y - above.y, looking.z - above.z)).toBeLessThan(0.05);
+    expect(looking.y).toBeGreaterThan(y + 0.9);
+    expect(looking.pitch).toBeLessThan(-1.2);
+    // The fox is in the picture, and so is what lies below.
+    const at = onPicture(looking, 844, 390)({ x, y: y + 0.6, z })!;
+    expect(at[0] > 200 && at[0] < 644 && at[1] > 0 && at[1] < 390, at.join()).toBe(true);
+    const last = whole.at(whole.seconds);
+    for (const key of ['x', 'y', 'z', 'pitch'] as const) expect(last[key], key).toBeCloseTo(end.camera[key]);
+    // And through no stone on the way round.
+    for (let time = toAbove.seconds + 0.05; time <= whole.seconds; time += 0.05) {
+      const [one, next] = [whole.at(time - 0.05), whole.at(time)];
+      const far = Math.hypot(next.x - one.x, next.y - one.y, next.z - one.z);
+      if (far > 1e-6) expect(level.cast!(one.x, one.y, one.z, (next.x - one.x) / far, (next.y - one.y) / far, (next.z - one.z) / far, far + 0.02), `at ${time.toFixed(2)} s`).toBeUndefined();
+    }
   });
 
   it('never whips round', () => {

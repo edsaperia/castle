@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { noiseField } from '../materials/noise';
 import { COLOURS, type Strengths } from './lights';
+import { TAVERNS } from './taverns';
 import { CANDLE, FIRE, MOON_GOES, WINDOW, BACK_WALL, type Place } from './places';
 
 export interface Air {
@@ -14,7 +15,7 @@ export interface Air {
 const SHEETS = [[-1.45, 0.75], [-0.75, 0.6], [0.55, 0.5], [1.5, 0.4]] as const;
 const list = (place: Place) => `vec3(${place.map((value) => value.toFixed(4)).join(', ')})`;
 
-export function createAir(seed: number): Air {
+export function createAir(seed: number, fire: Place = TAVERNS.corner.fire): Air {
   const size = 256;
   const [slow, fine] = [noiseField(size, size, seed, { cells: [3, 3], octaves: 6 }), noiseField(size, size, seed + 1, { cells: [6, 6], octaves: 5 })];
   const pixels = new Uint8Array(size * size * 4);
@@ -54,7 +55,7 @@ export function createAir(seed: number): Air {
         vec3 pane = vPlace - way * ((vPlace.z - ${BACK_WALL.toFixed(3)}) / way.z);
         vec2 off = abs(pane.xy - vec2(${WINDOW.x.toFixed(3)}, ${WINDOW.y.toFixed(3)})) / vec2(${(WINDOW.wide * 0.42).toFixed(3)}, ${(WINDOW.high * 0.44).toFixed(3)});
         float shaft = (1.0 - smoothstep(0.7, 1.25, off.x)) * (1.0 - smoothstep(0.7, 1.25, off.y)) * exp(-(vPlace.z - ${BACK_WALL.toFixed(3)}) * 0.55);
-        vec3 light = ${list(COLOURS.candle)} * strengths.x * candle + ${list(COLOURS.fire)} * strengths.y * fire * 0.1 + ${list(COLOURS.moon)} * strengths.z * (shaft * 0.07 + 0.0012);
+        vec3 light = ${list(COLOURS.candle)} * strengths.x * candle + ${list(fire)} * strengths.y * fire * 0.1 + ${list(COLOURS.moon)} * strengths.z * (shaft * 0.07 + 0.0012);
         gl_FragColor = vec4(light * (dense + shaft * 0.07 * edge.x * edge.y), dense * 0.03);
       }`,
   });

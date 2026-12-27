@@ -50,8 +50,9 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c, room) => isCorridor(room) && (has(c, 'Landscape painting') || has(c, 'Portrait painting')), reading: { name: 'corridor with paintings', landmark: 'the paintings' } },
   { fits: (_, room) => isCorridor(room), reading: { name: 'corridor', landmark: '' } },
   { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: 'the crown on its stand' } },
-  { fits: (c) => has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
-  { fits: (c) => has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
+  // A jail is one by its cells, whether or not its table found a place.
+  { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
+  { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
   { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
@@ -89,7 +90,14 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Console table', 'a side table'], ['Portrait painting', 'a portrait'], ['Landscape painting', 'a painting'],
 ];
 /** And by its lamps, after its furniture. */
-const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'a tall candlestick'], ['Wall torch', 'a torch']];
+const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'an iron candelabrum'], ['Wall torch', 'a torch']];
+
+/** Every name and landmark a room can have, every thing it can be known by, and every mark by a way out: what Fox has to have recorded (tools/narrator/). */
+export const EVERY_WORD = {
+  rooms: [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].map(({ name, landmark }) => ({ name, landmark })),
+  sights: [...SIGHTS, ...LIT].map(([, words]) => words).concat('a window'),
+  get marks() { return Object.values(MARKS); },
+};
 
 /** What is worth naming on the way. */
 const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corridor']);
@@ -127,7 +135,8 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
   for (const { props: { models, pieces } } of propsOf(dressed)) {
     for (const piece of pieces) {
       const words = MARKS[models[piece.model].kind];
-      if (words) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
+      // What can be knocked over may be in pieces by then.
+      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
     }
   }
   for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
@@ -139,7 +148,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
-    for (const piece of own) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */

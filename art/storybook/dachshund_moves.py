@@ -778,4 +778,9 @@ def _dress(a, t, glad, wag, bars=False):
     return a.tail(-28 + 24 * glad, 0, 15, 0, wag=wag, t=t, n=4, along=.05, tip=.2)
 
 
-friends.add(clip, friends.Kin(F, body, _dress, wide=.097, snout=(0, -.576, 1.15), near=-.10, twist=1.2, turned=-72, lean=4, flap=.55, girth=.15, arm=.314, yaw=14, out=.10, cheek=-72, squat=.06), stand)
+def _hung(a, t, kick):
+    a.ear(2, 3 + 8 * kick, 4)
+    return a.tail(-92, 0, -16, 0, wag=2 + 5 * kick, t=t, along=.06)
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.097, snout=(0, -.576, 1.15), near=-.10, twist=1.2, turned=-72, lean=4, flap=.55, girth=.15, arm=.314, yaw=14, out=.10, cheek=-72, squat=.06, held=.76, curls=1.5, hung=_hung), stand)

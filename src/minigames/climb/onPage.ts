@@ -26,6 +26,8 @@ const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch
 
 /** High up, the camera is well over the climber at first, for the window that they climb to to be in the picture from the start, and less so as they near it. */
 const HIGH_CAMERA = { over: [metres(2.5), metres(1.3)], pitch: [0.05, 0] } as const;
+/** After a clean spring high up, the camera dips after the crumbs that fall: so far, for so long, and not again for a while, for a run of them would rock the picture. */
+const WATCHED = { dips: 0.24, seconds: 1.1, apart: 3.5 } as const;
 /** As the climber goes in at the window the camera comes in after them: this near, this far over the sill, and beside the curtain. */
 const GOES_IN = { share: 0.36, aside: metres(0.3), over: metres(1.1), eases: 2.2 } as const;
 
@@ -128,8 +130,11 @@ function usualAt({ wall, holds, top }: Climb, v: number): { over: number; pitch:
   return { over, pitch };
 }
 
-/** Where a climb begins, on the ledge at its foot or part of the way up: the climber's feet and the way they face, and where the camera is then. */
-export function climbStart(climb: Climb): { body: Spot; camera: View } {
+/** From over the climber, straight down the wall past their tail: how far up and out, and how steep. */
+const ABOVE = { up: metres(2.3), out: metres(1.5), pitch: -1.36 } as const;
+
+/** Where a climb begins, on the ledge at its foot or part of the way up: the climber's feet and the way they face, and where the camera is then. High up, `above` is a look down from over them first. */
+export function climbStart(climb: Climb): { body: Spot; camera: View; above?: View } {
   const { wall, top } = climb;
   const { u: own, v } = startClimb(climb).spot;
   const u = own + Math.sign(top.u - own) * CAMERA.ahead;
@@ -137,6 +142,7 @@ export function climbStart(climb: Climb): { body: Spot; camera: View } {
   return {
     body: { ...placeOn(wall, own, v - PAWS_UP, OUT.stands) },
     camera: viewFrom(wall, u, v + over, outOf(wall), pitch),
+    ...(wall.goal === 'window' ? { above: { ...placeOn(wall, own, v + ABOVE.up, ABOVE.out), pitch: ABOVE.pitch } } : {}),
   };
 }
 
@@ -189,13 +195,15 @@ function feelingOf({ doing, grip, guard, spot, streak }: ClimbRun): Feeling {
   return streak > 1 ? 'sly' : 'alert';
 }
 
-function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
+function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
   const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
   let seen: { u: number; v: number; out: number; share: number; pitch: number } | undefined;
   let stride = 0;
+  /** When the last clean spring's crumbs began to be watched. */
+  let watched = -Infinity;
   const ears = createClimbEars(run, () => stride);
 
   /** The guard as the guards' drawing takes him: on the ground below, a few steps out from the wall. */
@@ -229,6 +237,9 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       const to = aim ? climb.holds[aim.hold] : undefined;
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
+      const sprung = run.happenings.filter(({ kind }) => kind === 'spring').at(-1);
+      if (sprung && sprung.at > watched && sprung.at - watched > WATCHED.apart) watched = sprung.at;
+      const watching = wall.seenFrom && run.time - watched < WATCHED.seconds ? Math.sin((Math.PI * (run.time - watched)) / WATCHED.seconds) ** 2 : 0;
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
       const usual = usualAt(climb, spot.v);
       const goesIn = isOver && wall.goal === 'window';
@@ -237,7 +248,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
         u: isOver ? doing.top.u + (goesIn ? GOES_IN.aside : 0) : u + lead(spot.u, to?.u),
         v: (goesIn ? doing.top.v : v) + over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)),
         out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0),
-        share: goesIn ? GOES_IN.share : 1, pitch: isOver ? -0.12 : usual.pitch,
+        share: goesIn ? GOES_IN.share : 1, pitch: isOver ? -0.12 : usual.pitch - WATCHED.dips * watching,
       };
       const share = seen ? 1 - Math.exp(-(goesIn ? GOES_IN.eases : CAMERA.eases) * seconds) : 1;
       seen ??= want;
@@ -257,6 +268,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     meterName: 'Grip',
     get seconds() { return run.time; },
     par: run.par,
+    isUnhurried,
     another: 'Another wall',
     counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
@@ -278,7 +290,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
 }
 
 /** A climb already laid, as the page plays it: the heist's opening. */
-export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own);
+export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true);
 
 export const climb: Minigame = {
   name: 'climb',

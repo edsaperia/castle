@@ -13,9 +13,13 @@ export interface HeistStop extends CriticalStop {
   who: CrewName;
   /** What to pick up there, if the room turns out to have one. */
   thing?: ThingKind;
+  /** Who plays it, if that is somebody who has only just been sprung: the castle is asked for it on the way of `who`, whose stop before it is the jail. */
+  playedBy?: CrewName;
 }
 
 export interface HeistAsk extends CriticalRoute {
+  /** Who is locked up in its dungeon, whom the stop there is for. */
+  frees?: CrewName;
   /** Each one's way in first, then the beats in the order they are played, whoever's they are. */
   stops: readonly HeistStop[];
 }

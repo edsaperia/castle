@@ -12,3 +12,9 @@ export const HUG_APART = 1;
 
 /** With `behind bars` and `waves through`: how far the middle of the bars is before its place, which is before a gap between two of them. */
 export const BARS_AHEAD = 0.4;
+
+/** With `held by the scruff`: how high its scruff is over its place, which is where the lowest of it is. */
+export const SCRUFF_AT: Readonly<Record<string, number>> = { fox: 0.86, mouse: 0.62, bat: 0.76, dachshund: 0.76 };
+
+/** With `bonk`: how far before its place the helmet's middle is. */
+export const BONKS_FROM = 1;

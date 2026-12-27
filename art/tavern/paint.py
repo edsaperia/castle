@@ -1,6 +1,6 @@
-"""Makes the page's files from what room.py rendered: src/tavern/pictures/*.webp, shapes.bin and shapes.json.
+"""Makes the page's files from what room.py rendered: src/tavern/pictures/<tavern>/*.webp, shapes.bin and shapes.json.
 
-    python art/tavern/paint.py <folder from room.py> [--strokes 5] [--quality 82] [--out src/tavern/pictures]
+    python art/tavern/paint.py <folder from room.py> [--strokes 5] [--quality 82] [--tavern corner]
 
 Needs numpy, opencv-python-headless, Pillow and OpenEXR. Each picture is one light's, on one layer, painted over with brush strokes that
 follow the forms: the strokes are found once, from all the lights together, so that every light has the same.
@@ -18,8 +18,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument('folder')
 parser.add_argument('--strokes', type=float, default=5)
 parser.add_argument('--quality', type=int, default=92)
-parser.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '../../src/tavern/pictures'))
+parser.add_argument('--tavern', default='corner')
+parser.add_argument('--out', help='instead of src/tavern/pictures/<tavern>')
 args = parser.parse_args()
+args.out = args.out or os.path.join(os.path.dirname(__file__), '../../src/tavern/pictures', args.tavern)
 os.makedirs(args.out, exist_ok=True)
 
 LIGHTS = ('candle', 'fire', 'moon')

@@ -1,5 +1,5 @@
 // The opening of a heist in the built castle page, on `vite preview`, at the size of a phone held sideways:
-//   node test/browser/tavernStart.ts [folder for pictures, or -] [seed]
+//   node test/browser/tavernStart.ts [folder for pictures, or -] [seed] [a castle of the campaign, such as mousehold, for its table]
 // With `?heist` the four are at their table while the castle is made; every setting works by touch and is kept; *Let's go*
 // is told by the narrator, goes down to the plan, flies round the castle and leaves the player with the fox on the wall, whom the minigame of the
 // climb takes over the top, where the clock starts; a press in the air skips it; and it says how much graphics memory each part holds, counted
@@ -19,6 +19,7 @@ import { NAMES } from '../../src/heist/crewNames.ts';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
 const seed = process.argv[3] ?? '54';
+const castle = process.argv[4] ? `&castle=${process.argv[4]}` : '';
 const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-start-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
@@ -73,7 +74,7 @@ await page.addInitScript(() => {
 });
 const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
 
-await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
+await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear${castle}`);
 await page.waitForSelector('.tavern-go', limit);
 assert.equal(await stage(), 'table');
 for (const hidden of ['#cog', '#help', '#making', '#jump']) assert.equal(await page.isVisible(hidden), false, hidden);
@@ -124,7 +125,7 @@ await page.waitForFunction((seed: string) => /^Seed \d+$/.test(document.querySel
 step('another castle is drawn');
 
 // Back to a castle that is known, and off.
-await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
+await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear${castle}`);
 await page.waitForSelector('.tavern-go', limit);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
 await page.tap('.tavern-words.by-dice');
@@ -259,9 +260,10 @@ for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words)
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
-// What was carried out, each with its worth, and in all; and a line for what each of the crew did.
+// What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
+assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);
 // The castle's fires, torches and steps are not heard from the tavern.
 assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.lamps), 0);
@@ -296,7 +298,7 @@ await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
 await page.tap('.tavern-outcome button:has-text("Plan another")');

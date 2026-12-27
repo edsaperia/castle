@@ -3,6 +3,7 @@
 // own switch and volume, *Sounds*, and nothing is made while that is off.
 import { createRng } from '../rng';
 import type { SkySettings } from '../sky/settings';
+import type { HouseName } from '../houses';
 import { effectsIn, LOOPS, rateOf, type EffectGroup, type EffectName, type LoopName } from './effects';
 import { createEars, type Heard, type HeardAt, type Moment } from './ears';
 import { createBirds, createThunder, RAIN, windLoudness } from './nature';
@@ -32,8 +33,12 @@ export interface Now extends Moment {
   readonly size?: number;
   /** In a minigame, which tells its own sounds with `hear`: walking, climbing and the rest are not listened to. */
   readonly isInMinigame?: boolean;
+  /** There are things that can be knocked over (src/clatter/). */
+  readonly hasClatter?: boolean;
   /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
   readonly hasGuards?: boolean;
+  /** Whose they are, for what only that house's are heard doing. */
+  readonly guardsOf?: HouseName;
   /** How many things the player has picked up so far in the heist. */
   readonly taken: number;
 }
@@ -43,6 +48,8 @@ export interface WorldSounds {
   set(change: Partial<SoundSettings>): void;
   /** Called with every change of the switch or the volume, and at once: the volume, or 0 while it is off. */
   onVolume(act: (volume: number) => void): void;
+  /** Goes down a little while the narrator speaks, and up again. */
+  duck(isDown: boolean): void;
   /** A castle that can be walked in now. */
   open(world: World): void;
   /** Nothing is heard until the next castle. */
@@ -85,6 +92,8 @@ const THROUGH = { gain: 0.3, hertz: 520 };
 const OPEN = 18000;
 /** What is left of the rain under a roof. */
 const ROOF = 0.4;
+/** What is left of it all under the narrator's voice: a little less. */
+const UNDER_A_VOICE = 0.7;
 /** How often what goes on by itself is seen to, in seconds. */
 const EVERY = 0.12;
 /** At most this many sounds of the player's at once: a page that stood still does not catch up on its steps. */
@@ -109,7 +118,8 @@ const bufferOf = (rate: number, ...sides: Float32Array<ArrayBuffer>[]) => {
 export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
   let settings = readSound(store, KEY);
   const listeners: ((volume: number) => void)[] = [];
-  const volume = () => (settings.isOn ? settings.volume : 0);
+  let isDucked = false;
+  const volume = () => (settings.isOn ? settings.volume * (isDucked ? UNDER_A_VOICE : 1) : 0);
   let world: World | undefined;
   let hears: ReturnType<typeof createEars> | undefined;
   let birds: ReturnType<typeof createBirds> | undefined;
@@ -255,6 +265,12 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       if (settings.isOn) make();
       else hush();
     },
+    duck(isDown) {
+      if (isDown === isDucked) return;
+      isDucked = isDown;
+      mixer?.all.gain.setTargetAtTime(volume(), mixer.context.currentTime, isDown ? 0.08 : 0.3);
+      for (const act of listeners) act(volume());
+    },
     onVolume(act) {
       listeners.push(act);
       act(volume());
@@ -287,6 +303,8 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       // Whoever plays a minigame may meet its guard.
       if (now.isInMinigame) want('minigames', 'guards');
       if (now.hasGuards) want('guards');
+      if (now.hasClatter) want('clatter');
+      if (now.guardsOf && (now.hasGuards || now.isInMinigame)) want(`guards of ${now.guardsOf}`);
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);
       for (const { name, at } of calls) {
