@@ -29,6 +29,17 @@ const words = () => page.textContent('#heist') as Promise<string>;
 const heist = <T>(read: string) => page.evaluate((read: string) => new Function('heist', `return ${read}`)((window as any).castleChecks.heist), read) as Promise<T>;
 const placeAt = (spot: { x: number; y: number; z: number }, yaw = 0) => page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, yaw), [spot.x, spot.y, spot.z, yaw]);
 
+// The timeline page, on a phone held upright, scrolls to its last beat: with a wheel, for a script can scroll even a page
+// that is stuck.
+const upright = await (await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+await upright.goto('http://localhost:4398/castle/heist.html?seed=3');
+await upright.waitForSelector('#beats li', limit);
+await upright.mouse.move(195, 300);
+await upright.mouse.wheel(0, 100_000);
+await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beats li:last-child')!.getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 });
+await upright.close();
+step('the timeline page scrolls to its last beat on a phone');
+
 await page.goto('http://localhost:4398/castle/?heist&seed=3&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);

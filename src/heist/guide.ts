@@ -157,6 +157,57 @@ function into(beyond: NamedRoom | undefined, room: string): string {
   return `${verb} ${name}`;
 }
 
+/** The walk to a way out, inside the room, when it is not in a straight line: which way to set off, and which way to turn. */
+interface Bend { first: { x: number; y: number }; turnAt: { x: number; y: number }; turn: 'left' | 'right' }
+const bends = new Map<string, Bend | null>();
+
+/**
+ * Whether the walk inside a room from where the player stands to a way out bends, and how: the graph's way through the
+ * room, from the place nearest the player, followed while it keeps to one heading. Remembered by place, for a phone asks
+ * each picture.
+ */
+function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: number; y: number }, door: { x: number; y: number }): Bend | undefined {
+  const { graph } = guide;
+  const inRoom = (id: number) => graph.floor[id] === here.floor && (graph.room[id] === here.room || graph.room[id] === '');
+  let from = -1;
+  let end = -1;
+  for (let id = 0; id < graph.x.length; id++) {
+    if (!inRoom(id)) continue;
+    if (graph.room[id] === here.room && graph.kind[id] === 'cell' && (from < 0 || Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y) < Math.hypot(graph.x[from] - spot.x, graph.y[from] - spot.y))) from = id;
+    if (graph.room[id] === '' && (end < 0 || Math.hypot(graph.x[id] - door.x, graph.y[id] - door.y) < Math.hypot(graph.x[end] - door.x, graph.y[end] - door.y))) end = id;
+  }
+  if (from < 0 || end < 0) return undefined;
+  const key = `${from} ${end}`;
+  if (bends.has(key)) return bends.get(key) ?? undefined;
+  // The fewest-steps way, by breadth, through the room's own places and its doorways.
+  const back = new Map<number, number>([[from, from]]);
+  const queue = [from];
+  while (queue.length && !back.has(end)) {
+    const id = queue.shift()!;
+    for (const next of graph.next[id]) if (!back.has(next) && inRoom(next) && (graph.room[next] === here.room || next === end)) { back.set(next, id); queue.push(next); }
+  }
+  let found: Bend | null = null;
+  if (back.has(end)) {
+    const path = [end];
+    while (path[0] !== from) path.unshift(back.get(path[0])!);
+    const at = (id: number) => ({ x: graph.x[id], y: graph.y[id] });
+    // From where the player stands, along the way while it keeps within a sixth of a turn of its first heading.
+    const points = [spot, ...path.map(at)].filter((point, i, all) => i === 0 || Math.hypot(point.x - all[0].x, point.y - all[0].y) > 0.6);
+    if (points.length > 2) {
+      const heading = Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
+      let k = 1;
+      while (k < points.length - 1 && Math.abs(Math.atan2(Math.sin(Math.atan2(points[k + 1].y - points[k].y, points[k + 1].x - points[k].x) - heading), Math.cos(Math.atan2(points[k + 1].y - points[k].y, points[k + 1].x - points[k].x) - heading))) < 1) k++;
+      if (k < points.length - 1) {
+        const onward = Math.atan2(points[k + 1].y - points[k].y, points[k + 1].x - points[k].x) - heading;
+        found = { first: points[1], turnAt: points[k], turn: Math.sin(onward) > 0 ? 'left' : 'right' };
+      }
+    }
+  }
+  if (bends.size > 500) bends.clear();
+  bends.set(key, found);
+  return found ?? undefined;
+}
+
 /**
  * Which way out of where the player is leads to `next`, in words: "On your left, into the guard room." When other ways
  * out are on the same side, which of them: "The second door on your left". Whether the words pick out one way only, for
@@ -179,6 +230,13 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const nounOf = (one: Exit) => noun(one, names.get(one.to));
   const what = kind === 'stair' ? beyond!.short : kind;
   const where = { straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[side];
+  // Round a corner, or past bars that can be seen through: which way to set off, and which way to turn.
+  const bend = distance(exit) >= CLOSE ? bendTo(guide, here, spot, exit) : undefined;
+  if (bend) {
+    const setOff = sideOf(bearing(spot, facing, bend.first));
+    const go = { straight: 'Straight on', left: 'Go left', right: 'Go right', behind: 'Turn round' }[setOff];
+    return { words: `${go}, then ${bend.turn}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
+  }
   // Right beside the player: just here.
   if (distance(exit) < CLOSE && side !== 'behind') return { words: `Just here ${side === 'straight' ? 'ahead' : where}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
   // Told apart from ways out of the same kind on the same side: by the room beyond, if that is named otherwise, or else by
@@ -213,7 +271,7 @@ function more(guide: Guide, segments: readonly Segment[], at: number, help: numb
   const after = guide.names.get(segments[at + 2]?.room ?? '');
   const parts: string[] = [];
   // What to look for, unless the name says it already, or it is a stair, which the line names.
-  if (next?.landmark && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind)) parts.push(`Look for ${next.landmark}.`);
+  if (next?.landmark && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind) && next.kind !== 'courtyard') parts.push(`Look for ${next.landmark}.`);
   // Only what is worth naming: "a room" tells nobody anything.
   if (help > 1 && after?.isNotable) parts.push(`After it, ${called(after, true)}.`);
   return parts.length ? ` ${parts.join(' ')}` : '';

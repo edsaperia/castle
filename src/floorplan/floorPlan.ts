@@ -8,7 +8,7 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `topRoom`: the special destination room on the top floor, where every route ends.
  * - `destinationRoom`: any other room the topology asks for.
  * - `greatHall`, `chamber`: rooms of the castle's own, on no route. A great hall is two floors high, or up to four in a
- *   castle of large or grand rooms.
+ *   castle of large or grand rooms. There a chamber may also be one that a route goes through (`isWayThrough`).
  * - `towerRoom`: a chamber that is one octagon.
  * - `corridor`: a way between rooms, one cell wide. A junction or waypoint of the topology is one cell of it.
  * - `bridge`: a corridor with nothing built under it. `wallWalk`: the way along the top of the curtain wall.
@@ -35,6 +35,9 @@ export interface Room {
   /** The topology connection it is part of, for a corridor or a stair between two places. */
   connection: { from: string; to: string } | null;
 }
+
+/** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
+export const isWayThrough = ({ kind, place, connection }: Pick<Room, 'kind' | 'place' | 'connection'>): boolean => kind === 'chamber' && Boolean(place || connection);
 
 /** One cell on one floor. */
 export interface Spot {

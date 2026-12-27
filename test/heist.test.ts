@@ -279,13 +279,15 @@ describe('the words of a plan', () => {
     expect(bearing(here, Math.PI / 2, { x: 0, y: 3 })).toBeCloseTo(-Math.PI / 2);
   });
 
-  /** A beat of the castle of seed 3 whose way climbs a stair, and a spot in any room of it, on a floor. */
+  /** A beat whose way climbs a spiral stair, in the first castle that has one, and a spot in any room of it, on a floor. */
   const climbing = () => {
-    const heist = heists.find(({ dressed: { plan } }) => plan.seed === 3 && plan.recipe.floors === 6)!;
+    // The first castle with a beat whose way climbs a spiral stair.
+    const climbs = ({ graph, plan }: Heist) => plan.beats.findIndex(({ route }) => segmentsOf(graph, route).some(({ room, floor, out }) => room.startsWith('stairTower') && out > floor));
+    const heist = heists.find((one) => climbs(one) >= 0)!;
     const { dressed, graph, plan } = heist;
     const names = nameRooms(dressed);
     const guide = { graph, storeys: dressed.storeys, names };
-    const index = plan.beats.findIndex(({ route }) => segmentsOf(graph, route).some(({ room, floor, out }) => room.startsWith('stairTower') && out > floor));
+    const index = climbs(heist);
     const beat = plan.beats[index];
     const segments = segmentsOf(graph, beat.route);
     const spotIn = (room: string, floor: number, yaw = 0): Spot => {
@@ -332,7 +334,7 @@ describe('the words of a plan', () => {
     told = step(told.state, spotIn(off!, start.floor));
     expect(told.cues).toEqual(['wrong']);
     expect(told.state.mood).toBe('wrong');
-    expect(told.state.words).toMatch(new RegExp(`^Not that way\\. Back (through the (door|arch|way through) you came in by|to the stair you came by)`));
+    expect(told.state.words).toMatch(new RegExp(`^Not that way\\. Back (through the (door|arch|way through|way out) you came in by|to the stair you came by)`));
     // Back on the way: right again, and the way goes on from there.
     told = step(told.state, spotIn(start.room, start.floor));
     expect(told.cues).toEqual(['right']);
@@ -368,7 +370,7 @@ describe('the words of a plan', () => {
     // A room whose next on the way has something to look for.
     const k = segments.findIndex((_, i) => {
       const next = names.get(segments[i + 1]?.room ?? '');
-      return i < segments.length - 2 && next?.isNotable && next.landmark && !next.name.includes(next.landmark.replace(/^the /, '')) && !next.kind.startsWith('stair') && !segments[i].room.startsWith('stair');
+      return i < segments.length - 2 && next?.isNotable && next.landmark && !next.name.includes(next.landmark.replace(/^the /, '')) && !next.kind.startsWith('stair') && next.kind !== 'courtyard' && !segments[i].room.startsWith('stair');
     });
     expect(k).toBeGreaterThanOrEqual(0);
     // Standing: left and right as the player faces now.
@@ -383,18 +385,21 @@ describe('the words of a plan', () => {
   // An instrument, as the coordinator asked: how often a walker who knows only the words has to guess. Following the
   // lines, coming into each room the way it walks, a walker guesses wherever a line does not pick out one way out.
   it('let a walker who follows the lines never guess', () => {
-    let [beats, rooms, guesses, byMarks] = [0, 0, 0, 0];
+    let [beats, rooms, guesses, byMarks, bending] = [0, 0, 0, 0, 0];
     each(({ dressed, graph, plan }) => {
       const names = nameRooms(dressed);
       for (const beat of plan.beats) {
         const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
         byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
+        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round), then (left|right): /.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }
     });
-    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it`);
+    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it, ${bending} round a bend`);
+    // A way out round a corner is told by the way there, not as the crow flies: playtesters were sent at walls and gates.
+    expect(bending).toBeGreaterThan(0);
     // Something to see beside a way out is used where ways out of a kind are on the same side.
     expect(byMarks).toBeGreaterThan(0);
     expect(beats).toBeGreaterThan(20);

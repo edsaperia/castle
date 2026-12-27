@@ -1,21 +1,23 @@
-// How the fox moves its body: plain numbers in, a pose out, with no drawing. The pose is a handful of joint angles that
-// the model (`foxModel.ts`) only applies, so anything else (an ability that aims, climbs or carries) can set some of
+// How the crew's animals move their bodies: plain numbers in, a pose out, with no drawing. The pose is a handful of joint angles that
+// the drawing (`figure.ts`) only applies, so anything else (an ability that aims, climbs or carries) can set some of
 // them in place of these with `pose(overrides)`.
+//
+// The fox moves just so. Another animal has `Habits`: its own stride, and its own way of standing, walking and falling.
 //
 // It turns to face the way it goes, strides at the walk and the jog, breathes and sways its tail and flicks an ear when
 // still, throws its arms out when it falls and crouches when it lands.
-import { aimPose, carryPose, ceilingPose, ledgePose, mixPoses, ropePose, throwPose, wallPose, type Doing } from './foxActs';
+import { aimPose, carryPose, ceilingPose, ledgePose, mixPoses, ropePose, throwPose, wallPose, type Doing } from './acts';
 import { createRng } from '../rng';
 import { metres } from '../scale';
-import { FAST_SPEED, WALK_SPEED } from './measures';
-import type { Player } from './movement';
+import { FAST_SPEED, WALK_SPEED } from '../player/measures';
+import type { Player } from '../player/movement';
 
 /** Radians. Swing is forward, spread is out to the side, bend is at the elbow or the knee. */
 export interface Limb { readonly swing: number; readonly spread: number; readonly bend: number }
 /** Radians: laid back, and turned outwards. */
 export interface Ear { readonly back: number; readonly turn: number }
 
-export interface FoxPose {
+export interface Pose {
   /** How far the hips are above where they rest, in grid units. */
   readonly bob: number;
   /** Radians the body leans forward from the hips, and to the left into a turn. */
@@ -38,19 +40,45 @@ export interface FoxPose {
   /** Where the crossbow is: 0 on the back, 1 in the paws; and in the paws, radians it is raised from level. */
   readonly bow: number;
   readonly bowPitch: number;
+  /** From 0 to 1, how much it holds on to a wall, a ceiling or the rope, for the drawing to bring its paws to them. */
+  readonly grip: { readonly wall: number; readonly ceiling: number; readonly rope: number };
+  /** An animal's own small thing, from 0 to 1, such as a sniff. */
+  readonly fidget: number;
 }
 
-export interface FoxMotion {
-  /** The way the fox faces, in radians as a yaw: 0 is along -z, and it grows to the left. */
+/** What an animal's own habits are told, besides the pose. Shares are from 0 to 1. */
+export interface Moment {
+  /** Seconds since it began. */
+  readonly time: number;
+  /** How much of a walk, and beyond that of the faster pace, it is at; and how much it stands still. */
+  readonly move: number;
+  readonly jog: number;
+  readonly rest: number;
+  /** How far through a stride, as an angle: at 0 the left leg comes through. */
+  readonly angle: number;
+  readonly falling: number;
+  readonly crouched: number;
+}
+export interface Habits {
+  /** The length of its stride, and how far its legs swing, as shares of the fox's: short legs take short, quick strides. */
+  readonly stride: number;
+  readonly swing: number;
+  /** Its own way of standing, walking and falling, in place of the fox's, before any act of the paws. */
+  own?(pose: Pose, now: Moment): Pose;
+}
+const AS_THE_FOX: Habits = { stride: 1, swing: 1 };
+
+export interface Motion {
+  /** The way it faces, in radians as a yaw: 0 is along -z, and it grows to the left. */
   readonly facing: number;
   /**
-   * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where the fox must face (in first
+   * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where it must face (in first
    * person, where the player looks); otherwise it turns to the way it goes, or to the wall it climbs or what it aims at.
-   * `doing` is what the prototypes have its paws doing (`foxActs.ts`).
+   * `doing` is what the prototypes have its paws doing (`acts.ts`).
    */
   advance(player: Player, seconds: number, facing?: number, doing?: Doing): void;
   /** The pose now, with any joints given in place of the motion's own. */
-  pose(overrides?: Partial<FoxPose>): FoxPose;
+  pose(overrides?: Partial<Pose>): Pose;
 }
 
 /** A full stride, left foot to left foot, at the walk and at the faster pace: 1.3 m and 2.2 m. */
@@ -59,7 +87,7 @@ const JOG_STRIDE = metres(2.2);
 /** Crouched: a short stride, and how far the hips and knees bend. */
 const CROUCH_STRIDE = metres(0.9);
 const CROUCH_BEND = 0.75;
-/** The lengths of thigh and shin, for how far the hips drop when the knees bend. Kept with the model's. */
+/** The lengths of thigh and shin, for how far the hips drop when the knees bend. Kept with the fox's bones. */
 export const THIGH = metres(0.4);
 export const SHIN = metres(0.42);
 /** Slower than this, it is standing. */
@@ -91,7 +119,9 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
-export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
+/** `habits` can be asked for at each use, for a player who becomes another animal. */
+export function createMotion(startFacing: number, habits: Habits | (() => Habits) = AS_THE_FOX, seed = 1): Motion {
+  const now = typeof habits === 'function' ? habits : () => habits;
   let facing = startFacing;
   let lookYaw = startFacing;
   /** Seconds since it began: for breathing and swaying. */
@@ -128,7 +158,7 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
   return {
     get facing() { return facing; },
 
-    advance(player, seconds, fixed, now = {}) {
+    advance(player, seconds, fixed, act = {}) {
       time += seconds;
       const pace = Math.hypot(player.vx, player.vz);
       const ease = 1 - Math.exp(-15 * seconds);
@@ -141,12 +171,12 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       last = { x: player.x, z: player.z };
       lastY = player.y;
       // Off the wall and up on to its top in one go: pulling up over the ledge.
-      if (doing.hold?.on === 'wall' && !now.hold && player.standing && rose > metres(0.15)) sinceLedge = 0;
-      if (now.threw) sinceThrow = 0;
-      if (now.shot) sinceShot = 0;
+      if (doing.hold?.on === 'wall' && !act.hold && player.standing && rose > metres(0.15)) sinceLedge = 0;
+      if (act.threw) sinceThrow = 0;
+      if (act.shot) sinceShot = 0;
       [sinceLedge, sinceThrow, sinceShot] = [sinceLedge + seconds, sinceThrow + seconds, sinceShot + seconds];
-      doing = now;
-      const toward = (now: number, want: boolean) => now + ((want ? 1 : 0) - now) * (1 - Math.exp(-BLEND * seconds));
+      doing = act;
+      const toward = (is: number, want: boolean) => is + ((want ? 1 : 0) - is) * (1 - Math.exp(-BLEND * seconds));
       weight.wall = toward(weight.wall, doing.hold?.on === 'wall');
       weight.ceiling = toward(weight.ceiling, doing.hold?.on === 'ceiling');
       weight.rope = toward(weight.rope, doing.hold?.on === 'rope');
@@ -173,7 +203,7 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const jog = clamp((speed - WALK_SPEED) / (FAST_SPEED - WALK_SPEED), 0, 1);
       low += ((player.crouching ? 1 : 0) - low) * (1 - Math.exp(-8 * seconds));
       const stride = WALK_STRIDE + (JOG_STRIDE - WALK_STRIDE) * jog;
-      phase = (phase + (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low)) % 1;
+      phase = (phase + (speed * seconds) / (stride + (CROUCH_STRIDE - stride) * low) / now().stride) % 1;
 
       // Holding on is not falling, and letting go is the start of a fall.
       if (player.standing || hold) {
@@ -204,7 +234,8 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
 
       // The stride: legs swing opposite, the knee bends as the leg comes through, arms swing against the legs.
-      const legSwing = move * (0.42 + 0.3 * jog) * (1 - 0.4 * low) * sin;
+      const { swing: swings, own: ownWay } = now();
+      const legSwing = swings * move * (0.42 + 0.3 * jog) * (1 - 0.4 * low) * sin;
       const knee = (s: number) => move * (0.12 + (0.45 + 0.65 * jog) * Math.max(0, s));
       const armSwing = move * (0.32 + 0.35 * jog);
       const elbow = 0.12 + move * (0.15 + 1.1 * jog);
@@ -228,7 +259,7 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
       const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });
       const fall = falling;
       /** The walk's pose with the jump's tuck, then each hold and act blended in by how much of it there is now. */
-      const acting = (walking: FoxPose): FoxPose => {
+      const acting = (walking: Pose): Pose => {
         let pose = walking;
         if (rising > 0.001) {
           pose = mixPoses(pose, {
@@ -249,7 +280,7 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
         if (sinceThrow < THROW) pose = mixPoses(pose, throwPose(pose, sinceThrow / THROW), Math.min(1, (THROW - sinceThrow) / 0.1));
         return pose;
       };
-      const own: FoxPose = {
+      const own: Pose = {
         bob: move * (metres(0.025) + metres(0.04) * jog) * (Math.abs(cos) * 2 - 1) * (1 - fall) - drop + rest * metres(0.004) * breath,
         lean: move * (0.05 + 0.22 * jog) + crouch * 0.35 + 0.45 * low - fall * 0.1,
         roll: clamp(turning * 0.05 * (0.3 + move + jog), -0.3, 0.3) + rest * 0.02 * Math.sin((time / 7) * 2 * Math.PI),
@@ -273,8 +304,11 @@ export function createFoxMotion(startFacing: number, seed = 1): FoxMotion {
         cloak: 0.06 + 0.2 * move + 0.5 * jog + 0.9 * fall + move * 0.06 * Math.sin(angle * 2) + 0.5 * rising,
         bow: 0,
         bowPitch: 0,
+        grip: { wall: 0, ceiling: 0, rope: 0 },
+        fidget: 0,
       };
-      return { ...acting(own), ...overrides };
+      const moment: Moment = { time, move, jog, rest, angle, falling, crouched: low };
+      return { ...acting(ownWay ? ownWay(own, moment) : own), ...overrides };
     },
   };
 }
