@@ -6,7 +6,6 @@ import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import type { Lead } from '../minigames/bonk/lead';
 import { parOf } from '../minigames/bonk/bonk';
-import { BONK } from '../minigames/bonk/measures';
 import { seekLead } from '../minigames/bonk/place';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
@@ -20,8 +19,8 @@ import { routeTo } from './route';
 export const RESCUE = {
   /** Whoever comes has to be this near to where they come up behind him, by the ways there are. */
   near: metres(120),
-  /** The countdown is given this share of what a rescue is meant to take, and of the walk back: a rescue always costs time. */
-  gives: 0.6,
+  /** The countdown is given this share of what a rescue takes, and of the walk back: a rescue costs time. */
+  gives: 0.5,
   /** Too late, and whoever he has wriggles free by themselves, so many seconds the worse. */
   missed: 10,
 } as const;
@@ -101,5 +100,9 @@ export function shareOf(graph: NavGraph, { path }: Pick<PlanRoute, 'path'>, at: 
   return path.length < 2 ? 0 : path.indexOf(placeBy(graph, path, at)) / (path.length - 1);
 }
 
-/** What the countdown is given for a rescue: less than it is meant to take, with the walk back to where they were caught. */
-export const rescueSeconds = ({ lead }: Rescue, back: number): number => Math.round((parOf(lead) + BONK.falls + back / HEIST.pace) * RESCUE.gives);
+/** What the countdown is given as somebody sets out to the rescue: less than it is meant to take. */
+export const rescueSeconds = ({ lead }: Rescue): number => Math.round(parOf(lead) * RESCUE.gives);
+
+/** What more it is given once they are free, for what it took and for how much further their way is from there: never so much that a rescue would gain time. */
+export const rescuedSeconds = (rescue: Rescue, took: number, further: number): number =>
+  Math.max(0, Math.round((took + further / HEIST.pace) * RESCUE.gives) - rescueSeconds(rescue));

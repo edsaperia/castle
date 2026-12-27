@@ -54,6 +54,7 @@ import { climbing } from './minigames/climb/onPage';
 import type { CrewName } from './heist/ask';
 import type { Body as MinigameBody, Spot } from './minigames/minigame';
 import { asksForCell } from './minigames/names';
+import { createClub } from './minigames/bonk/view';
 import { createClatterPlay } from './clatter/play';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
@@ -227,6 +228,8 @@ const keyLight = createKeyLight();
 const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1, Math.max(0.06, (castle?.level.nearest(x, z, y - 0.4, y + 0.4, 0.9)?.distance ?? 0.9) / 0.9) ** 1.5);
 /** How strong it is in a shot: more under the open sky, where nothing gives it back. */
 const KEY = { inside: 1.1, outside: 1.5 } as const;
+/** What whoever does the bonk swings. */
+const club = createClub();
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
@@ -235,7 +238,8 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Somebody in the minigame whom nobody plays; by itself, with no heist to say who, one of the others.
   const friend = minigames.isPlaying || minigames.playing?.result ? minigames.playing?.friend : undefined;
   const friendIs = friend && (friend.who ?? (fox.animal.name === 'mouse' ? 'fox' : 'mouse'));
-  const others = friend && friendIs ? [...own.filter(({ who }) => who !== friendIs), { who: friendIs, at: friend, friend }] : own;
+  // Nor once the player is them again, after it.
+  const others = friend && friendIs && friendIs !== fox.animal.name ? [...own.filter(({ who }) => who !== friendIs), { who: friendIs, at: friend, friend }] : own;
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
   for (const { who, at, friend: held } of others) {
     let one = waiting.get(who);
@@ -729,6 +733,7 @@ function walkAndDraw(now: number) {
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
       minigames.draw(seconds, fox.pawsAt());
+      club.hold(isInMinigame ? minigames.playing?.club : undefined, () => fox.attach('grip'));
     } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
@@ -880,6 +885,8 @@ build(seedAsked);
 Object.assign(window, {
   castleChecks: {
     castle: () => castle,
+    /** Who else of the crew is drawn, for a check that nobody is there twice. */
+    drawnOthers: () => [...waiting].filter(([, { figure }]) => figure.object.visible).map(([who]) => who),
     lookFrom(x: number, y: number, z: number, yaw: number, pitch: number) { eye = { x, y: z, z: -y, yaw, pitch }; },
     /** Puts the player anywhere, in the drawing's coordinates (y up), and lets the view follow it again. */
     placePlayer(x: number, y: number, z: number, yaw = 0) {

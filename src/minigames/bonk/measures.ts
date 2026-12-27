@@ -33,6 +33,10 @@ export const BONK = {
   startled: { turns: 0.3, looks: 2 },
   /** Within this of him, and behind him, he can be bonked. */
   reach: metres(1.2),
+  /** Once it is asked for, whoever does it is brought to so far behind him, and it lands on his helmet so long after (`bonk`, docs/CREW.md); the whole of the movement takes the third. */
+  from: metres(1),
+  lands: 0.34,
+  swings: 0.95,
   /** How far to the side of straight behind him still is behind, in radians. */
   behind: 1.2,
   /** They begin so far behind him. */

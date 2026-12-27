@@ -138,7 +138,7 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 
 **Who comes** is the nearest of the others by the ways there are, if within 120 m. Whoever is out of the castle already, or still in the sky, can't. **Where he takes them** is along the way to the dungeon ([UNDERGROUND.md](UNDERGROUND.md)). If that has no stretch on which he can be come up behind, it is to the gate or to somebody elsewhere in the castle. All of it is worked out while the scene past the guards is played (`seekRescue`), so that it is known the moment somebody is caught.
 
-**What it costs:** the countdown is given 0.6 of the time that the bonk and the walk back are meant to take, so a rescue always costs time.
+**What it costs:** the countdown is given half of the time that the bonk is meant to take, and once they are free the rest of half of what it did take and of the walk back. So a rescue costs time.
 
 **Where nobody can come,** they are put back in hiding as before, 6 s the worse. **Where whoever comes is too late,** the one who was caught wriggles loose by themselves, 10 s the worse. That is to become being locked up in the dungeon and sprung from there.
 

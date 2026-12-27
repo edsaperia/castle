@@ -18,7 +18,7 @@ import { evading } from '../minigames/evade/onPage';
 import { bonking } from '../minigames/bonk/onPage';
 import { setGuardsInPlay } from '../guards/live';
 import type { GuardBody } from '../guards/guards';
-import { placesToTake, RESCUE, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
+import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -535,6 +535,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     setPhase(taken, 'led off');
   }
 
+  function give(seconds: number) {
+    if (seconds <= 0) return;
+    countdown = { ...countdown, left: countdown.left + seconds, added: { seconds, ago: 0 } };
+    globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: seconds, left: countdown.left } }));
+  }
+
   /** Whoever comes is played now. Until the cut to them is over all of it is held still, as it will begin. */
   function comeUpBehind(own: NonNullable<typeof taken>) {
     if (!castle || !graph || !plan) return;
@@ -547,11 +553,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     hud.hide();
     let laid: ReturnType<typeof bonking> | undefined;
     const beat = plan.beats[clock.beat];
+    const caughtAt = spots.get(caught);
     /** How much further the beat's way is from a spot than from where they were caught. */
-    const further = (at: { x: number; y: number; z: number }) => Math.max(0, (wayOn(beat, at)?.length ?? 0) - (wayOn(beat, spots.get(caught) ?? at)?.length ?? 0));
-    const seconds = rescueSeconds(own.rescue, further(lead.way.at(-1)!));
-    countdown = { ...countdown, left: countdown.left + seconds, added: { seconds, ago: 0 } };
-    globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: seconds, left: countdown.left } }));
+    const further = (at: { x: number; y: number; z: number }) => Math.max(0, (wayOn(beat, at)?.length ?? 0) - (wayOn(beat, caughtAt ?? at)?.length ?? 0));
+    give(rescueSeconds(own.rescue));
     minigames.hold((open) => {
       laid = bonking(open, lead, caught);
       own.at = () => laid!.run.guard;
@@ -560,7 +565,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       scene.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + took };
       const { isFreed, friend, guard } = laid!.run;
-      if (!isFreed) countdown = loseTime(countdown, RESCUE.missed);
+      if (isFreed) give(rescuedSeconds(own.rescue, took, further(friend)));
+      else countdown = loseTime(countdown, RESCUE.missed);
       backTo(own, { x: friend.x, y: castle!.level.surfaceBelow(friend.x, friend.z, friend.y + 0.2, friend.y - 0.6) ?? guard.y, z: friend.z });
       // He sleeps where he fell. Whoever got loose has left theirs behind.
       const { dressed } = castle!;

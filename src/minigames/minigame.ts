@@ -9,6 +9,7 @@ import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
+import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
 export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade';
@@ -72,6 +73,8 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** What the one who plays has in their right paw for it. */
+  readonly club?: ClubKind;
   /** Another of the crew in it, whom nobody plays: in a guard's grip, say. `who` is told where the heist knows it. */
   readonly friend?: Body & { readonly who?: CrewName };
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */

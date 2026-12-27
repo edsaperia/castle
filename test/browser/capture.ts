@@ -73,8 +73,12 @@ for (const isBonked of [true, false]) {
     const { run } = playing;
     const tick = playing.tick;
     playing.tick = (seconds: number) => {
-      const turn = Math.atan2(run.player.x - run.guard.x, run.player.z - run.guard.z) - run.player.yaw;
-      tick.call(playing, seconds, { ...playing.patient(), turnLeft: Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, seconds * 3) });
+      // Looking at him all the while, with the stick turned by as much, so that they go where they meant to.
+      const off = Math.atan2(run.player.x - run.guard.x, run.player.z - run.guard.z) - run.player.yaw;
+      const turnLeft = Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, seconds * 3);
+      const { right, up, ...asked } = playing.patient();
+      const [sin, cos] = [Math.sin(turnLeft), Math.cos(turnLeft)];
+      tick.call(playing, seconds, { ...asked, right: right * cos + up * sin, up: up * cos - right * sin, turnLeft });
     };
   });
   if (isBonked) {
@@ -89,9 +93,12 @@ for (const isBonked of [true, false]) {
   assert.deepEqual(await page.evaluate(() => (window as any).phases), ['led off', isBonked ? 'freed on the way' : 'got loose']);
   const [along, now, taken, stage] = await read<[number, number, number, string]>('[heist.capture.along, heist.countdown.left, minigames.playing?.run?.time ?? 0, heist.stage]');
   assert.ok(along >= from);
-  assert.ok(now < left);
+  // With what it is given as they are freed.
+  assert.ok(now < left + 1);
   await page.waitForTimeout(1500);
   if (isBonked) await picture('free');
+  // The other two may be too: but nobody twice.
+  assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
   step(`${isBonked ? 'bonked' : 'too late'}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - now)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
   // Their beat can be ended from there, and the next one begins.
   await page.evaluate(() => {

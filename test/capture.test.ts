@@ -3,7 +3,6 @@ import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { playEvade } from './helpers/playEvade';
 import { parOf, startBonk } from '../src/minigames/bonk/bonk';
 import { lengthOf } from '../src/minigames/bonk/lead';
-import { BONK } from '../src/minigames/bonk/measures';
 import { playPatiently } from '../src/minigames/bonk/patience';
 import { leastLength } from '../src/minigames/bonk/place';
 import { byTheScarf, ledOff } from '../src/minigames/evade/caught';
@@ -12,7 +11,7 @@ import { watchIn } from '../src/minigames/evade/place';
 import { EVADE } from '../src/minigames/evade/measures';
 import { saysNow } from '../src/minigames/evade/words';
 import type { CrewName } from '../src/heist/ask';
-import { placesToTake, RESCUE, rescueSeconds, seekRescue, shareOf, type Asked, type Rescue } from '../src/heist/capture';
+import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type Asked, type Rescue } from '../src/heist/capture';
 import { HEIST } from '../src/heist/measures';
 import { routeTo } from '../src/heist/route';
 
@@ -66,10 +65,15 @@ describe.each([103, 104, 111])('somebody caught in castle %i', (seed) => {
     expect(rescueOf(castle, { ...asked, others: new Map([[asked.caught, asked.from]]) })).toBeUndefined();
   });
 
-  it('costs time: the countdown is given less than it is meant to take', () => {
-    const takes = (back: number) => parOf(rescue.lead) + BONK.falls + back / HEIST.pace;
-    for (const back of [0, 10, 40]) expect(rescueSeconds(rescue, back)).toBeLessThan(takes(back) * 0.7);
-    expect(rescueSeconds(rescue, 20)).toBeGreaterThan(rescueSeconds(rescue, 0));
+  it('costs time: the countdown is given less than it takes, however quick or far', () => {
+    const begins = rescueSeconds(rescue);
+    expect(begins).toBeGreaterThan(10);
+    expect(begins).toBeLessThan(parOf(rescue.lead) * 0.7);
+    for (const took of [18, 30, 80]) for (const further of [0, 10, 60]) {
+      expect(begins + rescuedSeconds(rescue, took, further)).toBeLessThan(took + further / HEIST.pace);
+      expect(rescuedSeconds(rescue, took, further + 10)).toBeGreaterThanOrEqual(rescuedSeconds(rescue, took, further));
+    }
+    expect(rescuedSeconds(rescue, 40, 60)).toBeGreaterThan(20);
   });
 
   it('is held up, and then the scene is over, where somebody can come; and put back as before where nobody can', () => {

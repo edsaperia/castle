@@ -9,13 +9,15 @@ import type { CrewName } from '../../heist/ask';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
 import type { View } from '../../player/walk';
-import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import { createLanternLight, type LanternLight } from '../evade/lanternLight';
 import type { Asked } from '../frame';
 import type { Minigame, Playing } from '../minigame';
-import { startBonk, type BonkRun } from './bonk';
-import type { Lead } from './lead';
+import { heldAt, HELMETS } from '../../guards/storybook/holds';
+import { houseOf, type HouseName } from '../../houses';
+import { startBonk, type BonkRun, type Holds } from './bonk';
+import type { ClubKind } from './view';
+import { along, guardAt, type Lead } from './lead';
 import { BONK, LEADING, leadingTuning } from './measures';
 import { patience } from './patience';
 import { leadIn } from './place';
@@ -26,23 +28,29 @@ const STEPS = 2.6;
 /** The camera looks so far to one side, or the head of whoever follows him would be over him. */
 const BESIDE = -0.34;
 
+const holdsOf = (house: HouseName | undefined, friend: CrewName = 'mouse'): Holds => ({ leading: heldAt(house, friend, true), standing: heldAt(house, friend, false) });
+
 /** A guard already found on his way, as the page plays it. `friend` is whoever he has. */
 export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Playing & { run: BonkRun; /** For the browser checks: what somebody patient would ask for now. */ patient: () => Asked } {
   const { level } = castle;
-  const run = startBonk(lead, level);
+  const house = houseOf(castle.dressed.plan.seed);
+  const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
+  const run = startBonk(lead, level, holdsOf(house, friend));
   const follow = createFollowCamera(level);
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed)];
   let light: LanternLight | undefined;
   let [walked, listened] = [0, 0];
   let shot: View | undefined;
-  /** They are seen from the side as it opens, where they will be half way through the look. */
+  /** They are seen from the side as it opens, both of them from the look's beginning to its end. */
   const first = (() => {
-    const { x, y, z, yaw } = run.guard;
-    const on = (LEADING[lead.round].pace * BONK.looksFor) / 2;
-    const at = (far: number) => ({ x: x - Math.sin(yaw) * far, y, z: z - Math.cos(yaw) * far });
-    return shotOf(level, [at(on), at(on + metres(0.5))], yaw);
+    const { guard, friend: held } = run;
+    const [begins, ends] = [0, BONK.looksFor].map((at) => along(lead.way, guardAt(lead, at).gone));
+    const ahead = { x: held.x - guard.x, z: held.z - guard.z };
+    return shotOf(level, [begins, ends].flatMap((at) => [at, { x: at.x + ahead.x, y: at.y, z: at.z + ahead.z }]), guard.yaw, true);
   })();
+  /** As they swing at his helmet, and then whatever comes of itself. */
+  const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: HELMETS[house ?? 'preen'] ?? HELMETS.preen } : {});
   const feeling = (): Feeling => (run.isFreed || run.guard.down > 0 ? 'delighted' : run.guard.state !== 'patrolling' ? 'afraid' : 'sly');
   return {
     round: lead.round,
@@ -53,8 +61,9 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
-      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling() } };
+      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling(), ...swings() } };
     },
+    club,
     camera(seconds) {
       const { x, y, z, yaw, pitch, crouching } = run.player;
       if (run.isLooking && first) return first;
@@ -85,7 +94,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     get friend() {
       const { x, y, z, yaw, isHeld } = run.friend;
       const feels: Feeling = isHeld ? 'afraid' : 'delighted';
-      return { x, y, z, yaw, standing: !isHeld, vy: isHeld ? -0.5 : 0, doing: { feels }, ...(friend && { who: friend }) };
+      return { x, y, z, yaw, standing: true, vy: 0, doing: { feels, ...(isHeld && { play: 'held by the scruff' }) }, ...(friend && { who: friend }) };
     },
     get others() { return [run.guard]; },
     heard(animal): readonly HeardAt[] {

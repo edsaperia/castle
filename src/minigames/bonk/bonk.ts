@@ -3,7 +3,7 @@
 // snoring. Nobody is hurt. Seen, or too slow, and he is off with them. Plain data, with no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';
 import type { GuardBody } from '../../guards/guards';
-import { crouchedTuning, facing, hearingOf, sightOf } from '../../guards/senses';
+import { crouchedTuning, facing, hearingOf, sightOf, yawTowards } from '../../guards/senses';
 import type { Level } from '../../player/level';
 import { STEEPEST_LOOK, WALK_SPEED } from '../../player/measures';
 import { placePlayer, tick as walkOn, type Player } from '../../player/movement';
@@ -18,8 +18,13 @@ export type BonkKind = 'stops' | 'looks' | 'goes on' | 'unsure' | 'swung wide' |
 
 const STEP = 1 / 60;
 const STRIDES = 2.7;
-/** Whoever he holds hangs so far before him, and so high. */
-const HELD = { ahead: metres(0.55), up: metres(0.3) } as const;
+/** Where whoever he holds has their place, from his, in metres: to his right, ahead of him and up, as he leads them and as he stands. Each house's guard has his own (`heldAt`, src/guards/storybook/holds.ts). */
+export interface Hold { readonly right: number; readonly ahead: number; readonly up: number }
+export interface Holds { readonly leading: Hold; readonly standing: Hold }
+const HOLDS: Holds = { leading: { right: 0.2, ahead: 0.3, up: 0.3 }, standing: { right: 0.2, ahead: 0.3, up: 0.4 } };
+/** He takes so long to lift them from the one to the other, and they to fall to the floor. */
+const LIFTS = 0.25;
+const DROPS = 0.35;
 
 export interface BonkRun {
   readonly lead: Lead;
@@ -30,6 +35,8 @@ export interface BonkRun {
   readonly guard: GuardBody;
   /** Where the friend is: in his grip, and on their own feet once he is down. */
   readonly friend: Spot & { readonly yaw: number; readonly isHeld: boolean };
+  /** Since when whoever plays has been swinging, once they do: it lands `BONK.lands` later. */
+  readonly swungFor: number | undefined;
   /** Whether a press now would do it. */
   readonly canBonk: boolean;
   /** How far he sees whoever comes behind, as they are now. */
@@ -44,7 +51,7 @@ export interface BonkRun {
 
 export const parOf = (lead: Lead): number => Math.round(BONK.looksFor + Math.min(lasts(lead) * 0.7, 28));
 
-export function startBonk(lead: Lead, level: Level): BonkRun {
+export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkRun {
   const { round, way } = lead;
   const tuning = leadingTuning(round);
   const low = crouchedTuning(tuning);
@@ -58,6 +65,9 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
   /** Since when he has been looking round at a noise: his clock stands meanwhile. */
   let startledAt: number | undefined;
   let looking: number = BONK.looksFor;
+  let swungAt: number | undefined;
+  let stoodFrom: Player | undefined;
+  let lifted = 0;
   let downSince: number | undefined;
   let isFreed: boolean | undefined;
   let result: MinigameResult | undefined;
@@ -77,7 +87,7 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
   const peopled = withPeople(level, () => (downSince === undefined ? [him()] : []));
 
   function canBonk(): boolean {
-    if (downSince !== undefined || result) return false;
+    if (swungAt !== undefined || result) return false;
     const guard = him();
     const [dx, dz] = [player.x - guard.x, player.z - guard.z];
     const far = Math.hypot(dx, dz);
@@ -105,12 +115,26 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
       if (time - downSince >= BONK.falls) end(true);
       return;
     }
+    if (swungAt !== undefined) {
+      // To where it lands from, a step or so behind him: no nearer through him, nor on over anything that stands there.
+      const guard = him();
+      const k = Math.min(1, (time - swungAt) / BONK.lands);
+      const [dx, dz] = [stoodFrom!.x - guard.x, stoodFrom!.z - guard.z];
+      const far = Math.hypot(dx, dz) || 1;
+      const go = 1 + (BONK.from / far - 1) * k * (2 - k);
+      const to = { x: guard.x + dx * go, z: guard.z + dz * go };
+      const isFree = level.nearest(to.x, to.z, player.y + metres(0.4), player.y + metres(1), metres(0.2)) === undefined;
+      player = { ...player, ...(isFree && to), vx: 0, vz: 0, crouching: false, yaw: yawTowards(player, guard) };
+      if (k < 1) return;
+      downSince = time;
+      happens('bonk');
+      return;
+    }
     const pitch = Math.min(STEEPEST_LOOK, Math.max(-STEEPEST_LOOK, player.pitch + (asked.turnUp ?? 0)));
     player = walkOn(peopled, { ...player, yaw: player.yaw + (asked.turnLeft ?? 0), pitch }, { right: asked.right, forward: asked.up, fast: asked.fast ?? false, crouch: asked.crouch });
     if (asked.press) {
       if (canBonk()) {
-        downSince = time;
-        happens('bonk');
+        [swungAt, stoodFrom] = [time, player];
         return;
       }
       noises++;
@@ -124,6 +148,7 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
     if (guard.isStopped && !was.isStopped) happens('stops');
     if (guard.turned > 0.5 && !was.isLooking) happens('looks');
     if (!guard.isStopped && was.isStopped) happens('goes on');
+    lifted = Math.min(1, Math.max(0, lifted + (guard.isStopped || guard.turned > 0 ? STEP : -STEP) / LIFTS));
     was = { isStopped: guard.isStopped, isLooking: guard.turned > 0.5 };
 
     const speed = Math.hypot(player.vx, player.vz);
@@ -147,6 +172,7 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
     get player() { return player; },
     get isLooking() { return looking > 0; },
     get time() { return time; },
+    get swungFor() { return swungAt === undefined ? undefined : time - swungAt; },
     get canBonk() { return canBonk(); },
     get sees() { return (player.crouching ? low : tuning).sightRange; },
     get isFreed() { return isFreed; },
@@ -157,15 +183,18 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
       return {
         x, y, z, yaw: yaw + (look - yaw) * 0.6, head: (look - yaw) * 0.4,
         state: downSince !== undefined ? 'stunned' : mind.state, awareness: mind.awareness, stride: gone * STRIDES,
-        speed: isStopped || down ? 0 : LEADING[round].pace, down, hasLantern: true,
-        act: { clip: downSince === undefined ? (isStopped || turned > 0 ? 'holding' : 'lead') : down < 1 ? 'fall' : 'asleep' },
+        speed: isStopped || swungAt !== undefined ? 0 : LEADING[round].pace, down, hasLantern: true,
+        act: { clip: downSince === undefined ? (isStopped || turned > 0 || swungAt !== undefined ? 'holding' : 'lead') : down < 1 ? 'fall' : 'asleep' },
       };
     },
     get friend() {
       const { x, y, z, yaw, look } = him();
-      const free = downSince === undefined ? 0 : Math.min(1, (time - downSince) / 0.35);
-      const ahead = facing(yaw + (look - yaw) * 0.6);
-      return { x: x + ahead.x * HELD.ahead, y: y + HELD.up * (1 - free * free), z: z + ahead.z * HELD.ahead, yaw: free ? look + Math.PI : yaw, isHeld: free === 0 };
+      const free = downSince === undefined ? 0 : Math.min(1, (time - downSince) / DROPS);
+      const facingTo = yaw + (look - yaw) * 0.6;
+      const ahead = facing(facingTo);
+      const { leading, standing } = holds;
+      const [right, on, up] = (['right', 'ahead', 'up'] as const).map((way) => metres(leading[way] + (standing[way] - leading[way]) * lifted));
+      return { x: x + ahead.x * on - ahead.z * right, y: y + up * (1 - free * free), z: z + ahead.z * on + ahead.x * right, yaw: facingTo, isHeld: free === 0 };
     },
     tick(seconds, asked) {
       left += seconds;

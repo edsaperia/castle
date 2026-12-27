@@ -231,6 +231,7 @@ Ed, 2026-12-27: "If someone is caught by a guard, another character can knock th
 - **It opens with a look at the two of them** from the side, 2.6 s, which a push of the stick ends. The player walks as always, with *Crouch*, and only the button itself is a press, for the right thumb looks round.
 - **He goes slowly** (0.45 to 0.5 m/s) along a level stretch of a real way. Every 6 to 8 s he stops, and 0.7 s later turns round and looks back for about 2 s, as far as his light falls. That stop is what to watch for.
 - **Close in while he walks.** He can be bonked from within 1.2 m and from behind, and not while he is turned round. A run is heard 7 m off and a walk 1.9 m, so the last steps are on tiptoe. A noise, or a swing at nothing, has him round in no time, looking for 2 s.
+- **The movements** are `held by the scruff` and `bonk` ([CREW.md](CREW.md)), made for each house's guards. What they swing is whatever came to hand, a loaf or a candlestick, by the seed.
 - **It is over** when he is bonked, when he is sure of whoever follows him, or when he has reached the end of the stretch.
 - **It is only where it can be done** (`place.ts`): on a stretch of 16 m or more with no stairs, on which he is in view for most of the first 7 m, and where a patient script (`patience.ts`) does it unheard, in the castle's own stone and furniture.
 
@@ -263,7 +264,6 @@ Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 
 
 - **A climb to a balcony.** Tried two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera.
 - **A climb from the ground to the top.** The climb to a window is 6 to 8 m of wall. The generator has no wall that is bare for much more.
-- The bonk's movements are stand-ins: whoever comes swings with nothing in their paws, and the one who is held has no movement made for it.
 - The glide's lantern is its own, on whatever stone is nearest: no guard holds it.
 - Any of the crew climbs in the same way; the bat might rather flutter.
 - No music of its own: in a heist the band goes on, and follows the plan's clock.
