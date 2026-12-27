@@ -1,0 +1,57 @@
+// Which phrases Fox is to record, from the lines of many castles: every phrase there is, but for the rare ones that others make
+// up well ("the door by the green shield" + "on your left"). Plain data.
+import { keysFor } from '../../src/narrator/pack';
+import { EVERY_WORD, floorName } from '../../src/heist/places';
+import { keyOf, phrasesOf, type Phrase } from '../../src/narrator/phrases';
+
+/** In fewer than this share of the castles, a phrase that others make up has no recording of its own. */
+const RARE = 0.45;
+
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+/** What a line may come to need that a few castles do not show: the sides, the colours, the floors and the numbers. */
+const ATOMS = [
+  ...['on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'straight ahead', 'behind you', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
+  ...['door', 'arch', 'stair', 'spiral stair', 'way through'].flatMap((what) => ['', 'nearer ', 'farther ', 'nearest ', 'far ', 'left-hand ', 'right-hand ', 'second ', 'third '].map((which) => `the ${which}${what},`)),
+  ...['red', 'blue', 'green', 'gold', 'white', 'black'].flatMap((colour) => ['door', 'arch', 'stair', 'spiral stair', 'way through'].map((what) => `the ${what} by the ${colour} shield,`)),
+  ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more,`])),
+  ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
+  ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
+  ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
+  ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
+  'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
+  ...EVERY_WORD.sights.map((sight) => `${sight}.`),
+  ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
+  ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
+    const way = ['court'].includes(name) ? 'out into' : ['bridge', 'wall-walk'].includes(name) ? 'onto' : 'into';
+    // There is never a second crown room, and "a stables" is not said.
+    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables', 'open stairwell'].includes(name) ? [] : ['a'])].flatMap((one) => [`${way} ${one} ${name}.`, `${one} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
+  }),
+];
+
+/** `castles` has each castle's own lines; `always`, lines that are said whatever the castle; `seldom`, lines that have only to be possible. */
+export function choosePhrases(castles: readonly (readonly string[])[], always: readonly string[] = [], seldom: readonly string[] = []): string[] {
+  const seen = new Map<string, { phrase: Phrase; castles: number }>();
+  const add = (lines: readonly string[], weight: number) => {
+    const own = new Map(lines.flatMap(phrasesOf).map((phrase) => [keyOf(phrase), phrase]));
+    for (const [key, phrase] of own) seen.set(key, { phrase, castles: (seen.get(key)?.castles ?? 0) + weight });
+  };
+  for (const lines of castles) add(lines, 1);
+  add(always, castles.length);
+  add(ATOMS, 0);
+  add(seldom, 0);
+  const kept = new Set(seen.keys());
+  const atoms = new Set(ATOMS);
+  // The longest first: what is left to make it of is shorter.
+  const rare = [...seen].filter(([key, { castles: count }]) => count < RARE * castles.length && !atoms.has(key)).sort(([a], [b]) => b.length - a.length);
+  for (const [key, { phrase }] of rare) {
+    kept.delete(key);
+    // Made of two, and not only of itself with the voice falling the other way.
+    const made = keysFor(phrase, { has: (one) => kept.has(one) && one.slice(0, -1) !== phrase.words }, 2);
+    if (!made) kept.add(key);
+  }
+  // What was made of a phrase that has since gone is given back its own.
+  for (const [key, { phrase }] of rare) if (!keysFor(phrase, kept)) kept.add(key);
+  // Atoms that nothing here needs are left out only if others make them too.
+  return [...kept].sort();
+}

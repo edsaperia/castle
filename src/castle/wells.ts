@@ -52,11 +52,13 @@ export function withOpenWells(plan: FloorPlan): FloorPlan {
 }
 
 /** What a castle gave of its critical route, with the rooms' names as they are now. */
-function renamed({ stops, ways, forks, waysOut, meetings }: CriticalAnswer, nowIn: ReadonlyMap<string, string>): CriticalAnswer {
+function renamed({ stops, ways, forks, waysOut, meetings, places }: CriticalAnswer, nowIn: ReadonlyMap<string, string>): CriticalAnswer {
   const own = (id: string) => nowIn.get(id) ?? id;
   const all = (ids: readonly string[]) => ids.map(own).filter((id, i, list) => id !== list[i - 1]);
   const way = <T extends { rooms: string[] }>(one: T): T => ({ ...one, rooms: all(one.rooms) });
+  const door = <T extends { room: string } | null>(one: T): T => (one ? { ...one, room: own(one.room) } : one);
   return {
+    ...(places ? { places: places.map((one) => (one.given ? { ...one, rooms: all(one.rooms), by: one.by.map((use) => ({ ...use, in: door(use.in), out: door(use.out) })), offers: { ...one.offers, overlookedFrom: all(one.offers.overlookedFrom) } } : one)) } : {}),
     stops: stops.map((one) => (one.given ? { ...one, room: own(one.room) } : one)),
     ways: ways.map((one) => (one.given ? { ...way(one), ...(one.second?.given ? { second: way(one.second) } : {}) } : one)),
     forks: forks.map((one) => ({ ...one, room: own(one.room), take: { ...one.take, room: own(one.take.room) }, not: one.not.map((other) => ({ ...other, room: own(other.room) })) })),

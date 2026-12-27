@@ -6,9 +6,11 @@ import type { Furnishings } from './furnish';
 import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
+import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
+import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
 import { crypts } from './features/crypts';
@@ -20,11 +22,13 @@ import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
+import { globes } from './features/globes';
 import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
+import { machines } from './features/machines';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
 import { openWindow } from './features/openWindow';
@@ -47,6 +51,7 @@ export const FEATURES: readonly AnyFeature[] = [
   stairs,
   bridgePiers,
   greatArches,
+  bells,
   corbelledTowers,
   overChannel,
   wideHalls,
@@ -65,6 +70,7 @@ export const FEATURES: readonly AnyFeature[] = [
   chapel,
   crypts,
   furnishings,
+  candlelit,
   dungeon,
   linkDoors,
   gaoler,
@@ -72,10 +78,12 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   openWindow,
+  machines,
   wallParts,
   guards,
   heist,
   clatter,
+  globes,
   minigames,
 ];
 

@@ -1,6 +1,6 @@
 // The heist's countdown (src/heist/countdown.ts), by hand-worked numbers.
 import { describe, expect, it } from 'vitest';
-import { loseTime, beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
+import { takenOn, loseTime, beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
 import type { Beat, Plan } from '../src/heist/plan';
 
 const beat = (who: string, round: number, target: number, kind = 'walk') => ({ who, round, target, kind }) as unknown as Beat;
@@ -31,6 +31,18 @@ describe('the countdown', () => {
     countdown = beginScene(countdown, PLAN, 2);
     expect(countdown.left).toBe(103);
     expect(countdown.scenes).toEqual([0, 2]);
+  });
+
+  it('takes no more than so much on from one scene to the next, but all there is to begin with', () => {
+    // 60 to begin with, and 105 for the first scene.
+    const first = beginScene(startCountdown(60), PLAN, 0, 45);
+    expect(first.left).toBe(165);
+    // 95 left over: 45 of it, and 53 more.
+    const next = beginScene(runDown(first, 70), PLAN, 2, 45);
+    expect(next.left).toBe(98);
+    // 18 left over: all of it, and 88 more.
+    expect(beginScene(runDown(next, 80), PLAN, 3, 45).left).toBe(106);
+    expect([takenOn(20, 45), takenOn(200, 45)]).toEqual([20, 45]);
   });
 
   it('never goes below nothing', () => {

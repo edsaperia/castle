@@ -1,21 +1,22 @@
 // The campaign on the heist's own site, by touch, at the size of a phone held sideways (#161):
-//   node test/browser/campaign.ts [folder for pictures]
+//   node test/browser/campaign.ts [folder for pictures, or -] [castle…]
 // The bare address opens on the map; Mousehold's tavern, with nothing to choose but its own controls; the fox leaves after
 // the first round, wins a star, and walks on to Belfry Crag, which is then open; a heist blown there wins nothing and is
-// tried again at another seed; and free play is as it was. CI does not run it: it takes some two minutes and a global Playwright.
+// tried again at another seed; and free play is as it was. Then each castle that is named, such as `mousehold owlscar:12`, with its seed or without, is played to its crown. CI does not run it: it takes some two minutes and a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { goDeeper } from '../helpers/goDeeper.ts';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
-import { playShotOut } from '../helpers/playShot.ts';
-import { skipChange } from '../helpers/skipChange.ts';
+import { playOut } from '../helpers/playOut.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const pictures = process.argv[2];
+const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
 const outDir = mkdtempSync(join(tmpdir(), 'campaign-'));
 process.env.SITE = 'heist';
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -54,19 +55,23 @@ async function setOff() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 const now = () => page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isOffered: heist.offer !== undefined, isInMinigame: minigames.isPlaying }; }) as Promise<{ beat: number; state: string; isOffered: boolean; isInMinigame: boolean }>;
-/** Puts the player at the end of a beat, and plays what is in the way of it, until it is over or the offer is made. */
+/** Plays the minigame under way to its end. The guards' rounds take their time, and longer on a slow machine. */
+async function playGame() {
+  if (await letBatIn(page)) return 'glide';
+  const name = await page.evaluate(() => ((window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot')) as string;
+  await playOut(page);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 300_000 });
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  return name;
+}
+/** Plays a beat of a round, or somebody's way out, until it is over. The last of a round ends at the offer. */
 async function doBeat(i: number) {
   for (const end = Date.now() + limit.timeout; Date.now() < end;) {
     await skipChange(page);
-    const { beat, state, isOffered, isInMinigame } = await now();
+    const { beat, state, isOffered } = await now();
     if (beat > i || state !== 'running' || isOffered) return;
-    if (!isInMinigame) {
-      await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
-      await page.waitForTimeout(200);
-    } else if (!await letBatIn(page)) {
-      await playShotOut(page);
-      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    }
+    if (await playBeat(page, i, true) === 'minigame') await playGame();
   }
   assert.fail(`beat ${i} is never over`);
 }
@@ -82,6 +87,9 @@ async function getOut() {
   await until('home');
   await page.waitForSelector('.tavern-outcome', limit);
 }
+
+/** Who is at the table, as it is told to whoever cannot see it. */
+const seated = async () => /night[^.]*\. (.*?) sits? /.exec((await page.getAttribute('.tavern-picture', 'aria-label'))!)?.[1];
 
 try {
   await page.goto('http://localhost:4402/heist/');
@@ -103,6 +111,7 @@ try {
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.recipe.house), 'crumb');
   await page.waitForTimeout(1500);
   await picture('mousehold-table');
+  assert.equal(await seated(), 'A fox');
   const hidden = await page.evaluate(() => ['start-again', 'choose'].map((id) => (document.getElementById(id) as HTMLElement).hidden));
   assert.deepEqual(hidden, [true, true]);
   step(`its tavern: a castle 56 m across for the fox alone, held by the house of the mice, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
@@ -111,17 +120,36 @@ try {
   const firstSeed = await tried();
   // Every beat of the first round, and then the offer is taken.
   while (!(await now()).isOffered) await doBeat((await now()).beat);
-  await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays, null, limit);
+  // On the plan, held until it is answered: a press anywhere else answers nothing.
+  // Whoever presses to hurry it on, though it be where *Go deeper* will be, has chosen nothing.
+  for (let i = 0; i < 60 && !await page.evaluate(() => (window as any).castleChecks.scenes.isAsking); i++) {
+    await page.touchscreen.tap(700, 350);
+    assert.ok((await now()).isOffered, `hurried on by ${i + 1} presses, the offer still stands`);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.isAsking, null, limit);
   await picture('mousehold-offer');
-  await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.offerWays.outAt; placePlayer(x, y + 0.02, z); });
+  await page.touchscreen.tap(30, 60);
+  await page.waitForTimeout(1200);
+  assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
+  const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
+  assert.match(answers[0].words, /^Leave\nMouse/);
+  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more\nOut of time, and the castle is not won$/);
+  assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
+  await page.tap('.offer-answer[data-answer=out]');
+  // The first of the way is told as the picture opens, before anybody can walk.
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'opening' && getComputedStyle(document.querySelector('#heist')!).visibility === 'visible', null, limit);
+  assert.match((await page.textContent('#heist .heist-line'))!, /\w.*[.,]/);
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
   assert.equal(await page.getAttribute('.tavern-stars span', 'aria-label'), '1 of 3 stars');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
-  step('leaving after the first round wins the castle, with one star, which is kept');
+  assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
+  step('Mouse is let out of the jail, and leaving after that first round wins the castle, with one star, which is kept');
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
@@ -145,12 +173,19 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).castleChecks.heist.plan.crew), ['fox', 'mouse']);
   assert.notEqual(secondSeed, firstSeed);
   await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
+  // The word, and the scramble: whoever only stands there is out all the same, after so long.
+  await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === 'Blown!', null, { timeout: 10_000 });
+  await picture('belfry-blown');
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.filter(({ kind }: { kind: string }) => kind === 'out').length), 1, 'only one has to run for it');
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
+  assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Belfry Crag is not won\. /);
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
-  await page.tap('.tavern-outcome button:has-text("Try again")');
+  assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
+  await page.tap('.tavern-outcome button:has-text("Try again: another castle")');
   await until('table');
   await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);
@@ -164,6 +199,42 @@ try {
   assert.deepEqual(await page.locator('.tavern-name').allTextContents(), ['Hour and weather', 'The castle', 'How hard', 'Controls and music']);
   assert.equal(await page.textContent('.by-dice .tavern-now'), 'Hard');
   step('and from the map to free play, with all there is to choose, as it was left');
+  // Whole heists, to the crown, of the castles named after the folder.
+  for (const own of process.argv.slice(3)) {
+    const [id, seed] = own.split(':');
+    await page.goto(`http://localhost:4402/heist/?castle=${id}${seed ? `&seed=${seed}` : ''}`);
+    await page.waitForSelector('.tavern-go', limit);
+    await setOff();
+    // The scenes are placed while the crew talk, so all of them are known by now.
+    const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.map(({ who, round, game }: any) => ({ who, round, game: game?.name }))) as { who: string; round: number; game?: string }[];
+    const watches = beats.filter(({ game }) => game === 'evade').length;
+    const played: string[] = [];
+    for (let i = 0; i < beats.length; i++) {
+      // A scene past the guards is only for whoever comes in where it begins. One that begins where they stand may have been played at once.
+      if (beats[i].game === 'evade' && played.filter((name) => name === 'evade').length < beats.slice(0, i + 1).filter(({ game }) => game === 'evade').length) {
+        for (const end = Date.now() + limit.timeout; ;) {
+          await skipChange(page);
+          const { beat, state, isOffered, isInMinigame } = await now();
+          assert.ok(Date.now() < end && state === 'running', `${id}, seed ${await tried()}: beat ${i} never comes to its guards; ${JSON.stringify(await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isLeaving: heist.isLeaving, story: heist.story?.ending, room: heist.room, line: heist.stage, at: player() }; }))}`);
+          if (isInMinigame && !await letBatIn(page)) break;
+          if (isOffered) await goDeeper(page);
+          else if (beat === i) await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.beats[i].game.watch.start; placePlayer(x, y + 0.02, z); }, i);
+          await page.waitForTimeout(200);
+        }
+      }
+      while (await playBeat(page, i) === 'minigame') {
+        if (beats[i].game === 'evade') await picture(`${id}-guards`);
+        played.push(await playGame());
+      }
+    }
+    await getOut();
+    assert.match((await page.textContent('.tavern-outcome h2'))!, / is won\. We have the crown\./);
+    const stars = await page.getAttribute('.tavern-stars span', 'aria-label');
+    assert.match(stars!, /^[23] of 3 stars$/);
+    assert.equal(played.filter((name) => name === 'evade').length, watches);
+    await picture(`${id}-crown`);
+    step(`${id}, to the crown: ${beats.length} beats, ${watches} of them past the guards; played ${played.join(', ') || 'no minigame'}; ${stars}`);
+  }
   assert.deepEqual(errors, []);
   step('no errors on any page');
 } finally {

@@ -1,7 +1,9 @@
 // The slow parts of making a castle, each with only plain data going in and coming out, so that they can be done on
 // other threads (`workshop.ts`) while the page goes on.
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
-import { paintClimbers } from '../materials/climbers';
+import type { HouseChoice } from '../houses';
+import { stoneOf } from '../materials/houseStone';
+import { climbersOf } from '../materials/housePlants';
 import { paintFlowers } from '../materials/flowers';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
@@ -18,7 +20,7 @@ import type { GlassTile } from './glassTiles';
 import { createModelMaker, type PackedModels } from './models';
 import { paintPlants } from './plantPictures';
 
-/** Every castle is made of the same stone and timber: the materials of this seed. */
+/** The materials of every castle are made from this seed. Castles differ in them only by whose they are (`houseStone.ts`). */
 export const LIBRARY_SEED = 1;
 
 export interface Glass { sheet: Uint8Array<ArrayBuffer>; pictures: LightPicture[] }
@@ -43,7 +45,7 @@ let library: MaterialLibrary | undefined;
 let makeModels: ReturnType<typeof createModelMaker> | undefined;
 /** The land grown ahead, before the castle has a plan. */
 let grown: { key: string; terrain: Terrain } | undefined;
-const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} ${seed}`;
+const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} ${recipe.ground} ${seed}`;
 
 /** The castle to make, and whether it is built round its seed's heist. */
 export interface Wanted { recipe: RecipeRequest; seed: number; isHeist?: boolean }
@@ -82,9 +84,9 @@ export const TASKS = {
     return packLand(buildLand(recipe, plan.seed, { plan, terrain }));
   },
 
-  /** The pictures of some materials that repeat, or of all that a castle has. */
-  materials: (names: readonly MaterialName[] | null): Pictures => {
-    const pictures: Pictures = new Map((names ?? IN_CASTLE).map((name) => [name, surfacePicture(tilingSurface(name, LIBRARY_SEED))]));
+  /** The pictures of some materials that repeat, or of all that a castle has: its own house's, if it is somebody's. */
+  materials: ({ names, house }: { names?: readonly MaterialName[]; house?: HouseChoice }): Pictures => {
+    const pictures: Pictures = new Map((names ?? IN_CASTLE).map((name) => [name, surfacePicture(tilingSurface(name, LIBRARY_SEED, stoneOf(house)))]));
     // The furnishings may be made with the same ones on this thread, and what is handed over is gone from here.
     for (const name of FOR_FURNISHINGS) if (pictures.has(name)) known.set(name, structuredClone(pictures.get(name)!));
     return pictures;
@@ -105,8 +107,8 @@ export const TASKS = {
   /** The picture of the flowers in the gardens, in all seasons, the same for every castle. */
   flowers: (_: null): Uint8Array<ArrayBuffer> => paintFlowers(LIBRARY_SEED),
 
-  /** The picture of the ivy and the wisteria, in all seasons, the same for every castle. */
-  climbers: (_: null): Uint8Array<ArrayBuffer> => paintClimbers(LIBRARY_SEED),
+  /** The picture of what grows on a castle's walls, in all seasons: its own house's plant, or the ivy and the wisteria of all the others. */
+  climbers: ({ house }: { house?: HouseChoice }): Uint8Array<ArrayBuffer> => climbersOf(house, LIBRARY_SEED),
 
   /** Some of the pieces that furnish rooms. */
   furnishings: (models: readonly Model[]): PackedModels => {

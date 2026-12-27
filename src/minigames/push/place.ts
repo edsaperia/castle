@@ -3,6 +3,8 @@
 // lid is off (`castle/lid.ts`). The stone is asked for all of it, so nothing here knows how a room was built.
 import type { Storeys } from '../../castle/storeys';
 import { isRoom } from '../../castle/storeys';
+import { wayThrough } from '../../castle/measures';
+import type { ArchedWay } from '../../doorFitting';
 import type { WorkRooms } from '../../castle/workRooms';
 import type { Room } from '../../floorplan/floorPlan';
 import { castIn } from '../../play/bolts';
@@ -38,6 +40,23 @@ export interface PushFloor {
   readonly camera: View;
   /** Low behind the dog's shoulder as it comes in, where the camera rises from and comes down to. */
   readonly close: View;
+  /** The grille the plates lift, in a doorway of the room, if it has one: where it stands, across the way, and its way. */
+  readonly grille?: PushGrille;
+}
+
+/** A doorway written as the castle writes an opening. */
+export interface Doorway { readonly floor: number; readonly between: readonly [string, string] }
+
+export interface PushGrille {
+  readonly doorway: Doorway;
+  /** The middle of the doorway's foot, in the drawing's coordinates, and the way across it, as a turn about the upright. */
+  readonly at: Vec;
+  readonly yaw: number;
+  readonly way: ArchedWay;
+  /** Where the camera comes down to as the last crate lands, to see it go up: in the room, facing it. */
+  readonly seen?: View;
+  /** For each square of the floor, the view over the shoulder of a dog standing there, facing the grille, where nothing is in the way of it. */
+  readonly over?: readonly (View | undefined)[];
 }
 
 /** The rooms it suits, the best first. */
@@ -62,6 +81,10 @@ const NARROW = 4;
 const FURTHEST = 200;
 /** At most so many rooms are tried, the kinds it suits best first, for each size. */
 const ROOMS_LOOKED_AT = 400;
+/** A doorway is looked through from so far either side of it, past the thickness of its wall. */
+const THROUGH = metres(1.6);
+/** Facing a grille over the dog's shoulder: so high over the floor, about so far from it, at most so far behind the dog, and so far to one side. */
+const SEES_GRILLE = { high: metres(2), far: metres(5), back: metres(1.4), aside: metres(0.7) };
 /** Where what is in sight is worked out from: over the middle of the floor, at an eye's height. */
 const INSIDE = metres(1.5);
 
@@ -84,7 +107,7 @@ export const squareAt = (floor: Pick<PushFloor, 'origin' | 'right' | 'away' | 'w
   };
 };
 
-function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, size: readonly [number, number]): PushFloor | undefined {
+function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng, size: readonly [number, number], grille?: Doorway): PushFloor | undefined {
   const cast = castIn(level);
   const height = (room.floor - 1) * 2;
   const cells = room.cells.map((id) => storeys.cells.get(id)!.centre);
@@ -161,13 +184,15 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
     const vs = inside.map(({ x, z }) => along(x, z, away));
     const extent = { left: Math.min(...us) - WALLS, right: Math.max(...us) + WALLS, near: Math.min(...vs) - WALLS, far: Math.max(...vs) + WALLS };
     const floor = { width, height: depth, origin, away, right, open: joined };
-    return { round, seed, room: room.id, width, height: depth, open: joined, entry, origin, right, away, extent, camera: cameraFor(floor), close: closeTo(cast, floor, entry) };
+    const door = grilleIn(storeys, room, { ...floor, open: joined }, cast, grille);
+    const camera = cameraFor(floor);
+    return { round, seed, room: room.id, width, height: depth, open: joined, entry, origin, right, away, extent, camera, close: closeTo(cast, floor, entry), grille: door };
   }
   return undefined;
 }
 
 /** The squares of `open` that can be walked to from `from`. */
-function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
+export function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
   const joined = new Uint8Array(open.length);
   if (!open[from]) return joined;
   const queue = [from];
@@ -244,10 +269,10 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
  * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
  * the way and no ceiling is over it.
  */
-function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>): View {
+export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
   let best: { view: View; depth: number } | undefined;
   for (const degrees of LOOKS_DOWN) {
-    const view = cameraAt(floor, (degrees * Math.PI) / 180);
+    const view = cameraAt(floor, (degrees * Math.PI) / 180, also);
     const depth = shallowest(view, floor);
     if (!best || depth > best.depth + 1e-9) best = { view, depth };
   }
@@ -255,9 +280,9 @@ function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away'
 }
 
 /** As near as it can be, looking down so steeply. */
-function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, down: number): View {
+function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, down: number, also: readonly Vec[]): View {
   const { width, height, origin, away, right } = floor;
-  const corners = cornersOf(floor);
+  const corners = [...cornersOf(floor), ...also];
   const yaw = Math.atan2(-away.x, -away.z);
   // Back along the way it looks.
   const back = { x: away.x * Math.cos(down), y: Math.sin(down), z: away.z * Math.cos(down) };
@@ -300,6 +325,94 @@ export function shallowest(eye: View, floor: Pick<PushFloor, 'width' | 'origin' 
   return least;
 }
 
+/**
+ * The grille for a room: in the doorway asked for, or else in the one of its own doorways on its floor nearest the board,
+ * of those not in the front of the room, which the lid takes away, that is open and can be seen from the floor.
+ * Undefined if the room has none such.
+ */
+function grilleIn(storeys: Storeys, room: Room, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'right' | 'away' | 'open'>, cast: ReturnType<typeof castIn>, asked?: Doorway): PushGrille | undefined {
+  const floorY = floor.origin.y;
+  const own = new Set(room.cells);
+  const doorways = storeys.plan.openings.filter(({ floor, kind, between }) => asked
+    ? floor === asked.floor && between.every((cell) => asked.between.includes(cell))
+    : floor === room.floor && kind === 'doorway' && between.some((cell) => own.has(cell)) && !between.every((cell) => own.has(cell)));
+  const { origin, right, away, width, height } = floor;
+  const placed = doorways.map(({ floor: floorAt, between, edge: [[px, py], [qx, qy]] }) => {
+    const at = { x: (px + qx) / 2, y: floorY, z: -(py + qy) / 2 };
+    const [dx, dz] = [qx - px, -(qy - py)];
+    // How far it is from the board, along its rows and its columns, and whether it is in front of it.
+    const [u, v] = [(at.x - origin.x) * right.x + (at.z - origin.z) * right.z, (at.x - origin.x) * away.x + (at.z - origin.z) * away.z];
+    const outside = Math.max(0, -SQUARE / 2 - u, u - (width - 0.5) * SQUARE) + Math.max(0, v - (height - 0.5) * SQUARE);
+    const isInFront = v < -SQUARE / 2;
+    // A doorway with a door shut in it hides its grille: one that can't be seen through, straight across, will not do.
+    const through = { x: -dz / Math.hypot(dx, dz), z: dx / Math.hypot(dx, dz) };
+    const from = { x: at.x - through.x * THROUGH, y: floorY + metres(0.8), z: at.z - through.z * THROUGH };
+    const isShut = cast(from, { x: through.x, y: 0, z: through.z }, THROUGH * 2) !== undefined;
+    if (isShut && !asked) return undefined;
+    const yaw = Math.atan2(-dz, dx);
+    // Seen from the floor as it goes up: one nobody would see go up will not do, unless it is asked for.
+    const seen = facing(cast, floor, { at, yaw });
+    if (!seen.isClear && !asked) return undefined;
+    return { doorway: { floor: floorAt, between }, at, yaw, way: wayThrough('doorway', Math.hypot(dx, dz)), seen: seen.view, over: seen.over, worth: (isInFront ? -100 : 0) + (seen.isClear ? 50 : 0) - outside };
+  });
+  const best = placed.filter((one) => one !== undefined).sort((p, q) => q.worth - p.worth)[0];
+  return best && { doorway: best.doorway, at: best.at, yaw: best.yaw, way: { width: best.way.width, springing: best.way.springing, top: best.way.top }, seen: best.seen, over: best.over };
+}
+
+/**
+ * Where the camera stands to see a grille go up: over the shoulder of a dog on one of the floor's squares, facing it, with
+ * nothing in the way of its foot or its middle. For every square, that view where it is clear; and the best of them,
+ * about `SEES_GRILLE.far` from it and straight before it, or over the middle of the floor where none is.
+ */
+function facing(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'right' | 'away' | 'open'>, { at, yaw }: Pick<PushGrille, 'at' | 'yaw'>): { view: View; isClear: boolean; over: (View | undefined)[] } {
+  const { width, open } = floor;
+  const look = (square: number): View => {
+    const { x, z } = squareAt(floor, square);
+    const far = Math.max(0.01, Math.hypot(at.x - x, at.z - z));
+    const back = { x: -(at.x - x) / far, y: 0, z: -(at.z - z) / far };
+    // Back from the dog, away from the grille, as far as the room lets it.
+    const from = { x, y: floor.origin.y + SEES_GRILLE.high, z };
+    const hit = cast(from, back, SEES_GRILLE.back + metres(0.4));
+    const behind = Math.max(0, Math.min(SEES_GRILLE.back, (hit?.distance ?? Infinity) - metres(0.4)));
+    // And a little to one side, so that the dog stands to one side of the picture and not before the grille: whichever
+    // side the room has room for, or neither.
+    const behindAt = { x: x + back.x * behind, y: from.y, z: z + back.z * behind };
+    const side = [1, -1].map((hand) => hand * SEES_GRILLE.aside).find((aside) => {
+      const way = { x: -back.z * Math.sign(aside), y: 0, z: back.x * Math.sign(aside) };
+      return !cast(behindAt, way, Math.abs(aside) + metres(0.4));
+    }) ?? 0;
+    const eye = { x: behindAt.x - back.z * side, y: from.y, z: behindAt.z + back.x * side };
+    // A little down, at the grille's middle, so that what the camera looks at is on the floor beyond it.
+    const [ex, ez] = [at.x - eye.x, at.z - eye.z];
+    return { ...eye, yaw: Math.atan2(-ex, -ez), pitch: Math.atan2(at.y + metres(0.5) - eye.y, Math.hypot(ex, ez)) };
+  };
+  // Its foot and its middle, and both its sides, with nothing in the way: a pillar half across it will not do.
+  const across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+  const half = metres(0.6);
+  const marks = [[0, 0.1], [0, 0.8], [-half, 0.8], [half, 0.8]];
+  const isClear = (view: View) => marks.every(([side, up]) => {
+    const to = { x: at.x + across.x * side - view.x, y: at.y + metres(up) - view.y, z: at.z + across.z * side - view.z };
+    const far = Math.hypot(to.x, to.y, to.z);
+    const hit = cast(view, { x: to.x / far, y: to.y / far, z: to.z / far }, far);
+    return hit === undefined || hit.distance > far - metres(0.6);
+  });
+  const over = [...open.keys()].map((square) => {
+    if (!open[square]) return undefined;
+    const view = look(square);
+    return isClear(view) ? view : undefined;
+  });
+  // Straight in front of it best, for it stands in the middle of a thick wall, and from aside the jambs hide it.
+  const best = [...open.keys()].filter((square) => over[square])
+    .map((square) => {
+      const { x, z } = squareAt(floor, square);
+      const far = Math.hypot(x - at.x, z - at.z);
+      const aside = Math.abs(((x - at.x) * across.x + (z - at.z) * across.z) / Math.max(far, 0.01));
+      return { square, off: Math.abs(far - SEES_GRILLE.far) + aside * 6 };
+    })
+    .sort((p, q) => p.off - q.off)[0];
+  return best ? { view: over[best.square]!, isClear: true, over } : { view: look(Math.floor(floor.height / 2) * width + Math.floor(width / 2)), isClear: false, over };
+}
+
 /** Low behind the dog's shoulder on the square where it comes in, as far back as the room lets it. */
 function closeTo(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'origin' | 'away' | 'right' | 'width'>, entry: number): View {
   const { origin, away, right } = floor;
@@ -310,7 +423,7 @@ function closeTo(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'origin
 }
 
 /** The floor a castle has for a round and a seed, in `room` if one is named. The same castle, round and seed always give the same. */
-export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string): PushFloor | undefined {
+export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string, grille?: Doorway): PushFloor | undefined {
   if (!level.cast) return undefined;
   // The rooms in an order that is the seed's alone, the kinds it suits best first, so that every round of one heist
   // looks along the same order, each from another place in it: rounds 1, 3 and 5 are not in one room where there are
@@ -323,7 +436,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
     .sort((p, q) => p.worth - q.worth)
     .slice(0, ROOMS_LOOKED_AT);
   // Each room tried with its own numbers, so that whether it has a floor does not hang on the rooms tried before it.
-  const tried = (room: Room, size: readonly [number, number], own: Round) => tryRoom(storeys, level, room, own, seed, createRng((seed * 6113 + own * 3307 + [...room.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7)) ^ 0x51d0), size);
+  const tried = (room: Room, size: readonly [number, number], own: Round) => tryRoom(storeys, level, room, own, seed, createRng((seed * 6113 + own * 3307 + [...room.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7)) ^ 0x51d0), size, grille);
   /** The first room in the order with a floor for a round, not one of `avoid` if another will do; its own size first. */
   const first = (own: Round, avoid: ReadonlySet<string>): PushFloor | undefined => {
     for (const size of ROUNDS.filter((one) => one <= own).reverse().map((one) => PUSH[one].size)) {
@@ -341,6 +454,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
   };
   // Round 3 is not where round 1 was, and round 5 is where neither was, where the castle has rooms enough; the rounds
   // between avoid what the round before them avoided, and so are mostly where it was.
+  if (inRoom !== undefined) return first(round, new Set());
   const avoid = new Set<string>();
   for (const odd of ROUNDS.filter((one) => one % 2 === 1 && one < round - (round % 2 === 0 ? 1 : 0))) {
     const room = first(odd, avoid)?.room;

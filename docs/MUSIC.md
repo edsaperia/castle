@@ -31,6 +31,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 | Nearly blown | 15 s behind | 1.13 | scraps of the tune over a fast drum and a drone that climbs |
 | Blown | 30 s behind | 1.27 | two bars in which it all falls down, then the whole tune at a scramble |
 
+- **The last nine seconds** of the countdown, after its warning at ten, have a knock each, on wood and skin, in time with the bar; the last three with the drum's rattle and a low note (`knockAt`).
 - The levels are made from the written tunes **by rule**, so a new character's tune can be played at every level without writing it five times.
 - **A change waits for the bar line** and carries on from the same place in the eight bars. Coming back down needs 2 s past the edge, so it does not flicker (`tension.ts`).
 
@@ -50,7 +51,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 - **Cues** (`game/cues.ts`) are short sounds that begin on the next step of the bar and take their notes from what the bass has there. The music itself plays *taken* and *beat done*. The page plays the rest, by `heistMusic.cue(name)`, as the heist tells of them: *stage done* and *wrong way* (`heist-cue`), and one for each film cut: *wipe*, *iris* and *straight cut* (`heist-cut`).
 - **At a cut between the crew** one thing is heard at a time: the cut's own cue as it begins, in place of *beat done*, and then the next one's tune from the next bar. Something taken is always heard, and nearly always with a straight cut, whose drum falls under its first note. `node test/music/cuts.ts <folder>` makes a file of a heist's cuts.
 - **Still to come, with those parts of the heist:** a lift for each round, a held moment at the offer between rounds, and music for the way out. Each is a scene to add: its theme in `scenes.ts`, and when it is heard in `score.ts`.
-- **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`.
+- **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`. While Fox speaks it goes down by 9 decibels ([NARRATOR.md](NARRATOR.md)).
 - **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It keeps quiet when an iPhone's silent switch is on, and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.
 
 ## The opening: the tavern and the flight
@@ -66,7 +67,7 @@ Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistM
 | `end()` | the tavern is left with no heist | it dies away |
 
 - **The corner** is an effect on the whole band (`PLACES` in `player.ts`): nothing above 1,900 Hz, quieter, and from one side.
-- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said. They have the *Sounds* switch, not the music's ([SOUNDS.md](SOUNDS.md)).
+- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are in the next room, dulled by the wall, for nobody but the crew is in this one ([TAVERN.md](TAVERN.md)). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said. They have the *Sounds* switch, not the music's ([SOUNDS.md](SOUNDS.md)).
 - **One way out:** `src/sounds/speaker.ts` holds the page's only sound context, for the music and everything else, and opens it at the first tap. The tavern, the flight and the castle have to be on one page, or the sound breaks between them.
 
 ## From tune to sound

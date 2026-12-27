@@ -1,33 +1,37 @@
 # The campaign
 
-Seven castles on a road, from small to large. Winning one opens the next, and the better the loot the more stars (Ed, 2026-12-27, [#161](https://github.com/edsaperia/castle/issues/161)). It is what https://edsaperia.github.io/heist/ opens on. The code is `src/campaign/`.
+Seven castles on a road, from small to large. Winning one opens the next, and the better the loot the more stars (Ed, 2026-12-27, [#161](https://github.com/edsaperia/castle/issues/161)). It is what https://edsaperia.github.io/castle/ opens on, and the heist's own site. The code is `src/campaign/`.
 
 ## What the player sees
 
-1. **The map** (`map.html`): the plan's own blue sheet, drawn on in pencil. The castles that are open are links with a name, their house's arms and their stars. By each is its tavern, with a lit window. Those further on are only faint outlines, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
+1. **The map** (`map.html`): a map as in the front of an old fantasy book, in pen and thin washes on parchment (Ed, 2026-12-27: "like a classic fantasy map, not a blueprint"). The castles that are open are links with a name, their house's arms and their stars. By each is its own tavern, with its windows lit, each nicer than the last. The next to try has its name in red. Those further on are cloud and a rumour (*Here be geese*), and the land is drawn only as far as the castles are known, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
 2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
-4. **Every try is another castle** of the same kind: *Once more*, *Try again* and the cog's *New castle* all take a new seed, and *Start again* is not there.
+4. **Every try is another castle** of the same kind: *Once more*, *Try again: another castle* and the cog's *New castle* all take a new seed, and *Start again* is not there.
 5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it.
 
 ## The castles
 
 `castles.ts` is the one list. The map, the addresses and the castle's page all follow it, so a new name, order or size is one line.
 
-| | Castle | House (`house`) | Where | Across | Who plays | Rounds | How hard | Frees |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse |
-| 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat |
-| 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog |
-| 4 | Goosemere | geese (`honk`) | its own water | 80 m | all four | 3 | Usual | |
-| 5 | Peacock Bridge | peacocks (`preen`) | across a river | 96 m | all four | 3 | Usual | |
-| 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | |
-| 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | |
+| | Castle | House (`house`) | Where | Across | Who plays | Rounds | How hard | Frees | Guards |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse | 0 |
+| 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat | 1 |
+| 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog | 1 |
+| 4 | Goosemere | geese (`honk`) | its own water | 88 m | all four | 3 | Usual | | 1 |
+| 5 | Bearbridge | bears (`scratch`) | across a river | 96 m | all four | 3 | Usual | | 2 |
+| 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | | 2 |
+| 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | | 3 |
 
+- **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle from the second on has large rooms: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
+- **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
-- **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
-- **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each sketch is drawn from its recipe: its size, floors, wall, towers, site and gate. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it.
+- **The ids** (`mousehold`) are what players' stars are kept by. Never use one again for another castle. Where one has to change, put the old one in the castle's `was`: its stars and its addresses go on, as Bearbridge's do from `peacock-bridge`. Its tavern is by the new id (`NEAR` in `src/tavern/tables.ts`).
+- **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each has a drawing of its own, by its id: `castlePictures.ts`, with the small thing to find by it (Mousehold's haystack is a wedge of cheese), and `tavernPictures.ts`. The castles are castles and nothing but, each plainly larger than the last (Ed, 2026-12-27: "They should just look like progressively larger castles"), and the crest says whose each is, its stone has a tint of its own (`STONES`, by its roofs' `ROOFS`), and the eye goes to its one grand feature (#213); how wide and high each may be is `wideOf` and `tall`. Both are made from `shapes.ts`, with the map's pen (`pen.ts`, strokes with a nib's thick and thin). They follow the recipes by eye, not by rule, so a castle that is made larger or moved to other land wants its drawing looked at. A new castle needs a drawing of each: `test/mapPictures.test.ts` says so. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it. The land itself (mountains, woods, coast, river, names, milestones, the rumours) is `land.ts`; what is in it belongs to the castle nearest, and comes with it.
+- **The sheet** is a picture, `parchment.webp`, made by `art/map/parchment.py`, and the lettering is IM Fell English (`fell-italic.woff2`, cut down to plain English letters, figures and stops, so an accented name needs it made again; its licence, `fell-licence.txt`, is beside it). Both are kept offline with the rest of the site.
+- **The first five ask for `climbingTower: 'one'`**, a tower outside their wall for the fox to climb, to an open window ([FLOORPLAN.md](FLOORPLAN.md#the-climbing-tower-climbingtowerts)). The last two have such a window by themselves.
 - **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
 
 ## Winning, and stars
@@ -36,7 +40,7 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 
 | | |
 |---|---|
-| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
 | ★★★ | the crown, and three quarters of the rest |
@@ -54,16 +58,16 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 
 ## Addresses
 
-`./?castle=mousehold` is a castle's tavern (with `&heist` on the castle's own site, whose map is at `/castle/map.html`); a seed after it gives that very castle. `./?free` is free play on the heist's site. `map.html?from=mousehold` is the map, with the crew walking on from there.
+`./?castle=mousehold` is a castle's tavern (with `&heist` on the castle's own site, whose map is at `/castle/map.html`); a seed after it gives that very castle. `./?free` is free play on the heist's site; on the castle's own that is `./?heist`, and `./?free` is a castle only to walk in. The cog in every castle has *Back to the map*. `map.html?from=mousehold` is the map, with the crew walking on from there.
 
 ## Not there yet
 
-- The jail: the friend joins on the map, and is not seen to be freed in the castle.
 - The table seats all four, whoever plays.
-- The guards themselves: in a heist nobody walks about yet. A tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
+- The leather that the crew earn from the third castle on.
 
 ## Checks
 
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
+- `test/mapPictures.test.ts`: every castle and tavern has a drawing of its own, that keeps to its place on the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a castle won, the next opened and blown, tried again, and free play. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.

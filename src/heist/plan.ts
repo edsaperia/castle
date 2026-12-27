@@ -2,11 +2,14 @@
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
-import type { WayIn } from '../recipe/criticalRoute';
+import type { PlaceGiven } from '../floorplan/floorPlan';
+import type { PlaceKind, WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
+import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
+import type { Friend } from './friend';
 import type { Sign } from './signs';
 
 /**
@@ -74,10 +77,18 @@ export interface Beat {
   hour: number;
   /** For a beat that picks something up. */
   item?: PlanItem;
+  /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
+  friend?: Friend;
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
-    watch?: Watch };
+    watch?: Watch;
+    /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
+    laid?: unknown;
+    /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
+    isRough?: true;
+    /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
+    work?: DogsWork };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
@@ -87,8 +98,6 @@ export interface Beat {
   leaves: Fact[];
   /** What it makes so for later ones. */
   links?: PlanLink[];
-  /** For a beat that springs somebody from the dungeon: who, from which of its cells, and how it is opened. */
-  friend?: { who: CrewMember; cell: number; by: 'keys' | 'lock' | 'wall' };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
@@ -141,15 +150,32 @@ export interface WayOut {
   target: number;
 }
 
+/** A place where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md): in which room, in which beats, and what it offers a minigame. */
+export interface PlanPlaceShared {
+  id: string;
+  /** A crossing, or the castle's own grand feature. */
+  is: PlaceKind;
+  room: string;
+  floor: number;
+  /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
+  by: { who: CrewMember; beat: number; endsThere: boolean }[];
+  offers: PlaceGiven['offers'];
+}
+
 export interface Plan {
   /** The castle's seed: the same castle and seed always give the same plan. */
   seed: number;
+  /** Those who come in. */
   crew: CrewMember[];
+  /** Who is locked up here, to join them. */
+  friend?: CrewMember;
   beats: Beat[];
   /** For a castle built round its heist: where each of the crew starts. Without it, there is only the fox, at the gate. */
   starts?: Start[];
   /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
   signs?: Sign[];
+  /** For the same: where the ways of two of them cross, if it was asked for and the beats came out so. */
+  places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
   /** The doors that links keep shut until they are opened (links.ts). */
@@ -158,3 +184,7 @@ export interface Plan {
 
 /** The plan's whole target, in seconds. */
 export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { target }) => sum + target, 0);
+
+/** Who is of the crew once so many of the plan's beats are done: those who came in, and whoever has been sprung by then. The beat it was blown on was not done. */
+export const crewAfter = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>, done: number, blownOn?: number): CrewMember[] =>
+  [...crew, ...beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== blownOn && !crew.includes(friend.who) ? [friend.who] : []))];

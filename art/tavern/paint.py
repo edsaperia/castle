@@ -1,6 +1,6 @@
-"""Makes the page's files from what room.py rendered: src/tavern/pictures/*.webp, shapes.bin and shapes.json.
+"""Makes the page's files from what room.py rendered: src/tavern/pictures/<tavern>/*.webp, shapes.bin and shapes.json.
 
-    python art/tavern/paint.py <folder from room.py> [--strokes 5] [--quality 82] [--out src/tavern/pictures]
+    python art/tavern/paint.py <folder from room.py> [--strokes 5] [--quality 82] [--tavern corner]
 
 Needs numpy, opencv-python-headless, Pillow and OpenEXR. Each picture is one light's, on one layer, painted over with brush strokes that
 follow the forms: the strokes are found once, from all the lights together, so that every light has the same.
@@ -8,6 +8,7 @@ follow the forms: the strokes are found once, from all the lights together, so t
 import argparse
 import json
 import os
+import re
 
 import cv2
 import numpy as np
@@ -18,8 +19,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument('folder')
 parser.add_argument('--strokes', type=float, default=5)
 parser.add_argument('--quality', type=int, default=92)
-parser.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '../../src/tavern/pictures'))
+parser.add_argument('--tavern', default='corner')
+parser.add_argument('--out', help='instead of src/tavern/pictures/<tavern>')
 args = parser.parse_args()
+args.out = args.out or os.path.join(os.path.dirname(__file__), '../../src/tavern/pictures', args.tavern)
 os.makedirs(args.out, exist_ok=True)
 
 LIGHTS = ('candle', 'fire', 'moon')
@@ -100,12 +103,18 @@ def strokes(pictures, guide, radius):
     return out / mass[..., None]
 
 
-# The plan between two scenes has its pictures by its own code.
-TABLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/heist/scenes/pictures')
+# The plan between two scenes has the corner's pictures by its own code, and any other tavern's with that tavern.
+TABLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/heist/scenes/pictures') if args.tavern == 'corner' else args.out
 tables = [kind for kind in ('above', 'slant') if os.path.exists(os.path.join(args.folder, f'{kind}-candle.exr'))]
 for kind in tables:
     # The table from straight over the plan, or aslant (room.py --above, --slant): one picture, lit as the page lights the room, for nothing moves in it.
     burns = {'candle': 2.3, 'fire': 0.5, 'moon': 1.2}
+    if args.tavern != 'corner':
+        # As the page burns them in that tavern's room.
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/tavern/taverns.ts')) as file:
+            said = re.search(rf"^  {args.tavern}: .*burns: {{ candle: ([\d.]+), fire: ([\d.]+), moon: ([\d.]+) }}", file.read(), re.M)
+        burns = dict(zip(('candle', 'fire', 'moon'), map(float, said.groups())))
+        burns['moon'] = min(burns['moon'], 1.5)     # the sheet is the same blue on every table
     lit = sum(read(f'{kind}-{light}')[..., :3] * burns[light] for light in LIGHTS)
     root = np.cbrt(np.maximum(lit, 0))
     painted = strokes(root, np.sqrt(np.clip(lit @ np.array([0.3, 0.55, 0.15], np.float32), 0, 1.5)), args.strokes * lit.shape[1] / 2048 * 0.55) ** 3

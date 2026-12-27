@@ -29,6 +29,8 @@ import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
+import { keepTable } from './files';
+import { ANY_TABLE, homeAt, wordsFor, type Table } from './tables';
 import { createWaiting, type Waiting } from './waiting';
 
 export interface OpeningPage {
@@ -55,8 +57,12 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** The narrator, who says each line of the briefing, and how it went. */
+  tell(line: string | undefined): void;
+  /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
+  table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; toMap(): void; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -124,6 +130,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The narrator's lines, while the briefing lasts, or how the heist went. */
   let briefing: ReturnType<typeof narrate> | undefined;
   let outcome: Narration | undefined;
+  /** Who is at the table now. */
+  let seated: Table['crew'] = [];
   /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
   /** The fox is over the wall, and the camera stays there until the change to somebody else has begun. */
@@ -150,9 +158,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** A castle made with no table over it: the fox goes on its wall as soon as that is found. */
   let isForWall = false;
   let isOut = false;
-  /** `?tavern=no` is for whoever wants the road, such as the browser checks; and a minigame that the address asks for begins by itself. */
+  /** `?tavern=no` is for whoever wants the road, such as the browser checks; and a minigame that the address asks for begins by itself, or in a heist that begins at its beat (`?try=`). */
   const address = new URLSearchParams(location.search);
-  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame');
+  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame') && !address.has('try');
   /** Where the climber is, and how long the last picture stood. */
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
@@ -226,21 +234,24 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     page.music.tavern({ flight: FLIES_FOR });
     whole = document.createElement('div');
     whole.id = 'tavern';
+    const table = page.table?.() ?? ANY_TABLE;
+    const crew = seated = home ? homeAt(table, page.campaign?.isWon() ?? page.heist.clock.state === 'done') : table.crew;
     const picture = document.createElement('canvas');
     picture.className = 'tavern-picture';
-    picture.setAttribute('aria-label', 'A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
+    picture.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
     lines = document.createElement('canvas');
     lines.setAttribute('aria-hidden', 'true');
     lines.hidden = true;
     whole.append(picture, lines);
     body.append(whole);
     try {
-      const made = await createTavern(picture, 1);
+      const made = await createTavern(picture, 1, { at: table.at, crew });
       if (own !== opened) {
         made.dispose();
         return;
       }
       tavern = made;
+      keepTable(table);
       tavern.showPlan(blueprint, home);
       if (floors) tavern.showInWindow(floors);
       if (home) comeHome();
@@ -263,10 +274,18 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   function comeHome() {
     const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
-    tavern!.back(clock.state === 'done' ? taken : []);
+    const loot = clock.state === 'done' ? taken : [];
+    tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
+      page.tell(undefined);
       outcome?.remove();
       outcome = undefined;
+      // A friend who was freed is not there before they are, so the table is laid again without them.
+      if (seated.length !== (page.table?.() ?? ANY_TABLE).crew.length) {
+        void open();
+        page.another();
+        return;
+      }
       tavern!.sitDown();
       go('table');
       page.another();
@@ -274,6 +293,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     };
     const usual = outcomeOf(plan, clock, names, story);
     const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }] };
+    page.tell(told.words);
     outcome = showOutcome(whole!, told, choices);
   }
 
@@ -288,6 +308,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** Takes the table away and gives its memory back. */
   function close() {
     menu?.remove();
+    if (briefing || outcome) page.tell(undefined);
     briefing?.remove();
     outcome?.remove();
     [briefing, outcome] = [undefined, undefined];
@@ -330,9 +351,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (i < known.length) return known[i];
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
-      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand)[i - known.length];
+      // Only whoever is at the table is spoken to.
+      const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
+      page.tell(said?.words);
       tavern?.address(said?.who);
       tavern?.look(!said ? 'all' : said.who ?? 'plan');
     }, () => {
@@ -361,7 +385,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     flight = toAbove ? thenLookDown(toAbove, camera) : yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox }, at.level);
     yield;
     waiting?.dispose();
-    waiting = flight && tavern && createWaiting(at, flight);
+    waiting = flight && tavern && createWaiting(at, flight, (page.table?.() ?? ANY_TABLE).crew);
     waiting?.advance(0);
     for (const { object, material } of waiting?.figures ?? []) page.addFigure(object, material);
   }
@@ -466,6 +490,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       isForWall = stage === 'over';
     },
     failed(words) {
+      if (briefing) page.tell(undefined);
       briefing?.remove();
       briefing = undefined;
       whole?.classList.remove('is-briefing');

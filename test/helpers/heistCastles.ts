@@ -9,6 +9,7 @@ import { nameRooms, type NamedRoom } from '../../src/heist/places';
 import type { Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
+import { piecesOf, withPieces } from '../../src/castle/pieceLevel';
 
 export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
 
@@ -18,7 +19,8 @@ export function heistInHooks(seed: number, done: (castle: HeistCastle) => void) 
   let built: ReturnType<typeof planFor> | undefined;
   beforeAll(() => { built = planFor(settle({}, seed), seed, true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(built!.plan); }, 60_000);
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
+  // With what the movement knows of its pieces, as the page has it: what one hops onto, and the doors that stand open.
+  beforeAll(() => { level = withPieces(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]), piecesOf(dressed)); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));

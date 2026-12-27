@@ -16,6 +16,11 @@ from crewkit import CLOTH, FUR, hexrgb, unit, A
 
 Q = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # to the game's axes: it faces -z, its right is +x, up is +y
 F, MOVES = load(sys.argv[1])
+# An outfit's file has no clips: the game takes them from the animal's own.
+OUTFIT = int(sys.argv[sys.argv.index('--outfit') + 1]) if '--outfit' in sys.argv else 2
+if OUTFIT != 2:
+    from outfits import dressed
+    dressed(F, OUTFIT)
 CLIPS = MOVES.CLIPS
 place = lambda p: (np.asarray(p, float) @ Q.T) * F.SCALE
 SIZE = 512
@@ -262,7 +267,7 @@ def main(out):
     # one bone's turns or its moves in one clip: the bone (and 32768 if it is its moves), how many keys it has, and where they
     # begin. Its keys are evenly spread over the clip, and one alone stands for all of it.
     about, told, tracks, turns, moves = {}, {}, [], [], []
-    for name, c in CLIPS.items():
+    for name, c in (CLIPS if OUTFIT == 2 else {}).items():
         n = c['frames'] + 1
         R, move = {b: [] for b in bones}, []
         for i in range(n):
@@ -315,7 +320,7 @@ def main(out):
         about[name] = {'tracks': len(tracks) - first, 'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {}),
                        **({'marks': c['marks']} if c['marks'] else {}), **told_of(c), **({'isAway': away} if any(away) else {})}
     assert len(turns) < 65536 and len(moves) < 65536
-    told = [g.view(np.array(x, kind).tobytes()) for x, kind in ((tracks, 'u2'), (turns, 'i2'), (moves, 'f4'))]
+    told = [g.view(np.array(x, kind).tobytes()) for x, kind in ((tracks, 'u2'), (turns, 'i2'), (moves, 'f4'))] if about else None
 
     g.shared = None
     image = g.view(png)
@@ -331,7 +336,7 @@ def main(out):
         'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
-        'extras': {'clips': about, 'tracks': told[0], 'turns': told[1], 'inThree': True, 'moves': told[2], 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
+        'extras': {**({'clips': about, 'tracks': told[0], 'turns': told[1], 'inThree': True, 'moves': told[2]} if about else {}), 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
                    # Where one that goes on all fours has what it carries: in its mouth.
                    **({'mouthAt': [round(float(v), 4) for v in place(F.MOUTH_AT)]} if hasattr(F, 'MOUTH_AT') else {})},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],

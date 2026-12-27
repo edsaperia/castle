@@ -2,8 +2,11 @@
 // picked up and put down, birds and the owl, and the loops of a torch and the wind. Plain samples: `world.ts` puts them in
 // their places. Each has a few versions, so that no two steps are quite the same.
 import { createRng, type Rng } from '../rng';
+import type { HouseName } from '../houses';
 import { bandPass, chain, endSoftly, highPass, lowPass, noise, wander } from '../music/sound/filters';
 import { fire, goesRound } from './air';
+import { HOUSE_SOUNDS, houseSound, isHouseSound, type HouseSound } from './houseSounds';
+import { AH, blank, burst, creak, EH, grains, grunts, MM, OH, OO, ring, sigh, whistle, type Syllable } from './shaping';
 
 /** What a paw comes down on. */
 export type Surface = 'stone' | 'tile' | 'wood' | 'rug' | 'grass' | 'gravel';
@@ -13,23 +16,28 @@ export type EffectName =
   | `step on ${Surface}` | 'claws' | 'board creaks' | 'landing' | 'jump'
   | 'climbing' | 'hook thrown' | 'hook bites' | 'rope creaks'
   | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
-  | 'taken' | 'put down'
+  | 'taken' | 'put down' | 'strains' | 'catches a breath'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
   | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
-  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'thunder'
+  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
+  | HouseSound
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
+
+/** Something of every sound of the houses' own. */
+export const mapped = <T>(of: (own: (typeof HOUSE_SOUNDS)[HouseSound]) => T): Record<HouseSound, T> => Object.fromEntries(Object.entries(HOUSE_SOUNDS).map(([name, own]) => [name, of(own)])) as Record<HouseSound, T>;
 
 /** How many versions of each there are. */
 export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'step on stone': 5, 'step on tile': 5, 'step on wood': 5, 'step on rug': 4, 'step on grass': 5, 'step on gravel': 5, claws: 4, 'board creaks': 3, landing: 2, jump: 2,
   climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
-  taken: 2, 'put down': 2,
+  taken: 2, 'put down': 2, strains: 3, 'catches a breath': 3,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
   'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
-  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, thunder: 2,
+  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, bonk: 2, 'guard snores': 3, thunder: 2,
+  ...mapped(({ versions }) => versions),
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
 /** The sampling rate they are made at: enough for all they have. */
@@ -39,116 +47,24 @@ export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readon
   rain: { seconds: 9, rate: 24000 }, river: { seconds: 13, rate: 16000 }, lapping: { seconds: 19, rate: 8000 }, sea: { seconds: 34, rate: 12000 }, fountain: { seconds: 8, rate: 24000 },
 };
 /** Those with nothing high in them are made at a lower rate, for a phone's memory. */
-const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
-export const rateOf = (name: EffectName): number => LOWER[name] ?? EFFECT_RATE;
+const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
+export const rateOf = (name: EffectName): number => (isHouseSound(name) ? HOUSE_SOUNDS[name].rate : LOWER[name]) ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
-export type EffectGroup = 'always' | 'minigames' | 'guards' | 'storm' | 'clatter';
-const GROUPED: Readonly<Record<Exclude<EffectGroup, 'always'>, readonly EffectName[]>> = {
+export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter';
+const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter', readonly EffectName[]>> = {
   minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
-  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans'],
+  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
   clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
 };
 export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
-  if (group !== 'always') return GROUPED[group];
-  const others = new Set(Object.values(GROUPED).flat());
+  // A house's own are made only where its guards are.
+  if (group.startsWith('guards of ')) return (Object.keys(HOUSE_SOUNDS) as HouseSound[]).filter((name) => group === `guards of ${HOUSE_SOUNDS[name].house}`);
+  if (group !== 'always') return GROUPED[group as keyof typeof GROUPED];
+  const others = new Set<EffectName>([...Object.values(GROUPED).flat(), ...(Object.keys(HOUSE_SOUNDS) as HouseSound[])]);
   return (Object.keys(VERSIONS) as EffectName[]).filter((name) => !others.has(name));
 };
-
-const blank = (seconds: number, rate: number) => new Float32Array(Math.round(seconds * rate));
-
-/** Adds a burst of filtered noise that comes at once, or within `rises`, and dies by a factor of e in `dies` seconds. */
-function burst(out: Float32Array, rate: number, rng: Rng, { at = 0, size, dies, rises = 0.0008, filter }: { at?: number; size: number; dies: number; rises?: number; filter: (x: number) => number }): void {
-  const start = Math.round(at * rate);
-  for (let k = 0; start + k < out.length && k < (rises + dies * 8) * rate; k++) {
-    const t = k / rate;
-    out[start + k] += size * filter(noise(rng)) * (t < rises ? t / rises : Math.exp(-(t - rises) / dies));
-  }
-}
-
-/** Adds something that rings: each pitch in Hz, how fast it dies per second, and its size. */
-function ring(out: Float32Array, rate: number, at: number, modes: readonly (readonly [hertz: number, dies: number, size: number])[]): void {
-  const start = Math.round(at * rate);
-  for (const [hertz, dies, size] of modes) {
-    for (let k = 0; start + k < out.length && k < (8 / dies) * rate; k++) {
-      const t = k / rate;
-      out[start + k] += size * Math.min(1, t / 0.0007) * Math.exp(-dies * t) * Math.sin(2 * Math.PI * hertz * t);
-    }
-  }
-}
-
-/** Many small grains, as of gravel or grass, within `seconds`, thickest in the middle. */
-function grains(out: Float32Array, rate: number, rng: Rng, { count, seconds, low, high, dies, size }: { count: number; seconds: number; low: number; high: number; dies: number; size: number }): void {
-  for (let n = 0; n < count; n++) {
-    const at = seconds * (rng() + rng()) / 2;
-    burst(out, rate, rng, { at, size: size * (0.3 + 0.7 * rng() ** 2), dies: dies * (0.5 + rng()), filter: bandPass(rate, low * (high / low) ** rng(), 1.2) });
-  }
-}
-
-/** A whistle that glides through its pitches: `[seconds, Hz, size]`, as birds do. */
-function whistle(out: Float32Array, rate: number, at: number, points: readonly (readonly [seconds: number, hertz: number, size: number])[], rough = 0, rng?: Rng): number {
-  let phase = 0;
-  const end = points.at(-1)![0];
-  for (let k = 0, i = 0; k < end * rate; k++) {
-    const t = k / rate;
-    while (i < points.length - 2 && t >= points[i + 1][0]) i++;
-    const [[from, low, soft], [to, high, loud]] = [points[i], points[i + 1]];
-    const share = (t - from) / (to - from);
-    phase += (low * (high / low) ** share) / rate;
-    const own = Math.round(at * rate) + k;
-    if (own < out.length) out[own] += (soft + (loud - soft) * share) * (Math.sin(2 * Math.PI * phase) + rough * (rng ? noise(rng) : 0));
-  }
-  return at + end;
-}
-
-/** A creak: something that sticks and slips, faster and slower, through the wood or the rope that it shakes. */
-function creak(rate: number, rng: Rng, seconds: number, slips: readonly [from: number, to: number], body: readonly number[]): Float32Array {
-  const out = blank(seconds + 0.1, rate);
-  const wood = body.map((hertz) => bandPass(rate, hertz * (1 + 0.08 * noise(rng)), 9));
-  let phase = 0;
-  for (let k = 0; k < out.length; k++) {
-    const t = k / rate / seconds;
-    if (t < 1) phase += (slips[0] + (slips[1] - slips[0]) * t) * (1 + 0.25 * noise(rng)) / rate;
-    const slip = phase >= 1 && t < 1 ? 1 : 0;
-    if (slip) phase -= 1;
-    const x = slip * (0.5 + 0.5 * rng()) * Math.sin(Math.PI * Math.min(1, t)) * 14;
-    for (const one of wood) out[k] += one(x);
-  }
-  return out;
-}
-
-/** A breath through a small nose, or a mouth: how long, and from which pitch to which in Hz. */
-function sigh(out: Float32Array, rate: number, rng: Rng, at: number, seconds: number, [from, to]: readonly [number, number], size: number): void {
-  const [start, end, hush] = [bandPass(rate, from, 1.3), bandPass(rate, to, 1.3), lowPass(rate, 5200)];
-  const count = Math.round(seconds * rate);
-  for (let k = 0; k < count && Math.round(at * rate) + k < out.length; k++) {
-    const share = k / count;
-    const x = noise(rng);
-    out[Math.round(at * rate) + k] += size * hush(start(x) * (1 - share) + end(x) * share) * Math.sin(Math.PI * share ** 0.8) ** 1.5;
-  }
-}
-
-/** How a man grunts it: each syllable's length, the pitch it goes from and to as shares of his own, its vowel, its size and the gap after it. */
-type Syllable = readonly [seconds: number, from: number, to: number, vowel: readonly [number, number], size: number, gap: number];
-const [OO, OH, AH, EH, MM] = [[320, 780], [470, 850], [720, 1150], [540, 1650], [240, 1000]] as const;
-/** `rough` is how much of the voice is breath and gravel. */
-function grunts(rate: number, rng: Rng, pitch: number, syllables: readonly Syllable[], rough = 0.06): Float32Array {
-  const out = blank(syllables.reduce((sum, [seconds, , , , , gap]) => sum + seconds + gap, 0.08), rate);
-  let [at, phase] = [0.02, 0];
-  for (const [seconds, from, to, vowel, size, gap] of syllables) {
-    const mouth = [bandPass(rate, vowel[0], 4), bandPass(rate, vowel[1], 6)];
-    const [start, count] = [Math.round(at * rate), Math.round(seconds * rate)];
-    for (let k = 0; k < count; k++) {
-      const share = k / count;
-      phase += (pitch * (from + (to - from) * share) * (1 + 0.012 * Math.sin((2 * Math.PI * 5.5 * k) / rate))) / rate;
-      const x = Math.exp(14 * (Math.cos(2 * Math.PI * phase) - 1)) - 0.1 + rough * noise(rng);
-      if (start + k < out.length) out[start + k] += size * Math.sin(Math.PI * share ** 0.7) ** 0.6 * (mouth[0](x) + 0.6 * mouth[1](x));
-    }
-    at += seconds + gap;
-  }
-  return out.map(lowPass(rate, 2600));
-}
 
 /** Makes one version of a sound. */
 export function effect(name: EffectName, version: number, rate = rateOf(name)): Float32Array {
@@ -157,6 +73,7 @@ export function effect(name: EffectName, version: number, rate = rateOf(name)): 
 }
 
 function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
+  if (isHouseSound(name)) return houseSound(name, rate, rng);
   const about = (value: number, by = 0.12) => value * (1 + by * noise(rng));
   switch (name) {
     // A soft pad: a dull tap, and the leather or fur that brushes after it.
@@ -382,6 +299,18 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       sigh(out, rate, rng, 0.01, about(0.5), [1500, 800], 1);
       return out;
     }
+    // Shut-mouthed, and let go: whoever it is, by the pitch it is played at.
+    case 'strains': {
+      const out = grunts(rate, rng, about(128, 0.05), [[about(0.16), 0.95, 1.12, MM, 0.8, 0.01], [about(0.1), 1.1, 0.8, EH, 0.6, 0.12]], 0.14);
+      sigh(out, rate, rng, 0.24, 0.13, [900, 600], 0.5);
+      return out;
+    }
+    // In, quick and small, and held.
+    case 'catches a breath': {
+      const out = blank(0.34, rate);
+      sigh(out, rate, rng, 0.01, about(0.17), [about(900), about(2100)], 1);
+      return out;
+    }
     case 'gasps': {
       const out = blank(1.3, rate);
       sigh(out, rate, rng, 0.01, 0.28, [1700, 850], 1.1);
@@ -512,6 +441,24 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       return own;
     }
     case 'guard groans': return grunts(rate, rng, about(120, 0.05), [[0.08, 1.5, 1.3, AH, 1, 0.03], [about(0.7), 1.1, 0.62, OH, 0.7, 0]], 0.16);
+    // By hand, and as in a cartoon: something hollow, whose note drops as it lands, on a tin hat that rings after it.
+    case 'bonk': {
+      const out = blank(0.7, rate);
+      const note = about(560, 0.04);
+      whistle(out, rate, 0, [[0, note, 1], [0.045, note * 0.74, 0.8], [0.3, note * 0.7, 0]]);
+      ring(out, rate, 0, [[note * 0.5, 24, 0.5], [note * 2.3, 40, 0.25]]);
+      ring(out, rate, 0.012, [[about(1870), 9, 0.12], [about(2930), 13, 0.07]]);
+      burst(out, rate, rng, { size: 1, dies: 0.008, filter: lowPass(rate, 1400) });
+      return out;
+    }
+    // In, rattling, and out again with a small whistle.
+    case 'guard snores': {
+      const out = blank(2.6, rate);
+      out.set(grunts(rate, rng, about(62, 0.06), [[about(0.95), 0.85, 1.15, EH, 1, 0]], 0.5));
+      sigh(out, rate, rng, 1.2, 1.1, [900, 520], 0.3);
+      whistle(out, rate, 1.4, [[0, about(1150), 0], [0.3, about(1050), 0.05], [0.75, about(820), 0]]);
+      return out;
+    }
     // It cracks, if it is near, and rolls on round the hills.
     case 'thunder': {
       const seconds = 6.5;

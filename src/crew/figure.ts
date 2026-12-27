@@ -10,8 +10,8 @@ import type { Animal, CoreBone, Reach } from './animal';
 import { SHIN, THIGH, type Limb, type Pose } from './motion';
 import { createModelFigure, dressFor } from './storybook/modelFigure';
 
-/** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. */
-export type Attachment = 'handL' | 'handR' | 'back' | 'head';
+/** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. `grip` is in the right paw, turned as what it grips is: +y is up out of the fist, by the thumb. */
+export type Attachment = 'handL' | 'handR' | 'grip' | 'back' | 'head';
 
 /** Where each bone is at rest, from the root. */
 function restPlaces({ bones }: Animal): Record<string, THREE.Vector3> {
@@ -128,7 +128,7 @@ export function createFigure(animal: Animal, shared?: THREE.MeshLambertMaterial)
   return animal.model ? createComingFigure(animal, animal.model, material, !shared) : createPartsFigure(animal, material, !shared);
 }
 
-const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'back', 'head'];
+const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'grip', 'back', 'head'];
 
 /** An animal with a model file, drawn from its plain parts until its file has come: then it changes, wherever it is and whatever it has on. */
 function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>, material: THREE.MeshLambertMaterial, isOwn: boolean): Figure {
@@ -199,7 +199,7 @@ function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, 
     return place;
   };
   const attachments: Record<Attachment, THREE.Object3D> = {
-    handL: core.handL, handR: core.handR, back: hung(core.chest, animal.backAt), head: hung(core.head, animal.crownAt),
+    handL: core.handL, handR: core.handR, grip: core.handR, back: hung(core.chest, animal.backAt), head: hung(core.head, animal.crownAt),
   };
 
   const body = new THREE.Group();

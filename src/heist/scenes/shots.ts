@@ -129,6 +129,46 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
   };
 }
 
+/** Two together: how far off, 2.7 m, and no nearer than this if it can be helped. */
+const [OF_TWO, TOO_NEAR] = [metres(2.7), metres(1.1)];
+
+/**
+ * Two who stand before each other, from wherever both faces are seen best: from the side, one on the left and one on the
+ * right, as low and as far off as the room lets it. Somebody else's cell may be at the end of a passage no wider than
+ * its door, so it may have to look down on them. `better` is the side of them with nothing in the way that `level` does
+ * not know of, as an open door. It moves in on them a little, and round.
+ */
+export function shotOfTwo(level: Level, one: Subject, other: Subject, better: readonly [x: number, z: number]): Shot {
+  const [a, b] = [faceOf(one), faceOf(other)];
+  const about = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - metres(0.12), z: (a.z + b.z) / 2 };
+  const across = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  const sees = (from: Spot, to: Spot) => {
+    const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const long = Math.hypot(dx, dy, dz);
+    return !level.cast || (level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.1);
+  };
+  // A little from the shorter one's side: from the other, the taller one hides them as they hug.
+  const shorter = Math.sign(FACE[one.who] - FACE[other.who]);
+  let best = { round: across + Math.PI / 2, high: 0.2 };
+  let most = -Infinity;
+  for (const high of [0.12, 0.3, 0.5, 0.75, 1]) {
+    for (let i = 0; i < 24; i++) {
+      const round = across + ((i + 0.5) / 24) * 2 * Math.PI;
+      // As it is at both ends of its way round, and at its middle.
+      const views = [-0.12, 0, 0.12].map((on) => { const free = clearTo(level, about, round + on, high, OF_TWO); return { free, at: viewOf({ about, round: round + on, high, far: free }) }; });
+      const far = Math.min(...views.map(({ free }) => free));
+      const { at } = views[1];
+      const isSeen = (face: Spot) => views.every((view) => sees(view.at, face));
+      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 2) - (isSeen(b) ? 0 : 2) - (far < TOO_NEAR ? 1.5 : 0);
+      if (worth > most) [best, most] = [{ round, high }, worth];
+    }
+  }
+  return (share) => {
+    const round = best.round + (share - 0.5) * 0.24;
+    return viewOf({ about, round, high: best.high, far: clearTo(level, about, round, best.high, OF_TWO * (1.06 - 0.12 * ease(share))) });
+  };
+}
+
 /** How each of them is found in a room: how high the camera looks from, how far off, and how long it stays wide, as a share. */
 const FOUND: Readonly<Record<CrewName, { readonly high: readonly number[]; readonly far: number; readonly stays: number }>> = {
   // The fox as on a stage; the mouse from far above, small in a large room; the bat from below, up to its ears; the dachshund level and in no hurry.

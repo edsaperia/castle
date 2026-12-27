@@ -7,6 +7,7 @@ import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
+import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { onlyPurposes, walksOf } from './askedRooms';
@@ -57,13 +58,18 @@ export interface Model {
   furniture?: { design: string; timber: Timber; depth: number };
   /** For a tapestry of arms: whose. */
   house?: { seed: number; house: number };
+  /** In a castle that is somebody's, the house whose livery a carpet, a banner or a tapestry is dyed in (#213). */
+  livery?: HouseName;
   /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
   painting?: PaintingChoice;
 }
 
+/** What is dyed in the livery of the house whose castle it is (#213). */
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
+
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -82,6 +88,8 @@ export interface Furnishing {
   more?: readonly Block[];
   /** It can be knocked over (src/clatter/), which draws it and is in the player's way instead. */
   isLoose?: true;
+  /** A door's leaf standing open: whether its hinge is on its left as one faces its front, and the wall beside its way on its front. */
+  leaf?: { hingeOnLeft: boolean; wallOnFront: boolean };
 }
 
 export interface Furnishings { models: Model[]; pieces: Furnishing[] }
@@ -147,7 +155,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** A castle keeps to two of the tapestry designs, and to a few versions of anything. */
   const designs = [...TAPESTRY_DESIGNS].sort((a, b) => chance(`tapestries ${a}`) - chance(`tapestries ${b}`)).slice(0, 2);
 
-  function add(model: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null, more?: readonly Block[]) {
+  /** Whose castle this is, if anybody's: its carpets, banners and tapestries are dyed in their livery. */
+  const ownHouse = houseOf(plan.seed);
+  function add(given: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null, more?: readonly Block[]) {
+    // A house's banners come in two forms of its arms (`liveryArms`), so two versions, each made once.
+    const model = ownHouse && LIVERY_KINDS.has(given.kind) ? { ...given, livery: ownHouse, ...(given.kind === 'Banner' && { version: given.version % 2 }) } : given;
     const key = modelKey(model);
     if (!numbers.has(key)) {
       numbers.set(key, models.length);
@@ -444,7 +456,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   type OnWalls = readonly (readonly [(room: Room, wall: PlainWall) => boolean, number])[];
   function dressWalls(room: Room, low: OnWalls, high: OnWalls = low) {
     for (const wall of plainWalls(room)) {
-      if (armed.has(wall.name)) continue;
+      // Up a bell tower one looks at its bells.
+      if (armed.has(wall.name) || (room.rises && wall.floor > room.floor)) continue;
       if (lowBefore.has(wall.name)) {
         if (chance(`over ${wall.name}`) < 0.55) hangPainting(room, wall);
         continue;
@@ -465,7 +478,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;
@@ -511,7 +524,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
 
   // The chambers' furniture (docs/FURNITURE.md).
-  const taste = tasteOf(chance);
+  const taste = tasteOf(chance, ownHouse);
   /** What each room chosen so far is for. */
   const purposes = new Map<string, Purpose>();
   const besides = new Map<string, Set<string>>();
@@ -519,6 +532,20 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const [one, other] = between.map((cell) => storeys.at(floor, cell));
     if (kind === 'open' || typeof one !== 'object' || typeof other !== 'object' || one === other) continue;
     for (const [a, b] of [[one.id, other.id], [other.id, one.id]]) besides.set(a, (besides.get(a) ?? new Set()).add(b));
+  }
+
+  /** Where one of the heist's crew comes into the room of their stop, if they come from another. */
+  function doorOf({ id, cells, floor }: Room): [number, number] | undefined {
+    const isIn = (spot: { floor: number; cell: string } | undefined) => spot !== undefined && spot.floor === floor && cells.includes(spot.cell);
+    const stop = plan.critical?.stops.find((one) => one.given && one.room === id && !one.asked.wayIn);
+    const way = plan.critical?.ways.find((one) => one.asked.to === stop?.asked.id);
+    const before = way?.given ? way.rooms.at(-2) : undefined;
+    const steps = walksOf(plan).flatMap((route) => route.flatMap((to, i) => (isIn(to) && i > 0 && !isIn(route[i - 1]) ? [[route[i - 1].cell, to.cell]] : [])));
+    const isFrom = (cell: string) => { const beside = storeys.at(floor, cell); return typeof beside === 'object' && beside.id === before; };
+    const doors = plan.openings.filter((one) => one.floor === floor && one.between.some((cell) => cells.includes(cell)));
+    // The way from the window that is climbed to is not among the heist's ways, but furniture is kept off it too.
+    const door = doors.find(({ between }) => before && between.some(isFrom)) ?? doors.find(({ between }) => steps.some((step) => step.every((cell) => between.includes(cell))));
+    return door ? [(door.edge[0][0] + door.edge[1][0]) / 2, (door.edge[0][1] + door.edge[1][1]) / 2] : undefined;
   }
 
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
@@ -540,7 +567,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
       if (placed.length) break;
     }
     // One chain is enough for anybody.
@@ -599,11 +626,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
-  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room' };
+  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower' };
   for (const room of plan.rooms) {
     const purpose = room.purpose && OF_PURPOSE[room.purpose];
     if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);
   }
+  // The walk that somebody comes to has desks along its wall; others are bare.
+  const walked = plan.critical?.stops.find(({ asked }) => asked.purpose === 'cloister');
+  for (const room of plan.rooms) if (walked?.given && room.id === walked.room && room.kind === 'cloister') furnishChamber(room, 'cloister');
   for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 

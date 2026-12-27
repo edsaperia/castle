@@ -39,15 +39,31 @@ push, so the search is of the same two moves. Every state it reaches can be solv
 start is chosen with the dog at its way in, whose best solution is in the round's band and which has the most **false
 starts** (first moves that bring it no nearer), and no crate already on a plate if it can help it.
 
-**How hard:** the number of moves of crates in the best solution, and the false starts.
+**That needs thinking** (`greedy.ts`). Three players out of three found the first puzzles easy: with pulling, almost any
+move can be undone, and the answer is plain. So the 40 likeliest starts are each played by a **greedy player**, who does
+not plan ahead: each time it makes the move of a crate that leaves the crates nearest their plates, each crate to a plate
+of its own, and of those the one it walks least for; it remembers its last eight places and goes back to none of them if
+it can help it, and begins again when it can't. The start is the one where
+- going greedily goes **the long way** most often: a greedy move that leaves the best solution no shorter is a
+  **detour**; and
+- the greedy player, with three times the par, **does not finish**.
 
-| Round | Floor | Crates | Best solution | Par |
-|---|---|---|---|---|
-| 1 | 6×4 | 2 | 5–7 moves | 25 s |
-| 2 | 7×4 | 2 | 8–11 | 35 s |
-| 3 | 7×5 | 3 | 11–15 | 50 s |
-| 4 | 8×5 | 3 | 14–19 | 65 s |
-| 5 | 9×5 | 3 | 18–24 | 85 s |
+And **barrels**, too heavy for Dog to shift, are laid on the floor in three ways each round, and the puzzle of the three
+that most needs thinking is kept: they make ways one square wide, where a pull needs room behind the dog, and an order
+the crates must go in. None in round 1, six in round 5. Pulling stays: "pushing and pulling" are Ed's own words.
+
+**How hard:** the number of moves of crates in the best solution, and how often going greedily goes the long way.
+
+| Round | Floor | Crates | Barrels | Best solution | Par | Detours | Greedy player fails |
+|---|---|---|---|---|---|---|---|
+| 1 | 6×4 | 2 | 0 | 5–7 moves | 25 s | about 3 | a quarter |
+| 2 | 7×4 | 2 | 1 | 8–11 | 35 s | about 7 | half |
+| 3 | 7×5 | 3 | 2 | 11–15 | 50 s | about 12 | a third |
+| 4 | 8×5 | 3 | 4 | 14–19 | 65 s | about 13 | more than half |
+| 5 | 9×5 | 3 | 6 | 18–24 | 85 s | about 13 | two thirds |
+
+The last two columns were measured on 21 puzzles a round, on three plain floors (`test/pushThinking.test.ts`); chosen
+the old way they were about 1.5, 1.2, 0.5, 1.4 and 1.1 detours, and a greedy player failed none of rounds 2 to 5.
 
 The floors are wide and shallow because a phone is held sideways. Where a castle has no room for the round's size, the next smaller is taken, and the puzzle
 asks for a little less (at least the round before's least). Every number is in `measures.ts`. None has been ruled on by Ed.
@@ -69,6 +85,20 @@ asks for a little less (at least the round before's least). Every number is in `
   phone every square is at least 44 px deep in both castles the checks look at (46 px and more in round 5, 64 px in round 1).
 - What is in sight is worked out from inside the room, all round (`View.sightFrom`), and not from the camera, which is far
   outside it.
+
+## The grille
+
+The plates lift a **grille**, the castle's own portcullis, in a doorway of the room: the one the heist asks for
+(`Minigame.begin`'s `ask`, `{ kind: 'plate', grille: { floor, between } }`, agreed on #94), or else the one nearest the
+floor, not in the front of the room, that is open and that a camera over the dog's shoulder can see whole from some
+square of the floor, past every pillar. A room with none such has no grille, and the push is as before. The task says
+so: *Crates on the two plates lift the grille.* As the last crate lands the camera comes down from over the room, in a
+second, to over Dog's shoulder where it stands (or the best place on the floor, if the grille can't be seen from
+there), to one side of it; half a second on the grille goes up into the wall over 1.4 s, its chain creaking as it
+starts and its iron clinking at the top: *The grille goes up. Good dog.*
+
+When it is over, `Playing.leaves` says where the crates stand, which plates are held, and `fact: 'grille up'`, for the
+heist to keep and to draw the room as Dog left it.
 
 ## The lid (`src/castle/lid.ts`)
 
@@ -93,14 +123,48 @@ ground a little under the floor fills what the rooms round it, not drawn from in
 Dog's own movements, made by the guards' designer (#190), asked for by name in `doing.play`: `push` while a crate moves
 ahead of it, `pull` while it backs away with one, `lean on it` while the stick holds it into one that won't go (for 0.7 s
 after each try), and `proud` at the end, with *straining* or *delighted* on its face. An animal without one of them goes
-on as if it were not asked. The whole figure also leans into a push and back from a pull, as the glide leans the bat;
-once the movements are in, that lean may be too much, and is one line to take out (`LEAN` in `onPage.ts`).
+on as if it were not asked. (Before they were made the whole figure leaned, as the glide leans the bat; that is gone.)
 
 ## What is heard (`sounds.ts`)
+
+With a grille: a chain creaks as it starts up (*rope creaks*), and iron clinks as it stops (*armour clinks*).
+
 
 Sounds there are already: a step on stone for each square walked; a scrape (*paws scrabble*) and a thud (*sack lands*)
 for each crate moved; a clunk (*stone lands*) and a note for each plate held, each a step higher; a soft knock when it
 won't go; and a high note at the end.
+
+## On the castle's own cells (#94)
+
+Ed's ruling on #94: Dog moves things on the castle's own cells, where the crew's ways meet, each push done for somebody;
+crates only pushed, sacks only pulled; always doable, and never spoiling the heist; Undo as far back as one likes, *Again*,
+and paw prints once it can no longer be done; 5 to 12 moves of things.
+
+- **The board** (`cells.ts`): the cells within a few arches of where Dog's way and a later way of Mouse's (or Bat's) meet,
+  at most 20. The dog walks through any way; a thing goes only through one at least 1.2 units (2.3 m) wide. A crate is
+  pushed straight on; a sack is dragged into the cell the dog leaves, round a corner too. It is done when every plate holds
+  a crate, the other's passage holds nothing, and the dog can still walk on its way. Every position's distance from done is
+  found once, searching backwards from all the done ones, so every start can be done and a position that can't is known.
+- **Where** (`src/heist/dogsWork.ts`): nothing stands at first on the way of anyone before Dog, nothing is left on the way
+  of anyone after, and the one it is for has a longer way round, which they would take without it. The plate lifts a grille
+  in a doorway of their way, next to the board.
+- **The castles it is in** (`src/heist/dogArches.ts`, `dogArchesTable.ts`): ways between the crew's rooms are mostly
+  doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
+  seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
+  seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
+  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=13` (for Bat).
+- **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
+  for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
+  solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
+  where Dog left them, and the grille is up.
+- **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
+  nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
+  wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
+- **Seen**: the camera rises high over the board as the lid comes off. What is in sight is worked out from inside every
+  room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
+  cells round them are darkened. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
+  does, dark for a wall; the plate's cell is ringed in gold and the other's way edged in blue. The grille, which the lid
+  leaves whole, goes up as soon as the plate is held; at the end the picture looks down at it from over the board.
 
 ## The files
 
@@ -108,37 +172,59 @@ won't go; and a high note at the end.
 |---|---|
 | `src/minigames/push/measures.ts` | Every number |
 | `puzzle.ts` | The rules, the best solution, and puzzles made backwards from it, as plain numbers |
-| `place.ts` | A floor in any castle, its camera high over it, and where that rises from |
+| `greedy.ts` | The greedy player, and how often going greedily goes the long way |
+| `place.ts` | A floor in any castle, its camera high over it, where that rises from, and the grille |
 | `run.ts` | The push played, tick by tick |
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts`, `src/props/pushThings.ts` | The body, the camera and the words; the drawing (six draws); what is said and heard; the shapes |
+| `cells.ts`, `cellRun.ts`, `cellsOnPage.ts` | On the castle's own cells: the rules and the search backwards; the run; the body, camera and words |
 
 `Playing.actions` and `Playing.act` (`src/minigames/minigame.ts`) are new and optional: a minigame's own small buttons,
-each with a key. The push's are *Again* and *Undo*; the others have none.
+each with a key. The push's are *Again* and *Undo*; the others have none. `Minigame.begin`'s `ask` and `Playing.leaves`
+(`MinigameAsk`, `MinigameLeaves`) are new and optional too, for the heist's links (#94).
 
 ## What it costs
 
 Finding a floor takes 0.04 to 0.4 s on a computer, round 5 the longest, since it looks past the rooms rounds 1 and 3 took;
-making the puzzle under 0.6 s; both once, at the start.
+making the puzzle, played over by the greedy player, up to about 0.5 s in round 5 (a speed check holds it under 1.5 s);
+both once, at the start.
 
 ## Checks
 
 - `test/push.test.ts`: the rules by hand; the best solution of small boards drawn by hand, and one that has none; 348
   puzzles over every round on three kinds of floor, each solved in exactly the moves it says, within its band, and played
-  to the end by the dog's own steps; the same seed, the same puzzle; and the run: the stick snapped, taking hold and
-  pulling to the end, taking hold of what the stick points at without pushing it, undo, begin again, and help.
+  to the end by the dog's own steps; the same seed, the same puzzle; and the run: the stick snapped, one square for a
+  short push, taking hold and pulling to the end, taking hold of what the stick points at without pushing it, undo,
+  begin again, help, what stopped it, Dog's own movements, and the grille: its words, how far up it is, its sounds and
+  what is left.
 - `test/pushCastle.test.ts`: on two real castles, one of them small, a floor for every round, indoors, level and clear;
   the camera straight on, 55° to 60° down, every corner in the picture clear of the words and the thumbs, every square at
   least 44 px deep on a phone; what is in sight worked out from inside the room; the camera's low place in the open air;
-  three rooms for rounds 1, 3 and 5; and a puzzle on it solved in as few moves as it says.
+  three rooms for rounds 1, 3 and 5; a grille in an open doorway of the room on its floor, seen over the dog's shoulder
+  past everything, or in the doorway asked for; and a puzzle on it solved in as few moves as it says.
+- `test/pushThinking.test.ts`: the greedy player on a board by hand; detours that grow round by round; a greedy player
+  who fails most of rounds 4 and 5 within three times the par; barrels never on the way in and every square still
+  joined; what is said of a barrel; and a round 5 puzzle made in under 1.5 s [timed].
 - `test/lid.test.ts`: the lid's test given to the castle's own shaders, to the flames' shader of its own, and once only,
   after what a material did before; not to the minigame's own stage, raw shaders, or one it cannot find its way into; off
   until it is taken off.
+- `test/pushCells.test.ts`, `test/pushCellRun.test.ts`: the rules on cells on boards drawn by hand (pushed straight,
+  dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the button, a position
+  that can't be done and its prints, Undo as far back as one likes, and its own solution.
+- `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
+  has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:13` for another castle in the table): Bearbridge at
+  seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
+  the cells and Mouse through after; with `push`, only as far as the push.
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
+  up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
 
 ## Not done
 
-- **The other goals:** a way cleared through the room, a step built below a ledge, a statue that can only be pushed, and
-  the dungeon's loose wall to lean on (#167). The data for what the push leaves behind, for the next of the crew, is
-  proposed on #94.
+- **On cells:** about fifty seeds a castle for the campaign to choose among (session_018uvzSLM8sRNY73udso59DC's); the arch
+  behind a chest; no sounds of its own yet; Bat's way gets it only where Mouse's does not.
+- **The other goals:** a way cleared through the room (`ask` kind `clear`), a step built below a ledge (`step`), a statue
+  that can only be pushed, and the dungeon's loose wall to lean on (#167).
+- The heist does not yet pass `ask` or keep `leaves`: that is the heist builder's, as agreed on #94.
 - The crates are the push's own: the store room's own crates and barrels stay where they are, as stone.

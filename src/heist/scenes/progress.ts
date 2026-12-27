@@ -4,7 +4,7 @@ import type { Blueprint } from '../../castle/blueprint';
 import type { NavGraph } from '../../guards/navigation';
 import type { ThingKind } from '../../play/carry';
 import type { CrewName } from '../ask';
-import type { Beat, Plan, PlanLink } from '../plan';
+import { crewAfter, type Beat, type Plan, type PlanLink } from '../plan';
 
 /** A place on a blueprint's sheet, whose gate is at its foot: the plan's x and y turned by an eighth. */
 export type OnSheet = readonly [u: number, v: number];
@@ -66,11 +66,9 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
   const links = plan.beats.slice(0, done).flatMap((beat, i) => (i === ended?.blownOn ? [] : beat.links ?? []).filter(({ kind, beat: needs }) => kind !== 'key' || (needs >= done && !ended)).map(({ kind, for: to, at: { x, y, z }, words }): Link => ({
     kind, to, words, from: beat.who, at: onSheet(x, -z), floor: floorOf(y), isNew: fresh.includes(beat),
   })));
-  /** One who is sprung is one of them from then on. */
-  const crew = new Set([...plan.crew, ...plan.beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== ended?.blownOn ? [friend.who] : []))]);
   const sprung = fresh.find(({ friend }) => friend)?.friend?.who;
   const led = caught && { ...caught, at: onSheet(caught.at.x, -caught.at.z), to: onSheet(caught.to.x, -caught.to.z) };
-  const pawns = [...crew].flatMap((who) => {
+  const pawns = crewAfter(plan, done, ended?.blownOn).flatMap((who) => {
     if (led?.who === who) return [{ who, at: led.to }];
     const spot = spotOf(who);
     if (!spot) return [];

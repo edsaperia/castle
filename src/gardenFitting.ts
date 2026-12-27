@@ -8,7 +8,7 @@ export const STATUE_FIGURES = ['Queen', 'Knight', 'Pilgrim', 'Angel'] as const;
 export type StatueFigure = (typeof STATUE_FIGURES)[number];
 export const PILLAR_STATES = ['Whole', 'Broken', 'Stump'] as const;
 export type PillarState = (typeof PILLAR_STATES)[number];
-export const TOPIARY_SHAPES = ['Cone', 'Ball', 'Spiral', 'Tiers', 'Peacock'] as const;
+export const TOPIARY_SHAPES = ['Cone', 'Ball', 'Spiral', 'Tiers', 'Bear'] as const;
 export const KNOT_PATTERNS = ['Diamond', 'Rings', 'Squares'] as const;
 
 export type GardenKind =

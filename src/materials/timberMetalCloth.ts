@@ -1,6 +1,7 @@
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { clamp01, deriveSeed, hash01, lerp, noiseField, smoothstep, wrap } from './noise';
+import { USUAL_STONE, type HouseStone } from './houseStone';
 import { fleurDeLis, quatrefoil } from './heraldry';
 import { createSurface, mix, pick, setPixel, type Colour, type Surface } from './surface';
 
@@ -42,8 +43,7 @@ export function roughTimber(seed: number): Surface {
 }
 
 /** Long floorboards with staggered ends and iron nails. The boards run up the picture. */
-export function plankFloor(seed: number): Surface {
-  const boards = 6;
+export function plankFloor(seed: number, { planks: { boards, wood: pale, grain: dark } }: HouseStone = USUAL_STONE): Surface {
   const width = SIZE / boards;
   const surface = createSurface(SIZE, SIZE, metres(1.5), { roughness: 0.75 });
   const pieces = new Int32Array(SIZE * SIZE);
@@ -72,7 +72,7 @@ export function plankFloor(seed: number): Surface {
       const nail = Math.hypot(fromEnd - 14, Math.abs(across - width / 2) - width * 0.27);
       const iron = 1 - smoothstep(3.2, 4.6, nail);
       surface.relief[i] = face * 5 + (fibres[j] - 0.5) * 1.6 - lines[j] * 0.8 + iron * 1.2 + (wear[i] - 0.5) * 2;
-      const wood = mix([164, 124, 82], [114, 80, 52], lines[j] * 0.7);
+      const wood = mix(pale, dark, lines[j] * 0.7);
       const light = (0.72 + 0.3 * fibres[j] + 0.26 * wear[i]) * (0.82 + 0.34 * hash01(id, seed + 3)) * lerp(0.3, 1, face);
       setPixel(surface.colour, i, mix(wood, [58, 54, 52], iron), light);
     }

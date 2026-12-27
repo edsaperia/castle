@@ -2,6 +2,9 @@
 // worked out from the room as it measures, not from its cells: a purpose from its floor's area and its neighbours, and
 // places from the free floor. Nothing blocks a window, a fire, a door or its swing, a route, or the way from any door
 // to any other, and there is floor to stand on before every piece.
+import type { HouseName } from '../houses';
+import { HOUSE_ARMS } from '../materials/houseArms';
+import type { Colour } from '../materials/surface';
 import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
@@ -16,7 +19,7 @@ import { lanesOf } from './lanes';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -133,7 +136,9 @@ export class RoomFloor {
       });
     }
     this.area = area;
-    if (isWhole) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
+    // In a jail that somebody is to be sprung from, whoever comes goes to its keys, too, wherever those hang.
+    const isJail = room.purpose === 'dungeon' && storeys.plan.recipe.frees !== null;
+    if (isWhole || isJail) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
     const { doorways, necks, between } = lanesOf(storeys, room);
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
@@ -149,6 +154,10 @@ export class RoomFloor {
     }
     // Along every route, from the middle of each cell to the ways on.
     for (const route of walksOf(storeys.plan)) {
+      // Where it begins or ends there is room to stand, too.
+      for (const { floor: on, cell } of [route[0], route.at(-1)!]) {
+        if (on === floor && cells.has(cell)) this.kept.push({ at: [...storeys.cells.get(cell)!.centre], run: [1, 0], long: ROUTE, wide: ROUTE });
+      }
       route.forEach((spot, i) => {
         const next = route[i + 1];
         if (!next || spot.floor !== floor || next.floor !== floor) return;
@@ -161,6 +170,12 @@ export class RoomFloor {
           if (side) this.kept.push(strip([...cell.centre], [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2], ROUTE));
         }
       });
+    }
+    // And along every way into a jail and across it.
+    if (isJail) {
+      for (const { floor: on, between, edge: [from, to] } of storeys.plan.openings) {
+        if (on === floor) for (const id of between) if (cells.has(id)) this.kept.push(strip([...storeys.cells.get(id)!.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], ROUTE));
+      }
     }
     const corners = [...posts.values()].map(({ at }) => at);
     const [left, right] = [Math.min(...corners.map(([x]) => x)), Math.max(...corners.map(([x]) => x))];
@@ -357,8 +372,15 @@ export class RoomFloor {
 /** What a castle keeps to, so that a few sorts of each piece are made and drawn at once. */
 export interface CastleTaste { timber: Timber; dyes: readonly string[]; /** One room's pieces are of one dye. */ designOf(kind: FurnitureKind, room: string, piece: number): string }
 
-export function tasteOf(chance: (name: string) => number): CastleTaste {
-  const dyes = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
+/** The colours of the velvets and quilts that the dyes name (`src/materials/furniture.ts`). */
+const DYE_COLOURS: Readonly<Record<string, Colour>> = { Red: [128, 26, 34], Blue: [36, 56, 108], Green: [36, 78, 56] };
+
+export function tasteOf(chance: (name: string) => number, house?: HouseName): CastleTaste {
+  const rolled = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
+  // In a castle that is somebody's, the velvets nearest their livery: its field, or its second if the field is nearly white (#213).
+  const livery = house && (HOUSE_ARMS[house].field.reduce((sum, c) => sum + c, 0) > 600 ? HOUSE_ARMS[house].second : HOUSE_ARMS[house].field);
+  const far = (dye: string) => (livery ? Math.hypot(...DYE_COLOURS[dye].map((c, k) => c - livery[k]) as [number, number, number]) : 0);
+  const dyes = livery ? [...designsOf('Single bed')].sort((a, b) => far(a) - far(b)).slice(0, 2) : rolled;
   /** Of these a castle has every design, for they are small or in different rooms. */
   const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Crates', 'Tall bookcase', 'Wall chain']);
   return {
@@ -413,6 +435,9 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       const rest: Want[] = [chance('clothes') < 0.5 ? 'Wardrobe' : 'Dresser', 'Chest', 'Washstand', 'Vanity', 'Console table', 'Truckle bed'];
       return [beds, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
     }
+    // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
+    case 'bell tower': return [['Desk', 'Reading table'], 'Ropes', 'Chest', 'Globe'];
+    case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];
@@ -460,14 +485,19 @@ export interface RoomOrder {
   isLit: boolean;
   /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
   as?: { isAsked?: boolean; hasNoFourPoster?: boolean };
+  /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
+  door?: Point;
   /** The room's own choices. */
   chance(name: string): number;
 }
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
+  const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
+  const far = door && farFrom(door);
+  const forFirst = far ? [...walls].sort((a, b) => far(b) - far(a) || (a.name < b.name ? -1 : 1)) : ordered;
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
   const most = 2 + Math.round(floor.area * 0.9);
 
@@ -497,7 +527,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: null });
         continue;
       }
-      for (const wall of ordered) {
+      for (const wall of index === 0 ? forFirst : ordered) {
         const found = floor.against(wall, size, index === 0);
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: wall.name });
       }

@@ -2,14 +2,18 @@
 // helmet, asleep, in every castle that has a dungeon and is somebody's. A scene can take him over (src/guards/live.ts).
 import * as THREE from 'three';
 import { createGaoler, loudnessOf, type Noise } from '../../guards/gaoler';
-import { gaolerInPlay } from '../../guards/live';
+import { gaolerInPlay, setSleepingGaoler } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf } from '../../houses';
+import { castleNamed } from '../../campaign/castles';
+import { SLEEPER } from '../../heist/lightSleeper';
 import { feature } from '../feature';
 
 /** How lit he is by the lamp on his wall, besides his candle. */
 const LAMP = 0.75;
+/** In the campaign's later castles he can be woken. Elsewhere he only stirs. */
+const soundness = castleNamed(new URLSearchParams(globalThis.location?.search ?? '').get('castle'))?.isGaolerLight ? SLEEPER.soundness : 1;
 
 export const gaoler = feature({
   name: 'gaoler',
@@ -20,7 +24,8 @@ export const gaoler = feature({
     if (!dungeon || !source) return {};
     const object = new THREE.Group();
     object.name = 'Gaoler';
-    const own = createGaoler({ at: dungeon.gaoler, soundness: 1 });
+    const own = createGaoler({ at: dungeon.gaoler, soundness });
+    setSleepingGaoler(dressed, own);
     let guard: HouseGuard | undefined;
     let [isSeen, last] = [false, 0];
     void source.load();
@@ -41,6 +46,7 @@ export const gaoler = feature({
       dispose() {
         globalThis.window?.removeEventListener('heist-noise', hears);
         guard?.dispose();
+        setSleepingGaoler(dressed, undefined);
       },
     };
   },

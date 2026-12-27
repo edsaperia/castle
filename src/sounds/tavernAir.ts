@@ -1,5 +1,5 @@
-// The tavern's own sound under the band: the fire on the right, where its light comes from, a few people talking further
-// off, and the breath that puts the candle out.
+// The tavern's own sound under the band: the fire on the right, where its light comes from, a few people talking in
+// the next room, and the breath that puts the candle out.
 import { AIR_RATES, type AirMade } from './airSizes';
 import type { Speaker } from './speaker';
 

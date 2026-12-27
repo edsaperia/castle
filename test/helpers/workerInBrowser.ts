@@ -81,7 +81,7 @@ export function createBrowser(folder: string, base = '/castle/', stores = new Ma
         if (skipped) await send('activate');
       },
       /** What the worker says to a message from a page. */
-      async ask(question: string) {
+      async ask(question: unknown) {
         let answer: unknown;
         await send('message', { data: question, ports: [{ postMessage(said: unknown) { answer = said; } }] });
         return answer;

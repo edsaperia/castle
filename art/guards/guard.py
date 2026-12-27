@@ -49,7 +49,6 @@ class Body:
             h, d = A(*B[f'hand{S}'][1]), unit(A(*B[f'hand{S}'][1]) - A(*B[f'fore{S}'][1])); palm = A(-g * .8, 0, -.4)
             B[name] = (f'hand{S}', tuple(h + d * .052 + unit(palm - d * palm.dot(d)) * .030))
         self.keys = self.on(-1.15, self.belt - .01, .035); B['keys'] = ('hips', tuple(self.keys))      # a gaoler's, at his right
-        if 'treat' in b: B['treat'] = (b['treat'], B['tail0'][1])
         self.rig = Rig(B)
 
     def on(self, a, h, out=0.):

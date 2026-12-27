@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
+import { SCRUFF_AT } from '../src/crew/storybook/together';
 import { newStance, readModel, sampleClip, type Model } from '../src/crew/storybook/readModel';
 import type { GuardBody } from '../src/guards/guards';
 import { createGaoler, GAOLER_TAKES, loudnessOf } from '../src/guards/gaoler';
 import { createGuardActing } from '../src/guards/storybook/acting';
+import { heldAt, HELMETS } from '../src/guards/storybook/holds';
 import { GUARD_MODELS } from '../src/guards/storybook/houses';
 import { createHouseGuard } from '../src/guards/storybook/view';
 import { HOUSE_NAMES, houseOf, nameHouse, namedHouses, takeHouses } from '../src/houses';
@@ -92,6 +94,23 @@ describe.each(HOUSES)('House %s', (house) => {
     go(0.3, { state: 'stunned', down: 0.5 });
     go(3, { state: 'searching', speed: metres(1.8) });
     expect(seen).toEqual(['walk', 'fall', 'asleep', 'get up', 'stand', 'walk']);
+  });
+
+  it('has whoever he holds in his fist, and his helmet where a bonk is told it is', () => {
+    const guard = createHouseGuard(model);
+    const wrist = new THREE.Vector3();
+    for (const [clip, isLeading] of [['lead', true], ['holding', false]] as const) {
+      const { right, ahead, up } = heldAt(house, 'fox', isLeading);
+      for (let i = 0; i < 90; i++) guard.show({ ...STILL, act: { clip } }, TICK, 1, true);
+      (guard.object.getObjectByName('handR') ?? guard.object).getWorldPosition(wrist).divideScalar(metres(1));
+      expect(wrist.distanceTo(new THREE.Vector3(right, up + SCRUFF_AT.fox, -ahead)), clip).toBeLessThan(0.12);
+    }
+    const helmet = model.bones.findIndex(({ name }) => name === 'helmet');
+    const heights = Array.from({ length: model.places.length / 3 }, (_, i) => i).filter((i) => model.joints[i * 4] === helmet).map((i) => model.places[i * 3 + 1]).sort((a, b) => a - b);
+    // Over its brim, and under its plume.
+    expect(HELMETS[house]!).toBeGreaterThan(heights[Math.floor(heights.length * 0.4)]);
+    expect(HELMETS[house]!).toBeLessThan(heights[Math.floor(heights.length * 0.95)]);
+    guard.dispose();
   });
 
   it('puts down what he holds and leaves it there, whatever he does meanwhile', () => {
@@ -223,12 +242,15 @@ describe('the gaoler', () => {
 describe('whose castle it is', () => {
   afterEach(() => { for (const [seed] of namedHouses()) nameHouse(seed); });
 
-  it('is in the arms of its seed, and its guests keep theirs', () => {
+  // Before #213 the guests kept their own arms, rolled from the seed. Ed, 2026-12-27: "We should stick to one livery
+  // (flags, banners, etc) for each castle (that of the animal)": so they are now the house's own, in its other forms.
+  it('is in the arms of its seed, and its guests carry those too', () => {
     const before = housesOf(7);
     nameHouse(7, 'crumb');
     const [own, ...guests] = housesOf(7);
     expect(own).toMatchObject({ field: [79, 168, 224], metal: [255, 255, 255], division: 'sides' });
-    expect(guests).toEqual(before.slice(1));
+    for (const guest of guests) expect(guest).toMatchObject({ field: [79, 168, 224], metal: [255, 255, 255] });
+    expect(guests.map(({ division }) => division)).toEqual(['stripe', 'plain']);
     expect(housesOf(8)).toEqual(housesOf(8));
     nameHouse(7, 'none');
     expect(housesOf(7)).toEqual(before);
