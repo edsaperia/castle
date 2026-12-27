@@ -15,8 +15,22 @@ const BLUE = '#34659f';
 const LARGER = 2.3;
 const MARGINS = [40, 30] as const;
 
+/**
+ * The sheet has room for a castle this many grid units across, 52 m, at least: a smaller one is drawn smaller on it. The
+ * flight to the castle begins as high over it as the sheet is large, and over a small one that fills its sheet that was in
+ * among the tops of its towers.
+ */
+const LEAST = 26;
+
+/** What a sheet shows: the castle, and more round a small one. */
+export function onSheet({ left, right, low, top }: Blueprint['extent']): Blueprint['extent'] {
+  const [aside, above] = [right - left, top - low].map((across) => Math.max(0, LEAST - across) / 2);
+  return { left: left - aside, right: right + aside, low: low - above, top: top + above };
+}
+
 /** How many metres of the table one grid unit of the castle is, on its sheet. */
-export function sheetScale({ extent: { left, right, low, top } }: Pick<Blueprint, 'extent'>): number {
+export function sheetScale({ extent }: Pick<Blueprint, 'extent'>): number {
+  const { left, right, low, top } = onSheet(extent);
   const pixels = LARGER * Math.min((WIDE / LARGER - MARGINS[0]) / (right - left), (HIGH / LARGER - MARGINS[1]) / (top - low));
   return (pixels * PLAN.wide) / WIDE;
 }
@@ -57,7 +71,7 @@ export function createPlanSheet(): PlanSheet {
     if (blueprint) {
       pen.setTransform(LARGER, 0, 0, LARGER, 0, 0);
       // Only the ground floor's walls, for all the floors together are a tangle from across a table.
-      drawBlueprint(pen, { ...blueprint, floors: blueprint.floors.slice(0, 1) }, share, WIDE / LARGER, HIGH / LARGER, MARGINS);
+      drawBlueprint(pen, { ...blueprint, extent: onSheet(blueprint.extent), floors: blueprint.floors.slice(0, 1) }, share, WIDE / LARGER, HIGH / LARGER, MARGINS);
     }
     texture.needsUpdate = true;
   }

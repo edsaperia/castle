@@ -1,19 +1,27 @@
 // What a minigame is to the page that plays it (docs/MINIGAMES.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
 import type { OpenCastle } from '../castle/createCastle';
+import type { ShutWay } from '../castle/shutWays';
 import type { Doing } from '../crew/acts';
 import type { GuardBody } from '../guards/guards';
+import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide';
+export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade';
+
+/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
+export type Seen = View & { readonly distance?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
 /** The body as the page draws it: its feet, the way it faces, and what its paws do. */
-export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing }
+export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
+  /** For one that is walked, as in the castle: the pace, how far up they look, and whether they are crouched. `yaw` is then the way they look, and the body turns to the way it goes. */
+  readonly walks?: { readonly vx: number; readonly vz: number; readonly pitch: number; readonly crouching: boolean };
+}
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
 export interface Says { readonly task: string; readonly now?: string; /** What there is only so much of: "4 bolts". */ readonly left?: string }
@@ -23,16 +31,26 @@ export interface Playing {
   readonly round: Round;
   /** Which of the crew it takes, by name: one that only the bat can do. Without it, whoever the player is. */
   readonly who?: string;
+  /** Played with fingers on the picture itself, or the mouse: the stick, the view and the button have none of them. */
+  readonly isByTouch?: boolean;
   /** Lets one tick of the walk pass. */
   tick(seconds: number, asked: Asked): void;
   readonly body: Body;
   /** Where it is seen from, `seconds` after the last picture. */
-  camera(seconds: number): View;
+  camera(seconds: number): Seen;
+  /** The picture cuts to its camera at once, where it begins on the player's way: it opens with a look at something else. */
+  readonly isCutTo?: boolean;
+  /** Lets it go on from where the player was walking, for one that begins on their way. */
+  joins?(player: Player): void;
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
-  /** What the button does now. */
+  /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
+  readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
+  /** One of those pressed. */
+  act?(name: string): void;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
   readonly meter: number | undefined;
   /** What the meter is of, in a word. */
@@ -49,6 +67,8 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
+  readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

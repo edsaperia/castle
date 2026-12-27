@@ -1,12 +1,14 @@
 // What a finished floor plan has of the critical route it was asked for (docs/CRITICAL_ROUTE.md).
 import { completeCells } from '../grid/grid';
-import type { Climb, CriticalRoute, CriticalStop, CriticalWay, StopPurpose } from '../recipe/criticalRoute';
+import type { Climb, CriticalRoute, CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { floorsFor } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
 import type { CriticalAnswer, FloorPlan, Fork, Room, WayOn } from './floorPlan';
 
 /** Corridors one after another are passed as one. */
 const CORRIDORS: ReadonlySet<Room['kind']> = new Set(['corridor', 'bridge', 'wallWalk']);
+/** The ways in through an outside wall of a high room. The dressing may choose a better window than this one to climb to (`src/castle/climbWindow.ts`). */
+const HIGH_UP: ReadonlySet<WayIn | undefined> = new Set(['by a window', 'from above']);
 /** Not rooms to stop in. */
 const NOT_STOPS: ReadonlySet<Room['kind']> = new Set([...CORRIDORS, 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'gateHall', 'topRoom']);
 
@@ -165,9 +167,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     } else if (stop.purpose === 'way') {
       // The nearest on its floor to the stops before and after, but not right beside either.
       const far = [...new Set([before ?? from, after ?? from])].map((one) => graph.passedTo(one.id));
-      const isFromAbove = stop.wayIn === 'from above';
+      const isHighUp = HIGH_UP.has(stop.wayIn);
       const fit = plan.rooms.filter(({ id, kind, floor }) => floor === floorOf.get(stop.id) && !taken.has(id) && !NOT_STOPS.has(kind) && far.every((passed) => passed.has(id)))
-        .filter((room) => !isFromAbove || (room.floor > 1 && entriesOf(room).some(({ beyond }) => !isTaken.has(`${room.floor - 1} ${beyond}`))))
+        .filter((room) => !isHighUp || (room.floor > 1 && entriesOf(room).some(({ beyond }) => !isTaken.has(`${room.floor - 1} ${beyond}`))))
         .map((room) => ({ room, by: far.reduce((sum, passed) => sum + passed.get(room.id)! + (passed.get(room.id)! < 2 ? 1.5 : 0), 0) + (room.place || room.connection ? 0 : 1) }));
       const [nearest] = fit.sort((x, y) => x.by - y.by || (x.room.id < y.room.id ? -1 : 1));
       if (nearest) found.set(stop.id, nearest.room);
@@ -180,7 +182,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
   for (const { id, wayIn } of asked.stops) {
     const room = found.get(id);
     if (room && wayIn === 'underneath') entries.set(id, { cell: under!.cell, beyond: under!.beyond });
-    if (!room || (wayIn !== 'over the wall' && wayIn !== 'from above')) continue;
+    if (!room || (wayIn !== 'over the wall' && !HIGH_UP.has(wayIn))) continue;
     const next = neighboursOf(asked.stops.find((stop) => stop.id === id)!)[1];
     const first = next && graph.next.get(room.id)?.find(({ room: beyond }) => beyond === graph.way(room.id, next.id)?.rooms[1]);
     // The nearest to the door they go on by, but a few steps from it on the wall.
@@ -246,7 +248,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       const room = found.get(stop.id);
       const entry = entries.get(stop.id);
       return room ? { asked: stop, given: true, room: room.id, floor: room.floor, ...(entry ? { entry } : {}) }
-        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (NONE[stop.purpose] ?? (stop.wayIn === 'from above' ? 'Its room has no wall to the open air.' : 'There is no room for it on that floor.')) };
+        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (NONE[stop.purpose] ?? (HIGH_UP.has(stop.wayIn) ? 'Its room has no wall to the open air.' : 'There is no room for it on that floor.')) };
     }),
     ways: asked.ways.map(answerWay),
     forks,
