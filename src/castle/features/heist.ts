@@ -7,8 +7,11 @@ import { SIGN_PAINTS } from '../../heist/signColours';
 import type { Sign } from '../../heist/signs';
 import type { ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
+import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
+import { lightInRoom } from '../castleLight';
+import { CROWN } from '../crown';
 import { feature } from '../feature';
 
 const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
@@ -19,7 +22,7 @@ const NONE: readonly Sign[] = [];
 export const heist = feature({
   name: 'heist',
 
-  view: () => ({ castle: { dressed } }) => {
+  view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -30,6 +33,13 @@ export const heist = feature({
       object.add(mesh);
       return [kind, mesh] as const;
     }));
+    // The crown once it is off its stand, for as long as it is seen in somebody's paws or on their head.
+    const crown = crownShape(library, CROWN);
+    // Lit as it is on its stand, wherever it goes: gold with nothing to reflect is all but black.
+    lightInRoom(crown, light, dressed.roomNumbers.get(plan.rooms.find(({ kind }) => kind === 'topRoom')!.id)!, 0.2);
+    crown.visible = false;
+    crown.traverse((one) => { one.frustumCulled = false; });
+    object.add(crown);
     // The signs hang still, so they are placed once for each plan.
     const { face, steel } = signShield();
     const painted = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -57,6 +67,7 @@ export const heist = feature({
       }
     };
     const place = new THREE.Matrix4();
+    const grown = new THREE.Vector3();
     return {
       object,
       move() {
@@ -64,10 +75,23 @@ export const heist = feature({
         const play = heistInPlay(dressed);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
-        for (const { kind, at, turn = 0, isTaken } of play?.things ?? []) {
+        crown.visible = false;
+        for (const { kind, at, turn = 0, isTaken, carried } of play?.things ?? []) {
+          if (kind === 'Crown' && carried) {
+            crown.visible = true;
+            crown.position.set(carried.x, carried.y, carried.z);
+            crown.rotation.y = carried.turn;
+            crown.scale.setScalar(carried.size);
+            // Nothing the castle has moves of itself.
+            crown.updateMatrix();
+            crown.updateMatrixWorld(true);
+            crown.traverse((one) => one.matrixWorld.multiplyMatrices(one.parent!.matrixWorld, one.matrix));
+          }
           const mesh = kind === 'Crown' ? undefined : meshes.get(kind);
-          if (!mesh || isTaken || mesh.count >= MOST) continue;
-          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turn).setPosition(at.x, at.y, at.z));
+          if (!mesh || (isTaken && !carried) || mesh.count >= MOST) continue;
+          // Taken, but still to be seen in the paws that take it.
+          const { x, y, z, turn: turned = turn, size = 1 }: { x: number; y: number; z: number; turn?: number; size?: number } = carried ?? at;
+          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turned).scale(grown.setScalar(size)).setPosition(x, y, z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
         // The crown is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
@@ -80,6 +104,7 @@ export const heist = feature({
           mesh.dispose();
         }
         material.dispose();
+        crown.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
         for (const mesh of shields) {
           mesh.geometry.dispose();
           mesh.dispose();
