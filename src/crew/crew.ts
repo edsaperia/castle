@@ -4,7 +4,7 @@ import { BAT } from './bat';
 import { DACHSHUND } from './dachshund';
 import { FOX } from './fox';
 import { MOUSE } from './mouse';
-import { STORYBOOK_FOX, STORYBOOK_MOUSE } from './storybook/storybook';
+import { STORYBOOK_BAT, STORYBOOK_FOX, STORYBOOK_MOUSE } from './storybook/storybook';
 
 /** The plain animals, made of parts in code: what is drawn until a model file comes, and wherever one can't be waited for. */
 export const PLAIN_CREW: readonly Animal[] = [FOX, MOUSE, BAT, DACHSHUND];
@@ -13,7 +13,7 @@ export const PLAIN_CREW: readonly Animal[] = [FOX, MOUSE, BAT, DACHSHUND];
 export const CREW: readonly Animal[] = [
   STORYBOOK_FOX,
   STORYBOOK_MOUSE,
-  BAT,
+  STORYBOOK_BAT,
   DACHSHUND,
 ];
 

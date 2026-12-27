@@ -15,15 +15,17 @@ import { placePlayer, type Player } from '../src/player/movement';
 // In grid units, 2 m each, but where metres are said. The body is a cylinder 0.125 across its middle and 0.875 tall. The
 // wall it climbs is 0.125 before its middle; the ceiling it hangs from is 0.925 over its feet.
 
-/** What each was made to be, in metres: how tall to its ears, how high its hips are, and how far it goes in a stride, or for the mouse in a creep of two and a stop. */
+/** What each was made to be, in metres: how tall to its ears, how high its hips are, and how far it goes in a stride, or for the mouse in a creep of two and a stop;
+ * how wide its trunk is, the bat's short cape and all; and how many corners of its soles are seen on the ground, which are few on the bat's claws. */
 const KNOWN = [
-  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes' },
-  { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head' },
+  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.5, run: 1.3, creep: 0.62 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
 ] as const;
 
 it('knows every one of the crew that has a model file', () => expect(KNOWN.map(({ name }) => name)).toEqual(CREW.filter(({ model }) => model).map(({ name }) => name)));
 
-describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, goes, holdsAt, crownAt, hasBow, looksWith }) => {
+describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, goes, holdsAt, crownAt, hasBow, looksWith, hangsBy, falls, trails, wide, treads }) => {
   const FILE = new URL(`../src/crew/storybook/${who}.glb`, import.meta.url);
   const bytes = () => { const file = readFileSync(FILE); return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer; };
   const model = readModel(bytes());
@@ -155,7 +157,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
         expect(most(all.map(({ y }) => y))).toBeLessThan(tall[1]);
         expect(Math.abs(least(all.map(({ y }) => y)))).toBeLessThan(0.01);
         const trunk = corners(figure, /^(hips|spine|chest|thigh)/);
-        expect(most(trunk.map(({ x, z }) => Math.hypot(x, z)))).toBeLessThan(0.3);
+        expect(most(trunk.map(({ x, z }) => Math.hypot(x, z)))).toBeLessThan(wide);
       });
     });
 
@@ -174,7 +176,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
           });
           before = soles;
         });
-        expect(held).toBeGreaterThan(100);
+        expect(held).toBeGreaterThan(treads);
         // In metres a picture. The ground itself goes by at 15 to 58 mm.
         expect(slid, `at ${pace * 2} m/s`).toBeLessThan(0.006);
       }
@@ -216,7 +218,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
           if (i < settled || i % 5 > 0) return;
           const highest = most(corners(posed(pose)).map(({ y }) => y));
           expect(highest).toBeLessThan(1.85 + 0.01);
-          expect(most(corners(figure, PAWS).map(({ y }) => y))).toBeGreaterThan(1.85 - 0.025);
+          expect(most(corners(figure, hangsBy).map(({ y }) => y))).toBeGreaterThan(1.85 - 0.025);
         });
       }
     });
@@ -344,11 +346,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const motion = play(60, () => ({ player: at(0, 0, 0) }), () => {});
       const turn = (name: string) => meshOf(figure).skeleton.bones.find((bone) => bone.name === name)!.quaternion.clone();
       posed(motion.pose());
-      const [thigh, arm, tail] = ['thighL', 'armL', 'tail3'].map(turn);
+      const [thigh, arm, tail] = ['thighL', 'armL', trails].map(turn);
       posed(motion.pose({ legs: [{ swing: 1.4, spread: 0.2, bend: 1.4 }, { swing: 1.4, spread: 0.2, bend: 1.4 }] }));
       expect(turn('thighL').angleTo(thigh)).toBeGreaterThan(0.8);
       expect(turn('armL').angleTo(arm)).toBeLessThan(0.002);
-      expect(turn('tail3').angleTo(tail)).toBeLessThan(0.002);
+      expect(turn(trails).angleTo(tail)).toBeLessThan(0.002);
       // The thigh is ahead and level, as one that sits: the knee is before the hip.
       figure.object.updateMatrixWorld(true);
       const [hip, knee] = ['thighL', 'shinL'].map((name) => meshOf(figure).skeleton.bones.find((bone) => bone.name === name)!.getWorldPosition(new THREE.Vector3()));
@@ -377,10 +379,10 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(longest).toBeLessThan(0.25);
     });
 
-    it('strains as it climbs and not as it only holds on, is afraid of a long fall and not of a jump, and is delighted with what it takes', () => {
+    it('strains as it climbs and not as it only holds on, is afraid of a long fall, unless it can fly, and not of a jump, and is delighted with what it takes', () => {
       expect(faceAfter(90, (i) => ({ player: at(0, i * 0.35 * TICK, 0, { standing: false }), doing: WALL_AHEAD })).straining).toBeGreaterThan(0.9);
       expect(faceAfter(90, () => ({ player: at(0, 1, 0, { standing: false }), doing: WALL_AHEAD })).straining ?? 0).toBeLessThan(0.1);
-      expect(faceAfter(75, (i) => ({ player: at(0, 20 - i * 0.05, 0, { standing: false, vy: -3 }) })).afraid).toBeGreaterThan(0.9);
+      expect(faceAfter(75, (i) => ({ player: at(0, 20 - i * 0.05, 0, { standing: false, vy: -3 }) }))[falls]).toBeGreaterThan(0.9);
       expect(faceAfter(38, (i) => ({ player: at(0, 0.2, 0, { standing: false, vy: 1.5 - (i / 38) * 3 }) })).afraid ?? 0).toBeLessThan(0.1);
       expect(faceAfter(40, () => ({ player: at(0, 0, 0), doing: { isCarrying: true } })).delighted).toBeGreaterThan(0.9);
       expect(faceAfter(180, () => ({ player: at(0, 0, 0), doing: { isCarrying: true } })).delighted ?? 0).toBeLessThan(0.1);

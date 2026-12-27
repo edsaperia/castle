@@ -66,11 +66,16 @@ export interface Temper {
   readonly aims: Feeling;
   readonly threw: Feeling;
   readonly looks: Feeling;
+  /** In a long fall: fear, unless it can fly. */
+  readonly falls?: Feeling;
+  /** How quickly a jump takes over from what it was doing, a share a second: 16, unless there are wings to unfold. */
+  readonly leaps?: number;
   /** How fast the head turns to what it looks at, a share a second, and how long it is content to stand. */
   readonly turns: number;
   readonly rests: readonly [least: number, most: number];
 }
 export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8] };
+export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
 export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5] };
 
 export interface Performer {
@@ -244,7 +249,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     if (landed !== undefined && landed > 0.75) passing = { feels: 'straining', left: 0.5 };
     if (passing) return passing.feels;
     if (doing.hold) return doing.hold.on === 'rope' && doing.hold.isPulled ? 'alert' : upShare + sideShare + underShare + ropeShare > 0.4 ? 'straining' : 'neutral';
-    if (!standing && fallingFor > 0.55) return 'afraid';
+    if (!standing && fallingFor > 0.55) return temper.falls ?? 'afraid';
     if (doing.aim) return temper.aims;
     if (low > 0.5) return temper.creeps;
     if (isFast) return 'neutral';
@@ -283,7 +288,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       if (state === 'play') playedAt = 0;
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
       states.push({ name: state, since: 0, weight: 0, comes });
     }
     for (const act of states) {
@@ -344,7 +349,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     ropeShare = toward(ropeShare, state === 'rope' && hold?.on === 'rope' && !hold.isPulled ? share(rise, 1.2) : 0, 8);
     if (state === 'wall') [reach, along] = [reach + (rise * seconds) / clips.climb.goes, along + (aside * seconds) / clips['climb along'].goes];
     if (state === 'ceiling') under += (speed * seconds) / clips['hang along'].goes;
-    if (state === 'rope') pawOver += (rise * seconds) / clips.rope.goes;
+    // Pulled in by the hook, it only holds on.
+    if (state === 'rope' && hold?.on === 'rope' && !hold.isPulled) pawOver += (rise * seconds) / clips.rope.goes;
 
     // The paws.
     if (doing.isCarrying && !wasCarrying) {

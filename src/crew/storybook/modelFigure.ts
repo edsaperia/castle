@@ -13,8 +13,8 @@ import { SHIN, THIGH, type Limb, type Pose } from '../motion';
 import type { Layer, Performance } from './performer';
 import { mixStance, newStance, restStance, sampleClip, type Model, type Stance } from './readModel';
 
-/** How much of each bone a layer on the paws, or on the upper body, takes. */
-const PAWS = /^(arm|fore|hand|fing)|^bow$/;
+/** How much of each bone (a bat's wings are on its arms) a layer on the paws, or on the upper body, takes. */
+const PAWS = /^(arm|fore|hand|fing|rib|web)|^bow$/;
 const UPPER: Readonly<Record<string, number>> = { spine: 0.6, chest: 1, neck: 1, head: 1, tipL: 1, tipR: 1, hoodtip: 1, scarf1: 0.5, scarf2: 0.5 };
 /** Metres over the feet that the paws hold the rope, about which the body leans with it. */
 const ROPE_HOLD = 1.78;
