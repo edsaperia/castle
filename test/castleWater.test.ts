@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { placeByHand } from '../src/castle/features/machines';
 import { CASTLES } from '../src/campaign/castles';
 import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -69,5 +71,18 @@ describe('the mill of Bearbridge', () => {
     run.fail('sluice', 'shut');
     run.tick(4);
     expect(run.speedOf('wheel')).toBe(0);
+  });
+});
+
+describe('what a machine moves', () => {
+  it('is seen to move, though the castle keeps its objects where they were built', () => {
+    const [room, wheel] = [new THREE.Group(), new THREE.Group()];
+    room.position.set(3, 0, 0);
+    room.add(wheel);
+    room.updateMatrixWorld(true);
+    room.traverse((part) => { part.matrixAutoUpdate = part.matrixWorldAutoUpdate = false; });
+    wheel.position.set(0, 2, 0);
+    placeByHand(wheel);
+    expect(new THREE.Vector3().setFromMatrixPosition(wheel.matrixWorld).toArray()).toEqual([3, 2, 0]);
   });
 });
