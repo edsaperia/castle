@@ -2,6 +2,7 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { CrewName } from '../heist/ask';
+import { CROWNED } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
 import { LOOT } from '../heist/loot';
@@ -40,7 +41,7 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
 }
 
 const WAYS: Readonly<Record<WayIn, string>> = {
-  'over the wall': 'You go over the wall', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
+  'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
 };
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
@@ -74,7 +75,7 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   };
   return {
     ...told,
-    words: told?.words ?? (clock.state === 'done' ? `You have the crown. ${capital(late)}.` : `The plan is blown: ${late}.`),
+    words: told?.words ?? (clock.state === 'done' ? `${CROWNED} ${capital(late)}.` : `The plan is blown: ${late}.`),
     beats: plan.beats.map(({ where, target }, i) => {
       const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { size: 24, rounds: 3, loot: 'chance', frees: null, roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
+const NOTHING_GRAND = { house: 'none', size: 24, rounds: 3, watches: 3, loot: 'chance', frees: null, roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);
@@ -51,6 +51,8 @@ describe('the castle recipe', () => {
     [{ size: 15, curtainWall: 'octagonal' }, 'An eight-sided wall needs a castle that reaches at least 16 units from its middle. This recipe asks for 15.'],
     [{ size: 18, siteKind: 'river' }, 'A river needs a castle that reaches at least 19 units from its middle. This recipe asks for 18.'],
     [{ rounds: 0 }, 'A heist has at least 1 round. This recipe asks for 0.'],
+    [{ watches: -1 }, 'A heist can’t have fewer than no scenes past the guards. This recipe asks for -1.'],
+    [{ watches: 4 }, 'The generator makes at most 3 scenes past the guards for now. This recipe asks for 4.'],
     [{ rounds: 4 }, 'The generator makes at most 3 rounds for now. This recipe asks for 4.'],
     [{ floors: 1 }, 'A castle needs at least 2 floors, so that the top room is above the entrance. This recipe asks for 1.'],
     [{ floors: 13 }, 'The generator makes at most 12 floors for now. This recipe asks for 13.'],

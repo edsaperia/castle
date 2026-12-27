@@ -1,6 +1,6 @@
 // The heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heist.ts [folder for pictures, or -]
-// With `?heist`, and no tavern before it (`tavernStart.ts` has that), the castle is built round its heist, and the player starts as the fox on the wall-walk; the clock starts as
+// With `?heist`, and no tavern before it (`tavernStart.ts` has that), the castle is built round its heist, and the player starts as the fox in the room behind the open window; the clock starts as
 // they set out; each next beat puts the player where its own one of the crew is, as that animal;
 // each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
 // its target; and a plan left too long is blown, and *Start again* puts the player back at the start. The box of words
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { letBatIn } from '../helpers/playGlide.ts';
-import { playShotOut } from '../helpers/playShot.ts';
+import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -64,7 +64,7 @@ const isAt = async (spot: { x: number; z: number }, animal: string) => {
   assert.ok(Math.hypot(now.x - spot.x, now.z - spot.z) < 0.3 && now.animal === animal, `the ${now.animal} at ${now.x}, ${now.z}, and not the ${animal} at ${spot.x}, ${spot.z}`);
 };
 await isAt(starts[0].at, 'fox');
-step(`a plan of ${count} beats is made; the player is the fox on the wall-walk, and the clock waits for them to set out`);
+step(`a plan of ${count} beats is made; the player is the fox in the room behind the open window, and the clock waits for them to set out`);
 
 // Setting out: the clock starts. The cues for sounds are listened for from here on.
 await page.evaluate(() => {
@@ -75,11 +75,18 @@ await page.evaluate(() => {
   // Each addition, and the countdown as it shows in the next picture, "+" and all: a slow machine's pictures are far apart.
   addEventListener('heist-countdown', (event) => {
     (window as any).added.push((event as CustomEvent).detail);
-    if ((event as CustomEvent).detail.added) requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
+    if (!(event as CustomEvent).detail.added) return;
+    // In the first of the next pictures that has the "+", which is there for 2.5 s of play: on a slow machine, two pictures or three.
+    const look = (more: number) => requestAnimationFrame(() => {
+      const face = document.querySelector('#heist-countdown')!.textContent!;
+      if (face.includes('+') || more === 0) (window as any).faces.push(face);
+      else look(more - 1);
+    });
+    look(4);
   });
   addEventListener('heist-cut', (event) => (window as any).cuts.push({ ...(event as CustomEvent).detail, state: (window as any).castleChecks.heist.clock.state }));
 });
-// A few steps along from the start on the wall-walk.
+// A few steps on from the start.
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
@@ -260,7 +267,7 @@ for (let i = 0; i < count; i++) {
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
   if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
-    await playShotOut(page);
+    await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     // Unless the beat is over with the game: the player is the next of the crew then, who would be put here.
     await page.evaluate(([i, x, y, z]: number[]) => {
@@ -361,7 +368,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^You have the crown\. Away with .* and the crown, worth \d+\.Done, /);
+assert.match(result, /^We have the crown\. Away with .* and the crown, worth \d+\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
@@ -427,7 +434,7 @@ for (let i = 0; i < firstRound; i++) {
   // A minigame in that room is played first, as above.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
-    await playShotOut(page);
+    await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     if (await heist<number>('heist.clock.beat') === i) await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
   }
@@ -496,11 +503,15 @@ step(`the timeline page shows the same ${planned.length} beats for seed 3, and t
 
 // The signs at the forks (src/heist/signs.ts), in a castle whose first beat's way passes some: the line on the screen names
 // each by its colour, as the player comes to it. The unit tests read the plan's own lines, which this does not.
+const SIGNED = 57;
 const signed = await context.newPage();
 signed.on('pageerror', (error: Error) => errors.push(`signs: ${error.message}`));
-await signed.goto('http://localhost:4398/castle/?heist&tavern=no&seed=106&time=noon&season=summer&weather=clear');
-await signed.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
-await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+const openSeed = async (seed: number) => {
+  await signed.goto(`http://localhost:4398/castle/?heist&tavern=no&seed=${seed}&time=noon&season=summer&weather=clear`);
+  await signed.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+  await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+};
+await openSeed(19);
 // Before they set out: the fox faces into the castle, and the door to take is off to one side, 52 degrees to the right by
 // the plan. The line is as they face, and once they turn that way, it is straight ahead.
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
@@ -511,6 +522,8 @@ await signed.evaluate(() => { const { heist, face } = (window as any).castleChec
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*straight ahead/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
+// Another castle, whose first beat's way passes signs.
+await openSeed(SIGNED);
 await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });
 await signed.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running' && (window as any).castleChecks.heist.guiding, null, limit);
 /** The rooms of the first beat's way that are walked across, each with the colour of the sign by the door to take, if it has one. */
@@ -532,7 +545,7 @@ for (const [i, { room, floor, colour }] of way.slice(0, -1).entries()) {
   assert.ok(line.includes(`by the ${colour} shield`), `the sign in ${room} is ${colour}, and the line on the screen is "${line}"`);
   named.push(line);
 }
-assert.ok(named.length > 0, 'the first beat of castle 106 passes a sign');
+assert.ok(named.length > 0, `the first beat of castle ${SIGNED} passes a sign`);
 step(`the line on the screen names the signs on the way: ${named.map((line) => `"${line}"`).join(', ')}`);
 
 assert.deepEqual(errors, []);

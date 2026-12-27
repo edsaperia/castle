@@ -10,9 +10,9 @@ export const HEIST = {
   allowance: { walk: 12, 'pick up': 18, out: 6, spring: 20 } as Record<string, number>,
   /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
   beats: 6,
-  /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, but only so many times. */
+  /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */
   leastGiven: 0.5,
-  castlesTried: 3,
+  castlesTried: 5,
   /** One whose friend cannot be sprung is no castle for that heist, and so many are tried for one that has a jail. */
   jailsTried: 12,
   /** Seconds on the countdown to begin with (countdown.ts), at the usual *How hard*; the music's levels are shares of it. */

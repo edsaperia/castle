@@ -21,6 +21,17 @@ export interface GuardBody {
   readonly y: number;
   readonly z: number;
   readonly yaw: number;
+  /** How far the head is turned from there, for one who looks about. */
+  readonly head?: number;
+  /** One without his helmet, as a gaoler is. */
+  readonly isBareheaded?: boolean;
+  /** One with a ring of keys on his belt, and one who sits by a candle, and has its light on him in place of a lantern's. */
+  readonly hasKeys?: boolean;
+  readonly isByCandle?: boolean;
+  /** Where his bar is, for one who hangs from it: on the floor under its middle, facing away from the wall it is on. */
+  readonly bar?: Place & { readonly yaw: number };
+  /** A movement by name, for a scene that tells it what to do (docs/GUARDS.md): how far through it, 0 to 1, or by its own clock. */
+  readonly act?: { readonly clip: string; readonly at?: number };
   readonly state: GuardState;
   readonly awareness: number;
   /** How far through its stride it is, in strides, and how fast it is going. */
@@ -65,6 +76,8 @@ const LONGEST_CATCH_UP = 0.25;
 const STRIDE = 0.75;
 /** How near a place counts as there. */
 const NEAR = 0.08;
+/** How long before he goes on a guard who was down begins to get up. */
+const GETS_UP = 1.2;
 
 interface Guard {
   patrol: Patrol;
@@ -285,7 +298,7 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
     guard.arrived = false;
     guard.sinceFound += TICK;
     guard.down = mind.state === 'stunned'
-      ? Math.min(1, guard.down + TICK / 0.35, mind.timer / 0.6)
+      ? Math.min(1, guard.down + TICK / 0.35, mind.timer / GETS_UP)
       : Math.max(0, guard.down - TICK / 0.6);
     switch (mind.state) {
       case 'stunned':

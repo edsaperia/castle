@@ -4,7 +4,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 ## What the player sees
 
-1. **The map** (`map.html`): the plan's own blue sheet, drawn on in pencil. The castles that are open are links with a name, their house's animal and their stars. By each is its tavern, with a lit window. Those further on are only faint outlines, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
+1. **The map** (`map.html`): the plan's own blue sheet, drawn on in pencil. The castles that are open are links with a name, their house's arms and their stars. By each is its tavern, with a lit window. Those further on are only faint outlines, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
 2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
 4. **Every try is another castle** of the same kind: *Once more*, *Try again* and the cog's *New castle* all take a new seed, and *Start again* is not there.
@@ -14,16 +14,17 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 `castles.ts` is the one list. The map, the addresses and the castle's page all follow it, so a new name, order or size is one line.
 
-| | Castle | House | Where | Across | Who plays | Rounds | How hard | Frees |
+| | Castle | House (`house`) | Where | Across | Who plays | Rounds | How hard | Frees |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Mousehold | mice | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse |
-| 2 | Belfry Crag | bats | a crag | 64 m | + Mouse | 2 | Easy | Bat |
-| 3 | Houndsmoor | hounds | an open moor | 72 m | + Bat | 2 | Usual | Dog |
-| 4 | Goosemere | geese | its own water | 80 m | all four | 3 | Usual | |
-| 5 | Peacock Bridge | peacocks | across a river | 96 m | all four | 3 | Usual | |
-| 6 | Owlscar | owls | across a gorge, in falling snow | 96 m | all four | 3 | Hard | |
-| 7 | Foxhall | foxes | a crag, two rings of wall | 112 m | all four | 3 | Hard | |
+| 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse |
+| 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat |
+| 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog |
+| 4 | Goosemere | geese (`honk`) | its own water | 80 m | all four | 3 | Usual | |
+| 5 | Peacock Bridge | peacocks (`preen`) | across a river | 96 m | all four | 3 | Usual | |
+| 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | |
+| 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | |
 
+- **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
 - **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each sketch is drawn from its recipe: its size, floors, wall, towers, site and gate. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it.
@@ -35,7 +36,7 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 
 | | |
 |---|---|
-| not won | the plan was blown, or somebody was left behind |
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
 | ★★★ | the crown, and three quarters of the rest |
@@ -59,7 +60,7 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 
 - The jail: the friend joins on the map, and is not seen to be freed in the castle.
 - The table seats all four, whoever plays.
-- The houses' own guards, flags and portraits; a tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
+- The guards themselves: in a heist nobody walks about yet. A tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
 
 ## Checks
 

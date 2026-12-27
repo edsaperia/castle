@@ -18,11 +18,11 @@ import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
 import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
-import { NAMES } from './goals';
+import { NAMES } from '../crewNames';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
-import { FREED, timelineOf, type Part, type Timeline } from './timeline';
+import { FREED, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -146,8 +146,8 @@ const BOWING: readonly [Limb, Limb] = [{ swing: 0.7, spread: -0.15, bend: 1.5 },
 const TOO_SOON = 1;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
-/** Shares of the plan's time: the way is inked, its thing ticked, and the pen goes on. */
-const PLAN = { inked: [0.12, 0.44], ticked: [0.42, 0.54], on: [0.52, 1] } as const;
+/** How long what is told on the plan besides takes. */
+const toldIn = ({ links, sprung, caught }: Progress): number => (caught?.isNew ? TOLD.leadsOff : sprung || links.some(({ isNew }) => isNew) ? TOLD.gives : 0);
 /** How much nearer the roofs it comes, once the lines are the real castle's. */
 const NEARER = 0.22;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -217,7 +217,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), told: toldIn(own.progress), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -414,11 +414,14 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     return { x: (u + v) * Math.SQRT1_2, z: -(v - u) * Math.SQRT1_2, y: (planView.tall / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)) * (1 - nearer), yaw: -EIGHTH, pitch: -Math.PI / 2 };
   }
 
+  /** Whether the plan still tells of the scene just done; the offer's own words take longer to read. */
+  const isTold = (share: number) => { const { own, gives } = planAt(share, toldIn(change!.progress), change!.isOffer); return own < (change!.isOffer ? 0.25 : 0.55) || (gives > 0 && gives < 1); };
+
   /** The plan, at a share of its part. */
   function drawPlan(now: Part, share: number) {
     if (now === 'plan' || now === 'down') {
-      const inked: Inked = now === 'down' ? { way: 1, tick: 1, on: 1, table: 1 - within([0.55, 1], share) }
-        : { way: mix(-0.25, 1, within([PLAN.inked[0] - 0.08, PLAN.inked[1]], share)), tick: within(PLAN.ticked, share), on: within(PLAN.on, share), table: 1 };
+      const inked: Inked = now === 'down' ? { way: 1, tick: 1, gives: 1, on: 1, table: 1 - within([0.55, 1], share) }
+        : { ...planAt(share, toldIn(change!.progress), change!.isOffer), table: 1 };
       planView.draw(now === 'down' ? share : 0, inked, time);
     } else if (now === 'above') planView.drawOver(over(share * NEARER), 1 - ease(share / 0.8));
   }
@@ -514,7 +517,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
-      if (part === 'plan') say(now.share < (change.isOffer ? 0.25 : 0.55) ? change.words[0] : change.words[1]);
+      if (part === 'plan') say(isTold(now.share) ? change.words[0] : change.words[1]);
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, index === now.index ? now.share : 1);
       if (part === 'opening') say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
     },

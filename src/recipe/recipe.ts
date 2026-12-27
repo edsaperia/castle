@@ -1,3 +1,4 @@
+import { HOUSE_NAMES, type HouseChoice } from '../houses';
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
 import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
@@ -98,12 +99,16 @@ export interface CastleRecipe {
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
+  /** Whose castle it is: whose guards walk it, and whose arms are on its cloths, shields and windows. `none`: arms rolled from its seed. The plan is the same whatever it is. */
+  house: HouseChoice;
   /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
   criticalRoute: CriticalRoute | null;
   /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
+  /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
+  watches: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
 }
@@ -141,18 +146,21 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   floorsBelow: 0,
   siteKind: 'valley',
   entrance: 'plain',
+  house: 'none',
   criticalRoute: null,
   rounds: 3,
   frees: null,
+  watches: 3,
   loot: 'chance',
 };
 
-type CountProperty = 'size' | 'rounds' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
+type CountProperty = 'size' | 'rounds' | 'watches' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
   size: { name: 'units from its middle to its edge', least: 14, tooFew: 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms.', most: 32 },
   rounds: { name: 'rounds', least: 1, tooFew: 'A heist has at least 1 round.', most: 3 },
+  watches: { name: 'scenes past the guards', least: 0, tooFew: 'A heist can’t have fewer than no scenes past the guards.', most: 3 },
   floors: {
     name: 'floors',
     least: 2,
@@ -204,6 +212,7 @@ const CHOICES = {
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
+  house: { name: 'house', values: [...HOUSE_NAMES, 'none'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

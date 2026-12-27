@@ -5,9 +5,6 @@ import type { Dungeon } from '../castle/dungeon';
 import type { Level } from '../player/level';
 import type { CrewName } from './ask';
 
-/** What the crew call each other. */
-export const FRIENDS: Readonly<Record<CrewName, string>> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
-
 /** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board. */
 export interface Friend { readonly who: CrewName; readonly cell: number; readonly by: 'keys'; /** The place of the guards' graph before the door, where they are once they are out. */ readonly node: number }
 

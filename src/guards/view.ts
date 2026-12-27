@@ -1,5 +1,5 @@
 // The drawing of the guards: simple low-poly figures in tabards of the castle's arms, with a halberd, a lantern at night,
-// and a mark over the head that says what is on their mind. However many there are, they are seven draws: each part is
+// and a mark over the head that says what is on their mind. However many there are, they are eight draws, and a mark: each part is
 // one instanced mesh, and every guard is a copy of it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -24,17 +24,14 @@ function coloured(geometry: THREE.BufferGeometry, colour: number): THREE.BufferG
   return geometry.index ? geometry.toNonIndexed() : geometry;
 }
 
-/** Everything of a guard that does not move by itself: helmet, head, body, arms and halberd, facing -z. */
+const [STEEL, SKIN] = [0x8a8d92, 0xc99a7a];
+
+/** Everything of a guard that does not move by itself: body, arms and halberd, facing -z. */
 function bodyShape(): THREE.BufferGeometry {
-  const [steel, skin, cloth, leather, wood] = [0x8a8d92, 0xc99a7a, 0x3b3430, 0x4a3524, 0x6b4a2e];
+  const [steel, cloth, leather, wood] = [STEEL, 0x3b3430, 0x4a3524, 0x6b4a2e];
   const pieces = [
     box(0.2, SHOULDER - HIP, 0.12, cloth, [0, HIP, 0]),
     box(0.21, 0.035, 0.13, leather, [0, HIP + 0.06, 0]),
-    coloured(new THREE.SphereGeometry(0.065, 8, 6).translate(0, SHOULDER + 0.09, 0), skin),
-    coloured(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 6).translate(0, SHOULDER + 0.02, 0), skin),
-    // A kettle hat: a crown and a wide brim.
-    coloured(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, SHOULDER + 0.11, 0), steel),
-    coloured(new THREE.CylinderGeometry(0.115, 0.115, 0.012, 10).translate(0, SHOULDER + 0.11, 0), steel),
     // Arms, a little forward, the right holding the halberd.
     box(0.055, 0.3, 0.06, cloth, [-0.13, SHOULDER - 0.31, -0.01]),
     box(0.055, 0.3, 0.06, cloth, [0.13, SHOULDER - 0.31, -0.03]),
@@ -44,6 +41,15 @@ function bodyShape(): THREE.BufferGeometry {
   ];
   return mergeGeometries(pieces);
 }
+
+/** The head, which looks about by itself, with a nose to tell which way it looks, in a kettle hat: a crown and a wide brim. */
+const headShape = () => mergeGeometries([
+  coloured(new THREE.SphereGeometry(0.065, 8, 6).translate(0, SHOULDER + 0.09, 0), SKIN),
+  coloured(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 6).translate(0, SHOULDER + 0.02, 0), SKIN),
+  coloured(new THREE.ConeGeometry(0.018, 0.045, 5).rotateX(-Math.PI / 2).translate(0, SHOULDER + 0.08, -0.075), SKIN),
+  coloured(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, SHOULDER + 0.11, 0), STEEL),
+  coloured(new THREE.CylinderGeometry(0.115, 0.115, 0.012, 10).translate(0, SHOULDER + 0.11, 0), STEEL),
+]);
 
 /** The tabard: a panel before and behind, hanging below the belt, in the arms' picture. */
 function tabardShape(): THREE.BufferGeometry {
@@ -62,16 +68,18 @@ function tabardShape(): THREE.BufferGeometry {
 /** A leg from the hip down, as the hip turns it. */
 const legShape = () => coloured(new THREE.BoxGeometry(LEG.width, HIP, LEG.depth).translate(0, -HIP / 2, 0), 0x2b2624);
 /** The lantern in the left hand. */
+/** What it lights of him, in the dark. */
+const LANTERN_LIGHTS = 0.55;
 const LANTERN = new THREE.Vector3(-0.15, 0.36, -0.06);
 
 /** The marks: a question for unsure, a cry for a chase, stars for a guard that is down. */
-const MARKS: { states: GuardState[]; glyph: string; colour: string }[] = [
+export const MARKS: { states: GuardState[]; glyph: string; colour: string }[] = [
   { states: ['suspicious', 'searching'], glyph: '?', colour: '#f2c14e' },
   { states: ['chasing'], glyph: '!', colour: '#e0412e' },
   { states: ['stunned'], glyph: '✦', colour: '#f4f1e8' },
 ];
 
-function markTexture(glyph: string, colour: string): THREE.Texture {
+export function markTexture(glyph: string, colour: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const pen = canvas.getContext('2d')!;
@@ -98,10 +106,20 @@ export interface GuardsView {
 export function createGuardsView(count: number, tabard: Surface): GuardsView {
   const object = new THREE.Group();
   object.name = 'Guards';
-  const lit = (options: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(options);
+  /** How much of its own light a guard with a lantern stands in: at night there is no other, and he would be a black shape. */
+  const byLantern = { value: 0 };
+  const lit = (options: THREE.MeshLambertMaterialParameters) => {
+    const material = new THREE.MeshLambertMaterial(options);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.byLantern = byLantern;
+      shader.fragmentShader = `uniform float byLantern;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * byLantern;');
+    };
+    return material;
+  };
   const map = texture(tabard.colour, tabard, true);
   const parts = {
     body: new THREE.InstancedMesh(bodyShape(), lit({ vertexColors: true }), count),
+    head: new THREE.InstancedMesh(headShape(), lit({ vertexColors: true }), count),
     tabard: new THREE.InstancedMesh(tabardShape(), lit({ map, side: THREE.DoubleSide }), count),
     legs: new THREE.InstancedMesh(legShape(), lit({ vertexColors: true }), count * 2),
     lantern: new THREE.InstancedMesh(new THREE.BoxGeometry(0.045, 0.07, 0.045), new THREE.MeshBasicMaterial({ color: 0xffd27a }), count),
@@ -117,7 +135,7 @@ export function createGuardsView(count: number, tabard: Surface): GuardsView {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     object.add(mesh);
   }
-  for (const mesh of [parts.body, parts.tabard, parts.legs]) {
+  for (const mesh of [parts.body, parts.head, parts.tabard, parts.legs]) {
     mesh.receiveShadow = true;
     mesh.setColorAt(0, new THREE.Color(1, 1, 1));
   }
@@ -134,12 +152,13 @@ export function createGuardsView(count: number, tabard: Surface): GuardsView {
     object,
     show(bodies, isSeen, lightOf, camera, time) {
       const shown = bodies.filter(isSeen);
-      for (const mesh of [parts.body, parts.tabard, parts.lantern, parts.glow, ...marks]) mesh.count = 0;
+      for (const mesh of [parts.body, parts.head, parts.tabard, parts.lantern, parts.glow, ...marks]) mesh.count = 0;
       parts.legs.count = 0;
       camera.getWorldPosition(eye);
       for (const body of shown) {
         const i = parts.body.count++;
         parts.tabard.count++;
+        parts.head.count++;
         // Its place and way, its fall when it is down, and a little bob as it walks.
         const step = Math.sin(body.stride * Math.PI);
         const pace = Math.min(1, body.speed / 0.5);
@@ -149,14 +168,17 @@ export function createGuardsView(count: number, tabard: Surface): GuardsView {
         bob.multiplyMatrices(place, turn).multiply(fall);
         parts.body.setMatrixAt(i, bob);
         parts.tabard.setMatrixAt(i, bob);
+        parts.head.setMatrixAt(i, body.head ? swing.multiplyMatrices(bob, local.makeRotationY(body.head)) : bob);
         for (const side of [-1, 1]) {
           swing.makeTranslation(side * LEG.apart, HIP, 0).multiply(local.makeRotationX(side * step * 0.55 * pace));
           parts.legs.setMatrixAt(parts.legs.count++, swing.premultiply(bob));
         }
         const light = lightOf(body);
+        byLantern.value = body.hasLantern ? LANTERN_LIGHTS * (1 - Math.min(1, light) ** 2) : 0;
         colour.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
         parts.body.setColorAt(i, colour);
         parts.tabard.setColorAt(i, colour);
+        parts.head.setColorAt(i, colour);
         parts.legs.setColorAt(parts.legs.count - 2, colour);
         parts.legs.setColorAt(parts.legs.count - 1, colour);
         if (body.hasLantern) {
@@ -195,7 +217,7 @@ export function createGuardsView(count: number, tabard: Surface): GuardsView {
 }
 
 /** A soft round glow, bright in the middle. */
-function glowTexture(): THREE.Texture {
+export function glowTexture(): THREE.Texture {
   const size = 32;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {

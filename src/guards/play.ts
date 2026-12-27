@@ -27,6 +27,8 @@ export interface GuardsPlay {
   /** The latest changes of mind, as `guard state`. */
   changes(): readonly string[];
   spotAhead(guard: number): Place | undefined;
+  /** For the browser checks: has a guard stand where he is, or at a place, and do a movement of his by name, or go on with his round. */
+  stage(guard: number, clip?: string, at?: Place & { readonly yaw: number }): void;
 }
 
 /** How long a phone's page gives each picture to clearing furniture from the paths, in milliseconds. */
@@ -48,10 +50,17 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   let clearing: ((ms: number) => boolean) | undefined;
   let guards: Guards | undefined;
   let untarget: (() => void)[] = [];
+  const staged = new Map<number, GuardBody>();
+
+  const shownBodies = (): readonly GuardBody[] => {
+    const bodies = guards?.bodies ?? [];
+    return staged.size ? bodies.map((body, i) => staged.get(i) ?? body) : bodies;
+  };
 
   function stop() {
     for (const own of untarget) own();
     untarget = [];
+    staged.clear();
     [graph, clearing, guards] = [undefined, undefined, undefined];
     setGuardsInPlay(undefined);
   }
@@ -70,10 +79,9 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
     const daylight = daylightOf(shown);
     guards = createGuards({ graph: paths, patrols: planPatrols(paths, own.plan.gate, own.plan.seed), level: own.level, isInside, daylight });
     untarget = guards.targets.map((target) => TARGETS.add(target));
-    const lit = guards;
     setGuardsInPlay({
       dressed: own.dressed,
-      bodies: () => lit.bodies,
+      bodies: shownBodies,
       // As light as it would be on the player there, without the player's own candle.
       lightOf: ({ x, y, z, hasLantern }) => Math.min(1, lightOnPlayer(daylight, isInside(x, y, z), hasLantern ? 0 : Infinity, { ...GUARDS, carriedLight: 0 }) + 0.15),
     });
@@ -103,9 +111,14 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
       return true;
     },
     reset: () => guards?.reset(),
-    bodies: () => guards?.bodies ?? [],
+    bodies: shownBodies,
     describe: () => (guards ? guards.describe() : clearing ? 'clearing the paths' : 'off'),
     changes: () => guards?.changes ?? [],
     spotAhead: (i) => guards?.spotAhead(i),
+    stage(i, clip, at) {
+      const body = staged.get(i) ?? guards?.bodies[i];
+      if (clip && body) staged.set(i, { ...body, ...at, speed: 0, act: { clip } });
+      else staged.delete(i);
+    },
   };
 }

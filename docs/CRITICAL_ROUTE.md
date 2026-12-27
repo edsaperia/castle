@@ -7,6 +7,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 - **Stops**, in order, each somebody's (`who`): what its room is for (`purpose`), how high it is (`ground`, `low`, `high`, `top`), whether it is to be the castle's only one (`isOnly`), and whether the plan can do without it (`rank`: `must` or `would like`).
 - **A way in** (`wayIn`) at the first stop of one who doesn't come by the gate (Ed, 2026-12-27: "Each gets their own way in."). It decides what the room is:
   - `over the wall`: the nearest stretch of the wall-walk. The way on is down or up, as high as the wall is.
+  - `by a window`: a room on one of the high floors with a wall to the open air. The dressing then chooses the window itself, which can be another room's ([MINIGAMES.md](MINIGAMES.md), *The open window*), and `walksOf` has the way on from there.
   - `from above`: a room on one of the high floors, of the purpose asked for, with a wall to the open air.
   - `in a chest`: a store room on the ground floor, by a court if it can be, with a chest in it.
   - `underneath`: the cellar that the secret passage leads from, with the wall it is in as the `entry` ([UNDERGROUND.md](UNDERGROUND.md)). Not given where the castle has none.
@@ -31,7 +32,7 @@ The ground floor takes no more than about four stops. If no castle is found with
 
 ## The answer (`plan.critical`)
 
-- **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
+- **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall, by a window or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.

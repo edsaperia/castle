@@ -156,9 +156,12 @@ path {
   text-anchor: middle;
 }
 
-.crest {
-  fill: rgb(219 233 245 / 25%);
-  stroke-width: 0.07;
+.shield {
+  stroke-width: 2;
+}
+
+.beast {
+  stroke: none;
 }
 
 .star {

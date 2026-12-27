@@ -94,11 +94,13 @@ export interface Figure {
   attach(at: Attachment): THREE.Object3D;
   /** Between the paws, in the drawing's coordinates, as the last pose and place have them: where a carried thing is held. */
   pawsAt(): { x: number; y: number; z: number };
+  /** Likewise between the feet, under the soles: where the top is of what it carries there as it flies. */
+  feetAt(): { x: number; y: number; z: number };
   dispose(): void;
 }
 
 /** A soft dark round under the feet, so that the animal stands on the ground and does not float over it. */
-function shadowDisc(across: number): THREE.Mesh {
+export function shadowDisc(across: number): THREE.Mesh {
   const size = 32;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -161,6 +163,7 @@ function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>
     apply: (pose) => figure.apply(posed = pose),
     attach: (at) => figure.attach(at),
     pawsAt: () => figure.pawsAt(),
+    feetAt: () => figure.feetAt(),
     dispose() {
       isGone = true;
       figure.dispose();
@@ -283,6 +286,11 @@ function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, 
       const [left, right] = [core.handL.getWorldPosition(new THREE.Vector3()), core.handR.getWorldPosition(new THREE.Vector3())];
       return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2, z: (left.z + right.z) / 2 };
     },
+    feetAt() {
+      object.updateMatrixWorld(true);
+      const [left, right] = [core.footL.getWorldPosition(new THREE.Vector3()), core.footR.getWorldPosition(new THREE.Vector3())];
+      return left.lerp(right, 0.5);
+    },
     dispose() {
       geometry.dispose();
       if (isOwn) material.dispose();
@@ -318,6 +326,7 @@ export function createPlayerFigure(first: Animal): PlayerFigure {
     apply: (pose) => figure.apply(pose),
     attach: (at) => figure.attach(at),
     pawsAt: () => figure.pawsAt(),
+    feetAt: () => figure.feetAt(),
     dispose() {
       figure.dispose();
       material.dispose();

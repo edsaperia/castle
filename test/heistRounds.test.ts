@@ -48,7 +48,7 @@ describe('the heist in rounds', () => {
   it('ends by saying what was got away with, and what was left', () => {
     expect(endingWords(['Silver ewer'], ['Reliquary', 'Jewelled book', 'Crown'], false, 1, 3)).toBe('Out after round 1 of 3, away with the silver ewer, worth 10. Left further in: the reliquary, the jewelled book and the crown.');
     expect(endingWords(['Silver ewer', 'Reliquary'], ['Jewelled book', 'Crown'], true, 2, 3)).toBe('Blown in round 2, but away with the silver ewer and the reliquary, worth 45. Left further in: the jewelled book and the crown.');
-    expect(endingWords(['Silver ewer', 'Reliquary', 'Jewelled book', 'Crown'], [], false, 3, 3)).toBe('You have the crown. Away with the silver ewer, the reliquary, the jewelled book and the crown, worth 275.');
+    expect(endingWords(['Silver ewer', 'Reliquary', 'Jewelled book', 'Crown'], [], false, 3, 3)).toBe('We have the crown. Away with the silver ewer, the reliquary, the jewelled book and the crown, worth 275.');
   });
 
   it('says what each of the crew did, for home', () => {
@@ -60,14 +60,14 @@ describe('the heist in rounds', () => {
     } as unknown as Plan;
     // Done: all but the bat's reliquary, which was passed by (it is not among what was taken).
     expect(crewDeeds(plan, 5, ['Silver ewer'])).toEqual([
-      'The fox took the silver ewer, went ahead to one place, and got out by the gate.',
-      'The mouse never had to stir.',
-      'The bat went ahead to one place, and got out by the way they came.',
+      'Fox took the silver ewer, went ahead to one place, and got out by the gate.',
+      'Mouse never had to stir.',
+      'Bat went ahead to one place, and got out by the way they came.',
     ]);
     // Only the first two beats done.
-    expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('The bat never had to stir.');
+    expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('Bat never had to stir.');
     // Blown on the bat's beat, which counts among those over but was not done.
-    expect(crewDeeds(plan, 3, ['Silver ewer'], 2)[2]).toBe('The bat never had to stir.');
+    expect(crewDeeds(plan, 3, ['Silver ewer'], 2)[2]).toBe('Bat never had to stir.');
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
@@ -86,7 +86,7 @@ describe('the heist in rounds', () => {
   });
 
   it('heads home with the end in a few words', () => {
-    expect(endingHeadline(['Crown'], false, 3, 3)).toBe('You have the crown.');
+    expect(endingHeadline(['Crown'], false, 3, 3)).toBe('We have the crown.');
     expect(endingHeadline(['Silver ewer'], false, 1, 3)).toBe('Out after round 1 of 3.');
     expect(endingHeadline([], false, 1, 3)).toBe('Out after round 1 of 3, with nothing.');
     expect(endingHeadline(['Silver ewer'], true, 2, 3)).toBe('Blown in round 2, but not empty-handed.');

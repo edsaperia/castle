@@ -18,7 +18,7 @@ const toDrawn = (x: number, y: number, z: number) => new THREE.Vector3(x, z, -y)
 export function lookFindings(castle: Built): Finding[] {
   const { tree } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
-  const sightlines = new Sightlines(castle.dressed.storeys);
+  const sightlines = new Sightlines(castle.dressed.storeys, castle.dressed.windows.filter(({ isOpen }) => isOpen));
   let last = { at: '', sight: sightlines.from(0, 0, 0) };
   const found: Finding[] = [];
   look(castle, ({ room, x, y, feet }, hit) => {

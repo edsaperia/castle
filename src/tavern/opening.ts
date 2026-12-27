@@ -4,6 +4,7 @@
 //
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
+import { NAMES } from '../heist/crewNames';
 import type * as THREE from 'three';
 import { blueprintOf, type Blueprint } from '../castle/blueprint';
 import type { OpenCastle } from '../castle/createCastle';
@@ -57,7 +58,7 @@ export interface OpeningPage {
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
   readonly campaign?: { readonly name: string; toMap(): void; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
 
 export interface Opening {
@@ -96,12 +97,14 @@ const BLOWN_AT = 0.86;
 const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
+/** The share of a flight after which it comes in to the wall. */
+const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
 /** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after all of the crew are away; and at most so long. */
 const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
-export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
+export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is ${NAMES[first]}’s turn`}.`;
 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
@@ -123,7 +126,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let outcome: Narration | undefined;
   /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
-  /** The fox is over the wall, and the camera stays there until the picture has cut to somebody else. */
+  /** The fox is over the wall, and the camera stays there until the change to somebody else has begun. */
   let isParting = false;
   let whole: HTMLElement | undefined;
   let lines: HTMLCanvasElement | undefined;
@@ -396,8 +399,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   }
 
   const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));
-  /** A press while in the air goes straight to the end of it. */
-  const press = () => { if (stage === 'air') since = flight?.seconds ?? 0; };
+  /** A press while in the air goes on to the last of it, which shows where they are and where they are going; and another to its end. */
+  const press = () => {
+    if (stage !== 'air' || !flight) return;
+    const last = flight.seconds * LAST_OF_FLIGHT;
+    since = since < last ? last : flight.seconds;
+  };
   window.addEventListener('pointerdown', press);
   window.addEventListener('keydown', press);
   window.addEventListener('resize', () => menu?.refresh());
@@ -560,7 +567,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return between(onWall, onWall, 0);
       }
       // Until the picture is copied for the cut, which closes on the fox where it is.
-      if (isParting && page.heist.cut?.isPlaying) isParting = false;
+      if (isParting && (page.heist.cut?.isPlaying || page.heist.isChanging)) isParting = false;
       if (isParting && onWall) return between(onWall, onWall, 0);
       if (stage === 'over' && onWall && back > 0) {
         back = Math.max(0, back - lasted / BACK);

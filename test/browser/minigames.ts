@@ -4,7 +4,9 @@
 // the left thumb's stick points; the words keep clear of the cog and the thumbs; a climb played by a script through the
 // same controls goes over the top on to the wall-walk, with its card, and is heard on the way, each thing once; *Again*
 // begins it afresh; and with no minigame asked for there is nothing of it on the page. The shot steadies while the right
-// thumb is held, and looses when it lets go. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// thumb is held, and looses when it lets go. The lock's pieces go in by touch, on an upright page too. Dog's push: the
+// stick walks a square, a tap takes hold, *Begin again* by thumb,
+// and played out it ends with every plate held, heard. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,6 +15,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
+import { playPushOut } from '../helpers/playPush.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -181,6 +184,105 @@ for (const [kinds, name] of [[['loosed'], 'bow looses'], [['wound'], 'bow is rea
 }
 assert.ok(count(shot.heard, 'glass breaks') >= 1 && count(shot.heard, 'heart beats') >= 1);
 step(`the shot is heard: ${said(shot.heard)}`);
+
+// Dog's push: the dog plays it, the stick walks it a square at a time, a tap takes hold, and its own buttons keep clear.
+await page.goto('http://localhost:4396/castle/?minigame=push&round=1&seed=6&time=night');
+await isBegun();
+await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'dachshund' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
+const pushBoxes = await Promise.all(['#minigame', '#minigame-now', '#minigame-actions', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+pushBoxes.forEach((a, i) => pushBoxes.slice(0, i).forEach((b) => {
+  assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
+}));
+await picture('minigames-p1-the-push');
+const start = await run<{ dog: number; crates: number[] }>('run.puzzle.start');
+// A step by the left thumb, along the first step of the best solution.
+const first = await run<{ way: number }>('run.solution()[0]');
+const [sx, sy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][first.way];
+await point('touchStart', [{ x: 120, y: 280, id: 7 }]);
+await point('touchMove', [{ x: 120 + sx * 52, y: 280 + sy * 52, id: 7 }]);
+await page.waitForFunction((dog: number) => (window as any).castleChecks.minigames.playing.run.state.dog !== dog, start.dog, { timeout: 10_000 });
+await point('touchEnd', []);
+await page.waitForFunction(() => !(window as any).castleChecks.minigames.playing.run.moving, null, { timeout: 10_000 });
+// *Begin again* by thumb puts it back.
+await page.locator('#minigame-actions button[data-action="again"]').tap();
+assert.deepEqual(await run('run.state'), start);
+assert.equal(await run('run.again'), 1);
+step('the push is the dog’s: the left thumb walks it a square, *Begin again* puts it back, and its words and buttons keep clear');
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
+await listen();
+await playPushOut(page);
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
+await picture('minigames-p2-pushed');
+assert.equal(await run('run.puzzle.board.plates.every((plate) => run.state.crates.includes(plate))'), true);
+assert.match((await page.textContent('#minigame-card'))!, /Done.*in the plan.*Again.*Round 2.*Another room/s);
+const pushed = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
+assert.ok(count(pushed.told, 'push', 'pull') >= 3, `moved ${count(pushed.told, 'push', 'pull')} times`);
+assert.equal(count(pushed.heard, 'paws scrabble'), count(pushed.told, 'push', 'pull'));
+assert.ok(count(pushed.told, 'plate') >= 2);
+assert.ok(count(pushed.heard, 'stone lands') >= 2);
+step(`a push played out holds every plate, and is heard: ${said(pushed.heard)}`);
+// The lock, by real touches: a drag puts a piece in, on a phone held sideways and on one whose own page is upright, and the
+// page's stick and view hear nothing of it.
+for (const [wide, high] of [[844, 390], [390, 844]]) {
+  const own = await (await phone(wide, high)).newPage();
+  own.on('pageerror', (error: Error) => errors.push(error.message));
+  await own.goto('http://localhost:4396/castle/?minigame=fit&round=1&seed=6');
+  await own.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run.time > 0.1, null, limit);
+  if (wide > high) await picture('minigames-l1-the-lock', own);
+  const finger = await own.context().newCDPSession(own);
+  // The page is drawn 844 by 390 on both: turned a quarter clockwise on the upright one.
+  const onScreen = ({ x, y }: { x: number; y: number }) => (wide > high ? { x, y, id: 1 } : { x: wide - y, y: x, id: 1 });
+  const send = (type: string, ...places: { x: number; y: number }[]) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: places.map(onScreen) });
+  const { from, to } = await own.evaluate(() => {
+    const { run } = (window as any).castleChecks.minigames.playing;
+    const [{ turned: [shape], home }, { at }] = [run.puzzle.pieces[0], run.pieces[0]];
+    const { x, y } = shape.quarters.find((one: any) => shape.quarters.filter((other: any) => other.x === one.x && other.y === one.y).length === 4);
+    const onPage = (u: number, v: number) => ({ x: 422 + (u / run.back) * 195, y: 195 - (v / run.back) * 195 });
+    return { from: onPage(at.x + (x + 0.5 - shape.wide / 2) * run.square, at.y + (y + 0.5 - shape.high / 2) * run.square), to: onPage(run.corner.x + (home.x + shape.wide / 2) * run.square, run.corner.y + home.y * run.square - 0.17) };
+  });
+  await send('touchStart', from);
+  for (const k of [0.3, 0.6, 1]) await send('touchMove', { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
+  await own.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.over?.piece === 0, null, { timeout: 20_000 });
+  await send('touchEnd');
+  await own.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.homes === 1, null, { timeout: 20_000 });
+  assert.equal(await own.locator('#jump').isVisible(), false);
+  assert.equal(await own.locator('#move-stick').isVisible(), false);
+  step(`the lock: a finger puts a piece in, with the phone's own page ${wide > high ? 'sideways' : 'upright'}`);
+  if (wide > high) {
+    // Left to itself, it opens in the end, and nothing is shut then.
+    await own.evaluate(() => {
+      const { playing } = (window as any).castleChecks.minigames;
+      // Not to the very end, which the page has to see.
+      for (let i = 0; i < 60 * 120 && playing.run.door < 0.5; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
+    });
+    await own.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
+    assert.match((await own.textContent('#minigame-card'))!, /^Open/);
+    assert.equal(await own.locator('#jump').isVisible(), true);
+    step(`the lock opens: "${(await own.textContent('#minigame-card'))!.slice(0, 60)}…"`);
+  }
+  await own.context().close();
+}
+
+// A cell's door in a dungeon: shut until it is over, and open then.
+{
+  const own = await (await phone(844, 390)).newPage();
+  own.on('pageerror', (error: Error) => errors.push(error.message));
+  await own.goto('http://localhost:4396/castle/?minigame=fit&cell&round=1&seed=7');
+  await own.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run.time > 0.1, null, limit);
+  await picture('minigames-l2-the-cell', own);
+  const opened = await own.evaluate(() => {
+    const { playing } = (window as any).castleChecks.minigames;
+    const isCell = playing.locked.cell !== undefined;
+    for (let i = 0; i < 60 * 120 && playing.run.door < 0.5; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
+    (window as any).castleChecks.minigames.pace = 0;
+    return isCell;
+  });
+  assert.equal(opened, true);
+  await own.waitForTimeout(1500);
+  await picture('minigames-l3-the-cell-opens', own);
+  step('the lock is on a cell’s door in a castle with a dungeon');
+  await own.context().close();
+}
 
 // With none asked for, nothing of it.
 await page.goto('http://localhost:4396/castle/?seed=6&time=noon');
