@@ -32,6 +32,7 @@ import type { Surface } from '../materials/surface';
 import type { Glass } from './tasks';
 import { LOOK_AGAIN } from './outlook';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
+import { toPitsMap } from './pits';
 import { createStoneView, type StoneView } from './stoneView';
 import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
@@ -288,7 +289,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     effort,
 
     async show(castle, painted, sky, isWanted = () => true) {
-      const { plan, dressed, land: made, turn, toPlan, stoneOnLand, grounds } = castle;
+      const { plan, dressed, land: made, turn, toPlan, stoneOnLand, grounds, pits } = castle;
       const seen = turnSky(sky, turn);
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
@@ -363,6 +364,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       light.show(seen);
       turf.setSeason(seen.season);
       turf.setGrounds(grounds && { map: grounds.map, toMap: toGroundsMap(front, toPlan) });
+      turf.setPits(pits && { map: pits, toMap: toPitsMap(toPlan) });
       blades.setSeason(seen.season);
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
@@ -458,7 +460,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.carry(carrier, camera);
       // Into the shade of a roof over a few steps, as eyes would take it.
       const feet = carrier.y - 0.8;
-      const isUnderRoof = isIndoors(shown.storeys.at(Math.floor(feet / 2 + 0.2) + 1, shown.storeys.cellAt(carrier.x, -carrier.z)));
+      const isUnderRoof = isIndoors(shown.storeys.under(carrier.x, feet, carrier.z));
       figureShade += ((isUnderRoof ? FIGURE_INDOORS : 1) - figureShade) * (1 - Math.exp(-4 * Math.min(seconds, PAUSE)));
       for (const material of figures) material.color.setScalar(figureShade);
       for (const one of shown.features) one.move?.(time);

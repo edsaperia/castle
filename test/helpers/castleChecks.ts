@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { expect } from 'vitest';
+import { landWithout, pitsOf } from '../../src/castle/pits';
 import type { DressedCastle } from '../../src/castle/dressCastle';
 import type { FloorPlan } from '../../src/floorplan/floorPlan';
 
@@ -17,9 +18,14 @@ export function each<T extends { plan: FloorPlan }>(castles: readonly T[], check
   }
 }
 
-/** Every triangle of a castle's stone, glass and iron, with the room it belongs to. */
-export function facesOf({ rooms, outside }: DressedCastle) {
-  const all = [...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
+/** Level ground under a castle, with the holes that its land has. */
+export const flatGround = (storeys: DressedCastle['storeys']) => landWithout(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0), pitsOf(storeys));
+
+/** Every triangle of a castle's stone, glass and iron, with the room it belongs to. Where there are rooms below the ground, it is there too, to hide them. */
+export function facesOf({ rooms, outside, storeys }: DressedCastle) {
+  const land = storeys.plan.underground && flatGround(storeys);
+  const ground = land ? [{ id: 'outside', mesh: { positions: land.getAttribute('position').array as Float32Array, index: land.getIndex()!.array as Uint32Array } }] : [];
+  const all = [...ground, ...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
   const index = new Uint32Array(all.reduce((sum, { mesh }) => sum + mesh.index.length, 0));
   const owners: string[] = [];
@@ -48,7 +54,9 @@ export function look(castle: { plan: FloorPlan; dressed: DressedCastle }, visit:
     for (const id of room.cells) {
       if (steps.has(`${room.floor} ${id}`)) continue;
       const [x, y] = castle.dressed.storeys.cells.get(id)!.centre;
-      const feet = (room.floor - 1) * 2;
+      const sunken = room.floor === 1 ? castle.dressed.storeys.sunken.get(id) : undefined;
+      // Half way down the steps into a sunken hall, or on its floor.
+      const feet = (room.floor - 1) * 2 - (sunken ? sunken.depth / (sunken.steps ? 2 : 1) : 0);
       for (let i = 0; i < 60; i++) {
         const up = ((i + 0.5) / 60) * 2 - 1;
         const [level, turn] = [Math.sqrt(1 - up * up), i * 2.39996];

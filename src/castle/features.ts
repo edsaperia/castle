@@ -10,6 +10,7 @@ import { chapel } from './features/chapel';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
+import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { entrances } from './features/entrances';
@@ -19,6 +20,7 @@ import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { lamps } from './features/lamps';
+import { lightWells } from './features/lightWells';
 import { mouldings } from './features/mouldings';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
@@ -50,8 +52,10 @@ export const FEATURES: readonly AnyFeature[] = [
   lamps,
   doors,
   railings,
+  lightWells,
   buttresses,
   chapel,
+  crypts,
   furnishings,
   garden,
   cloths,

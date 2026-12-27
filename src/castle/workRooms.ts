@@ -42,7 +42,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   };
 
   /** What tells whether a room suits. */
-  const measured = plan.rooms.filter(({ kind, openToSky }) => kind === 'chamber' && !openToSky).map((room) => {
+  const measured = plan.rooms.filter((room) => storeys.dropOf(room) === 0).filter(({ kind, openToSky }) => kind === 'chamber' && !openToSky).map((room) => {
     let [area, isByCourt] = [0, false];
     const walls: OpenWall[] = [];
     for (const id of room.cells) {

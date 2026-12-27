@@ -7,7 +7,7 @@ import { Sightlines } from '../../src/castle/sight';
 import type { Point } from '../../src/grid/grid';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
-import { facesOf, look } from './castleChecks';
+import { facesOf, flatGround, look } from './castleChecks';
 import { waypointsOf, walkTo, wayUp } from './walkRoutes';
 import { USUAL_RECIPE } from './usualRecipe';
 
@@ -15,8 +15,7 @@ import { USUAL_RECIPE } from './usualRecipe';
 export function standCastle(request: RecipeRequest, seed: number) {
   const plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed);
   const dressed = dressCastle(plan);
-  const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
+  return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), start: startBefore(plan) };
 }
 export type Standing = ReturnType<typeof standCastle>;
 

@@ -73,7 +73,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
 
   /** The plain walls of a cell on a floor, long enough to fix something to. */
-  const plainWalls = (floor: number, cell: PlanCell) => cell.sides.flatMap((side, i) => {
+  const plainWalls = (floor: number, cell: PlanCell) => (floor === 1 && storeys.sunken.get(cell.id)?.steps ? [] : cell.sides).flatMap((side, i) => {
     const stand = storeys.standing(floor, cell.id, side);
     return stand.kind === 'wall' && !stand.opening && side.length > 0.99 && !hasWindow(floor, cell.id, i) ? [side] : [];
   });
@@ -168,6 +168,13 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
         return [...chandeliers(room, 2, room.cells.filter((id) => id !== plan.crown.cell)), ...candelabra(room, 4)];
       case 'greatHall':
         return [...chandeliers(room, 4), ...fire(room), ...candelabra(room, 1)];
+      // Dim, for they lie under the ground.
+      case 'crypt':
+        return [...candelabra(room, 2), ...torches(room, 4, room.floor)].slice(0, 4);
+      case 'cellar':
+        return torches(room, 3, room.floor).slice(0, 2);
+      case 'storeRoom':
+        return isLit(0.5) ? torches(room, 2, room.floor).slice(0, 1) : [];
       case 'gateHall':
         return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
       case 'destinationRoom':
@@ -206,5 +213,11 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     });
   }
 
-  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS)), ...gateLamps()];
+  /** What stands on the floor of a sunken hall, or is fixed to its walls, goes down with the floor. */
+  const sunk = (one: Lamp, drop: number): Lamp => {
+    const down = ([x, y, z]: Place): Place => [x, y, z - drop];
+    return drop === 0 || one.kind === 'Chandelier' ? one : { ...one, at: down(one.at), light: down(one.light) };
+  };
+
+  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS).map((one) => sunk(one, storeys.dropOf(room)))), ...gateLamps()];
 }

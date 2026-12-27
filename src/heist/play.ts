@@ -90,7 +90,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
     const { storeys } = castle!.dressed;
-    const here = storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z));
+    const here = storeys.under(x, y, z);
     return isRoom(here) ? here.id : undefined;
   };
 

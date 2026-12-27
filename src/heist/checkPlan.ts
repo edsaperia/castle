@@ -37,7 +37,7 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     // The thing: in the room, and standing on something there.
     if (beat.item) {
       const { x, y, z } = beat.item.at;
-      const here = storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z));
+      const here = storeys.under(x, y, z);
       if (!isRoom(here) || here.id !== beat.where.room) say(`the ${beat.item.kind} is not in the room`);
       // What the player meets of a piece can take the thing in, as the crown's stand takes the crown: the surface found is
       // at the thing's foot, or no higher than its top.

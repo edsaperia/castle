@@ -162,7 +162,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
   /** Cells in straight rows, each open to the next: what a long table or carpet can lie along. */
   function rowsOf(room: Room, isFree: (cell: string) => boolean): { cells: string[]; way: number }[] {
-    const free = new Set(room.cells.filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare' && isFree(id)));
+    const free = new Set(storeys.levelCells(room).filter((id) => storeys.cells.get(id)!.cell.shape === 'tiltedSquare' && isFree(id)));
     const next = (id: string, way: number) => {
       const { centre: [x, y] } = storeys.cells.get(id)!;
       return storeys.cells.get(id)!.sides.find(({ beyond, length }) => {
@@ -228,7 +228,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** The walls of a room with nothing in them or on them yet. */
   function plainWalls(room: Room): PlainWall[] {
     const own = lamps.filter((lamp) => lamp.room === room.id);
-    return room.cells.flatMap((id) => {
+    return storeys.levelCells(room).flatMap((id) => {
       const { sides } = storeys.cells.get(id)!;
       return Array.from({ length: storeys.topFloorOf(room, id) - room.floor + 1 }, (_, i) => room.floor + i).flatMap((floor) => sides.flatMap((side, i): PlainWall[] => {
         const stand = storeys.standing(floor, id, side);
@@ -241,7 +241,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
         const [start, end] = corners.map(clearOf);
         const [length, along] = [side.length - start - end, (side.length + start - end) / 2 / side.length];
         const middle = [side.from[0] + (side.to[0] - side.from[0]) * along + nx * HALF_WALL, side.from[1] + (side.to[1] - side.from[1]) * along + ny * HALF_WALL] as const;
-        const near = own.filter(({ at }) => Math.abs(at[2] - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
+        const near = own.filter(({ at }) => Math.abs(at[2] + storeys.dropOf(room) - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
         if (near.some(({ kind }) => kind === 'Wall torch' || kind === 'Fireplace')) return [];
         return [{ length, middle, facing, floor, hasStand: near.length > 0, name: `${room.id} ${id} ${i} ${floor}`, cell: id, side, isBroad: corners.every(({ from, to }) => to - from > Math.PI / 2 - 0.01) }];
       }));
@@ -441,6 +441,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   function useOf(room: Room): Use {
     const work = workRooms.get(room.id);
     if (work) return work.use;
+    if (storeys.dropOf(room) > 0) return 'feast';
     const roll = chance(`use ${room.id}`);
     // What would be a solar over it is another room on the ground floor.
     const isLow = room.floor < LOWEST_BEDCHAMBER;
@@ -448,6 +449,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       case 'topRoom': return 'crown';
       case 'greatHall': return 'feast';
       case 'gateHall': return 'guard';
+      case 'cellar': case 'storeRoom': return 'store room';
       case 'destinationRoom': return roll < 0.28 ? 'library' : roll < (isLow ? 0.65 : 0.52) ? 'feast' : roll < 0.78 && !isLow ? 'solar' : 'gallery';
       case 'chamber': case 'towerRoom': return isOctagon(room) ? 'plain' : roll < 0.16 ? 'library' : roll < 0.5 ? (!isLow ? 'solar' : roll < 0.24 ? 'guard' : 'plain') : roll < 0.62 ? 'gallery' : roll < 0.74 ? 'guard' : 'plain';
       default: return 'hall';
@@ -554,7 +556,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || apart.has(room.id)) continue;
+    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.
@@ -617,5 +619,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
-  return { models, pieces, candles, fires };
+  // In a sunken hall all that is in its ground storey goes down with its floor.
+  const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
+  const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
+  const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
+  return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }

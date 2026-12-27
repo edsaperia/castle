@@ -6,6 +6,7 @@ import { EYE_HEIGHT } from '../player/measures';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
 import { ExtentMaker, type Extent } from './extents';
+import { KERB, wellsOf } from './lightWells';
 import { distanceTo, LOOK_AGAIN, Outlook, type Facing, type WayOut } from './outlook';
 
 export interface Sight {
@@ -77,6 +78,9 @@ export interface OuterDoor {
 /** `foot` and `top` are the heights it is open between. */
 interface Way { from: Point; to: Point; foot: number; top: number; room: string | null; cell: string }
 
+/** A light well: its middle, how far its corners are from there, and the height of its shaft's lower edge. */
+interface SeenWell { room: string; cell: string; at: Point; reach: number; foot: number; extent: Extent; /** Its right and left end, as seen from a place beside it. */ sides(x: number, y: number): [Point, Point] }
+
 /** From this far off, a door in the open is shown dark, not looked into. */
 const LOOK_IN = 18;
 /** Lamps and tables this near may be drawn in full. */
@@ -124,7 +128,25 @@ export class Sightlines {
   /** What of the outside is in sight from where it was last looked from. */
   readonly outlook: Outlook;
 
+  /** The light wells, by `room cell` of the rooms under them. */
+  private readonly wells: ReadonlyMap<string, SeenWell>;
+
   constructor(private readonly storeys: Storeys) {
+    this.wells = new Map(wellsOf(storeys).map(({ well: { room, cell, at, half }, foot }) => {
+      const reach = half * Math.SQRT2;
+      const maker = new ExtentMaker();
+      maker.add(at[0] - reach, at[0] + reach, at[1] - reach, at[1] + reach, 0, KERB.high);
+      return [`${room} ${cell}`, {
+        room, cell, at, reach, foot, extent: maker.finish(),
+        // As wide as it is across its corners, square on to the eye.
+        sides(x, y) {
+          const [dx, dy] = [at[0] - x, at[1] - y];
+          const size = Math.hypot(dx, dy);
+          const [ox, oy] = [(-dy / size) * reach, (dx / size) * reach];
+          return [[dx - ox, dy - oy], [dx + ox, dy + oy]];
+        },
+      }];
+    }));
     this.outlook = new Outlook(storeys);
     const doors: OuterDoor[] = [];
     for (const room of storeys.plan.rooms) {
@@ -136,7 +158,7 @@ export class Sightlines {
             const stand = storeys.standing(floor, id, side);
             const there = storeys.at(floor, side.beyond);
             if (stand.kind === 'clear') {
-              if (floor === room.floor) ways.push({ from: side.from, to: side.to, foot: (floor - 1) * FLOOR, top: storeys.topFloorOf(room, id) * FLOOR, room: room.id, cell: side.beyond! });
+              if (floor === room.floor) ways.push({ from: side.from, to: side.to, foot: (floor - 1) * FLOOR - storeys.dropOf(room), top: storeys.topFloorOf(room, id) * FLOOR, room: room.id, cell: side.beyond! });
             } else if (stand.kind === 'wall' && stand.opening) {
               const isOut = !isBuilt(there);
               const { width, springing, top } = wayThrough(stand.opening, side.length);
@@ -171,9 +193,8 @@ export class Sightlines {
     const views: WayOut[] = [];
     let steps = 0;
     const behind = new Set<string>();
-    const floor = Math.floor(feet / FLOOR + 0.2) + 1;
     const cell = storeys.cellAt(x, y);
-    const here = storeys.at(floor, cell);
+    const here = storeys.at(storeys.floorAt(feet, cell), cell);
 
     /** Everything seen from the eye within a wedge and between two slopes, going on from a cell. */
     const look = (room: string, id: string, right: Point | null, left: Point | null, low: number, high: number, from?: string) => {
@@ -185,6 +206,20 @@ export class Sightlines {
       // A cell that is not convex can seem to lead back to one already looked through.
       if (behind.has(key) || ++steps > MOST_STEPS) return;
       behind.add(key);
+      const well = this.wells.get(key);
+      if (well) {
+        // Up it one sees the sky, and what stands high round the court.
+        if (Math.hypot(well.at[0] - x, well.at[1] - y) < well.reach + LOOK_AGAIN) outside = isAllRound = true;
+        else {
+          const seen = clip(...well.sides(x, y), right, left);
+          const slope = (eye < 0 ? -eye : 0) / (Math.hypot(well.at[0] - x, well.at[1] - y) + well.reach + SLACK);
+          if (seen && slope < high) {
+            outside = true;
+            waysOut.push(seen);
+            views.push({ right: seen[0], left: seen[1], low: Math.max(low, slope), high });
+          }
+        }
+      }
       for (const way of this.ways.get(key)!) {
         const seen = clip([way.from[0] - x, way.from[1] - y], [way.to[0] - x, way.to[1] - y], right, left);
         if (!seen) continue;
@@ -236,6 +271,17 @@ export class Sightlines {
           return false;
         });
       } while (views.length > 0);
+      // Down into the rooms under light wells.
+      if (eye > 0) for (const { room, cell: id, at, reach, foot, sides, extent } of this.wells.values()) {
+        const far = Math.hypot(at[0] - x, at[1] - y);
+        // From further off, one sees no lower than the sides of its shaft.
+        if (rooms.has(room) || far > reach + (2 * reach * (eye + SLACK)) / -foot + LOOK_AGAIN || !outlook.sees(extent)) continue;
+        if (far < reach + LOOK_AGAIN) look(room, id, null, null, -Infinity, 0);
+        else {
+          const [a, b] = sides(x, y);
+          look(room, id, a, b, -Infinity, (foot - eye) / (far + reach));
+        }
+      }
     }
     return {
       rooms, outside, waysOut: isAllRound ? null : waysOut,

@@ -101,17 +101,18 @@ export class RoomFloor {
   private taken = 0;
 
   constructor({ storeys, room, hasWindow, lamps, leaves }: FloorOptions) {
-    const cells = new Set(room.cells);
-    this.outlines = room.cells.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
+    const level = storeys.levelCells(room);
+    const cells = new Set(level);
+    this.outlines = level.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
     const { floor } = room;
     const posts = new Map<string, { at: Point; radius: number }>();
     let area = 0;
-    for (const id of room.cells) {
+    for (const id of level) {
       const { sides } = storeys.cells.get(id)!;
       sides.forEach((side, i) => {
         const { from, to } = side;
         area += (from[0] * to[1] - to[0] * from[1]) / 2;
-        const stand = storeys.standing(floor, id, side);
+        const stand = storeys.roundFloor(floor, id, side);
         const isWall = stand.kind !== 'clear';
         for (const at of [from, to]) {
           const key = at.map((k) => k.toFixed(3)).join();

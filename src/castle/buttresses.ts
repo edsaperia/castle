@@ -319,10 +319,13 @@ function pinnacleOn(maker: MeshMaker, at: Frame, middle: number, half: number, b
   ring.forEach((p, i) => maker.face(STONE, [p, ring[(i + 1) % 4], point]));
 }
 
-/** The stages of a buttress from its foot up, each set back over a sloping ledge, from just inside the wall's face. */
-function stagesUp(maker: MeshMaker, at: Frame, half: number, reaches: readonly number[], foot: number, top: number, isOnGround: boolean, endsIn: 'slope' | 'flat') {
+/** What stands on a roof goes this far into it. */
+const ON_ROOF = 0.02;
+
+/** The stages of a buttress from its foot up, each set back over a sloping ledge, from just inside the wall's face. `footing` is how far it goes on down. */
+function stagesUp(maker: MeshMaker, at: Frame, half: number, reaches: readonly number[], foot: number, top: number, footing: number, endsIn: 'slope' | 'flat') {
   const back = HALF_WALL - 0.02;
-  const low = foot - (isOnGround ? FOOTING : 0.02);
+  const low = foot - footing;
   const plinth = foot + 0.24;
   block(maker, at, [back, HALF_WALL + reaches[0] + 0.05], half + 0.04, low, plinth, { back: false });
   const each = (top - plinth) / reaches.length;
@@ -364,19 +367,19 @@ function flyerStone(maker: MeshMaker, at: Frame, far: number, { springing, head 
   across(maker, at, wide, [near, high - 0.03], [far, low - 0.03]);
 }
 
-export function buildButtress(maker: MeshMaker, { at: [x, y], out, place, foot, top, stages, hasPinnacle }: Buttress) {
+export function buildButtress(maker: MeshMaker, { at: [x, y], out, place, foot, top, stages, hasPinnacle }: Buttress, footing = FOOTING) {
   const at = frameOf([x, y], out);
-  stagesUp(maker, at, BUTTRESS_WIDTH / 2, stages, foot, top, foot === 0 && place !== 'roof', hasPinnacle ? 'flat' : 'slope');
+  stagesUp(maker, at, BUTTRESS_WIDTH / 2, stages, foot, top, foot === 0 && place !== 'roof' ? footing : ON_ROOF, hasPinnacle ? 'flat' : 'slope');
   if (hasPinnacle) pinnacleOn(maker, at, HALF_WALL + stages.at(-1)! / 2 - 0.01, stages.at(-1)! / 2 + 0.01, top);
 }
 
-export function buildFlyingButtress(maker: MeshMaker, { at: [x, y], out, span, deck, flyers, pier: { kind, foot, top } }: FlyingButtress) {
+export function buildFlyingButtress(maker: MeshMaker, { at: [x, y], out, span, deck, flyers, pier: { kind, foot, top } }: FlyingButtress, footing = FOOTING) {
   const at = frameOf([x, y], out);
   const [near, far] = PIER_SIDES[kind].map((side) => span + side);
   const half = PIER_HALF;
   for (const flyer of flyers) flyerStone(maker, at, near + 0.01, flyer);
   if (kind === 'free') {
-    block(maker, at, [near - 0.05, far + 0.05], half + 0.05, -FOOTING, 0.3);
+    block(maker, at, [near - 0.05, far + 0.05], half + 0.05, -footing, 0.3);
     block(maker, at, [near, far], half, 0.3, top, { top: false });
   } else {
     // Up past the battlements or the parapet, on both sides of it.
@@ -390,7 +393,7 @@ export function buildFlyingButtress(maker: MeshMaker, { at: [x, y], out, span, d
     } else {
       const reach = PIER_SIDES.against[1] - HALF_WALL;
       const storeys = Math.max(1, Math.min(2, Math.round((deck - foot) / FLOOR)));
-      stagesUp(maker, frameOf([x + out[0] * span, y + out[1] * span], out), half, Array.from({ length: storeys }, (_, i) => reach + 0.1 * (storeys - 1 - i)), foot, deck, foot === 0, 'flat');
+      stagesUp(maker, frameOf([x + out[0] * span, y + out[1] * span], out), half, Array.from({ length: storeys }, (_, i) => reach + 0.1 * (storeys - 1 - i)), foot, deck, foot === 0 ? footing : ON_ROOF, 'flat');
     }
   }
   pinnacleOn(maker, at, (near + far) / 2, half - 0.01, top);

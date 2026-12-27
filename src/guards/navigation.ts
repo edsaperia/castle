@@ -34,6 +34,9 @@ const STAIR_ROOMS: ReadonlySet<Room['kind']> = new Set(['stairTower', 'straightS
 /** How far from a spiral stair's middle it is walked: the castle's route checks walk it here. */
 const SPIRAL_RADIUS = 0.65;
 
+/** How far out from the middle of a light well's cell to its corners it is walked round. */
+const ROUND_WELL = 0.83;
+
 class Builder {
   readonly graph: NavGraph = { x: [], y: [], height: [], floor: [], kind: [], cell: [], room: [], roomKind: [], next: [] };
   readonly cells = new Map<string, number>();
@@ -60,11 +63,11 @@ class Builder {
   }
 
   /** The middle of a way between two cells, made once. */
-  way(floor: number, edge: readonly [Point, Point]): number {
+  way(floor: number, edge: readonly [Point, Point], height = heightOf(floor)): number {
     const at: Point = [(edge[0][0] + edge[1][0]) / 2, (edge[0][1] + edge[1][1]) / 2];
     const key = `${floor} ${at[0].toFixed(3)} ${at[1].toFixed(3)}`;
     let id = this.ways.get(key);
-    if (id === undefined) this.ways.set(key, id = this.add(at, heightOf(floor), floor, 'way'));
+    if (id === undefined) this.ways.set(key, id = this.add(at, height, floor, 'way'));
     return id;
   }
 }
@@ -79,15 +82,27 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
     return typeof filling === 'object' ? filling : undefined;
   };
 
+  /** The height of the floor in a cell: in a sunken hall further down, and on the steps into one where the steps say. */
+  const floorOf = (floor: number, cell: string) => {
+    const sunken = floor === 1 ? storeys.sunken.get(cell) : undefined;
+    return sunken?.steps ? NaN : heightOf(floor) - (sunken?.depth ?? 0);
+  };
+
   // The places to stand: every cell of every room on the floor it is entered on, but for stairs; and each landing of an
   // open stairwell, on its own floor.
   const landings = new Set(plan.stairwells.flatMap(({ landings: own, from }) => own.map((cell, i) => `${from + i} ${cell}`)));
   const wells = new Set(plan.stairwells.flatMap(({ cells }) => cells));
+  // Nobody stands in the middle of a light well: one goes round it, by the corners of its cell.
+  const lightWells = new Map((plan.underground?.lightWells ?? []).map(({ cell, at }) => [cell, storeys.cells.get(cell)!.cell.outline.map(([x, y]) => ({
+    corner: [x, y] as const, id: b.add([at[0] + (x - at[0]) * ROUND_WELL, at[1] + (y - at[1]) * ROUND_WELL], heightOf(1), 1, 'way'),
+  }))]));
+  for (const corners of lightWells.values()) corners.forEach(({ id }, i) => b.join(id, corners[(i + 1) % corners.length].id));
   for (const room of plan.rooms) {
     if (STAIR_ROOMS.has(room.kind)) continue;
     for (const cell of room.cells) {
       if (wells.has(cell) && room.kind === 'stairwell') continue;
-      b.cells.set(`${room.floor} ${cell}`, b.add(centre(cell), heightOf(room.floor), room.floor, 'cell', room, cell));
+      if (room.floor === 1 && lightWells.has(cell)) continue;
+      b.cells.set(`${room.floor} ${cell}`, b.add(centre(cell), floorOf(room.floor, cell), room.floor, 'cell', room, cell));
     }
   }
   for (const key of landings) {
@@ -99,8 +114,17 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
   // Through each way between two of them.
   for (const { floor, between: [one, other], edge } of plan.openings) {
     const [p, q] = [b.cells.get(`${floor} ${one}`), b.cells.get(`${floor} ${other}`)];
+    const round = floor === 1 ? [one, other].flatMap((cell) => lightWells.get(cell) ?? []) : [];
+    if (round.length > 0) {
+      const way = b.way(floor, edge);
+      for (const { corner, id } of round) if (edge.some((at) => Math.hypot(at[0] - corner[0], at[1] - corner[1]) < 1e-6)) b.join(id, way);
+      for (const place of [p, q]) if (place !== undefined) b.join(way, place);
+      continue;
+    }
     if (p === undefined || q === undefined) continue;
-    const way = b.way(floor, edge);
+    const [here, there] = [floorOf(floor, one), floorOf(floor, other)];
+    // At the foot of the steps into a sunken hall one is on its floor, and at their head on the ground floor.
+    const way = b.way(floor, edge, Number.isNaN(here) ? there : Number.isNaN(there) ? here : Math.max(here, there));
     b.join(p, way);
     b.join(way, q);
   }
