@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 OUT = os.environ.get('CREW_OUT', '.'); Q = float(os.environ.get('CREW_Q', 1)); N = int(os.environ.get('CREW_N', 40))
 CREW = ('fox', 'mouse', 'bat', 'dachshund'); FACES = ('neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining')
 WHO = dict(fox=('THE FOX', 'the assassin', '1.63 m to the hood, 1.83 m to the ear tips, up on its toes'), mouse=('THE MOUSE', 'the lockpick', '0.94 m to the hood, 1.06 m to the ear tips, on its haunches'),
-    bat=('THE BAT', 'the shadow', '1.08 m to the crown, 1.44 m to the ear tips; 2.8 m across the wings'), dachshund=('THE DACHSHUND', 'the old hand', '0.60 m at the back, 0.81 m to the crown; 1.55 m sat up'))
+    bat=('THE BAT', 'the shadow', '1.08 m to the crown, 1.39 m to the ear tips; 2.8 m across the wings'), dachshund=('THE DACHSHUND', 'the old hand', '0.60 m at the back, 0.81 m to the crown; 1.55 m sat up'))
 def P(n): os.makedirs(f'{OUT}/parts', exist_ok=True); return f'{OUT}/parts/{n}.png'
 def snap(name, w, h, n=None): shoot(P(name), int(w * Q), int(h * Q), n or N)
 def rest(A, expr='neutral', face=False):
