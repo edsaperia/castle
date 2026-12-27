@@ -236,14 +236,15 @@ body.minigame #help {
   }
 }
 
-/* A minigame's own small buttons, under its task, clear of both thumbs. */
+/* A minigame's own small buttons, at the foot of the picture between the two thumbs, clear of both and of the words. */
 #minigame-actions {
   position: fixed;
   z-index: 2;
-  top: calc(84px + var(--safe-top));
-  left: calc(10px + var(--safe-left));
+  bottom: calc(10px + var(--safe-bottom, 0px));
+  left: 50%;
   display: flex;
   gap: 8px;
+  transform: translateX(-50%);
 }
 
 #minigame-actions[hidden],

@@ -43,10 +43,10 @@ const ENOUGH = 0.72;
 /** As high as the ceiling lets it, less a little, and no higher than this; no lower than the last. */
 const HIGHEST = metres(7);
 const LOWEST = metres(2.6);
-const BACK = [2.6, 2.1, 1.6, 1.1, 0.6];
-/** The picture is so many degrees high: the floor goes below the words at its top and a little above its foot. */
+const BACK = [3.6, 3, 2.4, 1.8, 1.2, 0.6];
+/** The picture is 60° high: the floor goes below the words at its top, and above the small buttons at its foot. */
 const UNDER_WORDS = (15 * Math.PI) / 180;
-const OVER_FOOT = (3 * Math.PI) / 180;
+const OVER_FOOT = (8 * Math.PI) / 180;
 
 /** So many rooms with a floor are compared. */
 const ROOMS_TRIED = 5;
@@ -129,35 +129,77 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
     const entry = [...Array(width).keys()].sort((p, q) => Math.abs(p - (width - 1) / 2) - Math.abs(q - (width - 1) / 2)).find((column) => open[column]);
     if (entry === undefined) continue;
     // Only what is joined to it.
-    const joined = new Uint8Array(open.length);
-    const queue = [entry];
-    joined[entry] = 1;
-    for (let k = 0; k < queue.length; k++) {
-      const square = queue[k];
-      const [column, row] = [square % width, Math.floor(square / width)];
-      for (const [dc, dr] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
-        const [c, r] = [column + dc, row + dr];
-        const to = r * width + c;
-        if (c >= 0 && r >= 0 && c < width && r < depth && open[to] && !joined[to]) {
-          joined[to] = 1;
-          queue.push(to);
-        }
-      }
-    }
-    if (queue.length < ENOUGH * width * depth) continue;
+    const joined = joinedFrom(open, width, depth, entry);
+    if (joined.reduce((sum, one) => sum + one, 0) < ENOUGH * width * depth) continue;
     const [i, j] = lattice(lay, a, b, 0, 0);
     const origin = { x: at(i, j).x, y, z: at(i, j).z };
     const { away, right } = LAYS[lay];
     const floor = { width, height: depth, origin, away, right, open: joined };
-    const camera = cameraFor(level, cast, floor, isLoose);
-    if (!camera) continue;
-    return { round, seed, room: room.id, width, height: depth, open: joined, entry, origin, right, away, camera };
+    const found = cameraFor(level, cast, floor, isLoose);
+    if (!found || !found.seen[entry]) continue;
+    const played = joinedFrom(found.seen, width, depth, entry);
+    if (played.reduce((sum, one) => sum + one, 0) < ENOUGH * width * depth * 0.9) continue;
+    return { round, seed, room: room.id, width, height: depth, open: played, entry, origin, right, away, camera: found.view };
   }
   return undefined;
 }
 
+/** The squares of `open` that can be walked to from `from`. */
+function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
+  const joined = new Uint8Array(open.length);
+  if (!open[from]) return joined;
+  const queue = [from];
+  joined[from] = 1;
+  for (let k = 0; k < queue.length; k++) {
+    const square = queue[k];
+    const [column, row] = [square % width, Math.floor(square / width)];
+    for (const [dc, dr] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const [c, r] = [column + dc, row + dr];
+      const to = r * width + c;
+      if (c >= 0 && r >= 0 && c < width && r < height && open[to] && !joined[to]) {
+        joined[to] = 1;
+        queue.push(to);
+      }
+    }
+  }
+  return joined;
+}
+
+/** How wide the picture is for its height: a phone held sideways is wider, a tablet less so. */
+const WIDE = 1.75;
+
+/**
+ * The pitch at which every point is in a picture 60° high and `WIDE` times as wide, at least `top` under its top and
+ * `foot` over its foot, with the most room to spare; undefined if there is none.
+ */
+function framing(eye: Vec, yaw: number, points: readonly Vec[], half: number, top: number, foot: number): number | undefined {
+  const across = Math.tan(half) * WIDE * 0.94;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  let best: { pitch: number; room: number } | undefined;
+  for (let pitch = -1.4; pitch <= -0.3; pitch += 0.02) {
+    const [ps, pc] = [Math.sin(pitch), Math.cos(pitch)];
+    let room = Infinity;
+    for (const { x, y, z } of points) {
+      const [dx, dy, dz] = [x - eye.x, y - eye.y, z - eye.z];
+      // Into the camera's own frame: right, up and ahead.
+      const right = dx * cos - dz * sin;
+      const level = -dx * sin - dz * cos;
+      const ahead = level * pc + dy * ps;
+      const up = dy * pc - level * ps;
+      if (ahead <= 0.05) {
+        room = -Infinity;
+        break;
+      }
+      const angle = Math.atan2(up, ahead);
+      room = Math.min(room, half - top - angle, angle + half - foot, (across - Math.abs(right / ahead)) * 0.5);
+    }
+    if (room >= 0 && (!best || room > best.room)) best = { pitch, room };
+  }
+  return best?.pitch;
+}
+
 /** A place above the near end that sees all the floor, under the ceiling and clear of the walls; undefined if there is none. */
-function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, isLoose: boolean): View | undefined {
+function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, isLoose: boolean): { view: View; seen: Uint8Array } | undefined {
   const { width, height, origin, away, right, open } = floor;
   const point = (column: number, row: number, up = 0) => ({
     x: origin.x + (right.x * column + away.x * row) * SQUARE,
@@ -166,6 +208,13 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
   });
   const middle = (width - 1) / 2;
   const yaw = Math.atan2(-away.x, -away.z);
+  const corners: Vec[] = [];
+  for (let square = 0; square < open.length; square++) {
+    if (!open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    for (const [dc, dr] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) corners.push(point(column + dc, row + dr));
+    if (row === height - 1) corners.push(point(column, row, metres(0.85)));
+  }
   const half = (FIELD_OF_VIEW * Math.PI) / 360;
   // How high the room is over the near end of the floor, where the camera goes.
   const under = point(middle, 0, metres(0.3));
@@ -182,12 +231,11 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
       const far = Math.hypot(to.x, to.z);
       if (far > 0 && cast(from, { x: to.x / far, y: 0, z: to.z / far }, far + metres(0.2))) continue;
       if (cast(eye, { x: 0, y: 1, z: 0 }, metres(0.3))) continue;
-      // How far down the near edge and the far edge are, as the camera looks along the rows.
-      const down = (row: number) => Math.atan2(high, (row + back) * SQUARE);
-      const [nearest, furthest] = [down(-0.5), down(height - 0.5)];
-      // Where nothing fits so, the floor may go a little under the words.
-      const [top, foot] = isLoose ? [UNDER_WORDS / 3, 0] : [UNDER_WORDS, OVER_FOOT];
-      if (nearest - furthest > 2 * half - top - foot) continue;
+      // Every corner of every square on the floor, and the tops of crates on the far row, in the picture, clear of the words
+      // at its top and the buttons at its foot: the camera's pitch with the most room to spare.
+      const [top, foot] = isLoose ? [UNDER_WORDS / 2, OVER_FOOT / 2] : [UNDER_WORDS, OVER_FOOT];
+      const pitch = framing(eye, yaw, corners, half, top, foot);
+      if (pitch === undefined) continue;
       // Every square in sight, at the height of a crate's middle and of its top: a pillar outside the floor can hide it.
       const isSeen = (column: number, row: number, up: number) => {
         const at = point(column, row, up);
@@ -195,15 +243,17 @@ function cameraFor(level: Level, cast: ReturnType<typeof castIn>, floor: Pick<Pu
         const size = Math.hypot(way.x, way.y, way.z);
         return !cast(eye, { x: way.x / size, y: way.y / size, z: way.z / size }, size - metres(0.25));
       };
+      // What it cannot see is not played on: it is stone, for the puzzle. Too much of that, and this place will not do.
+      const seen = new Uint8Array(open.length);
       let hidden = 0;
-      for (let square = 0; square < open.length && hidden <= (isLoose ? 1 : 0); square++) {
+      for (let square = 0; square < open.length; square++) {
         if (!open[square]) continue;
         const [column, row] = [square % width, Math.floor(square / width)];
-        if (!isSeen(column, row, metres(0.4)) || !isSeen(column, row, metres(0.8))) hidden++;
+        if (isSeen(column, row, metres(0.4)) && isSeen(column, row, metres(0.8))) seen[square] = 1;
+        else hidden++;
       }
-      if (hidden > (isLoose ? 1 : 0)) continue;
-      // The far edge just under the words, which leaves the most room at the foot.
-      return { ...eye, yaw, pitch: -furthest - half + top };
+      if (hidden > open.length * (isLoose ? 0.2 : 0.08)) continue;
+      return { view: { ...eye, yaw, pitch }, seen };
     }
   }
   return undefined;

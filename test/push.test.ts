@@ -3,6 +3,7 @@ import { ROUNDS } from '../src/minigames/frame';
 import { PUSH } from '../src/minigames/push/measures';
 import { boardOf, isSolved, makePuzzle, solve, step, stepsOf, type Board, type Move, type PushState } from '../src/minigames/push/puzzle';
 import { createRng } from '../src/rng';
+import { startPush, wayOf, type PushRun } from '../src/minigames/push/run';
 
 // Boards drawn by hand, the far row first: '#' stone, '.' floor, '_' a plate, 'C' a crate, 'D' the dog, 'B' a crate on a
 // plate. Columns go right and rows go away from the camera, so the last line drawn is row 0. Moves: 0 away, 1 right,
@@ -130,4 +131,90 @@ describe('the puzzles made', () => {
     const make = () => makePuzzle(floorOf(6, 5, 'pillars'), 6, 5, 3, 2, PUSH[2].best, createRng(99));
     expect(make()).toEqual(make());
   });
+});
+
+describe('the push played', () => {
+  // Pushing the stick for one tick starts a step; ticks then let it finish (a walk takes 0.24 s, a push 0.42, a pull 0.5).
+  const TICK = 1 / 60;
+  const stick = (way: number) => ({ right: [0, 1, 0, -1][way], up: [1, 0, -1, 0][way], press: false, isHeld: false });
+  const tap = (way?: number) => ({ ...(way === undefined ? { right: 0, up: 0 } : stick(way)), press: true, isHeld: true });
+  const still = { right: 0, up: 0, press: false, isHeld: false };
+  const finish = (run: PushRun) => { for (let i = 0; i < 60 && run.moving; i++) run.tick(TICK, still); };
+  const go = (run: PushRun, way: number) => { run.tick(TICK, stick(way)); finish(run); };
+  // A crate against the left wall, its plate two squares to its right, and the dog beyond that.
+  const lane = () => {
+    const { board, state } = boardOf(['######', '#C._D#', '######']);
+    return startPush({ board, start: state, best: 2, falseStarts: 0 }, 1, 25);
+  };
+
+  it('snaps the stick to the nearer of a row or a column, and ignores a small push', () => {
+    expect(wayOf(0.1, 0.9)).toBe(0);
+    expect(wayOf(0.8, -0.5)).toBe(1);
+    expect(wayOf(-0.3, -0.7)).toBe(2);
+    expect(wayOf(-0.9, 0.2)).toBe(3);
+    expect(wayOf(0.2, 0.2)).toBeUndefined();
+  });
+
+  it('takes hold with a tap, pulls by backing away, and holds every plate in the fewest moves', () => {
+    const run = lane();
+    go(run, LEFT);
+    go(run, LEFT);
+    // Beside the crate now, facing it. A tap takes hold, and backing away pulls it twice, on to its plate.
+    expect(run.facing).toBe(LEFT);
+    run.tick(TICK, tap());
+    expect(run.holding).toBe(true);
+    go(run, RIGHT);
+    expect(run.moves).toBe(1);
+    expect(run.holding).toBe(true);
+    go(run, RIGHT);
+    expect(run.moves).toBe(2);
+    // Every plate held: it is over once the dog has stood proud for a moment, in the fewest moves, and quickly.
+    for (let i = 0; i < 120; i++) run.tick(TICK, still);
+    expect(run.result).toMatchObject({ grade: 'well', clean: 1, mistakes: 0 });
+  });
+
+  it('takes hold of the crate the stick points at without pushing it', () => {
+    const { board, state } = boardOf(['######', '#..C.#', '#.CD.#', '######']);
+    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
+    // Two crates beside the dog: away, and to the left with floor beyond it. Pointing left and tapping takes that one, and
+    // pushes nothing, though it could go.
+    run.tick(TICK, tap(LEFT));
+    expect(run).toMatchObject({ holding: true, facing: LEFT, moving: undefined, state });
+  });
+
+  it('undoes the last move of a crate, once, and begins again from the start', () => {
+    const run = lane();
+    go(run, LEFT);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    go(run, RIGHT);
+    const after = run.state;
+    expect(run.canUndo).toBe(true);
+    run.undo();
+    expect(run.state.crates).toEqual(lane().state.crates);
+    expect(run.state.dog).not.toBe(after.dog);
+    expect(run.canUndo).toBe(false);
+    run.beginAgain();
+    expect(run.state).toEqual(lane().puzzle.start);
+    expect(run.again).toBe(1);
+  });
+
+  it('shows the next move of the best solution after twice the par, and then grades it badly at best', () => {
+    const run = lane();
+    for (let i = 0; i < 50 * 60 - 1; i++) run.tick(TICK, still);
+    expect(run.help).toBeUndefined();
+    run.tick(TICK * 2, still);
+    // The crate is pulled to the right.
+    expect(run.help).toEqual({ crate: board1Crate(), way: RIGHT, kind: 'pull' });
+    go(run, LEFT);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    go(run, RIGHT);
+    go(run, RIGHT);
+    for (let i = 0; i < 120; i++) run.tick(TICK, still);
+    expect(run.result?.grade).toBe('badly');
+  });
+
+  /** In the lane, the crate is in column 1 of row 1, and the board is 6 wide. */
+  const board1Crate = () => 6 + 1;
 });
