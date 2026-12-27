@@ -35,6 +35,8 @@ export interface Now extends Moment {
   readonly isInMinigame?: boolean;
   /** There are things that can be knocked over (src/clatter/). */
   readonly hasClatter?: boolean;
+  /** Its machines tick, or ring. */
+  readonly hasMachines?: boolean;
   /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
   readonly hasGuards?: boolean;
   /** Whose they are, for what only that house's are heard doing. */
@@ -301,9 +303,10 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       const isOutside = now.room === undefined;
       const [calls, crack] = [birds(now.seconds, now.at), thunder?.(now.seconds)];
       // Whoever plays a minigame may meet its guard.
-      if (now.isInMinigame) want('minigames', 'guards');
+      if (now.isInMinigame) want('minigames', 'guards', 'machines');
       if (now.hasGuards) want('guards');
       if (now.hasClatter) want('clatter');
+      if (now.hasMachines) want('machines');
       if (now.guardsOf && (now.hasGuards || now.isInMinigame)) want(`guards of ${now.guardsOf}`);
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);

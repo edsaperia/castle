@@ -101,7 +101,7 @@ function compass(): string {
 const ship = () => shape(-17, -4, 17, -6, 11, 4, -11, 4) + line(-5, -4, -5, -32) + line(7, -5, 7, -26) + blob(-5, -30, 6, -26, 5, -14, -5, -11) + blob(7, -24, 16, -20, 15, -12, 7, -9) + faintBend(-24, 6, -12, 4, 0, 7, 12, 4, 25, 7);
 
 /** The stones by the road, and whose stretch of it each is on. */
-const MILESTONES: readonly (readonly [whose: number, x: number, y: number, says: string])[] = [[0, 74, 646, 'I'], [1, 236, 484, 'II'], [2, 402, 522, 'III'], [3, 618, 538, 'IV'], [4, 806, 512, 'V'], [5, 1068, 508, 'VI'], [6, 1272, 492, 'VII']];
+const MILESTONES: readonly (readonly [whose: number, x: number, y: number, says: string])[] = [[0, 74, 646, 'I'], [1, 236, 484, 'II'], [2, 396, 524, 'III'], [3, 654, 522, 'IV'], [4, 792, 516, 'V'], [5, 1068, 508, 'VI'], [6, 1272, 492, 'VII']];
 const milestone = (says: string) => shape(-9, 8, -9, -7, -5, -13, 4, -13, 9, -7, 9, 8) + faint(-14, 9, 14, 9) + `<text class="stone" y="3">${says}</text>`;
 /** The title, on a ribbon, and how far things are. */
 const title = () => {
