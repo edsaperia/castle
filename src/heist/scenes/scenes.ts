@@ -91,7 +91,7 @@ export interface Scenes {
   /** Says a line over the castle's picture for so long, outside a change: the first goal, in the air. */
   tell(words: string, who: CrewName, seconds: number): void;
   stop(): void;
-  /** For the checks: puts it at a time. */
+  /** For the checks: puts it on to a time, and never back, for whoever is next is played by then. */
   seek(time: number): void;
   readonly time: number;
 }
@@ -122,8 +122,8 @@ const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: me
 const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
 /** Up to it at a walk, in grid units a second, but never for longer than this. */
 const [STEPS, LONGEST] = [0.75, 0.85];
-/** A press sooner than this is the end of something else, in seconds. */
-const TOO_SOON = 0.35;
+/** A press sooner than this is a thumb still walking, in seconds. */
+const TOO_SOON = 1;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
 /** Shares of the plan's time: the way is inked, its thing ticked, and the pen goes on. */
@@ -492,6 +492,6 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       setTimeout(() => { if (!change && says.textContent === words) says.hidden = true; }, seconds * 1000);
     },
     stop,
-    seek(to) { time = to; },
+    seek(to) { time = Math.max(time, to); },
   };
 }
