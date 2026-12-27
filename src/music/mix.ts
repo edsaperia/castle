@@ -3,6 +3,8 @@
 import { BAND } from './band';
 import { fromDecibels, MASTER } from './levels';
 import { soundKey, type Performance } from './perform';
+import { PLACES, type Place } from './player';
+import { lowPass } from './sound/filters';
 import { fourier } from './sound/fourier';
 import { makeSound } from './sound/makeSound';
 import { roomEcho } from './sound/room';
@@ -16,6 +18,8 @@ export interface MixRequest {
   readonly only?: readonly InstrumentName[];
   /** Without the room. */
   readonly dry?: boolean;
+  /** Heard from a corner of another room, as `setPlace` does it. */
+  readonly place?: Place;
   /** Sounds already made at this rate, kept from one mix to the next. */
   readonly made?: Map<string, Float32Array>;
 }
@@ -24,7 +28,7 @@ export interface MixRequest {
 export const LEAD_IN = 0.05;
 const TAIL = 1.9;
 
-export function mix(performance: Performance, { rate, times = 1, only, dry = false, made = new Map() }: MixRequest): [Float32Array, Float32Array] {
+export function mix(performance: Performance, { rate, times = 1, only, dry = false, made = new Map(), place = 'here' }: MixRequest): [Float32Array, Float32Array] {
   const length = Math.ceil((LEAD_IN + performance.seconds * times + TAIL) * rate);
   const out = [new Float64Array(length), new Float64Array(length)];
   const toRoom = new Float64Array(length);
@@ -51,7 +55,21 @@ export function mix(performance: Performance, { rate, times = 1, only, dry = fal
     }
   }
   if (!dry) addRoom(out, toRoom, rate);
+  if (place !== 'here') putIn(place, out, rate);
   return [Float32Array.from(out[0]), Float32Array.from(out[1])];
+}
+
+/** What `player.ts` does with the browser's own filter and panner. */
+function putIn(place: Place, [left, right]: readonly Float64Array[], rate: number): void {
+  const { top, level, side } = PLACES[place];
+  const [ears, loud, angle] = [[lowPass(rate, top), lowPass(rate, top)], fromDecibels(level), (Math.min(0, side) + 1) * (Math.PI / 2)];
+  // Panned to the left, the right ear's share goes over to the left one.
+  if (side > 0) throw new Error('Only the left is worked out');
+  for (let k = 0; k < left.length; k++) {
+    const [l, r] = [ears[0](left[k]) * loud, ears[1](right[k]) * loud];
+    left[k] = l + r * Math.cos(angle);
+    right[k] = r * Math.sin(angle);
+  }
 }
 
 /** Adds the room's echo of what is sent to it, a block at a time. */
