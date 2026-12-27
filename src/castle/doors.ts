@@ -113,7 +113,7 @@ const LOWEST_VAULT = 0.85;
 /** What a shaft or pier takes up, its base and capital with it. */
 const SHAFT = PIER + 0.05;
 /** A lamp's middle keeps this far from a door. */
-const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, 'Floor candelabrum': 0.18, Chandelier: 0.36, Fireplace: 0.7 };
+const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, Lantern: 0.08, 'Floor candelabrum': 0.18, Chandelier: 0.36, Fireplace: 0.7 };
 /**
  * How far out from the wall its hinges may be, beyond the moulding: more where a shaft's base is in the way, or for a leaf to lie
  * back in front of a whole shaft. */
