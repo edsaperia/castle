@@ -99,16 +99,18 @@ beforeAll(() => {
   });
 }, 120_000);
 
+/** Checks one castle's heist, and says which it was if it fails. */
+const of = (heist: Heist, check: (heist: Heist) => void) => {
+  try {
+    check(heist);
+  } catch (error) {
+    (error as Error).message = `${JSON.stringify(heist.dressed.plan.recipe)}, seed ${heist.dressed.plan.seed}: ${(error as Error).message}`;
+    throw error;
+  }
+};
 const each = (check: (heist: Heist) => void) => {
   expect(heists).toHaveLength(CASTLES.length);
-  for (const heist of heists) {
-    try {
-      check(heist);
-    } catch (error) {
-      (error as Error).message = `${JSON.stringify(heist.dressed.plan.recipe)}, seed ${heist.dressed.plan.seed}: ${(error as Error).message}`;
-      throw error;
-    }
-  }
+  for (const heist of heists) of(heist, check);
 };
 
 describe('a plan for a castle', () => {
@@ -293,8 +295,10 @@ function walkTo(level: Level, player: Player, x: number, z: number, near: number
 }
 
 describe('a plan', () => {
-  it('can be carried out by a walker who never runs, within every beat’s target', () => {
-    each(({ level, graph, plan }) => {
+  // A castle to each test: on CI, all of them walked in one come near the time a test may take.
+  it.each(CASTLES.map((_, i) => i))('can be carried out by a walker who never runs, within every beat’s target: castle %i', (castle) => {
+    of(heists[castle], ({ level, graph, plan }) => {
+      expect(plan.beats.length).toBeGreaterThan(0);
       const [startAt] = plan.beats[0].route.path;
       let player: Player = { ...placePlayer(graph.x[startAt], graph.height[startAt], -graph.y[startAt]), standing: true };
       plan.beats.forEach((beat, i) => {
