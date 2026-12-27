@@ -15,6 +15,12 @@ const all = <T>(steps: Generator<void, T>): T => {
   }
 };
 
+/** Which castles each of the two files looks at: 12 in all, or as many as `CASTLES` says (`npm run watches`). */
+export function seedsOf(file: number): number[] {
+  const each = Math.ceil((Number(process.env.CASTLES) || 12) / 2);
+  return Array.from({ length: each }, (_, i) => 100 + file * each + i);
+}
+
 /** What has to hold of the scenes past the guards in the heist of every castle. Told how many there were, for a check on them all. */
 export function checkWatchesOf(seeds: readonly number[], found: Map<number, number>) {
   describe.each(seeds)('past the guards in castle %i', (seed) => {

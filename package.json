@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run -t '^(?!.*\\[timed\\])' && vitest run --no-file-parallelism -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json",
+    "watches": "CASTLES=48 vitest run test/watches1.test.ts test/watches2.test.ts",
     "hunt": "node tools/hunt/run.ts",
     "hunt:pictures": "node tools/hunt/pictures.ts"
   },

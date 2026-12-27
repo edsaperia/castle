@@ -58,8 +58,8 @@ const TRIES = 60;
 const ENOUGH = 3;
 /** Of the moments to walk straight through at, at least this share are seen: else there is nothing to get past. */
 const WATCHED = 0.6;
-/** Of a round, the guard is in sight from the start for this share at least, to be learnt. */
-const SHOWN = 0.2;
+/** Of a round, some guard is in sight from the start for this share at least, to be learnt. */
+const SHOWN = 0.5;
 /** Nobody waits longer than this for a way past, on the whole. */
 const LONGEST_WAIT = 22;
 
@@ -217,14 +217,15 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     // A little more than he sees, for the way found has to do for somebody who is not quite on it.
     const wider = { ...tuning, sightRange: tuning.sightRange + metres(0.5), sightHalfAngle: tuning.sightHalfAngle + 0.1 };
     const seen: boolean[][] = spots.map(() => Array<boolean>(moments).fill(false));
-    let shown = 0;
     // Never at the way in or out in the first place: he would walk into whoever stood there.
     const isOff = (i: number) => guards.every(({ posts: [p, q] }) => offLine(spots[i], p, q) > ARMS_LENGTH);
     const starts = spots.flatMap((_, i) => (fromIn[i] < NEAR_IN && toOut[i] >= straight - metres(1) && isOff(i) ? [i] : [])).sort((a, b) => fromIn[a] - fromIn[b]);
     if (!starts.length || !isOff(exit)) return undefined;
+    /** At how many moments some guard is in sight from each place to begin. */
+    const shown = new Map(starts.map((i) => [i, 0]));
     for (let m = 0; m < moments; m++) {
       if (m % 4 === 0) yield;
-      let isShown = false;
+      const inSight = new Set<number>();
       for (const guard of guards) {
         const pose = poseAt(guard, (m / moments) * period);
         const looker = { x: pose.x, y: pose.y, z: pose.z, yaw: lookOf(pose) };
@@ -234,13 +235,15 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
           if (far > wider.sightRange) continue;
           seen[i][m] = far < tuning.hearWalking * 1.1 || sightOf(looker, spots[i], 1, isClear, wider) > 0;
         }
-        isShown ||= isClear({ ...pose, y: pose.y + tuning.eyeHeight }, { ...spots[starts[0]], y: spots[starts[0]].y + tuning.eyeHeight });
+        const head = { x: pose.x, y: pose.y + tuning.eyeHeight, z: pose.z };
+        for (const i of starts) if (!inSight.has(i) && isClear(head, { x: spots[i].x, y: spots[i].y + tuning.eyeHeight, z: spots[i].z })) inSight.add(i);
       }
-      if (isShown) shown++;
+      for (const i of inSight) shown.set(i, shown.get(i)! + 1);
     }
     const isHidden = (i: number) => isOff(i) && !seen[i].includes(true);
-    const start = starts.find(isHidden);
-    if (start === undefined || shown < SHOWN * moments) return undefined;
+    // The one that sees most of the rounds.
+    const start = starts.filter(isHidden).reduce<number | undefined>((best, i) => (best === undefined || shown.get(i)! > shown.get(best)! ? i : best), undefined);
+    if (start === undefined || shown.get(start)! < SHOWN * moments) return undefined;
 
     // Unseen for a margin before and after each moment.
     const early = Math.ceil((own.margin / period) * moments);

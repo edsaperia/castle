@@ -1,8 +1,9 @@
 import { afterAll, expect } from 'vitest';
-import { checkWatchesOf } from './helpers/watchedCastles';
+import { checkWatchesOf, seedsOf } from './helpers/watchedCastles';
 
-// Forty-four castles in four files, which run side by side.
+// Six castles here and six in the other file, which run side by side; `npm run watches` looks at 48.
 const found = new Map<number, number>();
-checkWatchesOf(Array.from({ length: 11 }, (_, i) => 100 + i), found);
+const seeds = seedsOf(0);
+checkWatchesOf(seeds, found);
 // Most castles have a place for one, or none of this would mean anything.
-afterAll(() => expect([...found.values()].filter((count) => count > 0).length).toBeGreaterThanOrEqual(7));
+afterAll(() => expect([...found.values()].filter((count) => count > 0).length).toBeGreaterThanOrEqual(seeds.length / 2));

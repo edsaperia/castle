@@ -95,7 +95,7 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 **It is always possible** (`place.ts`). Rounds are tried at random in the room. For each, every place a metre apart is asked, for every third of a second of the round, whether it is seen. Then a way is looked for from every place at every moment, waiting where that helps, that stays unseen **by somebody so much early or late at any step of it** (the margin: 1.5 s in the first round, 0.6 s in the last). A room is taken only if
 
 - there is such a way from its start whenever one sets out, with no more than 22 s of waiting;
-- the start is never seen, and the guard can be seen from it for a fifth of his round at least;
+- the start is never seen, and a guard can be seen from it for half of the round at least, so that it can be learnt from there;
 - whoever walks straight through is seen, from six moments in ten at least.
 
 | Round | Guards | See | Margin |
@@ -110,7 +110,7 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 
 **Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), never a moment. `?minigame=evade&round=1` opens it by itself.
 
-`test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` to `watches4.test.ts` walk every scene of 44 castles' heists by a script, on time and early and late by the whole margin. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
+`test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 
 ## Tuning by playing
 
