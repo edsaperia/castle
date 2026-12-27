@@ -9,6 +9,7 @@ HIDE = np.array([w.get('bow', 0) > 0 for w in BASE.W])
 on = lambda *names: (WT[:, [BONES.index(n) for n in names]].sum(1) > .5) & ~HIDE
 HANDS, FEET = on('handL', 'handR', 'fingL', 'fingR'), on('footL', 'footR')
 L, PAW = on('footL'), on('handL', 'fingL')
+solved = lambda pose: getattr(pose, 'p', pose).solve()
 for n, c in CLIPS.items():
     P = np.array([bent(c['pose'](i / 24 if c['loops'] else i / 23)) for i in range(24)]) * SCALE
     Q = P[:, ~HIDE]
@@ -40,7 +41,7 @@ for n, c in CLIPS.items():
         s += f"  slips {max(slips) * 1000:.1f} mm a picture of {g * 1000:.0f}; on the floor {len(slips)} of 24; soles from {P[:, FEET][..., 2].min(1).min():+.3f} to {P[:, FEET][..., 2].min(1).max():+.3f}"
     # The fastest any bone but the tail's turns, in degrees in a 60th of a second.
     n60 = max(2, round(c['seconds'] * 60))
-    turns = [{b: R for b, (R, _) in c['pose'](i / n60).p.solved.items()} for i in range(n60 + 1)]
+    turns = [{b: R for b, (R, _) in solved(c['pose'](i / n60)).items()} for i in range(n60 + 1)]
     fast = max((np.degrees(np.arccos(np.clip((np.trace(a[b].T @ q[b]) - 1) / 2, -1, 1))), b) for a, q in zip(turns, turns[1:]) for b in a if not b.startswith('tail'))
     s += f"  fastest {fast[0]:.0f} deg ({fast[1]})"
     s += f"  high {Q[..., 2].max():.2f}"
