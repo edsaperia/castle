@@ -91,9 +91,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     if (at === 'all') return { eye: home, target: middle, close: 1 };
     // Nothing stands or hangs over it.
     if (at === 'over the plan') return { eye: new THREE.Vector3(PLAN.at[0], TABLE.top + DIVE.over, PLAN.at[1]), target: new THREE.Vector3(PLAN.at[0], TABLE.top, PLAN.at[1]), close: 1 };
-    const on = at === 'plan' ? new THREE.Vector3(PLAN.at[0], TABLE.top + 0.1, PLAN.at[1]) : crew.headOf(at).add(new THREE.Vector3(0, -0.12, 0));
+    const on = at === 'plan' ? new THREE.Vector3(PLAN.at[0], TABLE.top + 0.2, PLAN.at[1]) : crew.headOf(at).add(new THREE.Vector3(0, -0.12, 0));
     // Nearer, but never far from where the pictures were made, or they would tear.
-    return { eye: home.lerp(on, 0.13), target: on, close: at === 'plan' ? 0.7 : 0.5 };
+    return { eye: home.lerp(on, 0.13), target: on, close: at === 'plan' ? 0.78 : 0.5 };
   }
 
   /** The way down to the plan, since when and from where. */
