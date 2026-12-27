@@ -62,8 +62,8 @@ export const FOLLOW = {
   turning: 1,
   comeIn: Math.exp(-10),
   /** The animal is drawn whole from this far, and thinned out to nothing by this near, so that it never hides what is ahead. */
-  whole: metres(1.5),
-  gone: metres(0.75),
+  whole: metres(2.2),
+  gone: metres(0.9),
   /** The animal as the camera reckons it, an upright cylinder. Where it would hide what is straight ahead, it is thinned
    * out, to `thinnest` where it would hide `thinBy` of it or more, so that it never stands in the way of what the player looks at. */
   figure: { radius: metres(0.25), height: metres(1.75) },
