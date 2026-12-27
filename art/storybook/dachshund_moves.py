@@ -9,6 +9,7 @@ A clip that covers ground says how much in `goes` (metres in one time through), 
 ground, so that the feet stay where they are put. `loops` goes round.
 """
 import math
+import friends
 import numpy as np
 import dachshund_shape as F
 from acting import Actor, Taking, through, ease, hold, keys, lifted, repertoire, step, wave
@@ -768,3 +769,13 @@ def proud(t):
     a.nose(20 * up + 2 * rock, 14 * up, 3 * rock)
     a.ear(14 * up, 4, 4 * up)
     return a.tail(-28 + 34 * up, 0, 15 - 4 * up, 0, wag=10 + 24 * up, t=t, n=5, along=.05, tip=.2)
+
+
+# ---------------------------------------------------------------- with another of them
+
+def _dress(a, t, glad, wag, bars=False):
+    a.ear(4 - 6 * glad, 4, 3)
+    return a.tail(-28 + 24 * glad, 0, 15, 0, wag=wag, t=t, n=4, along=.05, tip=.2)
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.097, snout=(0, -.576, 1.15), near=-.10, twist=1.2, turned=-72, lean=4, flap=.55, girth=.15, arm=.314, yaw=14, out=.10, cheek=-72, squat=.06), stand)

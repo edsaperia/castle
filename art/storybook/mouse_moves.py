@@ -8,6 +8,7 @@ A clip that covers ground says how much in `goes` (metres in one time through), 
 ground, so that the feet stay where they are put. `loops` goes round.
 """
 import math
+import friends
 import numpy as np
 import mouse_shape as F
 from acting import Actor, Taking, ease, hold, keys, lifted, repertoire, step, through, wave
@@ -729,3 +730,14 @@ def it_gives(t):
 
 
 clip('it gives', 1.4, 42)(it_gives)
+
+
+# ---------------------------------------------------------------- with another of them
+
+def _dress(a, t, glad, wag, bars=False):
+    keep_keys(a, t, up=24 * glad, wag=2 + wag * .5, n=2)
+    a.ears(4 - 10 * glad, 2)
+    return a.cloth(1 + 2 * max(0, glad))
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.374, .84), near=-.13, twist=1.8, cheek=-50, pokes=.026, pleads=17, flap=.45, girth=.14, arm=.272, out=.09, squat=.08), stand)
