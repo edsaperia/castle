@@ -16,7 +16,6 @@ FURRY, PAWS = '#b9521f', '#8a4322'       # his thighs, and his paws
 HOODS = {1: (SACK, SACK_D), 3: (OLIVE, OLIVE_D), 5: ('#3d4231', '#2b2f24')}
 COATS = {1: (SACK, SACK_D), 3: (COAT, COAT_L), 5: (SOOT, UMBER)}
 STUFFS.update({OLIVE, OLIVE_D, COAT, COAT_L, EDGE, SCARF, SCARF_D, SCARF_L, *HOODS[5]})
-HEAD = A(.83, .97, .88)       # how wide, long and high his head is, where it was 1.19 each way: he is a grown thief
 ROWS = [(.50, .118, .098, .110), (.56, .134, .112, .124), (.63, .136, .114, .124), (.71, .114, .098, .100), (.79, .108, .092, .092), (.87, .130, .105, .106),
         (.94, .142, .106, .108), (1.02, .116, .088, .092), (1.09, .066, .058, .06)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'spine': .7}, {'spine': .8, 'chest': .2}, {'spine': .25, 'chest': .75}, {'chest': 1}, {'chest': 1},
@@ -52,15 +51,13 @@ def make(F, step):
         coat(F, M, G, step)
         {1: rags, 3: leather, 5: mail}[step](F, M, G)
         tail(F, M, G, step, body)
-        F.head(M, f, HEAD, (.056, .050, .036), .16, .015, 13, .84)
+        F.head(M, f, F.HEAD, (.056, .050, .036), .16, .015, 13, .84)
         hood(F, M, G, step)
         scarf(F, M, G, step)
         F.bow(M)
         settle(F, M)
         G.weather(broad={M.S.index(M.cape), M.S.index(M.scarf)})
-        for v in M.V:
-            v[2] = F.low(v[2]) if v[2] > .10 else v[2]
-        M.rig = F.RIG
+        F.build(M)
         return M
     return made
 
@@ -335,13 +332,13 @@ def mail(F, M, G):
 def hood(F, M, G, step):
     """Deep, and cut for his ears."""
     col, dark = HOODS[step]
-    c = A(0, -.01, 1.12 + .15 * HEAD[2])
-    s = G.hood(c, HEAD, col, dark)
+    c = A(0, -.01, 1.12 + .15 * F.HEAD[2])
+    s = G.hood(c, F.HEAD, col, dark)
     if step == 1:
         M.patch(s, (5.6, 3.6), 1.1, LINEN_D, 14, stitch=ROPE), M.patch(s, (10.4, 4.4), .9, BROWN, -10, stitch=ROPE)
-    up = lambda p: A(0, 0, 1.12) + (A(*p) - A(0, 0, 1.12)) * HEAD
+    up = lambda p: A(0, 0, 1.12) + (A(*p) - A(0, 0, 1.12)) * F.HEAD
     for sg, b in ((1, 'earL'), (-1, 'earR')):
-        o = up(F.RIG0.at(b) + A(sg * .004, .006, .000))
+        o = up(F.RIG0.at(b) + A(sg * .004, .006, -.030))
         d = unit(A(sg * .36, .05, 1))
         M.tube([o - d * .022, o + d * .012], [(.078, .046), (.070, .040)], 'head', dark, n=9, up=(0, -1, 0), mat=CLOTH, soft=.4)
 

@@ -1,10 +1,18 @@
 """The fox's shape: the assassin. A long pear with a tail bigger than its body, and a sock on the tail to hide it."""
 import math
+import os
 import numpy as np
 from crewkit import *
 from guild import *
 
-SCALE = 1.13           # metres in a unit
+# How he is built, beside the first drawing of him: how long his legs, his trunk and his arms are, how wide his shoulders and how narrow his
+# waist, and how wide, long and high his head. A is about five heads tall and B about six; '' is what he has been till now.
+BUILDS = {'': dict(legs=1.03, trunk=1., arms=1., shoulders=1., waist=1., head=(.83, .97, .88), scale=1.13),
+          'A': dict(legs=1.20, trunk=.90, arms=1.10, shoulders=1.14, waist=.95, head=(.70, .90, .755), scale=1.155),
+          'B': dict(legs=1.36, trunk=.82, arms=1.20, shoulders=1.24, waist=.94, head=(.585, .79, .635), scale=1.175)}
+BUILD = BUILDS[os.environ.get('FOX_BUILD', '')]
+HEAD = A(*BUILD['head'])
+SCALE = BUILD['scale']           # metres in a unit
 # the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
 SOLE = A(0, -.122, 0), A(0, .042, 0), A(0, 0, .075), A(0, -.152, .006)
 NEAR = .0022           # how near its clips' keys keep what trails, in the file
@@ -16,13 +24,12 @@ ORANGE, ORANGE_D, ORANGE_L, WHITE, SOCKS = '#e2712b', '#c4551f', '#ee8c42', '#fb
 KNIT = '#efe0bd'
 H = A(0, -.01, 1.27)
 BIG = 1.19
-LEGS = 1.03          # how long its legs are, against the first drawing of it: long enough to stroll at the game's pace
-DROP = .47 * (1 - LEGS)
 
 
 def low(z):
-    """Shorter legs, and everything above them let down by as much."""
-    return z * LEGS if z < .47 else z - DROP
+    """How high what was at z in the first drawing is now: up the legs, up the trunk, and over the shoulders."""
+    top = .47 * BUILD['legs']
+    return z * BUILD['legs'] if z < .47 else top + (z - .47) * BUILD['trunk'] if z < 1.13 else top + .66 * BUILD['trunk'] + z - 1.13
 
 
 RIG = Rig({
@@ -40,8 +47,51 @@ RIG = Rig({
     'bow': ('handR', (-.335, -.02, .665)),
     **{f'tail{i}': (f'tail{i-1}' if i else 'hips', (0, .10 + .13 * i, .60)) for i in range(8)},
 })
-RIG0 = Rig(RIG.bones)
-RIG.bones = {k: (p, A(x[0], x[1], .075 if 'foot' in k else low(x[2]))) for k, (p, x) in RIG.bones.items()}
+RIG0 = Rig(dict(RIG.bones))
+
+
+def wide(z):
+    """How much wider the trunk is than it was drawn."""
+    return float(np.interp(z, (.56, .74, .96, 1.05, 1.14), (1, BUILD['waist'], BUILD['shoulders'], BUILD['shoulders'], 1)))
+
+
+LIMB = ('arm', 'fore', 'hand', 'fing', 'bow')
+
+
+def moved(bone, p):
+    """Where a place on a bone goes, from the first drawing to how he is built."""
+    p = A(*p)
+    if bone.startswith(LIMB):       # an arm grows from its shoulder
+        o = RIG0.at('arm' + (bone[-1] if bone != 'bow' else 'R'))
+        return A(o[0] * BUILD['shoulders'], o[1], low(o[2])) + (p - o) * BUILD['arms']
+    if bone == 'head' or bone.startswith('ear'):
+        return p + A(0, 0, low(1.13) - 1.13)
+    if bone.startswith('tail'):
+        return p + A(0, 0, low(.60) - .60)
+    if bone.startswith(('cape', 'scarf')):
+        o = RIG0.at(bone[:-1] + '1')
+        return A(o[0] * BUILD['shoulders'], o[1] * 1.04, low(o[2])) + p - o
+    if bone.startswith('foot') or p[2] < .10 and bone.startswith('shin'):
+        return p
+    return A(p[0] * wide(p[2]), p[1] * (.5 + .5 * wide(p[2])), low(p[2]))
+
+
+def place_of(bone, p):
+    if bone.startswith('ear'):
+        o = RIG0.at('head')
+        return moved('head', o) + (A(*p) - o) * HEAD
+    return moved(bone, p)
+
+
+RIG.bones = {k: (p, place_of(k, x)) for k, (p, x) in RIG0.bones.items()}
+
+
+def build(M):
+    """The finished model, from the first drawing to how he is built."""
+    M.V = [sum((moved(b, v) * w for b, w in M.W[i].items()), np.zeros(3)) / sum(M.W[i].values()) for i, v in enumerate(M.V)]
+    M.rig = RIG
+
+
 ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}
 LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(8)]
@@ -118,6 +168,8 @@ def head(M, face, big=BIG, eyes=(.066, .072, .040), lash=.42, brow=.013, slant=9
     M.swell(start, (0, 0, 1.12), big)
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = RIG0.at(b) - A(0, 0, .04)
+        if np.ndim(big):        # on a head of another shape they stand where that has them
+            o = A(0, 0, 1.12) + (o - A(0, 0, 1.12)) * big
         ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(a * ears, w * ears, c) for a, w, c in ((0, .082, 0), (.075, .112, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004))],
             b, ORANGE_D, '#f3d3b4', rim=ORANGE, tipcol=SOCKS, tipn=1, dish=.9)
     return s
@@ -186,9 +238,7 @@ def make(face='neutral', curl=(.12, .12), face_extra=None, folds=None):
     scarf(M)
     bow(M)
     settle(M)
-    for v in M.V:
-        v[2] = low(v[2]) if v[2] > .10 else v[2]
-    M.rig = RIG
+    build(M)
     return M
 
 
