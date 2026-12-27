@@ -1,4 +1,5 @@
 // Every minigame. A new one is a file or a folder of its own and one line here.
+import { box } from './box/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
@@ -16,6 +17,7 @@ export const MINIGAMES: readonly Minigame[] = [
   push,
   evade,
   drop,
+  box,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);

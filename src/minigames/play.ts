@@ -325,8 +325,9 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        // Drawn whole unless the minigame's camera says otherwise, as the follow camera of one walked behind the shoulder does.
-        return { ...own, distance: 10, isFirstPerson: false, body: 1, ...last };
+        // Drawn whole unless the minigame's camera says otherwise, as the follow camera of one walked behind the shoulder does,
+        // and not at all where the eye is where its own head is.
+        return { ...own, distance: 10, isFirstPerson: false, body: last.distance === 0 ? 0 : 1, ...last };
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.
