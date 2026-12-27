@@ -6,7 +6,33 @@ While a castle is made, the page draws its **blueprint**: the curtain wall, the 
 
 The **cog** in the top-right corner holds the page's options: full screen, start again, new castle, choose a castle, the sensitivity of the controls ([PLAYER.md](PLAYER.md)), copy debug info, check for updates ([OFFLINE.md](OFFLINE.md)), the seed and the version. It closes by the cog, a press anywhere else, or Esc.
 
-Every visit makes another castle from the same recipe. **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. A recipe that can't be had is refused there, with the reason. The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. The seed shown on the page is a link to that very castle. A seed with no floor plan is passed over for the next one.
+Every visit makes another castle. Where nothing is asked for, its seed chooses its symmetry, its curtain wall and its site, and the rest is the page's own recipe, with magic 2 ([below](#the-castle-where-nothing-is-asked-for)). **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. The symmetry, the wall and the site are *any* to begin with. What the player sets is kept: a recipe that can't be had is refused there, with the reason. What they leave alone gives way if it has no place, and once the symmetry and the wall are both chosen the form says what the castle goes without.
+
+The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. A seed with no floor plan is passed over for the next one, with the same recipe.
+
+The seed shown on the page is a link to that very castle, and *Copy debug info* holds the same address. It always names the symmetry and the wall, and whatever else the seed alone would not give. An address that names a seed and nothing else gives another castle than it did before 27 December 2026; one that names every property still gives the same.
+
+## The castle where nothing is asked for
+
+`wish.ts`. Ed, 2026-12-27: "The default should be level 2 magic and random symmetry and random curtain wall". An address or the form gives a **wish**: only what is named. `settle(wish, seed)` makes a whole recipe of it:
+
+1. **The site** is rolled first: one castle in eight is across a river, one in eight across a gorge, and the rest stand in a valley.
+2. **The symmetry** is one that can stand there, and **the wall** one that goes with both. Few symmetries can stand across water, and an eightfold castle needs a wall with eight sides, so equal chances at each roll would not be even overall. `choicesFor` works out the chances that are: each of the eight symmetries, *none* among them, in one castle in eight, and each of the four walls in one in four.
+3. **The rest gives way**, where all of it would be refused or hardly ever has a plan. What was asked for by name never does.
+
+| Symmetry | Wall | What the page's own recipe goes without |
+|---|---|---|
+| none, half turn | any | nothing |
+| mirror, either way | concentric | routes that go down |
+| two mirrors | square, octagonal, irregular | routes that go down |
+| two mirrors | concentric | routes that go down, open stairwells, large rooms |
+| quarter turn, eightfold | any | routes that go down, open stairwells |
+| four mirrors | octagonal | routes that go down, open stairwells |
+| four mirrors | square | those, and large rooms |
+| four mirrors | irregular | those, and great towers |
+| four mirrors | concentric | routes that go down, open stairwells, great arches, great towers, and so magic |
+
+A quarter turn could keep its stairwells, four of them, but then half the seeds or more have no plan and a plan takes seconds to find, against 0.2 s. With what is left, 240 seeds (5001 and every 7,919th after it) all gave a castle, and 30 of them only at a later seed, against 2 with the recipe before. Planning took 0.38 s in the middle and 5.4 s at most on the build machine, against 0.17 s and 1.5 s.
 
 ## From plan to stone
 
@@ -14,6 +40,7 @@ Every visit makes another castle from the same recipe. **Choose a castle** opens
 |---|---|
 | `storeys.ts` | Reads the floor plan: what is at each cell of each floor, and what stands on each of its sides |
 | `dressCastle.ts` | Goes through every cell of every floor and gives it its walls, piers, floor, ceiling, windows, roof, and then has each feature made |
+| `wish.ts`, `address.ts`, `chooser.ts` | What the page's castle has where nothing is asked for ([above](#the-castle-where-nothing-is-asked-for)), and the address and the form that ask |
 | `feature.ts`, `features.ts`, `features/` | What a feature of the castle is, the list of them all, and one file for each ([Adding a feature](#adding-a-feature)) |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
@@ -123,7 +150,7 @@ These parts are not features, and stay in files of their own:
 
 ## Grand architecture
 
-Everything the floor plan's grand dials ask for is drawn. The demo's own recipe has two great arches, an open stairwell, two great towers and large rooms, no magic, and routes that go down a floor once; and some walkways at height and a cloister ([WALKWAYS.md](WALKWAYS.md)), and some buttresses, with flying ones to walk under ([BUTTRESSES.md](BUTTRESSES.md)).
+Everything the floor plan's grand dials ask for is drawn. The page's own recipe has two great arches, an open stairwell, two great towers and large rooms, magic 2, and routes that go down a floor once, where its symmetry and wall leave space for them; and some walkways at height and a cloister ([WALKWAYS.md](WALKWAYS.md)), and some buttresses, with flying ones to walk under ([BUTTRESSES.md](BUTTRESSES.md)).
 
 - **Great arches.** The block of rooms stands on vaults from pier to pier, with arches on all four sides that meet in creases. Each bay is at most 3 cells (10 m) long, and its piers stand where the plan says: on the ground, or on the roof of what is below. Half piers stand against the walls at its ends. The vaults spring at least 2.4 m over the ground, so one can walk under them.
 - **A vault is a height for every place in plan,** made of flat facets, and each cell takes its own share of it (`undersideOf`). So it fits any shape of cells, octagons and all, and neighbours always meet.
@@ -133,7 +160,7 @@ Everything the floor plan's grand dials ask for is drawn. The demo's own recipe 
 
 ## Over a river or a gorge
 
-One castle in eight stands across a river and one in eight across a gorge, by its seed, where neither the address nor the form names a site (`withSite` in `createCastle.ts`; Ed, 2026-12-26: one in four). The rest stand in a valley, as does any whose recipe has no way for water through it.
+One castle in eight stands across a river and one in eight across a gorge, by its seed, where neither the address nor the form names a site (`settle` in `wish.ts`; Ed, 2026-12-26: one in four). The rest stand in a valley, as does any whose recipe has no way for water through it. What the seed chooses for a castle across water is a symmetry and a wall that can stand there.
 
 With the site `river` or `gorge` the plan has a channel through its middle ([FLOORPLAN.md](FLOORPLAN.md)), and the land has the water.
 

@@ -30,7 +30,7 @@ const GIVEN_UP = ['descents', 'stairwells', 'roomSizes', 'greatArches', 'greatTo
 const NO_WELLS: RecipeRequest = { descents: 0, stairwells: 0 };
 /**
  * What gives way in castles where all of it together seldom has a floor plan: the least that has one for about one seed in
- * two, or better, and something for magic to work on where that can be. The figures are in docs/FLOORPLAN.md.
+ * two, or better, and something for magic to work on where that can be. The figures are in docs/CASTLE.md.
  */
 const TIGHT: Partial<Record<Symmetry, Partial<Record<CurtainWall, RecipeRequest>>>> = {
   mirror: { concentric: { descents: 0 } },
