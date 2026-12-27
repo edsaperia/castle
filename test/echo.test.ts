@@ -82,7 +82,8 @@ describe('the echo', () => {
     const run = plays(startEcho(courseOf(3)!), 2, (i) => i === 2);
     expect(run.passed.map((one) => one!.isBrushed)).toEqual(run.course.things.map((_, i) => i === 2));
     expect(run.combo).toBe(run.course.things.length - 3);
-    expect(run.result!.quality).toBeLessThan(plays(startEcho(courseOf(3)!)).result!.quality);
+    // By more than its share of the time, which is the same whatever is brushed.
+    expect(run.result!.quality).toBeLessThan(plays(startEcho(courseOf(3)!)).result!.quality - 0.09);
   });
 
   it('is worth more for one who changes late', () => {
@@ -105,10 +106,12 @@ describe('the echo', () => {
   });
 
   it('is over for one who does nothing, or only holds, and is not well done', () => {
-    for (const isHeld of [false, true]) for (const round of [1, 5] as const) {
-      const run = startEcho(courseOf(round)!);
+    // The short way too, where there are few to brush.
+    for (const isHeld of [false, true]) for (const [round, path] of [[1, [0, 1, 2]], [1, [0, 1, 2, 3, 4]], [5, [0, 1, 2, 3, 4]]] as const) {
+      const run = startEcho(courseOf(round, 1, [...path])!);
       while (!run.result && run.time < 120) run.tick(TICK, isHeld);
-      expect(run.result!.grade).not.toBe('well');
+      expect(run.brushes).toBeGreaterThan(0);
+      expect(run.result!.grade, `${round} ${path.length} ${isHeld}`).not.toBe('well');
       expect(run.time).toBeLessThan(40);
     }
   });
