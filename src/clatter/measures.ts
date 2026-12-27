@@ -14,8 +14,10 @@ export const TOUCH = {
   leans: 0.9,
   /** Slower than this into it is no touch at all. */
   least: metres(0.12),
-  /** Running into it takes this much of one's pace. */
-  staggers: 0.2,
+  /** Running into it leaves so much of one's pace, and throws one back by so much of what went into it. */
+  staggers: 0.2, throwsBack: 0.6,
+  /** Run into straight on, it goes over so far to one side, in radians, if there is so much room there: out from behind whoever did it. */
+  goesAside: 0.75, needs: metres(1.6),
 } as const;
 
 /** How it rocks: how often a second, how quickly it dies down, and how far it can go before it is over. */

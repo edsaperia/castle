@@ -87,7 +87,7 @@ export function fallOf(placed: Placed, away: readonly [number, number], hard: nu
       flying.push({
         piece: { ...one.piece, goes: undefined, rests: 'flat' }, shape: 'shard', size: 0.65 + 0.7 * rng(), x: one.x + Math.cos(angle) * 0.03, y: one.y + 0.02, z: one.z + Math.sin(angle) * 0.03,
         vx: Math.cos(angle) * out + one.vx * 0.3, vz: Math.sin(angle) * out + one.vz * 0.3, vy: metres(0.8 + 1.4 * rng()), turn: about(0, 1, 0, angle), spin: [1 / size, 1 / size, 1 / size, 9 + 8 * rng()],
-        state: 'flies', since: 0, lies: metres(0.012), bounces: 0, floor: placed.at.y,
+        state: 'flies', since: 0, lies: metres(0.035), bounces: 0, floor: placed.at.y,
       });
     }
   }

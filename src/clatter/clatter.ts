@@ -71,6 +71,20 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
     own.fallen = fallOf(own.placed, own.away, by, own.lean, level, own.rng);
   }
 
+  /** Which way it goes, for somebody who runs into it that way: to the side that it was hit on, and straight on to the right, where the camera is. */
+  function awayFrom({ at }: Placed, [nx, nz]: readonly [number, number], vx: number, vz: number): [number, number] {
+    const pace = Math.hypot(vx, vz);
+    // How far to the right of the way they were going it is.
+    const right = Math.asin(Math.max(-1, Math.min(1, (-vz * nx + vx * nz) / pace)));
+    const first = right < -0.15 ? -1 : 1;
+    for (const side of [first, -first]) {
+      const turn = side * Math.max(0, TOUCH.goesAside - Math.max(0, side * right));
+      const [x, z] = [nx * Math.cos(turn) - nz * Math.sin(turn), nz * Math.cos(turn) + nx * Math.sin(turn)];
+      if (!level.cast?.(at.x, at.y + 0.3, at.z, x, 0, z, TOUCH.needs)) return [x, z];
+    }
+    return [nx, nz];
+  }
+
   return {
     get things() {
       return all.map((own): Fallible => ({ placed: own.placed, lean: own.lean, away: own.away, isOver: own.fallen !== undefined, pieces: own.fallen?.pieces ?? NONE }));
@@ -98,9 +112,10 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
         if (!player.crouching && into > TOUCH.least) {
           own.away = n;
           if (isRunning && into >= TOUCH.hits) {
-            // Straight through, at some cost to one's pace.
+            own.away = awayFrom(own.placed, n, player.vx, player.vz);
             goOver(i, Math.min(1, 0.45 + into / 2));
-            player = { ...player, vx: player.vx * TOUCH.staggers, vz: player.vz * TOUCH.staggers };
+            const back = into * TOUCH.throwsBack;
+            player = { ...player, vx: player.vx * TOUCH.staggers - n[0] * back, vz: player.vz * TOUCH.staggers - n[1] * back };
             return;
           }
           if (!own.isTouched) {

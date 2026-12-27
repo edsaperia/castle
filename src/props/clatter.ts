@@ -42,7 +42,7 @@ export const CLATTER_SHAPES: Readonly<Record<PieceShape, () => THREE.BufferGeome
     ring(-0.16, 0.1, 0.008, GILT), ring(0.03, 0.171, 0.008, GILT), ring(0.27, 0.095, 0.009, GILT),
   ]),
   // A curved bit of it.
-  shard: () => { const own = new THREE.SphereGeometry(m(0.17), 3, 2, 0, 0.75, 1.1, 0.7); return joined([tinted(own.clone().translate(-m(0.12), 0, -m(0.05)).rotateZ(Math.PI / 2), BLUE), tinted(own.scale(-0.95, 0.95, 0.95).translate(m(0.115), 0, -m(0.05)).rotateZ(-Math.PI / 2), WHITE)]); },
+  shard: () => { const own = new THREE.SphereGeometry(m(0.17), 3, 2, 0, 0.75, 1.1, 0.7); return joined([tinted(own.clone().translate(-m(0.12), 0, -m(0.05)).rotateZ(Math.PI / 2), BLUE), tinted(own.scale(-0.95, 0.95, 0.95).translate(m(0.115), 0, -m(0.05)).rotateZ(-Math.PI / 2), WHITE)]).center(); },
   'armour base': () => joined([box(0, 0, 0, 0.56, 0.09, 0.5, WOOD)]),
   greave: () => joined([ball(0, -0.37, -0.06, 0.055, 0.05, 0.12, STEEL), lathe([[0.05, -0.36], [0.06, -0.26], [0.072, -0.1], [0.058, 0.02]], STEEL, 9), ball(0, 0.04, -0.01, 0.07, 0.065, 0.075, DARK_STEEL), lathe([[0.062, 0.06], [0.088, 0.25], [0.09, 0.36], [0, 0.36]], STEEL, 9)]),
   // Its breast, belt and skirt of plates, with a red cloth down its front.

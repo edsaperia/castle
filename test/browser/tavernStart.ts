@@ -257,9 +257,10 @@ assert.ok(looks.home - looks.ends.at(-1)! > 1500, `home ${looks.home - looks.end
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
-// What was carried out, each with its worth, and in all; and a line for what each of the crew did.
+// What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
+assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);
 // The castle's fires, torches and steps are not heard from the tavern.
 assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.lamps), 0);
@@ -292,7 +293,7 @@ await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. \d+ s behind\.$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
+assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
 await page.tap('.tavern-outcome button:has-text("Plan another")');
