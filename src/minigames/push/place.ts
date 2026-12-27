@@ -269,7 +269,7 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
  * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
  * the way and no ceiling is over it.
  */
-function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
+export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
   let best: { view: View; depth: number } | undefined;
   for (const degrees of LOOKS_DOWN) {
     const view = cameraAt(floor, (degrees * Math.PI) / 180, also);
@@ -422,8 +422,12 @@ function closeTo(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'origin
   return { x: at.x - away.x * back, y: at.y, z: at.z - away.z * back, yaw: Math.atan2(-away.x, -away.z), pitch: CLOSE.pitch };
 }
 
+/** How many squares across and along a round's floor is: the push's own, or another minigame's that is played on squares. */
+export type Sizes = (round: Round) => readonly [number, number];
+const pushSizes: Sizes = (round) => PUSH[round].size;
+
 /** The floor a castle has for a round and a seed, in `room` if one is named. The same castle, round and seed always give the same. */
-export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string, grille?: Doorway): PushFloor | undefined {
+export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level, round: Round, seed: number, inRoom?: string, grille?: Doorway, sizes: Sizes = pushSizes): PushFloor | undefined {
   if (!level.cast) return undefined;
   // The rooms in an order that is the seed's alone, the kinds it suits best first, so that every round of one heist
   // looks along the same order, each from another place in it: rounds 1, 3 and 5 are not in one room where there are
@@ -439,7 +443,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
   const tried = (room: Room, size: readonly [number, number], own: Round) => tryRoom(storeys, level, room, own, seed, createRng((seed * 6113 + own * 3307 + [...room.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7)) ^ 0x51d0), size, grille);
   /** The first room in the order with a floor for a round, not one of `avoid` if another will do; its own size first. */
   const first = (own: Round, avoid: ReadonlySet<string>): PushFloor | undefined => {
-    for (const size of ROUNDS.filter((one) => one <= own).reverse().map((one) => PUSH[one].size)) {
+    for (const size of ROUNDS.filter((one) => one <= own).reverse().map(sizes)) {
       let fallback: PushFloor | undefined;
       for (const { room } of rooms) {
         if (avoid.has(room.id) && fallback) continue;

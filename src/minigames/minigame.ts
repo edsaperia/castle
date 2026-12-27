@@ -10,7 +10,7 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop';
+export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'barge';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
 export type Seen = View & { readonly distance?: number };
