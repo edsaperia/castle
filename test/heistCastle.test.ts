@@ -86,6 +86,19 @@ describe('a heist written before its castle', () => {
 });
 
 describe('a castle for a heist', () => {
+  // The smallest there is; and one whose bat comes in to a room that cannot be walked to.
+  it.each([[12, { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 1 }], [88, { floors: 2, pathsToTopRoom: 3, otherDestinationRooms: 5 }]] as [number, RecipeRequest][])('has somewhere for each of the crew to start and something to take, however small: castle %i', (seed, recipe) => {
+    const dressed = dressCastle(firstHeistPlan(recipe, seed));
+    const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    const graph = buildNavGraph(dressed.storeys);
+    while (!clearJoins(graph, level)(1000));
+    const { plan } = planFromAnswer(dressed, graph, level)!;
+    expect(plan.crew).toEqual(CREW_NAMES.slice(0, recipe.pathsToTopRoom));
+    expect(plan.beats.at(-1)!.item?.kind).toBe('Crown');
+    expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+  });
+
+
   it('is another than the seed’s own, which stays as it was', () => {
     const own = planFor(DEMO_RECIPE, 3).plan;
     expect(own).toEqual(createFloorPlan(DEMO_RECIPE, 3));

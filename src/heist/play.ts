@@ -34,6 +34,8 @@ export interface HeistPlay {
   readonly stage: string | undefined;
   /** For the browser checks: whether the castle's own crown is drawn on its stand. */
   readonly isCrownOnStand: boolean | undefined;
+  /** Where the player was at the last picture. */
+  readonly player: Player | undefined;
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
 }
 
@@ -76,24 +78,33 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let starts: Start[] = [];
   let spots = new Map<CrewName, Spot>();
   let playing: CrewName | undefined;
+  let seen: Player | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
   });
 
-  function reset() {
+  function reset(isAgain = true) {
     clock = startClock();
     way = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
-    toTheStart();
+    toTheStart(isAgain);
   }
 
-  /** Everybody at their way in, and the player as the first of them. */
-  function toTheStart() {
+  /** Everybody at their way in, and the player as the first of them; or where they have got to, if they are already. */
+  function toTheStart(isAgain = true) {
     spots = new Map(starts.map(({ who, at, yaw }) => [who, { ...at, yaw }]));
-    playing = plan?.beats[0]?.who ?? starts[0]?.who;
+    const first = plan?.beats[0]?.who ?? starts[0]?.who;
+    if (!isAgain && first === playing) return;
+    playing = first;
     if (playing) playAs(playing, spots.get(playing));
+  }
+
+  /** Whether the player has gone from where the one they play started. */
+  function hasSetOut({ x, z }: Player): boolean {
+    const from = playing && spots.get(playing);
+    return from !== undefined && Math.hypot(x - from.x, z - from.z) > SET_OUT;
   }
 
   /** The next beat is somebody else's: the one before stays where they are, and the player goes on as the other. */
@@ -134,12 +145,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get plan() { return plan; },
     get clock() { return clock; },
     get stage() { return way?.stages[way.stage]?.words; },
+    get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     open(next) {
       castle = next;
       start();
     },
     advance(seconds, player) {
+      seen = player;
       if (!mode.isOn() || !castle?.plan.critical) return;
       if (clearing && graph) {
         if (clearing(CLEARING_SHARE)) {
@@ -147,7 +160,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           plan = planFromAnswer(castle.dressed, graph, castle.level)?.plan;
           names = nameRooms(castle.dressed);
           map = roomMap(castle.dressed.storeys);
-          reset();
+          // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
+          // another. Whoever has set out meanwhile is left where they are.
+          const isOnTheWay = hasSetOut(player);
+          starts = plan?.starts ?? [];
+          reset(!isOnTheWay);
         }
         hud.show(undefined, clock, []);
         return;
@@ -155,8 +172,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan) return;
       const room = roomOf(player);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
-      const from = playing && spots.get(playing);
-      if (clock.state === 'waiting' && (from ? Math.hypot(player.x - from.x, player.z - from.z) > SET_OUT : room !== undefined)) clock = atTheGate(clock);
+      if (clock.state === 'waiting' && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // A thing is taken by walking up to it.
@@ -169,7 +185,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
       hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words);
     },
-    reset,
+    reset: () => reset(),
     endOf(i) {
       const beat = plan?.beats[i];
       if (!beat || !graph) return undefined;

@@ -26,13 +26,14 @@ const NEARBY = 15;
 
 /**
  * Where each of the crew is when the heist begins: at their way in, inside. One whose way in the castle has not got (from
- * underneath, until there is a passage) comes up through the floor of a room on the ground floor, not far from their first stop.
+ * underneath, until there is a passage) starts in a room on the ground floor, not far from their first stop.
  */
 export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
   // As the dressing has the plan: an open stairwell is one room there.
   const { critical, gate } = dressed.storeys.plan;
   const stops = critical?.stops ?? [];
-  const inside = reachable(graph, gatePlace(graph, gate));
+  const atGate = gatePlace(graph, gate);
+  const inside = reachable(graph, atGate);
   const roomsTaken = new Set(stops.flatMap((one) => (one.given ? [one.room] : [])));
   const centre = (cell: string) => dressed.storeys.cells.get(cell)!.centre;
   return stops.flatMap((one): Start[] => {
@@ -43,14 +44,17 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
     let node: number | undefined;
     if (one.given) {
       const own = placesIn(graph, one.room, inside);
-      node = own.find((id) => graph.cell[id] === one.entry?.cell) ?? own[0];
-    } else {
+      // Else where the most ways meet, clear of the walls, so that they are seen and not only their back wall.
+      node = own.find((id) => graph.cell[id] === one.entry?.cell) ?? [...own].sort((a, b) => graph.next[b].length - graph.next[a].length || a - b)[0];
+    }
+    if (node === undefined) {
       const far = (id: number) => (towards.length ? Math.abs((routeTo(graph, id, towards)?.length ?? Infinity) - NEARBY) : 0);
       const rooms = dressed.storeys.plan.rooms.filter(({ id, floor, kind }) => floor === 1 && (kind === 'chamber' || kind === 'destinationRoom' || kind === 'corridor') && !roomsTaken.has(id));
       const spots = rooms.flatMap(({ id }) => placesIn(graph, id, inside).slice(0, 1)).map((id) => ({ id, far: far(id) }));
-      node = spots.sort((a, b) => a.far - b.far || a.id - b.id)[0]?.id;
+      // A castle too small for that has its gate hall at least.
+      node = spots.sort((a, b) => a.far - b.far || a.id - b.id)[0]?.id ?? atGate;
     }
-    if (node === undefined) return [];
+    if (node < 0) return [];
     const room = graph.room[node];
     const [x, y] = [graph.x[node], graph.y[node]];
     // In from the open air, or to where they leave the room.
