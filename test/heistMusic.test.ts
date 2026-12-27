@@ -5,6 +5,7 @@ import { BAND } from '../src/music/band';
 import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
+import { TENSIONS, tensionAt } from '../src/music/game/tension';
 import { CREW, type Crew } from '../src/music/game/tunes';
 import { CASTLE_MUSIC, createHeistMusic, cueAfter, knockAt, momentOf, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
@@ -113,7 +114,7 @@ describe('the score', () => {
   const times = (one: Asked, count: number): Asked[] => Array.from({ length: count }, () => one);
 
   it('goes from the road through the gate without starting the tune again', () => {
-    expect(run([['road', 0], ['road', 0], ['in play', 0], ['in play', 8], ['in play', -40]])).toEqual(['road 0', 'road 1', 'on plan 2', 'slipping 3', 'swagger 4']);
+    expect(run([['road', 0], ['road', 0], ['in play', 0], ['in play', 8], ['in play', -20]])).toEqual(['road 0', 'road 1', 'on plan 2', 'slipping 3', 'swagger 4']);
   });
 
   it('holds its breath in the crown room, unless it is nearly blown', () => {
@@ -185,6 +186,15 @@ describe('the cues', () => {
 });
 
 describe('the music follows the heist', () => {
+  // Seed 3's first scene is given 221 s, on top of the 30 s in hand.
+  it('with the countdown, is on plan from the start of a scene, and grows tense only as the last of its time runs down', () => {
+    const levelAt = (left: number, given: number) => TENSIONS[tensionAt(momentOf({ ...at({}, 'hall'), left, given })!.behind)].name;
+    expect([251, 150, 46, 45, 30, 20, 5, 0].map((left) => levelAt(left, 221))).toEqual(['On plan', 'On plan', 'On plan', 'Slipping', 'Slipping', 'Nearly blown', 'Nearly blown', 'Blown']);
+    // A minute kept from the scenes before.
+    expect(levelAt(281, 221)).toBe('Swagger');
+    expect(levelAt(266, 221)).toBe('On plan');
+  });
+
   it('knows where the heist has got to', () => {
     expect(momentOf(at({ state: 'waiting' }))).toEqual({ moment: 'road', behind: 0 });
     expect(momentOf(at({ elapsed: 70 }, 'hall'))).toEqual({ moment: 'in play', behind: 10 });
@@ -391,8 +401,8 @@ describe('the countdown’s last seconds', () => {
       if (knock) heard.push(knock);
       before = tenth / 10;
     }
-    expect(heard).toEqual([...Array(7).fill('last seconds'), ...Array(3).fill('last three')]);
-    expect(knockAt(4, 9.5)).toBeUndefined();
+    expect(heard).toEqual([...Array(6).fill('last seconds'), ...Array(3).fill('last three')]);
+    expect(knockAt(4, 8.5)).toBeUndefined();
     expect(knockAt(Infinity, 5)).toBe('last seconds');
   });
 });

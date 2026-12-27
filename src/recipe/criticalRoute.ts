@@ -2,10 +2,10 @@
 // It is what the generator reads of a heist's ask, as plain data. The heist's own types (src/heist/ask.ts) fit these and
 // may say more, such as what is to be picked up, which the generator leaves alone.
 
-/** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. The last three are where a way in leads. */
+/** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. A `wall-walk` and a `cellar` are where a way in leads, and the `dungeon` is where somebody is locked up. */
 export const STOP_PURPOSES = [
   'gate hall', 'crown room', 'kitchen', 'chapel', 'library', 'great hall', 'stables', 'guard room', 'games room', 'study', 'bath room',
-  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar',
+  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon',
 ] as const;
 export type StopPurpose = (typeof STOP_PURPOSES)[number];
 
@@ -38,8 +38,8 @@ export interface CriticalStop {
 const ROOM_OF: Record<WayIn, StopPurpose | null> = { 'over the wall': 'wall-walk', 'from above': null, 'in a chest': 'store room', underneath: 'cellar' };
 
 /** The same ask with what each way in means for its stop's room. */
-export const withWaysIn = ({ stops, ways }: CriticalRoute): CriticalRoute => ({
-  ways, stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
+export const withWaysIn = ({ stops, ways, dungeon }: CriticalRoute): CriticalRoute => ({
+  ways, ...(dungeon ? { dungeon } : {}), stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
 });
 
 /** The way from a stop to the same one's next. */
@@ -55,6 +55,8 @@ export interface CriticalWay {
 }
 
 export interface CriticalRoute {
+  /** Whether the castle is to have a dungeon, for whoever is caught, though it is on nobody's route. One that is a stop is there besides. */
+  dungeon?: boolean;
   stops: readonly CriticalStop[];
   ways: readonly CriticalWay[];
 }

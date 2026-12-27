@@ -333,8 +333,8 @@ describe('an ask that cannot be read', () => {
     expect(rounds(1, 1, 2, 3)).toEqual([]);
     expect(rounds(2, 1)).toEqual(['The critical route\'s stop "r1" is in round 1, after one of round 2.']);
     expect(rounds(0)).toEqual(['The critical route\'s stop "r0" is in round 0. Rounds are 1, 2, 3 and so on.']);
-    const reading = readRecipe({ criticalRoute: { stops: [{ ...ASK.stops[1], purpose: 'dungeon' as 'way' }], ways: [] } });
-    expect(reading).toEqual({ ok: false, refusals: ['The critical route\'s stop "s2" is for "dungeon", which no room is.'] });
+    const reading = readRecipe({ criticalRoute: { stops: [{ ...ASK.stops[1], purpose: 'observatory' as 'way' }], ways: [] } });
+    expect(reading).toEqual({ ok: false, refusals: ['The critical route\'s stop "s2" is for "observatory", which no room is.'] });
   });
 });
 

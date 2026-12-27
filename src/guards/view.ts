@@ -65,13 +65,13 @@ const legShape = () => coloured(new THREE.BoxGeometry(LEG.width, HIP, LEG.depth)
 const LANTERN = new THREE.Vector3(-0.15, 0.36, -0.06);
 
 /** The marks: a question for unsure, a cry for a chase, stars for a guard that is down. */
-const MARKS: { states: GuardState[]; glyph: string; colour: string }[] = [
+export const MARKS: { states: GuardState[]; glyph: string; colour: string }[] = [
   { states: ['suspicious', 'searching'], glyph: '?', colour: '#f2c14e' },
   { states: ['chasing'], glyph: '!', colour: '#e0412e' },
   { states: ['stunned'], glyph: '✦', colour: '#f4f1e8' },
 ];
 
-function markTexture(glyph: string, colour: string): THREE.Texture {
+export function markTexture(glyph: string, colour: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const pen = canvas.getContext('2d')!;
@@ -195,7 +195,7 @@ export function createGuardsView(count: number, tabard: Surface): GuardsView {
 }
 
 /** A soft round glow, bright in the middle. */
-function glowTexture(): THREE.Texture {
+export function glowTexture(): THREE.Texture {
   const size = 32;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {

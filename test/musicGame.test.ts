@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { BAND } from '../src/music/band';
 import { atLevel, collapse, crewOf, performGame, splice } from '../src/music/game/atLevel';
 import { gameProgramme } from '../src/music/game/programme';
-import { HEIST } from '../src/heist/measures';
 import { tensionAt, TENSIONS } from '../src/music/game/tension';
 import { CREW, GAME_MUSIC } from '../src/music/game/tunes';
 import { perform, writtenNotes, writtenStrokes } from '../src/music/perform';
@@ -25,25 +24,25 @@ function keysOf(theme: Theme, name: InstrumentName): Map<number, number[]> {
 const semitoneApart = (a: number, b: number) => [1, 11].includes(Math.abs(a - b) % 12);
 
 describe('tension', () => {
-  it('has five levels: by a minute left, half a minute, the last ten seconds and none', () => {
+  it('has five levels, at the seconds behind that were agreed', () => {
     expect(TENSIONS.map(({ name }) => name)).toEqual(['Swagger', 'On plan', 'Slipping', 'Nearly blown', 'Blown']);
-    expect([90, 61, 60, 30, 29, 10.1, 10, 0.1, 0, -60].map((left) => tensionAt(HEIST.inHand - left))).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    expect([-60, -16, -15, 0, 4.9, 5, 14.9, 15, 29.9, 30, 90].map((seconds) => tensionAt(seconds))).toEqual([0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
   it('rises at once and lets go a little late, so that it does not flicker at an edge', () => {
-    expect(tensionAt(1, 1)).toBe(2);
-    expect(tensionAt(0, 2)).toBe(2);
-    expect(tensionAt(-1.1, 2)).toBe(1);
+    expect(tensionAt(5, 1)).toBe(2);
+    expect(tensionAt(4, 2)).toBe(2);
+    expect(tensionAt(2.9, 2)).toBe(1);
     // Wavering round an edge: one change, not many.
     let [now, changes] = [1, 0];
-    for (const seconds of [0.8, 1.1, 0.6, 1.2, 0.2, 1, -0.5, 1.3]) {
+    for (const seconds of [4.8, 5.1, 4.6, 5.2, 4.2, 5, 3.5, 5.3]) {
       const next = tensionAt(seconds, now);
       if (next !== now) changes++;
       now = next;
     }
     expect(changes).toBe(1);
     // A great leap back is still a leap.
-    expect(tensionAt(-40, 3)).toBe(0);
+    expect(tensionAt(-20, 3)).toBe(0);
   });
 });
 
@@ -169,7 +168,7 @@ describe('what is played next', () => {
 
   it('goes round its eight bars, and changes level at the bar without starting again', () => {
     expect(run([0, 0, 0, 0, 0, 0, 0, 0, 0])).toEqual(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.0']);
-    expect(run([0, 0, 6, 6, 20, -2, -40])).toEqual(['1.0', '1.1', '2.2', '2.3', '3.4', '1.5', '0.6']);
+    expect(run([0, 0, 6, 6, 20, 0, -20])).toEqual(['1.0', '1.1', '2.2', '2.3', '3.4', '1.5', '0.6']);
   });
 
   it('falls apart once when the plan is blown, and then gives chase from the top', () => {

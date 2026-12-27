@@ -1,5 +1,6 @@
 // What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
+import { NAMES } from './crewNames';
 import type { Clock } from './clock';
 import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
@@ -130,7 +131,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}${held}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
+          line(`${plan.crew.length > 1 ? `${NAMES[plan.beats[clock.beat].who]} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
         ]);
       }
       const results = () => {
@@ -157,9 +158,17 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
       const key = `${clockFace(view.left)} ${isAdded ? view.added!.seconds : ''} ${view.left <= COUNTDOWN.low}`;
       if (key === faceShown) return;
+      // A new addition flies in, from below.
+      if (isAdded && !plus.textContent) {
+        plus.classList.remove('is-new');
+        void plus.offsetWidth;
+        plus.classList.add('is-new');
+      }
       faceShown = key;
       digits.textContent = clockFace(view.left);
       plus.textContent = isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      // Half a minute left, then ten seconds: by more than colour, for it pulses, and then grows and beats each second.
+      face.classList.toggle('is-warned', view.left <= COUNTDOWN.warn && view.left > COUNTDOWN.low);
       face.classList.toggle('is-low', view.left <= COUNTDOWN.low);
     },
     hide() {

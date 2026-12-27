@@ -11,12 +11,15 @@ export type CueName =
   /** One for each of the countdown's last seconds, and one for each of the last three. */
   | 'last seconds' | 'last three'
   /** The film's cuts between the crew: a **wipe** sweeps, an **iris** closes in, a **straight cut** is one hit. */
-  | 'wipe' | 'iris' | 'straight cut';
+  | 'wipe' | 'iris' | 'straight cut'
+  /** The countdown (src/heist/countdown.ts): a scene's time added, and the warnings at half a minute and ten seconds left. */
+  | 'time added' | 'half a minute' | 'ten seconds';
 
 export const CUES: Readonly<Record<CueName, string>> = {
   taken: 'something is taken', 'beat done': 'a beat is done', 'stage done': 'the right way', 'wrong way': 'the wrong way',
-  'last seconds': 'one of the last ten seconds', 'last three': 'one of the last three',
+  'last seconds': 'one of the last nine seconds', 'last three': 'one of the last three',
   wipe: 'a wipe', iris: 'an iris', 'straight cut': 'a straight cut',
+  'time added': 'time is added', 'half a minute': 'half a minute left', 'ten seconds': 'ten seconds left',
 };
 
 /** The notes that sit well over each bass note in D Dorian, low to high from d5. */
@@ -45,6 +48,12 @@ function write(cue: CueName, [first, second, third, top]: readonly string[], per
     case 'wipe': return { parts: { psaltery: [first, second, third, top].map((name, i) => note(i * 0.3, i === 3 ? 2 : 0.3, name)), tabor: strokes('..x') }, level: { psaltery: 2, tabor: 1 } };
     case 'iris': return { parts: { recorder: [note(0, 0.75, top), note(0.75, 0.75, third, { slurred: true }), note(1.5, 2, second, { slurred: true })], 'finger cymbals': strokes('..x') }, level: { recorder: -1, 'finger cymbals': 3 } };
     case 'straight cut': return { parts: { 'frame drum': strokes('D'), tabor: strokes('x') }, level: { 'frame drum': 3, tabor: 3 } };
+    // A run up and a bell: more time.
+    case 'time added': return { parts: { psaltery: [note(0, 0.25, first), note(0.25, 0.25, third), note(0.5, 2, top, { accent: true })], 'finger cymbals': strokes('.x') }, level: { psaltery: 2, 'finger cymbals': 4 } };
+    // Two low knocks: half a minute left.
+    case 'half a minute': return { parts: { bombard: [note(0, 0.5, down(first, 2), { short: true }), note(1, 1, down(first, 2))], tabor: strokes('x.x') }, level: { bombard: 0, tabor: 2 } };
+    // Three hard hits and a low note held: ten seconds.
+    case 'ten seconds': return { parts: { 'frame drum': strokes('DDD'), bombard: [note(0, 3, down(first, 2), { accent: true })] }, level: { 'frame drum': 4, bombard: 1 } };
   }
 }
 

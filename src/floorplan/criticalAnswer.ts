@@ -87,7 +87,7 @@ class RoomGraph {
 }
 
 const NONE: Partial<Record<StopPurpose, string>> = {
-  court: 'No court can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.',
+  court: 'No court can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.', dungeon: 'The castle has no place for a dungeon.',
 };
 
 const cornerOf = (cell: string) => cell.split(':')[1].split(',').map(Number);
@@ -119,7 +119,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const floors = floorsFor(own, asked.ways, topology.floors);
     return own.map(({ id }, i) => [id, floors[i]] as const);
   }));
-  const taken = new Set([...stopRooms.values()].map(({ id }) => id));
+  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell')].map(({ id }) => id));
   const neighboursOf = (stop: CriticalStop) => {
     const own = asked.stops.filter(({ who }) => who === stop.who);
     const at = own.indexOf(stop);
@@ -145,6 +145,11 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
         found.set(stop.id, plan.rooms.find(({ id }) => id === under.room)!);
         taken.add(under.room);
       }
+      continue;
+    }
+    if (stop.purpose === 'dungeon') {
+      const jail = plan.rooms.find(({ id }) => id === plan.dungeon?.room);
+      if (jail) found.set(stop.id, jail);
       continue;
     }
     const [before, after] = neighboursOf(stop);
@@ -200,8 +205,10 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const first = round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes.
-    if (!['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
+    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon is
+    // wherever the castle has it.
+    const isJail = [way.from, way.to].some((id) => asked.stops.find((stop) => stop.id === id)!.purpose === 'dungeon');
+    if (!isJail && !['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       const [before, after] = [first.rooms[i - 1], first.rooms[i + 1]];
       const ways = graph.next.get(id)!;

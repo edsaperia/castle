@@ -28,8 +28,8 @@ const ATOMS = [
   }),
 ];
 
-/** `castles` has each castle's own lines; `always`, lines that are said whatever the castle. */
-export function choosePhrases(castles: readonly (readonly string[])[], always: readonly string[] = []): string[] {
+/** `castles` has each castle's own lines; `always`, lines that are said whatever the castle; `seldom`, lines that have only to be possible. */
+export function choosePhrases(castles: readonly (readonly string[])[], always: readonly string[] = [], seldom: readonly string[] = []): string[] {
   const seen = new Map<string, { phrase: Phrase; castles: number }>();
   const add = (lines: readonly string[], weight: number) => {
     const own = new Map(lines.flatMap(phrasesOf).map((phrase) => [keyOf(phrase), phrase]));
@@ -38,6 +38,7 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   for (const lines of castles) add(lines, 1);
   add(always, castles.length);
   add(ATOMS, 0);
+  add(seldom, 0);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.

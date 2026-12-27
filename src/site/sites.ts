@@ -12,6 +12,8 @@ export interface Site {
   readonly description?: string;
   /** The pages it has. With none named, every one there is. */
   readonly pages?: readonly string[];
+  /** The page that its bare address opens on, if not `index.html` itself: anything after the address goes to that. */
+  readonly front?: string;
   /** Whether its front page is always the heist, and never a castle only to walk in. */
   readonly isHeist: boolean;
 }
@@ -21,7 +23,7 @@ export const SITES = {
   heist: {
     name: 'Heist', base: '/heist/', cachePrefix: 'heist ', isHeist: true,
     description: 'A fox, a mouse, a bat and a dachshund plan to steal a crown. Every castle is a new one, with a heist of its own.',
-    pages: ['index.html', 'heist.html', 'minigames.html'],
+    pages: ['index.html', 'map.html', 'heist.html', 'minigames.html'], front: 'map.html',
   },
 } as const satisfies Record<string, Site>;
 

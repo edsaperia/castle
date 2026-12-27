@@ -5,7 +5,6 @@ import { withWaysIn, type CriticalRoute, type CriticalStop, type StopPurpose } f
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
-import { SITE_RADIUS } from '../terrain/site';
 import { createTopology } from '../topology/createTopology';
 import { imagesOfPlace, type Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
@@ -18,14 +17,15 @@ import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Latt
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
+import { withDungeon } from './dungeon';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
 
-/** The radii the generator is tested with. */
-export const SMALLEST_FOOTPRINT = 22;
+/** The radii the generator is tested with: as a recipe's `size`. */
+export const SMALLEST_FOOTPRINT = 14;
 export const LARGEST_FOOTPRINT = 32;
 
 const ATTEMPTS = 150;
@@ -41,6 +41,7 @@ export class NoFloorPlan extends Error {}
 
 /** The disc to stand in, and how many searches to spend, if not the usual. */
 export interface FloorPlanOptions {
+  /** Instead of the recipe's own size. */
   radius?: number;
   searches?: number;
   /**
@@ -58,9 +59,10 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
+  const radius = asked ?? reading.recipe.size;
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
@@ -174,7 +176,8 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   for (const { id, purpose } of asked.stops) if (!FOUND_LATER.has(purpose) && !dropped.has(id)) drop(id, 'There was no castle with all of it.');
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
-  function withAnswer(plan: FloorPlan, topology: Topology): FloorPlan {
+  function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
+    const plan = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked.
     return { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
@@ -183,7 +186,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
@@ -200,7 +203,7 @@ export function canCross(recipe: CastleRecipe): boolean {
 }
 
 /** One attempt, or null at a dead end. */
-export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, { radius = SITE_RADIUS, edge }: Pick<FloorPlanOptions, 'radius' | 'edge'>, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
+export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, { radius = recipe.size, edge }: Pick<FloorPlanOptions, 'radius' | 'edge'>, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
   const rng = createRng(seed * 7919 + attempt * 104729 + 1);
   const lattice = makeLattice(Math.ceil(radius / LONG_EDGE) + 1);
   const { symmetry, symmetryDegree: degree, curtainWall: shape, floors } = recipe;

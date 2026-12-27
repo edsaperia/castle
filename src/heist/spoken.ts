@@ -2,6 +2,7 @@
 // so that a line is said once though its words follow the player ("ahead on your left", then "just here").
 import type { ToSay } from '../narrator/turns';
 import type { CrewName } from './ask';
+import { NAMES } from './crewNames';
 import type { Guiding } from './guide';
 
 /** The step a guide's line is about: the room, how often it has been come into, and on a stair the floor passed. */
@@ -30,14 +31,11 @@ export function forTheEar(line: string): string {
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
 export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: forTheEar(words), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
 
-/** What Fox says as the countdown runs down past a moment, `before` being what was left the picture before. */
-export function warningAt(before: number, left: number): string | undefined {
-  if (before > 10 && left <= 10 && left > 0) return 'Ten seconds. Quickly, now.';
-  return before > 30 && left <= 30 && left > 10 ? 'Thirty seconds.' : undefined;
-}
+/** What Fox says at the countdown's warnings (countdown.ts). */
+export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. Quickly, now.' } as const;
 
 /** Over a cut to another of the crew. */
-export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, the ${who}…`, step: `cut to ${who}` });
+export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${NAMES[who]}…`, step: `cut to ${who}` });
 
 /** The offer between rounds: the question first, then each way. */
 export const offered = (ways: readonly string[], still: number): ToSay => ({ words: ['Leave now, or go deeper?', ...ways].join(' '), step: 'offer', still });

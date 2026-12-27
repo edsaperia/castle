@@ -68,6 +68,26 @@ describe('a heist written before its castle', () => {
     }
   });
 
+  it('has as many rounds as it is asked for, the crown last', () => {
+    for (const rounds of [1, 2]) for (const seed of SEEDS) {
+      const beats = writeAsk(seed, 2, rounds).stops.filter(({ wayIn }) => !wayIn);
+      expect([...new Set(beats.map(({ round }) => round))]).toEqual([1, 2].slice(0, rounds));
+      expect(beats.filter(({ purpose }) => purpose === 'crown room')).toEqual([beats.at(-1)]);
+    }
+  });
+
+  it('puts something to take in every round', () => {
+    const empty = (rounds: number) => SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => {
+      const { stops } = writeAsk(seed, crew, rounds);
+      return Array.from({ length: rounds }, (_, i) => stops.filter(({ round }) => round === i + 1)).filter((own) => !own.some(({ thing }) => thing));
+    }));
+    expect(empty(1)).toEqual([]);
+    expect(empty(2)).toEqual([]);
+    expect(SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => [1, 2, 3].filter((round) => !writeAsk(seed, crew, 3, 'everyRound').stops.some((stop) => stop.round === round && stop.thing))))).toEqual([]);
+    // With all three, a round of rooms that can have nothing is left as it was, for the castles built round them to stay the same.
+    for (const round of empty(3)) expect(round.map(({ purpose }) => purpose).sort()).toEqual(['guard room', 'stables']);
+  });
+
   it('is the same for the same seed, and another for another', () => {
     expect(writeAsk(5)).toEqual(writeAsk(5));
     expect(new Set(SEEDS.slice(0, 50).map((seed) => JSON.stringify(writeAsk(seed)))).size).toBe(50);

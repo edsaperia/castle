@@ -1,5 +1,5 @@
-// How tense the music is, from the countdown: how many seconds less are left than were in hand to begin with
-// (`HEIST.inHand`, 30), which is what "behind" means here. So 30 s behind is none left. All the figures are here.
+// How tense the music is, from how far ahead of the plan or behind it the player is. All the figures are here. They are
+// shares of the time in hand to begin with (`HEIST.inHand`), so they follow whatever that is set to.
 import { HEIST } from '../../heist/measures';
 
 export interface Tension {
@@ -10,15 +10,11 @@ export interface Tension {
   readonly pace: number;
 }
 
-/** The last so many seconds of the countdown have their own level, and a knock for each second. */
-export const LAST_SECONDS = 10;
-
-/** More than a minute left is *Swagger*; less than half a minute, *Slipping*. */
 export const TENSIONS: readonly Tension[] = [
   { name: 'Swagger', from: -Infinity, pace: 0.97 },
-  { name: 'On plan', from: -HEIST.inHand, pace: 1 },
-  { name: 'Slipping', from: 1, pace: 1.06 },
-  { name: 'Nearly blown', from: HEIST.inHand - LAST_SECONDS, pace: 1.13 },
+  { name: 'On plan', from: -HEIST.inHand / 2, pace: 1 },
+  { name: 'Slipping', from: HEIST.inHand / 6, pace: 1.06 },
+  { name: 'Nearly blown', from: HEIST.inHand / 2, pace: 1.13 },
   { name: 'Blown', from: HEIST.inHand, pace: 1.27 },
 ];
 export const ON_PLAN = 1;

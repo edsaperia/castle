@@ -1,0 +1,162 @@
+// The campaign on the heist's own site, by touch, at the size of a phone held sideways (#161):
+//   node test/browser/campaign.ts [folder for pictures]
+// The bare address opens on the map; Mousehold's tavern, with nothing to choose but its own controls; the fox leaves after
+// the first round, wins a star, and walks on to Belfry Crag, which is then open; a heist blown there wins nothing and is
+// tried again at another seed; and free play is as it was. CI does not run it: it takes some two minutes and a global Playwright.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+import { playClimbOut } from '../helpers/playClimb.ts';
+import { letBatIn } from '../helpers/playGlide.ts';
+import { playShotOut } from '../helpers/playShot.ts';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2];
+const outDir = mkdtempSync(join(tmpdir(), 'campaign-'));
+process.env.SITE = 'heist';
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4398, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const page = await context.newPage();
+const limit = { timeout: 90_000 };
+const step = (text: string) => console.log(`ok  ${text}`);
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()); });
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 85 }); };
+const until = (wanted: string) => page.waitForFunction((wanted: string) => (window as any).castleChecks?.opening.stage === wanted, wanted, limit);
+const castles = () => page.locator('a.castle').evaluateAll((all: Element[]) => all.map((one) => one.getAttribute('data-castle'))) as Promise<string[]>;
+const record = () => page.evaluate(() => JSON.parse(localStorage.getItem('castle campaign') ?? 'null'));
+const tried = () => page.evaluate(() => (window as any).castleChecks.castle()?.plan.seed) as Promise<number>;
+
+/** From the table to where the clock starts, passing over the talk and the flight. */
+async function setOff() {
+  await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
+  await page.tap('.tavern-go');
+  await page.tap('.tavern-skip');
+  await until('air');
+  await page.touchscreen.tap(600, 200);
+  await until('wall');
+  await playClimbOut(page);
+  await until('over');
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+/** Puts the player at the end of a beat, and plays what is in the way of it. */
+async function doBeat(i: number) {
+  await letBatIn(page);
+  const put = () => page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
+  await put();
+  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await put();
+  }
+  await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, limit);
+}
+/** Everybody out, by whatever way they have. */
+async function getOut() {
+  while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state) === 'running') {
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+    await doBeat(await page.evaluate(() => (window as any).castleChecks.heist.clock.beat));
+  }
+  await until('home');
+  await page.waitForSelector('.tavern-outcome', limit);
+}
+
+try {
+  await page.goto('http://localhost:4398/heist/');
+  await page.waitForSelector('#map svg', limit);
+  assert.equal(new URL(page.url()).pathname, '/heist/map.html');
+  assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
+  await picture('map-start');
+  step('the bare address opens on the map, with Mousehold alone to press');
+
+  // Chosen for free play, and nothing to the campaign.
+  await page.evaluate(() => localStorage.setItem('castle heist hardness', 'hard'));
+  await page.tap('a[data-castle=mousehold]');
+  await page.waitForSelector('.tavern-go', limit);
+  assert.equal(new URL(page.url()).search, '?castle=mousehold');
+  assert.deepEqual(await page.locator('.tavern-name').allTextContents(), ['Mousehold', 'Controls and music']);
+  await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
+  const [size, crew, seconds] = await page.evaluate(() => { const { castle, heist } = (window as any).castleChecks; return [castle().plan.footprint.radius, heist.plan.crew, performance.now() / 1000]; });
+  assert.deepEqual([size, crew], [14, ['fox']]);
+  await page.waitForTimeout(1500);
+  await picture('mousehold-table');
+  const hidden = await page.evaluate(() => ['start-again', 'choose'].map((id) => (document.getElementById(id) as HTMLElement).hidden));
+  assert.deepEqual(hidden, [true, true]);
+  step(`its tavern: a castle 56 m across for the fox alone, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
+
+  await setOff();
+  const firstSeed = await tried();
+  // Every beat of the first round, and then the offer is taken.
+  while (!await page.evaluate(() => (window as any).castleChecks.heist.offer)) await doBeat(await page.evaluate(() => (window as any).castleChecks.heist.clock.beat));
+  await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays, null, limit);
+  await picture('mousehold-offer');
+  await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.offerWays.outAt; placePlayer(x, y + 0.02, z); });
+  await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
+  await getOut();
+  assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
+  assert.equal(await page.getAttribute('.tavern-stars span', 'aria-label'), '1 of 3 stars');
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
+  await page.waitForTimeout(pictures ? 3000 : 200);
+  await picture('mousehold-won');
+  step('leaving after the first round wins the castle, with one star, which is kept');
+
+  await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
+  await page.waitForSelector('#map svg', limit);
+  assert.equal(await page.textContent('#told'), 'Mouse joins the crew. The road goes on to Belfry Crag.');
+  assert.deepEqual(await castles(), ['mousehold', 'belfry-crag']);
+  const foxAt = () => page.evaluate(() => { const { left, top } = document.querySelector('[data-stand=fox]')!.getBoundingClientRect(); return [left, top]; }) as Promise<[number, number]>;
+  const before = await foxAt();
+  await page.waitForTimeout(1500);
+  await picture('map-walking');
+  await page.waitForTimeout(3000);
+  const after = await foxAt();
+  assert.ok(after[0] > before[0] + 40, `the fox went from ${before} to ${after}`);
+  assert.equal(new URL(page.url()).search, '');
+  await picture('map-second');
+  step('back on the map Mouse joins, the pawns walk on, and Belfry Crag is open');
+
+  await page.tap('a[data-castle=belfry-crag]');
+  await page.waitForSelector('.tavern-go', limit);
+  await setOff();
+  const secondSeed = await tried();
+  assert.deepEqual(await page.evaluate(() => (window as any).castleChecks.heist.plan.crew), ['fox', 'mouse']);
+  assert.notEqual(secondSeed, firstSeed);
+  await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
+  await getOut();
+  assert.match((await page.textContent('.tavern-outcome h2'))!, /^Belfry Crag is not won\. /);
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
+  await page.waitForTimeout(pictures ? 3000 : 200);
+  await picture('belfry-not-won');
+  await page.tap('.tavern-outcome button:has-text("Try again")');
+  await until('table');
+  await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);
+  step('blown, Belfry Crag is not won, and *Try again* is another castle of the same kind');
+
+  await page.tap('.tavern-words.by-plan');
+  await page.waitForSelector('#map svg', limit);
+  await page.tap('#free');
+  await page.waitForSelector('.tavern-go', limit);
+  assert.equal(new URL(page.url()).search, '?free');
+  assert.deepEqual(await page.locator('.tavern-name').allTextContents(), ['Hour and weather', 'The castle', 'How hard', 'Controls and music']);
+  assert.equal(await page.textContent('.by-dice .tavern-now'), 'Hard');
+  step('and from the map to free play, with all there is to choose, as it was left');
+  assert.deepEqual(errors, []);
+  step('no errors on any page');
+} finally {
+  await browser.close();
+  await new Promise((done) => server.httpServer.close(done));
+  rmSync(outDir, { recursive: true, force: true });
+}

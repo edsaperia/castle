@@ -1,0 +1,433 @@
+// The plan on the tavern's table between two scenes, by candlelight: two pictures of the table made beforehand, one aslant
+// and one from straight above (art/tavern/room.py), laid under one camera (table.ts); the castle and the ways in pencil, drawn
+// afresh each picture so that they are sharp however near one comes; and the pawns and the paws, cut out of a picture of
+// their own (art/tavern/pieces.py). It is no second drawing in the graphics: it costs a phone three pictures and one canvas.
+import type { Blueprint } from '../../castle/blueprint';
+import type { View } from '../../player/walk';
+import places from '../../tavern/places.json';
+import { onPicture } from '../../tavern/flight';
+import { sheetScale } from '../../tavern/planSheet';
+import type { CrewName } from '../ask';
+import cells from './pieces.json';
+import { partOf, type OnSheet, type Progress } from './progress';
+import { sketched, wandering, type Piece } from './sketch';
+import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
+import { INKS } from './words';
+import above from './pictures/above.webp';
+import pieces from './pictures/pieces.webp';
+import slant from './pictures/slant.webp';
+import './scenes.css';
+
+/** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far it has gone on to the next, and how much of the table is left before the castle. */
+export interface Inked { readonly way: number; readonly tick: number; readonly on: number; readonly table: number }
+
+export interface PlanView {
+  show(blueprint: Blueprint, progress: Progress): void;
+  /** Draws it. The whole of the sheet is at a share of 0 of the way down, and `over` at 1. */
+  draw(down: number, inked: Inked, time: number): void;
+  /** The lines alone, over the real castle as a view has it, so strong. */
+  drawOver(view: View, strength: number): void;
+  hide(): void;
+  readonly isShown: boolean;
+  /** How much of the castle is in sight from the picture's foot to its top at the end of the way down, in grid units. */
+  readonly tall: number;
+}
+
+/** Of the castle, from the picture's foot to its top, at the end of the way down: 44 m. */
+const NEAR = 22;
+/** Of the table, to begin with, in metres: the sheet, which is 0.66 m high and aslant looks lower, and a little round it. */
+const FRAMED = 0.74;
+/** How wide the pictures of the table are laid out before they are turned, in the page's pixels. */
+const LAID = 1000;
+/** How much of the way further in the offer shows: they find the rest for themselves. */
+const DEEPER = 0.4;
+/** Pencil on blue: white for the castle, by how hard it is pressed. */
+const LINE = '#dbe9f5';
+const PRESSED = [0.58, 0.76, 0.95] as const;
+const GOLD = '#ffd98a';
+/** Two pawns stand no nearer than this, in metres of the table. */
+const APART = 0.082;
+/** Which way each paw goes back, on the picture: to its own side of the table. */
+const BACK: Readonly<Record<CrewName, OnPicture>> = { fox: [-1, -0.45], mouse: [-0.55, -1], bat: [0.4, -1], dachshund: [1, -0.45] };
+const { plan: sheet } = places;
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const share = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
+
+/** The head of one of the crew, a few strokes, its ears telling which: about 0,0 and 1 high. */
+function head(pen: CanvasRenderingContext2D, who: CrewName) {
+  pen.beginPath();
+  switch (who) {
+    case 'fox':
+      pen.moveTo(-0.46, -0.52); pen.lineTo(-0.16, -0.28); pen.lineTo(0.16, -0.28); pen.lineTo(0.46, -0.52); pen.lineTo(0.4, 0.02); pen.lineTo(0, 0.48); pen.lineTo(-0.4, 0.02);
+      break;
+    case 'mouse':
+      pen.arc(-0.34, -0.26, 0.24, 0, 7); pen.moveTo(0.58, -0.26); pen.arc(0.34, -0.26, 0.24, 0, 7); pen.moveTo(0.34, 0.1); pen.ellipse(0, 0.1, 0.34, 0.36, 0, 0, 7);
+      break;
+    case 'bat':
+      pen.moveTo(-0.36, -0.62); pen.lineTo(-0.08, -0.2); pen.lineTo(0.08, -0.2); pen.lineTo(0.36, -0.62); pen.quadraticCurveTo(0.46, 0, 0.3, 0.22); pen.quadraticCurveTo(0, 0.52, -0.3, 0.22); pen.quadraticCurveTo(-0.46, 0, -0.36, -0.62);
+      break;
+    case 'dachshund':
+      pen.ellipse(0, 0.06, 0.25, 0.44, 0, 0, 7); pen.moveTo(-0.14, -0.3); pen.quadraticCurveTo(-0.62, -0.2, -0.42, 0.34); pen.quadraticCurveTo(-0.2, 0.3, -0.2, -0.1); pen.moveTo(0.14, -0.3); pen.quadraticCurveTo(0.62, -0.2, 0.42, 0.34); pen.quadraticCurveTo(0.2, 0.3, 0.2, -0.1);
+  }
+  pen.closePath();
+}
+
+function crown(pen: CanvasRenderingContext2D) {
+  pen.beginPath();
+  pen.moveTo(-0.45, 0.32); pen.lineTo(-0.5, -0.3); pen.lineTo(-0.22, 0); pen.lineTo(0, -0.42); pen.lineTo(0.22, 0); pen.lineTo(0.5, -0.3); pen.lineTo(0.45, 0.32);
+  pen.closePath();
+}
+
+/** A place on the sheet, on the picture, with how many pixels a grid unit is there. */
+type At = (place: OnSheet, high?: number) => { readonly at: OnPicture; readonly unit: number } | undefined;
+
+export function createPlanView(canvas: HTMLCanvasElement): PlanView {
+  const box = document.createElement('div');
+  box.id = 'heist-plan';
+  box.hidden = true;
+  const picture = (address: string, { aspect }: { aspect: number }) => {
+    const one = document.createElement('img');
+    [one.alt, one.decoding, one.src] = ['', 'async', address];
+    Object.assign(one.style, { width: `${LAID}px`, height: `${LAID / aspect}px` });
+    return one;
+  };
+  const tables = [picture(slant, PICTURES.slant), picture(above, PICTURES.above)] as const;
+  const cut = new Image();
+  cut.src = pieces;
+  const glow = document.createElement('div');
+  glow.className = 'glow';
+  const lines = document.createElement('canvas');
+  box.append(...tables, lines, glow);
+  canvas.after(box);
+  const pen = lines.getContext('2d')!;
+  let blueprint: Blueprint | undefined;
+  let progress: Progress | undefined;
+  /** The castle's lines in pencil, a floor at a time as they are wanted, and the ways. */
+  let outer: Piece[] = [];
+  let floors = new Map<number, Piece[]>();
+  let ways: OnSheet[][] = [];
+  /** Metres of the table to a grid unit of the castle. */
+  let scale = 1;
+  let middle: OnSheet = [0, 0];
+  let [wide, high, dense] = [1, 1, 1];
+
+  function fit() {
+    Object.assign(box.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
+    [wide, high, dense] = [canvas.offsetWidth, canvas.offsetHeight, Math.min(2, devicePixelRatio)];
+    const [w, h] = [Math.round(wide * dense), Math.round(high * dense)];
+    if (lines.width !== w || lines.height !== h) [lines.width, lines.height] = [w, h];
+    pen.setTransform(dense, 0, 0, dense, 0, 0);
+    pen.clearRect(0, 0, wide, high);
+    pen.lineCap = pen.lineJoin = 'round';
+  }
+
+  function trace(at: At, all: readonly (readonly OnSheet[])[]) {
+    pen.beginPath();
+    for (const line of all) {
+      let isDown = false;
+      for (const place of line) {
+        const to = at(place)?.at;
+        if (to) pen[isDown ? 'lineTo' : 'moveTo'](to[0], to[1]);
+        isDown = to !== undefined;
+      }
+    }
+  }
+  function stroke(at: At, all: readonly (readonly OnSheet[])[], colour: string, width: number, alpha: number) {
+    trace(at, all);
+    [pen.strokeStyle, pen.lineWidth, pen.globalAlpha] = [colour, width, alpha];
+    pen.stroke();
+  }
+  /** Walls, by how hard the pencil is pressed. */
+  function pencil(at: At, all: readonly Piece[], width: number) {
+    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * (0.85 + 0.12 * press), alpha));
+  }
+
+  /** Everything on the sheet, but for what stands on it. */
+  function drawSheet(at: At, unit: number, { way, tick, on }: Inked, time: number, hasMarks: boolean) {
+    const { marks, next } = progress!;
+    const thick = Math.max(1.3, Math.min(3.2, unit * 0.19));
+    const floor = Math.min(blueprint!.floors.length, Math.max(1, next?.floor ?? 1));
+    if (!floors.has(floor)) floors.set(floor, sketched(blueprint!.floors[floor - 1]));
+    pencil(at, floors.get(floor)!, thick * 0.75);
+    pencil(at, outer, thick * 1.35);
+    progress!.ways.forEach(({ who, thing, isCrown }, i) => {
+      const isLast = i === ways.length - 1;
+      const part = [partOf(ways[i], isLast ? way : 1)];
+      // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
+      stroke(at, part, '#142a4a', thick * 2.8, isLast ? 0.5 : 0.3);
+      stroke(at, part, INKS[who], thick * (isLast ? 1.7 : 1.2), isLast ? 0.95 : 0.6);
+      stroke(at, [part[0].map(([u, v], k): OnSheet => [u + 0.07 * Math.sin(k * 2.3), v + 0.07 * Math.cos(k * 1.7)])], INKS[who], thick * 0.7, isLast ? 0.6 : 0.35);
+      const end = at(ways[i].at(-1)!);
+      const done = isLast ? tick : 1;
+      if (!end || done <= 0) return;
+      const size = Math.max(7, end.unit * 0.8) * (isLast ? 1 : 0.8);
+      pen.save();
+      pen.translate(...end.at);
+      pen.scale(size, size);
+      pen.globalAlpha = 1;
+      if (isCrown) {
+        crown(pen);
+        pen.fillStyle = GOLD;
+        pen.globalAlpha = done;
+        pen.fill();
+      } else {
+        // What was taken, ringed by hand, and ticked; a place got to, only ticked.
+        if (thing) {
+          pen.beginPath();
+          for (let k = 0; k <= 22 * Math.min(1, done * 2); k++) {
+            const round = (k / 20) * 2 * Math.PI;
+            pen[k ? 'lineTo' : 'moveTo'](Math.cos(round) * (0.72 + k * 0.006), Math.sin(round) * (0.62 + k * 0.004));
+          }
+          [pen.strokeStyle, pen.lineWidth] = [GOLD, 0.15];
+          pen.stroke();
+        }
+        pen.beginPath();
+        partOf([[-0.3, 0.02], [-0.06, 0.32], [0.52, -0.6]], (done - 0.4) / 0.6).forEach(([x, y], k) => pen[k ? 'lineTo' : 'moveTo'](x, y));
+        [pen.strokeStyle, pen.lineWidth] = [thing ? GOLD : INKS[who], 0.17];
+        pen.stroke();
+      }
+      pen.restore();
+    });
+    if (hasMarks) column(at, marks, tick, on, time);
+  }
+
+  /** The offer: the whole way out, which they know, and of the way further in only how it begins; both by the one pencil, over the pawns. */
+  function drawOffer(at: At, unit: number, on: number, hasWords: boolean) {
+    const { offer } = progress!;
+    if (!offer) return;
+    const thick = Math.max(1.5, Math.min(3.4, unit * 0.2));
+    const ink = INKS[offer.who];
+    const [out, deeper] = [ease(on * 2), ease(on * 2 - 1)];
+    const both = [['Leave', offer.out, out], ['Go deeper', offer.deeper, deeper * DEEPER]] as const;
+    for (const [, line, far] of both) {
+      pen.setLineDash([]);
+      stroke(at, [partOf(line, far)], '#142a4a', thick * 3.4, 0.6);
+      pen.setLineDash([thick * 3.4, thick * 2.6]);
+      stroke(at, [partOf(line, far)], ink, thick * 1.8, 1);
+    }
+    pen.setLineDash([]);
+    if (!hasWords) return;
+    for (const [words, line, far] of both) {
+      // At the end of what is drawn of it, on its own side, so that neither is over the other; clear of the words at the foot.
+      const end = far > 0 ? at(partOf(line, words === 'Leave' ? far * 0.6 : far).at(-1)!) : undefined;
+      if (!end) continue;
+      pen.font = `italic 600 ${Math.max(19, end.unit * 2)}px Georgia, serif`;
+      [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 6, Math.min(1, far * 4)];
+      [pen.strokeStyle, pen.fillStyle] = ['#10233f', ink];
+      const [x, y] = [end.at[0] + (words === 'Leave' ? 13 : -13), Math.min(end.at[1], high * 0.72)];
+      pen.strokeText(words, x, y);
+      pen.fillText(words, x, y);
+    }
+  }
+
+  /** A pawn or a paw, or its mirror image, out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
+  function put(kind: 'pawn' | 'paw', who: CrewName, [x, y]: OnPicture, metre: number, alpha = 1, isTurned = false) {
+    if (!cut.complete || !cut.naturalWidth) return;
+    const { at: [left, top], size: [w, h], across, foot } = cells[kind][who];
+    const size = (across * metre) / w;
+    pen.save();
+    pen.globalAlpha = alpha;
+    pen.translate(x, y);
+    pen.scale(isTurned ? -size : size, size);
+    pen.drawImage(cut, left, top, w, h, -foot[0], -foot[1], w, h);
+    pen.restore();
+  }
+
+  /** The pawns where everybody is, and whichever paw has something to do. */
+  function drawPieces(at: At, { way, tick, on }: Inked, down: number, stands: number, time: number) {
+    const { pawns, next, offer, ways: walked } = progress!;
+    const last = walked.at(-1);
+    const isEnd = !next && !offer;
+    /** Where the pencil is, along the way being drawn; its pawn comes just behind it. */
+    const tip = ways.length ? partOf(ways.at(-1)!, way).at(-1)! : undefined;
+    const placed: { who: CrewName; place: OnSheet; lift: number }[] = pawns.map(({ who, at: own, goes }, i) => {
+      let place = own;
+      let lift = 0;
+      if (last && who === last.who && tip && !isEnd && way < 1) place = partOf(ways.at(-1)!, Math.max(0, way - 0.05)).at(-1)!;
+      if (goes) {
+        const k = ease(share(0.1 + i * 0.12, 0.6 + i * 0.12, on));
+        place = [mix(own[0], goes[0], k), mix(own[1], goes[1], k)];
+      }
+      // Two taps beside it, and it gives a hop at each.
+      if (next?.who === who) lift = 0.022 * (Math.max(0, Math.sin(Math.PI * share(0.5, 0.66, on))) + 0.6 * Math.max(0, Math.sin(Math.PI * share(0.74, 0.86, on))));
+      return { who, place, lift };
+    });
+    // Beside each other, where they are in one place.
+    const spots = placed.map(({ place }) => [...place] as [number, number]);
+    for (let turn = 0; turn < 12; turn++) {
+      spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => {
+        const [du, dv] = [b[0] - a[0] || 0.01, b[1] - a[1]];
+        const [far, want] = [Math.hypot(du, dv), APART / scale];
+        if (far >= want) return;
+        const by = (want - far) / 2 / far;
+        [a[0], a[1], b[0], b[1]] = [a[0] - du * by, a[1] - dv * by, b[0] + du * by, b[1] + dv * by];
+      }));
+    }
+    if (stands > 0) {
+      placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
+        const to = at(place, lift);
+        // At an offer, only the one who draws it stands out.
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+      });
+    }
+    drawOffer(at, at(middle)!.unit, on, down < 0.3);
+    /** A paw with its pencil at a place, so far in from its own side of the table. */
+    const reach = (who: CrewName, place: OnSheet, isIn: number, lift = 0) => {
+      const to = isIn > 0 ? at(place, lift) : undefined;
+      if (!to) return;
+      const off = (1 - ease(isIn)) * Math.max(wide, high) * 0.75;
+      // From the nearer side of the picture, for an arm is only so long; from beyond the table, always its own way.
+      const isTurned = who === 'fox' ? to.at[0] > wide * 0.58 : who === 'dachshund' && to.at[0] < wide * 0.42;
+      put('paw', who, [to.at[0] + BACK[who][0] * off * (isTurned ? -1 : 1), to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5), isTurned);
+    };
+    if (isEnd) return;
+    if (offer && tip) {
+      const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
+      reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
+      return;
+    }
+    const isBack = share(0, 0.32, on);
+    if (last && tip && isBack < 1) reach(last.who, tip, Math.min(share(-0.25, 0, way), 1 - isBack), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : tick < 1 ? 0.006 * Math.abs(Math.sin(tick * 9)) : 0);
+    if (next) {
+      const i = placed.findIndex(({ who }) => who === next.who);
+      const [u, v] = spots[i] ?? next.at;
+      // Just before its foot, on the side the paw comes from.
+      const beside: OnSheet = [u + (BACK[next.who][0] * 0.017) / scale, v - 0.022 / scale];
+      const taps = 0.03 * (Math.max(0, Math.sin(Math.PI * share(0.42, 0.56, on))) + 0.7 * Math.max(0, Math.sin(Math.PI * share(0.66, 0.78, on))));
+      reach(next.who, beside, Math.min(share(0.16, 0.46, on), 1 - down * 4), taps);
+    }
+  }
+
+  /** One of the crew on the plan: a head in its own colour, in a ring that beats. */
+  function token([x, y]: readonly [number, number], who: CrewName, size: number, alpha: number, time: number) {
+    pen.save();
+    pen.translate(x, y);
+    pen.globalAlpha = alpha * (0.55 + 0.25 * Math.sin(time * 4));
+    pen.beginPath();
+    pen.arc(0, 0, size * (0.92 + 0.05 * Math.sin(time * 4)), 0, 7);
+    [pen.strokeStyle, pen.lineWidth] = [INKS[who], size * 0.08];
+    pen.stroke();
+    pen.globalAlpha = alpha;
+    pen.beginPath();
+    pen.arc(0, 0, size * 0.74, 0, 7);
+    pen.fillStyle = '#142a4a';
+    pen.fill();
+    pen.scale(size, size);
+    head(pen, who);
+    pen.fillStyle = INKS[who];
+    pen.fill('nonzero');
+    pen.restore();
+  }
+
+  /** Every scene there is, up the sheet's left side to the crown: done, or to come, with a line between the rounds. */
+  function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
+    const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
+    const step = (top - foot) / Math.max(1, marks.length - 1);
+    /** A place in the column, `i` marks up it. */
+    const place = (i: number) => {
+      const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - 0.075) / scale, middle[1] + (foot + step * i) / scale])!;
+      return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
+    };
+    marks.forEach(({ who, round, state, isCrown }, i) => {
+      const { own: [x, y], size } = place(i);
+      if (i > 0) {
+        const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
+        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.68), place(i - 0.32), place(i - 0.5)];
+        pen.beginPath();
+        pen.moveTo(...from); pen.lineTo(...to);
+        [pen.strokeStyle, pen.globalAlpha, pen.lineWidth] = [isWalked ? GOLD : LINE, isWalked ? 0.95 : 0.4, Math.max(1, size * 0.14)];
+        pen.stroke();
+        if (marks[i - 1].round !== round) {
+          pen.beginPath();
+          pen.moveTo(u - size * 1.7, v); pen.lineTo(u + size * 1.7, v);
+          [pen.strokeStyle, pen.globalAlpha, pen.lineWidth] = [LINE, 0.75, Math.max(1, size * 0.1)];
+          pen.stroke();
+        }
+      }
+      const isDone = state === 'done' || (state === 'now' && tick > 0);
+      const isNext = state === 'next' && on > 0.45;
+      const fresh = state === 'now' ? tick : 1;
+      pen.save();
+      pen.translate(x, y);
+      const grown = size * (isNext ? 1.35 + 0.1 * Math.sin(time * 4) : state === 'now' ? 1 + 0.5 * Math.sin(Math.PI * Math.min(1, fresh)) : 1);
+      pen.scale(grown, grown);
+      pen.globalAlpha = isDone || isNext ? 1 : 0.5;
+      if (isCrown) crown(pen);
+      else head(pen, who);
+      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isCrown ? GOLD : INKS[who], isCrown ? GOLD : LINE, 0.1];
+      if (isDone || isNext) pen.fill('nonzero');
+      else pen.stroke();
+      if (isDone) {
+        pen.beginPath();
+        partOf([[0.62, 0.12], [0.88, 0.42], [1.4, -0.42]], fresh).forEach(([u, v], k) => pen[k ? 'lineTo' : 'moveTo'](u, v));
+        [pen.strokeStyle, pen.lineWidth] = ['#fdf3d8', 0.22];
+        pen.stroke();
+      }
+      pen.restore();
+    });
+  }
+
+  return {
+    get isShown() { return !box.hidden; },
+    tall: NEAR,
+    show(next, how) {
+      if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
+      [blueprint, progress, scale] = [next, how, sheetScale(next)];
+      ways = how.ways.map(({ line }) => wandering(line));
+      const { left, right, low, top } = next.extent;
+      middle = [(left + right) / 2, (low + top) / 2];
+      box.hidden = false;
+      fit();
+    },
+    draw(down, inked, time) {
+      if (!blueprint || !progress) return;
+      fit();
+      const to = progress.next?.at ?? progress.offer?.out[0] ?? middle;
+      // Up over it first, then to the place, and then down, or the place would fly off the side.
+      const [tips, goes, k] = [ease(share(0, 0.5, down)), ease(share(0.08, 0.85, down)), ease(share(0.12, 1, down))];
+      const drift = inked.on + inked.way;
+      const whole = Math.min(FRAMED, (FRAMED * 2.1 * high) / wide) * (1 - 0.025 * Math.max(0, drift));
+      const camera: TableCamera = {
+        at: [(to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
+        pitch: mix(PITCH.slant, PITCH.above, tips),
+        tall: Math.exp(mix(Math.log(whole), Math.log(NEAR * scale), k)),
+      };
+      const own = project(camera, wide, high);
+      const at: At = ([u, v], lift = 0) => { const { at: place, metre } = own((u - middle[0]) * scale, (v - middle[1]) * scale, lift); return { at: place, unit: metre * scale }; };
+      const over = ease(share(0.25, 0.85, tips));
+      ([[tables[0], PICTURES.slant, over < 1 ? 1 : 0], [tables[1], PICTURES.above, over]] as const).forEach(([one, table, alpha]) => {
+        one.style.opacity = String(alpha * inked.table);
+        if (alpha > 0) one.style.transform = laid(table, camera, wide, high, LAID);
+      });
+      // The candle is over the sheet's top: a flicker over all of it.
+      glow.style.opacity = String((0.16 + 0.05 * Math.sin(time * 7.3) * Math.sin(time * 3.1) + 0.03 * Math.sin(time * 19)) * inked.table);
+      drawSheet(at, at(to)!.unit, inked, time, k < 0.3);
+      drawPieces(at, inked, down, 1 - share(0.35, 0.8, tips), time);
+      const { next } = progress;
+      const seen = next && share(0.4, 0.9, tips);
+      if (next && seen) { const { at: place, unit } = at(next.at)!; token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), seen, time); }
+    },
+    drawOver(view, strength) {
+      if (!blueprint || !progress) return;
+      fit();
+      for (const one of tables) one.style.opacity = '0';
+      glow.style.opacity = '0';
+      box.style.opacity = String(strength);
+      if (strength <= 0) return;
+      const on = onPicture(view, wide, high);
+      const unit = high / NEAR;
+      const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
+      drawSheet(at, unit, { way: 1, tick: 1, on: 1, table: 0 }, 0, false);
+      drawOffer(at, unit, 1, false);
+      const { next } = progress;
+      const place = next && at(next.at)?.at;
+      if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);
+    },
+    hide() {
+      box.hidden = true;
+      box.style.opacity = '';
+    },
+  };
+}
