@@ -17,16 +17,16 @@ BONES = [('root', None, (0, 0, .86)), ('spine', 'root', (0, 0, .95)), ('chest', 
          ('ear1L', 'head', (.12, .0, 1.71)), ('ear2L', 'ear1L', (.16, -.02, 1.86)),
          ('armL', 'chest', (.165, 0, 1.28)), ('foreL', 'armL', (.262, -.03, 1.05)), ('handL', 'foreL', (.335, .02, .83)),
          ('thighL', 'root', (.085, 0, .84)), ('shinL', 'thighL', (.105, .045, .50)), ('footL', 'shinL', (.115, -.05, .11)),
-         ('t1', 'root', (0, -.09, .88)), ('t2', 't1', (0, -.27, .80)), ('t3', 't2', (0, -.50, .75)), ('t4', 't3', (0, -.70, .90)), ('t5', 't4', (0, -.82, 1.16)),
-         ('ckB', 'chest', (0, -.1, 1.30)), ('ckB2', 'ckB', (0, -.22, .75)),
+         ('t1', 'root', (0, -.09, .88)), ('t2', 't1', (0, -.27, .80)), ('t3', 't2', (0, -.58, .72)), ('t4', 't3', (0, -.83, .89)), ('t5', 't4', (0, -.97, 1.25)),
+         ('ckB', 'chest', (0, -.1, 1.30)), ('ckB2', 'ckB', (0, -.21, .92)), ('ckB3', 'ckB2', (0, -.24, .56)),
          ('scarf', 'chest', (.05, -.15, 1.3)), ('scarf2', 'scarf', (.1, -.3, 1.2))]
 SK = Skeleton(BONES)
-FACES_OWN = {'sly': dict(tilt=.3), 'afraid': dict(tilt=.05)}
+FACES_OWN = {'sly': dict(tilt=.22), 'afraid': dict(tall=1.4, btilt=-40, brow=.6), 'alert': dict(tall=1.35, browR=1.25), 'delighted': dict(browR=None), 'straining': dict(browR=None)}
 ARM_D, ARM_N = unit(np.array([.335 - .262, .05, .83 - 1.05])), np.array([-1, 0, -.3])
 
 
 def build(e=None):
-    e = {**EXPR0, 'lid': .26, 'tilt': .12, **(e or {})}
+    e = {**EXPR0, 'lid': .36, 'tilt': .1, 'smile': .3, 'browR': .5, **(e or {})}
     m = Mesh()
     # ---- trunk: broad at the shoulder, a wasp waist
     rings = [(.80, .115, .085, .0), (.88, .118, .088, .0), (.99, .092, .072, .0), (1.12, .125, .09, .005), (1.22, .165, .098, .01), (1.33, .135, .08, .0), (1.40, .062, .06, .005), (1.47, .06, .06, .02)]
@@ -41,23 +41,25 @@ def build(e=None):
         # bracer and paw
         b = m.tube([g(.318, .004, .895), g(.336, .02, .845)], [(.06, .056), (.05, .046)], 6, 'teal', 'fore' + L, start=a[-1], cap1=False)
         paw_hand(m, b[-1], g(.336, .02, .84), (ARM_D[0] * s, ARM_D[1], ARM_D[2]), (0, 1, 0), (-s, 0, -.3), .19, .05, .034, 'ink', 'hand' + L, tip='ink2')
-        k = m.tube([g(.09, .008, .74), g(.10, .035, .56), g(.108, .035, .47), g(.114, -.02, .28), g(.115, -.045, .14)], [(.082, .07), (.06, .054), (.052, .046), (.046, .04), (.034, .032)], 8,
+        k = m.tube([g(.09, .008, .74), g(.10, .035, .56), g(.108, .035, .47), g(.114, -.02, .28), g(.115, -.045, .14)], [(.092, .08), (.064, .058), (.056, .05), (.042, .037), (.027, .026)], 8,
                    lambda r, q: 'ink' if r < 3 else 'ink2', [{'thigh' + L: .85, 'root': .15}, {'thigh' + L: .7, 'shin' + L: .3}, {'thigh' + L: .25, 'shin' + L: .75}, 'shin' + L, {'shin' + L: .6, 'foot' + L: .4}],
                    start=holes['leg' + L], cap1=False)
-        paw_foot(m, k[-1], g(.115, -.05, .11), .2, .046, .075, 'ink', 'foot' + L)
+        paw_foot(m, k[-1], g(.115, -.05, .11), .21, .042, .07, 'ink', 'foot' + L)
+        cu = [[m.vert(g(.107 + r * math.sin(a), .036 + r * math.cos(a), z - (.05 if i == 2 and j == 0 else 0)), {'thigh' + L: .4, 'shin' + L: .6}) for j in range(6) for a in [2 * math.pi * j / 6]] for i, (r, z) in enumerate(((.05, .455), (.068, .46), (.082, .53), (.056, .53)))]
+        m.loft(cu, 'teal')
         m.box(g(.135, .02, .86), (.012, .05, .05), 'strap2', 'thigh' + L)
     # ---- tail: a scimitar
     def tail_col(r, q):
         return 'fox' if r < 5 else 'cream'
-    m.tube([(0, -.06, .90), (0, -.17, .82), (0, -.32, .74), (0, -.50, .74), (0, -.67, .84), (0, -.79, 1.02), (0, -.84, 1.24), (0, -.78, 1.56)],
-           [.03, (.055, .06), (.085, .11), (.10, .145), (.105, .155), (.095, .135), (.065, .09), 0], 6, tail_col, ['root', 't1', {'t1': .4, 't2': .6}, {'t2': .5, 't3': .5}, {'t3': .6, 't4': .4}, 't4', 't5', 't5'], ref=(1, 0, 0), phase=0)
+    m.tube([(0, -.06, .90), (0, -.18, .82), (0, -.36, .72), (0, -.58, .71), (0, -.79, .83), (0, -.93, 1.06), (0, -.98, 1.33), (0, -.88, 1.74)],
+           [.032, (.065, .07), (.11, .135), (.14, .185), (.15, .20), (.135, .175), (.09, .115), 0], 6, tail_col, ['root', 't1', {'t1': .4, 't2': .6}, {'t2': .5, 't3': .5}, {'t3': .6, 't4': .4}, 't4', 't5', 't5'], ref=(1, 0, 0), phase=0)
     # ---- head
-    p = head(m, HEAD, COL, S, 'head', HO, e['jaw'], e['smile'], e['teeth'])
+    p = head(m, HEAD, COL, S, 'head', HO, e['jaw'], e['smile'], e['teeth'], smirk=e['smirk'])
     nose(m, tuple(p['nt'] + np.array([0, .004, .004])), (.034, .028, .036))
     at = lambda x, f, z: tuple(np.array([x, f, z]) * S + np.array(HO))
     for s in (1, -1):
         eye(m, s, at(.1, .126, .128), (.5, .82, .2), (0, 0, 1), ALMOND, (.078 * S, .05 * S), e, dict(ball='gold'), dome=.012, pupil_r=(.27, .62), slit=True,
-            lid_col='fox2', low_col='fox', liner=1.13, brow=dict(len=.78, thick=.32, off=1.18, rest=14, col='ink', gain=.45, lift=.02, u=.12))
+            lid_col='fox2', low_col='fox', liner=1.13, brow=dict(len=.74, thick=.24, off=1.1, rest=10, col='ink', gain=.26, lift=.012, u=.1))
     # ears through the hood: tall blades with ink tips
     def ears(m):
         ear(m, (.125, .005, 1.70), (.9, -.12, -.36), (.23, -.08, .96), (.3, .94, .05), [(-.085, -.03), (-.098, .13), (.025, .43), (.098, .17), (.085, -.03)], .06, .075,
@@ -73,7 +75,11 @@ def build(e=None):
                for r, dz in ((rr * .7, -h), (rr, -h * .5), (rr * 1.04, h * .5), (rr * .72, h * 1.2))]
         m.loft(ids, 'bone')
     # guild pin
-    pin(m, (0, .178, 1.25), 'chest', 'spade', .052, N=(0, 1, .3))
+    pin(m, (0, .176, 1.255), 'chest', 'spade', .058, N=(0, 1, .3))
+    # the blade again in front: a narrow tabard to the knee
+    rows = [(.915, .05, .108), (.80, .07, .13), (.62, .056, .142), (.42, .0, .135)]
+    m.sheet([[(x, f - .012, z), (0, f + .012, z - .008), (-x, f - .012, z)] for z, x, f in rows], lambda i, j: 'teal', 'teal2', .01, lambda i, j: {'root': 1 - .25 * i, ('thighL', 'root', 'thighR')[j]: .25 * i} if j != 1 else {'root': 1 - .16 * i, 'thighL': .08 * i, 'thighR': .08 * i}, trim='brass')
+    back_mark(m, (0, -.248, 1.03), (0, -1, .22), (0, .2, 1), 'spade', .10, {'ckB': .75, 'ckB2': .25})
     # daggers at the small of the back
     for s in (1, -1):
         R = rot(0, s * 58, 0)
@@ -114,9 +120,9 @@ def cloak(m):
     m.sheet([top, sh, hem], 'teal', 'teal2', .012, w, trim='teal2', closed=True)
     rows = [(1.30, .17, -.10, .02), (1.10, .205, -.165, .045), (.84, .20, -.205, .055), (.52, .135, -.24, .05), (.30, .06, -.255, .035), (.16, .004, -.265, .0)]
     grid = [[(-x, f + .03, z + (.02 if i < 4 else 0)), (-x * .55, f, z), (0, f - rg, z - .01), (x * .55, f, z), (x, f + .03, z + (.02 if i < 4 else 0))] for i, (z, x, f, rg) in enumerate(rows)]
-    ws = [{'chest': 1}, {'ckB': .8, 'chest': .2}, {'ckB': .8, 'ckB2': .2}, {'ckB2': 1}, {'ckB2': 1}, {'ckB2': 1}]
+    ws = [{'chest': 1}, {'ckB': .8, 'chest': .2}, {'ckB': .3, 'ckB2': .7}, {'ckB2': .5, 'ckB3': .5}, {'ckB3': 1}, {'ckB3': 1}]
     m.sheet(grid, lambda i, j: 'brass' if i == 4 else 'teal', 'teal2', .012, lambda i, j: ws[i], trim='teal2')
 
 
-IDLE = dict(root=(0, 0, -.015, 0, 2, 0), spine=(0, -4, 0), chest=(-3, -2, -4), neck=(2, 0, 4), head=(3, 4, 10), t1=(0, 0, 15), t3=(0, 0, 10),
+IDLE = dict(root=(0, 0, -.015, 0, 2, 0), spine=(0, -4, 0), chest=(-3, -2, -4), neck=(2, 0, 4), head=(3, 4, 10), t1=(0, 0, 34), t2=(0, 0, 12), t3=(0, 0, 6),
             armL=(4, 8, 0), foreL=(-14, 8, 0), armR=(4, -8, 0), foreR=(-14, -8, 0), ik={'thighL': ('shinL', 'footL', (.13, .0, .11), (.25, 1, 0)), 'thighR': ('shinR', 'footR', (-.13, .03, .11), (-.25, 1, 0))}, abs={'footL': rot(0, 0, 18), 'footR': rot(0, 0, -18)})

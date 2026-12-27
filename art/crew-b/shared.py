@@ -23,7 +23,7 @@ PALETTE = {
     # mouse
     'mouse': '#a79a97', 'mouse2': '#857876', 'mousel': '#ded2c8', 'pink': '#f0a08f', 'mustard': '#f0b323', 'mustard2': '#b8791a',
     # bat
-    'bat': '#5b4a63', 'bat2': '#43364c', 'batl': '#8d7590', 'violet': '#8d4fc4', 'violet2': '#5b2f8a', 'lilac': '#d9a7e8', 'amber': '#ffb52e',
+    'bat': '#5b4a63', 'bat2': '#43364c', 'batl': '#8d7590', 'violet': '#8d4fc4', 'violet2': '#5b2f8a', 'lilac': '#c58be0', 'lilac2': '#b277d2', 'amber': '#ffb52e',
     # dachshund
     'dog': '#4a2c26', 'dog2': '#35201f', 'tan': '#d98a45', 'grey': '#e9d9c4', 'red': '#c23a34', 'red2': '#8a2430', 'hazel': '#8a4b22',
 }
@@ -207,18 +207,22 @@ class Mesh:
 
 
 # --------------------------------------------------------------------------- head: one topology for four animals
-def head(m, p, col, S=1.0, bone='head', origin=(0, 0, 0), jaw=0., smile=0., teeth=False, tongue=False, puff=0.):
+def head(m, p, col, S=1.0, bone='head', origin=(0, 0, 0), jaw=0., smile=0., teeth=False, smirk=None):
     """p: named half-points (x, f, z). col: names for the regions top, side, cheek, muzzle, back, chin, socket.
     One closed skin with a mouth cut; the jaw hangs on its own bone and turns by `jaw` degrees."""
     O = np.array(origin, float)
     p = {k: np.array(v, float) for k, v in p.items()}
     # expressions pull the mouth's corner and the cheek with it
-    p['mc'] = p['mc'] + np.array([.012 * abs(smile), -.012 * smile, .026 * smile])
-    p['ue'] = p['ue'] + np.array([.004, .0, .014]) * max(smile, 0)
+    sR = smile if smirk is None else smirk       # `smirk`: the right corner's own smile
+    mc0, ue0 = p['mc'], p['ue']
+    for k, q in (('', smile), ('_R', sR)):
+        p['mc' + k] = mc0 + np.array([.012 * abs(q), -.012 * q, .026 * q])
+        p['ue' + k] = ue0 + np.array([.004, .0, .014]) * max(q, 0)
+    f0 = len(m.f)
     ids = {}
 
     def V(name, mir=False):
-        q = p[name]
+        q = p.get(name + '_R', p[name]) if mir else p[name]
         key = (name, mir and q[0] > 1e-6)
         if key not in ids:
             x = q * S + O
@@ -240,7 +244,7 @@ def head(m, p, col, S=1.0, bone='head', origin=(0, 0, 0), jaw=0., smile=0., teet
     F(('cr', 'sk', 'sb', 'bk'), back)
     F(('ei', 'eo', 'bo', 'bi'), col.get('socket', side))
     F(('ei', 'ue', 'eo'), col.get('socket2', col.get('socket', side)))
-    F(('mt', 'ml', 'lm', 'mb'), muz)
+    F(('mt', 'ml', 'lm', 'mb'), col.get('tip', muz))
     F(('mb', 'lm', 'mc', 'ue'), muz)
     F(('mb', 'ue', 'ei'), col.get('tear', muz))
     F(('ue', 'mc', 'cl'), cheek)
@@ -251,7 +255,7 @@ def head(m, p, col, S=1.0, bone='head', origin=(0, 0, 0), jaw=0., smile=0., teet
     F(('ck', 'sb', 'sk'), back)
     F(('cl', 'jb', 'nb', 'sb'), back)
     F(('bk', 'sb', 'nb'), back)
-    F(('nt', 'mt', 'ml', 'nl'), muz)
+    F(('nt', 'mt', 'ml', 'nl'), col.get('tip', muz))
     F(('mc', 'jb', 'cl'), cheek)
     # roof of the mouth
     p['r1'] = np.array([0, p['lm'][1], p['lm'][2] + .012]); p['r2'] = np.array([0, p['mc'][1] - .01, p['lm'][2] + .012])
@@ -280,11 +284,12 @@ def head(m, p, col, S=1.0, bone='head', origin=(0, 0, 0), jaw=0., smile=0., teet
     F(('jt', 'js', 'jm', 't1'), 'tongue' if jaw > 4 else 'mouth'); F(('t1', 'jm', 'jc', 't2'), 'mouth')
     F(('jt', 'js', 'ks', 'kt'), chin); F(('js', 'jm', 'km', 'ks'), chin); F(('jm', 'jc', 'kc', 'km'), chin)
     F(('kt', 'ks', 'km', 'k0'), chin); F(('k0', 'km', 'kc', 'k1'), chin); F(('k1', 'kc', 'jb', 'nb'), chin); F(('jc', 'mc', 'jb', 'kc'), chin)
+    m.skin_faces = m.f[f0:]
     # the lip line: a dark strip from under the nose to past the corner, so a smile reads from far off
     for s in (1, -1):
         out = np.array([1, .25, 0])
-        path = [p['nl'] + np.array([0, .003, 0]), p['ml'] + out * .002, p['lm'] + out * .003, p['mc'] + out * .003,
-                p['mc'] + np.array([.03, -.028, .012 + .034 * smile]) + out * .003]
+        path = [p['nl'] + np.array([0, .003, 0]), p['ml'] + out * .002, p['lm'] + out * .003, (p['mc'] if s > 0 else p['mc_R']) + out * .003,
+                (p['mc'] if s > 0 else p['mc_R']) + np.array([.03, -.028, .012 + .034 * (smile if s > 0 else sR)]) + out * .003]
         wd = [.004, .006, .007, .008, .001]
         ids2 = []
         for q, h in zip(path, wd):
@@ -321,7 +326,7 @@ def nose(m, at, s, col='black', bone='head'):
 
 
 # --------------------------------------------------------------------------- eyes and brows
-EXPR0 = dict(lid=.2, tilt=.0, low=.0, smile_eye=.0, pupil=1., gaze=(0, 0), brow=0., btilt=0., jaw=0., smile=.15, teeth=False, ear=(0, 0, 0), closed=0.)
+EXPR0 = dict(lid=.2, tilt=.0, low=.0, smile_eye=.0, pupil=1., gaze=(0, 0), brow=0., btilt=0., jaw=0., smile=.15, teeth=False, tall=1., browR=None, smirk=None)
 
 
 def eye(m, side, C, N, up, outline, size, e, cols, dome=.012, bone='head', pupil_r=(.4, .55), liner=1.16, liner_col='ink',
@@ -334,7 +339,7 @@ def eye(m, side, C, N, up, outline, size, e, cols, dome=.012, bone='head', pupil
         U = -U
     if side < 0:
         f = np.array([-1, 1, 1]); C, N, U, V = C * f, N * f, U * f, V * f
-    w, h = size
+    w, h = size; h = h * e['tall']
 
     def put(u, v, off):
         r = min(1.3, u * u + v * v)
@@ -379,24 +384,49 @@ def eye(m, side, C, N, up, outline, size, e, cols, dome=.012, bone='head', pupil
     fill(bar.intersection(Ob), .0105, 'black')
     if brow:
         bw, bh, bz, bcol = brow['len'], brow['thick'], brow['off'], brow['col']
-        a = math.radians(e['btilt'] + brow.get('rest', 0)); cy = bz + e['brow'] * brow.get('gain', .5)
+        lift = e['brow'] if side > 0 or e['browR'] is None else e['browR']
+        a = math.radians(e['btilt'] + brow.get('rest', 0)); cy = bz + lift * brow.get('gain', .5) + .45 * (e['tall'] - 1); h = h / e['tall']
         pts = [(-bw, -bh * .55), (-bw * .9, bh * .5), (-bw * .1, bh), (bw, bh * .15), (bw * .2, -bh * .35)]
         cu = brow.get('u', 0)
         pts = [(cu + (x * w * math.cos(a) - yy * h * math.sin(a)) / w, cy + (x * w * math.sin(a) + yy * h * math.cos(a)) / h) for x, yy in pts]
-        base = brow.get('lift', .012)
-        A = [m.raw(C + U * u * w + V * v * h + N * (base - brow.get('lean', .0) * v), bone) for u, v in pts]
-        B = [m.raw(C + U * u * w + V * v * h + N * (base - .03 - brow.get('lean', .0) * v), bone) for u, v in pts]
-        m.face(A, bcol); m.loft([B, A], bcol)
+        # laid on the skin itself, so it never floats off the brow
+        def on_skin(u, v):
+            q = C + U * u * w + V * v * h
+            t = min([x for x in hit(m, q + N * .25, -N) if x < .40], default=0)
+            return q + N * (.25 - t if t else -.01)
+        pts2 = []
+        for i, q in enumerate(pts):             # more corners, so it can bend
+            r = pts[(i + 1) % len(pts)]; pts2 += [q, ((q[0] + r[0]) / 2, (q[1] + r[1]) / 2)]
+        S0 = [on_skin(u, v) for u, v in pts2]
+        c = on_skin(sum(u for u, _ in pts) / 5, sum(v for _, v in pts) / 5)
+        th = brow.get('lift', .012)
+        A = [m.raw(q + N * th * .6, bone) for q in S0]; B = [m.raw(q - N * .02, bone) for q in S0]; mid = m.raw(c + N * th * 1.5, bone)
+        for i in range(len(A)):
+            m.face((A[i], A[(i + 1) % len(A)], mid), bcol)
+        m.loft([B, A], bcol)
+
+
+def hit(m, o, d):
+    """Distances along a ray to the head's own skin."""
+    r = []
+    for f in m.skin_faces:
+        for i in range(1, len(f) - 1):
+            a, b, c = m.v[f[0]], m.v[f[i]], m.v[f[i + 1]]; e1, e2 = b - a, c - a
+            p = np.cross(d, e2); k = e1.dot(p)
+            if abs(k) < 1e-12: continue
+            t = o - a; u = t.dot(p) / k; q = np.cross(t, e1); v = d.dot(q) / k
+            if u >= -1e-6 and v >= -1e-6 and u + v <= 1 + 1e-6 and e2.dot(q) / k > 0: r.append(e2.dot(q) / k)
+    return r
 
 
 # Six faces. Each is numbers only: lids, brows, pupils, mouth, jaw; `ears` turns the ear bones (pitch, tilt, turn; left side).
 FACES = {
     'neutral': dict(),
-    'alert': dict(lid=-.08, tilt=0., low=0., pupil=.8, brow=.75, btilt=-4, smile=-.05, ears=(12, -8, 0)),
-    'sly': dict(lid=.46, tilt=.2, low=.26, pupil=1., gaze=(.34, .0), brow=-.2, btilt=9, smile=.95, ears=(4, 10, 0)),
-    'afraid': dict(lid=-.08, tilt=-.12, low=0., pupil=.42, brow=.95, btilt=-26, smile=-1., jaw=13, ears=(-34, 34, 0)),
-    'delighted': dict(lid=-.02, tilt=0., low=.42, smile_eye=1., pupil=1.2, gaze=(0, .16), brow=.9, btilt=-8, smile=1.25, jaw=20, ears=(8, -10, 0)),
-    'straining': dict(lid=.52, tilt=.32, low=.52, pupil=.7, brow=-.55, btilt=16, smile=-.7, jaw=7, teeth=True, ears=(-40, 22, 0)),
+    'alert': dict(lid=-.12, tilt=0., low=0., tall=1.2, pupil=.72, brow=1.25, btilt=-8, smile=-.15, jaw=3, ears=(16, -12, 0)),
+    'sly': dict(lid=.52, tilt=.12, low=.3, pupil=1., gaze=(.4, .0), brow=.95, browR=-.35, btilt=4, smile=1.3, smirk=-.1, ears=(2, 12, 0)),
+    'afraid': dict(lid=-.12, tilt=-.1, low=0., tall=1.22, pupil=.4, brow=1., btilt=-30, smile=-1.2, jaw=13, ears=(-34, 36, 0)),
+    'delighted': dict(lid=-.05, tilt=0., low=.4, smile_eye=1., pupil=1.2, tall=1.1, gaze=(0, .16), brow=1.1, btilt=-10, smile=1.3, jaw=20, ears=(8, -10, 0)),
+    'straining': dict(lid=.55, tilt=.1, low=.62, pupil=.7, brow=-.6, btilt=6, smile=-.6, jaw=8, teeth=True, ears=(-40, 22, 0)),
 }
 
 
@@ -542,6 +572,19 @@ def belt(m, z, rx, rf, h, cf, col, w, n=12, power=.9):
     m.loft(L[::-1], col)
 
 
+def back_mark(m, at, N, up, suit, r, bone, col='bone'):
+    """The suit again, large, on the back: this is what the player looks at."""
+    C, n = P(at), unit(P(N)); V = unit(P(up) - n * P(up).dot(n)); Ux = np.cross(V, n)
+    m.prism([(x * r, y * r) for x, y in SUITS[suit]], C, Ux, V, n, -.03, .008, col, bone)
+
+
+def cowl(m, z, rows, w, out, inn, dip=.06, n=12):
+    """The guild's garment: a short cape whose hem falls in four points, the same cut on everyone.
+    rows: (z, half width, half depth, centre f) from the neck down."""
+    g = [[(rx * math.sin(2 * math.pi * k / n), cf + rf * math.cos(2 * math.pi * k / n), zz - (dip if i == len(rows) - 1 and k % 3 == 0 else 0)) for k in range(n)] for i, (zz, rx, rf, cf) in enumerate(rows)]
+    m.sheet(g, out, inn, .012, lambda v, u: w(v, math.sin(2 * math.pi * u / n)), trim=inn, closed=True)
+
+
 # --------------------------------------------------------------------------- skeleton
 def rot(p, t, y):
     p, t, y = map(math.radians, (p, t, y))
@@ -644,7 +687,7 @@ def material(kind):
     nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = {'matte': .85, 'metal': .32, 'gloss': .4, 'dark': .6, 'glow': .5, 'eye': .5, 'flame': .5}[kind]
     if kind == 'metal':
-        b.inputs['Metallic'].default_value = .75
+        b.inputs['Metallic'].default_value = .4
     if kind in ('glow', 'eye', 'flame'):
         nt.links.new(at.outputs['Color'], b.inputs['Emission Color'])
         b.inputs['Emission Strength'].default_value = .5 if kind == 'glow' else (6 if kind == 'flame' else .16)

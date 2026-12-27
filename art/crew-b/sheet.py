@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CREW_OU
 W = 2400; M = 60; PAPER = (240, 232, 216); PAPER2 = (229, 219, 200); INKC = (35, 38, 58)
 ACC = {'fox': (28, 127, 134), 'mouse': (201, 142, 20), 'bat': (125, 66, 180), 'dachshund': (186, 48, 44)}
 TITLE = {'fox': ('The Fox', 'the assassin, a blade'), 'mouse': ('The Mouse', 'the lockpick, a ball'), 'bat': ('The Bat', 'the shadow, a kite'), 'dachshund': ('The Dachshund', 'the old hand, a loaf')}
-TALL = {'fox': '1.75 m to the hood, 2.1 m to the ear tips', 'mouse': '1.0 m to the hood', 'bat': '1.3 m, 1.85 m with the ears, 3 m across the wings', 'dachshund': '1.65 m upright, 0.6 m at the shoulder on all fours'}
+TALL = {'fox': '1.8 m to the hood, 2.1 m to the ear tips', 'mouse': '1.1 m to the hood, 1.2 m to the ear tips', 'bat': '1.4 m, 1.85 m with the ears, 3 m across the wings', 'dachshund': '1.6 m upright, 0.6 m at the shoulder on all fours'}
 FACE_LABEL = ['neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining']
 VIEW = {'front': 0, 'three-quarter': -35, 'side': -90, 'back': 180}
 
@@ -19,7 +19,7 @@ def font(size, bold=False, serif=False):
 def jobs(n):
     """name -> (kind, argument, width, height)."""
     from poses import POSES
-    j = {'hero': ('hero', None, 760, 1130)}
+    j = {'hero': ('hero', None, 800, 1210)}
     for v in VIEW: j['view_' + v] = ('view', v, 372, 540)
     for f in FACE_LABEL: j['face_' + f] = ('face', f, 490, 480)
     ps = list(POSES[n]); w = (W - 2 * M - 20 * (len(ps) - 1)) // len(ps)
@@ -39,17 +39,17 @@ def do(n, names, scale, samples):
         reset(); H = mod.HEIGHT
         if kind == 'view':
             e, ears = face_of(mod, 'neutral'); m = mod.build(e); v, R, T = mod.SK.skin(m, {**ears, **mod.IDLE}); to_blender(m, v, n, yaw=VIEW[arg]); studio(H)
-            z = TOPS[n]; camera((0, 6, z / 2 + .8), (0, 0, z / 2), ortho=max(z * 1.1, .1)); render(path, w, h, samples)
+            z = TOPS[n]; camera((0, 6, z / 2 + .8), (0, 0, z / 2), ortho=z * 1.12); render(path, w, h, samples)
         elif kind == 'face':
             e, ears = face_of(mod, arg); m = mod.build(e); v, R, T = mod.SK.skin(m, {**ears, **{k: x for k, x in mod.IDLE.items() if k not in ('ear1L', 'ear1R')}, 'head': (2, 0, 0), 'neck': (0, 0, 0)}); to_blender(m, v, n, yaw=-22); studio(H)
             z = mod.FACEZ if hasattr(mod, 'FACEZ') else T['head'][2] + .17; camera((0, 4, z + .25), (0, 0, z), ortho=getattr(mod, 'FACEW', .92)); render(path, w, h, samples)
         elif kind in ('pose', 'hero'):
-            k = arg or 'idle'; m, B = place(n, k, bounds=True); studio(POSES[n][k].get('top', H)); frame_camera(B, w, h, 1.1 if kind == 'pose' else 1.08); render(path, w, h, samples)
+            k = arg or 'idle'; m, B = place(n, k, bounds=True); studio(POSES[n][k].get('top', H)); frame_camera(B, w, h, 1.1 if kind == 'pose' else 1.22); render(path, w, h, samples)
         elif kind == 'sil':
-            m, B = place(n, arg, bounds=True, scene=False); frame_camera(B, w, h, 1.12, elev=.02); render(path, w, h, 1)
+            m, B = place(n, arg, bounds=True, scene=False, yaw=POSES[n][arg].get('sil')); frame_camera(B, w, h, 1.12, elev=.02); render(path, w * 2, h * 2, 2)
 
 
-TOPS = {'fox': 2.16, 'mouse': 1.22, 'bat': 1.9, 'dachshund': 1.72}
+TOPS = {'fox': 2.2, 'mouse': 1.6, 'bat': 1.96, 'dachshund': 1.78}
 
 
 def compose(n, scale):
@@ -63,7 +63,7 @@ def compose(n, scale):
         _, _, w, h = J[nm]; p = Image.open(f'{OUT}/panels/{n}_{nm}.png').convert('RGBA').resize((S(w), S(h)), Image.LANCZOS)
         b = Image.new('RGB', p.size, bg)
         if sil:
-            a = p.getchannel('A').point(lambda v: 255 if v > 110 else 0); b.paste(Image.new('RGB', p.size, (20, 20, 28)), (0, 0), a)
+            a = p.getchannel('A'); b.paste(Image.new('RGB', p.size, (20, 20, 28)), (0, 0), a)
         else:
             b.paste(p, (0, 0), p)
         mk = Image.new('L', p.size, 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, p.size[0] - 1, p.size[1] - 1), S(r), fill=255)
@@ -79,7 +79,7 @@ def compose(n, scale):
     su = MODS[n].SUIT
     # the hero, as a card
     d.rounded_rectangle((S(M), S(M), S(M + 800), S(M + 1210)), S(44), fill=(250, 245, 234))
-    panel('hero', M + 20, M + 40, (250, 245, 234), r=10)
+    panel('hero', M, M, (250, 245, 234), r=44)
     for x, y, q in ((M + 58, M + 72, 1), (M + 742, M + 1138, -1)):
         suit(x, y, 34 * q, su, A)
     x0 = M + 850
