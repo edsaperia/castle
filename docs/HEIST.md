@@ -43,3 +43,12 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
 - `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the clock from the gate, each line in turn, the result, *Start again*, a blown plan, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words clear of the cog, the stick and the buttons. CI runs neither.
+
+## What a heist asks (issue #94, part A; in design)
+
+Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest." The plan is to be written first, from the seed, and the castle built round the part of it called the **critical route**. Its data is in `src/heist/ask.ts` (types only, so far):
+
+- A **stop** is a place the plan goes to, in order: what it is for (kitchen, chapel, library, a bare way through…), roughly where (the ground floor, low, high, the top; near the gate or the crown), the thing to pick up there if any, and its rank.
+- A **way** joins one stop to the next: level, up or down, through at most so many rooms; and for some beats a slower second way.
+- A **sign** is asked at each fork of a way, of the dressing: a tapestry, shields, banners, a statue or a painting, with what it shows.
+- Every ask is a **must** or a **would like**. The castle answers each (`HeistAnswer`): the rooms that give it, or why it could not. What it cannot give is dropped, lowest first, and the plan's words change with it.
