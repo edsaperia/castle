@@ -52,8 +52,9 @@ export interface HeistPlay {
   readonly countdown: Countdown;
   /** Whether the countdown is running now: only while the player plays, and never once the plan is blown. */
   readonly isCounting: boolean;
-  /** Seconds left, for the music. */
+  /** Seconds left, for the music, and those that the scene being played was given. */
   readonly left: number;
+  readonly given: number;
   /** What each of the castle's rooms is called, once there is a plan. */
   readonly names: ReadonlyMap<string, NamedRoom> | undefined;
   /** What has been taken so far. */
@@ -480,6 +481,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get countdown() { return countdown; },
     get isCounting() { return isCounting; },
     get left() { return countdown.left; },
+    get given() { return countdown.added?.seconds ?? 0; },
     get names() { return names; },
     get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
