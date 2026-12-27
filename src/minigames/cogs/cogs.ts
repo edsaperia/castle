@@ -3,7 +3,7 @@
 // drawing and no browser.
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { COGS, FINGER, HELP, KEYS, PACE, RUNS } from './measures';
-import { anglesOf, hasRoom, isRight, looseAt, turningOf, wheelsOf, type Peg, type Turning, type Works } from './works';
+import { anglesOf, hasRoom, inTheWay, isRight, looseAt, turningOf, wheelsOf, type Peg, type Turning, type Wheel, type Works } from './works';
 
 export type CogsKind = 'taken' | 'placed' | 'turns' | 'no room' | 'jams' | 'wrong way' | 'back' | 'helped' | 'runs' | 'strikes';
 export interface CogsHappening extends Happening<CogsKind> { readonly cog?: number }
@@ -20,6 +20,8 @@ export interface CogsRun {
   /** The cog in the fingers, and the peg it would go on, with whether there is room there. */
   readonly held: number | undefined;
   readonly aim: { readonly peg: number; readonly hasRoom: boolean } | undefined;
+  /** What is in the way of the cog in the fingers, or of the one just refused. */
+  readonly blocks: readonly Wheel[];
   /** Where the keys are, once they are used. */
   readonly cursor: Peg | undefined;
   readonly time: number;
@@ -45,6 +47,7 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
   let [time, angle, quietSince, helps, backs, moves] = [0, 0, 0, 0, 0, 0];
   /** The finger that has it, and how far the cog's middle was from it. */
   let held: { cog: number; finger?: { id: number; off: Peg; at: Peg }; since: number } | undefined;
+  let refused: { by: readonly Wheel[]; at: number } | undefined;
   let cursor: Peg | undefined;
   let runsAt: number | undefined;
   let result: MinigameResult | undefined;
@@ -83,6 +86,10 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
     const aim = aimOf(cog);
     held = undefined;
     quietSince = time;
+    if (aim && !aim.hasRoom) {
+      refused = { by: inTheWay(works, placed, cog, aim.peg), at: time };
+      backs++;
+    }
     if (!aim?.hasRoom) {
       tell(aim ? 'no room' : 'back', cog);
       return;
@@ -157,14 +164,15 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
   /** One cog goes to its own peg by itself, and whatever is in its way goes back. */
   function help() {
     if (held || time < COGS[round].par * HELP.after || time - quietSince < HELP.quiet) return;
-    const isDone = (cog: number) => { const own = placed.indexOf(answer[cog]); return own >= 0 && cogs[own] === cogs[cog]; };
+    const isDone = (cog: number) => { const own = placed.indexOf(answer[cog]); return answer[cog] === undefined || (own >= 0 && cogs[own] === cogs[cog]); };
     const cog = [...cogs.keys()].find((k) => !isDone(k));
-    if (cog === undefined) return;
+    const home = cog === undefined ? undefined : answer[cog];
+    if (cog === undefined || home === undefined) return;
     // One of its size that is not at home itself will do as well as it.
     const own = [cog, ...cogs.keys()].find((k) => cogs[k] === cogs[cog] && (placed[k] === undefined || !answer.some((peg, j) => peg === placed[k] && cogs[j] === cogs[k])))!;
     placed[own] = undefined;
-    for (const other of cogs.keys()) if (placed[other] !== undefined && !hasRoom(works, placed.map((peg, k) => (k === other ? peg : undefined)), own, answer[cog])) placed[other] = undefined;
-    placed[own] = answer[cog];
+    for (const other of cogs.keys()) if (placed[other] !== undefined && !hasRoom(works, placed.map((peg, k) => (k === other ? peg : undefined)), own, home)) placed[other] = undefined;
+    placed[own] = home;
     helps++;
     quietSince = time;
     tell('helped', own);
@@ -178,6 +186,11 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
     get turning() { return turning; },
     get held() { return held?.cog; },
     get aim() { return held && aimOf(held.cog); },
+    get blocks() {
+      const aim = held && aimOf(held.cog);
+      if (held && aim && !aim.hasRoom) return inTheWay(works, placed, held.cog, aim.peg);
+      return refused && time - refused.at < 0.7 ? refused.by : [];
+    },
     get cursor() { return cursor; },
     get time() { return time; },
     get took() { return runsAt ?? time; },

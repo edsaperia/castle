@@ -10,17 +10,19 @@ export interface CogsRound {
   readonly branch: number;
   /** Whether there is another way over other pegs, which has the first wheel turn the wrong way. */
   readonly hasWrongWay: boolean;
+  /** Cogs that are not needed. There is room for six in all beside the board. */
+  readonly spare: number;
   /** Pegs that are of no use. */
   readonly idle: number;
   /** Seconds that the plan gives it. */
   readonly par: number;
 }
 export const COGS: Readonly<Record<Round, CogsRound>> = {
-  1: { chain: 2, branch: 0, hasWrongWay: false, idle: 1, par: 25 },
-  2: { chain: 3, branch: 0, hasWrongWay: false, idle: 2, par: 40 },
-  3: { chain: 4, branch: 0, hasWrongWay: true, idle: 1, par: 55 },
-  4: { chain: 4, branch: 1, hasWrongWay: true, idle: 2, par: 75 },
-  5: { chain: 5, branch: 1, hasWrongWay: true, idle: 2, par: 90 },
+  1: { chain: 2, branch: 0, hasWrongWay: false, spare: 0, idle: 1, par: 25 },
+  2: { chain: 3, branch: 0, hasWrongWay: false, spare: 0, idle: 2, par: 40 },
+  3: { chain: 4, branch: 0, hasWrongWay: true, spare: 1, idle: 1, par: 55 },
+  4: { chain: 4, branch: 1, hasWrongWay: true, spare: 1, idle: 2, par: 75 },
+  5: { chain: 5, branch: 1, hasWrongWay: true, spare: 0, idle: 2, par: 90 },
 };
 
 /** How far a cog reaches to where its teeth meet another's. Whole twentieths, so that all teeth are of one size: one for each. */
@@ -48,4 +50,4 @@ export const UNIT = metres(0.07);
 export const HIGH = metres(0.7);
 export const MIDDLE = { x: TRAY.to / 2, y: BOARD.high / 2 } as const;
 /** What has to be clear round the middle; how far back Mouse stands; and the eye over it. */
-export const BENCH = { clear: metres(0.56), top: HIGH, stands: metres(0.7), eye: { far: metres(0.465), tip: 0.24, beyond: metres(0.034) } } as const;
+export const BENCH = { clear: metres(0.56), top: HIGH, stands: metres(0.7), eye: { far: metres(0.465), tip: 0.14, beyond: metres(0.034) } } as const;

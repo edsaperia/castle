@@ -10,9 +10,10 @@ export const taskOf = ({ goals }: Works): string => (goals.length > 1 ? TASK_FOR
 const SAID_FOR = 3;
 
 export function saysNow({ happenings, time, since, cursor, held, turning }: CogsRun): string | undefined {
-  const last = happenings.filter(({ kind }) => ['no room', 'jams', 'wrong way', 'helped'].includes(kind)).at(-1);
+  // Whatever is put on after it makes what was said before old.
+  const last = happenings.filter(({ kind }) => ['no room', 'jams', 'wrong way', 'helped', 'placed'].includes(kind)).at(-1);
   const isLatest = (kind: string) => last?.kind === kind && time - last.at < SAID_FOR;
-  if (happenings.some(({ kind }) => kind === 'strikes')) return 'Right on time.';
+  if (happenings.some(({ kind }) => kind === 'strikes')) return 'Hear it strike!';
   if (since !== undefined) return 'It runs!';
   if (turning.isJammed) return 'Jammed. Two that touch can’t turn the same way.';
   if (isLatest('no room')) return 'No room for that one there.';
