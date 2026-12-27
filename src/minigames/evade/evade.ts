@@ -12,6 +12,7 @@ import { judge, type Asked, type Happening, type MinigameResult } from '../frame
 import { EVADE, tuningOf } from './measures';
 import type { Watch } from './place';
 import { lookOf, poseAt, type Spot } from './round';
+import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
 import { withPeople } from './solid';
 
@@ -26,11 +27,6 @@ const AT_EXIT = metres(0.9);
 const IN_HIDE = metres(0.8);
 /** Further on than this, it is another hiding place, and not the same one shuffled about in. */
 const ANOTHER = metres(1.5);
-/** He runs to whoever he has seen, and has them by this long after. */
-const DASH = 0.35;
-/** He holds them up this high, and this far in front of him. */
-const LIFT = metres(0.45);
-const HOLDS = metres(0.75);
 const STEP = 1 / 60;
 
 export interface EvadeRun {
@@ -55,7 +51,7 @@ export interface EvadeRun {
   joins(player: Pick<Player, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>): void;
 }
 
-export function startEvade(watch: Watch, level: Level): EvadeRun {
+export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf): EvadeRun {
   const tuning = tuningOf(watch.round);
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
@@ -66,7 +62,7 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
   let aside = watch.guards.map(() => 0);
-  let held: { by: number; since: number; at: Player } | undefined;
+  let held: { by: number; capture: Capture } | undefined;
   let hide: Spot = start;
   /** The one last told of. */
   let told: Spot = start;
@@ -97,9 +93,8 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
   function once(asked: Asked) {
     time += STEP;
     if (held) {
-      // Held up in the air, kicking, and then put down where they last hid.
-      const since = held.since += STEP;
-      if (since < EVADE.heldFor) return;
+      held.capture.tick(STEP);
+      if (!held.capture.isOver) return;
       player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
       minds = watch.guards.map(() => CALM);
       aside = aside.map(() => 0);
@@ -125,9 +120,9 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
         happens('unsure');
       } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
       if (mind.state !== 'chasing' || held) return;
-      held = { by: i, since: 0, at: player };
+      held = { by: i, capture: onCaught(guard, player) };
       timesCaught++;
-      cost += EVADE.caughtCosts;
+      cost += held.capture.costs;
       happens('caught');
     });
     if (held) return;
@@ -159,40 +154,20 @@ export function startEvade(watch: Watch, level: Level): EvadeRun {
     else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
   }
 
-  /** Where the one who has them stands, and where they hang. */
-  function hold() {
-    if (!held) return undefined;
-    const from = poseAt(watch.guards[held.by], rounds);
-    const { at, since } = held;
-    const yaw = yawTowards(from, at);
-    const far = Math.hypot(at.x - from.x, at.z - from.z);
-    const k = Math.min(1, since / DASH);
-    // As near as he need come, and no nearer than he is.
-    const go = Math.max(0, 1 - HOLDS / Math.max(far, 1e-6)) * k * (2 - k);
-    return { yaw, k, guard: { x: from.x + (at.x - from.x) * go, y: from.y + (at.y - from.y) * go, z: from.z + (at.z - from.z) * go } };
-  }
-
   return {
     watch, par,
-    get player() {
-      const by = hold();
-      if (!by || !held) return player;
-      const lifted = Math.min(1, Math.max(0, (held.since - DASH) / 0.25));
-      return { ...player, vx: 0, vz: 0, vy: lifted > 0 ? -0.5 : 0, standing: lifted === 0, y: held.at.y + LIFT * lifted * (2 - lifted) + (lifted === 1 ? 0.02 * Math.sin(held.since * 9) : 0) };
-    },
+    get player() { return held?.capture.player ?? player; },
     get time() { return time; },
     get took() { return time + cost; },
-    get heldFor() { return held?.since; },
+    get heldFor() { return held?.capture.since; },
     get guards() {
-      const by = hold();
       return lookers().map((guard, i): GuardBody => {
-        const isHolding = held?.by === i && by !== undefined;
-        const { x, y, z } = isHolding ? by.guard : guard;
-        const isRunning = isHolding && by.k < 1;
+        const by = held?.by === i ? held.capture.guard : undefined;
+        const { x, y, z } = by ?? guard;
         return {
-          x, y, z, yaw: isHolding ? by.yaw : guard.yaw + aside[i] * 0.75, head: isHolding ? 0 : guard.head + aside[i] * 0.25,
-          state: isHolding ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
-          stride: guard.stride + (isHolding ? by.k * 5 : 0), speed: isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
+          x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
+          state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
+          stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
         };
       });
     },
