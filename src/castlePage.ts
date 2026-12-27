@@ -158,6 +158,8 @@ let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 /** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
 const fox = createPlayerFigure(animalNamed(settings.playAs));
+// Thinned out by a fine dither, never sorted against itself as a see-through skin would be.
+fox.material.alphaHash = true;
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
@@ -711,7 +713,10 @@ function walkAndDraw(now: number) {
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
     hear(walk.player, seconds, doing, seen.yaw, isInMinigame);
-    fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
+    // Close in, the camera thins the animal out, so that it never hides what is ahead (#201); scenes and minigames draw it whole.
+    const body = (seen === ownView ? seen.body : undefined) ?? (seen.distance > INSIDE_FOX ? 1 : 0);
+    fox.object.visible = !eye && !seen.isFirstPerson && body > 0.02;
+    fox.material.opacity = body;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
