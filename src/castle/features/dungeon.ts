@@ -2,7 +2,7 @@
 // other furniture, and `dungeon.ts` says where everything is.
 import * as THREE from 'three';
 import { distance } from '../../architecture/plan';
-import { CELL_DOOR, cellDoorShape } from '../../props/dungeon';
+import { CELL_DOOR, cellDoorShape, IRON, keyRingShape } from '../../props/dungeon';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import type { RoomLamp } from '../daylight';
@@ -20,7 +20,6 @@ declare module '../feature' {
 const THROUGH_BARS = { strength: 0.5, reach: 3.6 };
 /** A door swings this far open, out of its cell. */
 const SWING = (100 * Math.PI) / 180;
-const IRON = 0x2c2b2d;
 /** The loose stones of the wall: so many in a row, each about so high, and within the wall's own thickness. */
 const STONES = { across: 3, high: metres(0.3), thick: HALF_WALL * 1.8, joint: metres(0.012), rough: metres(0.025), letIn: metres(0.04) };
 const PALE = [0xa39a8a, 0x8f8778, 0xb3a994, 0x9b9484];
@@ -48,14 +47,14 @@ export const dungeon = feature({
   props: (own) => own?.bars ?? { models: [], pieces: [] },
   lights: (own) => own?.places.cells.map(({ room, door: { at: [x, y, z], out } }): RoomLamp => ({ room, light: [x - out[0] * 0.25, y - out[1] * 0.25, z + 0.8], ...THROUGH_BARS })) ?? [],
 
-  view: ({ materials: { light } }) => ({ castle: { dressed, dungeon: play } }) => {
+  view: ({ materials: { library, light } }) => ({ castle: { dressed, dungeon: play } }) => {
     const made = dressed.dungeon;
     if (!made || !play) return {};
     const { places } = made;
     const object = new THREE.Group();
     object.name = 'Dungeon';
     const shape = cellDoorShape();
-    const iron = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.55, metalness: 0.35 });
+    const iron = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.8 });
     const shown: { object: THREE.Object3D; rooms: readonly string[] }[] = [];
     /** The castle's objects stay where they were built, so what does move is put in its place by hand. */
     const turned = (leaf: THREE.Mesh, turn: number) => {
@@ -77,8 +76,19 @@ export const dungeon = feature({
       shown.push({ object: hinge, rooms: [places.room, room] });
       return { leaf, state: play.cells[i].door, share: 0 };
     });
+    const { keys } = play;
+    const ring = keys && new THREE.Mesh(keyRingShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    if (ring && keys) {
+      ring.receiveShadow = true;
+      ring.position.set(keys.x, keys.y, keys.z);
+      ring.rotation.y = keys.yaw + Math.PI;
+      lightInRoom(ring, light, dressed.roomNumbers.get(places.room)!, 0.1);
+      object.add(ring);
+    }
+    let inSight: ReadonlySet<string> = new Set();
+    const showKeys = () => { if (ring && keys) ring.visible = !keys.isTaken && inSight.has(places.room); };
     const loose = play.cells.find(({ breach }) => breach)?.breach;
-    const wall = places.breach && loose && looseWall(places.breach.way);
+    const wall = places.breach && loose && looseWall(places.breach.way, library.get('Carved stone').map!, library.span('Carved stone'));
     let fallen = 0;
     if (wall) {
       const { at: [x, y, z], out } = places.breach!.way;
@@ -91,8 +101,13 @@ export const dungeon = feature({
     }
     return {
       object,
-      showFor({ rooms }) { for (const one of shown) one.object.visible = one.rooms.some((room) => rooms.has(room)); },
+      showFor({ rooms }) {
+        inSight = rooms;
+        for (const one of shown) one.object.visible = one.rooms.some((room) => rooms.has(room));
+        showKeys();
+      },
       move() {
+        showKeys();
         for (const door of doors) if (door.share !== door.state.share) turned(door.leaf, -SWING * (door.share = door.state.share));
         if (wall && loose && fallen !== loose.share) wall.fall(fallen = loose.share);
       },
@@ -108,7 +123,7 @@ export const dungeon = feature({
 const roll = (k: number): number => (((Math.sin(k * 91.7) * 43758.5) % 1) + 1) % 1;
 
 /** Rough blocks that fill a way, and tumble out of it to both sides. All are one shape, which is worked out again as they fall. */
-function looseWall({ half, high }: ShutWay): { mesh: THREE.Mesh; fall(share: number): void } {
+function looseWall({ half, high }: ShutWay, picture: THREE.Texture, span: number): { mesh: THREE.Mesh; fall(share: number): void } {
   const rows = Math.round(high / STONES.high);
   const [edge, tall] = [half + STONES.letIn, high / rows];
   const wide = (edge * 2) / STONES.across;
@@ -130,6 +145,13 @@ function looseWall({ half, high }: ShutWay): { mesh: THREE.Mesh; fall(share: num
   const positions = new THREE.BufferAttribute(new Float32Array(stones.length * corners.count * 3), 3);
   shape.setAttribute('position', positions);
   shape.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(stones.flatMap((_, n) => { const { r, g, b } = new THREE.Color(PALE[n % PALE.length]); return Array.from({ length: corners.count }, () => [r, g, b]).flat(); })), 3));
+  // Each stone shows its own piece of the castle's smooth stone, face by face.
+  const ways = block.getAttribute('normal');
+  shape.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(stones.flatMap(({ size }, n) => Array.from({ length: corners.count }, (_, i) => {
+    const at = [corners.getX(i) * size[0], corners.getY(i) * size[1], corners.getZ(i) * size[2]];
+    const [u, v] = Math.abs(ways.getX(i)) > 0.5 ? [at[2], at[1]] : Math.abs(ways.getY(i)) > 0.5 ? [at[0], at[2]] : [at[0], at[1]];
+    return [u / span + roll(n + 21), v / span + roll(n + 23)];
+  }).flat())), 2));
   const place = new THREE.Vector3();
   const lie = new THREE.Matrix4();
   const fall = (share: number) => {
@@ -151,7 +173,7 @@ function looseWall({ half, high }: ShutWay): { mesh: THREE.Mesh; fall(share: num
   };
   fall(0);
   block.dispose();
-  const mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map: picture, vertexColors: true, roughness: 0.95 }));
   mesh.receiveShadow = true;
   return { mesh, fall };
 }

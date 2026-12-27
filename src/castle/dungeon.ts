@@ -6,7 +6,7 @@ import type { Dungeon as DungeonPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
 import { BODY_HEIGHT } from '../player/measures';
-import { CELL_DOOR, GAOLER_TABLE } from '../props/dungeon';
+import { CELL_DOOR, GAOLER_TABLE, KEYS_AT } from '../props/dungeon';
 import { metres } from '../scale';
 import type { RoomFurnishings } from './furnish';
 import { FLOOR, wayThrough } from './measures';
@@ -37,10 +37,16 @@ export interface DungeonPlaces {
 /** A way with how far it stands open: 0 shut, 1 open. While it is not wholly open it is solid. */
 export interface OpenWay extends Spot { readonly share: number; open(share: number): void }
 
-export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaoler' | 'keys' | 'table'> {
+/** The ring of keys on its board. */
+export interface Keys extends Spot { readonly isTaken: boolean; take(): void }
+
+export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaoler' | 'table'> {
+  keys: Keys | null;
   cells: readonly { room: string; captive: Spot; door: OpenWay; breach: OpenWay | null }[];
   /** The room the loose wall is come to from. */
   breachFrom: string | null;
+  /** All as it was at first: every way shut, and the keys on their board. */
+  reset(): void;
 }
 
 const STONES_THICK = metres(0.5);
@@ -102,7 +108,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     room: dungeon.room, isBelow: dungeon.floor < 1, cells,
     breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK } },
     gaoler: spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out),
-    keys: board ? { ...spotAt(on(board, 0, 0.06), base, face(board)), y: base + metres(1.4) } : null,
+    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : null,
     table: { x: top[0], y: base + (table ? metres(GAOLER_TABLE.top) : 0), z: -top[1] },
   };
 }
@@ -116,7 +122,16 @@ export function openDungeon(places: DungeonPlaces | null | undefined): Dungeon |
   };
   const { room, isBelow, gaoler, keys, table, cells, breach } = places;
   const loose = breach && wayOf(breach.way);
-  return { room, isBelow, gaoler, keys, table, breachFrom: breach?.room ?? null, cells: cells.map(({ room: own, captive, door, hasBreach }) => ({ room: own, captive, door: wayOf(door), breach: hasBreach ? loose : null })) };
+  let isTaken = false;
+  const ways = cells.map(({ room: own, captive, door, hasBreach }) => ({ room: own, captive, door: wayOf(door), breach: hasBreach ? loose : null }));
+  return {
+    room, isBelow, gaoler, table, breachFrom: breach?.room ?? null, cells: ways,
+    keys: keys && { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; } },
+    reset() {
+      isTaken = false;
+      for (const { door, breach: wall } of ways) { door.open(0); wall?.open(0); }
+    },
+  };
 }
 
 /** A level in which the dungeon's ways are solid for as long as they are not wholly open. */

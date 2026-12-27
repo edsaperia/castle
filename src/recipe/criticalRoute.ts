@@ -2,10 +2,10 @@
 // It is what the generator reads of a heist's ask, as plain data. The heist's own types (src/heist/ask.ts) fit these and
 // may say more, such as what is to be picked up, which the generator leaves alone.
 
-/** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. The last three are where a way in leads. */
+/** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. A `wall-walk` and a `cellar` are where a way in leads, and the `dungeon` is where somebody is locked up. */
 export const STOP_PURPOSES = [
   'gate hall', 'crown room', 'kitchen', 'chapel', 'library', 'great hall', 'stables', 'guard room', 'games room', 'study', 'bath room',
-  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar',
+  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon',
 ] as const;
 export type StopPurpose = (typeof STOP_PURPOSES)[number];
 
@@ -55,7 +55,7 @@ export interface CriticalWay {
 }
 
 export interface CriticalRoute {
-  /** Whether the castle is to have a dungeon, for whoever is caught. It is on nobody's route. */
+  /** Whether the castle is to have a dungeon, for whoever is caught, though it is on nobody's route. One that is a stop is there besides. */
   dungeon?: boolean;
   stops: readonly CriticalStop[];
   ways: readonly CriticalWay[];

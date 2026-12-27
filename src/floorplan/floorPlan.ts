@@ -22,8 +22,8 @@ export type RoomKind =
   | 'gateHall' | 'topRoom' | 'destinationRoom' | 'greatHall' | 'chamber' | 'towerRoom'
   | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister' | 'crypt' | 'cellar' | 'storeRoom';
 
-/** What a room is asked to be: a stop's, or one of the dungeon's own, which is no stop of anybody's. */
-export type RoomPurpose = StopPurpose | 'dungeon' | 'dungeon cell';
+/** What a room is asked to be: a stop's, or a cell of the dungeon, which is no stop of anybody's. */
+export type RoomPurpose = StopPurpose | 'dungeon cell';
 
 export interface Room {
   id: string;

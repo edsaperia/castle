@@ -18,7 +18,7 @@ const LOWEST_UP = 3;
 /** The least that an edge has to be for a way through it. */
 const WIDE = 0.99;
 /** What makes one worth more than another. A long side shows more of a cell, and has fixed bars beside its door. */
-const WORTH = { cell: 2, longSide: 1, breach: 4, wayUnder: 8, wall: 3, chance: 1 };
+const WORTH = { cell: 2, longSide: 1, breach: 4, fromPassage: 6, wayUnder: 8, wall: 3, chance: 1 };
 /** The gaoler keeps so many long walls, for a table, the keys and a lamp. */
 const WALLS = 3;
 
@@ -43,17 +43,18 @@ function below(plan: FloorPlan): FloorPlan | undefined {
   const isWet = (id: string) => [id, ...besideOf(cells.get(id)!).map((one) => one.id)].some((one) => { const [x, y] = cells.get(one)!.centre; return Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) < halfWidth; });
 
   const isWay = (floor: number, one: string, other: string | undefined) => plan.openings.some((way) => way.floor === floor && way.between.includes(one) && way.between.includes(other ?? ''));
+  const passage = plan.underground.wayUnder?.room;
   const found: { plan: FloorPlan; worth: number }[] = [];
   for (const room of plan.rooms) {
     if (!GAOLERS.includes(room.kind)) continue;
     const { floor } = room;
     const owners = ownersOn(plan, floor);
     const isEarth = (id: string) => ground.has(id) && !owners.has(id) && !(floor === 0 && sunken.has(id)) && !isWet(id);
-    /** Another room against a cell that is still earth: whoever is in there can break through to it. */
-    const breachOf = (cell: string) => besideOf(cells.get(cell)!).flatMap(({ id, edge }) => { const other = owners.get(id); return other && other !== room && other.kind !== 'straightStair' ? [{ room: other.id, from: id, cell, edge }] : []; })[0];
+    /** Another room against a cell that is still earth, the secret passage's cellar before any other: whoever is in there can break through to it. */
+    const breachOf = (cell: string) => besideOf(cells.get(cell)!).flatMap(({ id, edge }) => { const other = owners.get(id); return other && other !== room && other.kind !== 'straightStair' ? [{ room: other.id, from: id, cell, edge }] : []; }).sort((a, b) => Number(b.room === passage) - Number(a.room === passage))[0];
     const sites = room.cells.flatMap((from) => besideOf(cells.get(from)!).filter(({ id }) => isEarth(id)).map(({ id, edge, length }) => {
       const breach = breachOf(id);
-      return { from, cell: id, edge, breach, by: (length > 1.5 ? WORTH.longSide : 0) + (breach ? WORTH.breach : 0) + rng() * WORTH.chance };
+      return { from, cell: id, edge, breach, by: (length > 1.5 ? WORTH.longSide : 0) + (breach ? WORTH.breach : 0) + (breach && breach.room === passage ? WORTH.fromPassage : 0) + rng() * WORTH.chance };
     })).sort((a, b) => b.by - a.by);
     const own = new Set(room.cells);
     /** The cells of the room whose long walls those are that stay plain. */
@@ -68,9 +69,18 @@ function below(plan: FloorPlan): FloorPlan | undefined {
       chosen.push(site);
     }
     if (chosen.length === 0) continue;
-    const dug = made(plan, room, room.cells, chosen, chosen.find(({ breach }) => breach)?.breach ?? null);
-    const wayUnder = findWayUnder(dug);
-    const worth = chosen.reduce((sum, { by }) => sum + by - (WORTH.breach - WORTH.cell), 0) + (chosen.some(({ breach }) => breach) ? WORTH.breach * 2 : 0) + (wayUnder ? WORTH.wayUnder : 0) + Math.min(WALLS, wallsLeft(cut)) * WORTH.wall;
+    // The loose wall in the very room that the secret passage comes up in, if one of them can be had.
+    const walls = chosen.flatMap(({ breach }) => (breach ? [breach] : []));
+    let dug = made(plan, room, room.cells, chosen, walls[0] ?? null);
+    let wayUnder = findWayUnder(dug);
+    for (const breach of walls) {
+      const own = floor === 0 ? findWayUnder(dug, breach.room) : null;
+      if (!own) continue;
+      dug = made(plan, room, room.cells, chosen, breach);
+      wayUnder = own;
+      break;
+    }
+    const worth = chosen.length * WORTH.cell + rng() * WORTH.chance + (dug.dungeon!.breach ? WORTH.breach * 2 : 0) + (dug.dungeon!.breach && dug.dungeon!.breach.room === wayUnder?.room ? WORTH.fromPassage : 0) + (wayUnder ? WORTH.wayUnder : 0) + Math.min(WALLS, wallsLeft(cut)) * WORTH.wall;
     found.push({ plan: { ...dug, underground: { ...dug.underground!, wayUnder } }, worth });
   }
   return found.sort((a, b) => b.worth - a.worth)[0]?.plan;
