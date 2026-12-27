@@ -126,6 +126,13 @@ describe('the address of a castle', () => {
     expect(writeAddress('', PLAIN, 9)).toBe('symmetry=none&wall=square&seed=9');
   });
 
+  it('names the size and the rounds of a castle that has not the usual ones', () => {
+    const recipe = { ...PLAIN, size: 28, rounds: 2 } as const;
+    const address = writeAddress('', recipe, 9);
+    expect(address).toBe('size=28&rounds=2&symmetry=none&wall=square&seed=9');
+    expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
+  });
+
   it('can ask for nothing grand', () => {
     const recipe = { ...PLAIN, greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, roomSizes: 'usual', magic: 0 } as const;
     const address = writeAddress('', recipe, 9);

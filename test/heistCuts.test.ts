@@ -1,28 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCut, cutFromAddress, LATE, LEANING, wipeFrom, type CutMoment } from '../src/heist/cuts';
+import { chooseCut, cutFromAddress, HURRIED, LEANING, wipeFrom, type CutMoment } from '../src/heist/cuts';
 
-const moment = (change: Partial<CutMoment>): CutMoment => ({ to: 'fox', isFirstMeeting: false, behind: 0, isSudden: false, ...change });
+const moment = (change: Partial<CutMoment>): CutMoment => ({ to: 'fox', isFirstMeeting: false, left: 60, isSudden: false, ...change });
 
 describe('the cut between the crew', () => {
   it('is an iris the first time each of the crew is met', () => {
     for (const to of ['fox', 'mouse', 'bat', 'dachshund'] as const) expect(chooseCut(moment({ to, isFirstMeeting: true }))).toBe('iris');
   });
 
-  it('is straight when the plan is running late, or the beat ended on a sudden act', () => {
-    expect(chooseCut(moment({ behind: LATE + 1 }))).toBe('straight');
+  it('is straight when the countdown is nearly out, or the beat ended on a sudden act', () => {
+    expect(chooseCut(moment({ left: HURRIED - 1 }))).toBe('straight');
     expect(chooseCut(moment({ isSudden: true }))).toBe('straight');
     // Only just late is not late.
-    expect(chooseCut(moment({ behind: LATE }))).toBe('wipe');
+    expect(chooseCut(moment({ left: HURRIED }))).toBe('wipe');
   });
 
-  it('is otherwise a wipe, ahead or a little behind', () => {
-    expect(chooseCut(moment({ behind: -20 }))).toBe('wipe');
-    expect(chooseCut(moment({ behind: 5, to: 'bat' }))).toBe('wipe');
+  it('is otherwise a wipe, with plenty left or just enough', () => {
+    expect(chooseCut(moment({ left: 120 }))).toBe('wipe');
+    expect(chooseCut(moment({ left: 25, to: 'bat' }))).toBe('wipe');
   });
 
   it('has a tie settled by the leaning of whoever it cuts to, and else by the first meeting', () => {
     // Met for the first time, and late: the bat leans to the straight cut, the mouse to the iris.
-    const tie = { isFirstMeeting: true, behind: LATE + 5 };
+    const tie = { isFirstMeeting: true, left: HURRIED - 5 };
     expect(LEANING).toEqual({ fox: 'wipe', mouse: 'iris', bat: 'straight', dachshund: 'wipe' });
     expect(chooseCut(moment({ ...tie, to: 'bat' }))).toBe('straight');
     expect(chooseCut(moment({ ...tie, to: 'mouse' }))).toBe('iris');
@@ -32,7 +32,7 @@ describe('the cut between the crew', () => {
   });
 
   it('is the same for the same moment', () => {
-    const one = moment({ to: 'mouse', behind: 12 });
+    const one = moment({ to: 'mouse', left: 8 });
     expect(chooseCut(one)).toBe(chooseCut({ ...one }));
   });
 

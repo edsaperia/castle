@@ -1,6 +1,5 @@
 // The heist's clock: which beat is on, how long it has taken, and how far ahead or behind the plan the player is, as one
 // running total. Plain data and pure functions. The walk up is not timed: the clock starts at the gate.
-import { HEIST } from './measures';
 import type { Plan } from './plan';
 
 export interface Clock {
@@ -29,7 +28,7 @@ export function behind(plan: Plan, { took, beat, elapsed, state }: Clock): numbe
 }
 
 /** Time passes, and the beat being played is done or not. */
-export function tick(plan: Plan, clock: Clock, seconds: number, isDone: boolean, blownAfter = HEIST.blownAfter): Clock {
+export function tick(plan: Plan, clock: Clock, seconds: number, isDone: boolean, blownAfter = Infinity): Clock {
   if (clock.state !== 'running') return clock;
   const elapsed = clock.elapsed + seconds;
   if (isDone) {

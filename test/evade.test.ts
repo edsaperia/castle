@@ -76,7 +76,7 @@ describe('past the guards', () => {
   it('can be got past unseen by the way that was found, and then went well', () => {
     const run = playEvade(start());
     expect(run.wentRound).toBe(false);
-    expect(run.result).toMatchObject({ mistakes: 0, clean: 1 });
+    expect(run.result).toMatchObject({ mistakes: 0, clean: 1, lost: 0 });
     // Less the round it waits for.
     expect(run.result!.seconds - watch.period).toBeLessThan(run.par);
   });
@@ -165,7 +165,7 @@ describe('past the guards', () => {
       const late = Math.ceil(run.time / period) * period;
       while (!run.result && run.time < late + period * 3) run.tick(TICK, { ...STILL, ...stickFor({ watch, time: run.time, player: run.player }, late) });
       expect(run.happenings.at(-1)!.kind).toBe('past');
-      expect(run.result!.mistakes).toBe(1);
+      expect(run.result).toMatchObject({ mistakes: 1, lost: EVADE.caughtCosts });
     }
   });
 

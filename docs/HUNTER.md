@@ -20,7 +20,7 @@ A castle takes about 45 s to make and hunt through, so 200 take about 40 minutes
 
 - two are the page's own, with nothing asked for: any symmetry and wall, with magic 2;
 - one is built round the heist of its seed, as the page makes it while its *Heist* switch is on ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md));
-- one was asked something of, in turn: grand rooms on a crag with a gatehouse, usual rooms and nothing grand, a coast with a moat, magic 3 with two stairwells, a river with a barbican, three scales, a gorge with many walkways and buttresses, a symmetric core with a porch, and a small castle.
+- one was asked something of, in turn: grand rooms on a crag with a gatehouse, usual rooms and nothing grand, a coast with a moat, magic 3 with two stairwells, a river with a barbican, three scales, a gorge with many walkways and buttresses, a symmetric core with a porch, a small castle, and the smallest there is.
 
 Seeds go up by 7,919 from the first. The report links to each castle by its own address.
 

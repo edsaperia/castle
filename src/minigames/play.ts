@@ -192,7 +192,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const others = own.others;
       setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
       if (!own.result) {
-        hud.show(own, !asked && own.seconds < INTRO ? own.intro : undefined);
+        hud.show(own, !asked && own.seconds < INTRO ? own.intro : undefined, !asked);
         return;
       }
       setGuardsInPlay(undefined);

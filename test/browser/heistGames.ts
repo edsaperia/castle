@@ -9,10 +9,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
-import { goDeeper } from '../helpers/goDeeper.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playShotOut } from '../helpers/playShot.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -98,18 +98,13 @@ await page.evaluate(() => {
   (window as any).castleChecks.placePlayer(x + 0.6, y, z, 0);
 });
 await until('heist.clock.state === "running"');
-const toTheEnd = () => page.evaluate(() => { const { x, y, z } = (window as any).castleChecks.heist.endOf(0); (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0); });
-await toTheEnd();
-// The first beat may have a shot on its way, which is played first.
-await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-if (await read('minigames.isPlaying && minigames.playing.who !== "bat"')) {
+// Past what is shown between the scenes, and further in at the offer, for the first beat is the whole of round 1 here. The
+// first beat may have a shot on its way, which is played first.
+while (await playBeat(page, 0) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
   await playOut(page);
   await until('!minigames.isPlaying', 120_000);
-  if (await read('heist.clock.beat') === 0) await toTheEnd();
 }
-await until('heist.clock.beat > 0');
-// That is the whole of round 1 here: they go deeper.
-await goDeeper(page);
+await skipChange(page);
 await page.waitForFunction(() => (window as any).atTheCut, null, limit);
 const atTheCut = await page.evaluate(() => (window as any).atTheCut) as { isHeld: boolean; seconds: number; high: number };
 assert.ok(atTheCut.isHeld && atTheCut.seconds === 0 && atTheCut.high > 20, JSON.stringify(atTheCut));

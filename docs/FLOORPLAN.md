@@ -15,7 +15,9 @@ The second stage of the [generator](GENERATOR.md): a recipe's [topology](TOPOLOG
 - **underground**: in a castle that asks for floors below ground, its sunken halls, its light wells and the routes that go down. Its rooms are listed with the others, on floors 0 and −1 ([UNDERGROUND.md](UNDERGROUND.md)).
 - **air**, **arches**, **towers**, **stairwells** and **scales**: the grand things (below). A castle that asks for none has only the air in the upper storeys of its halls.
 
-The footprint is a disc of radius 24 units unless another is asked for (22 to 32). Everything is centred on (0, 0).
+The footprint is a disc of the recipe's `size`: a radius of 24 units unless another is asked for, from 14 (56 m across) to 32. Everything is centred on (0, 0). The land made for it is the same whatever the size.
+
+A wall or a site that needs more space is refused below its least size, found with 24 seeds at each: a square wall 14, an eight-sided or irregular one 16, two rings 17, and a river or a gorge 19 (at 18, two seeds in three have no plan). A heist needs a little more than its castle does: over a river it is short of rooms below 22, and within an irregular wall below 18.
 
 ## The grid as a lattice (`lattice.ts`)
 
