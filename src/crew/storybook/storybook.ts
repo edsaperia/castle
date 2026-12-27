@@ -3,9 +3,10 @@
 // place, with the same name and bones for whoever poses it.
 import type { Animal } from '../animal';
 import { BAT } from '../bat';
+import { DACHSHUND } from '../dachshund';
 import { FOX } from '../fox';
 import { MOUSE } from '../mouse';
-import { GRAND, NERVOUS, VAIN, type Temper } from './performer';
+import { GRAND, NERVOUS, VAIN, WEARY, type Temper } from './performer';
 import { modelSource } from './source';
 
 function storybook(plain: Animal, url: URL, temper: Temper): Animal {
@@ -16,3 +17,4 @@ function storybook(plain: Animal, url: URL, temper: Temper): Animal {
 export const STORYBOOK_FOX = storybook(FOX, new URL('./fox.glb', import.meta.url), VAIN);
 export const STORYBOOK_MOUSE = storybook(MOUSE, new URL('./mouse.glb', import.meta.url), NERVOUS);
 export const STORYBOOK_BAT = storybook(BAT, new URL('./bat.glb', import.meta.url), GRAND);
+export const STORYBOOK_DACHSHUND = storybook(DACHSHUND, new URL('./dachshund.glb', import.meta.url), WEARY);
