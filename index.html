@@ -229,6 +229,14 @@
           </select>
         </div>
         <div class="field">
+          <label for="below">Floors below ground</label>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="One floor below ground fewer">−</button>
+            <input id="below" type="number" inputmode="numeric" step="1" />
+            <button type="button" data-step="1" aria-label="One floor below ground more">+</button>
+          </div>
+        </div>
+        <div class="field">
           <label for="site">Site</label>
           <select id="site">
             <option value="any">Valley, river or gorge, by chance</option>

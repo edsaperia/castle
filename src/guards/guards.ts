@@ -126,7 +126,8 @@ export function createGuards({ graph, patrols, level, isInside, daylight }: Guar
   function nearestPlace(body: Place): number | undefined {
     const floor = Math.floor(body.y / 2 + 0.2) + 1;
     const found: [number, number][] = [];
-    for (const f of [floor, floor - 1]) {
+    // The floor of a sunken hall is the ground floor's, though it is lower.
+    for (const f of [floor, floor - 1, ...(floor === 0 ? [1] : [])]) {
       for (let dx = -2; dx <= 2; dx++) {
         for (let dy = -2; dy <= 2; dy++) {
           for (const id of buckets.get(bucketOf(f, Math.round(body.x) + dx, Math.round(-body.z) + dy)) ?? []) {

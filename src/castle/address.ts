@@ -2,7 +2,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { settle, type Wish } from './wish';
 
-/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many`. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2`. */
 export interface Address {
   /** Only what it names. The rest is settled for each castle, by its seed (`settle`). A wrong value is passed on, for the recipe to refuse and say why. */
   recipe: Wish;
@@ -16,7 +16,7 @@ export interface Address {
 export const COUNT_NAMES = [
   ['floors', 'floors'], ['paths', 'pathsToTopRoom'], ['rooms', 'otherDestinationRooms'],
   ['arches', 'greatArches'], ['towers', 'greatTowers'], ['rise', 'towerRise'], ['wells', 'stairwells'], ['descents', 'descents'],
-  ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'],
+  ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'], ['below', 'floorsBelow'],
 ] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 
@@ -25,8 +25,12 @@ export function readAddress(search: string): Address {
   const recipe: Record<string, unknown> = {};
   for (const [name, property] of COUNT_NAMES) if (address.has(name)) recipe[property] = Number(address.get(name));
   for (const [name, property] of CHOICE_NAMES) if (address.has(name)) recipe[property] = address.get(name);
-  // From before there were long chapels: an address that says how large the rooms are leads to the castle it did then.
-  if ('roomSizes' in recipe) recipe.chapel ??= 'any';
+  // From before there were long chapels, or anything below the ground: an address that says how large the rooms are leads to
+  // the castle it did then.
+  if ('roomSizes' in recipe) {
+    recipe.chapel ??= 'any';
+    recipe.floorsBelow ??= 0;
+  }
   const season = SEASONS.find((name) => name === address.get('season'));
   const weather = WEATHERS.find((name) => name === address.get('weather'));
   const time = TIMES_OF_DAY.find((name) => name === address.get('time'));
@@ -63,8 +67,8 @@ export function writeAddress(search: string, recipe: RecipeRequest, seed: number
     if (!other) break;
     named = { ...named, [other[1]]: full[other[1]] };
   }
-  // Next to the sizes the chapel is always named, for without it an address means none.
-  if ('roomSizes' in named) named = { ...named, chapel: full.chapel };
+  // Next to the sizes the chapel and the floors below ground are always named, for without them an address means none.
+  if ('roomSizes' in named) named = { ...named, chapel: full.chapel, floorsBelow: full.floorsBelow };
   for (const [name, property] of names) {
     if (property in named) address.set(name, String(named[property]));
     else address.delete(name);

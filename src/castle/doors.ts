@@ -69,7 +69,8 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
     .filter(({ floor, kind, between }) => kind !== 'open' && floor === room.floor && between.some((cell) => room.cells.includes(cell)));
 
   for (const room of plan.rooms) {
-    if (!isIndoors(room) || isStair(room)) continue;
+    // Over the floor of a sunken hall they would hang in the air.
+    if (!isIndoors(room) || isStair(room) || storeys.dropOf(room) > 0) continue;
     const walls = room.cells.flatMap((cell) => plainWalls(room.floor, cell).map((wall) => ({ cell, ...wall })));
     if (room.kind === 'greatHall') {
       // Great doors at its far end, as far as can be from the ways that people come in by.
@@ -407,7 +408,9 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const [one, other] = between;
     const sorted = rank(one) - rank(other) || chance(`into ${name}`) - 0.5;
     // Never on a gallery up in a hall, where a leaf would be in the way.
-    return (sorted > 0 ? [one, other] : [other, one]).filter((id) => rank(id) > 0 && (storeys.at(floor, id) as Room).floor === floor);
+    return (sorted > 0 ? [one, other] : [other, one]).filter((id) => rank(id) > 0 && (storeys.at(floor, id) as Room).floor === floor
+      // Nor over the steps down into a sunken hall.
+      && !(floor === 1 && storeys.sunken.has(id)));
   };
 
   for (const opening of plan.openings) {

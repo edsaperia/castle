@@ -189,6 +189,15 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
   } catch (error) {
     return [{ kind: 'room unreachable', at: placeOf((error as Error).message, [], plan), detail: `the gate itself: ${(error as Error).message}`, size: 1 }];
   }
+  // From one cell of a room to the next there is open floor, on which a table may stand in the very middle. Then one goes
+  // on to the next place from beside it; but the foot of the steps into a sunken hall has to be gone through.
+  const roomAt = new Map(plan.rooms.flatMap((room) => spotsOf(room).map((spot) => [spot, room.id] as const)));
+  const steps = new Set((plan.underground?.sunkenHalls ?? []).flatMap((hall) => hall.steps.map(({ cell }) => cell)));
+  const onFloor = (route: Route) => new Set(route.flatMap((spot, i) => {
+    const next = route[i + 1];
+    const isOneRoom = next && next.floor === spot.floor && roomAt.get(spotKey(spot)) === roomAt.get(spotKey(next));
+    return isOneRoom && !(spot.floor === 1 && (steps.has(spot.cell) || steps.has(next.cell))) ? [`the way on from ${spot.cell} on floor ${spot.floor}`] : [];
+  }));
   // Routes from the gate share their beginnings: where the player got to after each place is kept, by the places so far.
   const after = new Map<string, Player>();
   for (const room of plan.rooms) {
@@ -204,6 +213,7 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
     // From way through to way through, round what stands between, and only as far as one step in through its door:
     // furniture may stand in the middle of cells. The middle of a cell is kept before a stair, to set off up it from.
     const every = waypointsOf(plan, route).slice(1);
+    const open = onFloor(route);
     const all = every.filter(({ name }, i) => i === every.length - 1 || name.startsWith('the ') || /^the (stair|flight)/.test(every[i + 1].name));
     const last = all.length - 1;
     const [[dx, dy], [cx, cy]] = [all[Math.max(0, last - 1)].at, all[last].at];
@@ -216,7 +226,11 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
     let player = done ? after.get(keys[done - 1])! : atGate;
     try {
       for (let i = done; i < places.length; i++) {
-        player = walkRound(level, player, places[i]);
+        try {
+          player = walkRound(level, player, places[i]);
+        } catch (error) {
+          if (i === places.length - 1 || !open.has(places[i].name)) throw error;
+        }
         after.set(keys[i], player);
       }
     } catch (error) {

@@ -63,7 +63,7 @@ describe('the furniture of the chambers', () => {
       const share = chambers.filter(({ id }) => byRoom.has(id)).length / chambers.length;
       expect(share).toBeGreaterThan(0.45);
       expect(share).toBeLessThan(0.75);
-      for (const { room } of [...byRoom.values()].flat()) expect(['chamber', 'towerRoom', 'destinationRoom']).toContain(room.kind);
+      for (const { room } of [...byRoom.values()].flat()) expect(['chamber', 'towerRoom', 'destinationRoom', 'cellar', 'storeRoom']).toContain(room.kind);
       const guarded = new Set(pieces.filter(({ model }) => models[model].kind === 'Weapon rack').map(({ room }) => room));
       for (const id of guarded) expect(byRoom.has(id)).toBe(false);
     }

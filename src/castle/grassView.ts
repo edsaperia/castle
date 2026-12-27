@@ -9,6 +9,7 @@ import type { Season } from '../sky/settings';
 import { GROUNDS_MAP } from './grounds';
 import { createMeadow, tuftsOf, TUFT_NUMBERS, type Ground, type SeasonChange } from './grass';
 import type { DressedCastle } from './dressCastle';
+import { PITS_MAP } from './pits';
 
 /** What a season adds to the land's own colours, for each kind of grass. */
 export function seasonChange(season: Season): SeasonChange {
@@ -33,6 +34,8 @@ export const GRASS_ON_PHONE: GrassLook = { reach: 4, apart: 1 / 7, sharpness: 1 
 /** Nothing is laid out on the ground. */
 const NO_GROUNDS = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 NO_GROUNDS.needsUpdate = true;
+const NO_PITS = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RedFormat);
+NO_PITS.needsUpdate = true;
 /** One pass of the scythe is this wide: 1.1 m. */
 const STRIPE = 0.55;
 const [GRAVEL, EDGING, BED] = [0xb9ad97, 0xd6d1c4, 0x5b4a38];
@@ -49,6 +52,8 @@ export interface Turf {
   setSeason(season: Season): void;
   /** Lays the lawns, paths and beds of a castle's grounds on it, or takes them away. `toMap` takes x and z on the land to the map, from 0 to 1. */
   setGrounds(grounds: { map: Uint8Array<ArrayBuffer>; toMap: THREE.Matrix3 } | null): void;
+  /** Draws no ground in the holes where a castle goes down through it (`pits.ts`). */
+  setPits(pits: { map: Uint8Array<ArrayBuffer>; toMap: THREE.Matrix3 } | null): void;
 }
 
 /** The average light of a picture. */
@@ -68,7 +73,7 @@ function meanOf({ image }: THREE.Texture): THREE.Vector3 {
 export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibrary, { sharpness }: GrassLook): Turf {
   const turf = library.get('Meadow grass');
   const uniforms = { turfMean: { value: meanOf(turf.map!) }, dryChange: { value: new THREE.Vector3() }, plainChange: { value: new THREE.Vector3() }, lushChange: { value: new THREE.Vector3() },
-    groundsMap: { value: NO_GROUNDS }, toGrounds: { value: new THREE.Matrix3() }, lawnColour: { value: new THREE.Color() } };
+    groundsMap: { value: NO_GROUNDS }, toGrounds: { value: new THREE.Matrix3() }, pitsMap: { value: NO_PITS }, toPits: { value: new THREE.Matrix3() }, lawnColour: { value: new THREE.Color() } };
   ground.map = turf.map!.clone();
   ground.map.anisotropy = sharpness;
   ground.defines = { GROUND_BARE: '(1.0 - vGrasses.x - vGrasses.y - vGrasses.z)' };
@@ -78,11 +83,12 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
     before.call(ground, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 grasses;\nuniform mat3 toGrounds;\nvarying vec3 vGrasses;\nvarying vec2 vGrounds;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 grasses;\nuniform mat3 toGrounds, toPits;\nvarying vec3 vGrasses;\nvarying vec2 vGrounds, vPits;')
       // The land is laid with it from above.
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = position.xz / ${library.span('Meadow grass').toFixed(4)};\nvGrasses = grasses;\nvGrounds = (toGrounds * vec3(position.xz, 1.0)).xy;`);
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = position.xz / ${library.span('Meadow grass').toFixed(4)};\nvGrasses = grasses;\nvGrounds = (toGrounds * vec3(position.xz, 1.0)).xy;\nvPits = (toPits * vec3(position.xz, 1.0)).xy;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 turfMean, dryChange, plainChange, lushChange, lawnColour;\nuniform sampler2D groundsMap;\nvarying vec3 vGrasses;\nvarying vec2 vGrounds;')
+      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 turfMean, dryChange, plainChange, lushChange, lawnColour;\nuniform sampler2D groundsMap, pitsMap;\nvarying vec3 vGrasses;\nvarying vec2 vGrounds, vPits;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (texture2D(pitsMap, vPits).r > 0.5) discard;')
       // The colour of the ground itself is multiplied in after this.
       .replace('#include <color_fragment>', `
         vec3 inSeason = vColor.rgb + dryChange * vGrasses.x + plainChange * vGrasses.y + lushChange * vGrasses.z;
@@ -129,6 +135,15 @@ export function layTurf(ground: THREE.MeshLambertMaterial, library: MaterialLibr
       if (uniforms.groundsMap.value !== NO_GROUNDS) uniforms.groundsMap.value.dispose();
       uniforms.groundsMap.value = grounds ? mapTexture(grounds.map) : NO_GROUNDS;
       if (grounds) uniforms.toGrounds.value.copy(grounds.toMap);
+    },
+    setPits(pits) {
+      if (uniforms.pitsMap.value !== NO_PITS) uniforms.pitsMap.value.dispose();
+      uniforms.pitsMap.value = NO_PITS;
+      if (!pits) return;
+      const texture = new THREE.DataTexture(pits.map, PITS_MAP.points, PITS_MAP.points, THREE.RedFormat);
+      texture.needsUpdate = true;
+      uniforms.pitsMap.value = texture;
+      uniforms.toPits.value.copy(pits.toMap);
     },
     setSeason(season) {
       const change = seasonChange(season);

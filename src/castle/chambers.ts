@@ -66,6 +66,8 @@ export interface FloorOptions {
   lamps: readonly Lamp[];
   /** What the room's door leaves take up, standing open. */
   leaves: readonly Footprint[];
+  /** Whether every one of its cells is to be walked into, and not only its ways and what stands there. */
+  isWhole?: boolean;
 }
 
 /** One room's floor: what is free of it, and what already stands there. */
@@ -102,18 +104,19 @@ export class RoomFloor {
   private readonly walked: Point[][] = [];
   private taken = 0;
 
-  constructor({ storeys, room, hasWindow, lamps, leaves }: FloorOptions) {
-    const cells = new Set(room.cells);
-    this.outlines = room.cells.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
+  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false }: FloorOptions) {
+    const level = storeys.levelCells(room);
+    const cells = new Set(level);
+    this.outlines = level.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
     const { floor } = room;
     const posts = new Map<string, { at: Point; radius: number }>();
     let area = 0;
-    for (const id of room.cells) {
+    for (const id of level) {
       const { sides } = storeys.cells.get(id)!;
       sides.forEach((side, i) => {
         const { from, to } = side;
         area += (from[0] * to[1] - to[0] * from[1]) / 2;
-        const stand = storeys.standing(floor, id, side);
+        const stand = storeys.roundFloor(floor, id, side);
         const isWall = stand.kind !== 'clear';
         for (const at of [from, to]) {
           const key = at.map((k) => k.toFixed(3)).join();
@@ -130,6 +133,7 @@ export class RoomFloor {
       });
     }
     this.area = area;
+    if (isWhole) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
     const { doorways, necks, between } = lanesOf(storeys, room);
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
@@ -398,7 +402,7 @@ export function purposeOf(room: Room, area: number, neighbours: ReadonlySet<Purp
 type Want = PlacedFurniture['kind'] | readonly FurnitureKind[];
 
 /** What a room of a purpose has. Without the first of them it is no such room; the rest come in order, while there is floor. */
-function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number, isByCourt: boolean, as: RoomOrder['as'] = {}): Want[] {
+function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number, isByCourt: boolean, as: RoomOrder['as'] = {}, sorts = Infinity): Want[] {
   const isLarge = area > LARGE;
   switch (purpose) {
     case 'bedchamber': {
@@ -416,7 +420,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       return [chance('game') < 0.5 ? ['Card table', 'Chess table'] : ['Chess table', 'Card table'], 'Console table', ...(area > 4.5 ? ['Chess table'] as const : []), 'Day bed', 'Globe', 'Dresser'];
     case 'parlour': return ['Day bed', 'Console table', 'Dresser', 'Chess table', 'Globe', 'Day bed'];
     case 'store room': {
-      const goods = (['Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood', 'Chest'] as const).map((want, i) => ({ want, by: chance(`goods ${i}`) })).sort((a, b) => a.by - b.by).map(({ want }) => want);
+      const goods = (['Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood', 'Chest'] as const).map((want, i) => ({ want, by: chance(`goods ${i}`) })).sort((a, b) => a.by - b.by).map(({ want }) => want).slice(0, sorts);
       return [as.isAsked ? 'Chest' : goods, ...goods.slice(as.isAsked ? 0 : 1), ...goods, ...goods];
     }
     case 'kitchen': return ['Kitchen hearth', 'Work table', 'Bread oven', 'Pan rack', 'Dresser', ...(isByCourt ? ['Water butt'] as const : []), 'Barrels', 'Pan rack', 'Sacks',
@@ -448,6 +452,8 @@ export interface RoomOrder {
   /** Under its vault or ceiling, by its walls. */
   tallest: number;
   room: string;
+  /** The most sorts of goods in a store room, if there is to be a limit. */
+  sorts?: number;
   /** Whether it has a lamp. A room without one has candles where it can. */
   isLit: boolean;
   /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
@@ -457,7 +463,7 @@ export interface RoomOrder {
 }
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, isLit, as, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
@@ -498,7 +504,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  const first = wantsOf(purpose, floor.area, chance, isByCourt, as);
+  const first = wantsOf(purpose, floor.area, chance, isByCourt, as, sorts);
   const full = FULLER[purpose] ?? FULL;
   [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }) : [])].forEach((want, i) => {
     // Its second purpose brings only what is not there yet.

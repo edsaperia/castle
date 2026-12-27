@@ -86,9 +86,11 @@ describe('the arms of a castle', () => {
   });
 
   it('hang between a tapestry’s foot and its top, 0.22 to 1.52 over their floor, and stand on it', () => {
-    for (const { arms } of castles) {
-      for (const { model: { kind, length }, piece: { at, block } } of arms) {
-        const up = at[2] - Math.floor(at[2] / 2 + 1e-6) * 2;
+    for (const { arms, castle: { storeys } } of castles) {
+      for (const { model: { kind, length }, piece: { at, block }, room } of arms) {
+        // Those in the lower storey of a sunken hall are as much lower as its floor.
+        const sunk = at[2] < 2 - storeys.dropOf(room) ? storeys.dropOf(room) : 0;
+        const up = at[2] + sunk - Math.floor((at[2] + sunk) / 2 + 1e-6) * 2;
         if (kind === 'Weapon rack' || kind === 'Suit of armour') {
           expect(up).toBeCloseTo(0, 6);
           expect(block).not.toBeNull();

@@ -27,6 +27,10 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
   };
   const isStraight = ({ floor, cell }: Spot) => plan.stairs.some(({ kind, room, bottom }) => kind === 'straight'
     && (floor === bottom.floor || floor === bottom.floor + 1) && plan.rooms.find(({ id }) => id === room)!.cells.includes(cell));
+  const sunken = new Map((plan.underground?.sunkenHalls ?? []).flatMap(({ room, depth, steps }) => plan.rooms.find(({ id }) => id === room)!.cells
+    .map((cell) => [cell, steps.some((one) => one.cell === cell) ? NaN : depth])));
+  /** The height of the floor in a cell: further down in a sunken hall, and on the steps into one wherever they are. */
+  const floorOf = ({ floor, cell }: Spot) => heightOf(floor) - (floor === 1 ? sunken.get(cell) ?? 0 : 0);
   const places: Waypoint[] = [{ at: middle(plan.gate.edge), height: 0, name: 'the gate' }];
   route.forEach((spot, i) => {
     const next = route[i + 1];
@@ -51,6 +55,7 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
       return;
     }
     if (next && next.floor < spot.floor) {
+      if (isStraight(spot)) return;
       // Down a spiral stair: the same way round as up, but backwards.
       const [x, y] = centre(spot.cell);
       const [dx, dy] = between(next.floor, spot.cell, route[i + 2].cell);
@@ -64,8 +69,8 @@ export function waypointsOf(plan: FloorPlan, route: Route): Waypoint[] {
     }
     const arrivedByStair = i > 0 && route[i - 1].floor !== spot.floor && plan.stairs.some(({ kind, bottom, top }) => kind !== 'flight'
       && [bottom, top].some(({ floor, cell }) => floor === spot.floor && cell === spot.cell));
-    if (!isStraight(spot) && !arrivedByStair && spot.cell !== plan.crown.cell) places.push({ at: centre(spot.cell), height: heightOf(spot.floor), name });
-    if (next) places.push({ at: between(spot.floor, spot.cell, next.cell), height: isStraight(spot) && isStraight(next) ? NaN : heightOf(spot.floor), name: `the way on from ${name}` });
+    if (!isStraight(spot) && !arrivedByStair && spot.cell !== plan.crown.cell) places.push({ at: centre(spot.cell), height: floorOf(spot), name });
+    if (next) places.push({ at: between(spot.floor, spot.cell, next.cell), height: isStraight(spot) && isStraight(next) ? NaN : isStraight(spot) || isStraight(next) ? (spot.floor > 0 && next.floor > 0 ? heightOf(spot.floor) : NaN) : [floorOf(spot), floorOf(next)].reduce((a, b) => (Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b))), name: `the way on from ${name}` });
   });
   return places;
 }

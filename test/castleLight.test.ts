@@ -45,7 +45,8 @@ describe('lamps', () => {
   it('give their light inside the room they belong to', () => {
     each(({ lamps, storeys }) => {
       const astray = lamps.filter(({ room, light: [x, y, z] }) => {
-        const there = storeys.at(Math.floor(z / 2) + 1, storeys.cellAt(x, y));
+        const cell = storeys.cellAt(x, y);
+        const there = storeys.at(storeys.sunken.has(cell ?? '') && z < 0 ? 1 : Math.floor(z / 2) + 1, cell);
         return room !== null && !(typeof there === 'object' && there.id === room);
       });
       expect(astray).toEqual([]);
@@ -67,7 +68,8 @@ describe('lamps', () => {
       const { lamps, plan } = castle;
       for (const { kind, at: [x, y, z], room } of lamps) {
         if (room === null) continue;
-        const floor = (plan.rooms.find(({ id }) => id === room)!.floor - 1) * 2;
+        const own = plan.rooms.find(({ id }) => id === room)!;
+        const floor = (own.floor - 1) * 2 - castle.storeys.dropOf(own);
         // The chandelier is 0.75 high (1.5 m) and the player 0.875.
         if (kind === 'Chandelier') expect(z - 0.75 - floor).toBeGreaterThan(0.9);
         if (kind === 'Floor candelabrum') expect(level.nearest(x, -y, floor + 0.3, floor + 0.7, 0.1)).toBeDefined();
