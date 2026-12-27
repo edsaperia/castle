@@ -56,6 +56,8 @@ export interface Change {
 export interface Says { readonly words: string; readonly to?: CrewName; hold(seconds: number): void }
 
 export interface ScenesPage {
+  /** The pictures of the table that the plan lies on, of the tavern they set out from; else the smoky corner's. */
+  readonly table?: { readonly slant: string; readonly above: string };
   level(): Level | undefined;
   blueprint(): Blueprint | undefined;
   /** Where the paws are, as drawn. */
@@ -150,7 +152,7 @@ const NEARER = 0.22;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
 export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: HTMLElement = document.body): Scenes {
-  const planView = createPlanView(canvas);
+  const planView = createPlanView(canvas, page.table);
   const says = document.createElement('p');
   says.id = 'heist-says';
   says.setAttribute('role', 'status');

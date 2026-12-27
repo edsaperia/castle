@@ -28,8 +28,9 @@ describe('the heist in rounds', () => {
     expect(offerTaken(on(0, 4), on(0, 3))).toBeUndefined();
     expect(offerTaken(on(1, 4), on(1, 3))).toBeUndefined();
     expect([offerTaken(on(2, 4), on(0, 3)), offerTaken(on(0, 4), on(2, 3))]).toEqual(['out', 'deeper']);
-    // The way deeper goes on through the way out: only by going up to it.
-    expect([offerTaken(on(2, 3), on(2, 6)), offerTaken(on(2, 3, { isAtEnd: true }), on(2, 6))]).toEqual([undefined, 'out']);
+    // The way deeper goes on past the way out: only by stopping there, and not by passing.
+    const outBy = { isAtEnd: true, still: 0.1 };
+    expect([offerTaken(on(2, 3), on(2, 6)), offerTaken(on(2, 3, outBy), on(2, 6)), offerTaken(on(2, 3, { ...outBy, still: 0.6 }), on(2, 6))]).toEqual([undefined, undefined, 'out']);
     // The way out goes on through the place further in: only by stopping there, and not by passing.
     const passing = on(3, 4, { isAtEnd: true, still: 0.1 });
     expect([offerTaken(on(3, 9), on(3, 4)), offerTaken(on(3, 9), passing), offerTaken(on(3, 9), { ...passing, still: 0.6 })]).toEqual([undefined, undefined, 'deeper']);

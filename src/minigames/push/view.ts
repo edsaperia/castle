@@ -2,14 +2,15 @@
 // comes, paw prints for the next move. Five draws.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { setLid } from '../../castle/lid';
+import { coverWithLid, setLid } from '../../castle/lid';
+import { portcullis } from '../../props/doors';
 import { metres } from '../../scale';
-import { crateShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
+import { barrelsShape, crateShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
-import type { PushRun } from './run';
+import { grilleUp, type PushRun } from './run';
 
 export interface PushView {
   /** `lift` is how far the room's lid is off, from 0 to 1. */
@@ -84,7 +85,23 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   stones.position.copy(chalk.position);
   stones.position.y += LIFT;
   stones.rotation.y = turn;
-  group.add(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
+  // Barrels where the puzzle has stone and the room's floor has none: they can't be moved.
+  const barrelSquares = run.puzzle.barrels ?? [];
+  const barrels = new THREE.InstancedMesh(barrelsShape(SQUARE), material, Math.max(1, barrelSquares.length));
+  barrels.count = barrelSquares.length;
+  barrelSquares.forEach((square, i) => {
+    const { x, y, z } = squareAt(floor, square);
+    barrels.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y + ON_STONE, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), square * 1.3), new THREE.Vector3(1, 1, 1)));
+  });
+  barrels.frustumCulled = false;
+  // The grille the plates lift, the castle's own iron, cut by the lid as the walls round it are; it goes up into the wall.
+  const grille = (floor.grille && library && portcullis(library, floor.grille.way)) || new THREE.Group();
+  if (floor.grille) {
+    grille.position.set(floor.grille.at.x, floor.grille.at.y, floor.grille.at.z);
+    grille.rotation.y = floor.grille.yaw;
+    coverWithLid(grille);
+  }
+  group.add(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -94,6 +111,7 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   return {
     draw(own, lift) {
       const { state, moving } = own;
+      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleUp(own);
       const half = SQUARE / 2;
       setLid(lift <= 0 ? undefined : {
         origin: floor.origin, right: floor.right, away: floor.away, room: floor.extent,
@@ -157,13 +175,15 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
     },
     dispose() {
       setLid(undefined);
-      group.remove(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
+      // Its iron is the castle's own material, and stays; only its shapes go.
+      grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      group.remove(grille, chalk, lamp, ground, stones, barrels, ...plates, crates, paws, here, held, aim);
       lamp.dispose();
       for (const mesh of [chalk, ground, stones, paws, here, held, aim]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
-      for (const mesh of [...plates, crates]) {
+      for (const mesh of [...plates, crates, barrels]) {
         mesh.geometry.dispose();
         mesh.dispose();
       }

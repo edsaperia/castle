@@ -2,6 +2,9 @@
 // worked out from the room as it measures, not from its cells: a purpose from its floor's area and its neighbours, and
 // places from the free floor. Nothing blocks a window, a fire, a door or its swing, a route, or the way from any door
 // to any other, and there is floor to stand on before every piece.
+import type { HouseName } from '../houses';
+import { HOUSE_ARMS } from '../materials/houseArms';
+import type { Colour } from '../materials/surface';
 import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
@@ -365,8 +368,15 @@ export class RoomFloor {
 /** What a castle keeps to, so that a few sorts of each piece are made and drawn at once. */
 export interface CastleTaste { timber: Timber; dyes: readonly string[]; /** One room's pieces are of one dye. */ designOf(kind: FurnitureKind, room: string, piece: number): string }
 
-export function tasteOf(chance: (name: string) => number): CastleTaste {
-  const dyes = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
+/** The colours of the velvets and quilts that the dyes name (`src/materials/furniture.ts`). */
+const DYE_COLOURS: Readonly<Record<string, Colour>> = { Red: [128, 26, 34], Blue: [36, 56, 108], Green: [36, 78, 56] };
+
+export function tasteOf(chance: (name: string) => number, house?: HouseName): CastleTaste {
+  const rolled = [...designsOf('Single bed')].sort((a, b) => chance(`dye ${a}`) - chance(`dye ${b}`)).slice(0, 2);
+  // In a castle that is somebody's, the velvets nearest their livery: its field, or its second if the field is nearly white (#213).
+  const livery = house && (HOUSE_ARMS[house].field.reduce((sum, c) => sum + c, 0) > 600 ? HOUSE_ARMS[house].second : HOUSE_ARMS[house].field);
+  const far = (dye: string) => (livery ? Math.hypot(...DYE_COLOURS[dye].map((c, k) => c - livery[k]) as [number, number, number]) : 0);
+  const dyes = livery ? [...designsOf('Single bed')].sort((a, b) => far(a) - far(b)).slice(0, 2) : rolled;
   /** Of these a castle has every design, for they are small or in different rooms. */
   const varied: ReadonlySet<FurnitureKind> = new Set(['Chest', 'Desk', 'Console table', 'Work table', 'Pan rack', 'Barrels', 'Crates', 'Tall bookcase', 'Wall chain']);
   return {

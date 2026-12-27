@@ -25,7 +25,7 @@ Sizes are in grid units, 2 m each.
 | Weapon rack | 0.44 to 1.16 wide | posts of 0.08 together, and 0.12 for each of 3 to 9 spears and halberds. 0.145 deep |
 | Suit of armour | 0.36 × 0.955 | on a stand 0.28 deep, its house's arms on its tabard, its hands on its sword |
 
-- **The arms** are those of the castle's three houses, the same as on its flags (`housesOf`, [FLAGS.md](FLAGS.md)). In a castle each house has its own form of shield. Weapons, trophies and armour are the castle's own house's; about a third of single shields are a guest's.
+- **The arms** are those of the castle's three houses, the same as on its flags (`housesOf`, [FLAGS.md](FLAGS.md)); in a castle that is somebody's, all three are that house's, in three forms (*One livery*). In a castle each house has its own form of shield. Weapons, trophies and armour are the castle's own house's; about a third of single shields are a guest's.
 - **One draw each.** Every part of every piece shows some of the one sheet, so all copies of a piece are drawn at once. The metals and timber on it are patches of the library's own *Wrought iron*, *Gilding* and *Rough timber*; steel is the iron, polished.
 - **Near and far.** Rivets, bindings, bosses' rims and gilt edges are a second shape, `Fine work`. The castle draws it within 5 units, for the two nearest of each piece, as it does what is on tables.
 
