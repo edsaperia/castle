@@ -137,9 +137,13 @@ await until('air');
 await picture('start-air');
 await page.waitForFunction(() => !document.querySelector('#tavern'), null, limit);
 await held('in the air');
+// Longer than the heist's words stand before they fade: they are for the wall, and not for the way there.
+await page.waitForTimeout(5500);
 await page.touchscreen.tap(600, 200);
 await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.opening.stage), null, limit);
 await page.waitForTimeout(500);
+assert.match((await page.textContent('#heist'))!, /^Over the wall\./);
+assert.equal(await page.locator('#heist.faded').count(), 0, 'the words on the wall have faded before they are seen');
 await picture('start-wall');
 const low = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
 const playedAs = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;

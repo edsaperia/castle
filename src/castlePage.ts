@@ -509,7 +509,8 @@ function walkAndDraw(now: number) {
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-    heistPlay.advance(seconds, walk.player, isClimbing ? overTheWall(heistPlay.plan?.beats[0]?.who) : undefined);
+    // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
+    heistPlay.advance(seconds, walk.player, !isClimbing ? undefined : opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
