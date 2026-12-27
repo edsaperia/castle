@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -192,6 +193,7 @@ for (let i = 0; i < count; i++) {
   }
   last.set(whose[i], end);
   if (i < count - 1) {
+    if (await letBatIn(page)) step('the bat flies in, and its beat goes on from the window');
     // The picture is of whoever is next, where they were, and the next beat's line.
     await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });

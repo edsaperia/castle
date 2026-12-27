@@ -17,6 +17,8 @@ import { INTRO, resultWords, saysNow, TASK } from './words';
 const MIDDLE = metres(0.7);
 /** The camera: how far behind and above it is, how far ahead it looks, and how quickly it comes after. */
 const CAMERA = { behind: metres(4.5), above: metres(1.2), ahead: metres(11), follows: 4.5, turns: 3.2, down: 0.05, steepest: 0.7 } as const;
+/** As near as this to the middle of the wall, the camera is through the window. */
+const BY_THE_LIGHT = 0.24;
 /** How much of its lean is seen, with everything moving and with less. */
 const LEANS = { full: 0.95, less: 0.35 } as const;
 /** No more windows than this are tried before a castle is said to have no way down. */
@@ -110,7 +112,10 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
     const k = smooth(run.landing);
     const { inside } = window;
     const sill = { x: mix(window.x, inside.x, 0.12), y: window.y, z: mix(window.z, inside.z, 0.12) };
-    return { x: mix(place.x, sill.x, k), y: mix(place.y, sill.y + 0.1, k), z: mix(place.z, sill.z, k), yaw: seen.yaw + turnBy(seen.yaw, inside.yaw) * k, pitch: mix(seen.pitch, -0.35, k) };
+    const on = { x: mix(place.x, sill.x, k), y: mix(place.y, sill.y + 0.1, k), z: mix(place.z, sill.z, k) };
+    // Up to the light in the window, which fills the picture, and then it is inside: never in the glass or the wall.
+    const isOut = (on.x - window.x) * window.out[0] + (on.z - window.z) * window.out[1] > BY_THE_LIGHT;
+    return { ...(isOut ? on : { ...sill, y: sill.y + 0.1 }), yaw: seen.yaw + turnBy(seen.yaw, inside.yaw) * k, pitch: mix(seen.pitch, -0.35, k) };
   }
 
   return {

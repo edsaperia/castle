@@ -252,6 +252,8 @@ describe('the glide on the page', () => {
     expect(last.body.standing).toBe(true);
     expect(Math.hypot(last.body.x - WINDOW.inside.x, last.body.y - WINDOW.inside.y, last.body.z - WINDOW.inside.z)).toBeLessThan(1e-6);
     expect(last.camera.z).toBeLessThan(0);
+    // Out before the light of the window, 0.14 from the middle of the wall, or in, and never between, in the glass.
+    for (const { camera, doing } of seen) if (doing !== 'flies') expect(Math.abs(camera.z)).toBeGreaterThan(0.15);
   });
 
   it('is behind the bat and over it all the way, and looks where it goes', () => {

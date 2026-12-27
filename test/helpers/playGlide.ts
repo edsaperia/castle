@@ -14,3 +14,14 @@ export const playGlideOut = (page: { evaluate(script: (wide: number) => void, wi
     tick.call(playing, seconds, { right: push(right, aim.right, 0.85), up: push(up, aim.up, 0.7), press: run.pace < 0.85 && run.flaps > 0, isHeld: false });
   };
 }, wide);
+
+/** In a heist: once no cut is playing, the bat's flight in is played to its end, twice as fast, if its first scene has just begun. Says whether it had. */
+export async function letBatIn(page: any): Promise<boolean> {
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, { timeout: 60_000 });
+  if (!await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who === 'bat'; })) return false;
+  await playGlideOut(page);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  return true;
+}

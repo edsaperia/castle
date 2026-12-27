@@ -28,6 +28,12 @@ async function begin(own: URLSearchParams): Promise<string> {
   const out = own.get('out')!;
   own.delete('out');
   await sessions.get(out)?.page.context().close();
+  // One that is over draws on for nobody, and slows down the rest.
+  for (const [other, { page }] of sessions) {
+    if (other === out || !await page.evaluate(() => (window as any).castleChecks?.minigames.playing?.result !== undefined)) continue;
+    sessions.delete(other);
+    await page.context().close();
+  }
   const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
   sessions.set(out, { page, count: 0 });
   await page.goto(`http://localhost:${port + 1}/castle/?${own}`);

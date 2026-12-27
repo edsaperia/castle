@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -121,6 +122,7 @@ try {
   // Each beat at once, which is far ahead of the plan.
   const count = await checks<number>('checks.heist.plan.beats.length');
   for (let i = 0; i < count - 1; i++) {
+    await letBatIn(page);
     await place(await checks(`checks.heist.endOf(${i})`));
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
   }
