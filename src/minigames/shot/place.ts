@@ -142,18 +142,28 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
 
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-/** The shot that a castle has for a round and a seed, if it has a room for one. The same castle, round and seed always give the same. */
-export function rangeIn(storeys: Storeys, level: Level, round: Round, seed: number): Range | undefined {
+/** The shot that a castle has for a round and a seed, if it has a room for one: in that room, if one is named. The same castle, round and seed always give the same. */
+export function rangeIn(...asked: Parameters<typeof findRange>): Range | undefined {
+  const search = findRange(...asked);
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+}
+
+/** The same, stopping every few milliseconds, for a page that has pictures to draw meanwhile. */
+export function* findRange(storeys: Storeys, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, Range | undefined> {
   if (!level.cast) return undefined;
   const rng = createRng((seed * 5227 + round * 7919) ^ 0x3b07);
   const span = (room: Room) => {
     const at = room.cells.map((id) => storeys.cells.get(id)!.centre);
     return Math.max(...at.map(([x, y]) => Math.hypot(x - at[0][0], y - at[0][1])));
   };
-  const rooms = storeys.plan.rooms.filter((room) => KINDS.includes(room.kind) && isRoom(room) && span(room) >= SHOT[round].far[0] - metres(2))
+  const rooms = storeys.plan.rooms.filter((room) => KINDS.includes(room.kind) && (inRoom === undefined || room.id === inRoom) && isRoom(room) && span(room) >= SHOT[round].far[0] - metres(2))
     .map((room) => ({ room, worth: KINDS.indexOf(room.kind) + rng() * 2.4 })).sort((a, b) => a.worth - b.worth);
   for (const { room } of rooms.slice(0, 24)) {
     for (let i = 0; i < TRIES; i++) {
+      yield;
       const range = tryRoom(storeys, level, room, round, seed, rng);
       if (range) return range;
     }

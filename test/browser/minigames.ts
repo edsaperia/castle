@@ -11,6 +11,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playClimbOut } from '../helpers/playClimb.ts';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -80,32 +82,8 @@ const listen = () => page.evaluate(() => {
 });
 const count = (all: string[], ...names: string[]) => all.filter((one) => names.includes(one)).length;
 const said = (all: string[]) => [...new Set(all)].map((name) => `${name} ${count(all, name)}`).join(', ');
-/** Plays it to its end, well, through what the stick and the button ask for: along the way up, waiting for the guard. */
-const playItOut = () => page.evaluate(() => {
-  const { minigames } = (window as any).castleChecks;
-  const { playing } = minigames;
-  const { run } = playing;
-  const { holds } = run.climb;
-  const way = holds.map((_: unknown, i: number) => i).filter((i: number) => holds[i].isOnWay);
-  const tick = playing.tick;
-  let pressed = -1;
-  playing.tick = (seconds: number) => {
-    const { doing } = run;
-    const asked = { right: 0, up: 0, press: false, isHeld: false };
-    if (doing.kind === 'swings') asked.press = run.aim?.hold === way[way.indexOf(doing.beam) + 1];
-    else if (doing.kind === 'holds') {
-      const next = holds[way[way.indexOf(doing.hold) + 1] ?? 0];
-      const [du, dv] = [next.u - run.spot.u, next.v - run.spot.v];
-      const far = Math.hypot(du, dv);
-      const isWatched = run.guard && Math.abs(run.guard.u - run.spot.u) < 1.7;
-      Object.assign(asked, { right: du / far, up: dv / far, press: !isWatched && run.time - doing.since > 0.3 && run.time - pressed > 0.4 });
-      if (asked.press) pressed = run.time;
-    }
-    tick.call(playing, seconds, asked);
-  };
-});
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
-await playItOut();
+await playClimbOut(page);
 await listen();
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 6, null, limit);
 await picture('minigames-3-climbing');
@@ -160,28 +138,7 @@ await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.
 step('the shot steadies while the right thumb is held, and looses a bolt when it lets go');
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await listen();
-/** Turns the bow to each mark, over it by the bolt's fall, and lets go when the ring says that it would hit. */
-await page.evaluate(() => {
-  const { playing } = (window as any).castleChecks.minigames;
-  const { run } = playing;
-  const tick = playing.tick;
-  let heldFor = 0;
-  playing.tick = (seconds: number) => {
-    const mark = run.hitAt.findIndex((at: number | undefined) => at === undefined);
-    const asked = { right: 0, up: 0, press: false, isHeld: false };
-    if (mark >= 0) {
-      const [at, from] = [run.middle(mark), run.camera];
-      const [dx, dy, dz] = [at.x - from.x, at.y + 0.04 - from.y, at.z - from.z];
-      const side = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - run.yaw), Math.cos(Math.atan2(-dx, -dz) - run.yaw));
-      const up = Math.atan2(dy, Math.hypot(dx, dz)) - run.pitch;
-      const gap = Math.hypot(side, up) || 1;
-      const push = Math.min(1, gap / 0.04);
-      heldFor = run.winding === 0 && gap < 0.1 && !(heldFor > 0.5 && run.isOn) ? heldFor + seconds : 0;
-      Object.assign(asked, { right: (-side / gap) * push, up: (up / gap) * push, isHeld: heldFor > 0 });
-    }
-    tick.call(playing, seconds, asked);
-  };
-});
+await playShotOut(page);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.hitAt.some((at: number | undefined) => at !== undefined), null, limit);
 await picture('minigames-8-a-hit');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
