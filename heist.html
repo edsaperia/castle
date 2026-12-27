@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Castle: a heist’s plan</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/heistPage.css" />
+  </head>
+  <body>
+    <main>
+      <h1>A heist’s plan</h1>
+      <form id="choose">
+        <button type="button" id="before" aria-label="The seed before">−</button>
+        <label for="seed">Seed</label>
+        <input id="seed" type="number" inputmode="numeric" step="1" />
+        <button type="button" id="after" aria-label="The next seed">+</button>
+        <button type="submit">Show</button>
+        <a id="play">Play it</a>
+      </form>
+      <p id="status" role="status">Making the castle…</p>
+      <div id="timeline" aria-label="The beats, each as long as its target"></div>
+      <ol id="beats"></ol>
+      <ul id="problems"></ul>
+    </main>
+    <script type="module" src="/src/heistPage.ts"></script>
+  </body>
+</html>

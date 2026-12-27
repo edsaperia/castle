@@ -1,8 +1,8 @@
 // The page that a phone held sideways is drawn, though its own page is upright (src/player/drawnPage.ts).
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TURNED_WHERE, turnedPlace } from '../src/player/drawnPage';
-import { sliderValue } from '../src/player/turnedSliders';
+import { TURNED_WHERE, turnedPlace, type DrawnPage } from '../src/player/drawnPage';
+import { setUpTurnedSliders, sliderValue } from '../src/player/turnedSliders';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 const sheetsOf = (page: string) => [...read(page).matchAll(/rel="stylesheet" href="\/([^"]+)"/g)].map(([, file]) => file);
@@ -43,5 +43,43 @@ describe('a slider on a page drawn sideways', () => {
     const slider = { left: 100, right: 216 };
     const at = (x: number) => sliderValue(x, slider, 16, 25, 300);
     expect([at(0), at(108), at(158), at(208), at(400)]).toEqual([25, 25, 162.5, 300, 300]);
+  });
+
+  /** One slider, drawn from 100 to 216 along the page and 20 to 56 down it, on a phone 390 wide. */
+  function oneSlider() {
+    const slider = new (class extends EventTarget {
+      min = '0';
+      max = '100';
+      value = '50';
+      set valueAsNumber(to: number) { this.value = String(to); }
+      getBoundingClientRect = () => ({ left: 390 - 56, right: 390 - 20, top: 100, bottom: 216 });
+    })();
+    const area = Object.assign(new EventTarget(), { querySelectorAll: () => [slider], setPointerCapture() {} });
+    const page: DrawnPage = { isTurned: true, width: 844, placeOf: (at) => turnedPlace(at, { top: 0, right: 390 }), onTurn() {} };
+    setUpTurnedSliders(area as unknown as HTMLElement, page);
+    return { slider, touch: (type: string, pointerId: number, x: number, y: number) => area.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX: 390 - y, clientY: x })) };
+  }
+
+  it('goes where the finger goes along the drawn page, and back if it was a scroll', () => {
+    const { slider, touch } = oneSlider();
+    touch('pointerdown', -7, 150, 40);
+    expect(slider.value).toBe('50');
+    touch('pointermove', -7, 183, 90);
+    expect(slider.value).toBe('75');
+    touch('pointercancel', -7, 183, 90);
+    expect(slider.value).toBe('50');
+    // Beside it.
+    touch('pointerdown', -7, 150, 60);
+    touch('pointermove', -7, 208, 60);
+    expect(slider.value).toBe('50');
+  });
+
+  it('heeds the next finger, after one whose lifting was never heard of', () => {
+    const { slider, touch } = oneSlider();
+    touch('pointerdown', -7, 150, 40);
+    touch('pointerdown', -8, 150, 40);
+    touch('pointermove', -8, 208, 40);
+    touch('pointerup', -8, 208, 40);
+    expect(slider.value).toBe('100');
   });
 });

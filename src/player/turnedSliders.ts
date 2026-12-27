@@ -27,7 +27,9 @@ export function setUpTurnedSliders(area: HTMLElement, page: DrawnPage): void {
     tell(slider, 'input');
   };
   area.addEventListener('pointerdown', (event) => {
-    if (!page.isTurned || held) return;
+    // A touch that was never told to have ended does not keep the next one out.
+    held = undefined;
+    if (!page.isTurned) return;
     const { x, y } = page.placeOf(event);
     const slider = [...area.querySelectorAll<HTMLInputElement>('input[type="range"]')].find((one) => {
       const { left, right, top, bottom } = ends(one);

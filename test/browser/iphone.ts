@@ -1,7 +1,8 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | sideways]
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | heist | sideways]
 // With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `crown`, only the
-// crown; with `views`, only the third-person view and its switch; with `sideways`, only the page drawn sideways.
+// crown; with `views`, only the third-person view and its switch; with `heist`, only the
+// heist's words; with `sideways`, only the page drawn sideways.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -708,17 +709,20 @@ async function sideways() {
   await page.tap('#close-chooser');
   step('the box to choose a castle is drawn sideways too, fits, and scrolls');
 
-  // With the prototypes on there are four more buttons.
-  await page.evaluate(() => document.querySelector<HTMLElement>('#prototypes')!.click());
+  // With the prototypes on there are four more buttons, and the heist has its words in the top left.
+  await page.evaluate(() => { for (const id of ['#prototypes', '#heist-switch']) document.querySelector<HTMLElement>(id)!.click(); });
   await page.reload();
   await upright.made();
   await page.evaluate(() => { document.querySelector<HTMLElement>('#look-hint')!.hidden = false; });
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
   const playing = await boxes(upright, true);
   assert.equal(Object.keys(playing).filter((name) => name.startsWith('play-button')).length, 5);
   clear(playing);
+  assert.deepEqual([playing.heist.left, playing.heist.top], [62 + 10, 10]);
+  assert.ok(playing.heist.right < playing.cog.left && playing.heist.right - playing.heist.left > playing.heist.bottom - playing.heist.top, 'the words of the heist');
   await upright.picture('sideways-prototypes');
-  step('the hint to swipe is clear of every button, with the prototypes on and off');
+  step('the hint to swipe is clear of every button, with the prototypes on and off, and the words of the heist are clear of the notch');
 
   // What goes wrong is told the right way up as well.
   await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
@@ -731,8 +735,51 @@ async function sideways() {
   await upright.context.close();
 }
 
+async function heist() {
+  const phone = await openPhone(true);
+  const { page, context } = phone;
+  await phone.open();
+  await phone.made();
+  assert.equal(await page.isVisible('#heist'), false);
+  step('the heist is off at first: no words over the view');
+
+  await page.tap('#cog');
+  await page.locator('#heist-switch').scrollIntoViewIfNeeded();
+  await page.tap('#heist-switch');
+  await page.tap('#view', { position: { x: 420, y: 200 } });
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await phone.picture('heist-the-road');
+  const box = (selector: string) => page.locator(selector).first().evaluate((one: Element) => {
+    const { left, top, right, bottom } = one.getBoundingClientRect();
+    return { left, top, right, bottom };
+  });
+  const words = await box('#heist');
+  assert.ok(words.left >= 0 && words.top >= 0 && words.right <= 844 && words.bottom <= 340, `the words on the screen: ${JSON.stringify(words)}`);
+  for (const other of ['#cog', '#move-stick', '#crouch', '#look-hint']) {
+    if (!await page.isVisible(other)) continue;
+    const them = await box(other);
+    const overlaps = words.left < them.right && them.left < words.right && words.top < them.bottom && them.top < words.bottom;
+    assert.ok(!overlaps, `the words ${JSON.stringify(words)} are clear of ${other} ${JSON.stringify(them)}`);
+  }
+  const size = await page.locator('#heist p').first().evaluate((one: Element) => parseFloat(getComputedStyle(one).fontSize));
+  assert.ok(size >= 14, `words ${size} px high`);
+  step('the cog\'s Heist switch turns it on: one line in the top left, clear of the cog, the stick and the buttons');
+
+  await page.reload();
+  await phone.made();
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await page.tap('#cog');
+  await page.locator('#heist-switch').scrollIntoViewIfNeeded();
+  await page.tap('#heist-switch');
+  await page.tap('#view', { position: { x: 420, y: 200 } });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#heist')?.hidden !== false);
+  step('it stays on at the next visit, and the switch turns it off again');
+  await context.close();
+}
+
 try {
-  if (process.argv[3] === 'sideways') await sideways();
+  if (process.argv[3] === 'heist') await heist();
+  else if (process.argv[3] === 'sideways') await sideways();
   else if (process.argv[3] === 'prototypes') await prototypes();
   else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
@@ -743,9 +790,10 @@ try {
     await prototypes();
     await wearsCrown();
     await views();
+    await heist();
     await sideways();
   }
-  if (!['prototypes', 'crown', 'views', 'sideways'].includes(process.argv[3])) await swipes();
+  if (!['prototypes', 'crown', 'views', 'heist', 'sideways'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();
