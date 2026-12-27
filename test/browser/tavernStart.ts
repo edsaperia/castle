@@ -15,7 +15,7 @@ import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = process.argv[3] ?? '12';
+const seed = process.argv[3] ?? '11';
 const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-start-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
@@ -163,7 +163,7 @@ await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.
 await page.waitForTimeout(500);
 const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
 assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
-assert.match(onWall.words, /^Up the wall, and over the top\./);
+assert.match(onWall.words, /^Up the wall, to the open window\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 assert.equal(await page.isVisible('#heist'), false);
 assert.ok(!(await page.evaluate(() => (window as any).castleChecks.drawn()) as string[]).includes('fox'), 'there are two foxes');
@@ -174,7 +174,7 @@ assert.equal(await playedAs(), 'fox');
 step('*Let’s go*: down to the plan, into the air, and a press goes straight to the wall');
 
 const cdp = await context.newCDPSession(page);
-/** Once the fox is over the wall, whoever's beat is first sets out, by the stick. */
+/** Once the fox is in at the window, whoever's beat is first sets out, by the stick. */
 async function setOut() {
   await until('over');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
@@ -222,7 +222,7 @@ await setOut();
 const high = await page.evaluate(() => (window as any).highest) as number;
 assert.ok(high > low + 0.5, `from ${low} to ${high}`);
 await picture('start-over');
-step(`the climb takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
+step(`the climb takes the fox in at the open window, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
 assert.equal(await page.isVisible('#cog'), true);
 
 await page.tap('#cog');

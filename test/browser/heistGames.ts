@@ -35,7 +35,7 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=1&time=night&season=summer&weather=clear');
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=17&time=night&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');

@@ -55,6 +55,8 @@ type Laid = { -readonly [K in keyof Hold]: Hold[K] };
 const SWING_ROOM = metres(4);
 /** Under a window the wall may be narrow, and the legs with it. */
 const LEAST_LEG = metres(1.7);
+/** A climb to a window has so much more of a way than one over a wall as high as a storey or two. */
+const LONGER = 1.7;
 /** The last leg is so far under the top. */
 const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
@@ -76,7 +78,7 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   const least = wall.goal === 'window' ? LEAST_LEG : metres(3);
   const wanted = Math.max(metres(3), (own.length - rise) / legs);
   // To each side of a window there may be others, too wide to leap over, and the way keeps between them.
-  const wide = Math.min(room, wall.goal === 'window' ? Math.max(least, wanted * (0.4 + 0.7 * rng())) : wanted);
+  const wide = Math.min(room, wall.goal === 'window' ? Math.max(least, wanted * (0.2 + 0.9 * rng())) : wanted);
   if (wide < least) return undefined;
   const left = isLastRight ? top.u - wide : top.u;
   const right = left + wide;
@@ -169,7 +171,7 @@ function isUnbroken(holds: readonly Laid[]): boolean {
 }
 
 export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | undefined {
-  const own = CLIMB[round];
+  const own = { ...CLIMB[round], length: CLIMB[round].length * (wall.goal === 'window' ? LONGER : 1) };
   const rng = createRng((seed * 6151 + round * 104729) ^ 0x51c7);
   let best: { holds: Laid[]; length: number; top: Top } | undefined;
   for (let i = 0, good = 0; i < TRIES && good < 12; i++) {

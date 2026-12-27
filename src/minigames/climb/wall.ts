@@ -192,7 +192,7 @@ const coversOn = (covers: readonly Cover[], { left, right }: Stretch) => {
 };
 
 /** A window is climbed to over so much of its wall, at the most and at the least, and from so far over whatever is below. */
-const RISE = metres(10.4);
+const RISE = metres(14);
 const LEAST_RISE = metres(6.8);
 const OVER_ROOFS = metres(0.6);
 /** The free air wanted before a wall so high up, for a camera further off. */
