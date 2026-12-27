@@ -3,6 +3,7 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Doing, Feeling } from '../../crew/acts';
 import type { GuardBody } from '../../guards/guards';
+import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import type { Asked } from '../frame';
@@ -35,8 +36,8 @@ function feelingOf({ happenings, time, mark }: DropRun): Feeling {
 }
 
 /** `friend` is who waits below: by name as `src/crew/` has it, and as the words do. */
-export function dropping(drop: Drop, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'Dog' }): Playing & { run: DropRun } {
-  const run = startDrop(drop);
+export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'Dog' }): Playing & { run: DropRun } {
+  const run = startDrop(drop, level);
   const { seat } = drop;
   const ears = createDropEars(run);
   let view: DropView | undefined;
@@ -100,7 +101,7 @@ export function dropping(drop: Drop, friend: { readonly who: string; readonly ca
       const left = drop.things.length - run.which;
       return { task: taskOf(run, friend.called), left: left > 0 ? `${left} to drop` : 'all dropped', ...(now && { now }) };
     },
-    intro: INTRO,
+    intro: run.plain > 0 ? INTRO : undefined,
     button: 'Let go',
     meter: undefined,
     meterName: '',
@@ -137,6 +138,6 @@ export const drop: Minigame = {
   label: 'The drop',
   begin(castle: OpenCastle, round, seed, room) {
     const own = dropIn(castle, round, seed, room);
-    return own && dropping(own);
+    return own && dropping(own, castle.level);
   },
 };

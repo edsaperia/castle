@@ -1,6 +1,7 @@
 // The drop itself, a tick at a time, as plain numbers: the bat goes round its way by itself, the stick takes it across, and
 // the button lets go. What it lets go keeps its speed and falls on ahead, on to a guard's head, into a friend's paws, or
 // on the floor, which is heard. After a miss the thing is fetched, and there is another time round.
+import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { createRng } from '../../rng';
 import { ENDS, FALLING, FLYING, HELP, MEASURES } from './measures';
@@ -10,7 +11,7 @@ import type { Thing } from './things';
 
 /** `caught` and `knocked` are hits; `beside` a friend it still counts; `missed` it does not; `done without` is after too many. `looks up` is a guard's. */
 export type DropKind = 'lets go' | 'nothing to drop' | 'caught' | 'beside' | 'knocked' | 'missed' | 'looks up' | 'next' | 'done without' | 'draught';
-export interface DropHappening extends Happening<DropKind> { readonly thing?: Thing; readonly where?: Vec; readonly guard?: number }
+export interface DropHappening extends Happening<DropKind> { readonly thing?: Thing; readonly where?: Vec; readonly guard?: number; /** For a miss by not much: whether it was let go too soon or too late. */ readonly was?: 'early' | 'late' }
 
 export interface GuardNow {
   readonly at: Vec;
@@ -38,6 +39,8 @@ export interface DropRun {
   readonly which: number;
   /** Where that would come down if it were let go now, and whether that is a hit. */
   readonly mark: { readonly x: number; readonly y: number; readonly z: number; readonly isOn: boolean; /** The way it would fall there. */ readonly path: readonly Vec[] } | undefined;
+  /** How near the middle is a hit now, into a friend's paws and on a head: more, after some misses. */
+  readonly reach: { readonly friend: number; readonly guard: number };
   /** How plain the mark is, 0 to 1. */
   readonly plain: number;
   readonly loose: readonly Loose[];
@@ -68,7 +71,8 @@ export function onRound({ from, to, phase }: GuardPost, walked: number): { x: nu
   return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, z: from.z + (to.z - from.z) * share, way };
 }
 
-export function startDrop(drop: Drop): DropRun {
+/** `level` is what stops a thing in the air: without it there are no walls. */
+export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   const { oval, things, round } = drop;
   const own = MEASURES[round];
   const par = parOf(drop);
@@ -109,9 +113,17 @@ export function startDrop(drop: Drop): DropRun {
     return best === undefined ? undefined : { guard: best };
   }
 
+  /** Before whoever it was for, as she was going, or past them. */
+  function howFar(thing: Thing, x: number, z: number, from: number): Pick<DropHappening, 'was'> {
+    const all = thing.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map(({ at }) => at);
+    const { yaw } = onOval(oval, from);
+    const [ahead, off] = all.map((at) => [(at.x - x) * -Math.sin(yaw) + (at.z - z) * -Math.cos(yaw), Math.hypot(at.x - x, at.z - z)]).sort((a, b) => a[1] - b[1])[0];
+    return off > FALLING.nearly ? {} : { was: ahead > 0 ? 'early' : 'late' };
+  }
+
   function lands() {
     const { thing, from, right: aside, across: went, floor } = falling!;
-    const { x, z } = landingOf(oval, from, aside, went, own.speed, thing.drag, floor);
+    const { x, z } = landingOf(oval, from, aside, went, own.speed, thing.drag, floor, level);
     falling = undefined;
     const where = { x, y: floor, z };
     const lying = (isCaught: boolean): Loose => ({ x, y: floor + thing.lies, z, thing, turn: from * 7, isFalling: false, isCaught });
@@ -128,7 +140,7 @@ export function startDrop(drop: Drop): DropRun {
       mistakes++;
       noises++;
       if (thing.for === 'friend') friend = { doing: 'missed', since: time };
-      tell(isBeside ? 'beside' : 'missed', { thing, where });
+      tell(isBeside ? 'beside' : 'missed', { thing, where, ...howFar(thing, x, z, from) });
       guards.forEach((guard, i) => {
         if (guard.downAt !== undefined || Math.hypot(guard.at.x - x, guard.at.z - z) > FALLING.startles) return;
         guard.looksUpTill = time + FALLING.looksUp;
@@ -170,14 +182,15 @@ export function startDrop(drop: Drop): DropRun {
     get held() { return held; }, get which() { return which; }, get misses() { return misses; }, get noises() { return noises; },
     get mark() {
       if (!held) return undefined;
-      const { x, z, path } = landingOf(oval, s, right, across, own.speed, held.drag, floorNow(held));
+      const { x, z, path } = landingOf(oval, s, right, across, own.speed, held.drag, floorNow(held), level);
       return { x, y: floorNow(held), z, isOn: hitAt(held, x, z) !== undefined, path };
     },
+    get reach() { return { friend: own.paws * wider(), guard: own.head * wider() }; },
     get plain() { return misses >= HELP.after ? 1 : own.mark; },
     get loose() {
       if (!falling) return loose;
       const { thing, began, from, right: aside, across: went, floor } = falling;
-      const { path, seconds } = landingOf(oval, from, aside, went, own.speed, thing.drag, floor);
+      const { path, seconds } = landingOf(oval, from, aside, went, own.speed, thing.drag, floor, level);
       const k = clamp((time - began) / seconds, 0, 1) * 8;
       const [a, b] = [path[Math.floor(k)], path[Math.min(8, Math.floor(k) + 1)]];
       const share = k - Math.floor(k);
@@ -224,7 +237,7 @@ export function startDrop(drop: Drop): DropRun {
           held = undefined;
         } else if (!falling) tell('nothing to drop');
       }
-      if (falling && time - falling.began >= landingOf(oval, falling.from, falling.right, falling.across, own.speed, falling.thing.drag, falling.floor).seconds) lands();
+      if (falling && time - falling.began >= landingOf(oval, falling.from, falling.right, falling.across, own.speed, falling.thing.drag, falling.floor, level).seconds) lands();
       if (nextAt !== undefined && time >= nextAt) {
         nextAt = undefined;
         held = things[which];

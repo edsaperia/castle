@@ -80,7 +80,7 @@ export function* layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
       const s = (i / STEPS) * oval.length;
       for (const share of ASIDE) {
         const right = share * (share > 0 ? room[i].right : room[i].left);
-        const landing = landingOf(oval, s, right, 0, own.speed, thing.drag, oval.floor);
+        const landing = landingOf(oval, s, right, 0, own.speed, thing.drag, oval.floor, level);
         const y = floorAt(landing.x, landing.z);
         if (y === undefined || !isApart({ ...landing, y }) || !isOpenAbove(landing.path, y + STANDS.height)) continue;
         return { x: landing.x, y, z: landing.z };

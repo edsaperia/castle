@@ -39,8 +39,8 @@ export interface RoundMeasures {
   readonly planned: number;
 }
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { speed: metres(4.2), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(0.9), paws: metres(1.05), wind: 0, planned: 0.6 },
-  2: { speed: metres(4.6), drops: ['guard', 'friend', 'guard'], walks: metres(1.4), walking: metres(0.45), mark: 1, head: metres(0.88), paws: metres(1), wind: 0, planned: 1.05 },
+  1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), wind: 0, planned: 0.6 },
+  2: { speed: metres(4.1), drops: ['guard', 'friend', 'guard'], walks: metres(0.8), walking: metres(0.2), mark: 1, head: metres(1.02), paws: metres(1.12), wind: 0, planned: 1.05 },
   3: { speed: metres(5), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.84), paws: metres(0.95), wind: metres(0.25), planned: 1.15 },
   4: { speed: metres(5.4), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.8), paws: metres(0.9), wind: metres(0.4), planned: 1.35 },
   5: { speed: metres(5.8), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0, head: metres(0.76), paws: metres(0.85), wind: metres(0.55), planned: 1.6 },
@@ -60,6 +60,8 @@ export const FALLING = {
   gravity: metres(9.81),
   /** So far from the middle, it still falls beside a friend, who picks it up: but it is heard. */
   beside: metres(1.9),
+  /** Nearer than this, a miss is told as too soon or too late. */
+  nearly: metres(3.2),
   /** A guard as near as this to where something lands looks up from his round, for so long. */
   startles: metres(4),
   looksUp: 2.2,
@@ -68,8 +70,16 @@ export const FALLING = {
   fetched: 2.2,
 } as const;
 
+/** The mark on the floor is a circle so wide, to its edge. */
+export const MARK = metres(0.42);
+/**
+ * The ring round whoever a thing is for, to its edge. A hit is told from the middle of what falls: so the ring is less than
+ * that by the mark's own half, and the mark is on them just when the two touch.
+ */
+export const ringOf = (reach: number): number => reach - MARK;
+
 /** After so many misses at one, the mark is shown whole and near enough is near enough; after so many, the crew do without. */
-export const HELP = { after: 3, wider: 1.5, gives: 6, laps: 6 } as const;
+export const HELP = { after: 2, wider: 1.5, gives: 6, laps: 6 } as const;
 /** How long it goes on after the last has come down, for the catch or the stars to be seen. */
 export const ENDS = 1.6;
 /** Where somebody may stand: this much room, and this far from anybody else. */

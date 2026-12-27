@@ -6,7 +6,7 @@ import { lightByCarried } from '../../castle/carriedLight';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { DropRun } from './drop';
-import { FLYING, MEASURES } from './measures';
+import { FLYING, MARK, ringOf } from './measures';
 import type { ThingName } from './things';
 
 export interface DropView { draw(run: DropRun, seconds: number): void; dispose(): void }
@@ -59,6 +59,9 @@ function rounds(at: (r: number) => number): THREE.DataTexture {
 }
 const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 - Math.abs(r - at) / wide) * 1.8);
 
+/** Where the edges of the mark and of the ring are seen, as shares of their pictures. */
+const [MARK_EDGE, RING_EDGE] = [0.9, 0.95];
+
 /** Colours of the mark, off and on whoever it is for, and of the light on them. */
 const [OFF, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
 /** They are drawn so much larger than they are, to be told from across a hall. */
@@ -84,7 +87,7 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
   const maps = [rounds((r) => Math.max(band(r, 0.82, 0.12), r < 0.2 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.9, 0.08) * 0.9 + Math.max(0, 1 - r) * 0.25)];
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const decal = (map: THREE.Texture, order: number) => {
-    const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: order < 3, fog: false });
     const mesh = new THREE.Mesh(flat, own);
     mesh.renderOrder = order;
     root.add(mesh);
@@ -122,7 +125,6 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
     root.add(sprite);
     return sprite;
   });
-  const own = MEASURES[drop.round];
 
   return {
     draw(run) {
@@ -163,19 +165,19 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
       });
       if (isShown) {
         mark.position.set(falls.x, falls.y + OVER, falls.z);
-        mark.scale.setScalar(metres(0.5) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
+        mark.scale.setScalar((MARK / MARK_EDGE) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
         mark.material.color.copy(falls.isOn ? ON : OFF);
         mark.material.opacity = plain;
       }
       // A ring round each of those that this thing is for.
-      const rings = [...(drop.friend ? [{ at: drop.friend, isFor: held?.for === 'friend', size: own.paws, colour: FOR_FRIEND }] : []), ...guards.map((guard) => ({ at: guard.at, isFor: held?.for === 'guard' && guard.downAt === undefined, size: own.head, colour: FOR_GUARD }))];
+      const rings = [...(drop.friend ? [{ at: drop.friend, isFor: held?.for === 'friend', size: run.reach.friend, colour: FOR_FRIEND }] : []), ...guards.map((guard) => ({ at: guard.at, isFor: held?.for === 'guard' && guard.downAt === undefined, size: run.reach.guard, colour: FOR_GUARD }))];
       rings.forEach(({ at: spot, isFor, size, colour }, i) => {
         const ring = wanted[i];
         ring.visible = isFor;
         ring.position.set(spot.x, spot.y + OVER * 0.7, spot.z);
-        ring.scale.setScalar(size * (1.1 + 0.05 * Math.sin(time * 4)));
+        ring.scale.setScalar(ringOf(size) / RING_EDGE);
         ring.material.color.copy(colour);
-        ring.material.opacity = 0.85;
+        ring.material.opacity = 0.8 + 0.15 * Math.sin(time * 4);
       });
       const burst = run.happenings.filter(({ kind, thing }) => (kind === 'knocked' || kind === 'missed') && thing?.name === 'flour').at(-1);
       const age = burst ? time - burst.at : 9;

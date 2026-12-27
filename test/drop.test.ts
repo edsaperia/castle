@@ -1,9 +1,11 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
-import { FALLING, HELP, MEASURES } from '../src/minigames/drop/measures';
+import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
 import { onOval } from '../src/minigames/drop/space';
 import { resultWords, saysNow, taskOf } from '../src/minigames/drop/words';
 import { ROUNDS } from '../src/minigames/frame';
+import { createMeshLevel } from '../src/player/meshLevel';
 import { metres } from '../src/scale';
 import { DROPPERS, dropper, heedless, idle, playOut, TICK } from './helpers/droppers';
 import { dropOf, OVAL, thing, under } from './helpers/drops';
@@ -26,8 +28,8 @@ describe('something let go', () => {
     const began = run.time;
     wait(run, 0.5);
     const [now, took] = [run.loose[0], run.time - began];
-    // 4.2 m a second for that long, and half of 9.81 by its square; in units of 2 m.
-    expect(((now.x - x) * -Math.sin(yaw) + (now.z - z) * -Math.cos(yaw)) * 2).toBeCloseTo(4.2 * took, 1);
+    // Her own speed for that long, and half of 9.81 by its square; in units of 2 m.
+    expect(((now.x - x) * -Math.sin(yaw) + (now.z - z) * -Math.cos(yaw)) * 2).toBeCloseTo(MEASURES[1].speed * 2 * took, 1);
     expect((y - now.y) * 2).toBeCloseTo((9.81 / 2) * took ** 2, 1);
     expect(run.held).toBeUndefined();
   });
@@ -40,6 +42,27 @@ describe('something let go', () => {
       run.tick(0, stick(right, true));
       wait(run, 1.2);
       expect(Math.hypot(run.loose[0].x - mark.x, run.loose[0].z - mark.z)).toBeLessThan(0.001);
+    }
+  });
+
+  it('is stopped by a wall, and slides down it, and so is the mark', () => {
+    // Over the far side she goes towards -x at z = 3: a wall across that way, a metre and a half on from where it is let go.
+    const walled = createMeshLevel([new THREE.BoxGeometry(0.2, 8, 20).translate(-0.85, 2, 0)]);
+    const run = startDrop(dropOf(), walled);
+    while (run.at.x > 0 || run.at.z < 2) run.tick(TICK, stick());
+    expect(run.mark!.x).toBeCloseTo(-0.75 + 0.12, 2);
+    run.tick(0, stick(0, true));
+    wait(run, 1.2);
+    expect(run.loose[0].x).toBeCloseTo(-0.63, 2);
+    expect(run.loose[0].y).toBeLessThan(0.1);
+  });
+
+  it('is told, for a near miss, as too soon or too late', () => {
+    for (const [off, words] of [[-metres(2.6), 'Too soon. Round again.'], [metres(2.6), 'Too late. Round again.'], [10, 'Missed. Round again.']] as const) {
+      const run = startDrop(dropOf());
+      letGoAt(run, 4 + OVAL.length + off);
+      wait(run, 1.2);
+      expect(saysNow(run, 'Dog')).toBe(words);
     }
   });
 
@@ -137,8 +160,7 @@ describe('the drop', () => {
     });
     expect(kinds(run).filter((kind) => kind === 'missed')).toHaveLength(HELP.gives);
     expect(kinds(run).filter((kind) => kind !== 'draught').at(-1)).toBe('done without');
-    // The mark is there from the fourth try on.
-    expect(plain.slice(1)).toEqual([0, 0, 1, 1, 1]);
+    expect(plain).toEqual(Array.from({ length: HELP.gives }, (_, misses) => (misses < HELP.after ? 0 : 1)));
     expect(run.result!.grade).toBe('badly');
   });
 
@@ -166,6 +188,34 @@ describe('a guard’s round', () => {
     const post = { from: { x: 0, y: 0, z: 0 }, to: { x: 2, y: 0, z: 0 }, phase: 0 };
     expect([0, 1, 2, 3, 4, 5].map((walked) => onRound(post, walked)).map(({ x, way }) => [x, way])).toEqual([[0, 1], [1, 1], [2, -1], [1, -1], [0, 1], [1, 1]]);
     expect(onRound({ ...post, to: post.from }, 7)).toMatchObject({ x: 0, z: 0 });
+  });
+});
+
+describe('the ring', () => {
+  it('is touched by the mark just when it would be a hit, and is wider when near enough is near enough', () => {
+    const run = startDrop(dropOf());
+    const { x, z } = run.drop.friend!;
+    const touches = () => Math.hypot(run.mark!.x - x, run.mark!.z - z) < ringOf(run.reach.friend) + MARK;
+    let seen = 0;
+    const look = () => {
+      for (let i = 0; i < 500; i++) {
+        run.tick(1 / 60, { right: 0, press: false });
+        if (!run.mark) continue;
+        expect(run.mark.isOn).toBe(touches());
+        if (run.mark.isOn) seen++;
+      }
+    };
+    look();
+    const before = [seen, run.reach.friend];
+    for (let i = 0; i < HELP.after; i++) {
+      letGoAt(run, 10 + run.drop.oval.length * (i + 2));
+      wait(run, 4);
+    }
+    expect(run.misses).toBe(HELP.after);
+    expect(run.reach.friend).toBeCloseTo(before[1] * HELP.wider, 9);
+    [seen] = [0];
+    look();
+    expect(seen).toBeGreaterThan(before[0]);
   });
 });
 

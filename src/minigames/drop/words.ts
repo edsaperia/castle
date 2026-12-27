@@ -1,8 +1,11 @@
 // What is said during the drop: the task, what matters just now, and how it went. One voice, as if in one's ear.
 import type { MinigameResult } from '../frame';
+import { HELP } from './measures';
 import type { DropRun } from './drop';
 
-export const INTRO = 'What you let go flies on ahead of you. Watch the mark on the floor.';
+/** Where there is no mark, it is not spoken of. */
+const NO_MARK = 'It falls on ahead of you. Let go sooner than you’d think.';
+export const INTRO = 'It falls on ahead of you. Let go when the mark turns green.';
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.7;
 
@@ -14,22 +17,21 @@ export function taskOf({ held, drop, which }: DropRun, friend: string): string {
   return thing.for === 'friend' ? `Drop ${thing.called} into ${friend}’s paws.` : `Drop ${thing.called} on a guard’s head.`;
 }
 
-export function saysNow({ time, happenings, held, misses, plain, drop }: DropRun, friend: string): string | undefined {
+export function saysNow({ time, happenings, held, misses, plain }: DropRun, friend: string): string | undefined {
   const last = happenings.filter(({ kind }) => kind !== 'next' && kind !== 'lets go' && kind !== 'looks up').at(-1);
   if (last && time - last.at < SAID_FOR) {
     if (last.kind === 'caught') return `Caught! ${friend} has ${last.thing!.called}.`;
     if (last.kind === 'knocked') return 'Bonk! Out like a candle.';
     if (last.kind === 'beside') return `Beside ${friend}, with a clatter. It’ll do.`;
-    if (last.kind === 'missed') return misses === 1 ? 'Missed. You fetch it, and come round again.' : 'Missed. Round again.';
+    if (last.kind === 'missed') return last.was === 'early' ? 'Too soon. Round again.' : last.was === 'late' ? 'Too late. Round again.' : 'Missed. Round again.';
     if (last.kind === 'done without') return last.thing!.for === 'friend' ? `Never mind. ${friend} will find another way.` : 'Never mind. Let him be.';
     // Said once: after that it is felt.
     if (last.kind === 'draught') return happenings.filter(({ kind }) => kind === 'draught').length === 1 ? 'A draught. It pushes you across.' : undefined;
     if (last.kind === 'nothing to drop') return undefined;
   }
   if (happenings.some(({ kind, at }) => kind === 'looks up' && time - at < SAID_FOR)) return '“What was that?”';
-  if (time < 3.5) return INTRO;
-  if (held && misses >= 3) return 'Anywhere near will do.';
-  if (held && plain < 0.2 && drop.round >= 4 && misses > 0) return 'Let go sooner than you’d think.';
+  if (time < 4) return plain > 0 ? INTRO : NO_MARK;
+  if (held && misses >= HELP.after) return 'Anywhere near will do.';
   return undefined;
 }
 

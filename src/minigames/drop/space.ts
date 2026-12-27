@@ -87,6 +87,8 @@ export function* ovalIn(storeys: Storeys, lamps: DressedCastle['lamps'], level: 
 /** The rooms that it might be flown in, the most of them first. */
 export const tallRooms = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isTall(room)).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
 
+/** What falls keeps so far from a wall. */
+const OFF_WALLS = 0.12;
 /** So many places along an oval are kept, to go along it at an even pace. */
 const TABLE = 128;
 const tables = new WeakMap<Oval, Float64Array>();
@@ -123,7 +125,7 @@ export function onOval(oval: Oval, s: number): OnOval {
 }
 
 /** Where something let go there comes down on a floor, how long it takes, and its way there. `across` is how fast it was going to the right. */
-export function landingOf(oval: Oval, s: number, right: number, across: number, speed: number, drag: number, floor: number): { x: number; z: number; seconds: number; path: { x: number; y: number; z: number }[] } {
+export function landingOf(oval: Oval, s: number, right: number, across: number, speed: number, drag: number, floor: number, level?: Pick<Level, 'cast'>): { x: number; z: number; seconds: number; path: { x: number; y: number; z: number }[] } {
   const { x, z, yaw } = onOval(oval, s);
   const [fx, fz, rx, rz] = [-Math.sin(yaw), -Math.cos(yaw), Math.cos(yaw), -Math.sin(yaw)];
   const from = { x: x + rx * right, y: oval.y - FLYING.hangs, z: z + rz * right };
@@ -131,6 +133,19 @@ export function landingOf(oval: Oval, s: number, right: number, across: number, 
   /** How far it has gone on for each unit a second it had, with the air taking its share. */
   const goneOn = (t: number) => (drag > 0 ? (1 - Math.exp(-drag * t)) / drag : t);
   const at = (t: number) => ({ x: from.x + (fx * speed + rx * across) * goneOn(t), y: from.y - (FALLING.gravity * t * t) / 2, z: from.z + (fz * speed + rz * across) * goneOn(t) });
-  const end = at(seconds);
-  return { x: end.x, z: end.z, seconds, path: Array.from({ length: 9 }, (_, i) => at((i / 8) * seconds)) };
+  const path = Array.from({ length: 9 }, (_, i) => at((i / 8) * seconds));
+  // Against a wall it goes no further, and slides down it.
+  for (let i = 1; level?.cast && i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    const far = Math.hypot(b.x - a.x, b.z - a.z);
+    if (far < 1e-6) continue;
+    const hit = level.cast(a.x, a.y, a.z, (b.x - a.x) / far, 0, (b.z - a.z) / far, far + OFF_WALLS);
+    if (!hit) continue;
+    const share = Math.max(0, hit.distance - OFF_WALLS) / far;
+    const [x, z] = [a.x + (b.x - a.x) * share, a.z + (b.z - a.z) * share];
+    for (let k = i; k < path.length; k++) path[k] = { x, y: path[k].y, z };
+    break;
+  }
+  const end = path.at(-1)!;
+  return { x: end.x, z: end.z, seconds, path };
 }
