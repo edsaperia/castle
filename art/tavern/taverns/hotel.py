@@ -223,9 +223,9 @@ def doorway():
 
 
 def bill():
-    """On a silver tray on the table, and then over the edge of it and all the way down."""
+    """On a silver tray on the table, over the edge, down to the floor, and along that to the door it came in by."""
     top, radius = TABLE['top'], TABLE['radius']
-    x, y, wide = 0.2, -0.635, 0.058
+    x, y, wide = -0.2, -0.635, 0.068
     put('tray', turned([(0, 0.004), (0.085, 0.004), (0.103, 0.012), (0.107, 0.012), (0.09, 0.0)], (x, y, top + 0.001), 30, closed=False), TRAY, 'front', smooth=True)
     edge, z = -math.sqrt((radius + 0.03) ** 2 - x ** 2) - 0.012, top + 0.017
     line = [(y + 0.065, z), (y - 0.02, z + 0.004), (y - 0.075, z + 0.003), (edge + 0.03, top + 0.012), (edge + 0.004, top + 0.004), (edge - 0.012, top - 0.03), (edge - 0.022, top - 0.18), (edge - 0.012, top - 0.36), (edge - 0.03, top - 0.54), (edge - 0.03, 0.05), (edge - 0.07, 0.01), (edge - 0.3, 0.008)]
@@ -239,11 +239,30 @@ def bill():
         out = Vector((0, way.z, -way.y))        # off the paper, to whoever is to pay
         while due < gone + long:
             k, o = len(entries) // 2, Vector((x, a, b)) + way * (due - gone) + out * 0.0024
-            for left, right in ((-0.044, -0.01 + 0.02 * ((k * 5) % 3) / 2), (0.022, 0.044)):
+            for left, right in ((-0.052, -0.012 + 0.024 * ((k * 5) % 3) / 2), (0.026, 0.052)):
                 entries.append(shape([o + Vector((left, 0, 0)), o + Vector((right, 0, 0)), o + Vector((right, 0, 0)) + way * 0.009, o + Vector((left, 0, 0)) + way * 0.009], [(0, 1, 2, 3)]))
             due += 0.034
         gone += long
     joined('bill entries', entries, INK, 'front', exported=False)
+    # Beyond the dachshund it comes out again, not lying flat, for there is too much of it.
+    way, broad = [(0.7, 0.3, 0.006), (1.1, 0.6, 0.008), (1.36, 0.86, 0.02), (1.58, 1.02, 0.1), (1.8, 0.98, 0.012), (2.05, 0.8, 0.008), (2.28, 0.72, 0.11), (2.48, 0.78, 0.012), (2.7, 0.9, 0.02), (2.95, 0.98, 0.02)], 0.115
+    run = []
+    for k in range(len(way) - 1):
+        a, b, c, d = (Vector(way[min(max(i, 0), len(way) - 1)]) for i in (k - 1, k, k + 1, k + 2))
+        for j in range(6):      # a curve through all of them
+            t = j / 6
+            run.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    corners, marks = [], []
+    for k, o in enumerate(run):
+        along = (run[min(k + 1, len(run) - 1)] - run[max(k - 1, 0)]).normalized()
+        side = along.cross(Vector((0, 0, 1))).normalized()
+        o = Vector((o.x, o.y, max(0.006, o.z)))
+        corners += [o - side * broad, o + side * broad]
+        up = side.cross(along).normalized() * 0.003
+        for left, right in ((-0.085, -0.01 + 0.04 * ((k * 5) % 3) / 2), (0.045, 0.088)):
+            marks.append(shape([o + up + side * left, o + up + side * right, o + up + side * right + along * 0.018, o + up + side * left + along * 0.018], [(0, 1, 2, 3)]))
+    put('rest of the bill', shape(corners, [(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2) for k in range(len(run) - 1)]), BILL, smooth=True)
+    joined('more entries', marks, INK, exported=False)
 
 
 def lights(made, lamp, aimed):
@@ -252,6 +271,7 @@ def lights(made, lamp, aimed):
         one.data.color = (1.0, 0.74, 0.46)
     made['fire'].append(lamp('chandelier', 'POINT', (1.3, 0.9, 2.12), 34, (1.0, 0.76, 0.46), shadow_soft_size=0.25))
     made['fire'].append(aimed(lamp('rooms full of candles', 'AREA', (0.2, -2.5, 2.3), 44, (1.0, 0.78, 0.55), size=2.6), (0.2, 1.7, 1.3)))
+    made['fire'].append(aimed(lamp('on the bill', 'SPOT', (1.2, -1.4, 2.3), 16, (1.0, 0.84, 0.62), spot_size=0.55, spot_blend=0.9), (2.0, 0.95, 0.05)))
 
 
 def seats():

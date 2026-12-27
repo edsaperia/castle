@@ -17,6 +17,7 @@ CARROT = stuff('carrot', 0xb5470f, 0xf08a2c, 0.5, scale=9, bump=0.2)
 SHELL = stuff('eggs', 0xd8b48c, 0xf3dfc4, 0.5, scale=6, bump=0.03)
 BLAZE = stuff('cow, white', 0xcdbba2, 0xf2e8d8, 0.85, scale=8, bump=0.25)
 EYE_DARK = stuff('pupil', 0x0a0604, 0x1a0e08, 0.08, scale=3, bump=0, coat=1)
+COLLAR = stuff('collar leather', 0x0d0704, 0x35200f, 0.85, scale=9, bump=0.5, accent=0x1d1008)
 WATER = stuff('water', 0x2b3a44, 0x6b8896, 0.05, scale=2, bump=0.02, coat=1)
 SACK = stuff('sacking', 0x6d5636, 0xb79a6a, 0.95, scale=24, bump=0.5)
 
@@ -98,7 +99,15 @@ def stall():
     put('stall post', turned([(0.075, 0), (0.07, 0.6), (0.078, 1.22), (0.05, 1.27)], (1.16, 1.02, 0), 10), POLE_UP, wobble=0.02, subdivide=2)
     # The collar: a long ring, stuffed, and its two wooden hames.
     ring = lambda a, wide, high: Vector((1.2 + wide * math.sin(a) * (1 - 0.22 * math.cos(a)), 0.9 + 0.09 * math.cos(a), 0.98 + high * math.cos(a)))
-    put('collar', tube([ring(k * math.pi / 12, 0.18, 0.26) for k in range(25)], [0.05 + 0.034 * (1 - math.cos(k * math.pi / 12)) / 2 for k in range(25)], 12), LEATHER, smooth=True)
+    put('collar', tube([ring(k * math.pi / 12, 0.18, 0.26) for k in range(25)], [0.05 + 0.034 * (1 - math.cos(k * math.pi / 12)) / 2 for k in range(25)], 12), COLLAR, smooth=True)
+    # It is stuffed with straw, and has burst along its seam.
+    own, burst = random.Random(6), []
+    for k in range(70):
+        a = own.choice((own.uniform(2.2, 4.4), own.uniform(0.7, 5.6)))
+        o = ring(a, 0.18, 0.26) + Vector((0, -0.055 - 0.02 * (1 - math.cos(a)) / 2, 0))
+        way = Vector((own.uniform(-1, 1), own.uniform(-1.1, -0.2), own.uniform(-0.9, 0.7))).normalized() * own.uniform(0.03, 0.085)
+        burst.append(tube([o, o + way * 0.6, o + way + Vector((0, 0, -0.012))], 0.0028, 4))
+    joined('collar straw', burst, STALK, exported=False)
     for s in (-1, 1):
         put(f'hame {s}', tube([ring(s * a, 0.19, 0.3) + Vector((0, -0.075, 0)) for a in (0.16, 0.6, 1.2, 1.9, 2.7)], [0.012, 0.022, 0.026, 0.022, 0.014], 8), BOARD_ACROSS, smooth=True)
         put(f'hame knob {s}', ball((0.024,) * 3, ring(s * 0.12, 0.19, 0.33) + Vector((0, -0.075, 0.02)), None, 10, 7), BRASS, smooth=True)
@@ -146,7 +155,7 @@ def lights(made, lamp, aimed):
     # And through the boards and the thatch, all over: it is a clear night, indoors too.
     made['moon'][1].data.energy = 26
     made['moon'].append(aimed(lamp('through the thatch', 'AREA', (-0.5, 0.9, 2.5), 30, (0.5, 0.7, 1.0), shape='RECTANGLE', size=4.6, size_y=1.4), (0.2, 0.9, 0)))
-    made['moon'].append(aimed(lamp('on the stall', 'SPOT', (0.9, -1.4, 2.6), 30, (0.6, 0.78, 1.0), spot_size=0.6, spot_blend=0.9, shadow_soft_size=0.3), (1.6, 0.95, 0.9)))
+    made['moon'].append(aimed(lamp('on the stall', 'SPOT', (0.9, -1.4, 2.6), 17, (0.6, 0.78, 1.0), spot_size=0.6, spot_blend=0.9, shadow_soft_size=0.3), (1.6, 0.95, 0.9)))
 
 
 def seats():
