@@ -74,7 +74,9 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   const isLastRight = legs % 2 ? way > 0 : way < 0;
   const room = isLastRight ? top.u - MARGIN : wall.width - MARGIN - top.u;
   const least = wall.goal === 'window' ? LEAST_LEG : metres(3);
-  const wide = Math.min(room, Math.max(metres(3), (own.length - rise) / legs));
+  const wanted = Math.max(metres(3), (own.length - rise) / legs);
+  // To each side of a window there may be others, too wide to leap over, and the way keeps between them.
+  const wide = Math.min(room, wall.goal === 'window' ? Math.max(least, wanted * (0.4 + 0.7 * rng())) : wanted);
   if (wide < least) return undefined;
   const left = isLastRight ? top.u - wide : top.u;
   const right = left + wide;
