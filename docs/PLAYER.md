@@ -12,6 +12,7 @@ The player is a fox, seen from behind in third person or through its eyes in fir
 | Head room needed | 1.75 m |
 | Width | 0.5 m |
 | Highest step | 0.4 m, about two stairs |
+| Highest hop, onto a piece of furniture | 0.55 m |
 | Walk / faster pace / crouched | 1.4 m/s / 3.5 m/s / 0.9 m/s |
 
 The step is two stairs high because, near the middle of a spiral stair, the body is over two treads at once.
@@ -25,6 +26,8 @@ The step is two stairs high because, near the middle of a spiral stair, the body
   - **on through a doorway** it is in already, along its sides and off any moulding or leaf that stands out into it, where sliding would creep.
   - **It is quick** because it asks from the nearest whole centimetre and keeps the answer, which so still depends only on where the body is and where it wants to go. Leaning on a wall costs about as much as before.
   - It is only ever moved as walking moves it, so it goes through nothing. Along a plain wall it slides as before. Someone who walks past a doorway goes on past, unless they have drifted more than half their body into it.
+- **Out of the corner behind an open door** (`outOfCorner`, #220). A leaf that stands open into a room makes a corner with the wall beside its doorway, and whoever walks at the doorway from that side goes into it and is held there by the moulding, a metre from the way round, as two fresh players were. So in that corner, wanting towards the hinge, the body is walked out along the leaf to its free end, and across it until it is a body's width over on the doorway's side, at the same pace; from there it goes on as it wants, down the leaf and through. It does so only where the way it wants meets the leaf itself, and never crouched: whoever creeps behind an open door to hide there goes where they mean to. Walking upright at a place in that corner takes one round the leaf instead.
+- **A hop onto something low** (`hopOnto`, #220). Walking at a piece of furniture from 0.4 m to 0.55 m high, and held by it, the body hops: off the ground just high enough for its lowest part to clear the top, and so drawn in the air, and down onto it. Only from the floor the piece stands on, so nothing is climbed by a stack (onto a crate by a step, and no further onto a table beside it); never onto stone, so no parapet, balustrade, sill or kerb is crossed; never onto anything that can be knocked over; and never crouched, so whoever creeps behind a pew to hide stays behind it. Only the furniture of rooms is hopped onto (`furnishings`, `chapel`, `crypts`, `dungeon`). In the castles as they are, that is truckle beds alone (223 in twelve castles): pews, tables, chests and beds are met as blocks 0.8 m high and more. The level knows its pieces (`Level.pieces`, from `src/castle/pieceLevel.ts`); a level made of geometry alone has none, and nothing changes there.
 - **The ground** is looked for straight down from one step up. While standing, the feet follow it down by up to a step; further than that is a fall. A place where the body would not fit is never entered.
 - **Slopes** up to about 58° can be climbed, which follows from the step and the body's width.
 
@@ -33,6 +36,8 @@ The step is two stairs high because, near the middle of a spiral stair, the body
 The movement asks a level only two questions: what surface is below a place, and what is the nearest thing to the body. `createMeshLevel(geometries)` answers them for any Three.js geometries, given in the drawing's coordinates (y up). It keeps their triangles in a bounding volume hierarchy, from the library three-mesh-bvh. Anything that must be solid goes in, drawn or not.
 
 It can also say where a line first meets a surface (`cast`), which only the prototypes ask ([PROTOTYPES.md](PROTOTYPES.md)).
+
+A castle's level also knows its pieces (`pieces`): the boxes of furniture one may hop onto and the leaves that stand open, by a grid, made by `piecesOf(dressed)` and added by `withPieces`. Whatever wraps a level hands them on.
 
 To put the player in another level: `createWalk(createMeshLevel(geometries), placePlayer(x, y, z, yaw))`, then `look`, `advance` and `view` for each picture.
 

@@ -1,7 +1,7 @@
 // The castle's materials: the library's pictures under the simplest lighting there is, which a phone draws quickly, with
 // the light that was worked out beforehand for each corner.
 import * as THREE from 'three';
-import type { MaterialLibrary, MaterialName } from '../materials/library';
+import type { MaterialLibrary, MaterialName, SurfacePicture } from '../materials/library';
 import { lessRepeated, varietyOf } from '../materials/variedMaterial';
 import { CLIMBER_SHEET, climberShift, paintClimbers } from '../materials/climbers';
 import { paintFlowers, seasonShift } from '../materials/flowers';
@@ -18,6 +18,8 @@ export interface CastleMaterials {
   light: CastleLight;
   weather: Weather;
   get(name: Exclude<CastleMaterial, 'Stained glass' | 'Stained glass from outside'>): THREE.Material;
+  /** Builds the next castle of other stone: the pictures of all in it that differs. The last castle changes with it. */
+  rebuild(pictures: ReadonlyMap<MaterialName, SurfacePicture>): void;
   /** What the climbers and the flowers look like. */
   setSeason(season: Season): void;
   /** Moves the water: the time in seconds. */
@@ -41,6 +43,14 @@ export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Arr
     light,
     weather,
     flow: water.flow,
+    rebuild(pictures) {
+      for (const [name, picture] of pictures) {
+        library.repaint(name, picture);
+        // The castle's own copies show the same pixels, and each has to be told that they have changed.
+        const { map, normalMap } = (made.get(name) ?? {}) as { map?: THREE.Texture; normalMap?: THREE.Texture };
+        for (const copy of [map, normalMap]) if (copy) copy.needsUpdate = true;
+      }
+    },
     setSeason(season) {
       inBloom.map!.offset.y = seasonShift(season);
       leaves.map!.offset.y = climberShift(season);

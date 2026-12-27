@@ -8,19 +8,25 @@ import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
+import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
 export type Seen = View & { readonly distance?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
+/** One of the crew who is not played, by name as `src/crew/` has it: where they stand, and what they do. */
+export interface Friend { readonly who: string; readonly at: Spot; readonly doing: Doing }
+
 /** The body as the page draws it: its feet, the way it faces, and what its paws do. */
 export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
   /** For one that is walked, as in the castle: the pace, how far up they look, and whether they are crouched. `yaw` is then the way they look, and the body turns to the way it goes. */
   readonly walks?: { readonly vx: number; readonly vz: number; readonly pitch: number; readonly crouching: boolean };
+  /** Where one that is walked faces, as a yaw, while it stands and waits to begin. */
+  readonly faces?: number;
 }
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
@@ -47,6 +53,8 @@ export interface Playing {
   readonly intro?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** It is walked, crouched too, and has a button besides. */
+  readonly walksToo?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */
@@ -69,10 +77,18 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** Pressed now, its button would do what it is for: it lights up. */
+  readonly isReady?: boolean;
+  /** What the one who plays has in their right paw for it. */
+  readonly club?: ClubKind;
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
   readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
+  /** Those of the crew who are in it besides the player, drawn as the crew are. */
+  readonly friends?: readonly Friend[];
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
   /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
   readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */
@@ -92,6 +108,8 @@ export interface Minigame {
    * played as if nothing were asked.
    */
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
+  /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
+  beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
@@ -102,7 +120,7 @@ export interface MinigameLeaves {
   /** And each sack, on the castle's own cells. */
   readonly sacks?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe';
 }
 
 /**

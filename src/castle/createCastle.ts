@@ -8,6 +8,7 @@ import { dogArchesFor } from '../heist/dogArches';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
+import { piecesOf, withPieces } from './pieceLevel';
 import { withShutWays, type ShutWay } from './shutWays';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
@@ -77,7 +78,8 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
- * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have.
+ * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
+ * asks for a tower to climb.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   let spare: FloorPlan | undefined;
@@ -86,7 +88,8 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
     if (hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
-      if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
+      // A tower built for the climb always has its window, which spares dressing the castle to find out.
+      if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS ? recipe.climbingTower !== 'one' : climbWindowOf(plan))) return plan;
       spare ??= plan;
     }
     // A friend who cannot be sprung is worse than few beats, or no window: for a jail it goes on looking.
@@ -203,7 +206,9 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
 
 /** What is met in either of two levels. */
 export function bothLevels(one: Level, other: Level): Level {
+  const pieces = one.pieces ?? other.pieces;
   return {
+    ...(pieces && { pieces }),
     surfaceBelow(x, z, top, bottom) {
       const [a, b] = [one.surfaceBelow(x, z, top, bottom), other.surfaceBelow(x, z, top, bottom)];
       return a === undefined || (b !== undefined && b > a) ? b : a;
@@ -223,7 +228,7 @@ export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
   const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
   const dungeon = openDungeon(dressed.dungeon?.places);
-  return { plan, dressed, ground, onLand, dungeon, level: withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), dressed.dungeon?.places, dungeon), start };
+  return { plan, dressed, ground, onLand, dungeon, level: withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(dressed)), dressed.dungeon?.places, dungeon), start };
 }
 
 /** A castle's stone as plain data, which one thread can hand to another. */
@@ -286,6 +291,6 @@ export function openShape({ plan, dressed, storeys: { raised, towers, grilles } 
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, level: withShutWays(withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+  return { ...shape, shut, level: withShutWays(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);
