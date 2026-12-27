@@ -9,6 +9,7 @@ import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer } from './heist/fromAnswer';
+import { withGames } from './heist/games';
 import { called, floorName, nameRooms } from './heist/places';
 import { guessesOf, roomMap } from './heist/stages';
 import { totalTarget } from './heist/plan';
@@ -34,8 +35,9 @@ function show(seed: number) {
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
-    const { plan, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
+    const { plan: told, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
     const names = nameRooms(dressed);
+    const plan = withGames(told, dressed, level, names);
     const map = roomMap(dressed.storeys);
     let guessed = 0;
     const total = totalTarget(plan);
@@ -49,7 +51,7 @@ function show(seed: number) {
       bar.className = beat.kind.replace(' ', '-');
       bar.style.flex = `${beat.target} 0 0`;
       bar.title = beat.words;
-      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}\n${clock(beat.target)}`;
+      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}${beat.game ? ` + ${beat.game.name}` : ''}\n${clock(beat.target)}`;
       bar.style.whiteSpace = 'pre';
       timeline.append(bar);
 

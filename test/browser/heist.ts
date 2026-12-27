@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -106,6 +107,13 @@ for (let i = 0; i < count; i++) {
     isThingSeen = true;
   }
   await placeAt(end);
+  // A minigame in that room is played first.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await placeAt(end);
+  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
   last.set(whose[i], end);
   if (i < count - 1) {

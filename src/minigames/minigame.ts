@@ -55,6 +55,6 @@ export interface Minigame {
   readonly name: Name;
   /** As a person would call it. */
   readonly label: string;
-  /** Begins it somewhere in the castle, or says that the castle has no place for it. The same castle, round and seed always give the same. */
-  begin(castle: OpenCastle, round: Round, seed: number): Playing | undefined;
+  /** Begins it somewhere in the castle, in `room` if one is named, or says that the castle has no place for it. The same castle, round and seed always give the same. */
+  begin(castle: OpenCastle, round: Round, seed: number, room?: string): Playing | undefined;
 }

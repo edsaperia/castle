@@ -8,8 +8,10 @@ export interface HudHandlers { again(): void; round(round: Round): void; another
 
 export interface MinigameHud {
   show(playing: Playing): void;
-  /** The end, with what can be done next, if it is played by itself. */
+  /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
+  /** How it went, for a moment, in a heist, which goes on. */
+  tell(verdict: string): void;
   /** That a castle has no place for it. */
   refuse(words: string): void;
   hide(): void;
@@ -23,7 +25,7 @@ export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameR
     .filter(Boolean).join(' · ');
 }
 
-export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, isAlone: boolean, handlers: HudHandlers): MinigameHud {
+export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, handlers: HudHandlers): MinigameHud {
   const make = <T extends HTMLElement>(tag: string, className: string, parent: HTMLElement) => {
     const element = document.createElement(tag) as T;
     element.className = className;
@@ -49,6 +51,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
   const card = make('div', '', page);
   card.id = 'minigame-card';
   card.hidden = true;
+  let telling: ReturnType<typeof setTimeout> | undefined;
   const jumpWords = jump?.textContent ?? '';
   const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
@@ -90,7 +93,6 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
     },
     end(playing, result) {
       this.hide();
-      if (!isAlone) return;
       card.replaceChildren();
       card.hidden = false;
       make('p', 'minigame-verdict', card).textContent = playing.verdict ?? '';
@@ -101,6 +103,11 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       button(playing.another, handlers.another);
       button('All minigames', handlers.leave);
     },
+    tell(verdict) {
+      put(now, verdict);
+      now.classList.add('shown');
+      telling = setTimeout(() => now.classList.remove('shown'), 2600);
+    },
     refuse(words) {
       this.hide();
       card.replaceChildren();
@@ -109,6 +116,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       button('All minigames', handlers.leave, true);
     },
     hide() {
+      clearTimeout(telling);
       box.hidden = card.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');

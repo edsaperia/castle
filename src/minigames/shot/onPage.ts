@@ -49,8 +49,8 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
 export const shot: Minigame = {
   name: 'shot',
   label: 'The shot',
-  begin(castle, round, seed) {
-    const range = rangeIn(castle.dressed.storeys, castle.level, round, seed);
+  begin(castle, round, seed, room) {
+    const range = rangeIn(castle.dressed.storeys, castle.level, round, seed, room);
     return range && play(castle, range);
   },
 };

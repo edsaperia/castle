@@ -75,7 +75,7 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
   fox.become(animalNamed(who ?? settings.playAs));
   if (spot) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
-});
+}, minigames);
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */

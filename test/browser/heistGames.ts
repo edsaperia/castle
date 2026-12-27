@@ -1,0 +1,80 @@
+// The minigames of a heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
+//   node test/browser/heistGames.ts [folder for pictures, or -]
+// Coming into the room of a beat's shot begins it, with the heist's words away; played out, the heist goes on from there
+// with the same beat, its clock on by what the shot took; and *Start again* in the middle of one stops it. CI does not
+// run it; it needs a global Playwright, as `iphone.ts`.
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+import { playShotOut } from '../helpers/playShot.ts';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
+const outDir = mkdtempSync(join(tmpdir(), 'castle-heist-games-'));
+const limit = { timeout: 120_000 };
+const step = (text: string) => console.log(`ok  ${text}`);
+
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
+const read = <T>(words: string) => page.evaluate((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words) as Promise<T>;
+const until = (words: string, timeout = 30_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
+/** Puts the player in the middle of a room. */
+const goInto = (room: string) => page.evaluate((room: string) => {
+  const { castle, placePlayer } = (window as any).castleChecks;
+  const { storeys } = castle().dressed;
+  const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
+  const [x, y] = storeys.cells.get(own.cells[0]).centre;
+  placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
+}, room);
+
+await page.goto('http://localhost:4393/castle/?heist&seed=1&time=night&season=summer&weather=clear');
+await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+await until('heist.plan?.beats[0].game', 120_000);
+const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');
+assert.equal(await read('minigames.isPlaying'), false);
+step(`the first beat has a shot on its way, at round ${round}`);
+
+await goInto(room);
+await until('minigames.isPlaying');
+await page.waitForFunction(() => document.querySelector('#minigame-task')?.textContent || document.querySelector('#minigame .minigame-task')?.textContent);
+assert.equal(await page.locator('#heist').isVisible(), false);
+const before = await read<number>('heist.clock.elapsed');
+await page.waitForTimeout(900);
+await picture('heist-games-1-the-shot');
+assert.equal(await read<number>('heist.clock.elapsed'), before);
+step('coming into its room begins it, with the heist’s words away and its clock standing');
+
+await playShotOut(page);
+await until('!minigames.isPlaying', 120_000);
+const [took, noises] = await read<[number, number]>('[minigames.playing.result.seconds, minigames.playing.result.noises]');
+await page.waitForFunction(() => document.querySelector<HTMLElement>('#minigame-now')?.classList.contains('shown'));
+await picture('heist-games-2-and-on');
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
+const [beat, elapsed] = await read<[number, number]>('[heist.clock.beat, heist.clock.elapsed]');
+assert.equal(beat, 0);
+assert.ok(elapsed >= before + took + noises * 3 && elapsed < before + took + noises * 3 + 10, `${elapsed} s, after ${before} s and a shot of ${took} s with ${noises} bolts wide`);
+assert.equal(await page.locator('#minigame-card').isVisible(), false);
+step(`the heist goes on with the same beat, ${took.toFixed(0)} s on: "${await page.textContent('#minigame-now')}"`);
+
+await page.evaluate(() => (document.querySelector('#start-again') as HTMLElement).click());
+await until('heist.clock.state === "waiting"');
+await goInto(room);
+await until('minigames.isPlaying');
+await page.evaluate(() => (document.querySelector('#start-again') as HTMLElement).click());
+await until('!minigames.isPlaying && heist.clock.state === "waiting"');
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
+assert.equal(await page.locator('#minigame').isVisible(), false);
+step('Start again begins it afresh, and stops one that is under way');
+
+assert.deepEqual(errors, []);
+step('no errors on the page');
+await browser.close();
+await new Promise<void>((done) => server.httpServer.close(() => done()));

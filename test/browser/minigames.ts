@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -129,28 +130,7 @@ await point('touchMove', [{ x: 610, y: 200, id: 3 }]);
 await point('touchEnd', []);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.bolts === 4, null, { timeout: 10_000 });
 step('the shot steadies while the right thumb is held, and looses a bolt when it lets go');
-/** Turns the bow to each mark, over it by the bolt's fall, and lets go when the ring says that it would hit. */
-await page.evaluate(() => {
-  const { playing } = (window as any).castleChecks.minigames;
-  const { run } = playing;
-  const tick = playing.tick;
-  let heldFor = 0;
-  playing.tick = (seconds: number) => {
-    const mark = run.hitAt.findIndex((at: number | undefined) => at === undefined);
-    const asked = { right: 0, up: 0, press: false, isHeld: false };
-    if (mark >= 0) {
-      const [at, from] = [run.middle(mark), run.camera];
-      const [dx, dy, dz] = [at.x - from.x, at.y + 0.04 - from.y, at.z - from.z];
-      const side = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - run.yaw), Math.cos(Math.atan2(-dx, -dz) - run.yaw));
-      const up = Math.atan2(dy, Math.hypot(dx, dz)) - run.pitch;
-      const gap = Math.hypot(side, up) || 1;
-      const push = Math.min(1, gap / 0.04);
-      heldFor = run.winding === 0 && gap < 0.1 && !(heldFor > 0.5 && run.isOn) ? heldFor + seconds : 0;
-      Object.assign(asked, { right: (-side / gap) * push, up: (up / gap) * push, isHeld: heldFor > 0 });
-    }
-    tick.call(playing, seconds, asked);
-  };
-});
+await playShotOut(page);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.hitAt.some((at: number | undefined) => at !== undefined), null, limit);
 await picture('minigames-8-a-hit');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);

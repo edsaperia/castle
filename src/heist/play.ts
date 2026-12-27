@@ -12,12 +12,14 @@ import { atTheGate, startClock, tick, type Clock } from './clock';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
+import { placeGames } from './games';
+import type { MinigamePlay } from '../minigames/play';
 import { HEIST } from './measures';
 import { nameRooms, type NamedRoom } from './places';
 import { followWay, type Way } from './following';
 import { roomMap, type RoomMap } from './stages';
 import type { CrewName } from './ask';
-import type { Plan, Start } from './plan';
+import type { Beat, Plan, Start } from './plan';
 
 export interface HeistPlay {
   readonly isOn: boolean;
@@ -53,9 +55,10 @@ const CLEARING_SHARE = 4;
 /**
  * `mode` is the heist's own switch, which this puts in the cog's panel `panel`, before `before`. `again` puts the player
  * back at the start, as the cog's *Start again* does. `playAs` makes the player one of the crew, at a spot in the drawing's
- * coordinates if there is one; with nobody named, the one they chose for themselves.
+ * coordinates if there is one; with nobody named, the one they chose for themselves. `minigames` plays the beats that are
+ * minigames.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, page: HTMLElement = document.body): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, minigames: Pick<MinigamePlay, 'begin' | 'stop'>, page: HTMLElement = document.body): HeistPlay {
   const label = document.createElement('label');
   label.className = 'tick';
   label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
@@ -70,6 +73,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
   let clearing: ((ms: number) => boolean) | undefined;
+  /** The minigames being placed in the plan, once it is told. */
+  let placing: ReturnType<typeof placeGames> | undefined;
   let plan: Plan | undefined;
   let names: ReadonlyMap<string, NamedRoom> | undefined;
   let clock = startClock();
@@ -82,12 +87,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let playing: CrewName | undefined;
   let seen: Player | undefined;
   let here: string | undefined;
+  /** The beat whose minigame has begun, and whether it is over. */
+  let game: { beat: number; isOver: boolean } | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
   });
 
   function reset(isAgain = true) {
+    if (game && !game.isOver) minigames.stop();
+    game = undefined;
     clock = startClock();
     way = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
@@ -117,9 +126,38 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     playAs(who, spots.get(who));
   }
 
+  /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
+  function placeMore() {
+    if (!placing || !plan) return;
+    const until = performance.now() + CLEARING_SHARE;
+    let now = placing.next();
+    while (!now.done && performance.now() < until) now = placing.next();
+    if (!now.done) return;
+    placing = undefined;
+    const { beats } = now.value;
+    const isBegun = (i: number) => clock.state !== 'waiting' && i <= clock.beat;
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) ? beat : beats[i])) };
+  }
+
+  /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
+  function beginGame(asked: NonNullable<Beat['game']>): void {
+    const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
+    game = own;
+    const isBegun = minigames.begin(asked.name, asked.round, asked.seed, ({ seconds, noises }) => {
+      own.isOver = true;
+      clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
+      // The player may stand elsewhere in the room now.
+      way = undefined;
+    }, asked.room);
+    if (isBegun) hud.hide();
+    else own.isOver = true;
+  }
+
   function start() {
+    if (game && !game.isOver) minigames.stop();
+    game = undefined;
     if (playing) playAs();
-    [graph, clearing, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, []];
+    [graph, clearing, placing, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
     hud.hide();
     // A castle that was not built round a heist has none: with the switch just turned on, the page is making one that is.
@@ -163,6 +201,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           clearing = undefined;
           plan = planFromAnswer(castle.dressed, graph, castle.level)?.plan;
           names = nameRooms(castle.dressed);
+          placing = plan && placeGames(plan, castle.dressed, castle.level, names);
           map = roomMap(castle.dressed.storeys);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -174,11 +213,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
+      placeMore();
+      if (game && !game.isOver) return;
       const room = here = roomOf(player);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
       if (clock.state === 'waiting' && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
+        if (beat.game && game?.beat !== clock.beat && room === beat.game.room) {
+          beginGame(beat.game);
+          if (!game!.isOver) return;
+        }
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;

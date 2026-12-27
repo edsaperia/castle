@@ -41,6 +41,16 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 
 **Facts** are in the data and checked for order, but no beat leaves or needs one yet: that waits for "a castle that remembers" (#94, system 2).
 
+## Minigames
+
+At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its way: `games.ts` takes a finished plan and gives it back with them, each in a room that the beat goes through or ends in and that has a place for one. It is a part of the beat (`beat.game`) and not a kind of beat, for halls and courts are walked through, and most rooms walked *to* are too small. The heist's rounds ask for the minigame's rounds 2, 3 and 4, and for easier ones where the rooms are too small.
+
+- **It begins as the player comes into the room,** and the heist's words go away. The clock stands, and then goes on by what the shot took, and 3 s more for each bolt gone wide (`HEIST.hush`). The beat's target has the shot's own time added.
+- **Then the same beat goes on,** from where the shot was taken. However badly it goes, the heist does. One who gets there without coming through the room has no shot.
+- **They are placed while the player walks,** a few milliseconds in each picture, for the search takes up to two seconds in all on a computer. A beat already begun is left as it is.
+
+Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
+
 ## The timeline page
 
 `heist.html` shows a castle's plan as a timeline, for any seed (`heist.html?seed=12`, and the castle page's recipe in the address): each beat as a bar as long as its target, then each beat's whole sentence, its stages as they are told and how often the walker who knows only those words guesses, its kind, place, hour, target, the length of its way, and anything the check finds wrong. *Play it* opens the castle with the heist on.

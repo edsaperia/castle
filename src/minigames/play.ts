@@ -21,8 +21,8 @@ export interface MinigamePlay {
   readonly isPlaying: boolean;
   /** A castle that can be walked in now. If the address asks for a minigame, it begins. */
   open(castle: OpenCastle, sky: Sky): void;
-  /** Begins one in the castle being walked in. `done` is told how it went. False if the castle has no place for it. */
-  begin(name: string, round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void): boolean;
+  /** Begins one in the castle being walked in, in one room of it if one is named. `done` is told how it went. False if the castle has no place for it. */
+  begin(name: string, round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string): boolean;
   stop(): void;
   /** Lets time pass in the walk, with the minigame moving the player. `turned` is how far a swipe or the mouse has turned since the last picture. */
   advance(walk: Walk, seconds: number, wish: Wish, isPressed: boolean, turned?: { left: number; up: number }): void;
@@ -40,11 +40,15 @@ export interface MinigamePlay {
 
 /** How long the camera takes to go back to the page's own. */
 const HAND_BACK = 1.1;
+/** And to come from it, when the heist begins one. */
+const COMES_IN = 0.7;
 /** How long over the top before the card comes. */
 const CARD_AFTER = 1.2;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+const between = (a: View, b: View, k: number) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: turnTo(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k) });
 
 /** `surface` is the view: on a phone a touch anywhere on its right half is a press of the button. */
 export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: HTMLElement = document.body): MinigamePlay {
@@ -59,9 +63,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: View | undefined;
   let back = 0;
+  /** Begun by the heist, with the player walking: the page's own camera then, and how much of the way from it is left. */
+  let before: View | undefined;
+  let near = 0;
   let card: ReturnType<typeof setTimeout> | undefined;
 
-  const hud = createMinigameHud(body, document.querySelector<HTMLElement>('#jump'), asked !== undefined, {
+  const hud = createMinigameHud(body, document.querySelector<HTMLElement>('#jump'), {
     again: () => alone(),
     round(next) {
       round = next;
@@ -100,10 +107,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     setGuardsInPlay(undefined);
   }
 
-  function begin(name: string, own: Round, seed: number, done?: typeof told): boolean {
+  function begin(name: string, own: Round, seed: number, done?: typeof told, room?: string): boolean {
     stop();
-    [last, back] = [undefined, 0];
-    playing = castle && minigameNamed(name)?.begin(castle, own, seed);
+    [last, back, near] = [undefined, 0, asked ? 0 : 1];
+    playing = castle && minigameNamed(name)?.begin(castle, own, seed, room);
     told = done;
     isPressed = false;
     held.clear();
@@ -154,19 +161,25 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
-      if (asked) card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
+      if (!asked) hud.tell(own.verdict ?? '');
+      else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
     get doing() { return playing?.body.doing ?? {}; },
     get facing() { return playing?.body.yaw ?? 0; },
     view(own, seconds) {
       if (playing && !playing.result) {
         last = playing.camera(seconds);
+        if (near > 0 && before) {
+          near = Math.max(0, near - seconds / COMES_IN);
+          last = between(before, last, 1 - near * near * (3 - 2 * near));
+        }
         return { ...own, ...last, distance: 10, isFirstPerson: false };
       }
+      before = own;
       if (!last || back <= 0) return own;
       back = Math.max(0, back - seconds / HAND_BACK);
       const k = 1 - back * back * (3 - 2 * back);
-      return { ...own, x: lerp(last.x, own.x, k), y: lerp(last.y, own.y, k), z: lerp(last.z, own.z, k), yaw: turnTo(last.yaw, own.yaw, k), pitch: lerp(last.pitch, own.pitch, k), distance: 10, isFirstPerson: false };
+      return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false };
     },
     draw(seconds, paws) {
       if (playing && minigameStage.latest) playing.draw(minigameStage.latest, seconds, paws);
