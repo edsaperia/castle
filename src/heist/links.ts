@@ -116,8 +116,8 @@ export const darkWords = (by: Beat['who'], forWho: Beat['who']): string => sente
 
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
 export const DOOR_LINES = { near: 'Unbar the door.' } as const;
-/** And near a key, and with it near whoever it is for, or near its door: "Give Dog the key." */
-export const KEY_LINES = { near: 'Take the key.', give: (to: Beat['who']) => `Give ${NAMES[to]} the key.`, open: 'Unlock the door.' } as const;
+/** And near a key, and with it near whoever it is for ("Give Dog the key."; Fox, who tells it, says "Give me the key."), or near its door. */
+export const KEY_LINES = { near: 'Take the key.', give: (to: Beat['who']) => (to === 'fox' ? 'Give me the key.' : `Give ${NAMES[to]} the key.`), open: 'Unlock the door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {

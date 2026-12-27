@@ -286,6 +286,7 @@ describe('the words of a link', () => {
     expect(lines).toContain('Bat brings me the key.');
     expect(lines).toContain('Unbar the door.');
     expect(lines).toContain('Give Dog the key.');
+    expect(lines).toContain('Give me the key.');
     expect(lines.at(-1)).toBe('Unlock the door.');
   });
 });

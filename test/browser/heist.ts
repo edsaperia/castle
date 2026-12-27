@@ -258,8 +258,8 @@ async function keyScene(i: number, isTold: boolean) {
     const floor = at.y - 0.6;
     if (key.handed === 0 && hands[0].beat === i) {
       // In its room, two steps from it and facing it, the line is "Take the key.", and it hangs there to be seen.
-      // Off to the side of the door the key hangs by, so that the one played is not in front of it.
-      const back = { x: at.x + out[0] * 2.4 - out[1] * 0.9, y: floor, z: at.z - out[1] * 2.4 - out[0] * 0.9 };
+      // Straight out from it, so that it is seen over the head of the one played.
+      const back = { x: at.x + out[0] * 2.2, y: floor, z: at.z - out[1] * 2.2 };
       await placeAt(back, facing(back, at));
       if (isTold) await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.', null, { timeout: 10_000 });
       if (pictures && isTold) {
@@ -283,7 +283,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((to: string) => document.querySelector('#heist .heist-line')?.textContent === `Give ${to} the key.`, ({ dachshund: 'Dog', mouse: 'Mouse', bat: 'Bat', fox: 'Fox' } as Record<string, string>)[other], { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'Give me the key.' : `Give ${({ dachshund: 'Dog', mouse: 'Mouse', bat: 'Bat' } as Record<string, string>)[other]} the key.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');
