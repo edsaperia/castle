@@ -111,6 +111,12 @@ addEventListener('heist-cue', (event) => {
   else if (kind === 'wrong') heistMusic.cue('wrong way');
 });
 // And each cut's own: a wipe and an iris are heard as they begin, a straight cut on the instant the picture changes.
+// The countdown: a scene's time added, and its warnings at half a minute and ten seconds left, heard in the music.
+addEventListener('heist-countdown', (event) => {
+  const { added, warning } = (event as CustomEvent<{ added?: number; warning?: 30 | 10 }>).detail;
+  if (added) heistMusic.cue('time added');
+  else if (warning) heistMusic.cue(warning === 30 ? 'half a minute' : 'ten seconds');
+});
 addEventListener('heist-cut', (event) => {
   const { kind, phase } = (event as CustomEvent<{ kind: 'wipe' | 'iris' | 'straight'; phase: string }>).detail;
   if (kind === 'straight' ? phase === 'switch' : phase === 'start') heistMusic.cue(kind === 'straight' ? 'straight cut' : kind);
