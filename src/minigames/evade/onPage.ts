@@ -14,9 +14,10 @@ import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
 import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
+import { roomiest } from './sideView';
 import { withPeople } from './solid';
-import { createEvadeView, type EvadeView } from './view';
-import { EVADE } from './measures';
+import { createLanternLight, type LanternLight } from './lanternLight';
+import { EVADE, WATCHING } from './measures';
 import { habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './words';
 
 /** Steps for each grid unit walked, as heard. */
@@ -24,9 +25,6 @@ const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
 const HABIT = 12;
 const SAID_ANEW = 1;
-/** How far round them the camera may go while they are held up, the best first, and the room it would like there. */
-const HELD_FROM = [1.25, -1.25, 0.8, -0.8, 2, -2, 0] as const;
-const HELD_ROOM = metres(3);
 
 /** What a guard's habits can be told by in a castle: what hangs or stands in the room, and its windows. */
 function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight[] {
@@ -65,15 +63,6 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     const way = facing(player.yaw + aside);
     return (player.x - x) * way.x + (player.z - z) * way.z > metres(0.4);
   }
-  /** The side they are best seen from while they hang there: the first with room for the camera, or else the one with the most. */
-  function roomiest(): number {
-    const { x, y, z, yaw } = run.player;
-    const rooms = HELD_FROM.map((side) => {
-      const way = facing(yaw + side);
-      return { side, room: level.cast?.(x, y + EYE_HEIGHT, z, -way.x, 0, -way.z, HELD_ROOM)?.distance ?? HELD_ROOM };
-    });
-    return rooms.reduce((best, one) => (one.room > best.room ? one : best)).side;
-  }
   const to = beyond(castle, watch);
   /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
   let where = { words: 'ahead', at: -Infinity };
@@ -88,7 +77,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
-  let view: EvadeView | undefined;
+  let view: LanternLight | undefined;
   let [walked, listened, aside] = [0, 0, 0];
   let from: number | undefined;
 
@@ -119,7 +108,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
       // While they hang there, from the side, where both of them can be seen.
       if (run.heldFor === undefined) [aside, from] = [0, undefined];
       else {
-        from ??= roomiest();
+        from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
       const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds);
@@ -153,7 +142,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
         ...guardEars(seconds, run.guards, { x, y, z }),
       ];
     },
-    draw(stage, seconds) { (view ??= createEvadeView(stage, run, level)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, { ...WATCHING[watch.round], heard: EVADE.hearWalking })).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

@@ -112,6 +112,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   };
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
+    // Where one walks, the right thumb looks round: only the button itself is a press.
+    if (playing?.walksToo) return;
     press(`pointer ${event.pointerId}`);
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));

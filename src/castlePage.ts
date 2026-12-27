@@ -48,6 +48,8 @@ import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
 import { climbing } from './minigames/climb/onPage';
+import type { CrewName } from './heist/ask';
+import type { Body as MinigameBody, Spot } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -213,9 +215,13 @@ const KEY = { inside: 1.1, outside: 1.5 } as const;
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
-  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
+  const own: { who: CrewName; at: Spot; friend?: MinigameBody }[] = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
+  // Somebody in the minigame whom nobody plays; by itself, with no heist to say who, one of the others.
+  const friend = minigames.isPlaying || minigames.playing?.result ? minigames.playing?.friend : undefined;
+  const friendIs = friend && (friend.who ?? (fox.animal.name === 'mouse' ? 'fox' : 'mouse'));
+  const others = friend && friendIs ? [...own.filter(({ who }) => who !== friendIs), { who: friendIs, at: friend, friend }] : own;
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
-  for (const { who, at } of others) {
+  for (const { who, at, friend: held } of others) {
     let one = waiting.get(who);
     if (!one) {
       const animal = animalNamed(who);
@@ -224,8 +230,8 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
       one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
       waiting.set(who, one);
     }
-    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true };
-    one.motion.advance(standing, seconds, at.yaw);
+    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: held?.standing ?? true, vy: held?.vy ?? 0 };
+    one.motion.advance(standing, seconds, at.yaw, held?.doing);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
     one.figure.apply(one.motion.pose());
   }

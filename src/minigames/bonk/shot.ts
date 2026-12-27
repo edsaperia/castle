@@ -1,0 +1,30 @@
+// Where a moment with several people in it is best seen from: somewhere round them, with every one of them in plain sight.
+import type { Level } from '../../player/level';
+import type { View } from '../../player/walk';
+import { metres } from '../../scale';
+import { isClearIn } from '../evade/sight';
+import type { Spot } from './lead';
+
+const ROUND = 20;
+const FAR = [metres(3), metres(2.4), metres(1.8)] as const;
+const HIGH = [metres(1.7), metres(2.2)] as const;
+/** Something solid nearer to the camera than this would fill the picture. */
+const CLEAR = metres(0.3);
+
+/** `across` is the way along which they stand, as a yaw: from its side they are apart in the picture. */
+export function shotOf(level: Level, people: readonly Spot[], across: number): View | undefined {
+  const isClear = isClearIn(level);
+  const middle = { x: 0, y: 0, z: 0 };
+  for (const { x, y, z } of people) [middle.x, middle.y, middle.z] = [middle.x + x / people.length, middle.y + y / people.length, middle.z + z / people.length];
+  let best: { view: View; worth: number } | undefined;
+  for (const far of FAR) for (const high of HIGH) for (let k = 0; k < ROUND; k++) {
+    const angle = (k * 2 * Math.PI) / ROUND;
+    const at = { x: middle.x + Math.sin(angle) * far, y: middle.y + high, z: middle.z + Math.cos(angle) * far };
+    if (level.nearest(at.x, at.z, at.y - CLEAR, at.y + CLEAR, CLEAR)) continue;
+    // Their heads, and their middles.
+    const seen = people.flatMap(({ x, y, z }) => [metres(1.3), metres(0.7)].map((up) => isClear(at, { x, y: y + up, z }))).filter(Boolean).length / (people.length * 2);
+    const worth = seen * 3 + Math.abs(Math.sin(angle - across)) * 0.8 + (far / FAR[0]) * 0.3;
+    if (!best || worth > best.worth) best = { worth, view: { ...at, yaw: angle, pitch: -Math.atan2(high - metres(0.75), far) } };
+  }
+  return best?.view;
+}
