@@ -67,6 +67,11 @@ const SEEDS = 2;
 
 /** The climb that a castle has for a round and a seed, if it has a wall for one. */
 export function climbIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): Climb | undefined {
+  return climbsIn(castle, round, seed).next().value ?? undefined;
+}
+
+/** Every climb it has, one on each wall, the one of `climbIn` first. Each wall takes some milliseconds to look at, when it is asked for. */
+export function* climbsIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): Generator<Climb, undefined> {
   let wallAt = wallsOf.get(castle.dressed);
   if (!wallAt) wallsOf.set(castle.dressed, wallAt = wallsIn(castle));
   for (let i = 0; ; i++) {
@@ -74,7 +79,9 @@ export function climbIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Ro
     if (!wall && i >= BEST) return undefined;
     for (let k = 0; wall && k < SEEDS; k++) {
       const climb = layHolds(wall, round, seed + k * 1009);
-      if (climb) return climb;
+      if (!climb) continue;
+      yield climb;
+      break;
     }
   }
 }

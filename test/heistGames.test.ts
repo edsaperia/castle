@@ -7,6 +7,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withGames } from '../src/heist/games';
+import { findOpeningClimb } from '../src/heist/openingClimb';
 import type { Plan } from '../src/heist/plan';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { rangeIn } from '../src/minigames/shot/place';
@@ -51,5 +52,27 @@ describe('the minigames in a heist', () => {
   it('are left out of a plan that has no rounds', () => {
     const bare = { ...told, beats: told.beats.map(({ round: _, ...beat }) => beat) };
     expect(withGames(bare, dressed, level, names)).toEqual(bare);
+  });
+
+  describe('the climb it opens with', () => {
+    const search = () => {
+      const looking = findOpeningClimb({ dressed, level }, graph, told.starts!.find(({ who }) => who === 'fox'), 1, 16);
+      for (;;) {
+        const { done, value } = looking.next();
+        if (done) return value!;
+      }
+    };
+    it('comes out where the fox can walk on to its first beat, about as far as from its own start', () => {
+      const { climb, route } = search();
+      const first = told.beats.find(({ who }) => who === 'fox')!;
+      expect(graph.room[route.path.at(-1)!]).toBe(first.where.room);
+      const { x, y, z } = climb.top.arrival;
+      const [node] = route.path;
+      expect(Math.hypot(graph.x[node] - x, graph.y[node] + z)).toBeLessThan(1);
+      expect(Math.abs(graph.height[node] - y)).toBeLessThan(0.4);
+      // 118 m, against 135 m.
+      expect(route.length).toBeLessThan(first.route.length + 10);
+    });
+    it('is the same again', () => expect(search().climb.holds).toEqual(search().climb.holds));
   });
 });
