@@ -28,6 +28,8 @@ const BESIDE = metres(1.2);
 const IN_HIDE = metres(0.8);
 /** Further on than this, it is another hiding place, and not the same one shuffled about in. */
 const ANOTHER = metres(1.5);
+/** Whoever is walking already goes on from where they are, if that is so near to the start. */
+export const JOINS = metres(4);
 const STEP = 1 / 60;
 
 export interface EvadeRun {
@@ -217,7 +219,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       });
     },
     joins({ x, y, z }) {
-      if (Math.hypot(x - start.x, z - start.z) < metres(4) && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
+      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
     },
   };
 }

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { placeGames } from '../../src/heist/games';
 import { checkPlan } from '../../src/heist/checkPlan';
 import type { Plan } from '../../src/heist/plan';
-import { placeWatches } from '../../src/heist/watches';
+import { beginsAt, placeWatches } from '../../src/heist/watches';
 import { WATCHING } from '../../src/minigames/evade/measures';
 import { parOf, startEvade } from '../../src/minigames/evade/evade';
 import { heistInHooks, type HeistCastle } from './heistCastles';
@@ -46,6 +46,15 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
       });
       expect(new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : []))).size).toBe(plan.beats.filter(({ game }) => game).length);
       expect(checkPlan(plan, castle.dressed, castle.graph, castle.level)).toEqual([]);
+    });
+
+    it('begins by its start, and never where it would have to move them', () => {
+      for (const { game } of plan.beats) {
+        if (!game?.watch) continue;
+        const { watch, room } = game;
+        const from = (x: number, y = 0) => ({ x: watch.start.x + x, y: watch.start.y + y, z: watch.start.z });
+        expect([beginsAt(game, undefined, from(0.9)), beginsAt(game, undefined, from(1.5)), beginsAt(game, room, from(1.5)), beginsAt(game, room, from(4)), beginsAt(game, undefined, from(0, 2))]).toEqual([true, false, true, false, false]);
+      }
     });
 
     it('is always possible, on time, and as early or as late as it is meant to be', () => {

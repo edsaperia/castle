@@ -5,7 +5,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import type { Point } from '../grid/grid';
 import type { NavGraph } from '../guards/navigation';
 import type { Player } from '../player/movement';
-import { parOf } from '../minigames/evade/evade';
+import { JOINS, parOf } from '../minigames/evade/evade';
 import { findWatch, type Through } from '../minigames/evade/place';
 import type { Level } from '../player/level';
 import { createRng } from '../rng';
@@ -19,7 +19,7 @@ import type { Beat, Plan } from './plan';
 const HARDER: readonly (readonly Round[])[] = [[1, 2], [2, 1], [3, 2, 1]];
 /** So many rooms of a round are looked in, at most: a phone does it while the heist goes on. */
 const MOST = 14;
-/** It begins as the player comes this near to its start, or into its room. */
+/** It begins as the player comes this near to its start, or into its room no further from it than whoever walks in may be. */
 const NEAR = metres(2);
 
 /** The ways a beat goes through rooms, from doorway to doorway. */
@@ -76,6 +76,13 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
   return { ...plan, beats };
 }
 
-/** Whether a beat's minigame begins, with the player there: as they come into its room, or a little before, where the guards can be seen from. */
-export const beginsAt = ({ room, watch }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean =>
-  here === room || watch !== undefined && Math.hypot(x - watch.start.x, z - watch.start.z) < NEAR && Math.abs(y - watch.start.y) < metres(0.5);
+/**
+ * Whether a beat's minigame begins, with the player there: as they come into its room. A scene past the guards begins a
+ * little before its room, where the guards can be seen from, or as they come in close by; for one who comes in by some other
+ * way there is none, for its beginning would have to snatch them across the room.
+ */
+export function beginsAt({ room, watch }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean {
+  if (!watch) return here === room;
+  const far = Math.hypot(x - watch.start.x, z - watch.start.z);
+  return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);
+}
