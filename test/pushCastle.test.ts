@@ -129,15 +129,16 @@ describe('a floor to push on in a real castle', () => {
     }
   });
 
-  it('has a puzzle on it, solved in as few moves as it says', () => {
+  // A test for each round, for the last ones take a second or two to solve.
+  it.each([0, 1, 2, 3, 4])('has a puzzle on it, solved in as few moves as it says: round %#', (i) => {
+    expect(castles.length).toBeGreaterThan(0);
     for (const { name, floors } of castles) {
-      floors.forEach((floor, i) => {
-        const puzzle = puzzleOn(floor, ROUNDS[i], 1);
-        expect(puzzle, `${name}, round ${i + 1}`).toBeDefined();
-        expect(solve(puzzle!.board, puzzle!.start)?.length).toBe(puzzle!.best);
-        // At least the round before's least, where the floor is smaller than asked.
-        expect(puzzle!.best).toBeGreaterThanOrEqual([5, 5, 8, 11, 14][i]);
-      });
+      expect(floors).toHaveLength(5);
+      const puzzle = puzzleOn(floors[i], ROUNDS[i], 1);
+      expect(puzzle, `${name}, round ${i + 1}`).toBeDefined();
+      expect(solve(puzzle!.board, puzzle!.start)?.length).toBe(puzzle!.best);
+      // At least the round before's least, where the floor is smaller than asked.
+      expect(puzzle!.best).toBeGreaterThanOrEqual([5, 5, 8, 11, 14][i]);
     }
   });
 });
