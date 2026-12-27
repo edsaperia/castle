@@ -7,8 +7,10 @@ import type { Answer } from '../offering';
 export interface Asks { readonly held: string; readonly next: string; readonly time: string; readonly risk: string }
 
 export interface OfferButtons {
-  /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn: under half, it cannot be pressed yet. */
+  /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn. */
   show(asks: Asks, strengths: readonly number[], ink: string): void;
+  /** Whether they can be pressed: not until both ways are drawn, for whoever only meant to hurry it on. */
+  readyFor(isReady: boolean): void;
   hide(): void;
 }
 
@@ -21,8 +23,7 @@ export function createOfferButtons(box: HTMLElement, answer: (way: Answer) => vo
     button.type = 'button';
     button.className = 'offer-answer';
     button.dataset.answer = way;
-    // The page's own press would only skip.
-    button.addEventListener('pointerdown', (event) => event.stopPropagation());
+    button.disabled = true;
     button.addEventListener('click', () => answer(way));
     return button;
   });
@@ -53,9 +54,9 @@ export function createOfferButtons(box: HTMLElement, answer: (way: Answer) => vo
       document.body.classList.add('offer-asked');
       own.forEach((button, i) => {
         Object.assign(button.style, { opacity: `${strengths[i]}`, borderColor: ink });
-        button.disabled = strengths[i] < 0.5;
       });
     },
+    readyFor(isReady) { for (const button of own) button.disabled = !isReady; },
     hide() {
       row.hidden = true;
       document.body.classList.remove('offer-asked');

@@ -123,6 +123,8 @@ export interface HeistPlay {
   readonly offer: string | undefined;
   /** The offer answered on the plan. Whether the change being played goes on: else another is to begin, at once. */
   answer(way: Answer): boolean;
+  /** The picture opens on whoever goes on: the first of their way is told from now, though the clock still waits. */
+  opens(): void;
   /** The offer's two ways from where it was made, room by room, for the checks: once the guide is on each. */
   readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number }; deeperAt: { x: number; y: number; z: number } } | undefined;
   /** Leaving, after an offer taken or a plan blown. */
@@ -266,7 +268,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   let cut: Cut | undefined;
   /** The scene done, by its beat, and whether the next of the crew is played already. */
-  let changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean } } | undefined;
+  let changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean } } | undefined;
   /** An offer has just been taken, to go deeper. */
   let hasOffered = false;
   /** How many changes there have been since the start. */
@@ -588,6 +590,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return Math.atan2(at.x - graph.x[step], at.z + graph.y[step]);
   }
 
+  /** The one who is played goes on, under the plan, turned to the way they are to go. */
+  function faceTheWay(): true {
+    if (!playing || !seen) return true;
+    const { x, y, z, yaw } = seen;
+    spots.set(playing, { x, y, z, yaw });
+    playAs(playing, { x, y, z, yaw: wayFrom(playing, clock.beat) });
+    return true;
+  }
+
   /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
   function placeMore(share: number) {
     if (!placing || !plan) return;
@@ -743,7 +754,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           thing: item && things.find((one) => one.at === item.at), friend: freed,
           progress: { ...far, offer: { who: playing, out: line(offer.out), deeper: line(offer.deeper) } },
           words: [doneWords(plan, beat, names, missed.has(beat)), offer.words],
-          ...(answering.now === 'press' && { asks: { held: offer.view.held, next: offer.view.next, time: offer.view.time, risk: OFFER_RISK } }),
+          ...(answering.now === 'press' && { tellsTheWay: true, asks: { held: offer.view.held, next: offer.view.next, time: offer.view.time, risk: OFFER_RISK } }),
         };
       }
       const to = plan.beats[beat + 1].who;
@@ -757,7 +768,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: countdown.left < HURRIED, before: changes,
         // Leaving, straight on to the next who is still inside.
         kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), left: countdown.left, isSudden: false }),
-        isSeen: changing.isSeen, isFlown: changing.isFlown,
+        isSeen: changing.isSeen, isFlown: changing.isFlown, tellsTheWay: changing.isSeen && answering.now === 'press',
         thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
         ...(!leaving && !changing.isSeen && freed ? { friend: freed } : {}),
         // Whoever has walked out is seen to be away.
@@ -796,13 +807,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
     },
     get offer() { return offer?.words; },
+    opens() { if (changing) changing.isOpening = true; },
     answer(way) {
       if (!offer || !changing?.isOffer || !seen) return true;
       const { beat, player } = changing;
       if (way === 'out') {
         leave(false);
         // Nobody has any way left to go: they get away from where they are.
-        if (clock.state !== 'done') return true;
+        if (clock.state !== 'done') return faceTheWay();
         getAway(beat, player);
         return false;
       }
@@ -810,7 +822,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const next = plan!.beats[clock.beat].who;
       if (!hasOffered) {
         gather(clock.beat, player);
-        return true;
+        return faceTheWay();
       }
       hasOffered = false;
       changing = { beat, player, isOn: false, isSeen: true, isFlown: next === 'bat' && flight !== undefined && flown === 'not yet' };
@@ -931,6 +943,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Between two scenes: the clock and the guide wait for the change.
       if (changing) {
         if (!changing.isOn) changing.player = player;
+        const beat = plan.beats[clock.beat];
+        if (changing.isOpening && beat && clock.state === 'running') {
+          const floor = Math.floor(player.y / 2 + 0.2) + 1;
+          const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
+          guiding = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds).state;
+          toSay = guided(guiding, guiding.words, player.y);
+          hud.show(plan, clock, held(), { words: guiding.words, mood: guiding.mood });
+          return showCountdown();
+        }
         hud.show(plan, clock, held(), undefined, changing.end?.isOver ? undefined : '', changing.end?.isOver ? ending() : undefined);
         showCountdown();
         return;

@@ -53,7 +53,7 @@
 /* A film has nothing over it. */
 body.in-change #cog,
 body.in-change #help,
-body.in-change #heist,
+body.in-change:not(.change-opens) #heist,
 body.in-change #heist-countdown,
 body.in-change #jump,
 body.in-change #crouch,
@@ -152,4 +152,9 @@ body.heist-ended #heist-plan {
 
 body.offer-asked #heist-says {
   visibility: hidden;
+}
+
+/* The first of the way is told as the picture opens, where the words to skip were. */
+body.change-opens #heist-skip {
+  display: none;
 }

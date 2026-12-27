@@ -121,10 +121,15 @@ try {
   // Every beat of the first round, and then the offer is taken.
   while (!(await now()).isOffered) await doBeat((await now()).beat);
   // On the plan, held until it is answered: a press anywhere else answers nothing.
-  await skipChange(page);
+  // Whoever presses to hurry it on, though it be where *Go deeper* will be, has chosen nothing.
+  for (let i = 0; i < 60 && !await page.evaluate(() => (window as any).castleChecks.scenes.isAsking); i++) {
+    await page.touchscreen.tap(700, 350);
+    assert.ok((await now()).isOffered, `hurried on by ${i + 1} presses, the offer still stands`);
+    await page.waitForTimeout(150);
+  }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isAsking, null, limit);
   await picture('mousehold-offer');
-  await page.touchscreen.tap(420, 120);
+  await page.touchscreen.tap(30, 60);
   await page.waitForTimeout(1200);
   assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
   const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
@@ -132,6 +137,9 @@ try {
   assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more\nOut of time, and the castle is not won$/);
   assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
   await page.tap('.offer-answer[data-answer=out]');
+  // The first of the way is told as the picture opens, before anybody can walk.
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'opening' && getComputedStyle(document.querySelector('#heist')!).visibility === 'visible', null, limit);
+  assert.match((await page.textContent('#heist .heist-line'))!, /\w.*[.,]/);
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);

@@ -231,6 +231,7 @@ const scenes = createScenes({
   prop: (kind, at) => escapeProps.show(kind, at),
   goOn: () => heistPlay.goOn(),
   answer: (way) => heistPlay.answer(way),
+  opens: () => heistPlay.opens(),
   over(isEnd) {
     heistPlay.changed();
     // The finished plan stays on the picture until the table is under it.
