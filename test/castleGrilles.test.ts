@@ -95,9 +95,9 @@ describe('gates and portcullises shut with bars', () => {
     expect(looks).toBeGreaterThan(300);
   });
 
-  it('show the space behind them from both sides, and all that a look through them meets is drawn', () => {
+  it.each([0, 1, 2])('show the space behind them from both sides, and all that a look through them meets is drawn: castle %i', (which) => {
     let [through, backs] = [0, 0];
-    each(castles, (castle) => {
+    each([castles[which]], (castle) => {
       const ray = new THREE.Ray();
       const wrong = new Set<string>();
       for (const grille of castle.dressed.storeys.grilles) {
@@ -139,9 +139,9 @@ describe('gates and portcullises shut with bars', () => {
     expect(backs).toBeLessThan(through / 500);
   });
 
-  it('let nobody through, however fast they come', () => {
+  it.each([0, 1, 2])('let nobody through, however fast they come: castle %i', (which) => {
     let tried = 0;
-    each(castles, (castle) => {
+    each([castles[which]], (castle) => {
       for (const grille of castle.dressed.storeys.grilles) {
         const sides = sidesOf(castle, grille);
         sides.forEach((here, i) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { BAND } from '../src/music/band';
 import { cornerBand, flight, hitAt, hitOf, landing, OPENING, openingScore, performOpening } from '../src/music/game/opening';
 import { GAME_MUSIC } from '../src/music/game/tunes';
@@ -67,14 +67,19 @@ describe('the opening’s music', () => {
     expect(run('landing', 2)).toEqual([OPENING.landing, OPENING.road]);
   });
 
+  const [corner, , , , flying] = performOpening(CASTLE_MUSIC, 1, 10);
+  let small: ReturnType<typeof mix>;
+  let large: ReturnType<typeof mix>;
+  beforeAll(() => { small = mix(corner, { rate: RATE, place: 'corner' }); });
+  beforeAll(() => { large = mix(flying, { rate: RATE }); });
+
   it('is small in its corner and large in flight', () => {
-    const [corner, , , , flying] = performOpening(CASTLE_MUSIC, 1, 10);
-    const small = mix(corner, { rate: RATE, place: 'corner' });
-    const large = mix(flying, { rate: RATE });
     expect(peakOf(large)).toBeLessThan(-1);
     expect(loudness(large, RATE)).toBeGreaterThan(loudness(small, RATE) + 6);
     expect(loudness(small, RATE)).toBeGreaterThan(-32);
-    // Dull, and from one side.
+  });
+
+  it('is dull in its corner, and from one side', () => {
     const above = (channels: readonly Float32Array[]) => {
       const powers = spectrum(channels[0], 65536, Math.round((LEAD_IN + 2) * RATE));
       const from = Math.round((3000 * 65536) / RATE);

@@ -1,6 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { RecipeRequest } from '../src/recipe/recipe';
-import { innerCorners, isHeldUp, looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { innerCorners, isHeldUp, looker, lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 /** Whether the player, 0.125 round, is met by anything from one step up to the top of the head. */
 const isBlocked = ({ level }: Standing, [x, y]: readonly [number, number], floor: number, reach = 0.125) =>
@@ -13,7 +14,7 @@ const CASES: [string, RecipeRequest, number][] = [
 
 describe.each(CASES)('a castle with %s', (_, request, seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle(request, seed); });
+  standInHooks(request, seed, (made) => { castle = made; });
 
   it('is walked along every route to the top room', () => walkEveryRoute(castle));
   it('has no holes, and draws all that can be seen', () => lookRound(castle));
@@ -75,7 +76,7 @@ describe.each(CASES)('a castle with %s', (_, request, seed) => {
 
 describe('an open stairwell', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ stairwells: 2, symmetry: 'mirror', descents: 1 }, 100); });
+  standInHooks({ stairwells: 2, symmetry: 'mirror', descents: 1 }, 100, (made) => { castle = made; });
 
   it('is walked along every route to the top room', () => walkEveryRoute(castle));
   it('has no holes, and draws all that can be seen', () => lookRound(castle));

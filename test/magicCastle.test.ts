@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RecipeRequest } from '../src/recipe/recipe';
-import { innerCorners, isHeldUp, looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { facesOf } from './helpers/castleChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { innerCorners, isHeldUp, looker, lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 const CASES: [string, RecipeRequest, number][] = [
   ['every magic', { magic: 3, greatArches: 3, stairwells: 2, greatTowers: 2, roomSizes: 'large', descents: 1 }, 100],
@@ -9,7 +11,8 @@ const CASES: [string, RecipeRequest, number][] = [
 
 describe.each(CASES)('a castle with %s', (_, request, seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle(request, seed); });
+  standInHooks(request, seed, (made) => { castle = made; });
+  beforeAll(() => { facesOf(castle.dressed); });
 
   it('is walked along every route to the top room', () => walkEveryRoute(castle));
   it('has no holes, and draws all that can be seen', () => lookRound(castle));
@@ -30,7 +33,7 @@ describe.each(CASES)('a castle with %s', (_, request, seed) => {
 
 describe('magic', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1 }, 1); });
+  standInHooks({ magic: 3, greatArches: 2, stairwells: 1, greatTowers: 1 }, 1, (made) => { castle = made; });
 
   it('can be walked, up the stairs in the open too', () => walkEveryRoute(castle));
 
@@ -72,7 +75,7 @@ describe('magic', () => {
 
 describe('the corners of a castle’s buildings', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({}, 1); });
+  standInHooks({}, 1, (made) => { castle = made; });
 
   it('are closed, seen from the open air on any side', () => {
     const { storeys } = castle.dressed;
@@ -98,7 +101,7 @@ describe('the corners of a castle’s buildings', () => {
 
 describe('a room that hangs out over open air', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({}, 3); });
+  standInHooks({}, 3, (made) => { castle = made; });
 
   it('is closed underneath, right to the outside of its walls', () => {
     const { storeys } = castle.dressed;

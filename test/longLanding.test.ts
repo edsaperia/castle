@@ -4,14 +4,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { planFor, type Planned } from '../src/castle/createCastle';
 import { withOpenWells } from '../src/castle/wells';
 import { settle } from '../src/castle/wish';
-import { lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 describe('the castle of seed 372198, two of whose landings are parts of corridors', () => {
   const recipe = { ...settle({ siteKind: 'coast' }, 372194), entrance: 'plain' } as const;
   let planned: Planned;
   let castle: Standing;
   beforeAll(() => { planned = planFor(recipe, 372198); });
-  beforeAll(() => { castle = standCastle(recipe, 372198); });
+  standInHooks(recipe, 372198, (made) => { castle = made; });
 
   it('has its landings in the stairwell and the rest of the corridors as they were, with an arch between', () => {
     const { plan } = planned;

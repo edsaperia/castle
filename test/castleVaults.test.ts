@@ -8,7 +8,8 @@ import type { Point } from '../src/grid/grid';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { facesOf } from './helpers/castleChecks';
-import { lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** Ed's castle of 2026-12-26, "Vaulting that doesn't connect properly", and others with octagons among their cells. */
@@ -42,14 +43,14 @@ describe.each(CASES)('the vaults between an octagon and the cells beside it: %s'
   let castle: DressedCastle;
   let junctions: Junction[];
   let level: ReturnType<typeof createMeshLevel>;
+  beforeAll(() => { castle = dressCastle(firstPlan(recipe, seed)); });
   beforeAll(() => {
-    castle = dressCastle(firstPlan(recipe, seed));
     // Enough of them, and all where Ed stood and where the hunter looked.
     const all = junctionsOf(castle);
     const every = Math.ceil(all.length / 24);
     junctions = all.filter(({ room }, i) => i % every === 0 || seed === 427942 && room === 'corridor-64' || seed === 1 && room === 'chamber-44');
-    level = createMeshLevel(castleSolids(castle));
   });
+  beforeAll(() => { level = createMeshLevel(castleSolids(castle)); });
 
   it('meet without a gap, and no rib or web of them is seen from behind', () => {
     const { tree } = facesOf(castle);
@@ -89,7 +90,7 @@ describe.each(CASES)('the vaults between an octagon and the cells beside it: %s'
 /** Both have a great hall that does not fill all of its vault's bays: in one, a rib hung across an open stairwell. */
 describe.each([['the demo’s', DEMO_RECIPE, 9], ['one across a gorge', { ...DEMO_RECIPE, siteKind: 'gorge', symmetry: 'mirror' }, 35]] as [string, RecipeRequest, number][])('the ribs of a wide hall in %s castle', (_, recipe, seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed); });
+  standInHooks({ ...recipe, entrance: 'gatehouse' }, seed, (made) => { castle = made; });
 
   it('end at the hall’s own walls', () => {
     const { storeys, 'wide halls': { ribs } } = castle.dressed;
