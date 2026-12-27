@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOUSE_NAMES, nameHouse, namedHouses } from '../src/houses';
 import { dyesOf } from '../src/materials/carpets';
-import { housesOf } from '../src/materials/flags';
+import { housesOf, liveryArms } from '../src/materials/flags';
+import { tapestryField } from '../src/materials/tapestries';
 import { bannerCloth } from '../src/materials/heraldry';
 import { HOUSE_ARMS } from '../src/materials/houseArms';
 import { liveryDyes, redye } from '../src/materials/livery';
@@ -79,6 +80,22 @@ describe("a castle that is somebody's", () => {
     const { field } = HOUSE_ARMS.crumb;
     expect(to.ground[2] - to.ground[0]).toBeGreaterThan(0);
     expect(to.ground[0] + to.ground[1] + to.ground[2]).toBeLessThan(field[0] + field[1] + field[2]);
+  });
+});
+
+describe('a heraldic tapestry in a castle that is somebody’s', () => {
+  it('carries the house’s beast on its shields, not a star or a tower', () => {
+    // The same dyes, the arms of two houses: if the arms were not used the two would be the same picture. A pixel differs
+    // where the two are more than 40 apart in red, green and blue together.
+    const dyes = liveryDyes('crumb');
+    const [mice, hounds] = [tapestryField('Heraldic', 1, liveryArms('crumb', 2), dyes), tapestryField('Heraldic', 1, liveryArms('drool', 2), dyes)];
+    let differ = 0;
+    for (let i = 0; i < mice.surface.colour.length; i += 4) {
+      const [a, b] = [mice.surface.colour, hounds.surface.colour];
+      if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 40) differ++;
+    }
+    // Measured 0.21 (the shields' fields and beasts); with the arms ignored, 0.
+    expect(differ / (mice.surface.colour.length / 4)).toBeGreaterThan(0.1);
   });
 });
 

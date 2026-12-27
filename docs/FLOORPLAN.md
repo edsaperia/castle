@@ -101,7 +101,7 @@ A castle of three or four floors has no window high enough, over a wall bare eno
 - **Which stretch of wall:** the nearest on foot to the fox's first stop, no more than 32 cells from the tower's door, and rather near the front, for it to be seen from the road. The road up to the gate bends to its side if the land lets it (`src/castle/approach.ts`): its top can be seen from somewhere on the road in 62 castles of 100, 18 of Mousehold's 20. It is no nearer than 18 m to a gate, not over a river or a gorge, and off the line of the secret passage.
 - **When:** last of all, on a plan that is finished, dug and answered. Its rooms, ways and stairs are listed after the others, and `plan.climbingTower` names them. The stair is an octagon, so the four grid squares round it are cut again, and no others.
 - **The way on** from its window is kept clear of furniture, but for the middles of the rooms that the heist asked for (`roundStops` in `climbWindow.ts`): those keep the tables and shelves that a player knows them by.
-- **If there is no place for it,** `firstHeistPlan` goes on to the next seed's castle. That was so for 0 of 20 seeds of Mousehold, 3 of Belfry Crag, 1 of Houndsmoor, 7 of Goosemere and 3 of Peacock Bridge.
+- **If there is no place for it,** `firstHeistPlan` goes on to the next seed's castle. That was so for 0 of 20 seeds of Mousehold, 3 of Belfry Crag, 1 of Houndsmoor, 7 of Goosemere and 3 of Bearbridge.
 
 The window itself is chosen as in any castle (`src/castle/climbWindow.ts`), but only from the tower's highest chamber.
 

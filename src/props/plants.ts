@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { GardenModel } from '../gardenFitting';
 import { flowerBox, type FlowerTile } from '../materials/flowers';
 import { hash01 } from '../materials/noise';
-import { bar, box } from './parts';
+import { box } from './parts';
 import type { GardenShapes, Shapes } from './garden';
 
 type Flat = readonly [x: number, z: number];
@@ -246,15 +246,14 @@ function clipped({ width: w, height: h }: Pick<GardenModel, 'width' | 'height'>,
 
 export function topiary(shapes: Shapes, model: GardenModel): GardenShapes {
   const { width: w, height: h, design = 'Cone' } = model;
-  if (design !== 'Peacock') return shapes.add('Box hedge', clipped(model, design)).finish();
-  // A bird on a clipped drum, seen from the side: its neck up, and its long tail down behind it.
-  const drum = h * 0.45;
-  const egg = (x: number, y: number, a: number, b: number, c: number, lean = 0) => new THREE.SphereGeometry(1, 12, 8).scale(a, b, c).rotateZ(lean).translate(x, y, 0);
-  shapes.add('Box hedge', lathe(12, 4, (_, up) => w * 0.42 * (up > 0.9 ? 0.86 : 1), drum), egg(0, drum + h * 0.15, w * 0.34, h * 0.13, w * 0.21, 0.2),
-    // Neck, head and beak.
-    bar([[0.2, 0.17], [0.33, 0.3], [0.31, 0.42], [0.36, 0.47]].map(([x, y]) => new THREE.Vector3(x * w, drum + h * y, 0)), w * 0.075, 8), egg(w * 0.37, drum + h * 0.48, w * 0.1, h * 0.05, w * 0.085),
-    new THREE.ConeGeometry(w * 0.035, w * 0.13, 5).rotateZ(-Math.PI / 2).translate(w * 0.5, drum + h * 0.475, 0),
-    egg(-w * 0.5, drum + h * 0.07, w * 0.44, h * 0.075, w * 0.24, 0.42), egg(-w * 0.78, drum - h * 0.06, w * 0.24, h * 0.06, w * 0.3, 0.6));
+  if (design !== 'Bear') return shapes.add('Box hedge', clipped(model, design)).finish();
+  // A bear sitting up on a clipped drum, with his paws on his knees. He looks along x.
+  const drum = h * 0.3;
+  const egg = (x: number, y: number, z: number, a: number, b: number, c: number, lean = 0) => new THREE.SphereGeometry(1, 10, 7).scale(a * w, b * h, c * w).rotateZ(lean).translate(x * w, drum + y * h, z * w);
+  shapes.add('Box hedge', lathe(12, 4, (_, up) => w * 0.46 * (up > 0.9 ? 0.86 : 1), drum), egg(-0.04, 0.2, 0, 0.27, 0.21, 0.29, 0.08),
+    // Head, muzzle and ears.
+    egg(0.02, 0.48, 0, 0.19, 0.115, 0.2), egg(0.19, 0.455, 0, 0.11, 0.05, 0.095),
+    ...[1, -1].flatMap((side) => [egg(-0.03, 0.585, 0.15 * side, 0.05, 0.04, 0.07), egg(0.2, 0.05, 0.19 * side, 0.22, 0.055, 0.1), egg(0.15, 0.27, 0.23 * side, 0.17, 0.045, 0.075, -0.5)]));
   return shapes.finish();
 }
 

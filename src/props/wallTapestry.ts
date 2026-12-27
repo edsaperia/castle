@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { fitTapestry, TAPESTRY, TAPESTRY_DESIGNS, TAPESTRY_UNIT, type TapestryDesign, type Wall } from '../fitting';
-import { housesOf } from '../materials/flags';
+import { housesOf, liveryArms } from '../materials/flags';
 import { liveryDyes, redye } from '../materials/livery';
 import type { HouseName } from '../houses';
 import { BORDER_VERSIONS, carpetBorder, dyesOf, type CarpetDesign } from '../materials/carpets';
@@ -86,7 +86,7 @@ export function wallTapestry(library: MaterialLibrary, wall: Wall, options: Tape
   const house = design === 'Arms and supporters' ? options.house ?? { seed: library.seed, house: 0 } : undefined;
   const livery = options.livery && LIVERIED.has(design) ? options.livery : undefined;
   const houseKey = house ? ` ${house.seed}/${house.house}` : '';
-  const plainField = shared(library, `tapestry field ${design}${houseKey}`, () => {
+  const plainField = () => shared(library, `tapestry field ${design}${houseKey}`, () => {
     const { surface, ...sheet } = tapestryField(design, library.seed, house && housesOf(house.seed)[house.house]);
     return { sheet, surface, material: cloth(surface, 'Tapestry field') };
   });
@@ -99,9 +99,16 @@ export function wallTapestry(library: MaterialLibrary, wall: Wall, options: Tape
   // Painted once in the library's dyes, and dyed again for each house that asks (#213). The arms tapestry's arms are the
   // house's already: only its border and hem are dyed.
   const dyed = (material: THREE.MeshStandardMaterial, surface: Surface) => (livery ? withColours(material, redye({ ...surface, colour: surface.colour.slice() }, dyesOf(library.seed), liveryDyes(livery)).colour, surface) : material);
-  const field = livery && design !== 'Arms and supporters'
-    ? shared(library, `tapestry field ${design}${houseKey} ${livery}`, () => ({ sheet: plainField.sheet, material: dyed(plainField.material, plainField.surface) }))
-    : plainField;
+  // A heraldic tapestry is painted afresh for a house, with its beast on the shields, on the thread that makes the
+  // furnishings while the castle is already walked in (#213); a millefleur is only dyed.
+  const field = livery && design === 'Heraldic'
+    ? shared(library, `tapestry field Heraldic in ${livery}`, () => {
+      const { surface, ...sheet } = tapestryField('Heraldic', library.seed, liveryArms(livery, 2), liveryDyes(livery));
+      return { sheet, material: cloth(surface, 'Tapestry field') };
+    })
+    : livery && design !== 'Arms and supporters'
+      ? shared(library, `tapestry field ${design}${houseKey} ${livery}`, () => ({ sheet: plainField().sheet, material: dyed(plainField().material, plainField().surface) }))
+      : plainField();
   const edge = livery ? shared(library, `tapestry border ${BORDER_OF[design]} ${livery}`, () => ({
     sheet: plainEdge.sheet, strip: dyed(plainEdge.strip, plainEdge.surfaces.strip), corner: dyed(plainEdge.corner, plainEdge.surfaces.corner), hem: hemMaterial(liveryDyes(livery).figure),
   })) : plainEdge;

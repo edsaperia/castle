@@ -16,8 +16,10 @@ const THREAD_GOLD: Colour = [214, 176, 104];
 /** The dyes of a house's cloth: its field deeper for the ground, its second for the second, its metal for the figure. */
 export function liveryDyes(house: HouseName): Dyes {
   const { field, second, metal } = HOUSE_ARMS[house];
+  // The ground as deep as the banners' field and no browner, so that carpet and banner side by side are one blue.
+  const shade = (colour: Colour, by: number): Colour => [colour[0] * by, colour[1] * by, colour[2] * by];
   return {
-    ground: deeper(field),
+    ground: shade(field, 0.8),
     second: deeper(second, 0.72),
     figure: mix(metal, THREAD_GOLD, 0.25),
     accents: [mix(second, [214, 200, 168], 0.4), mix(field, [255, 255, 255], 0.3), mix(field, second, 0.5)],

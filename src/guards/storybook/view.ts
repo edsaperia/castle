@@ -120,7 +120,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
       else bones.keys.scale.setScalar(1);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
-      // Out of a pocket, or, for a peacock's tail, open.
+      // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(Math.max(GONE, out * (2 - out)));
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));

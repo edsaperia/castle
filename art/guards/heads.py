@@ -234,36 +234,21 @@ def owl_behind(M, B, hs):
     for x in (-1, 0, 1): M.tube([p + A(x * .05, -.06, .0), p + A(x * .07, .05, -.10), p + A(x * .08, .08, -.19)], [(.045, .02), (.046, .016), (.03, .012)], 'tail0', ['#6f4c34' if x else '#a87b52', '#f7e9cc'], n=5, tip=.02, soft=.4)
 
 
-# ---------------------------------------------------------------- peacocks: mostly train
-def peacock(M, B, hs, f):
-    C, D = '#2456c8', '#173a92'; z = B.neck; H = B.H0 + A(0, -.03, .04)
-    M.tube([(0, 0, z - .06), (0, .010, z + .02), (0, .024, lerp(z, H[2], .4)), (0, .008, lerp(z, H[2], .75)), H + A(0, .02, -.02), H + A(0, .02, .03)], [.120, .092, .062, .054, .062, .055], ['chest', {'chest': .5, 'neck': .5}, 'neck', 'neck2', 'head', 'head'], [D, C, C, C, C], n=10, soft=.75)
-    st = len(M.V); skull = blend((ell((0, .0, .03), (.100, .118, .105)), 0), (ell((0, -.065, .012), (.064, .070, .060)), .06))
-    ball_head(M, H, skull, [((0, -.100, .010), 60), ((0, -.08, .012), 80), ((0, -.035, .02), 76), ((0, .0, .03), 96), ((0, .02, .03), 140)], lambda r, c: '#fbf7ee' if r in (1, 2) and min(c, 11 - c) in (3, 4) else C, 12, (0, -.132, .012), (0, .112, .03), soft=.8)
-    J = f['jaw']; M.tube([H + A(0, -.105, .024), H + A(0, -.180, .026), H + A(0, -.240, -.012)], [(.042, .036), (.030, .026), (.007, .007)], 'head', '#e6d9b8', n=6, tip=.012, base=True, soft=.5)
-    M.tube([H + A(0, -.100, -.010), H + A(0, -.190, -.012 - J * .0022)], [(.032, .012), (.010, .006)], 'head', '#a89e8c', n=5, tip=.008, base=True)
-    for g in (1, -1): eye(M, g, H + A(g * .066, -.058, .055), (g * .80, -1, .1), (.040, .044, .032), f, C, ('#6b3f1c', '#4a2a12'), brow=D, skin_at=(skull, H), brow_beta=96, brow_thick=.010, lash_w=10, lash_tip=.5, iris_r=66, pupil_r=38, white='#ffffff')
-    for x in (-2, -1, 0, 1, 2):         # its crown
-        q = H + A(x * .014, .030, .15); e = H + A(x * .062, .05 + abs(x) * .008, .33 - abs(x) * .020); M.tube([q, lerp(q, e, .5) + A(0, -.01, 0), e], [.006, .005, .005], 'head', D, n=4); M.ball(e, (.022, .010, .026), 'head', '#2fb7a8', n=6, rows=4)
-    morion(M, H + A(0, .012, .082), .092, hs, (-8, 0, 0), 0, comb=.6)      # his own crown will do for a plume
-    M.swell(st, H, hs['big'])
+# ---------------------------------------------------------------- bears: a great deal of bear, and very small ears for it
+def bear(M, B, hs, f):
+    C, D, L = '#7a4c2c', '#54321e', '#dcb27c'; neck(M, B, C, .115); H = B.H0 + A(0, -.01, .150); st = len(M.V); bend = cheeks(H, f, .10, -.15, -.07)
+    skull = blend((ell((0, .02, .02), (.215, .185, .180)), 0), (both(ell((.120, -.040, -.070), (.112, .110, .095))), .08), (ell((0, -.165, -.055), (.088, .110, .072)), .07))
+    ball_head(M, H, skull, [((0, -.225, -.050), 56), ((0, -.200, -.053), 84), ((0, -.155, -.052), 80), ((0, -.100, -.035), 66), ((0, -.05, -.01), 72), ((0, .0, 0), 92), ((0, .02, 0), 138)], lambda r, c: L if min(c, 15 - c) <= 4 and r < 3 else (D if r >= 5 and min(c, 15 - c) >= 5 else C), 16, (0, -.270, -.050), (0, .205, .03), bend)
+    M.ball(H + A(0, -.268, -.012), (.044, .030, .030), 'head', '#241817', n=8, rows=4, soft=.85)
+    jaw(M, H + A(0, -.09, -.120), [(-.01, .070, .014, 0), (.05, .064, .022, .004), (.11, .050, .018, .010), (.145, .030, .010, .014)], f['jaw'] - 2, L, '#6e2430', '#e0787a', .010, cols=5)
+    lips(M, skull, H, bend, -.13, -.105, .030 * f['smile'], .030 * f['smile'], 70, '#3b2018', .0045)
+    for g in (1, -1):
+        eye(M, g, H + A(g * .088, -.140, .036), (g * .40, -1, .10), (.042, .048, .036), f, C, ('#5a3216', '#37200f'), brow=D, skin_at=(skull, H), brow_beta=94, brow_thick=.020, brow_len=(-46, 50), lash_w=8, iris_r=68, pupil_r=40, white='#fff6e6')
+        ear(M, g, H + A(g * .155, .02, .085), (g * .85, .05, .70), (g * .15, -1, .1), [(0, .056, 0), (.04, .070, 0), (.085, .062, 0), (.115, .034, .004)], f'ear{"L" if g > 0 else "R"}', C, L, rim=D, dish=.75, soft=.6)
+    morion(M, H + A(0, .012, .130), .142, hs, (-5, 0, 0), .95)
+    M.swell(st, H - A(0, 0, .16), hs['big'])
 
 
-def peacock_behind(M, B, hs, fan=False):
-    """The train, let down behind him like a gown, with its eyes on it."""
-    p = B.rig.at('tail0'); R, C = 6, (17 if fan else 9); P = []
-    for r in range(R):
-        t = r / (R - 1); w = lerp(.10, .36, t ** .8); row = []
-        for c in range(C):
-            u = c / (C - 1) * 2 - 1
-            if fan: a = u * 1.95; k = lerp(.06, 1.02 - (.06 if c % 2 else 0) * (r == R - 1), t); row.append(A(math.sin(a) * k, p[1] + .02 + .10 * t + (.012 if c % 2 else 0), p[2] + .16 + math.cos(a) * k))
-            else: row.append(A(u * w, p[1] - .03 + .62 * t ** 1.25 - .05 * u * u * (1 - t), lerp(B.belt + .10, .035, min(1, t * 1.25) ** .75) - .05 * abs(u) * (1 - t) + (.035 if c % 2 else 0) * t))
-        P.append(row)
-    if fan: P = [r[::-1] for r in P]
-    col = lambda r, c: ('#2f9e5a', '#5cc24a')[(c + r) % 2]
-    ws = lambda r, c: ('hips' if fan is True else fan) if fan else ('hips', 'tail0', 'tail1', 'tail2', 'tail3', 'tail4')[r]
-    g = M.grid(np.array(P), ws, col, False, FUR, soft=.4, flip=True)
-    g2 = M.grid(np.array(P) + (A(0, .012, 0) if fan else A(0, 0, -.010)), ws, col if fan else '#1d6a48', False, FUR, soft=.4)
-    for r in range(1, R):
-        for c in range(1 if r % 2 else 0, C, 2):
-            for s, k, up in ((1.0, '#f2c230', .004), (.66, '#1f49b5', .006), (.32, '#101c50', .008)): a = np.arange(9) * 2 * math.pi / 9; [M.decal(x, np.stack([np.cos(a) * .42 * s + min(max(c, .45), C - 1.45), np.sin(a) * .34 * s + r - .32], 1), k, up) for x in ((g, g2) if fan else (g,))]
+def bear_behind(M, B, hs):
+    """What a bear has for a tail."""
+    M.ball(B.rig.at('tail0') + A(0, .035, .02), (.060, .055, .055), 'tail0', '#7a4c2c', n=7, rows=4, soft=.7)

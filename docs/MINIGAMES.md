@@ -84,7 +84,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 | Belfry Crag | 3 | 0, 20 | 6.0 m | 33 m, 38 m |
 | Houndsmoor | 3 | 0, 20 | 6.1 m | 51 m, 57 m |
 | Goosemere | 4 | 0, 20 | 10.4 m | 94 m, 81 m |
-| Peacock Bridge | 4 | 1, 20 | 10.3 m | 86 m, 92 m |
+| Bearbridge | 4 | 1, 20 | 10.3 m | 86 m, 92 m |
 | Owlscar | 5 | 20 | | |
 | Foxhall | 7 | 20 | | |
 

@@ -17,8 +17,9 @@ const SOUNDS = {
   'drool sniffs': { house: 'drool', versions: 3, level: -16, rate: LOW },
   'honk snores': { house: 'honk', versions: 2, level: -16, rate: LOW },
   'honk honks': { house: 'honk', versions: 3, level: -9, rate: LOW },
-  'preen snores': { house: 'preen', versions: 2, level: -24, rate: LOW },
-  'quills rattle': { house: 'preen', versions: 2, level: -17 },
+  'scratch snores': { house: 'scratch', versions: 2, level: -13, rate: LOW },
+  'back rubs': { house: 'scratch', versions: 3, level: -20, rate: LOW },
+  'scratch hums': { house: 'scratch', versions: 3, level: -17, rate: LOW },
   'hoot snores': { house: 'hoot', versions: 2, level: -19, rate: LOW },
   'neck clicks': { house: 'hoot', versions: 3, level: -20 },
   'swank snores': { house: 'swank', versions: 2, level: -22, rate: LOW },
@@ -93,22 +94,25 @@ export function houseSound(name: HouseSound, rate: number, rng: Rng): Float32Arr
       reed(own, rate, rng, 0.15, about(0.4), [pitch * 1.22, pitch * 0.94], 1);
       return own;
     }
-    // He would deny it.
-    case 'preen snores': {
-      sigh(out, rate, rng, 0.05, IN, [1300, 1900], 0.45);
-      sigh(out, rate, rng, outAt, OUT, [1700, 1000], 0.5);
-      rasp(out, rate, rng, { at: 0.5, seconds: 0.7, flaps: [54, 60], throat: [1200, 2300], size: 0.3, wet: 0.7 });
+    // As from the back of a cave, and slower going out: he means to be here until spring.
+    case 'scratch snores': {
+      rasp(out, rate, rng, { at: 0.02, seconds: IN, flaps: [about(17), about(26)], throat: [130, 340, 780], size: 1, wet: 0.3 });
+      sigh(out, rate, rng, outAt, OUT, [520, 260], 0.7);
+      rasp(out, rate, rng, { at: outAt + 0.1, seconds: 0.9, flaps: [about(12), about(8)], throat: [160, 420], size: 0.35, wet: 0.7 });
       return out;
     }
-    // Two hundred quills, faster and faster, and a shiver through them when they are up.
-    case 'quills rattle': {
-      const own = blank(1.1, rate);
-      for (let t = 0.01, n = 0; t < 0.95; n++) {
-        const share = t / 0.95;
-        burst(own, rate, rng, { at: t, size: (0.35 + 0.65 * share) * (0.5 + 0.5 * rng()) * (share > 0.8 ? (1 - share) * 5 : 1), dies: 0.0035, filter: bandPass(rate, 2300 + 2600 * rng(), 2.5) });
-        t += 0.045 - 0.03 * share + 0.008 * rng();
-      }
+    // A broad back and good stone, with a coat between: down, and the quicker way up.
+    case 'back rubs': {
+      const own = blank(1, rate);
+      sigh(own, rate, rng, 0.01, about(0.5), [about(620), 380], 1);
+      sigh(own, rate, rng, 0.56, about(0.36), [420, about(760)], 0.7);
+      grains(own, rate, rng, { count: 60, seconds: 0.9, low: 500, high: 2400, dies: 0.004, size: 0.3 });
       return own;
+    }
+    // Three low notes with his mouth shut, the last of them going down with him.
+    case 'scratch hums': {
+      const tune = [[0, 2, -3], [4, 2, 0], [0, 5, 4]][Math.floor(rng() * 3)];
+      return grunts(rate, rng, 82, tune.map((step, n) => { const at = 2 ** (step / 12); return [n === 2 ? 1.1 : 0.42, at * 0.97, n === 2 ? at * 0.9 : at, MM, n === 2 ? 1 : 0.8, 0.07] as const; }), 0.05);
     }
     // An owl, even so.
     case 'hoot snores': {

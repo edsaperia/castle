@@ -61,13 +61,13 @@ function faults(plan: FloorPlan): string[] {
 describe('the climbing tower', () => {
   // A castle along the edge of its site needs its land first, which takes most of a second.
   it.each([
-    ...['mousehold', 'belfry-crag', 'goosemere', 'peacock-bridge'].flatMap((id) => [1, 6, 11, 16].map((from) => [id, from, 5] as const)),
+    ...['mousehold', 'belfry-crag', 'goosemere', 'bearbridge'].flatMap((id) => [1, 6, 11, 16].map((from) => [id, from, 5] as const)),
     ...[1, 2, 3, 4, 5, 6].map((from) => ['houndsmoor', from, 1] as const),
   ])('stands in %s, from seed %i on for %i: outside its wall, away from the gate, over nothing but ground', (id, from, count) => {
     for (let seed = from; seed < from + count; seed++) expect(faults(heistPlan(id, seed)), `seed ${seed}`).toEqual([]);
   });
 
-  it.each(['mousehold', 'belfry-crag', 'goosemere', 'peacock-bridge'])('always has the window that is climbed to: %s', (id) => {
+  it.each(['mousehold', 'belfry-crag', 'goosemere', 'bearbridge'])('always has the window that is climbed to: %s', (id) => {
     for (const seed of [1, 2, 3, 4]) {
       const plan = heistPlan(id, seed);
       expect(climbWindowOf(plan)?.room, `seed ${seed}`).toBe(plan.climbingTower!.rooms.at(-1));
@@ -81,7 +81,7 @@ describe('the climbing tower', () => {
   });
 
   it('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without', () => {
-    for (const [id, seed] of [['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['peacock-bridge', 2]] as const) {
+    for (const [id, seed] of [['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['bearbridge', 2]] as const) {
       const asked = heistPlan(id, seed);
       const without = planFor({ ...recipeOf(id, seed), climbingTower: 'none' }, seed, true).plan;
       expect(asked.seed).toBe(without.seed);
