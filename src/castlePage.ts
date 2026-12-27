@@ -94,7 +94,7 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
 /** What can be knocked over on the ways of a heist (src/clatter/). */
-const clatter = createClatterPlay();
+const clatter = createClatterPlay(document.body);
 clatter.onCrash(({ at, carries }) => {
   heistPlay.noise();
   // Whoever may be near enough to hear it, such as the guards of a scene.
@@ -589,7 +589,7 @@ function walkAndDraw(now: number) {
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : undefined) ?? acts.doing;
     motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && { feels: clatter.feels }), ...(took && { took }) });
-    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
+    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true });
     const seen = isClimbing ? ownView : minigames.view(ownView, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };

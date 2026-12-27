@@ -49,9 +49,9 @@ export interface PlacingMeasures {
 }
 /** By the round of the heist: closer to the way and more of them. */
 export const PLACING: readonly PlacingMeasures[] = [
-  { room: metres(0.25), every: metres(18), pairs: 0.35, wayIn: metres(1.5), things: metres(1.5) },
-  { room: metres(0.18), every: metres(14), pairs: 0.5, wayIn: metres(1.2), things: metres(1.1) },
-  { room: metres(0.13), every: metres(11), pairs: 0.7, wayIn: metres(1.1), things: metres(1) },
+  { room: metres(0.25), every: metres(13), pairs: 0.35, wayIn: metres(1.5), things: metres(1.5) },
+  { room: metres(0.18), every: metres(12), pairs: 0.5, wayIn: metres(1.2), things: metres(1.1) },
+  { room: metres(0.13), every: metres(10), pairs: 0.7, wayIn: metres(1.1), things: metres(1) },
 ];
 /** They keep so far from each other, but for pairs, from any doorway, and from where a beat begins. */
 export const APART = { others: metres(3), doorway: metres(1), starts: metres(2.6) } as const;

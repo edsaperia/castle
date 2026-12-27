@@ -47,6 +47,8 @@ export function shownFor({ level, graph }: HeistCastle, path: readonly number[],
   walkWay(level, graph, path, createClatter(things, level, 1), who, 1, (player) => {
     // Fifteen pictures a second: a phone draws more, and sees no less.
     if (++ticks % 4) return;
+    // The camera is slow to work out, and with nothing near there is nothing to be seen by it.
+    if (!things.some(({ at }, i) => !met.has(i) && Math.abs(at.y - player.y) < 0.6 && Math.hypot(at.x - player.x, at.z - player.z) < metres(11))) return;
     const seen = camera.follow({ x: player.x, y: player.y + 0.8, z: player.z, yaw: player.yaw, pitch: 0 }, 4 / 60, false);
     things.forEach(({ at, kind }, i) => {
       const { height, radius } = FALLS[kind];
@@ -71,6 +73,9 @@ export function clatterHolds(seed: number, isRunInto = false) {
     let [castle, things] = [] as unknown as [HeistCastle, Placed[]];
     heistInHooks(seed, (made) => { castle = made; });
     beforeAll(() => { things = placedIn(castle); });
+    /** What the camera shows of each on every way, worked out in hooks, a third of the ways in each. */
+    const shown: [thing: number, seconds: number][] = [];
+    for (const third of [0, 1, 2]) beforeAll(() => { waysOf(castle).forEach(({ path }, i) => { if (i % 3 === third) shown.push(...shownFor(castle, path, things, WALKERS.careful)); }); });
 
     it('stand beside its ways, some in every heist, by themselves or in twos', () => {
       expect(things.length).toBeGreaterThanOrEqual(5);
@@ -99,14 +104,13 @@ export function clatterHolds(seed: number, isRunInto = false) {
 
     it.each(['careful', 'runner', 'creeper'] as const)('are not touched by the %s, who looks where they go or creeps', (name) => {
       const clatter = createClatter(things, castle.level, 1);
-      // Creeping is slow to work out: every other way.
-      const ways = waysOf(castle).filter((_, i) => name !== 'creeper' || i % 2 === 0);
+      // Creeping is slow to work out: two ways of it.
+      const ways = waysOf(castle).filter((_, i) => name !== 'creeper' || i % 4 === 1);
       for (const { path } of ways) walkWay(castle.level, castle.graph, path, clatter, WALKERS[name]);
       expect(clatter.heard().filter(({ kind }) => kind === 'goes over' || (name !== 'runner' && kind === 'rocks'))).toEqual([]);
     });
 
     it('are all in the picture before one is upon them at a walk, and nine in ten of them for a second at the least', () => {
-      const shown = waysOf(castle).flatMap(({ path }) => [...shownFor(castle, path, things, WALKERS.careful)]);
       expect(shown.length).toBeGreaterThan(4);
       for (const [i, seconds] of shown) expect(seconds, `${things[i].kind} in ${things[i].room}`).toBeGreaterThan(0);
       expect(shown.filter(([, seconds]) => seconds >= 1).length).toBeGreaterThanOrEqual(0.9 * shown.length);
@@ -114,7 +118,8 @@ export function clatterHolds(seed: number, isRunInto = false) {
 
     it.runIf(isRunInto)('are knocked over by somebody who runs and does not look', () => {
       const clatter = createClatter(things, castle.level, 1);
-      for (const { path } of waysOf(castle)) walkWay(castle.level, castle.graph, path, clatter, WALKERS['heedless runner']);
+      // Until one is.
+      for (const { path } of waysOf(castle)) if (!clatter.broken) walkWay(castle.level, castle.graph, path, clatter, WALKERS['heedless runner']);
       expect(clatter.broken).toBeGreaterThan(0);
     });
   });

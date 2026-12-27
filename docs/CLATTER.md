@@ -13,17 +13,25 @@ Beside the ways of a heist stand things that can be knocked over: **vases** on p
 
 One that goes over comes apart, each piece in its own time (the armour's helmet is last, and rolls on down the corridor, past whoever did it), and the pieces lie there until the heist begins again. They are in nobody's way then. A crash costs `HEIST.hush` on the clock, the same as any other noise in a heist, and a wince. It never ends a heist by itself. Home at the tavern says who knocked over what.
 
+**What is said** (`notice.ts`), in the middle of the picture for a moment:
+
+- "It wobbles! Go round it, or creep by.": the first time that one rocks in a heist.
+- "Crash! Everyone freezes: 3 seconds lost."
+- At home: "The fox knocked over a vase and two suits of armour.", a line for each who did, or "Nobody knocked anything over."
+
+**The camera** leans further over the shoulder, by 45 cm, and a little up, while one stands within 4 m straight before the player, so that their own back doesn't hide it (`FOLLOW.peek` in `src/player/followCamera.ts`).
+
 ## Where they stand
 
 `src/clatter/place.ts` goes along each beat's way and looks for places, by the round (`PLACING` in `measures.ts`):
 
 | Round | Room left | One for every, where there is a place | In pairs | From a doorway one comes in by | From what is to be taken |
 |---|---|---|---|---|---|
-| 1 | 25 cm | 18 m | 35% | 1.5 m | 1.5 m |
-| 2 | 18 cm | 14 m | 50% | 1.2 m | 1.1 m |
-| 3 and later | 13 cm | 11 m | 70% | 1.1 m | 1 m |
+| 1 | 25 cm | 13 m | 35% | 1.5 m | 1.5 m |
+| 2 | 18 cm | 12 m | 50% | 1.2 m | 1.1 m |
+| 3 and later | 13 cm | 10 m | 70% | 1.1 m | 1 m |
 
-*Hard* takes each round's from the next row, and *Easy* from the one before. Over twelve castles that is 17 of them in an easy heist, 19 in a usual one and 20 in a hard one: what bounds them is how many places will do, so they come nearer more than they grow in number.
+*Hard* takes each round's from the next row, and *Easy* from the one before. They come nearer more than they grow in number, for what bounds them is how many places will do.
 
 - **Room left** is between the thing and the body of somebody who walks the middle of **any** way through the castle, not only the heist's. So whoever keeps to the middle never touches one.
 - They stand on the inside of bends, where somebody who cuts the corner would go. **A pair** is one on either side of the way, with a gap to go through.
@@ -39,7 +47,7 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 - **A crash is told** to whoever asks: `clatter.onCrash(({ at, room, by, kind, carries }) => …)`, with the place in the drawing's coordinates and how far it is heard. The page's clock listens, and the page says it again on the window as `heist-noise`, `{ at, carries }`, for guards. `clatter.keepOff(places)` clears those that stand where something else needs room, such as a way past guards.
 - **A new kind** needs a line in `FallKind`, its entry in `FALLS`, a shape for each new piece, its rooms in `place.ts`, its name in `words.ts` and its sounds in `sounds.ts`.
 
-**What fresh players said** (three, 2026-12-27, seeds 3, 9 and 12, with pictures and words only): all of them saw every vase and suit of armour in good time, none knocked one over, and two asked for them to be more in the way. One brushed a candlestick just inside a door, which the fox's own head had hidden. Since then none stands near a door that somebody comes in by, the camera's own sight is asked, they come nearer to the way, and some stand in pairs.
+**What fresh players said** (six, 2026-12-27, with pictures and words only). The first three saw nearly everything in good time, knocked nothing over, and asked for more in the way; one brushed a candlestick by a door that the fox's own head had hidden. The next three rocked two and knocked two over, and found that the funniest part, "easily the best moment". All of them asked for the same two things, which they have since got: to see past the fox, and to be told what a clink meant and what a crash had cost.
 
 ## Checks
 

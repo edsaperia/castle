@@ -2,6 +2,7 @@
 // the player as they walk, heard, and told to whoever counts the noise.
 import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
+import { HEIST } from '../heist/measures';
 import type { HeistPlay } from '../heist/play';
 import type { Player } from '../player/movement';
 import type { Walk } from '../player/walk';
@@ -11,6 +12,7 @@ import { createClatter, type Clatter, type ClatterEvent, type Placed } from './c
 import type { Hardness } from '../heist/hardness';
 import { FALLS, type FallKind } from './kinds';
 import { setClatterInPlay } from './live';
+import { createNotice, NOTICES } from './notice';
 import { standing, type Lying } from './pieces';
 import { placeFallible, suitsOf } from './place';
 import { heardOf } from './sounds';
@@ -32,6 +34,8 @@ export interface ClatterPlay {
   readonly broken: readonly Broken[];
   readonly told: readonly string[];
   onCrash(act: (crash: Crash) => void): void;
+  /** Whether one stands close before somebody, where their own body hides it from the camera behind them. */
+  isBefore(player: Pick<Player, 'x' | 'y' | 'z' | 'yaw'>): boolean;
   /** Takes away those that stand within a metre and a half of places that something else needs clear, such as a way past the guards. */
   keepOff(places: readonly { readonly x: number; readonly y: number; readonly z: number }[]): void;
   readonly clatter: Clatter | undefined;
@@ -39,6 +43,8 @@ export interface ClatterPlay {
 
 /** What is kept clear for something else, round each of its places. */
 const NEEDS = metres(1.5);
+/** What is before somebody: so far ahead, and so far to each side. */
+const BEFORE = { far: metres(4), wide: metres(0.7) };
 /** A wince lasts so long, and a held breath. */
 const [WINCES, HOLDS] = [1.5, 0.7];
 
@@ -48,7 +54,11 @@ const HARDER: Readonly<Record<Hardness, number>> = { easy: -1, usual: 0, hard: 1
 /** A candle burns for as long as it stands. */
 const withFlames = (pieces: readonly Lying[]): readonly Lying[] => [...pieces, ...pieces.filter(({ shape }) => shape === 'candle').map((one): Lying => ({ ...one, shape: 'flame', y: one.y + metres(0.1), turn: [0, 0, 0, 1] }))];
 
-export function createClatterPlay(): ClatterPlay {
+/** `page` is what its few words are put on. */
+export function createClatterPlay(page: HTMLElement): ClatterPlay {
+  const notice = createNotice(page);
+  /** Whether a wobble has been explained in this heist. */
+  let isWarned = false;
   let castle: OpenCastle | undefined;
   let clatter: Clatter | undefined;
   let things: readonly Placed[] = [];
@@ -79,6 +89,14 @@ export function createClatterPlay(): ClatterPlay {
     get told() { return clatter && things.length ? breakagesTold(broken) : []; },
     get clatter() { return clatter; },
     onCrash(act) { acts.push(act); },
+    isBefore({ x, y, z, yaw }) {
+      return clatter?.things.some(({ isOver, placed: { at } }) => {
+        if (isOver || Math.abs(at.y - y) > 0.6) return false;
+        const [dx, dz] = [at.x - x, at.z - z];
+        const [ahead, aside] = [-dx * Math.sin(yaw) - dz * Math.cos(yaw), Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw))];
+        return ahead > 0 && ahead < BEFORE.far && aside < BEFORE.wide;
+      }) ?? false;
+    },
     keepOff(places) {
       clatter?.clear((at) => places.some(({ x, y, z }) => Math.abs(y - at.y) < 1 && Math.hypot(x - at.x, z - at.z) < NEEDS));
       if (clatter) things = clatter.things.map(({ placed }) => placed);
@@ -97,6 +115,7 @@ export function createClatterPlay(): ClatterPlay {
       if (!castle || !heist.isOn || !plan || !graph) {
         if (clatter) {
           clatter = placedFor = undefined;
+          notice.hide();
           show(true);
         }
         return [];
@@ -124,7 +143,8 @@ export function createClatterPlay(): ClatterPlay {
       if (!clatter) return [];
       if (heist.attempt !== attempt) {
         attempt = heist.attempt;
-        [face, broken] = [undefined, []];
+        [face, broken, isWarned] = [undefined, [], false];
+        notice.hide();
         clatter.reset();
         show(true);
       }
@@ -135,10 +155,18 @@ export function createClatterPlay(): ClatterPlay {
         clatter.tick(1 / 60);
       }
       events = [...clatter.heard()];
+      notice.advance(seconds);
       if (face) face = face.left > seconds ? { ...face, left: face.left - seconds } : undefined;
       for (const { kind, at, of } of events) {
         if (kind === 'rocks' && !face) face = { feels: 'alert', left: HOLDS };
+        if (kind === 'rocks' && !isWarned) {
+          isWarned = true;
+          notice.say(NOTICES.rocks);
+        }
         if (kind !== 'goes over') continue;
+        isWarned = true;
+        // Only while there is a clock to take it.
+        if (heist.clock.state === 'running') notice.say(NOTICES.crash(HEIST.hush));
         face = { feels: 'afraid', left: WINCES };
         const { kind: over, room } = things[of];
         broken.push({ who, kind: over });
