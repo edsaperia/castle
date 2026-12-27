@@ -19,7 +19,9 @@ import { endingHeadline, offerWords } from '../src/heist/rounds';
 import { everyGoal } from '../src/heist/scenes/goals';
 import { everyLastLine } from '../src/heist/scenes/words';
 import type { ThingKind } from '../src/play/carry';
-import { aloud, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
+import { INTRO as FIT } from '../src/minigames/fit/words';
+import { INTRO as GLIDE } from '../src/minigames/glide/words';
+import { aloud, beginning, forTheEar, GROANS, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
 import { readPack, recordingsFor } from '../src/narrator/pack';
@@ -59,7 +61,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(27);
-  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS)])).toEqual([]);
+  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), GROANS, FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', beginning(undefined)])).toEqual([]);
 });
 
 describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {

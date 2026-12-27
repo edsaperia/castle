@@ -6,9 +6,10 @@ import { readPack, recordingsFor, type Pack } from './pack';
 export interface Voice {
   /**
    * Says a line: `now`, over whatever is being said; or `after` the word or two that end the phrase, if that is soon.
-   * `begun` is told how many seconds it takes, as it begins; nothing is, if it is not said.
+   * `begun` is told how many seconds it takes, as it begins; nothing is, if it is not said. A direction that comes late is
+   * dropped; a line of a scene, `isStory`, is given longer, for it is as true a little later.
    */
-  say(line: string, when: 'now' | 'after', begun?: (seconds: number) => void): void;
+  say(line: string, when: 'now' | 'after', more?: { readonly begun?: (seconds: number) => void; readonly isStory?: boolean }): void;
   /** Stops within a moment. */
   hush(): void;
   readonly isSpeaking: boolean;
@@ -37,8 +38,8 @@ const KEPT_OPEN = 60;
 const FADE = 0.04;
 /** The phrase being said is let end, if that is within so many seconds; else the new line cuts it off. */
 const SOON = 0.5;
-/** A line that is not begun within so many seconds, while its recordings are opened, is dropped. */
-const LATE = 1;
+/** A line that is not begun within so many seconds, while its recordings are opened, is dropped: a direction, and a line of a scene. */
+const LATE = { direction: 1, story: 4 } as const;
 
 export function createVoice({ speaker, fetchPack }: VoiceOptions): Voice {
   let pack: Pack | undefined;
@@ -96,7 +97,7 @@ export function createVoice({ speaker, fetchPack }: VoiceOptions): Voice {
       // Asked for again at the next line, if it did not come.
       asked ??= fetchPack().then((file) => { pack = readPack(file); }).catch(() => { asked = undefined; });
     },
-    say(line, when, begun) {
+    say(line, when, { begun, isStory = false } = {}) {
       const audio = speaker.context;
       const recorded = pack && recordingsFor(line, pack);
       if (!audio || !recorded) {
@@ -107,7 +108,7 @@ export function createVoice({ speaker, fetchPack }: VoiceOptions): Voice {
       const own = ++turn;
       const since = audio.currentTime;
       void Promise.all(recorded.map(({ key }) => bufferOf(audio, key))).then((buffers) => {
-        if (own !== turn || audio.currentTime - since > LATE) return;
+        if (own !== turn || audio.currentTime - since > (isStory ? LATE.story : LATE.direction)) return;
         const start = clear(audio, when === 'now') + 0.02;
         last = line;
         let at = start;
