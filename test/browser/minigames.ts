@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
+import { playGlideOut } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -122,6 +123,33 @@ await upright.touchscreen.tap(200, 600);
 await upright.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.happenings.length > 0, null, { timeout: 10_000 });
 await upright.close();
 step('on an upright phone it is drawn sideways, and a tap on its right half presses the button');
+
+// The glide: the bat flies it, whoever is played, and the left thumb steers.
+await page.goto('http://localhost:4396/castle/?minigame=glide&round=1&seed=6&time=night');
+await isBegun();
+await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'bat' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
+const words = await Promise.all(['#minigame', '#minigame-now', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+words.forEach((a, i) => words.slice(0, i).forEach((b) => {
+  assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
+}));
+await point('touchStart', [{ x: 120, y: 280, id: 5 }]);
+await point('touchMove', [{ x: 172, y: 280, id: 5 }]);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.right > 0.6, null, { timeout: 10_000 });
+await point('touchStart', [{ x: 172, y: 280, id: 5 }, { x: 600, y: 200, id: 6 }]);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.flaps === 4, null, { timeout: 10_000 });
+await point('touchEnd', []);
+step('the glide is the bat’s: the left thumb steers, a tap on the right flaps, and its words keep clear');
+await picture('minigames-g1-the-glide');
+await playGlideOut(page);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 9, null, limit);
+await picture('minigames-g2-by-the-castle');
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
+await picture('minigames-g3-in');
+const glideCard = await page.textContent('#minigame-card');
+assert.match(glideCard!, /In at the window.*in the plan.*middle.*Again.*Round 2.*Another window/s);
+const [inside, landed] = [await run<{ x: number; y: number; z: number }>('minigames.playing.ends'), (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number)];
+assert.ok(Math.hypot(inside.x - landed[0], inside.y - landed[1], inside.z - landed[2]) < 0.1, `the bat is at ${landed}, and the glide ends at ${JSON.stringify(inside)}`);
+step(`a glide played out ends inside: "${glideCard!.slice(0, 80)}…"`);
 
 // The shot: held to steady, let go to shoot.
 await page.goto('http://localhost:4396/castle/?minigame=shot&round=1&seed=6&time=night');

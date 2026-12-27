@@ -18,6 +18,7 @@ let outDir = process.argv[4];
 if (!outDir) await build({ logLevel: 'silent', build: { outDir: outDir = mkdtempSync(join(tmpdir(), 'castle-playtest-')), emptyOutDir: true } });
 await preview({ logLevel: 'silent', build: { outDir }, preview: { port: port + 1, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+/** So many of a move, unless it asks for others: `pictures=2` is quicker. */
 const PICTURES = 6;
 
 interface Session { page: any; count: number }
@@ -89,9 +90,10 @@ async function play(own: URLSearchParams): Promise<string> {
     Object.assign((window as any).playtest, { right, up, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2) });
     return from;
   }, { right, up, moments });
+  const count = Math.min(PICTURES, Math.max(1, Number(own.get('pictures') ?? PICTURES)));
   const taken = [];
-  for (let i = 1; i <= PICTURES; i++) {
-    const at = (long * i) / PICTURES;
+  for (let i = 1; i <= count; i++) {
+    const at = (long * i) / count;
     await page.evaluate((until: number) => new Promise<void>((done) => {
       const { minigames } = (window as any).castleChecks;
       const look = () => {

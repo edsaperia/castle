@@ -81,6 +81,8 @@ export function layGlide(course: Course, level: Level): Glide {
   const rng = createRng(seed * 31 + round * 7 + 3);
   // The room narrows before a narrow place and widens after it no faster than one can fly.
   const tube = air.map((free) => Math.max(0.1, Math.min(FURTHEST_OFF, free - KEEPS_OFF)));
+  // At its end is the window, and nowhere else.
+  tube[tube.length - 1] = 0.1;
   for (let i = 1; i < tube.length; i++) tube[i] = Math.min(tube[i], tube[i - 1] + 0.35 * SPACING);
   for (let i = tube.length - 2; i >= 0; i--) tube[i] = Math.min(tube[i], tube[i + 1] + 0.35 * SPACING);
   const airAt = (s: number) => {
