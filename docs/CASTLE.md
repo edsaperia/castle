@@ -73,7 +73,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `copies.ts` | Many copies of one shape drawn at once, each in its own room's light, and all flames |
 | `glassTiles.ts`, `glassSheet.ts` | Which stained glass is in which window, and its pictures |
 | `castleLight.ts` | The shader that lights the stone |
-| `carriedLight.ts` | The player's own light |
+| `carriedLight.ts` | The player's own light, stronger in a heist |
 | `shafts.ts` | Light shafts from the windows near the player |
 | `cloths.ts`, `clothsView.ts` | Its flags, pennants and banners, and their drawing ([FLAGS.md](FLAGS.md)) |
 | `sight.ts` | Which rooms can be seen from a place |

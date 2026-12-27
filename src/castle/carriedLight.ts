@@ -10,6 +10,8 @@ import type { View } from '../player/walk';
 export const CARRIED_REACH = 3;
 /** On the scale of `Lamp.strength`: rather less than a wall torch. */
 export const CARRIED_STRENGTH = 0.5;
+/** So much stronger in a heist, whose player has to find the way in the dark. */
+export const CARRIED_IN_A_HEIST = 4;
 /** Where the hand is from the eye. It is nearer than the body's side, so that it is never beyond a wall. */
 const HAND = { ahead: 0.1, right: 0.06, down: 0.3 };
 /** Between these, as light on a face, what is lit already takes from none of the carried light to all of it. */

@@ -1,3 +1,4 @@
+import { CARRIED_IN_A_HEIST } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -231,6 +232,8 @@ const scenes = createScenes({
   },
   prop: (kind, at) => escapeProps.show(kind, at),
   goOn: () => heistPlay.goOn(),
+  answer: (way) => heistPlay.answer(way),
+  opens: () => heistPlay.opens(),
   over(isEnd) {
     heistPlay.changed();
     // The finished plan stays on the picture until the table is under it.
@@ -868,6 +871,8 @@ function walkAndDraw(now: number) {
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();
+    // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
+    view.brighten(heistPlay.isOn && !scenes.isPlaying ? CARRIED_IN_A_HEIST : 1);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
