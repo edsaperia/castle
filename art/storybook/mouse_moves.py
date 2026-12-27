@@ -83,25 +83,25 @@ def stand(t):
     return a
 
 
-@clip('look', 2.8, 56)
+@clip('look', 2.8, 48)
 def look(t):
     """Up on its toes to listen, all at once: here, there, and behind; still as a post between."""
     up = float(keys(t, (0, 0), (.05, 1.12), (.08, 1), (.84, 1), (.92, -.15), (1, 0)))
     y = float(keys(t, (0, 0), (.10, 0), (.13, 46), (.34, 46), (.38, -44), (.62, -44), (.65, 8), (.84, 8), (.9, 0), (1, 0)))
     body_ = float(keys(t, (0, 0), (.13, 0), (.18, 10), (.36, 10), (.42, -10), (.64, -10), (.69, 0), (1, 0)))
-    a = body(at=(0, -.012 * up, .024 * up - .006), hips=(2 - 4 * up, 0, -4 + body_ * .3), spine=(1 - 3 * up, 0, 2 + body_ * .3), chest=(3 - 6 * up, 0, 3 + body_ * .4), neck=(-2, 0, 0), head=(2 - 5 * up, 4 - 6 * up, y - body_))
-    a.foot('L', .064, -.012, 0, 26 * max(0, up), 10).foot('R', .060, .012, 0, 26 * max(0, up), 9)
-    paws(a, z=.395 + .012 * up, fwd=.160)
+    a = body(at=(0, -.022 * up, .062 * up - .006), hips=(2 - 5 * up, 0, -4 + body_ * .3), spine=(1 - 4 * up, 0, 2 + body_ * .3), chest=(3 - 9 * up, 0, 3 + body_ * .4), neck=(-2, 0, 0), head=(2 - 5 * up, 4 - 6 * up, y - body_))
+    a.foot('L', .064, -.012, 0, 50 * max(0, up), 10).foot('R', .060, .012, 0, 50 * max(0, up), 9)
+    paws(a, z=.395 + .040 * up, fwd=.150)
     a.curl(.62)
     turn = float(keys(t, (0, 0), (.2, 0), (.24, 1), (.3, 0), (.46, 0), (.5, 1), (.56, 0), (1, 0)))
     a.ears(-12 * up, -8 * up, right=-12 * up + 16 * turn)
     pricked(a, max(0, min(1, up)))
-    keep_keys(a, 0, up=26 * up, wag=0)
-    a.cloth(1)
+    keep_keys(a, 0, up=44 * up, wag=0)
+    a.cloth(1 + 6 * max(0, up))
     return a
 
 
-@clip('preen', 5.6, 70)
+@clip('preen', 5.6, 56)
 def preen(t):
     """Its own habit: it fetches the keys round with its tail, counts them, one, two, three, looks up in horror, counts again
     quickly, and breathes out: all there."""
@@ -151,8 +151,9 @@ def walk(t):
     """Two steps to anybody else's one, on its toes, with its paws tucked up and its head quite still, except that it is looking."""
     duty = .50
     reach = WALK * duty
-    a = hips_over(t, reach * .45, reach * .55, duty, .024, .034, .005, 7, 8, 4, .044, 4, 40)
-    a.level_head((2 + 1.5 * cos(t, .16, 2), 2.5 * wave(t, .1), 0), .92)
+    a = hips_over(t, reach * .45, reach * .55, duty, .024, .032, .011, 9, 14, 7, .040, 4, 42)
+    # Its head goes from side to side in jerks, a look with every step.
+    a.level_head((1 + 3 * cos(t, .16, 2), 4 * wave(t, .1), 13 * max(-1, min(1, 2.2 * wave(t, .1)))), .92)
     b = cos(t, .06, 2)
     paws(a, out=.052, fwd=.160 + .006 * wave(t), z=.385 + .010 * b)
     a.curl(.5)
@@ -175,7 +176,7 @@ def run(t):
         a.hand(side, (.100, -.150 - .045 * k, .420 + .035 * k), (.9, .3, -.6), (-.05, -1, .35 + .3 * k), (0, -.3, -1))
     a.curl(.05)
     a.ears(48 + 8 * cos(t, .3, 2), 8)
-    a.tail(2 + 9 * cos(t, .22, 2), 0, 3 - 4 * cos(t, .42, 2), 0, wag=5, late=.35, along=.09, t=t).hangs((-68 + 16 * cos(t, .5, 2), 9 * wave(t, .4), 0))
+    a.tail(-20 + 4 * cos(t, .22, 2), 0, 3 - 1.5 * cos(t, .42, 2), 0, wag=2, late=.35, along=.09, t=t).hangs((-38 + 5 * cos(t, .5, 2), 4 * wave(t, .4), 0))
     a.cloth(46 + 7 * cos(t, .3, 2), 4 * wave(t, .2), 7, t, n=2)
     return a
 
@@ -190,14 +191,14 @@ def crouch(t):
     """As small as it goes, over its keys, with only its head moving, and that in jumps."""
     b = wave(t, 0, 5)
     y = float(keys(t, (0, 0), (.24, 0), (.27, 24), (.50, 24), (.53, -22), (.78, -22), (.81, 0), (1, 0), loop=True))
-    a = low_down((0, 0, -.012 + .0015 * b), 1.05)
-    a.foot('L', .075, -.055, 0, 0, 16, 26).foot('R', .072, .040, 0, 26, 12, 26)
-    a.level_head((-4 + b * .6, 3, y), .95)
-    own_tail(a, (0, -.205, .245))
+    a = body(at=(0, .050, -.098 + .0015 * b), hips=(40, 0, 0), spine=(14, 0, 0), chest=(17, 0, 0), neck=(-10, 0, 0))
+    a.foot('L', .088, -.030, 0, 0, 20, 40).foot('R', .084, .030, 0, 22, 16, 40)
+    a.level_head((2 + b * .6, 3, y), .95)
+    p = a.p.solved['chest'][1]
+    own_tail_at(a, p[1] - .165, max(.10, p[2] - .10 - F.LIFT)).hangs((74, 0, 0))
     a.curl(.75)
-    a.ears(-4, -2)
-    pricked(a, .55)
-    a.cloth(-3, 0, 1, t)
+    a.ears(38 - 30 * abs(y) / 24, 10)
+    a.cloth(2, 0, 1, t)
     return a
 
 
@@ -218,37 +219,37 @@ def creep(t):
     ph = (2 * gone) % 1
     duty, stride = .50, G / 2
     reach = stride * duty
-    a = low_down((0, -ahead, -.012 + .030 * still + .006 * cos(ph, 0, 2) * (1 - still)), 1 - .42 * still)
+    a = low_down((0, -ahead, -.022 + .084 * still + .008 * cos(ph, 0, 2) * (1 - still)), 1.12 - .99 * still)
     for side, f in (('L', ph), ('R', ph + .5)):
         y, z, q = step(f, reach * .5, reach * .5, duty, .022, 4, 38, 40)
-        a.foot(side, .046, y - ahead, z, q, 8, 16)
+        a.foot(side, .046, y - ahead, z, max(q, 34 * still) if z < .001 else q, 8, 16)
     turn = float(keys(t, (0, 0), (.62, 0), (.655, 30), (.77, 30), (.805, -26), (.93, -26), (.98, 0), (1, 0)))
     a.level_head((-3 - 4 * still, 0, turn), .95)
     p = a.p.solved['chest'][1]
     y0, z0 = p[1] - .205, p[2] - .032 - F.LIFT
-    own_tail_at(a, y0, z0)
+    own_tail_at(a, y0, z0).hangs((40 * (1 - still) + 6, 0, 0))
     a.curl(.75)
-    a.ears(16 * (1 - still) - 12 * still, 4 - 9 * still)
+    a.ears(40 * (1 - still) - 14 * still, 8 * (1 - still) - 9 * still)
     pricked(a, still)
-    a.cloth(4 + 9 * (1 - still), 0, 3 * (1 - still), t, n=4)
+    a.cloth(6 + 8 * (1 - still), 0, 4 * (1 - still), t, n=4)
     return a
 
 
 def own_tail_at(a, y, z):
     """Its own tail in its paws, wherever its body has got to."""
     o = a.p.solved['hips'][1]
-    a.p.chain(F.TAIL, [o + A(.02, .095, -.03), o + A(.13, .165, -.04), o + A(.262, .05, -.04), o + A(.245, -.09, .01), (.12, y + .035, z), (.03, y - .03, z + .04), (-.07, y, z + .10)])
+    a.p.chain(F.TAIL, [o + A(.03, .110, -.080), o + A(.15, .190, -.090), o + A(.270, .06, -.070), o + A(.245, -.09, .00), (.12, y + .035, z), (.03, y - .03, z + .04), (-.07, y, z + .10)])
     a.hand('L', (.062, y + .03, z + .005), (1, .4, -.3), (-.7, -.6, .1), (-.2, .5, -.5), of='world')
     a.hand('R', (.062, y + .015, z + .02), (1, .4, -.3), (-.7, -.6, .1), (-.2, .5, -.5), of='world')
     return a.hangs((8, 0, 0))
 
 
-@clip('set off', .24, 12)
+@clip('set off', .30, 15)
 def set_off(t):
     """No thought at all: it is gone, and the rest of it follows."""
-    k = float(keys(t, (0, 0), (.30, 1), (1, 0)))
-    go = ease((t - .25) / .75)
-    a = body(at=(0, .012 * k - .02 * go, -.030 * k - .008), hips=(6 * k + 26 * go, 0, 0), chest=(6 * k, 0, 0), neck=(-6 * go, 0, 0))
+    k = float(keys(t, (0, 0), (.38, 1), (.8, 0), (1, 0)))
+    go = ease((t - .40) / .60)
+    a = body(at=(0, .034 * k - .02 * go, -.066 * k - .008), hips=(16 * k + 26 * go, 0, 0), chest=(14 * k, 0, 0), neck=(-6 * go, 0, 0))
     a.foot('L', .040, -.050 * go - .01, .02 * go, 0, 5).foot('R', .040, .015 + .055 * go, 0, 36 * go + 8 * k, 5)
     a.level_head((-2, 0, 0), .9)
     paws(a, out=.06 + .03 * go, fwd=.165 + .02 * go, z=.395 + .02 * go)
@@ -342,7 +343,7 @@ def land(t):
     """Flat as a cushion, and up again before anybody can have seen."""
     k = float(keys(t, (0, .3), (.18, 1), (.34, .85), (.70, -.10), (1, 0)))
     late = float(keys(t, (0, 1), (.34, .12), (.62, .30), (1, 0)))
-    a = body(at=(0, .012 * k, -.078 * max(k, 0) - .006), hips=(24 * k, 0, 0), chest=(12 * k, 0, 0), neck=(-4 * k, 0, 0))
+    a = body(at=(0, .024 * k, -.104 * max(k, 0) - .006), hips=(34 * k, 0, 0), chest=(18 * k, 0, 0), neck=(-4 * k, 0, 0))
     a.foot('L', .064 + .014 * max(k, 0), -.012, 0, 0, 14, 26 * max(k, 0)).foot('R', .060 + .014 * max(k, 0), .012, 0, 0, 14, 26 * max(k, 0))
     a.level_head((10 * k * (1 - t), 0, 0), .85)
     for q in 'LR':
@@ -357,35 +358,37 @@ def land(t):
 # ---------------------------------------------------------------- on walls, ceilings and ropes
 
 HIGH = m(.45)         # how much higher than its own feet would have it, so as to be where a taller climber's chest is
-UP = .26              # metres climbed in a reach of each paw
+UP = .28              # metres climbed in a reach of each paw
 
 
 def climbing(t, up=0., along=0., still=False):
-    """Flat to the wall and up it like something wound up. Its head is too big for this, so it leans out and looks aside."""
-    duty = .64
-    reach, away = m(UP) * duty / 2, m(.26) * duty / 2
-    pull = wave(t, .08)
-    a = body(at=(.010 * pull * up + .014 * along * wave(t, .1, 2), -.004, .010 * cos(t, .04, 2) * up + HIGH), hips=(-3, 9 * pull * (up + along), 0), spine=(-7, -6 * pull * (up + along), 0),
-             chest=(-13, -7 * pull * (up + along), -5 * pull * up), neck=(-4, 0, 14), head=(-2, 5, 56 + 5 * pull))
+    """Up a wall like something wound up: a paw flung high, the whole of its back bent after it, a haul, and the next. Its head
+    is too big for this, so it leans out and looks aside."""
+    duty = .66
+    reach, away = m(UP) * duty / 2, m(.28) * duty / 2
+    pull = wave(t, .04)
+    haul = cos(t, .10, 2)
+    a = body(at=(.030 * pull * up + .036 * along * wave(t, .12, 2), -.012 + .005 * haul, .018 * haul * up + .018 * along * haul + HIGH), hips=(-3, 15 * pull * up + 13 * along * haul, 0), spine=(-7, -11 * pull * up - 8 * along * haul, 0),
+             chest=(-13, -14 * pull * up - 9 * along * haul, -8 * pull * up), neck=(-4, 0, 14), head=(-2 - 5 * haul, 5 - 6 * pull * up, 56 + 9 * pull))
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.146 + sg * along * away * off, WALL + .038 + .035 * lift, .456 + HIGH + up * reach * off + along * .03 * lift), (1, .5, -.6), (.10, 0, 1), (0, -1, 0), of='world')
+        a.hand(q, (.140 + sg * along * away * off, WALL + .038 + .050 * lift, .450 + HIGH + up * reach * off + along * .05 * lift), (1, .5, -.6), (.10, 0, 1), (0, -1, 0), of='world')
     for q, ph in (('R', .06), ('L', .56)):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
-        a.leg(q, (sg * (.105 + sg * along * away * off * .8), WALL + .1085 + .025 * lift, .115 + HIGH + up * reach * off * .8), (sg * 1, -.35, .35), euler(-58, 0, sg * 22))
+        a.leg(q, (sg * (.105 + sg * along * away * off * .8), WALL + .1085 + .035 * lift, .108 + HIGH + up * reach * off * .66), (sg * 1, -.35, .35), euler(-58, 0, sg * 22))
     a.curl(.15)
-    a.tail(-50, 18 - 12 * pull, 9, 5 - 4 * pull, wag=0 if still else 7, late=.2, t=t).hangs((4, 6 * pull, 0))
-    a.ears(16, 6)
-    a.cloth(4, 5 * pull, 1.5, t)
+    a.tail(-72, 14 - 22 * pull, 13, 5 - 6 * pull, wag=0 if still else 7, late=.2, t=t).hangs((4, 6 * pull, 0))
+    a.ears(18 + 10 * haul, 6)
+    a.cloth(15 + 4 * haul, 3 * pull, 1.5, t)
     return a
 
 
-clip('climb', UP / .7, 20, loops=True, goes=UP)(lambda t: climbing(t, 1))
-clip('climb along', .26 / .7, 20, loops=True, goes=.26)(lambda t: climbing(t, 0, 1))
+clip('climb', UP / .7, 24, loops=True, goes=UP)(lambda t: climbing(t, 1))
+clip('climb along', .28 / .7, 24, loops=True, goes=.28)(lambda t: climbing(t, 0, 1))
 
 
 @clip('cling', 2.4, 24, loops=True)
@@ -415,9 +418,10 @@ def under(t, going):
         u = (t + ph + .56) % 1
         a.leg(q, (sg * .085, .150 - r * hold(u, duty) * .85, top - .044 - .030 * lifted(u, duty) * going), (sg * .7, -.2, -1), euler(180, 0, 0))
     a.curl(.45)
-    a.tail(-78, 0, 3, 0, wag=6 + 5 * going, late=.2, t=t, along=.1)
-    a.ears(-10, 6)
-    a.cloth(84, 3 * wave(t, .2) * going, 2, t)
+    a.tail(-70, 0, 3, 0, wag=6 + 5 * going, late=.2, t=t, along=.1)
+    a.ears(-24, -4)
+    pricked(a, 1)
+    a.cloth(58, 5 * wave(t, .2) * going, 2, t)
     return a
 
 
@@ -440,14 +444,14 @@ def roping(t, going, pulled=0.):
     duty = .62
     r = m(ROPE) * duty / 2 * going
     p, kick = wave(t, .05) * going, wave(t, .22, 2) * going
-    a = body(at=(.006 * p, .156, GRIP - .455 - F.LIFT), hips=(6 + 16 * pulled, 8 * wave(t, .16) * going, 0), spine=(-6, -4 * p, 0), chest=(-14 + 4 * pulled, -6 * p, 5 * p), neck=(-6, 0, 12), head=(-4, 4 + 3 * p, 52))
+    a = body(at=(.006 * p, .164 + .006 * pulled, GRIP - .455 - F.LIFT), hips=(6 + 16 * pulled, 17 * wave(t, .16) * going, 0), spine=(-6 + 5 * kick, -9 * p, 0), chest=(-15 + 3 * pulled, -5 * p, 4 * p), neck=(-6, 0, 12), head=(-4, 4 + 2 * p, 58))
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         lift = lifted(u, duty) * going
         a.hand(q, (.036 + .02 * lift, .010 + .015 * lift, GRIP + (.034 if q == 'L' else -.034) + r * hold(u, duty)), (1, .35, -.45), (-.42, -.95, .30), (-.95, .35, 0), of='world', up=0)
     y = .015 + .15 * pulled
-    a.leg('L', (.034, y - .008 * kick, GRIP - .420 + .020 * kick + .03 * pulled), (.9, -1, .2), euler(4 + 46 * pulled, 0, -30))
-    a.leg('R', (-.034, y + .012 - .008 * kick, GRIP - .460 + .020 * kick + .01 * pulled), (-.9, -1, .2), euler(4 + 50 * pulled, 0, 30))
+    a.leg('L', (.034, y - .008 * kick, GRIP - .410 + .042 * kick + .03 * pulled), (.9, -1, .2), euler(4 + 46 * pulled, 0, -30))
+    a.leg('R', (-.034, y + .012 - .008 * kick, GRIP - .450 + .042 * kick + .01 * pulled), (-.9, -1, .2), euler(4 + 50 * pulled, 0, 30))
     a.curl(.95)
     a.ears(12 + 34 * pulled, 5)
     a.tail(-74 + 44 * pulled, 8 * p, 5 - 3 * pulled, 2 * p, wag=6, late=.2, t=t).hangs((-34 * pulled, 6 * p, 0))
@@ -582,7 +586,7 @@ def pick_up(t):
     return a
 
 
-@clip('sit', 4.4, 56, loops=True)
+@clip('sit', 4.4, 44, loops=True)
 def sit(t):
     """On anything 0.46 m high, on the very edge, for its feet do not reach the floor. They swing. They stop when it hears something."""
     hush = float(keys(t, (0, 0), (.50, 0), (.53, 1), (.80, 1), (.84, 0), (1, 0), loop=True))

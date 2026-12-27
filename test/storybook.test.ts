@@ -330,8 +330,8 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
     });
 
     it('lets what hangs hang straight down, whatever holds it', () => {
-    for (const name of model.hangs) for (const crouching of [false, true]) {
-      play(90, () => ({ player: at(0, 0, 0, { crouching }) }), (pose, i) => {
+    for (const name of model.hangs) for (const doing of [{}, CEILING]) {
+      play(90, () => ({ player: at(0, 0, 0, { standing: doing !== CEILING }), doing }), (pose, i) => {
         if (i < 89) return;
         posed(pose, 0, 0, 0, 1).object.updateMatrixWorld(true);
         const bone = meshOf(figure).skeleton.bones.find((one) => one.name === name)!;

@@ -1,17 +1,17 @@
-# The storybook fox's file
+# The storybook crew's files
 
-These scripts make `src/crew/storybook/fox.glb`: the model, its skeleton, its clips and the shapes of its face. How the game plays them is in [docs/CREW.md](../../docs/CREW.md), *An animal from a model file*. Nothing here is part of the site.
+These scripts make `src/crew/storybook/fox.glb` and `mouse.glb`: each animal's model, its skeleton, its clips and the shapes of its face. How the game plays them is in [docs/CREW.md](../../docs/CREW.md), *An animal from a model file*. Nothing here is part of the site.
 
 ## Running them
 
-The shape, the skeleton and the clips are all worked out by these scripts, with numpy. Blender itself is needed only by `render.py`, for drawing pictures; it also opens `fox.glb` with its own importer, clips and faces and all, for anyone who would work on it by hand. Made with Python 3.13, kept outside the repository:
+The shape, the skeleton and the clips are all worked out by these scripts, with numpy. Blender itself is needed only by `render.py`, for drawing pictures; it also opens the files with its own importer, clips and faces and all, for anyone who would work on it by hand. Made with Python 3.13, kept outside the repository:
 
 ```
 python3.13 -m venv ~/castle-art && ~/castle-art/bin/pip install numpy pillow   # and bpy, for render.py
 cd art/storybook
-~/castle-art/bin/python export.py ../../src/crew/storybook/fox.glb      # makes the file: about 10 seconds
-~/castle-art/bin/python measure.py                                      # what each clip does, in metres and degrees
-~/castle-art/bin/python strip.py walk.png --yaw 60 --frames 10 walk run # film strips of clips, by name
+~/castle-art/bin/python export.py fox ../../src/crew/storybook/fox.glb      # makes the file: about 10 seconds
+~/castle-art/bin/python measure.py fox                                    # what each clip does, in metres and degrees
+~/castle-art/bin/python strip.py fox walk.png --yaw 60 --frames 10 walk run # film strips of clips, by name
 ```
 
 After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as the game plays it: `node test/browser/crewFilm.ts out.png fox 1.57 10 "Walking@1/.065"` (a pose's name on `crew.html`, the second it begins and the seconds between pictures; `^` after the name for its face).
@@ -23,8 +23,8 @@ After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as th
 | `crewkit.py` | The modelling kit: lofted shapes, a sculpted head, eyes with lids, paws, cloth that hangs, and `Pose`, which bends a skeleton. Any animal can use it. |
 | `guild.py`, `render.py` | Colours and pictures shared with the contest's drawings (issue #107). |
 | `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth. |
-| `fox_shape.py` | The fox: bones, body, clothes and faces (`FACES`). |
-| `fox_moves.py` | Its 29 clips, a function each. |
+| `fox_shape.py`, `mouse_shape.py` | An animal: bones, body, clothes, faces (`FACES`), and what trails and hangs. |
+| `fox_moves.py`, `mouse_moves.py` | Its 29 clips, a function each. |
 | `export.py` | Writes the file. |
 | `strip.py`, `measure.py` | Film strips, and measurements: into the floor or a wall, paws off a hold, feet that slip, and the fastest turn of any bone, which shows a joint that flips. |
 
