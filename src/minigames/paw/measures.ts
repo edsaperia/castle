@@ -28,9 +28,9 @@ export const CLINKS = 0.35;
 /** He stirs for this long, as his movement of that name does. */
 export const STIRS = 2.4;
 /** His breath comes in over so long, stays, and goes out. The wire reddens for so long before it comes. */
-export const BREATH = { in: 0.4, holds: 0.45, out: 0.65, warns: 0.8 } as const;
-/** Set down on a new dip this short a time before his breath comes in is by a whisker. */
-export const WHISKER = { within: 0.35, gives: 1, slow: 0.35, lasts: 0.5 } as const;
+export const BREATH = { in: 0.4, holds: 0.3, out: 0.5, warns: 0.8 } as const;
+/** Let go on a new dip this short a time before his breath comes in is by a whisker. */
+export const WHISKER = { within: 0.5, gives: 1, slow: 0.35, lasts: 0.5 } as const;
 /** After each stirring the ring is so much wider. */
 export const HELPS = { by: 1.14, most: 1.5 } as const;
 export const LINGERS = 1.5;

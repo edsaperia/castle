@@ -154,7 +154,8 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
-- **By a whisker:** set down on a new dip less than about half a second before his breath, time slows for a blink, and a second comes off the clock.
+- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock.
+- **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
 
 | Round | Dips to stop on | A bend rises | The ring clears the wire by | Still between two breaths | A breath heaves it |

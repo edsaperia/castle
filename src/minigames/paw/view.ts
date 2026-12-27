@@ -48,8 +48,14 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const boss = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.05), metres(0.06), metres(0.05), 12).rotateX(Math.PI / 2)), dark), flat);
 
   const steel = lit(0xe6edf4, 0x8894a0);
+  // A strap from there round to his back.
+  const strap = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0)), dark), flat);
+  strap.rotation.y = 0.75;
+  const steelCalm = new THREE.Color(0x8894a0);
+  const amber = new THREE.Color(0xff8a20);
+  const loop = lit(0xe6edf4, 0x8894a0);
   const ring = add(new THREE.Group(), flat);
-  const round = add(new THREE.Mesh(keep(new THREE.TorusGeometry(1, 0.13, 8, 30)), steel), ring);
+  const round = add(new THREE.Mesh(keep(new THREE.TorusGeometry(1, 0.13, 8, 30)), loop), ring);
   const keys = add(new THREE.Group(), flat);
   const bow = keep(new THREE.TorusGeometry(metres(0.016), metres(0.004), 6, 14).translate(0, metres(-0.016), 0));
   const shank = keep(new THREE.CylinderGeometry(metres(0.0045), metres(0.0045), metres(0.075), 6).translate(0, metres(-0.068), 0));
@@ -90,24 +96,31 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       knob.position.set(end.x, end.y + tremble, 0);
       const root = now.placed(now.wire.points[0]);
       boss.position.set(root.x, root.y, -metres(0.01));
+      strap.position.copy(boss.position);
+      loop.emissive.copy(steelCalm).lerp(amber, Math.max(0, (now.tight - 0.55) / 0.45));
       hook.emissive.copy(calm).lerp(red, now.isTouching ? 1 : now.nears);
 
-      const { ring: middle } = now;
+      // Free, it comes away to Fox, with all its keys.
+      const freed = now.isFree ? now.happenings.filter(({ kind }) => kind === 'free').at(-1)! : undefined;
+      const comes = freed ? Math.min(1, (now.time - freed.at) / 0.9) : 0;
+      const eased = comes * comes * (3 - 2 * comes);
+      const middle = { x: now.ring.x * (1 - eased) + eased * metres(0.05) + Math.sin(comes * Math.PI) * metres(0.06), y: now.ring.y * (1 - eased) + eased * metres(0.12) };
+      const nearer = eased * metres(0.3);
       const { way } = onWire(now.wire, now.far);
       const wants = Math.atan2(way.y, way.x);
       turn += Math.atan2(Math.sin(wants - turn), Math.cos(wants - turn)) * Math.min(1, seconds * 14);
-      ring.position.set(middle.x, middle.y, 0);
+      ring.position.set(middle.x, middle.y, nearer);
       // The wire goes through it: seen a little from the side, so that it is a ring and not a line.
       ring.rotation.set(0, 0, turn);
-      round.rotation.y = 1.02;
+      round.rotation.y = 0.78;
       round.scale.setScalar(now.gap + WIRE * 0.5 + 0.13 * now.gap);
       sway += ((last.x - middle.x) * 14 - sway) * Math.min(1, seconds * 8);
       last = middle;
-      keys.position.set(middle.x, middle.y - now.gap - WIRE, 0);
-      for (const { key, side } of swung) key.rotation.z = side * 0.32 + Math.max(-0.6, Math.min(0.6, sway)) + 0.03 * Math.sin(time * 2 + side);
+      keys.position.set(middle.x, middle.y - now.gap - WIRE, nearer);
+      for (const { key, side } of swung) key.rotation.z = side * 0.32 + Math.max(-0.6, Math.min(0.6, sway)) + (0.03 + 0.25 * eased) * Math.sin(time * (2 + 14 * eased) + side);
 
       const away = now.isHeld || now.isFree ? 0 : 1;
-      paw.position.lerp(new THREE.Vector3(middle.x + metres(0.015), middle.y - now.gap - metres(0.045) - away * metres(0.03), metres(0.05) + away * metres(0.05)), Math.min(1, seconds * 18 + (time < 0.1 ? 1 : 0)));
+      paw.position.lerp(new THREE.Vector3(middle.x + metres(0.015), middle.y - now.gap - metres(0.085) - away * metres(0.03), nearer + metres(0.05) + away * metres(0.05)), Math.min(1, seconds * 18 + (time < 0.1 ? 1 : 0)));
 
       const glad = now.happenings.filter(({ kind }) => kind === 'whisker' || kind === 'new dip').at(-1);
       const since = glad ? now.time - glad.at : 9;

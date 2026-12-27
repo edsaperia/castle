@@ -33,7 +33,7 @@ function play({ dressed }: OpenCastle, table: Table): Playing & { run: PawRun } 
       return { task: TASK, ...(now && { now }) };
     },
     intro: 'Fast asleep, with the keys on his hook. Softly.',
-    get button() { return run.isHeld ? 'Let go' : 'Hold'; },
+    get button() { return run.isFree ? 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.roused; },
     meterName: 'Asleep',
     get seconds() { return run.took; },
