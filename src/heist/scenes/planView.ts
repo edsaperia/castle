@@ -9,7 +9,7 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
-import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
+import { clearOf, drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, type Label } from './links';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
@@ -52,6 +52,8 @@ const APART = 0.082;
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
 const COLUMN = 0.075;
+/** How far apart its scenes are at the most. */
+const FURTHEST = 0.085;
 /** How faint a pawn goes that stands before what is told. */
 const FAINT = 0.28;
 /** An arm is long enough from its own side of the table for so much of the picture's width. */
@@ -209,7 +211,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   }
 
   /** The offer: the whole way out, which they know, and of the way further in only how it begins; both by the one pencil, over the pawns. */
-  function drawOffer(at: At, unit: number, on: number, hasWords: boolean) {
+  function drawOffer(at: At, unit: number, on: number) {
     const { offer } = progress!;
     if (!offer) return;
     const thick = Math.max(1.5, Math.min(3.4, unit * 0.2));
@@ -223,15 +225,28 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       stroke(at, [partOf(line, far)], ink, thick * 1.8, 1);
     }
     pen.setLineDash([]);
-    if (!hasWords) return;
+  }
+
+  /** What each of the two ways is, over everything, for the paw is where they are drawn. */
+  function drawOfferWords(at: At, on: number) {
+    const { offer } = progress!;
+    if (!offer) return;
+    const ink = INKS[offer.who];
+    const both = [['Leave', offer.out, ease(on * 2)], ['Go deeper', offer.deeper, ease(on * 2 - 1) * DEEPER]] as const;
+    const placed: Label[] = [];
     for (const [words, line, far] of both) {
       // At the end of what is drawn of it, on its own side, so that neither is over the other; clear of the words at the foot.
       const end = far > 0 ? at(partOf(line, words === 'Leave' ? far * 0.6 : far).at(-1)!) : undefined;
       if (!end) continue;
-      pen.font = `italic 600 ${Math.max(19, end.unit * 2)}px Georgia, serif`;
+      const size = Math.max(19, end.unit * 2);
+      pen.font = `italic 600 ${size}px Georgia, serif`;
       [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 6, Math.min(1, far * 4)];
       [pen.strokeStyle, pen.fillStyle] = ['#10233f', ink];
-      const [x, y] = [end.at[0] + (words === 'Leave' ? 13 : -13), Math.min(end.at[1], high * 0.72)];
+      const x = end.at[0] + (words === 'Leave' ? 13 : -13);
+      const wideOf = pen.measureText(words).width;
+      const label = clearOf({ left: words === 'Leave' ? x : x - wideOf, right: words === 'Leave' ? x + wideOf : x, y: Math.min(end.at[1], high * 0.72), size }, placed);
+      placed.push(label);
+      const { y } = label;
       pen.strokeText(words, x, y);
       pen.fillText(words, x, y);
     }
@@ -340,7 +355,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
         if (to && caught?.who === who) { pen.save(); drawBars(pen, to.at, (0.105 * to.unit) / scale, caught.isNew ? share(0.76, 1, gives) : 1); pen.restore(); }
       });
     }
-    drawOffer(at, at(middle)!.unit, on, down < 0.3);
+    drawOffer(at, at(middle)!.unit, on);
     /** Whether an arm comes from the other side of the table than its owner's: only for what is too far off, for it is only so long. */
     const isAcross = (who: CrewName, x: number) => (who === 'fox' ? x > wide * REACHED : who === 'dachshund' && x < wide * (1 - REACHED));
     /** And whether it still gets there from one side or the other, once it is out, with a little to spare. */
@@ -357,6 +372,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
       reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
+      if (down < 0.3) drawOfferWords(at, on);
       return;
     }
     const isBack = share(0, 0.32, on);
@@ -409,7 +425,8 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   /** Every scene there is, up the sheet's left side to the crown: done, or to come, with a line between the rounds. */
   function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
-    const step = (top - foot) / Math.max(1, marks.length - 1);
+    // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
+    const step = Math.min(FURTHEST, (top - foot) / Math.max(1, marks.length - 1));
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
@@ -505,7 +522,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const unit = high / NEAR;
       const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
       drawSheet(at, unit, { way: 1, tick: 1, gives: 1, on: 1, table: 0 }, 0, false);
-      drawOffer(at, unit, 1, false);
+      drawOffer(at, unit, 1);
       const { next } = progress;
       const place = next && at(next.at)?.at;
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);

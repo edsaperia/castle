@@ -21,7 +21,7 @@ import { NAMES } from '../crewNames';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { closingShot, ease, openingShot, type Shot } from './shots';
-import { planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
+import { isStillTold, planAt, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
 export interface Change {
@@ -366,9 +366,6 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     return { x: (u + v) * Math.SQRT1_2, z: -(v - u) * Math.SQRT1_2, y: (planView.tall / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)) * (1 - nearer), yaw: -EIGHTH, pitch: -Math.PI / 2 };
   }
 
-  /** Whether the plan still tells of the scene just done; the offer's own words take longer to read. */
-  const isTold = (share: number) => { const { own, gives } = planAt(share, toldIn(change!.progress), change!.isOffer); return own < (change!.isOffer ? 0.25 : 0.55) || (gives > 0 && gives < 1); };
-
   /** The plan, at a share of its part. */
   function drawPlan(now: Part, share: number) {
     if (now === 'plan' || now === 'down') {
@@ -467,7 +464,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
       if (part === 'escape') say(shots[timeline.pieces[index].which].words, escape?.who);
-      if (part === 'plan') say(isTold(now.share) ? change.words[0] : change.words[1]);
+      if (part === 'plan') say(isStillTold(now.share, toldIn(change.progress), change.isOffer ?? false) ? change.words[0] : change.words[1]);
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, index === now.index ? now.share : 1);
       if (part === 'opening') say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
     },

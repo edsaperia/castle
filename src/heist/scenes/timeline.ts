@@ -17,14 +17,23 @@ const within = ([from, to]: readonly [number, number], x: number) => Math.min(1,
 
 /** How far each thing on the plan has got, at a share of its part, `told` seconds of which are for what is told. */
 export function planAt(share: number, told: number, isOffer = false): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number } {
-  const part = told / (told + (isOffer ? OFFERED : SECONDS.plan));
+  const part = told / (told + planFor(isOffer, told));
   const from = PLAN.told * (1 - part);
   const own = share < from ? share / (1 - part) : share < from + part ? PLAN.told : (share - part) / (1 - part);
   return { own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
 }
 
+/** Whether the plan still tells of the scene just done, and not yet of what is next: until all that is told is told. An offer's own words take longer to read, so they come sooner where there is nothing to tell. */
+export const isStillTold = (share: number, told: number, isOffer: boolean): boolean => {
+  const { own, gives } = planAt(share, told, isOffer);
+  return told ? gives < 1 : own < (isOffer ? 0.25 : 0.55);
+};
+
 /** The biggest choice in the game takes longer to read. */
 const OFFERED = 5.5;
+/** And with something told before it, there is still time for its words, which come after that. */
+const OFFERED_THEN = 7;
+const planFor = (isOffer: boolean, told: number) => (!isOffer ? SECONDS.plan : told ? OFFERED_THEN : OFFERED);
 /** With the plan running late: quicker, but still a breath. A blown plan's escapes are quicker too. */
 const HURRIED = 0.72;
 /** Each change in a heist is so much shorter than the one before, down to a hurried one: by the sixth they know how it goes. */
@@ -69,7 +78,7 @@ export function timelineOf({ hasThing, isLate, before = 0, told = 0, plan = 0, e
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isOffer ? OFFERED : SECONDS.plan) + told : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? planFor(isOffer, told) + told : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);
