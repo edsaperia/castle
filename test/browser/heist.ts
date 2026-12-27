@@ -82,7 +82,7 @@ assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of
 await picture('heist-1-setting-out');
 step(`setting out the clock starts, and the words come back with the first line, and where the beat goes: "${await page.textContent('#heist .heist-line')}" / "${await page.textContent('#heist .heist-clock')}"`);
 /** Puts the player in the middle of a cell of a room, on a floor. */
-const intoRoom = (room: string, floor?: number) => page.evaluate(([room, floor]: [string, number | undefined]) => {
+const intoRoom = (room: string, floor?: number, on = page) => on.evaluate(([room, floor]: [string, number | undefined]) => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const { storeys } = castle().dressed;
   const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
@@ -258,6 +258,37 @@ assert.equal(await timeline.locator('#timeline > div').count(), planned.length);
 assert.equal(await timeline.locator('#problems li').count(), 0);
 if (pictures) await timeline.screenshot({ path: join(pictures, 'heist-timeline.jpg'), type: 'jpeg', quality: 82, fullPage: true });
 step(`the timeline page shows the same ${planned.length} beats for seed 3, and the check finds nothing wrong`);
+
+// The signs at the forks (src/heist/signs.ts), in a castle whose first beat's way passes some: the line on the screen names
+// each by its colour, as the player comes to it. The unit tests read the plan's own lines, which this does not.
+const signed = await context.newPage();
+signed.on('pageerror', (error: Error) => errors.push(`signs: ${error.message}`));
+await signed.goto('http://localhost:4398/castle/?heist&tavern=no&seed=106&time=noon&season=summer&weather=clear');
+await signed.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
+await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });
+await signed.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running' && (window as any).castleChecks.heist.guiding, null, limit);
+/** The rooms of the first beat's way that are walked across, each with the colour of the sign by the door to take, if it has one. */
+const way = await signed.evaluate(() => {
+  const { heist } = (window as any).castleChecks;
+  const segments: { room: string; floor: number; out: number; door?: { x: number; y: number } }[] = heist.guiding.segments;
+  return segments.map(({ room, floor, out, door }, i) => ({
+    room, floor, colour: heist.plan.signs.find((sign: { room: string; floor: number; to: string; door: { x: number; y: number } }) =>
+      sign.room === room && sign.floor === out && sign.floor === floor && sign.to === segments[i + 1]?.room && door && Math.hypot(sign.door.x - door.x, sign.door.y - door.y) < 0.1)?.colour as string | undefined,
+  }));
+});
+const named: string[] = [];
+for (const [i, { room, floor, colour }] of way.slice(0, -1).entries()) {
+  await intoRoom(room, floor, signed);
+  await signed.waitForFunction((i: number) => (window as any).castleChecks.heist.guiding.at === i, i, { timeout: 10_000 });
+  if (!colour) continue;
+  await signed.waitForTimeout(300);
+  const line = await signed.textContent('#heist .heist-line') as string;
+  assert.ok(line.includes(`by the ${colour} shield`), `the sign in ${room} is ${colour}, and the line on the screen is "${line}"`);
+  named.push(line);
+}
+assert.ok(named.length > 0, 'the first beat of castle 106 passes a sign');
+step(`the line on the screen names the signs on the way: ${named.map((line) => `"${line}"`).join(', ')}`);
 
 assert.deepEqual(errors, []);
 step('no errors on the page');
