@@ -59,7 +59,7 @@ export interface Guiding {
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
 const isStair = (names: ReadonlyMap<string, NamedRoom>, room: string) => STAIRS.has(names.get(room)?.kind ?? '');
 /** How long a step done stays ticked, in seconds. */
-const TICKED = 1.2;
+const TICKED = 2.5;
 /** Seconds stood still before the line says more, and more again. */
 const HESITANT = [4, 10];
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
@@ -251,8 +251,8 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
     still = 0;
   } else {
     still += seconds;
-    // Stood still: as they face now.
-    if (still > 0.6) facing = spot.yaw;
+    // Standing, and perhaps turning on the spot: as they face now.
+    facing = spot.yaw;
   }
   now = { ...now, facing, still, last: { x: spot.x, y: spot.y }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
 
