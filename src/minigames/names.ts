@@ -10,12 +10,12 @@ export const NAMED = [
   { name: 'barge', label: 'The barge', words: 'Dog winds up, lets go, and slides over a polished floor through whatever is in the way, until the barricade is down.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
-  { name: 'box', label: 'The puzzle box', words: 'Mouse, with a box of sliding bolts, and the gold one to get out.' },
-  { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
+  { name: 'box', label: 'The puzzle box', words: 'Mouse, with a box of sliding bolts, and the gold one to get out.' },
+  { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
