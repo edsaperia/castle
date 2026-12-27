@@ -97,17 +97,22 @@ function crown(pen: CanvasRenderingContext2D) {
 /** A place on the sheet, on the picture, with how many pixels a grid unit is there. */
 type At = (place: OnSheet, high?: number) => { readonly at: OnPicture; readonly unit: number } | undefined;
 
-export function createPlanView(canvas: HTMLCanvasElement): PlanView {
+/** `own` is the table of the tavern they set out from; without it, or if it cannot be had, it is the smoky corner's, which the site always keeps. */
+export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant: string; readonly above: string }): PlanView {
   const box = document.createElement('div');
   box.id = 'heist-plan';
   box.hidden = true;
-  const picture = (address: string, { aspect }: { aspect: number }) => {
+  const corner = { slant, above };
+  const picture = (name: 'slant' | 'above') => {
+    const { aspect } = PICTURES[name];
     const one = document.createElement('img');
-    [one.alt, one.decoding, one.src] = ['', 'async', address];
+    // Both from one table, or neither: the way down goes from the one to the other.
+    if (own) one.addEventListener('error', () => { tables[0].src = corner.slant; tables[1].src = corner.above; }, { once: true });
+    [one.alt, one.decoding, one.src] = ['', 'async', (own ?? corner)[name]];
     Object.assign(one.style, { width: `${LAID}px`, height: `${LAID / aspect}px` });
     return one;
   };
-  const tables = [picture(slant, PICTURES.slant), picture(above, PICTURES.above)] as const;
+  const tables: readonly [HTMLImageElement, HTMLImageElement] = [picture('slant'), picture('above')];
   const cut = new Image();
   cut.src = pieces;
   const glow = document.createElement('div');
