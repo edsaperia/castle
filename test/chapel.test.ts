@@ -1,8 +1,13 @@
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AISLE, PIECES } from '../src/castle/chapel';
-import { DEMO_RECIPE } from '../src/castle/createCastle';
+import { DEMO_RECIPE, planFor } from '../src/castle/createCastle';
+import { dressCastle } from '../src/castle/dressCastle';
+import { wayThrough } from '../src/castle/measures';
+import { settle } from '../src/castle/wish';
 import { leftOf, direction } from '../src/architecture/plan';
 import type { Point } from '../src/grid/grid';
+import { facesOf } from './helpers/castleChecks';
 import { standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 /** Grand castles, by seed. */
@@ -82,4 +87,38 @@ describe.each(SEEDS)('the chapel of castle %i', (seed) => {
   });
 
   it('is walked along every route to the top room', () => walkEveryRoute(castle));
+});
+
+/** What of a chapel's stands in the stone, or in the way in at a doorway: a piece's block less 6 cm all round, off the floor. */
+function badlyPlaced({ plan, dressed }: Pick<Standing, 'plan' | 'dressed'>): string[] {
+  const { tree } = facesOf(dressed);
+  const doorways = plan.openings.filter(({ kind }) => kind !== 'open');
+  return dressed.chapel.pieces.flatMap(({ model, at: [x, y, z], facing, room, block }) => {
+    const { width, from, to, height } = block!;
+    const box = new THREE.Box3(new THREE.Vector3(from + 0.03, 0.05, -width / 2 + 0.03), new THREE.Vector3(to - 0.03, height - 0.03, width / 2 - 0.03));
+    const toBox = new THREE.Matrix4().makeRotationY(facing).setPosition(x, z, -y);
+    const cells = new Set(plan.rooms.find(({ id }) => id === room)!.cells);
+    const fromMap = toBox.clone().invert();
+    // The floor of each way in, as wide as the way through and 80 cm to either side of it, looked at in 45 places.
+    const inWay = doorways.some(({ floor, kind, between, edge: [p, q] }) => (floor - 1) * 2 === z && between.some((id) => cells.has(id)) && [-0.4, -0.2, 0, 0.2, 0.4].some((share) => [-4, -3, -2, -1, 0, 1, 2, 3, 4].some((k) => {
+      const [[nx, ny], [ux, uy]] = [leftOf(direction(p, q)), direction(p, q)];
+      const [off, along] = [k * 0.1, share * wayThrough(kind as 'doorway' | 'arcade', Math.hypot(q[0] - p[0], q[1] - p[1])).width];
+      return box.containsPoint(new THREE.Vector3((p[0] + q[0]) / 2 + nx * off + ux * along, z + 0.2, -(p[1] + q[1]) / 2 - ny * off - uy * along).applyMatrix4(fromMap));
+    })));
+    const kind = dressed.chapel.models[model].kind;
+    return [...(tree.intersectsBox(box, toBox) ? [`${kind} in the stone`] : []), ...(inWay ? [`${kind} in a doorway`] : [])];
+  });
+}
+
+// Found by the fault hunter: altars in a window's sill, a pulpit up in a low vault, and altars in a doorway.
+describe.each([606845, 923605, 1477935, 290085, 234652, 1620477])('the chapel of the page’s castle %i', (seed) => {
+  let castle: Pick<Standing, 'plan' | 'dressed'>;
+  beforeAll(() => {
+    const { plan } = planFor(settle({}, seed), seed);
+    castle = { plan, dressed: dressCastle(plan) };
+  });
+  it('has nothing in the stone or in a doorway', () => {
+    expect(castle.dressed.chapel.pieces.filter(({ model }) => castle.dressed.chapel.models[model].kind === 'Altar')).toHaveLength(1);
+    expect(badlyPlaced(castle)).toEqual([]);
+  });
 });
