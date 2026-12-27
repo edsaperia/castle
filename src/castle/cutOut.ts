@@ -20,8 +20,9 @@ export function cutOut(face: readonly FaceCorner[], holes: readonly (readonly Po
         inside.forEach((a, k) => {
           const b = inside[(k + 1) % inside.length];
           const [s, t] = [isLeft(p, q, a[0], a[1]), isLeft(p, q, b[0], b[1])];
-          (s >= 0 ? on : out).push(a);
-          if (s === 0 && t < 0) out.push(a);
+          // A corner on the line belongs to both.
+          if (s >= 0) on.push(a);
+          if (s <= 0) out.push(a);
           if ((s > 0 && t < 0) || (s < 0 && t > 0)) {
             const cut = a.map((v, axis) => v + ((b[axis] - v) * s) / (s - t));
             on.push(cut);

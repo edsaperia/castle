@@ -6,8 +6,12 @@ import { Sightlines } from '../src/castle/sight';
 import { isBuilt } from '../src/castle/storeys';
 import type { LightWell, Room } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
+import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
+import { isInPit, pitsOf } from '../src/castle/pits';
+import { buildNavGraph, clearJoins } from '../src/guards/navigation';
+import { flatGround } from './helpers/castleChecks';
 import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
@@ -83,9 +87,41 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
     }
   });
 
-  it('what is in a sunken hall stands on its floor, clear of its steps, and nobody sleeps below the first floor', () => {
-    const { furnishings, lamps, crypts, storeys } = castle.dressed;
+  it('the ground has holes only where something goes down through it', () => {
+    const { storeys } = castle.dressed;
+    const [ground, pits] = [createMeshLevel([flatGround(storeys)]), pitsOf(storeys)];
+    let [open, wrong] = [0, 0];
+    for (let i = -160; i <= 160; i++) for (let j = -160; j <= 160; j++) {
+      const [x, y] = [i * 0.131 + 0.003, j * 0.131 + 0.004];
+      const isOpen = ground.surfaceBelow(x, -y, 1, -1) === undefined;
+      if (isOpen) open++;
+      // Not by the edge of a hole, where either will do.
+      const near = [-0.01, 0.01].flatMap((dx) => [-0.01, 0.01].map((dy) => isInPit(pits, x + dx, y + dy)));
+      if (near.every((one) => one === near[0]) && near[0] !== isOpen) wrong++;
+    }
+    expect(open).toBeGreaterThan(10);
+    expect(wrong).toBe(0);
+  });
+
+  it('guards know how high the floor is there, on the steps into a sunken hall and round a light well', () => {
+    const graph = buildNavGraph(castle.dressed.storeys);
+    // As the page does, before any guard walks.
+    while (!clearJoins(graph, castle.level)(1000));
     const down = new Set(halls.map(({ id }) => id));
+    const placed = graph.kind.flatMap((kind, id) => (graph.next[id].length > 0 && Number.isFinite(graph.height[id]) && (graph.floor[id] < 1 || kind === 'round' || down.has(graph.room[id])) ? [id] : []));
+    expect(placed.length).toBeGreaterThan(5);
+    for (const id of placed) {
+      const [x, y, height] = [graph.x[id], graph.y[id], graph.height[id]];
+      // Within a step: a door at the foot of a stair may stand over its first.
+      expect(castle.level.surfaceBelow(x, -y, height + STEP_HEIGHT, height - STEP_HEIGHT), `${graph.kind[id]} of ${graph.room[id]} at ${x}, ${y}, ${height}`).toBeDefined();
+    }
+  });
+
+  it('what is in a sunken hall stands on its floor, clear of its steps, and nobody sleeps below the first floor', () => {
+    const { furnishings, lamps, crypts, doors, storeys } = castle.dressed;
+    const down = new Set(halls.map(({ id }) => id));
+    // No leaf of a door on the ground floor swings out over its steps or its floor.
+    expect(doors.pieces.filter(({ room, at }) => down.has(room) && at[2] === 0)).toEqual([]);
     for (const { room, at: [x, y, z], model, block } of furnishings.pieces) {
       if (!down.has(room) || z >= 2) continue;
       const { kind } = furnishings.models[model];
