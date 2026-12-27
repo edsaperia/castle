@@ -3,6 +3,8 @@ import { ROUNDS } from '../src/minigames/frame';
 import { PUSH } from '../src/minigames/push/measures';
 import { boardOf, isSolved, makePuzzle, solve, step, stepsOf, type Board, type Move, type PushState } from '../src/minigames/push/puzzle';
 import { createRng } from '../src/rng';
+import { pushing } from '../src/minigames/push/onPage';
+import type { PushFloor } from '../src/minigames/push/place';
 import { startPush, wayOf, type PushRun } from '../src/minigames/push/run';
 
 // Boards drawn by hand, the far row first: '#' stone, '.' floor, '_' a plate, 'C' a crate, 'D' the dog, 'B' a crate on a
@@ -237,6 +239,44 @@ describe('the push played', () => {
     go(run, RIGHT);
     for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result?.grade).toBe('badly');
+  });
+
+  it('asks the dog for its own movements: pull, push, leaning on one that will not go, and proud at the end', () => {
+    // Only where the floor lies matters to the body.
+    const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const floor = { width: 6, origin: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 }, away: { x: 0, y: 0, z: -1 }, entry: 0, camera: at, close: at } as unknown as PushFloor;
+    const play = (run: PushRun) => pushing(floor, run).body.doing.play;
+    const run = lane();
+    run.tick(TICK, stick(LEFT));
+    expect(play(run)).toBeUndefined();
+    finish(run);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    run.tick(TICK, stick(RIGHT));
+    expect(run.moving?.what).toBe('pull');
+    expect(play(run)).toBe('pull');
+    finish(run);
+    // Let go: walking back into it pushes it back against the wall, and then it will not go.
+    run.tick(TICK, tap());
+    run.tick(TICK, still);
+    run.tick(TICK, stick(LEFT));
+    expect(run.moving?.what).toBe('push');
+    expect(play(run)).toBe('push');
+    finish(run);
+    run.tick(TICK, stick(LEFT));
+    finish(run);
+    expect(run.happenings.at(-1)?.kind).toBe('blocked');
+    expect(play(run)).toBe('lean on it');
+    // Some time after the last try, it stands as before.
+    for (let i = 0; i < 60; i++) run.tick(TICK, still);
+    expect(play(run)).toBeUndefined();
+    // Back on to its plate by two pulls, and it is over: proud.
+    run.tick(TICK, tap());
+    go(run, RIGHT);
+    go(run, RIGHT);
+    run.tick(TICK, still);
+    expect(run.took).toBeLessThan(run.time);
+    expect(play(run)).toBe('proud');
   });
 
   /** In the lane, the crate is in column 1 of row 1, and the board is 6 wide. */

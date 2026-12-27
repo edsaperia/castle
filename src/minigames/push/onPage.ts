@@ -15,6 +15,8 @@ import { leftOf, resultWords, saysNow, taskOf } from './words';
 
 /** How far the dog leans into a push, in radians. */
 const LEAN = 0.35;
+/** So long after the last try at a crate that won't go, the dog still leans on it, in seconds. */
+const LEANS = 0.7;
 /** How long the camera takes to rise as the lid comes off, at the start, and to come down again at the end, in seconds. */
 const RISE = 1.2;
 /** The lid comes off over the first share of the camera's way up, and goes on again over the last share of its way down. */
@@ -75,11 +77,16 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       const { moving, holding } = run;
       const isDone = run.took < run.time;
       const isWorking = moving && moving.what !== 'walk';
+      // Still pushing at one that won't go: it is told again every 0.6 s for as long as the stick holds into it.
+      const last = run.happenings.at(-1);
+      const isLeaning = !moving && last?.kind === 'blocked' && run.time - last.at < LEANS;
       return {
         ...spot(), standing: true, vy: 0,
-        // Leaning into a push with the whole body, and back from a pull, until there are clips of its own.
-        doing: isDone ? { feels: 'delighted' as const, play: 'preen' }
-          : isWorking ? { feels: 'straining' as const, play: 'creep', flies: { left: 0, up: moving.what === 'push' ? -LEAN : LEAN * 0.8 } }
+        // Dog's own movements (#190): shoulder to it, teeth on it, leaning on one that won't go, and proud at the end. An
+        // animal without one goes on as if it were not asked. The whole figure leans too, as it did before they were made.
+        doing: isDone ? { feels: 'delighted' as const, play: 'proud' }
+          : isWorking ? { feels: 'straining' as const, play: moving.what === 'push' ? 'push' : 'pull', flies: { left: 0, up: moving.what === 'push' ? -LEAN : LEAN * 0.8 } }
+          : isLeaning ? { feels: 'straining' as const, play: 'lean on it', flies: { left: 0, up: -LEAN } }
           : holding ? { feels: 'straining' as const, isCarrying: true, flies: { left: 0, up: LEAN * 0.4 } } : {},
       };
     },
