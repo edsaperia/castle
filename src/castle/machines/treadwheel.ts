@@ -43,6 +43,7 @@ export const treadwheel: MachineMaker = {
       { id: 'gate pulley', kind: 'pulley', ...inHall, at: over, to: high, yaw: back, size: PULLEYS.radius, needs: ['pulling'], by: ['high pulley'], after: 0.3, rate: chainGoes },
       { id: 'grille chain', kind: 'pulley', what: 'chain', ...inHall, at: { ...over, y: ground + grille.top + 0.1 }, to: over, yaw: back, size: PULLEYS.radius, needs: ['pulling'], by: ['gate pulley'], after: 0.2, rate: chainGoes },
       { id: 'portcullis', kind: 'works', what: 'portcullis', ...inHall, at: place(0, 0, 0), yaw: back, size: grille.width / 2, needs: ['pulling'], by: ['grille chain'], after: 0.3, rate: 0.16, ends: true },
+      { id: 'front portcullis', kind: 'works', what: 'portcullis', room: null, at: place(0, gatehouse!.passage.length - 0.38, 0), yaw: back, size: gatehouse!.arch.half, needs: ['pulling'], by: ['high pulley'], after: 0.5, rate: 0.16, ends: true },
       ...(bridge ? [{ id: 'drawbridge', kind: 'works', what: 'drawbridge', room: null, at: place(0, bridge.from, 0), yaw: back, size: bridge.lands - bridge.from, needs: ['pulling'], by: ['high pulley'], after: 0.6, rate: 0.12, ends: true } as const] : []),
     ];
     return gatehouse && { name: 'treadwheel', parts };

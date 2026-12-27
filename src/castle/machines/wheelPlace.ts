@@ -34,6 +34,9 @@ export function wheelSpotOf(storeys: Storeys): WheelSpot | undefined {
 
 const hasWheel = ({ plan: { recipe: { machine } } }: Storeys) => machine === 'treadwheel' || machine === 'all';
 
+/** Whether the castle has the wheel, and so a front gate whose bridge and grilles move, and are not built with the stone and the doors. */
+export const isGateWound = (storeys: Storeys): boolean => hasWheel(storeys) && wheelSpotOf(storeys) !== undefined;
+
 /** Whether the wheel or its chains are in a cell, up to the vault: nothing is to hang there. */
 export function isUnderChains(storeys: Storeys, room: string, cell: string): boolean {
   const spot = hasWheel(storeys) ? wheelSpotOf(storeys) : undefined;

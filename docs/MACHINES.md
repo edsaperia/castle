@@ -32,6 +32,8 @@ The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in t
 
 **A new machine:** a file in `src/castle/machines/` with a `MachineMaker`, whose `make` gets the castle as every feature does and gives the parts, or nothing where there is no space; and one line in `makers.ts`.
 
+Its view puts what moves in its place by hand (`placeByHand`), for the castle's objects are otherwise kept where they were built.
+
 **A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen.
 
 It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
@@ -43,7 +45,9 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 - **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
 - **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is on its axle and drawn with it.
 - **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind.
-- **Not yet:** the drawbridge and the portcullis do not move. Nothing is solid but the castle: one walks through the wheel.
+- **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
+- **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
+- **Not yet:** nothing in the game shuts the gate, it makes no sound, and a guard on his round does not know that a way is shut.
 
 ## Tests
 

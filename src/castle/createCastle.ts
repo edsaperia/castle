@@ -8,6 +8,7 @@ import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { piecesOf, withPieces } from './pieceLevel';
 import { withShutWays, type ShutWay } from './shutWays';
+import { withGateWorks } from './machines/gateWorks';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
 import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
@@ -288,6 +289,6 @@ export function openShape({ plan, dressed, storeys: { raised, towers, grilles } 
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, level: withShutWays(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+  return { ...shape, shut, level: withShutWays(withGateWorks(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);
