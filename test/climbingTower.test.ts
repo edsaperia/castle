@@ -9,6 +9,8 @@ import { settle } from '../src/castle/wish';
 import { withClimbingTower } from '../src/floorplan/climbingTower';
 import type { Channel, FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
+import { buildNavGraph, clearJoins } from '../src/guards/navigation';
+import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Climb } from '../src/minigames/climb/holds';
 import { climbToWindow } from '../src/minigames/climb/onPage';
 import type { Level } from '../src/player/level';
@@ -181,6 +183,13 @@ describe('the climbing tower', () => {
       expect(open[0].foot * 2).toBeLessThan(10);
       expect(dressed.climbTo!.wall.low).toBe(0);
       for (const cell of dressed.plan.climbingTower!.cells) expect(dressed.storeys.at(4, cell)).toBe('solid');
+    });
+
+    it('has the fox told, as it comes in, that its way is down the stair and along the wall', () => {
+      const graph = buildNavGraph(dressed.storeys);
+      while (!clearJoins(graph, level)(1000));
+      const { plan } = planFromAnswer(dressed, graph, level)!;
+      expect(plan.beats[0].stages[0].words).toMatch(/^The spiral stair .*: down one floor, to the first floor, then along the wall\.$/);
     });
 
     it('is climbed for 6 m or more, and comes out in its highest room', () => {
