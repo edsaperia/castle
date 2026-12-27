@@ -9,17 +9,17 @@ import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { effort, type Climb, type HoldKind } from './holds';
 import {
-  CLIMB, FUMBLE, GRAVITY, GUARD, HELP, HOOK, HOP, IVY_SLIDES, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
-  LONGEST_FLIGHT, OVER, REACH, REACH_TIME, REST, SETTLE, SPRING, WINDED,
+  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, HOP, IVY_SLIDES, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
+  LONGEST_FLIGHT, OVER, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
 } from './measures';
 
-export type ClimbKind = 'catch' | 'spring' | 'leap' | 'fumble' | 'crumbles' | 'tears' | 'slips' | 'lands' | 'hook' | 'swing' | 'lets go' | 'guard' | 'heard' | 'help' | 'over';
+export type ClimbKind = 'nothing' | 'short' | 'catch' | 'spring' | 'leap' | 'fumble' | 'crumbles' | 'tears' | 'slips' | 'lands' | 'hook' | 'swing' | 'lets go' | 'guard' | 'heard' | 'help' | 'over';
 
 /** What the climber is doing. */
 export type Doing =
   /** On a hold, by its number, since `since`. */
   | { kind: 'holds'; hold: number; since: number }
-  /** From hold to hold: by a paw's reach, or a leap, clean or not. With no hold to go to, it is a hop and a fall. */
+  /** From hold to hold: by a paw's reach, or a leap, clean or not. */
   | { kind: 'reaches' | 'leaps'; from: number; to: number; began: number; takes: number; start: Spot; isClean: boolean }
   /** The hook on its way to a beam. */
   | { kind: 'throws'; from: number; to: number; began: number; takes: number }
@@ -54,8 +54,11 @@ export interface ClimbRun {
   readonly isHelped: boolean;
   /** The hold that the button would go to now, for the drawing to show; and whether only a clean spring would. */
   readonly aim: { hold: number; needsSpring: boolean } | undefined;
-  /** From 0, too soon, to 1, the moment, and back to 0, too late: how good a time it is to leap for a clean spring. */
-  readonly timing: number;
+  /**
+   * The moment to leap for a clean spring, from a little before the paws land: `closes` goes from 1 down to 0 as they do,
+   * and `isNow` is so for as long as a press is a clean spring. Undefined when there is none to come.
+   */
+  readonly moment: { closes: number; isNow: boolean } | undefined;
   /** What has become of a hold: crumbling or tearing from 0 to 1, and whether its loose stone has gone. */
   wear(hold: number): number;
   isGone(hold: number): boolean;
@@ -75,12 +78,12 @@ const PUSH = 0.35;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-/** How long the climb is meant to take: a leap a second, with a little for each swing, each guard and the top. */
+/** How long the climb is meant to take: a leap a second, and a little for each swing, each guard and the top. */
 export function parOf({ holds, round }: Climb): number {
   const own = CLIMB[round];
   const steps = holds.filter(({ isOnWay }) => isOnWay).length - 1;
   const swings = holds.filter(({ kind }) => kind === 'beam').length;
-  const bare = steps * 1.15 + swings * 2 + 4;
+  const bare = steps * 1 + swings * 2 + 4;
   return Math.round(bare + (own.guardEvery ? Math.floor(bare / own.guardEvery) * 1.5 : 0));
 }
 
@@ -108,7 +111,7 @@ export function startClimb(climb: Climb): ClimbRun {
   let nextGuard = own.guardEvery ? 5 + rng() * 3 : Infinity;
   let result: MinigameResult | undefined;
   let aim: ClimbRun['aim'];
-  let timing = 0;
+  let moment: ClimbRun['moment'];
 
   const tell = (kind: ClimbKind) => {
     happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time });
@@ -119,15 +122,14 @@ export function startClimb(climb: Climb): ClimbRun {
   const isSoft = (kind: HoldKind, hold: number) => kind === 'ivy' || (kind === 'loose' && !gone.has(hold));
 
   /** The best hold that the stick points at within a reach (never a beam, unless it points at one): the way it points counts most, and then how far on it takes one. */
-  function pick(push: Spot, furthest: number, isLeap: boolean): number | undefined {
+  function pick(push: Spot, furthest: number, isLeap: boolean, from: Spot = spot, here = doing.kind === 'holds' ? doing.hold : -1): number | undefined {
     const size = Math.hypot(push.u, push.v);
     const way = size > PUSH ? { u: push.u / size, v: push.v / size } : { u: 0, v: 1 };
     const wide = own.aim * kindness();
-    const here = doing.kind === 'holds' ? doing.hold : -1;
     let [best, most] = [undefined as number | undefined, -Infinity];
     holds.forEach(({ kind, u, v }, i) => {
       if (i === here) return;
-      const [du, dv] = [u - spot.u, v - spot.v];
+      const [du, dv] = [u - from.u, v - from.v];
       const far = Math.hypot(du, dv);
       const cost = kind === 'beam' ? far * (LEAP / HOOK.range) : effort(du, dv);
       if (far < metres(0.3) || cost > furthest || (kind === 'beam' && (!isLeap || size <= PUSH || dv < metres(0.8) || Math.abs(du) < metres(0.8)))) return;
@@ -145,27 +147,36 @@ export function startClimb(climb: Climb): ClimbRun {
   function leap(push: Spot, isClean: boolean) {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
-    const to = pick(push, furthestNow(isClean), true);
-    leaps++;
+    let to = pick(push, furthestNow(isClean), true);
     kept = undefined;
-    if (to !== undefined && holds[to].kind === 'beam') {
+    // Too far without a clean spring, and the moment has gone: it falls short.
+    const isShort = to === undefined && Math.hypot(push.u, push.v) > PUSH && (to = pick(push, furthestNow(true), true)) !== undefined;
+    if (to === undefined) {
+      // Nothing there: the paws feel about, and hold on.
+      streak = 0;
+      grip -= LEAP_TIRES;
+      fumbledUntil = time + FEEL_ABOUT;
+      tell('nothing');
+      return;
+    }
+    leaps++;
+    if (holds[to].kind === 'beam') {
       const far = Math.hypot(holds[to].u - spot.u, holds[to].v - spot.v);
       doing = { kind: 'throws', from, to, began: time, takes: far / HOOK.pace + 0.12 };
       tell('hook');
       return;
     }
-    if (isClean && to !== undefined) {
+    if (isClean) {
       streak++;
       clean++;
     } else {
       streak = 0;
       grip -= LEAP_TIRES;
     }
-    if (to === undefined) {
-      // At nothing: a hop the way the stick points, and down.
-      const size = Math.max(1, Math.hypot(push.u, push.v));
-      doing = { kind: 'flies', began: time, vu: (push.u / size) * HOP.along, vv: HOP.up, canCatch: false };
-      tell('leap');
+    if (isShort) {
+      const far = Math.hypot(holds[to].u - spot.u, holds[to].v - spot.v);
+      doing = { kind: 'flies', began: time, vu: ((holds[to].u - spot.u) / far) * HOP.along, vv: HOP.up, canCatch: false };
+      tell('short');
       return;
     }
     const pace = LEAP_PACE * (isClean ? SPRING.faster + SPRING.more * Math.min(SPRING.most, streak) : 1);
@@ -203,8 +214,15 @@ export function startClimb(climb: Climb): ClimbRun {
     doing = { kind: 'flies', began: time, vu: 0, vv: 0, canCatch: false };
   }
 
-  /** From the air to the last ledge: down as anything falls, and across to it. */
+  /** The ledge a fall from here ends on: the nearest one below, and never one further back than the last that was stood on. */
+  function ledgeUnder(): number {
+    const cost = ({ u, v }: Spot) => Math.max(0, spot.v - v) + 0.7 * Math.abs(spot.u - u);
+    return holds.reduce((best, one, i) => (one.kind === 'ledge' && one.isOnWay && i > lastLedge && one.v <= spot.v + metres(0.2) && cost(one) < cost(holds[best]) ? i : best), lastLedge);
+  }
+
+  /** From the air to that ledge: down as anything falls, and across to it. */
   function fall() {
+    lastLedge = ledgeUnder();
     const to = holds[lastLedge];
     falls++;
     streak = 0;
@@ -246,7 +264,6 @@ export function startClimb(climb: Climb): ClimbRun {
     if (Math.abs(guard.u - spot.u) < GUARD.hears && !isStill()) {
       guard.looksUntil = time + GUARD.looks;
       noises++;
-      grip = Math.max(0.05, grip - GUARD.frightens);
       streak = 0;
       tell('heard');
     }
@@ -390,12 +407,16 @@ export function startClimb(climb: Climb): ClimbRun {
         break;
       }
       case 'lies':
+        if (asked.press) kept = 'leap';
         if (time - doing.since < WINDED) break;
         if (falls >= HELP.falls) {
           isHelped = true;
           doing = { kind: 'is pulled up' };
           tell('help');
-        } else doing = { kind: 'holds', hold: doing.hold, since: time - 10 };
+        } else {
+          doing = { kind: 'holds', hold: doing.hold, since: time - 10 };
+          if (kept) leap(push, false);
+        }
         break;
       case 'is pulled up': {
         const { top } = climb;
@@ -425,26 +446,26 @@ export function startClimb(climb: Climb): ClimbRun {
   /** What the button would do now, for the player to see. */
   function look(push: Spot) {
     aim = undefined;
-    timing = 0;
+    moment = undefined;
     if (doing.kind === 'holds') {
-      const since = time - doing.since;
-      timing = time < fumbledUntil ? 0 : clamp(1 - since / (own.late * kindness()));
-      const own1 = pick(push, furthestNow(timing > 0), true);
-      if (own1 !== undefined) aim = { hold: own1, needsSpring: false };
+      const isNow = time >= fumbledUntil && time - doing.since <= own.late * kindness();
+      if (isNow) moment = { closes: 0, isNow };
+      const near = pick(push, furthestNow(isNow), true);
+      if (near !== undefined) aim = { hold: near, needsSpring: false };
       else if (Math.hypot(push.u, push.v) > PUSH) {
         const further = pick(push, furthestNow(true), true);
         if (further !== undefined) aim = { hold: further, needsSpring: true };
       }
     } else if (doing.kind === 'leaps') {
       const left = doing.began + doing.takes - time;
-      timing = clamp(1 - left / (own.early * kindness()));
+      if (holds[doing.to].kind !== 'top' && fumbledUntil !== Infinity) moment = { closes: Math.min(1, Math.max(0, left / RING_CLOSES)), isNow: left <= own.early * kindness() };
+      // Where a clean spring would go on to, seen in time to press.
+      const on = Math.hypot(push.u, push.v) > PUSH && holds[doing.to].kind !== 'top' ? pick(push, furthestNow(true), true, holds[doing.to], doing.to) : undefined;
+      if (on !== undefined) aim = { hold: on, needsSpring: effort(holds[on].u - holds[doing.to].u, holds[on].v - holds[doing.to].v) > LEAP && holds[on].kind !== 'beam' };
     } else if (doing.kind === 'swings') {
       const { angle, turning, rope } = doing;
       const hold = caught(spot, Math.cos(angle) * rope * turning, Math.sin(angle) * rope * turning, LONGEST_FLIGHT, -1);
-      if (hold !== undefined) {
-        aim = { hold, needsSpring: false };
-        timing = 1;
-      }
+      if (hold !== undefined) aim = { hold, needsSpring: false };
     }
   }
   look({ u: 0, v: 0 });
@@ -461,7 +482,7 @@ export function startClimb(climb: Climb): ClimbRun {
     get clean() { return clean; },
     get isHelped() { return isHelped; },
     get aim() { return aim; },
-    get timing() { return timing; },
+    get moment() { return moment; },
     wear(hold) {
       const since = touched.get(hold);
       if (since === undefined) return 0;

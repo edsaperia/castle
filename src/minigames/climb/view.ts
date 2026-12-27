@@ -44,7 +44,7 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   const own = new THREE.Group();
   group.add(own);
   // A little light of their own, so that a hold can be told from the wall on the darkest night.
-  const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x2b2115 }), carried);
+  const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3a2e1e }), carried);
   const [ring, round] = [softPicture('ring'), softPicture('round')];
   const shapes: Record<Shape, () => THREE.BufferGeometry> = { stone: stoneHold, ledge: ledgeHold, loose: looseHold, ivy: ivyHold, beam: beamHold, socket: socketHold };
   const meshes = new Map((Object.keys(shapes) as Shape[]).map((shape) => {
@@ -170,13 +170,17 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         paint.opacity = aim.needsSpring ? 0.5 : 0.95;
       } else shownTarget = -1;
 
-      // The moment to leap: a ring that closes on the paws as they land, and opens again.
-      moment.visible = now.timing > 0.02 && doing.kind !== 'swings';
-      if (moment.visible) {
+      // The moment to leap: a faint ring closes on the paws as they come to land, is bright for as long as a press is a
+      // clean spring, and is gone when it is too late.
+      moment.visible = now.moment !== undefined;
+      if (now.moment) {
+        const { closes, isNow } = now.moment;
         moment.rotation.y = put(spot.u, spot.v, metres(0.4) + clearanceAt(wall, spot.u, spot.v));
         moment.position.copy(place);
-        moment.scale.setScalar(metres(0.75 + 1.5 * (1 - now.timing)));
-        (moment.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * now.timing;
+        moment.scale.setScalar(metres(0.85 + 1.7 * closes) * (isNow ? 1.08 : 1));
+        const paint = moment.material as THREE.MeshBasicMaterial;
+        paint.color.setHex(isNow ? 0xfff2b0 : 0xffffff);
+        paint.opacity = isNow ? 1 : 0.3;
       }
 
       // The rope: to the beam, or let down from the top.

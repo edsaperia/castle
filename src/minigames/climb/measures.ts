@@ -23,8 +23,12 @@ export const LEAST_FLIGHT = 0.3;
 export const SPRING = { further: 1.32, faster: 1.2, more: 0.05, most: 4 } as const;
 /** A leap pressed far too soon, in the air, is a fumble: the paws need this long before they can leap again. */
 export const FUMBLE = 0.45;
-/** A leap at nothing goes this far up, and this fast along the stick. */
+/** A leap at a hold that is too far falls short: it goes up at this pace, and along. */
 export const HOP = { up: metres(2.6), along: metres(1.8) } as const;
+/** With no hold where the stick points, the paws feel about for this long. */
+export const FEEL_ABOUT = 0.35;
+/** The ring round the paws begins to close this long before they land. */
+export const RING_CLOSES = 0.42;
 /** Lying on the ledge after a fall. */
 export const WINDED = 0.7;
 /** What a leap takes of the grip. A clean spring takes none. */
@@ -52,8 +56,6 @@ export const GUARD = {
   beyond: metres(7),
   /** He stops and looks up for this long when he has heard something. */
   looks: 2.4,
-  /** A fright: what it takes of the grip. */
-  frightens: 0.2,
 } as const;
 
 /** Help comes, a rope let down from above, after so many falls or so many times the par. */

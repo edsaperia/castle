@@ -33,7 +33,6 @@ async function begin(own: URLSearchParams): Promise<string> {
   await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing && !document.body.classList.contains('making'), null, { timeout: 120_000 });
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
-    minigames.pace = 0;
     /** What is asked for, by the minigame's own clock: the stick, and the moments at which the button goes down and up. */
     const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][] };
     const wrap = () => {
@@ -51,6 +50,9 @@ async function begin(own: URLSearchParams): Promise<string> {
     wrap();
     setInterval(wrap, 50);
   });
+  // Its first tick puts the body in its place.
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 0);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0; });
   return shoot(out, [await picture(page)]);
 }
 

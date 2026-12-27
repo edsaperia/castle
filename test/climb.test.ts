@@ -124,15 +124,72 @@ describe('the climb', () => {
     expect(run.leaps).toBe(0);
   });
 
-  it('falls on to the last ledge from a leap at nothing, and loses time by it', () => {
+  it('holds on where there is nothing to leap to, at the cost of a moment and some grip', () => {
     const run = startClimb(near());
     run.tick(TICK, LEAP);
     until(run, () => isOn(run, 1));
     pass(run, 0.5);
+    const { grip } = run;
     run.tick(TICK, { ...NOTHING_ASKED, right: -0.2, up: -1, press: true });
+    pass(run, 1);
+    expect(isOn(run, 1)).toBe(true);
+    expect(run.falls).toBe(0);
+    expect(grip - run.grip).toBeGreaterThan(0.05 + 0.9 / 13);
+  });
+
+  it('falls short of a hold that is too far for a plain leap, on to the last ledge', () => {
+    const run = startClimb(near());
+    for (const hold of [1, 2]) {
+      run.tick(TICK, LEAP);
+      until(run, () => isOn(run, hold));
+      pass(run, 0.6);
+    }
+    run.tick(TICK, LEAP);
+    expect(kinds(run)).toContain('short');
     until(run, () => isOn(run, 0));
     expect(run.falls).toBe(1);
     expect(run.spot).toEqual({ u: 2 * M, v: 3 * M });
+  });
+
+  it('ends a fall on the nearest ledge below, though it was leapt past', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['stone', 2.9, 4.1], ['ledge', 3.8, 4.4], ['loose', 4.6, 5.2], ['top', 9, 8.6]]));
+    const to = (hold: number) => {
+      const [here, { u, v }] = [run.spot, run.climb.holds[hold]];
+      const far = Math.hypot(u - here.u, v - here.v);
+      return { right: (u - here.u) / far, up: (v - here.v) / far, press: true, isHeld: true };
+    };
+    run.tick(TICK, to(1));
+    until(run, () => isOn(run, 1));
+    run.tick(TICK, to(3));
+    until(run, () => isOn(run, 3));
+    until(run, () => isOn(run, 2));
+    expect(run.falls).toBe(1);
+  });
+
+  it('takes a press made while still lying on the ledge', () => {
+    const run = startClimb(near());
+    for (const hold of [1, 2]) {
+      run.tick(TICK, LEAP);
+      until(run, () => isOn(run, hold));
+      pass(run, 0.6);
+    }
+    run.tick(TICK, LEAP);
+    until(run, () => run.doing.kind === 'lies');
+    run.tick(TICK, LEAP);
+    until(run, () => run.doing.kind === 'leaps', RIGHT);
+  });
+
+  it('shows in the air where a clean spring would go on to, and when to press', () => {
+    const run = startClimb(near());
+    run.tick(TICK, LEAP);
+    pass(run, 0.2, RIGHT);
+    expect(run.aim?.hold).toBe(2);
+    expect(run.moment?.isNow).toBe(false);
+    until(run, () => run.moment?.isNow === true, RIGHT);
+    until(run, () => isOn(run, 1), RIGHT);
+    expect(run.moment).toEqual({ closes: 0, isNow: true });
+    pass(run, 0.4);
+    expect(run.moment).toBeUndefined();
   });
 
   it('drops who stays on a loose stone, and the hole it leaves then holds', () => {

@@ -6,10 +6,10 @@ import { GUARD } from './measures';
 export const TASK = 'Up the wall, and over the top.';
 
 /** How long something that has just happened is spoken of. */
-const SAID_FOR = 2.2;
+const SAID_FOR = 1.6;
 
 const THE_BUTTON = 'Point at a hold and press Leap.';
-const THE_SPRING = 'Now press Leap again just as the paws land.';
+const THE_SPRING = 'Press Leap again as the ring closes and lights up.';
 const HAVE_SPRUNG = 'That’s it: a clean spring goes further.';
 
 /** What matters at this moment, the most pressing first. */
@@ -20,18 +20,21 @@ export function saysNow(run: ClimbRun): string | undefined {
   if (doing.kind === 'goes over' || doing.kind === 'done') return undefined;
   if (guard?.isLooking) return '“Who’s there?” Don’t move.';
   if (guard && Math.abs(guard.u - run.spot.u) < GUARD.hears * 1.2) return 'His light’s on you. Hang still.';
-  if (doing.kind === 'falls' || doing.kind === 'lies' || latest('lands')) return 'Back on the ledge. Up you get.';
+  if (doing.kind === 'falls') return undefined;
+  if (doing.kind === 'lies') return 'Back on a ledge. Up you get.';
+  if (latest('short')) return 'Too far for a plain leap.';
   if (doing.kind === 'swings') return 'Let go when the far hold lights up.';
   if (doing.kind === 'holds') {
     const { kind } = climb.holds[doing.hold];
+    if (latest('nothing')) return 'Nothing to hold that way.';
     if (latest('fumble')) return 'Too soon. Wait for the paws to land.';
     if (kind === 'loose' && !run.isGone(doing.hold)) return 'That stone’s loose. Don’t stay.';
     if (kind === 'ivy') return 'The ivy’s giving. Move.';
     if (run.grip < 0.3) return 'The paws are tired. Find a ledge.';
     if (run.aim && climb.holds[run.aim.hold].kind === 'beam') return 'A beam. Throw the hook at it.';
-    if (run.aim?.needsSpring) return 'Too far, but for a clean spring.';
+    if (run.aim?.needsSpring) return 'Only a clean spring gets that far.';
   }
-  if (guard && (run.spot.u - guard.u) * guard.way > 0) return 'A guard’s coming along below.';
+  if (guard && (run.spot.u - guard.u) * guard.way > 0) return 'A guard’s coming. Be still when his light’s on you.';
   // The first time up, the two things to know.
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   if (climb.round <= 2 && run.clean === 0) return has('leap') || run.leaps > 0 ? (run.leaps >= 2 ? THE_SPRING : THE_BUTTON) : THE_BUTTON;

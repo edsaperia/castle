@@ -19,7 +19,7 @@ export const seconds = (time: number): string => (time < 59.5 ? `${Math.round(ti
 const times = (count: number, one: string, many: string) => (count === 0 ? undefined : count === 1 ? one : `${count} ${many}`);
 
 export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameResult): string {
-  return [`${seconds(took)}, for ${seconds(par)} in the plan`, times(clean, 'one clean spring', 'clean springs'), times(mistakes, 'one fall', 'falls'), times(noises, 'heard once', 'times heard')]
+  return [`${seconds(took)}, for ${seconds(par)} in the plan`, times(clean, 'one clean spring', 'clean springs'), times(mistakes, 'one fall', 'falls'), times(noises, 'heard once by a guard', 'times heard by a guard')]
     .filter(Boolean).join(' · ');
 }
 
@@ -65,7 +65,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${seconds(playing.seconds)} of ${seconds(playing.par)}`);
+      put(clock, `${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
       clock.classList.toggle('is-behind', playing.seconds > playing.par);
       if (says.now) put(now, says.now);
       now.classList.toggle('shown', says.now !== undefined);
