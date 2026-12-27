@@ -59,21 +59,32 @@ const PATCHES_FRAGMENT = `
 
 const PATCHES_NORMAL = 'mix(textureGrad(normalMap, vNormalMapUv + patchA, acrossMap, upMap), textureGrad(normalMap, vNormalMapUv + patchB, acrossMap, upMap), patchShare)';
 
-const toneTextures = new WeakMap<Tones, THREE.DataTexture>();
+interface ToneUniforms { texture: THREE.DataTexture; lightness: THREE.Vector3; hue: THREE.Vector3 }
+const toneUniforms = new WeakMap<Tones, ToneUniforms>();
 
-/** One picture for each surface's tones, shared by every material that shows it. */
-function toneTexture(tones: Tones): THREE.DataTexture {
-  let texture = toneTextures.get(tones);
-  if (!texture) {
-    texture = new THREE.DataTexture(new Uint8Array(tones.patterns.buffer as ArrayBuffer), tones.size, tones.size);
+/** One picture for each surface's tones, and how strong they are, shared by every material that shows it. */
+function uniformsOf(tones: Tones): ToneUniforms {
+  let own = toneUniforms.get(tones);
+  if (!own) {
+    const texture = new THREE.DataTexture(new Uint8Array(tones.patterns.buffer as ArrayBuffer), tones.size, tones.size);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.generateMipmaps = true;
     texture.needsUpdate = true;
-    toneTextures.set(tones, texture);
+    own = { texture, lightness: new THREE.Vector3(...tones.lightness), hue: new THREE.Vector3(...tones.hue) };
+    toneUniforms.set(tones, own);
   }
-  return texture;
+  return own;
+}
+
+/** Gives a surface's tones the values of another's, of the same size, wherever they are shown. */
+export function repaintTones(shown: Tones, { patterns, lightness, hue }: Tones): void {
+  const own = uniformsOf(shown);
+  (own.texture.image.data as Uint8Array).set(patterns);
+  own.texture.needsUpdate = true;
+  own.lightness.set(...lightness);
+  own.hue.set(...hue);
 }
 
 /** How a surface's material keeps from looking repeated: what `lessRepeated` needs of it. */
@@ -95,12 +106,12 @@ export function lessRepeated<T extends THREE.Material>(material: T, { tones, isI
   const uniforms: Record<string, { value: unknown }> = {};
   if (tones) {
     Object.assign(uniforms, {
-      toneMap: { value: toneTexture(tones) }, toneLightness: { value: new THREE.Vector3(...tones.lightness) }, toneHue: { value: new THREE.Vector3(...tones.hue) },
+      toneMap: { value: uniformsOf(tones).texture }, toneLightness: { value: uniformsOf(tones).lightness }, toneHue: { value: uniformsOf(tones).hue },
     });
   }
   varieties.set(material, { tones, isInPatches });
   // Freeing a picture that another material still shows does no harm: it is loaded again.
-  if (tones) material.addEventListener('dispose', () => toneTexture(tones).dispose());
+  if (tones) material.addEventListener('dispose', () => uniformsOf(tones).texture.dispose());
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);

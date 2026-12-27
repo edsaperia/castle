@@ -59,7 +59,7 @@ for (const isBonked of [true, false]) {
   await page.waitForFunction(() => /nabbed/.test(document.querySelector('#minigame-now')!.textContent!), null, { timeout: 120_000 });
   const said = await page.textContent('#minigame-now');
   if (isBonked) await picture('nabbed');
-  await until('minigames.playing?.name === "bonk" || minigames.playing?.friend');
+  await until('minigames.playing?.friends');
   const rescuer = await read<string>('heist.capture.rescuer');
   assert.equal(await read('heist.capture.who'), who);
   assert.equal(await animal(), rescuer);

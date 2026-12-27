@@ -3,7 +3,6 @@
 import type { OpenCastle } from '../castle/createCastle';
 import type { ShutWay } from '../castle/shutWays';
 import type { Doing } from '../crew/acts';
-import type { CrewName } from '../heist/ask';
 import type { GuardBody } from '../guards/guards';
 import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
@@ -12,12 +11,15 @@ import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
 export type Seen = View & { readonly distance?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
+
+/** One of the crew who is not played, by name as `src/crew/` has it: where they stand, and what they do. */
+export interface Friend { readonly who: string; readonly at: Spot; readonly doing: Doing }
 
 /** The body as the page draws it: its feet, the way it faces, and what its paws do. */
 export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
@@ -79,12 +81,14 @@ export interface Playing {
   readonly isReady?: boolean;
   /** What the one who plays has in their right paw for it. */
   readonly club?: ClubKind;
-  /** Another of the crew in it, whom nobody plays: in a guard's grip, say. `who` is told where the heist knows it. */
-  readonly friend?: Body & { readonly who?: CrewName };
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
   readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
+  /** Those of the crew who are in it besides the player, drawn as the crew are. */
+  readonly friends?: readonly Friend[];
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
   /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
   readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

@@ -22,10 +22,14 @@ function topOf(storeys: Storeys, cell: string): number {
  */
 export function raiseTowers(storeys: Storeys, plan: FloorPlan, chance: (name: string) => number): [number, string][] {
   const towers: [number, string][] = [];
+  // The tower that a heist's climber goes up stands a storey over the room it is climbed to, and its stair one more.
+  const climbed = new Set(plan.climbingTower?.cells);
+  const turret = plan.rooms.find(({ id }) => id === plan.climbingTower?.stair)?.cells[0];
+  for (const id of climbed) for (let i = 1; i <= (id === turret ? 2 : 1); i++) towers.push([plan.climbingTower!.to + i, id]);
   const isTopRoom = (cell: string) => plan.rooms.some(({ kind, cells }) => kind === 'topRoom' && cells.includes(cell));
   for (const { id, cell, sides } of storeys.cells.values()) {
     const top = topOf(storeys, id);
-    if (top === 0 || !isBuilt(storeys.at(top, id))) continue;
+    if (top === 0 || !isBuilt(storeys.at(top, id)) || climbed.has(id)) continue;
     if (isTopRoom(id)) {
       if (id === plan.crown.cell) towers.push([top + 1, id]);
       continue;

@@ -282,6 +282,21 @@ export interface Dungeon {
   breach: { room: string; from: string; cell: string; edge: [Point, Point] } | null;
 }
 
+/**
+ * The tower that a heist's climber goes up the outside of. It stands outside the curtain wall and against it, and nothing
+ * else of the castle does so.
+ */
+export interface ClimbingTower {
+  /** Its chambers, from the one with the door to the wall-walk to the one whose window is climbed to, and its stair. */
+  rooms: string[];
+  stair: string;
+  /** Three along the wall, or two, and then as many more before them. On the floors below `entry` they are solid. */
+  cells: string[];
+  /** The floors of the first of its chambers and the last. */
+  entry: number;
+  to: number;
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -355,6 +370,8 @@ export interface FloorPlan {
   underground?: Underground;
   /** In a castle whose critical route asks for one, if there was a place for it. */
   dungeon?: Dungeon;
+  /** In a heist's castle that asks for one, if there was a place for it. */
+  climbingTower?: ClimbingTower;
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */

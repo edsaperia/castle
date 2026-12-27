@@ -87,6 +87,15 @@ const globe: Painter = (x, y, wear) => {
   return height > 0.22 ? [LAND, 0.86 + 0.24 * wear] : [SEA, 0.84 + 0.24 * wear];
 };
 
+/** The globe's picture by itself, as the sheet has it near enough, for one that is spinning. */
+export function globePicture(seed: number): Surface {
+  const [wide, high] = [PATCHES.globe[0] * UNIT, PATCHES.globe[1] * UNIT];
+  const surface = createSurface(wide, high, metres(1), { tiles: false, roughness: 0.7 });
+  const wear = noiseField(wide, high, deriveSeed(seed, 'furniture wear'), { cells: [10, 5], octaves: 3 });
+  for (let i = 0; i < wide * high; i++) setPixel(surface.colour, i, ...globe(((i % wide) + 0.5) / wide, (Math.floor(i / wide) + 0.5) / high, wear[i]));
+  return surface;
+}
+
 const LIGHT_SQUARE: Colour = [214, 192, 146];
 const DARK_SQUARE: Colour = [74, 48, 36];
 const chessboard: Painter = (x, y, wear) => {

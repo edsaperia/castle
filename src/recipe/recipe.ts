@@ -48,6 +48,9 @@ export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
 
+/** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have. */
+export type ClimbingTowerChoice = 'none' | 'one';
+
 export type GroundChoice = 'any' | 'green';
 
 export type LootChoice = 'chance' | 'everyRound';
@@ -115,6 +118,8 @@ export interface CastleRecipe {
   watches: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
+  /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
+  climbingTower: ClimbingTowerChoice;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -157,6 +162,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   frees: null,
   watches: 3,
   loot: 'chance',
+  climbingTower: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -213,6 +219,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
+  climbingTower: { name: 'climbing tower', values: ['none', 'one'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },

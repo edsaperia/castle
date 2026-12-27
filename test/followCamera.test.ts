@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
-import { createFollowCamera, FOLLOW, freeShare, type FollowView } from '../src/player/followCamera';
+import { createFollowCamera, FOLLOW, freeShare, hiddenByFigure, type FollowView } from '../src/player/followCamera';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { createWalk, type View } from '../src/player/walk';
@@ -86,6 +86,9 @@ describe('the camera behind the fox', () => {
     // It looks the way the player does, a little lower.
     expect(seen.yaw).toBe(0);
     expect(seen.pitch).toBeCloseTo(-0.12, 9);
+    // The head covers the foot of what is 4 m ahead from here (two of nine points of it), as it always has, and is drawn whole.
+    expect(hiddenByFigure([seen.x, seen.y, seen.z], eyeOf(0, 0, 0))).toBeCloseTo(2 / 9, 9);
+    expect(seen.body).toBe(1);
   });
 
   it('turns round the head with the player: facing east, it is to the west', () => {
@@ -255,6 +258,7 @@ describe('the camera under a roof', () => {
     const roomy = settle([floor, roof], eye);
     expect(asideOf(eye, roomy)).toMatchObject({ behind: expect.closeTo(1.4, 3), right: expect.closeTo(0.2, 3), above: expect.closeTo(0.225, 3) });
     expect(roomy.pitch).toBeCloseTo(-0.12, 9);
+    expect(roomy.body).toBe(1);
   });
 
   it('goes over the other shoulder from a pillar behind the right one, under a ceiling too low to be over the head', () => {
@@ -268,15 +272,17 @@ describe('the camera under a roof', () => {
     expect(asideOf(eye, seen).right).toBeLessThan(0);
   });
 
-  it('goes over the head with a wall close behind, and looks down, and not to the eye', () => {
+  it('goes over the head with a wall close behind, not to the eye, and looks ahead, not down (#201)', () => {
     // 0.33 behind: 0.23 of the usual line is clear, 0.235 long.
     const wall = box(-3, 0, 0.33, 3, 3, 0.5);
     const eye = eyeOf(0, 0, 0);
     expect(settle([floor, wall], eye).isFirstPerson).toBe(true);
     const seen = settle([floor, roof, wall], eye);
     expect(seen.isFirstPerson).toBe(false);
-    expect(asideOf(eye, seen).above).toBeGreaterThan(0.6);
-    expect(seen.pitch).toBeLessThan(-0.4);
+    // Over the head, 0.95 m (0.475) up, with the animal thinned out of the way; no more than 25° down.
+    expect(asideOf(eye, seen).above).toBeGreaterThan(0.4);
+    expect(seen.pitch).toBeGreaterThanOrEqual(-(25 * Math.PI) / 180 - 1e-9);
+    expect(seen.body).toBeLessThan(1);
   });
 
   it('glides from place to place, never through anything, and does not flit between them', () => {
@@ -309,8 +315,9 @@ describe('the camera under a roof', () => {
     expect(turns).toBeLessThanOrEqual(12);
   });
 
-  it('keeps even the shortest of the crew in the picture from every place, with room to stand in it', () => {
-    for (const { behind, above, tilt } of [FOLLOW, ...FOLLOW.others]) {
+  it('keeps even the shortest of the crew in the picture from every place it is drawn whole from, with room to stand in it', () => {
+    // From the places closer than 1.5 m the animal is thinned out (#201), and may be left out of the picture.
+    for (const { behind, above, tilt } of [FOLLOW, ...FOLLOW.others].filter((place) => Math.hypot(place.behind, place.right, place.above) >= FOLLOW.whole)) {
       // The mouse is 1.36 m tall, so the middle of its head is about 1.15 m (0.575) up, 0.2 under the point turned about.
       const down = Math.atan2(above + 0.2, behind);
       // The picture shows 30 degrees over and under where it looks.
@@ -365,27 +372,22 @@ describe('the camera anywhere in a cluttered place', () => {
     const camera = createFollowCamera(level);
     const rng = createRng(7);
     let turning = 0;
-    // How much further down it looks tells one place from another: it changes only on the way over.
-    let [down, going, since] = [0.12, 0, Infinity];
+    // The camera says which place it goes to; each one it goes to it keeps half a second at least.
+    let [place, since] = [-1, Infinity];
     let changes = 0;
     for (let i = 0; i < 40 * 60; i++) {
       if (i % 40 === 0) turning = (rng() - 0.5) * 0.12;
       walk.look(turning, 0);
       walk.advance(1 / 60, { right: 0, forward: 1, fast: false });
-      const eye = walk.view();
-      const seen = camera.follow(eye, 1 / 60);
+      const seen = camera.follow(walk.view(), 1 / 60);
       since += 1 / 60;
-      if (seen.isFirstPerson) { [down, going, since] = [NaN, 0, Infinity]; continue; }
-      const now = eye.pitch - seen.pitch;
-      const way = Math.abs(now - down) < 1e-4 || Number.isNaN(down) ? 0 : Math.sign(now - down);
-      if (way && going && way !== going) {
-        expect(since).toBeGreaterThan(0.49);
-        since = 0;
-        changes++;
+      if (seen.place !== place) {
+        if (place >= 0) {
+          expect(since).toBeGreaterThan(0.49);
+          changes++;
+        }
+        [place, since] = [seen.place!, 0];
       }
-      // Its first way after the eye was chosen some time before it was seen: since then is not known.
-      if (way) going = way;
-      down = now;
     }
     expect(changes).toBeGreaterThan(3);
   });

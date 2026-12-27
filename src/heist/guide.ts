@@ -172,11 +172,14 @@ export function bearing(from: { x: number; y: number }, facing: number, to: { x:
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
+/** Which side of the player an angle is on, in words. */
+export const sideWords = (angle: number): string => ({ straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[sideOf(angle)]);
+
 /** The yaw that faces along a step in plan. */
 export const yawAlong = (dx: number, dy: number): number => Math.atan2(-dx, dy);
 
 type Side = 'straight' | 'left' | 'right' | 'behind';
-const sideOf = (angle: number): Side => (Math.abs(angle) <= STRAIGHT ? 'straight' : Math.abs(angle) >= BEHIND ? 'behind' : angle > 0 ? 'left' : 'right');
+export const sideOf = (angle: number): Side => (Math.abs(angle) <= STRAIGHT ? 'straight' : Math.abs(angle) >= BEHIND ? 'behind' : angle > 0 ? 'left' : 'right');
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 const floors = (n: number) => `${NUMBERS[n] ?? n} floor${n === 1 ? '' : 's'}`;
@@ -397,7 +400,7 @@ function spiralFrom(guide: Guide, segment: Segment, spot: { x: number; y: number
   // The first of its steps, an eighth of the way round from the door.
   const angle = Math.atan2(door.y - y, door.x - x) + (isUp ? 1 : -1) * (Math.PI / 4);
   const first = { x: x + FIRST_STEPS * Math.cos(angle), y: y + FIRST_STEPS * Math.sin(angle) };
-  const begin = { straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[sideOf(bearing(spot, facing, first))];
+  const begin = sideWords(bearing(spot, facing, first));
   return { begin, winds: isUp ? 'left' : 'right', door: isUp ? 'right' : 'left' };
 }
 
@@ -449,7 +452,10 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   const offHere = climbing ? `Off here, on the ${floorName(segment.out)}. ` : '';
   const wrong = state.isWrong && next.room === state.cameFrom ? 'Not that way. ' : '';
   // To a stair that climbs: how far, said before it is taken.
-  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}.` : '';
+  // Down the climbing tower there is one door out, on to the wall-walk.
+  const tower = guide.storeys.plan.climbingTower;
+  const isTowersWay = tower !== undefined && next.room === tower.stair && next.out === tower.entry && next.out < next.floor;
+  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}${isTowersWay ? ', then along the wall' : ''}.` : '';
   const told = climb ? out.words.replace(/\.$/, out.words.includes(':') ? climb.replace(/^:/, ',') : climb) : out.words;
   // The turn just inside, if the line stays short enough to take in at a glance.
   const inside = justInside(guide, segments, at, spot);

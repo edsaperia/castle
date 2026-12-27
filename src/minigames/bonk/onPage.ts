@@ -103,10 +103,10 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };
     },
-    get friend() {
+    get friends() {
       const { x, y, z, yaw, isHeld } = run.friend;
       const feels: Feeling = isHeld ? 'afraid' : 'delighted';
-      return { x, y, z, yaw, standing: true, vy: 0, doing: { feels, ...(isHeld ? { play: 'held by the scruff' } : thanks()) }, ...(friend && { who: friend }) };
+      return [{ who: friend ?? 'mouse', at: { x, y, z, yaw }, doing: { feels, ...(isHeld ? { play: 'held by the scruff' } : thanks()) } }];
     },
     get others() { return [run.guard]; },
     heard(animal): readonly HeardAt[] {

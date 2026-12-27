@@ -17,7 +17,8 @@ import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
 import { gaolerOf, setGaolerInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
-import { createMaterialLibrary } from './materials/library';
+import { stoneOf } from './materials/houseStone';
+import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
@@ -52,11 +53,11 @@ import { createOpening, overTheWall } from './tavern/opening';
 import { planTableOf } from './tavern/files';
 import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
-import type { CrewName } from './heist/ask';
-import type { Body as MinigameBody, Spot } from './minigames/minigame';
 import { asksForCell } from './minigames/names';
 import { createClub } from './minigames/bonk/view';
+import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
+import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -187,6 +188,8 @@ let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 /** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
 const fox = createPlayerFigure(animalNamed(settings.playAs));
+// Thinned out by a fine dither, never sorted against itself as a see-through skin would be.
+fox.material.alphaHash = true;
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
@@ -257,14 +260,13 @@ const club = createClub();
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
-  const own: { who: CrewName; at: Spot; doing?: Doing; friend?: MinigameBody }[] = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
-  // Somebody in the minigame whom nobody plays; by itself, with no heist to say who, one of the others.
-  const friend = minigames.isPlaying || minigames.playing?.result ? minigames.playing?.friend : undefined;
-  const friendIs = friend && (friend.who ?? (fox.animal.name === 'mouse' ? 'fox' : 'mouse'));
-  // Nor once the player is them again, after it.
-  const others = friend && friendIs && friendIs !== fox.animal.name ? [...own.filter(({ who }) => who !== friendIs), { who: friendIs, at: friend, friend }] : own;
+  // A minigame has those of them in it that it needs, where it needs them, and until the picture has cut away from it. By itself, with the player as the one it needs, that is Fox.
+  const { playing } = minigames;
+  const isSeen = minigames.isPlaying || (playing?.result !== undefined && (!heistPlay.isOn || heistPlay.isCutting));
+  const friends = isSeen ? (playing?.friends ?? []).map((one): Friend => (!heistPlay.isOn && one.who === fox.animal.name ? { ...one, who: 'fox' } : one)) : [];
+  const others: readonly (Pick<Friend, 'who' | 'at'> & Partial<Friend>)[] = [...friends, ...(heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [])].filter(({ who }, i, all) => who !== fox.animal.name && all.findIndex((one) => one.who === who) === i);
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
-  for (const { who, at: own, doing: does, friend: held } of others) {
+  for (const { who, at: own, doing: does } of others) {
     // In a scene that they are in themselves, they are where that has them.
     const cast = scenes.cast?.who === who ? scenes.cast : undefined;
     const at = cast?.at ?? own;
@@ -276,8 +278,8 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
       one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
       waiting.set(who, one);
     }
-    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: held?.standing ?? true, vy: held?.vy ?? 0, vx: cast?.vx ?? 0, vz: cast?.vz ?? 0 };
-    one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? held?.doing ?? does);
+    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true, vx: cast?.vx ?? 0, vz: cast?.vz ?? 0 };
+    one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? does);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
     one.figure.apply(one.motion.pose());
   }
@@ -323,10 +325,12 @@ let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
-const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
+const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', null)])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
+/** What the castle that is shown is built of. */
+let builtOf = stoneOf(wanted.house);
 const drawing = materials.then((ready) => {
   view = createCastleView(canvas, ready);
   view.addFigure(fox.object, fox.material);
@@ -438,6 +442,10 @@ async function build(seed: number) {
   nameHouse(seed, recipe.house);
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
+  const stoneAsked = stoneOf(recipe.house);
+  // A castle of another house, or of none, is of other stone. Its pictures take the last one's place.
+  const rebuilt = stoneAsked === builtOf ? undefined : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names: names.filter((name) => (BUILT_OF as readonly string[]).includes(name)), house: recipe.house }, { thread: k + 1 })));
+  rebuilt?.catch(() => {});
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed, isHeist: isRoundHeist }).then((plan) => {
@@ -467,6 +475,12 @@ async function build(seed: number) {
     reach('painting the walls');
     const shownIn = await drawing;
     if (own !== latest) return;
+    if (rebuilt) {
+      const [shares, { rebuild }] = await Promise.all([rebuilt, materials]);
+      if (own !== latest) return;
+      rebuild(new Map(shares.flatMap((share) => [...share])));
+      builtOf = stoneAsked;
+    }
     reach('putting it together');
     sheet.finish();
     const shape = openShape(stone, outdoors);
@@ -483,6 +497,7 @@ async function build(seed: number) {
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
     clatter.open(castle);
+    setGlobesInPlay(castle.dressed, createGlobes(globesOf(castle.dressed)));
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
@@ -741,6 +756,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
+    if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);
     lookForEscapes();
@@ -771,12 +787,18 @@ function walkAndDraw(now: number) {
     motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
     const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true });
     // Into the bat's flight the picture goes from over the castle, where the change has left it, and not from the room before.
-    const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : (heistPlay.cut && !heistPlay.cut.isPlaying && scenes.over) || minigames.view(ownView, seconds);
+    const inCut = !isClimbing && !scenes.isPlaying && heistPlay.cut && !heistPlay.cut.isPlaying ? scenes.over : undefined;
+    const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : inCut || minigames.view(ownView, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
     hear(walk.player, seconds, doing, seen.yaw, isInMinigame);
-    fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
+    // Close in, the camera thins the animal out, so that it never hides what is ahead (#201), here and in a minigame walked
+    // behind the shoulder, as past the guards is; the scenes' shots draw it whole.
+    const isOwnOrGame = seen === ownView || (!isClimbing && !scenes.isPlaying && !inCut);
+    const body = (isOwnOrGame ? seen.body : undefined) ?? (seen.distance > INSIDE_FOX ? 1 : 0);
+    fox.object.visible = !eye && !seen.isFirstPerson && body > 0.02;
+    fox.material.opacity = body;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
@@ -793,8 +815,10 @@ function walkAndDraw(now: number) {
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
+    const shines = isInMinigame ? minigames.playing?.shines : undefined;
     const { atBars } = heistPlay;
-    if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
+    if (shines) keyLight.shine(shines, KEY.outside);
+    else if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
     else keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
