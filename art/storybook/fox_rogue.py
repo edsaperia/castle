@@ -5,6 +5,8 @@ bare fur. The rags come before it and the banded mail after it, on the same outl
 import math
 import numpy as np
 from crewkit import *
+import faces
+import os
 import rogue as R
 from rogue import *
 
@@ -23,27 +25,16 @@ WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'sp
 WAIST = {'hips': .6, 'spine': .4}
 
 
-def harder(f):
-    """His looks, levelled: narrower eyes under straighter brows."""
-    f = {**FACE, **f}
-    for k in ('up', 'upL', 'upR'):
-        if f.get(k) is not None and f[k] > 0:
-            f[k] = f[k] * .62
-    for k in ('low', 'lowL', 'lowR'):
-        if f.get(k) is not None and f[k] < -20:
-            f[k] = f[k] * .74
-    f['tilt'] += 7
-    f['browtilt'] -= 9
-    for k in ('brow', 'browL', 'browR'):
-        if f.get(k) is not None and f[k] > -20:
-            f[k] = f[k] * .5 - 7
-    return f
+LONG = float(os.environ.get('FOX_MUZZLE', '1'))
+REST = dict(up=20, low=-34, tilt=11, browL=6, browR=-6, browtilt=-17, browbend=0, smile=.35, skew=.65)       # sly, when nothing is the matter
+SKIN = dict(white='#eadcc2', fur='#c8602a', deep='#8f3f1c', light='#d5742f')
 
 
 def make(F, step):
+    F.FACES = faces.feelings(F, REST)
     def made(face='neutral', curl=(.12, .12), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
-        f = harder(dict(F.FACES[face]) if isinstance(face, str) else dict(face))
+        f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
         f.update(face_extra or {})
         G = Wardrobe(M, Body(ROWS, WEIGHTS), F.RIG0, OWN)
         body = trunk(F, M, step)
@@ -51,8 +42,11 @@ def make(F, step):
         coat(F, M, G, step)
         {1: rags, 3: leather, 5: mail}[step](F, M, G)
         tail(F, M, G, step, body)
-        F.head(M, f, F.HEAD, (.056, .050, .036), .16, .015, 13, .84)
-        hood(F, M, G, step)
+        k = F.HEAD
+        mid = A(0, -.012, 1.12 + .150 * k)
+        faces.fox(M, mid, k, f, SKIN, LONG)
+        ears(F, M, mid, k)
+        hood(F, M, G, step, mid, k)
         scarf(F, M, G, step)
         F.bow(M)
         settle(F, M)
@@ -329,18 +323,24 @@ def mail(F, M, G):
         G.plates(a + A(-sg * .002, 0, .010), b, (sg * .74, 0, .68), .106, n, {'arm' + s: .45, 'chest': .55}, {'arm' + s: .92, 'chest': .08}, UMBER, lip=IRON, stud=R.BRASS, drop=.44)
 
 
-def hood(F, M, G, step):
-    """Deep, and cut for his ears."""
+def ears(F, M, mid, k):
+    for sd, b in ((1, 'earL'), (-1, 'earR')):
+        o = mid + A(sd * .112, .030, .108) * k
+        rows = [(a * k, w * k, c * k) for a, w, c in ((0, .066, 0), (.060, .088, .0), (.150, .076, .003), (.235, .044, .006), (.290, .014, .004))]
+        ear(M, sd, o, (sd * .34, .06, 1), (sd * .34, -1, .05), rows, b, '#7d3818', '#e3cfae', rim='#5b2a16', tipcol='#3a2119', tipn=1, dish=.9)
+
+
+def hood(F, M, G, step, mid, k):
+    """Deep, and cut for his ears; its foot goes into the scarf."""
     col, dark = HOODS[step]
-    c = A(0, -.01, 1.12 + .15 * F.HEAD[2])
-    s = G.hood(c, F.HEAD, col, dark)
+    s = faces.cowl(M, mid, k, col, dark, tuck=.62, peak=.012, brim=.010, droop=.055)
+    G.brushed(s, col, 60, seed=31)
+    G.wide.add(M.S.index(s))
     if step == 1:
-        M.patch(s, (5.6, 3.6), 1.1, LINEN_D, 14, stitch=ROPE), M.patch(s, (10.4, 4.4), .9, BROWN, -10, stitch=ROPE)
-    up = lambda p: A(0, 0, 1.12) + (A(*p) - A(0, 0, 1.12)) * F.HEAD
-    for sg, b in ((1, 'earL'), (-1, 'earR')):
-        o = up(F.RIG0.at(b) + A(sg * .004, .006, -.030))
-        d = unit(A(sg * .36, .05, 1))
-        M.tube([o - d * .022, o + d * .012], [(.078, .046), (.070, .040)], 'head', dark, n=9, up=(0, -1, 0), mat=CLOTH, soft=.4)
+        M.patch(s, (3.6, 2.9), .9, LINEN_D, 14, stitch=ROPE), M.patch(s, (8.6, 3.2), .8, BROWN, -10, stitch=ROPE)
+    for sd in (1, -1):
+        o, d = mid + A(sd * .112, .030, .108) * k, unit(A(sd * .34, .06, 1))
+        M.tube([o + d * .034 * k, o + d * .064 * k], [(.098 * k, .056 * k), (.094 * k, .052 * k)], 'head', dark, n=9, up=(0, -1, 0), mat=CLOTH, soft=.4)
 
 
 def scarf(F, M, G, step):

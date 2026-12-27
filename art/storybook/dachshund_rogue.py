@@ -5,6 +5,7 @@ torn into a cape, one big studded shoulder, bandages round her forearms, a wide 
 import math
 import numpy as np
 from crewkit import *
+import faces
 import rogue as R
 from rogue import *
 
@@ -14,32 +15,20 @@ HIDE, HIDE_L, EDGE = '#45343a', '#573f40', '#a06f3a'
 BAND, BAND_D = '#cbbfa8', '#a89b84'
 STUFFS.update({RED, RED_D, RED_L, HIDE, HIDE_L, EDGE, BAND, BAND_D})
 FUR_ = dict(CHOC='#3b2b30', CHOC_D='#2c2025', CHOC_L='#4d383a', TAN='#c67f3c', TAN_L='#d8944a', GRIZ='#d59a58')
-BIG = A(1.32, 1.02, 1.22)
+HEAD = 1.10
+REST = dict(up=26, low=-52, tilt=25, browL=8, browR=2, browtilt=-26, browbend=0, look=(0, .08), smile=-.6)      # glaring
+SKIN = dict(fur='#3f2e33', deep='#2c2025', light='#523c3d', tan='#c67f3c', tan_l='#d99a52')
 ROWS = [(.150, .146, .136, .146), (.220, .178, .164, .170), (.320, .176, .164, .160), (.420, .160, .150, .148), (.520, .154, .146, .142), (.620, .158, .146, .144), (.715, .160, .144, .146),
         (.790, .148, .130, .138), (.865, .118, .108, .116), (.925, .086, .080, .082)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'belly': .2}, {'hips': .2, 'belly': .8}, {'belly': .55, 'spine': .45}, {'spine': .8, 'chest': .2}, {'spine': .35, 'chest': .65}, {'chest': 1}, {'chest': 1}, {'chest': .5, 'neck': .5}]
 WAIST = {'hips': .35, 'belly': .65}
 
 
-def cross(f):
-    """She is not in the mood."""
-    f = {**FACE, **f}
-    for k in ('up', 'upL', 'upR'):
-        if f.get(k) is not None and f[k] > 0:
-            f[k] *= .58
-    f['tilt'] += 17
-    f['browtilt'] -= 22
-    for k in ('brow', 'browL', 'browR'):
-        if f.get(k) is not None and f[k] > -20:
-            f[k] = f[k] * .5 - 6
-    f['smile'] = f['smile'] * .7 - .75
-    return f
-
-
 def make(F, step):
+    F.FACES = faces.feelings(F, REST, sly=dict(tilt=14, smile=.2))
     def made(face='neutral', curl=(.35, .35), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
-        f = cross(dict(F.FACES[face]) if isinstance(face, str) else dict(face))
+        f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
         f.update(face_extra or {})
         G = Wardrobe(M, Body(ROWS, WEIGHTS, 0.), F.RIG0, OWN, 1.)
         kept = {k: getattr(F, k) for k in FUR_}
@@ -49,7 +38,8 @@ def make(F, step):
             body = trunk(F, M, step)
             limbs(F, M, G, step, body, curl)
             dress(F, M, G, step)
-            F.head(M, f, BIG, True, (.070, .074, .040), -2)
+            mid = A(0, -.010, .955 + .140 * HEAD)
+            faces.dog(M, mid, HEAD, f, SKIN)
             ears(F, M)
             tail(F, M)
         finally:

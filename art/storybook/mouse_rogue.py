@@ -7,13 +7,15 @@ import numpy as np
 from crewkit import *
 import rogue as R
 from rogue import *
-from fox_rogue import harder
+import faces
 
 OWN = ('#8a5a12', '#d99a28', '#ffd879')       # her yellow, as a cut stone
 YELLOW, YELLOW_D, YELLOW_L = '#b98426', '#8a601b', '#d5a040'
 CLOAKS = {1: ('#91866c', '#6f654f'), 3: ('#6c6748', '#4b4833'), 5: ('#45433a', '#2e2d28')}
 STUFFS.update({YELLOW, YELLOW_D, YELLOW_L, *(c for pair in CLOAKS.values() for c in pair)})
-HEAD = A(.65, .86, .70)       # how wide, long and high her head is, beside the first drawing of it
+HEAD = .80
+REST = dict(up=44, low=-46, tilt=10, browL=2, browR=2, browtilt=-16, browbend=0, smile=.15, skew=.3)        # sharp: she has seen the lock before you have
+SKIN = dict(fur='#8d7364', deep='#6b554a', light='#a48a78', pale='#dccbb5')
 ROWS = [(.175, .095, .080, .090), (.215, .120, .104, .110), (.27, .118, .105, .104), (.33, .104, .094, .092), (.385, .102, .088, .086), (.445, .088, .074, .074), (.50, .062, .055, .055)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
 WAIST = {'hips': .6, 'spine': .4}
@@ -21,9 +23,10 @@ FURRY, FURRY_D = '#94796a', '#7d6457'
 
 
 def make(F, step):
+    F.FACES = faces.feelings(F, REST, sly=dict(up=30))
     def made(face='neutral', curl=(.3, .3), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
-        f = harder(dict(F.FACES[face]) if isinstance(face, str) else dict(face))
+        f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
         f.update(face_extra or {})
         G = Wardrobe(M, Body(ROWS, WEIGHTS, 0.), F.RIG0, OWN, .62)
         body = trunk(F, M, step)
@@ -38,11 +41,10 @@ def make(F, step):
                 M.V[i] = c + (M.V[i] - c) * .62
         dull = {'#d9a441': IRON, '#cfd3da': IRON_L, '#c57b45': RUST}
         M.T = M.T[:first] + [(*t[:3], dull.get(t[3], t[3]), *t[4:]) for t in M.T[first:]]
-        start = len(M.V)
-        F.head(M, f, (.050, .054, .038), True, .013, 8)
-        ears(F, M)
-        M.swell(start, (0, 0, .50), HEAD)
-        covered(F, M, G, step)
+        mid = A(0, -.010, .50 + .140 * HEAD)
+        faces.mouse(M, mid, HEAD, f, SKIN)
+        ears(F, M, mid, HEAD)
+        covered(F, M, G, step, mid, HEAD)
         cloak(F, M, G, step)
         F.settle(M)
         G.weather(broad={M.S.index(M.cape)})
@@ -57,7 +59,7 @@ def trunk(F, M, step):
     n = 12
     skip = {(r, c) for r in (3, 4) for c in (2, 3, 8, 9)}
     shirt = {1: LINEN_D, 3: UMBER, 5: BLACK}[step]
-    return M.grid(rings(ROWS, n), WEIGHTS, lambda r, c: FURRY if r < 1 else (F.CREAMF if r == 5 and c in (0, 1, 10, 11) else shirt), True, CLOTH, skip=skip)
+    return M.grid(rings(ROWS, n), WEIGHTS, lambda r, c: FURRY if r < 1 else (SKIN['fur'] if r == 5 and c in (0, 1, 10, 11) else shirt), True, CLOTH, skip=skip)
 
 
 def limbs(F, M, G, step, body, curl):
@@ -186,31 +188,31 @@ def gear(F, M, G, step):
     G.lantern(G.B.at(.268, -58, .038), .062, {'hips': .8, 'thighR': .2})
 
 
-def ears(F, M):
-    """Round, smaller than they were, with a nick out of the right one."""
+def ears(F, M, mid, k):
+    """Round, thin and set wide."""
     for sd, b in ((1, 'earL'), (-1, 'earR')):
-        o = F.RIG0.at(b) - A(sd * .010, 0, .035)
-        rows = [(0, .062, 0), (.045, .100, 0), (.10, .118, .0), (.145, .110, .0), (.185, .086, .0), (.215, .050, .003)]
-        ear(M, sd, o, (sd * .62, .05, 1), (sd * .22, -1, .1), rows, b, F.GREY_D, F.PINK, rim=F.GREY, dish=.75, soft=.6, wide=.62)
+        o = mid + A(sd * .128, .040, .098) * k
+        rows = [(a * k, w * k, c * k) for a, w, c in ((0, .046, 0), (.040, .084, 0), (.090, .104, 0), (.140, .100, .002), (.180, .076, .004), (.206, .044, .005))]
+        ear(M, sd, o, (sd * .78, .05, 1), (sd * .30, -1, .05), rows, b, SKIN['deep'], '#c98f84', rim=SKIN['fur'], dish=.75, soft=.6, wide=.62)
 
 
-def covered(F, M, G, step):
-    """The hood, and the cloth about her neck."""
+def covered(F, M, G, step, mid, k):
+    """The hood, whose foot lies on her shoulders, and the cloth about her neck."""
     col, dark = CLOAKS[step]
-    s = G.hood(A(0, -.008, .50 + .165 * HEAD[2]), HEAD * .93, col, dark, deep=.055)
-    if step == 1:
-        M.patch(s, (5.4, 3.4), 1.1, SACK_D, 14, stitch=ROPE), M.patch(s, (10.6, 4.3), .9, BROWN, -10, stitch=ROPE)
-    up = lambda p: A(0, 0, .50) + (A(*p) - A(0, 0, .50)) * HEAD
-    for sd, b in ((1, 'earL'), (-1, 'earR')):
-        o, d = up(F.RIG0.at(b) - A(sd * .010, 0, .030)), unit(A(sd * .62, .05, 1))
-        M.tube([o - d * .012, o + d * .010], [(.047, .028), (.043, .024)], 'head', dark, n=8, up=(0, -1, 0), mat=CLOTH, soft=.4)
     tones = (col, dark, col, shade(col, 1.12), dark, col, col)
     STUFFS.update(tones)
-    G.loop((0, .004, .468), .078, .072, .030, .030, .022, {'chest': .75, 'neck': .25}, tones, n=14, m=6)
-    G.loop((0, .002, .508), .070, .064, .027, .026, .016, {'chest': .35, 'neck': .65}, tones[2:] + tones[:2], n=14, m=6, seed=2.)
+    G.loop((0, .002, .480), .070, .064, .026, .026, .016, {'chest': .6, 'neck': .4}, tones, n=14, m=6)
+    s = faces.cowl(M, mid, k * A(1, 1, .92), col, dark, tuck=1., peak=.040, brim=.050, droop=.075, edge_r=.0055)
+    G.brushed(s, col, 60, seed=33)
+    G.wide.add(M.S.index(s))
+    if step == 1:
+        M.patch(s, (3.4, 2.8), .9, SACK_D, 14, stitch=ROPE), M.patch(s, (8.5, 3.3), .8, BROWN, -10, stitch=ROPE)
+    for sd in (1, -1):
+        o, d = mid + A(sd * .128, .040, .098) * k, unit(A(sd * .78, .05, 1))
+        M.tube([o + d * .010 * k, o + d * .042 * k], [(.072 * k, .040 * k), (.070 * k, .036 * k)], 'head', dark, n=8, up=(0, -1, 0), mat=CLOTH, soft=.4)
     if step > 1:
-        n = unit(A(.35, -.9, .2))
-        c = G.B.at(.452, 26, .066)
+        n = unit(A(.20, -.95, .2))
+        c = G.B.at(.440, 6, .062)
         M.disc(c, .019, 9, 'chest', IRON_L if step == 3 else R.BRASS, n, thick=.008)
         if step == 5:
             G.gem(c + n * .009, .0105, 'chest', n)

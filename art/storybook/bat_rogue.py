@@ -5,6 +5,7 @@ his wings. `make(F, step)` gives the shape's `make` for that outfit.
 import math
 import numpy as np
 from crewkit import *
+import faces
 import rogue as R
 from rogue import *
 
@@ -16,34 +17,19 @@ EDGE = '#9c6c3c'
 STUFFS.update({WINE, WINE_D, WINE_L, EDGE, *WINGS.values(), *(c for p in PLUMS.values() for c in p)})
 FUR_ = dict(FURC='#5a404c', FURC_D='#42303a', FURC_L='#b4713f', SKIN='#d4797a', SKIN_D='#a9565c')
 GLOVE = '#3a2c31'
-HEAD = A(.85, .98, .82)
+HEAD = .92
+REST = dict(up=9, low=-50, tilt=0, browL=16, browR=-3, browtilt=-3, browbend=10, look=(.46, -.06), smile=-.5)     # haughty: he looks down it at you
+SKIN = dict(fur='#4d3843', deep='#3a2a33', light='#604752', tan='#b06d38', tan_l='#c98745', nose='#d0766a', nose_d='#8f4a48')
 ROWS = [(.255, .108, .092, .100), (.31, .136, .120, .124), (.38, .140, .120, .122), (.46, .132, .112, .114), (.54, .142, .114, .118), (.62, .120, .100, .104), (.70, .080, .070, .075)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
 WAIST = {'hips': .75, 'spine': .25}
 
 
-def weary(f):
-    """He has seen it all: his lids are half down, and his brows level."""
-    f = {**FACE, **f}
-    for k in ('up', 'upL', 'upR'):
-        if f.get(k) is not None and f[k] > 0:
-            f[k] *= .42
-    for k in ('low', 'lowL', 'lowR'):
-        if f.get(k) is not None and f[k] < -20:
-            f[k] *= .84
-    f['tilt'] += 4
-    f['browtilt'] -= 7
-    for k in ('brow', 'browL', 'browR'):
-        if f.get(k) is not None and f[k] > -20:
-            f[k] = f[k] * .5 - 6
-    f['smile'] = min(f['smile'], 1) * .7 - .25
-    return f
-
-
 def make(F, step):
+    F.FACES = faces.feelings(F, REST, sly=dict(up=6, look=(-.46, 0), smile=.35), alert=dict(look=(0, 0)), afraid=dict(look=(0, 0)), delighted=dict(look=(0, 0)))
     def made(face='neutral', curl=(.4, .4), face_extra=None, folds=None):
         M = Model(F.RIG, folds)
-        f = weary(dict(F.FACES[face]) if isinstance(face, str) else dict(face))
+        f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
         f.update(face_extra or {})
         G = Wardrobe(M, Body(ROWS, WEIGHTS, 0.), F.RIG, OWN, .8)
         kept = {k: getattr(F, k) for k in FUR_}
@@ -53,14 +39,13 @@ def make(F, step):
             body = trunk(F, M, step)
             limbs(F, M, G, step, body, curl)
             dress(F, M, G, step)
-            start = len(M.V)
-            F.head(M, f, (.064, .060, .040), True, .014, 6, ('#e39a32', '#a8601c'), '#2c1c22')
-            ears(F, M)
-            M.swell(start, (0, 0, .71), HEAD)
+            mid = A(0, -.012, .71 + .148 * HEAD)
+            faces.bat(M, mid, HEAD, f, SKIN)
+            ears(F, M, mid, HEAD)
         finally:
             for k, v in kept.items():
                 setattr(F, k, v)
-        covered(F, M, G, step)
+        covered(F, M, G, step, mid, HEAD)
         wings(F, M, G, step)
         G.weather()
         return M
@@ -170,31 +155,31 @@ def dress(F, M, G, step):
         G.pouch(G.B.at(.292, a, .040), .092, {'hips': .85, 'thighR': .15}, n, BROWN if step == 3 else UMBER, TAN if step == 3 else BROWN, deep=.42)
 
 
-def ears(F, M):
-    """Vast, and round as plates, with the ribs a bat's ear has."""
+def ears(F, M, mid, k):
+    """Vast, and round as plates, with the ribs a bat's ear has, and dark fur at the root."""
     for sd, b in ((1, 'earL'), (-1, 'earR')):
-        o = F.RIG.at(b) + A(sd * .022, .040, -.080)
-        rows = [(0, .070, 0), (.055, .130, .0), (.130, .176, .0), (.205, .186, .004), (.275, .164, .008), (.330, .118, .012), (.365, .060, .016)]
-        ear(M, sd, o, (sd * .62, .04, 1), (sd * .30, -1, .05), rows, [{b: 1}, {b: 1}, {b: 1}, {b: .8, 'tip' + b[-1]: .2}, {b: .6, 'tip' + b[-1]: .4}, {b: .4, 'tip' + b[-1]: .6}, {b: .3, 'tip' + b[-1]: .7}],
-            FUR_['FURC_D'], FUR_['SKIN'], rim=FUR_['FURC'], dish=.7, soft=.5, wide=.62)
+        o, t = mid + A(sd * .140, .045, .085) * k, 'tip' + b[-1]
+        rows = [(a * k, w * k, c * k) for a, w, c in ((0, .070, 0), (.055, .128, 0), (.130, .172, 0), (.205, .180, .004), (.275, .158, .008), (.330, .112, .012), (.365, .056, .016))]
+        ear(M, sd, o, (sd * .62, .04, 1), (sd * .30, -1, .05), rows, [{b: 1}, {b: 1}, {b: 1}, {b: .8, t: .2}, {b: .6, t: .4}, {b: .4, t: .6}, {b: .3, t: .7}], SKIN['deep'], '#c76a66', rim=SKIN['fur'], dish=.7, soft=.5, wide=.62)
         g = M.S[-1]
-        for r in (1.3, 2.2, 3.1, 4.0):
-            M.line(g, [(3.6, r + .14), (4.5, r - .12), (5.4, r + .14)], .08, FUR_['SKIN_D'], .003, aspect=.8)
+        for r in (1.6, 2.5, 3.4, 4.3):
+            M.line(g, [(3.6, r + .14), (4.5, r - .12), (5.4, r + .14)], .06, '#a24f50', .003, aspect=.8)
+        along = unit(A(sd * .62, .04, 1))
+        side = unit(np.cross(along, A(0, 1, 0)))
+        for j, x in enumerate((-.055, -.02, .02, .055)):
+            q = o + along * .05 * k + side * x * k + A(0, -.012, 0) * k
+            v = [M.vert(z, b) for z in (q - side * .016 * k, q + side * .016 * k, q + A(0, -.012, 0) * k, q + along * (.12 - .5 * abs(x)) * k + A(0, -.008, 0) * k)]
+            M.tri(v[0], v[2], v[3], SKIN['deep'], FUR), M.tri(v[2], v[1], v[3], SKIN['deep'], FUR)
 
 
-def covered(F, M, G, step):
+def covered(F, M, G, step, mid, k):
     plum, dark = PLUMS[step]
-    s = G.hood(A(0, -.008, .71 + .185 * HEAD[2]), HEAD * .93, plum, dark, deep=.030)
-    n = 16
-    if step > 1:        # its edge is bound
-
-        P = [np.array(M.V[i]) for i in s.idx[1]]
-        c = np.mean(P, 0)
-        M.tube([P[i % n] + unit(P[i % n] - c) * .004 for i in range(n + 1)], [.0085] * (n + 1), [M.W[s.idx[1][i % n]] for i in range(n + 1)], EDGE if step == 3 else IRON, n=4, mat=CLOTH, soft=.5)
-    up = lambda p: A(0, 0, .71) + (A(*p) - A(0, 0, .71)) * HEAD
-    for sd, b in ((1, 'earL'), (-1, 'earR')):
-        o, d = up(F.RIG.at(b) + A(sd * .022, .040, -.076)), unit(A(sd * .62, .04, 1))
-        M.tube([o - d * .016, o + d * .016], [(.066, .040), (.060, .034)], 'head', dark, n=8, up=(0, -1, 0), mat=CLOTH, soft=.4)
+    s = faces.cowl(M, mid, k * A(1.02, 1, .98), plum, dark, edge={1: dark, 3: EDGE, 5: IRON}[step], tuck=.66, peak=.020, brim=.022, droop=.060, edge_r=.0085 if step > 1 else .006)
+    G.brushed(s, plum, 60, seed=35)
+    G.wide.add(M.S.index(s))
+    for sd in (1, -1):
+        o, d = mid + A(sd * .140, .045, .085) * k, unit(A(sd * .62, .04, 1))
+        M.tube([o + d * .012 * k, o + d * .046 * k], [(.104 * k, .056 * k), (.100 * k, .050 * k)], 'head', dark, n=8, up=(0, -1, 0), mat=CLOTH, soft=.4)
     a, b, l = (WINE, WINE_D, WINE_L)
     G.loop((0, .004, .655), .104, .096, .038, .038, .040, {'chest': .8, 'neck': .2}, (a, b, l, a, b, a, l), n=16, m=6)
     G.loop((0, .002, .710), .092, .084, .034, .034, .026, {'chest': .35, 'neck': .65}, (l, a, a, b, l, a), n=16, m=6, seed=2.)

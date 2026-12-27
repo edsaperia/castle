@@ -6,12 +6,12 @@ from crewkit import *
 from guild import *
 
 # How he is built, beside the first drawing of him: how long his legs, his trunk and his arms are, how wide his shoulders and how narrow his
-# waist, and how wide, long and high his head. A is about five heads tall and B about six; '' is what he has been till now.
-BUILDS = {'': dict(legs=1.03, trunk=1., arms=1., shoulders=1., waist=1., head=(.83, .97, .88), scale=1.13),
-          'A': dict(legs=1.20, trunk=.90, arms=1.10, shoulders=1.14, waist=.95, head=(.70, .90, .755), scale=1.155),
-          'B': dict(legs=1.36, trunk=.82, arms=1.20, shoulders=1.24, waist=.94, head=(.585, .79, .635), scale=1.175)}
+# waist, and how large his head. A is about five heads tall and B about six; '' is what he has been till now.
+BUILDS = {'': dict(legs=1.03, trunk=1., arms=1., shoulders=1., waist=1., head=.95, scale=1.13),
+          'A': dict(legs=1.20, trunk=.90, arms=1.10, shoulders=1.14, waist=.95, head=.86, scale=1.155),
+          'B': dict(legs=1.36, trunk=.82, arms=1.20, shoulders=1.24, waist=.94, head=.735, scale=1.175)}
 BUILD = BUILDS[os.environ.get('FOX_BUILD', '')]
-HEAD = A(*BUILD['head'])
+HEAD = BUILD['head']
 SCALE = BUILD['scale']           # metres in a unit
 # the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
 SOLE = A(0, -.122, 0), A(0, .042, 0), A(0, 0, .075), A(0, -.152, .006)
