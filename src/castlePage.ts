@@ -1,4 +1,4 @@
-import { readAddress, skyOver, writeAddress } from './castle/address';
+import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
@@ -289,7 +289,11 @@ onPress(element('#start-again'), () => {
   guardsPlay.reset();
   heistPlay.reset();
 });
-onPress(element('#new-castle'), () => build(anySeed()));
+onPress(element('#new-castle'), () => {
+  // What the form chose is kept.
+  if (wanted === asked.recipe) wanted = wishAfter(asked);
+  void build(anySeed());
+});
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
   wanted = chosen;
   void build(anySeed());
