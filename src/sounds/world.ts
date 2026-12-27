@@ -68,6 +68,13 @@ type WaterName = 'river' | 'still' | 'sea' | 'fountain';
 const WATER = { river: { near: 2.5, far: 26 }, still: { near: 1, far: 8 }, sea: { near: 9, far: 110 }, fountain: { near: 0.9, far: 11 } } as const;
 const WATERS = Object.keys(WATER) as WaterName[];
 const LOOP_OF = { river: 'river', still: 'lapping', sea: 'sea', fountain: 'fountain' } as const;
+/** What there is to be heard all the time somewhere in a castle. */
+export function loopsFor({ sky, waters }: Pick<World, 'sky' | 'waters'>): LoopName[] {
+  const own: LoopName[] = ['fire', 'torch', 'wind'];
+  if (RAIN[sky.weather]) own.push('rain');
+  for (const name of WATERS) if (waters[name].length) own.push(LOOP_OF[name]);
+  return own;
+}
 /** The same for sounds somewhere in the castle, and for birds, which are far off and loud. */
 const STRIKES = { near: 1.5, far: 45 };
 const BIRDS = { near: 7, far: 60 };
@@ -122,8 +129,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
     const { context } = speaker;
     if (!context || !settings.isOn || !world) return;
     mixer ??= mixerFor(context);
-    const { waters, sky } = world;
-    const loops = (['fire', 'torch', 'wind', ...(RAIN[sky.weather] ? ['rain'] : []), ...WATERS.filter((name) => waters[name].length)] as LoopName[]).filter((name) => !asked.has(name));
+    const loops = loopsFor(world).filter((name) => !asked.has(name));
     const effects = [...groups].flatMap(effectsIn).filter((name) => !asked.has(name));
     if (!loops.length && !effects.length) return;
     const isFirst = asked.size === 0;

@@ -6,6 +6,7 @@ import { effect, EFFECT_RATE, effectsIn, loop, LOOPS, rateOf, SURFACES, VERSIONS
 import { levelled } from '../src/sounds/levelled';
 import { birdsIn, createBirds, createThunder, RAIN, windLoudness } from '../src/sounds/nature';
 import { assign, closest, nearest, placed, type Listener } from '../src/sounds/places';
+import { loopsFor } from '../src/sounds/world';
 import { EFFECT_LEVELS, LOOP_LEVELS } from '../src/sounds/worldSizes';
 import { HOURS_TRIED } from './skyHours';
 
@@ -62,6 +63,15 @@ describe('what a phone has to hold', () => {
     expect(minigames).toBeLessThan(3);
     expect(guards).toBeLessThan(1.5);
     expect(storm).toBeLessThan(1);
+  });
+
+  it('is only the loops that a castle has something for', () => {
+    const none = { river: [], still: [], sea: [], fountain: [] };
+    const some = [{ x: 0, y: 0, z: 0 }];
+    const sky = { hour: 12, season: 'summer', weather: 'clear' } as const;
+    expect(loopsFor({ sky, waters: none })).toEqual(['fire', 'torch', 'wind']);
+    expect(loopsFor({ sky: { ...sky, weather: 'storm' }, waters: { ...none, still: some, fountain: some } })).toEqual(['fire', 'torch', 'wind', 'rain', 'lapping', 'fountain']);
+    for (const name of loopsFor({ sky: { ...sky, weather: 'rain' }, waters: { river: some, still: some, sea: some, fountain: some } })) expect(LOOPS).toHaveProperty(name);
   });
 
   it('is nothing at a lower rate that has something higher in it', () => {
