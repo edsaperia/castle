@@ -28,6 +28,7 @@ import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
+import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
 import { walkways } from './features/walkways';
 import { wallParts } from './features/wallParts';
@@ -55,6 +56,7 @@ export const FEATURES: readonly AnyFeature[] = [
   doors,
   railings,
   lightWells,
+  secretPassage,
   buttresses,
   chapel,
   crypts,

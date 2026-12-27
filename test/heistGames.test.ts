@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -16,12 +15,13 @@ import { rangeIn } from '../src/minigames/shot/place';
 import { parOf } from '../src/minigames/shot/shot';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { flatGround } from './helpers/castleChecks';
 
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
   beforeAll(() => {
     dressed = dressCastle(planFor(settle({}, 16), 16, true).plan);
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     names = nameRooms(dressed);

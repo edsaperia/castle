@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
@@ -24,6 +23,7 @@ import { TICKS_PER_SECOND } from '../src/player/measures';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { readRecipe, type RecipeRequest, type Symmetry } from '../src/recipe/recipe';
+import { flatGround } from './helpers/castleChecks';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => i);
 
@@ -113,7 +113,7 @@ describe('a castle for a heist', () => {
     let level: Level;
     let graph: NavGraph;
     beforeAll(() => { dressed = dressCastle(firstHeistPlan(recipe, seed)); });
-    beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+    beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
     beforeAll(() => {
       graph = buildNavGraph(dressed.storeys);
       while (!clearJoins(graph, level)(1000));
@@ -165,7 +165,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
   beforeAll(() => {
     dressed = dressCastle(firstHeistPlan(recipe, seed));
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     told = planFromAnswer(dressed, graph, level)!;
