@@ -17,6 +17,8 @@ export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 2 };
 
 const AT_CASTLES: Readonly<Record<string, Table>> = {
   mousehold: { at: 'barn', crew: ['fox'], freed: 'mouse', outfit: 1 },
+  'belfry-crag': { at: 'corner', crew: ['fox', 'mouse'], freed: 'bat', outfit: 2 },
+  houndsmoor: { at: 'shepherds', crew: ['fox', 'mouse', 'bat'], freed: 'dachshund', outfit: 3 },
 };
 
 /** The table for a castle of that name, or the one for any other. */

@@ -60,7 +60,7 @@ The crew's clothes get nicer as the campaign's castles are won (Ed, 2026-12-27, 
 
 - **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
 - **It is fetched only when it is worn**, some 145 kB an animal. If it cannot be had, the animal comes in its own clothes.
-- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours, patches or braid, torn hems, and a few pieces added. The first is made; one that is not made yet is the second.
+- **Made by** `art/storybook/outfits.py`, over the same shapes: other colours, patches or braid, torn hems, and a few pieces added. The first and the third are made; one that is not made yet is the second.
 - **To see one:** `crew.html#outfit=1`.
 
 ### Movements for the scenes

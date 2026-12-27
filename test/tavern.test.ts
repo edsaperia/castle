@@ -222,6 +222,15 @@ describe('a table with empty places', () => {
     expect(wordsFor(table)).toContain('A fox sits at a table');
   });
 
+  it('has one more place taken at each of the first castles: whoever was freed at the one before', () => {
+    const three = ['mousehold', 'belfry-crag', 'houndsmoor'].map(tableAt);
+    expect(three.map(({ crew }) => crew)).toEqual([['fox'], ['fox', 'mouse'], ['fox', 'mouse', 'bat']]);
+    expect(three.map(({ freed }) => freed)).toEqual(['mouse', 'bat', 'dachshund']);
+    expect(homeAt(three[2], true)).toEqual(SITTERS);
+    expect(three.map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds']);
+    expect(wordsFor(three[1])).toContain('A fox and a mouse sit round a table');
+  });
+
   it('is all four in the smoky corner for any other castle, in what they have always worn', () => {
     for (const castle of [undefined, null, '', 'elsewhere', 'toString']) expect(tableAt(castle)).toBe(ANY_TABLE);
     expect(ANY_TABLE).toEqual({ at: 'corner', crew: ['fox', 'mouse', 'bat', 'dachshund'], outfit: 2 });

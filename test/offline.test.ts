@@ -52,8 +52,8 @@ describe('the files kept for offline', () => {
 
   it('are fetched only once wanted if they are a campaign\'s tavern or outfit, and nothing else is', () => {
     const { files, later } = siteOf(first);
-    // In the sources: the barn's six pictures and its shapes, and an outfit for each of the four. A file too small for one of its own is in the script.
-    const sources = ['src/tavern/pictures/barn', 'src/crew/storybook/outfits'].flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)))
+    // In the sources: every tavern's six pictures and its shapes, but the corner's, and the outfits. A file too small for one of its own is in the script.
+    const sources = [...readdirSync('src/tavern/pictures').filter((name) => name !== 'corner').map((name) => join('src/tavern/pictures', name)), 'src/crew/storybook/outfits'].flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)))
       .filter((file) => !file.endsWith('.json') && readFileSync(file).length >= 4096);
     const hashes = sources.map((file) => createHash('sha256').update(readFileSync(file)).digest('hex'));
     expect(hashes.length).toBeGreaterThan(8);
