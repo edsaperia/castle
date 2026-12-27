@@ -15,6 +15,8 @@ export interface DropHappening extends Happening<DropKind> { readonly thing?: Th
 
 export interface GuardNow {
   readonly at: Vec;
+  /** Where he will be when what is held has come down, if it is let go now. */
+  readonly will: Vec;
   readonly yaw: number;
   readonly speed: number;
   readonly stride: number;
@@ -99,14 +101,21 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   const roomAt = () => drop.room[Math.round((((s / oval.length) % 1) + 1) % 1 * STEPS) % STEPS];
   const wider = () => (misses >= HELP.after ? HELP.wider : 1);
 
-  /** Whether something that comes down there is a hit, on whom, and how near. */
-  function hitAt(thing: Thing, x: number, z: number): { guard?: number; isFriend?: boolean } | undefined {
+  /** Where a guard is so many seconds from now, if nothing falls beside him. */
+  const willBe = ({ post, walked, looksUpTill, downAt }: (typeof guards)[number], after: number) => onRound(post, walked + (downAt === undefined ? own.walking * Math.max(0, after - Math.max(0, looksUpTill - time)) : 0));
+  /** Where what is held would come down. */
+  const wouldLand = (thing: Thing) => landingOf(oval, s, right, across, own.speed, thing.drag, floorNow(thing), level);
+
+  /** Whether something that comes down there, so many seconds from now, is a hit, and on whom. */
+  function hitAt(thing: Thing, x: number, z: number, after = 0): { guard?: number; isFriend?: boolean } | undefined {
     if (thing.for === 'friend') {
       const at = drop.friend!;
       return Math.hypot(at.x - x, at.z - z) < own.paws * wider() ? { isFriend: true } : undefined;
     }
     let [best, least]: [number | undefined, number] = [undefined, own.head * wider()];
-    guards.forEach(({ at, downAt }, i) => {
+    guards.forEach((guard, i) => {
+      const { downAt } = guard;
+      const at = willBe(guard, after);
       const off = Math.hypot(at.x - x, at.z - z);
       if (downAt === undefined && off < least) [best, least] = [i, off];
     });
@@ -182,8 +191,8 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     get held() { return held; }, get which() { return which; }, get misses() { return misses; }, get noises() { return noises; },
     get mark() {
       if (!held) return undefined;
-      const { x, z, path } = landingOf(oval, s, right, across, own.speed, held.drag, floorNow(held), level);
-      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z) !== undefined, path };
+      const { x, z, path, seconds } = wouldLand(held);
+      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z, seconds) !== undefined, path };
     },
     get reach() { return { friend: own.paws * wider(), guard: own.head * wider() }; },
     get plain() { return misses >= HELP.after ? 1 : own.mark; },
@@ -196,7 +205,14 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
       const share = k - Math.floor(k);
       return [...loose, { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share, z: a.z + (b.z - a.z) * share, thing, turn: from * 7 + (time - began) * 5, isFalling: true, isCaught: false }];
     },
-    get guards() { return guards.map(({ at, yaw, speed, walked, downAt, looksUpTill }): GuardNow => ({ at, yaw, speed, stride: walked * 0.7, downAt, looksUpTill })); },
+    get guards() {
+      const after = held ? wouldLand(held).seconds : 0;
+      return guards.map((guard): GuardNow => {
+        const { at, yaw, speed, walked, downAt, looksUpTill } = guard;
+        const { x, y, z } = willBe(guard, after);
+        return { at, will: { x, y, z }, yaw, speed, stride: walked * 0.7, downAt, looksUpTill };
+      });
+    },
     get friend() { return friend; },
     get result() { return result; },
     tick(seconds, asked) {

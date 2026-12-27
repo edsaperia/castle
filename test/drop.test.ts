@@ -199,7 +199,7 @@ describe('the ring', () => {
     let seen = 0;
     const look = () => {
       for (let i = 0; i < 500; i++) {
-        run.tick(1 / 60, { right: 0, press: false });
+        run.tick(TICK, stick());
         if (!run.mark) continue;
         expect(run.mark.isOn).toBe(touches());
         if (run.mark.isOn) seen++;
@@ -216,6 +216,30 @@ describe('the ring', () => {
     [seen] = [0];
     look();
     expect(seen).toBeGreaterThan(before[0]);
+  });
+});
+
+describe('a guard who walks', () => {
+  it('has the mark green just when letting go would hit him, wherever on his round he is', () => {
+    const middle = under(10, 'ham', 3);
+    const drop = dropOf({ round: 3, things: [thing('ham')], friend: undefined, guards: [{ from: { ...middle, x: middle.x - 0.9 }, to: { ...middle, x: middle.x + 0.9 }, phase: 0.3 }] });
+    const told = { green: 0, white: 0 };
+    for (let ticks = 60; ticks < 260; ticks += 2) {
+      const run = startDrop(drop);
+      for (let i = 0; i < ticks; i++) run.tick(TICK, stick());
+      const { isOn } = run.mark!;
+      const next = startDrop(drop);
+      for (let i = 0; i <= ticks; i++) next.tick(TICK, stick());
+      // Just as it changes, a tick decides.
+      if (next.mark!.isOn !== isOn) continue;
+      run.tick(TICK, stick(0, true));
+      wait(run, 1.4);
+      const isHit = kinds(run).includes('knocked');
+      expect(isHit, `let go after ${ticks} ticks`).toBe(isOn);
+      told[isOn ? 'green' : 'white']++;
+    }
+    expect(told.green).toBeGreaterThan(3);
+    expect(told.white).toBeGreaterThan(3);
   });
 });
 

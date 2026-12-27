@@ -169,8 +169,8 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
         mark.material.color.copy(falls.isOn ? ON : OFF);
         mark.material.opacity = plain;
       }
-      // A ring round each of those that this thing is for.
-      const rings = [...(drop.friend ? [{ at: drop.friend, isFor: held?.for === 'friend', size: run.reach.friend, colour: FOR_FRIEND }] : []), ...guards.map((guard) => ({ at: guard.at, isFor: held?.for === 'guard' && guard.downAt === undefined, size: run.reach.guard, colour: FOR_GUARD }))];
+      // A ring round each of those that this thing is for: for one who walks, where he will be when it lands.
+      const rings = [...(drop.friend ? [{ at: drop.friend, isFor: held?.for === 'friend', size: run.reach.friend, colour: FOR_FRIEND }] : []), ...guards.map((guard) => ({ at: guard.will, isFor: held?.for === 'guard' && guard.downAt === undefined, size: run.reach.guard, colour: FOR_GUARD }))];
       rings.forEach(({ at: spot, isFor, size, colour }, i) => {
         const ring = wanted[i];
         ring.visible = isFor;

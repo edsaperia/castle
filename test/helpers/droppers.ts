@@ -1,4 +1,4 @@
-// People who play the drop, as scripts: they see where it would fall, or guess, are late by so much, and push the stick
+// People who play the drop, as scripts: they see where it would fall and the ring, or guess, are late by so much, and push the stick
 // towards whoever it is for.
 import type { Asked } from '../../src/minigames/frame';
 import type { DropRun } from '../../src/minigames/drop/drop';
@@ -11,8 +11,6 @@ export const DROPPERS = {
   poor: { late: 0.32, off: 0.3, steers: 0.4 },
 } as const satisfies Record<string, Dropper>;
 export const TICK = 1 / 60;
-/** How far ahead of somebody who walks they aim, in seconds: about as long as a thing falls. */
-const LEADS = 0.9;
 
 export function dropper({ late, off, steers }: Dropper, seed: number): (run: DropRun) => Asked {
   const rng = createRng(seed * 13 + 1);
@@ -27,7 +25,7 @@ export function dropper({ late, off, steers }: Dropper, seed: number): (run: Dro
       pressAt = Infinity;
       return { right: 0, up: 0, press: false, isHeld: false };
     }
-    const all = held.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map(({ at, yaw: goes, speed }) => ({ x: at.x - Math.sin(goes) * speed * LEADS * steers, z: at.z - Math.cos(goes) * speed * LEADS * steers }));
+    const all = held.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map(({ will }) => will);
     const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
     // Whoever is next ahead of where it would fall.
     const seen = all.map((at) => {

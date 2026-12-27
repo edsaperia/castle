@@ -40,7 +40,7 @@ export interface RoundMeasures {
 }
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
   1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), wind: 0, planned: 0.6 },
-  2: { speed: metres(4.1), drops: ['guard', 'friend', 'guard'], walks: metres(0.8), walking: metres(0.2), mark: 1, head: metres(1.02), paws: metres(1.12), wind: 0, planned: 1.05 },
+  2: { speed: metres(4.1), drops: ['guard', 'friend', 'guard'], walks: metres(0.8), walking: metres(0.2), mark: 1, head: metres(1.02), paws: metres(1.12), wind: 0, planned: 0.9 },
   3: { speed: metres(5), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.84), paws: metres(0.95), wind: metres(0.25), planned: 1.15 },
   4: { speed: metres(5.4), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.8), paws: metres(0.9), wind: metres(0.4), planned: 1.35 },
   5: { speed: metres(5.8), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0, head: metres(0.76), paws: metres(0.85), wind: metres(0.55), planned: 1.6 },
