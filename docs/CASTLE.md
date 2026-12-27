@@ -10,7 +10,7 @@ Every visit makes another castle. Where nothing is asked for, its seed chooses i
 
 The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many`, and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. A seed with no floor plan is passed over for the next one, with the same recipe.
 
-The seed shown on the page is a link to that very castle, and *Copy debug info* holds the same address. It always names the symmetry and the wall, and whatever else the seed alone would not give. An address that names a seed and nothing else gives another castle than it did before 27 December 2026; one that names every property still gives the same.
+The seed shown on the page is a link to that very castle, and *Copy debug info* holds the same address. It always names the symmetry and the wall, and whatever else the seed alone would not give. An address that names a seed and nothing else gives another castle than it did before 27 December 2026; one that names every property still gives the same. One that names its rooms' `sizes` has no long chapel unless it says `chapel=long`, for there were none before. *New castle* after such a link rolls the symmetry and the wall afresh, unless the form chose them; an address that names them without a seed asks for them of every castle.
 
 ## The castle where nothing is asked for
 
@@ -32,7 +32,7 @@ The seed shown on the page is a link to that very castle, and *Copy debug info* 
 | four mirrors | irregular | those, and great towers |
 | four mirrors | concentric | routes that go down, open stairwells, great arches, great towers, and so magic |
 
-A quarter turn could keep its stairwells, four of them, but then half the seeds or more have no plan and a plan takes seconds to find, against 0.2 s. With what is left, 240 seeds (5001 and every 7,919th after it) all gave a castle, and 30 of them only at a later seed, against 2 with the recipe before. Planning took 0.25 s in the middle and 4.9 s at most on the build machine, against 0.11 s and 1.0 s.
+A quarter turn could keep its stairwells, four of them, but then half the seeds or more have no plan and a plan takes seconds to find, against 0.2 s. With what is left, 240 seeds (5001 and every 7,919th after it) all gave a castle, and 30 of them only at a later seed, against 2 with the recipe before. Four mirrors within a wall along the site's edge take longest: on some sites no great arch fits, and that shows only after all 150 tries. Giving up sooner would change other seeds' castles, for some are found only after 30 or more. Planning took 0.25 s in the middle and 4.9 s at most on the build machine, against 0.11 s and 1.0 s.
 
 ## From plan to stone
 
@@ -44,7 +44,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `feature.ts`, `features.ts`, `features/` | What a feature of the castle is, the list of them all, and one file for each ([Adding a feature](#adding-a-feature)) |
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
-| `chapel.ts` | Which room is the chapel (the one that the floor plan laid out as a long chapel, if it did, or else the longest tall destination room, falling back to smaller ones), which way is east in it, and where its altar, pews, pulpit, lectern, font and tomb stand, clear of routes, doors, fireplaces and the ways between its cells |
+| `chapel.ts` | Which room is the chapel (the one that the floor plan laid out as a long chapel, if it did, or else the longest tall destination room, falling back to smaller ones), which way is east in it, and where its altar, pews, pulpit, lectern, font and tomb stand, clear of routes, doors, fireplaces, window sills and the ways between its cells. A pulpit needs a room two storeys high, for its sounding board |
 | `compoundPier.ts`, `vaultRibs.ts` | Compound pillars in grand rooms (great halls, gate halls, the top room, any room over a storey high), each cell drawing its corner's share, with a shaft under each rib and arch; and the wide vaults' ribs along their creases and arches, springing from those shafts |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `wells.ts`, `flights.ts` | Open stairwells: the plan's rooms joined into one space, and the flights, landings and balustrades in it |
@@ -167,7 +167,7 @@ With the site `river` or `gorge` the plan has a channel through its middle ([FLO
 - **The castle is turned** so that the two lie along each other. That leaves two ways round, and the front gate takes the bank with the easier way up.
 - **The land in the channel is left as it was.** Only the ground to either side is levelled.
 - **Everything over the channel stands on vaults** like a great arch's, from the banks to one row of piers in midstream. They stand in the river, or on the bed of the gorge 18 m down. The plan says where the piers of the great bridges stand. A corridor's narrow bridge gets piers here too, though the plan has none for it.
-- **Nobody falls in.** Courts end at a parapet along the water. Outside, deep water and a gorge's cliffs are out of bounds. Inside the castle there are no such bounds, for its own walls and floors are enough.
+- **Nobody falls in.** Courts end at a parapet along the water. Outside, deep water and a gorge's cliffs are out of bounds. Inside the castle there are no such bounds, for its own walls and floors are enough, also where a lake reaches in under it.
 - **Shade:** the sky's light reaches down into the channel, and gets less the deeper it goes.
 
 ## Furnishings

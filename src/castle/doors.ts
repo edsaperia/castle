@@ -1,6 +1,7 @@
 // The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
 // open, wholly beside the way. Closed ones of wood stand in blind arches: shallow recesses in walls that lead nowhere. Closed
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
+import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
@@ -202,7 +203,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   // Open, beside the ways that people walk.
 
   /** Between which cells the routes go. In a hall that is open on, a leaf may stand at one end of a long open side that none goes through. */
-  const walked = new Set(plan.routes.flatMap((route) => route.slice(1).flatMap(({ floor, cell }, i) => [`${floor} ${cell} ${route[i].cell}`, `${floor} ${route[i].cell} ${cell}`])));
+  const walked = new Set(walksOf(plan).flatMap((route) => route.slice(1).flatMap(({ floor, cell }, i) => [`${floor} ${cell} ${route[i].cell}`, `${floor} ${route[i].cell} ${cell}`])));
   const waysAt = new Map<string, (readonly [Point, Point])[]>();
   const noteWay = (floor: number, cell: string, edge: readonly [Point, Point]) => {
     const key = `${floor} ${cell}`;

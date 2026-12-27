@@ -8,9 +8,10 @@
 // still, throws its arms out when it falls and crouches when it lands.
 import { aimPose, carryPose, ceilingPose, ledgePose, mixPoses, ropePose, throwPose, wallPose, type Doing } from './acts';
 import { createRng } from '../rng';
-import { metres } from '../scale';
+import { metres, METRES_PER_UNIT } from '../scale';
 import { FAST_SPEED, WALK_SPEED } from '../player/measures';
 import type { Player } from '../player/movement';
+import { createPerformer, type Performance, type Performer, type Repertoire } from './storybook/performer';
 
 /** Radians. Swing is forward, spread is out to the side, bend is at the elbow or the knee. */
 export interface Limb { readonly swing: number; readonly spread: number; readonly bend: number }
@@ -44,6 +45,8 @@ export interface Pose {
   readonly grip: { readonly wall: number; readonly ceiling: number; readonly rope: number };
   /** An animal's own small thing, from 0 to 1, such as a sniff. */
   readonly fidget: number;
+  /** What an animal with a model file plays for this pose, and the pose it goes with: joints given in place of those are followed instead. */
+  readonly performance?: Performance & { readonly of: Pose };
 }
 
 /** What an animal's own habits are told, besides the pose. Shares are from 0 to 1. */
@@ -63,6 +66,8 @@ export interface Habits {
   /** The length of its stride, and how far its legs swing, as shares of the fox's: short legs take short, quick strides. */
   readonly stride: number;
   readonly swing: number;
+  /** The clips it plays of its own, if it has them and they have come. */
+  clips?(): Repertoire | undefined;
   /** Its own way of standing, walking and falling, in place of the fox's, before any act of the paws. */
   own?(pose: Pose, now: Moment): Pose;
 }
@@ -154,6 +159,9 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
   let ropeUp: readonly [number, number, number] = [0, 1, 0];
   /** How much of a jump's rise is in the pose, 0 to 1, eased. */
   let rising = 0;
+  /** For an animal with clips of its own, and how fast it goes up and to its left, smoothed. */
+  let performer: { readonly of: Repertoire; readonly own: Performer } | undefined;
+  let [riseRate, asideRate] = [0, 0];
 
   return {
     get facing() { return facing; },
@@ -163,6 +171,9 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
       const pace = Math.hypot(player.vx, player.vz);
       const ease = 1 - Math.exp(-15 * seconds);
       const rose = lastY === undefined ? 0 : player.y - lastY;
+      const [goneX, goneZ] = last ? [player.x - last.x, player.z - last.z] : [0, 0];
+      const isOverLedge = doing.hold?.on === 'wall' && !act.hold && player.standing && rose > metres(0.15);
+      let landed: number | undefined;
       if (last && seconds > 0) {
         const level = Math.hypot(player.x - last.x, player.z - last.z);
         gone += (level / seconds - gone) * ease;
@@ -171,7 +182,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
       last = { x: player.x, z: player.z };
       lastY = player.y;
       // Off the wall and up on to its top in one go: pulling up over the ledge.
-      if (doing.hold?.on === 'wall' && !act.hold && player.standing && rose > metres(0.15)) sinceLedge = 0;
+      if (isOverLedge) sinceLedge = 0;
       if (act.threw) sinceThrow = 0;
       if (act.shot) sinceShot = 0;
       [sinceLedge, sinceThrow, sinceShot] = [sinceLedge + seconds, sinceThrow + seconds, sinceShot + seconds];
@@ -207,7 +218,10 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
 
       // Holding on is not falling, and letting go is the start of a fall.
       if (player.standing || hold) {
-        if (air > FALL_AFTER && !hold) [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
+        if (air > FALL_AFTER && !hold) {
+          [impact, sinceLanding] = [clamp(-fallSpeed / metres(8), 0.25, 1), 0];
+          landed = impact;
+        }
         air = 0;
       } else {
         air += seconds;
@@ -224,6 +238,23 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
       }
       const wantHead = speed > STILL ? 0 : clamp(wrap(lookYaw - facing), -NECK, NECK) * HEAD_FOLLOWS;
       headYaw += (wantHead - headYaw) * (1 - Math.exp(-6 * seconds));
+
+      const clips = now().clips?.();
+      if (!clips) performer = undefined;
+      else if (performer?.of !== clips) performer = { of: clips, own: createPerformer(clips, seed) };
+      if (!performer || seconds <= 0) return;
+      const [sinF, cosF] = [Math.sin(facing), Math.cos(facing)];
+      if (!isOverLedge) {
+        riseRate += (rose / seconds - riseRate) * ease;
+        asideRate += ((goneZ * sinF - goneX * cosF) / seconds - asideRate) * ease;
+      }
+      performer.own.advance({
+        seconds, speed: hold?.on === 'ceiling' ? Math.min(gone, WALK_SPEED) : speed, rise: riseRate, aside: asideRate, turning,
+        lookLeft: wrap(lookYaw - facing), lookUp: player.pitch, standing: player.standing, crouching: player.crouching === true, fallSpeed: player.vy, doing: act,
+        ...(landed !== undefined && { landed }),
+        // How far that was, the way it faces: to its right, up and back.
+        ...(isOverLedge && { overLedge: [(goneX * cosF - goneZ * sinF) * METRES_PER_UNIT, rose * METRES_PER_UNIT, (goneX * sinF + goneZ * cosF) * METRES_PER_UNIT] as const }),
+      });
     },
 
     pose(overrides = {}) {
@@ -308,7 +339,8 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
         fidget: 0,
       };
       const moment: Moment = { time, move, jog, rest, angle, falling, crouched: low };
-      return { ...acting(ownWay ? ownWay(own, moment) : own), ...overrides };
+      const of = acting(ownWay ? ownWay(own, moment) : own);
+      return { ...of, ...(performer && { performance: { ...performer.own.performance, of } }), ...overrides };
     },
   };
 }

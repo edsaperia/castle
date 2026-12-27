@@ -3,6 +3,9 @@
 // numbers, made from how far through its own cycle it is; `motion.ts` blends them with the walk.
 import type { Pose, Limb } from './motion';
 
+/** What an animal with a face can show. */
+export type Feeling = 'neutral' | 'alert' | 'sly' | 'afraid' | 'delighted' | 'straining';
+
 /** What the hands are doing, as the page tells it from the prototypes, each picture. Plain numbers, in the drawing's coordinates. */
 export interface Doing {
   /** What the hands hold on to, if anything: a wall (the level way out of it), a ceiling, or the rope (the way from the chest to its hold, of length 1). */
@@ -16,6 +19,10 @@ export interface Doing {
   /** Set for the one picture in which a bolt is loosed, or a thing thrown. */
   readonly shot?: boolean;
   readonly threw?: boolean;
+  /** What its face shows, in place of what comes of itself: for a cut, a briefing, or a guard that has seen it. */
+  readonly feels?: Feeling;
+  /** A clip of its own to play for as long as this is set, such as `sit`, for an animal that has it. */
+  readonly play?: string;
 }
 
 const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });

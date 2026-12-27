@@ -45,19 +45,22 @@ let makeModels: ReturnType<typeof createModelMaker> | undefined;
 let grown: { key: string; terrain: Terrain } | undefined;
 const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} ${seed}`;
 
+/** The castle to make, and whether it is built round its seed's heist. */
+export interface Wanted { recipe: RecipeRequest; seed: number; isHeist?: boolean }
+
 /** The last plan made, for the stone that is asked for next. It is used once, for then it is given away. */
 let planned: { key: string; planned: Planned } | undefined;
 
 export const TASKS = {
   /** The castle's plan, to show while the rest is made, and for the threads that need it. */
-  plan: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): FloorPlan => {
-    planned = { key: JSON.stringify([recipe, seed]), planned: planFor(recipe, seed) };
+  plan: ({ recipe, seed, isHeist }: Wanted): FloorPlan => {
+    planned = { key: JSON.stringify([recipe, seed, isHeist]), planned: planFor(recipe, seed, isHeist) };
     return planned.planned.plan;
   },
 
   /** The castle's plan, its stone and what is in it, and all that is solid of it, for `level`. */
-  stone: ({ recipe, seed }: { recipe: RecipeRequest; seed: number }): PackedShape & { solids: Solids } => {
-    const ready = planned?.key === JSON.stringify([recipe, seed]) ? planned.planned : planFor(recipe, seed);
+  stone: ({ recipe, seed, isHeist }: Wanted): PackedShape & { solids: Solids } => {
+    const ready = planned?.key === JSON.stringify([recipe, seed, isHeist]) ? planned.planned : planFor(recipe, seed, isHeist);
     planned = undefined;
     const dressed = dressCastle(ready.plan);
     return { ...packShape(dressed), solids: mergeSolids(castleSolids(dressed)) };

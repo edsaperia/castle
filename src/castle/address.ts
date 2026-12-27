@@ -36,6 +36,16 @@ export function readAddress(search: string): Address {
 }
 
 /**
+ * What is asked of the castles after the one that an address opened. One with a seed is a link to one castle, and names
+ * the symmetry and the wall that it was given: the next ones have others. One without asks for them of every castle.
+ */
+export function wishAfter({ recipe, seed }: Pick<Address, 'recipe' | 'seed'>): Wish {
+  if (seed === undefined) return recipe;
+  const { symmetry: _symmetry, curtainWall: _wall, ...rest } = recipe;
+  return rest;
+}
+
+/**
  * The address of a castle: what the page's own address said, with this recipe and seed. It always names the symmetry and
  * the curtain wall, and of the rest only what the seed would settle otherwise, so that it leads to the same castle.
  */
