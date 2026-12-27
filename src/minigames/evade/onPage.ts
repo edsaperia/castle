@@ -21,8 +21,9 @@ import { habitOf, resultWords, saysNow, taskOf, type Sight } from './words';
 const STEPS = 2.6;
 /** The habit is said for so long at first. */
 const HABIT = 5;
-/** How far round them the camera goes while they are held up. */
-const HELD_FROM = 1.25;
+/** How far round them the camera may go while they are held up, the best first, and the room it would like there. */
+const HELD_FROM = [1.25, -1.25, 0.8, -0.8, 2, -2, 0] as const;
+const HELD_ROOM = metres(3);
 
 /** What a guard's habits can be told by in a castle: what hangs or stands in the room, and its windows. */
 function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight[] {
@@ -61,12 +62,22 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     const way = facing(player.yaw + aside);
     return (player.x - x) * way.x + (player.z - z) * way.z > metres(0.4);
   }
+  /** The side they are best seen from while they hang there: the first with room for the camera, or else the one with the most. */
+  function roomiest(): number {
+    const { x, y, z, yaw } = run.player;
+    const rooms = HELD_FROM.map((side) => {
+      const way = facing(yaw + side);
+      return { side, room: level.cast?.(x, y + EYE_HEIGHT, z, -way.x, 0, -way.z, HELD_ROOM)?.distance ?? HELD_ROOM };
+    });
+    return rooms.reduce((best, one) => (one.room > best.room ? one : best)).side;
+  }
   const task = taskOf(watch, beyond(castle, watch));
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
   let view: EvadeView | undefined;
   let [walked, listened, aside] = [0, 0, 0];
+  let from: number | undefined;
 
   const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(({ state }) => state !== 'patrolling') ? 'afraid' : 'sly');
   return {
@@ -84,7 +95,11 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     camera(seconds) {
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
-      aside = run.heldFor === undefined ? 0 : aside + (HELD_FROM - aside) * (1 - Math.exp(-5 * seconds));
+      if (run.heldFor === undefined) [aside, from] = [0, undefined];
+      else {
+        from ??= roomiest();
+        aside += (from - aside) * (1 - Math.exp(-5 * seconds));
+      }
       const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds);
       return isFirstPerson ? { ...at, isFirstPerson } : at;
     },
