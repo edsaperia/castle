@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { climbWindowOf, dressCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
@@ -128,5 +128,16 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     const dressed = dressCastle(heistPlan(id, seed));
     const stop = dressed.storeys.plan.critical!.stops.find(({ asked }) => asked.purpose === purpose)!;
     expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
+  });
+
+  it('has the tower’s table across the floor from the door that one comes in by', () => {
+    // Seed 3's had stood 4 m from it, beside the door.
+    const { source, room } = [...nameRooms(dressCastle(heistPlan('belfry-crag', 3))).values()].find(({ name }) => name === 'bell tower')!;
+    const plan = heistPlan('belfry-crag', 3);
+    const cells = plan.rooms.find(({ id }) => id === room)!.cells;
+    const { way } = climbWindowOf(plan)!;
+    const inside = way.findIndex(({ cell, floor }) => floor === 2 && cells.includes(cell));
+    const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.includes(way[inside].cell) && between.includes(way[inside - 1].cell))!;
+    expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(8);
   });
 });

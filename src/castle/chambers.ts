@@ -481,14 +481,19 @@ export interface RoomOrder {
   isLit: boolean;
   /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
   as?: { isAsked?: boolean; hasNoFourPoster?: boolean };
+  /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
+  door?: Point;
   /** The room's own choices. */
   chance(name: string): number;
 }
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
+  const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
+  const far = door && farFrom(door);
+  const forFirst = far ? [...walls].sort((a, b) => far(b) - far(a) || (a.name < b.name ? -1 : 1)) : ordered;
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
   const most = 2 + Math.round(floor.area * 0.9);
 
@@ -518,7 +523,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: null });
         continue;
       }
-      for (const wall of ordered) {
+      for (const wall of index === 0 ? forFirst : ordered) {
         const found = floor.against(wall, size, index === 0);
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: wall.name });
       }
