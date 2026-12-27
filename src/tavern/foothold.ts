@@ -72,10 +72,11 @@ export function atOnce<T>(search: Generator<void, T>): T {
 }
 
 /**
- * The best stretch of wall to climb in by: high, with air before it, away from the gate. Castles may have none. It stops
+ * The best stretch of wall to climb in by, with air before it: the nearest to a place inside, if one is given, or else a high
+ * one away from the gate. Castles may have none. It stops
  * every so often, for the page to draw a picture.
  */
-export function* findFoothold({ dressed: { storeys }, plan, level }: Pick<OpenCastle, 'dressed' | 'plan' | 'level'>): Generator<void, Foothold | undefined> {
+export function* findFoothold({ dressed: { storeys }, plan, level }: Pick<OpenCastle, 'dressed' | 'plan' | 'level'>, inside?: { x: number; z: number }): Generator<void, Foothold | undefined> {
   const along = (a: Point, b: Point, share: number): Point => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
   const gate = along(plan.gate.edge[0], plan.gate.edge[1], 0.5);
   const found: { foothold: Foothold; worth: number; walk: number }[] = [];
@@ -111,7 +112,7 @@ export function* findFoothold({ dressed: { storeys }, plan, level }: Pick<OpenCa
         });
         if (!isOpen) continue;
         const player: Player = { x: at.x, y: foot, z: at.z, yaw: Math.atan2(out.x, out.z), pitch: 0, vx: 0, vy: 0, vz: 0, standing: false };
-        found.push({ foothold: { player, out }, worth: (hasWalk ? 100 : 0) + (walk - ground) * 3 + Math.min(far, 14) * 0.3, walk });
+        found.push({ foothold: { player, out }, worth: (hasWalk ? 100 : 0) + (inside ? -3 * Math.hypot(at.x - inside.x, at.z - inside.z) : (walk - ground) * 3 + Math.min(far, 14) * 0.3), walk });
       }
     }
   }

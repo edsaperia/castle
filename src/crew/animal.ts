@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Habits } from './motion';
 import type { Pose } from './motion';
+import type { ModelSource } from './storybook/source';
 
 /** The bones every animal has, which the poses move. */
 export type CoreBone = 'root' | 'hips' | 'spine' | 'chest' | 'neck' | 'head' | 'earL' | 'earR'
@@ -57,6 +58,8 @@ export interface Animal {
   /** How it gets its paws to what it climbs and hangs from, where the fox's own pose would leave them short of it. */
   readonly reach?: { readonly wall: Reach; readonly ceiling: Reach; readonly rope: Reach };
   readonly habits: Habits;
+  /** Its model file, if it has one (art/storybook/), which is drawn in place of the parts here once it has come, and plays its own clips. */
+  readonly model?: ModelSource;
   /** What it does in a pose besides what they all do: its own bones, or another way with a shared one. Called last. */
   drive?(bones: Readonly<Record<string, THREE.Bone>>, pose: Pose): void;
 }

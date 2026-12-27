@@ -51,12 +51,13 @@ export interface Opening {
   /** What the page is making now: a castle of this seed; its floor plan; the castle itself; or nothing, and why. */
   making(seed: number): void;
   planned(plan: FloorPlan): void;
-  ready(castle: OpenCastle): void;
+  /** `inside` is where the heist has the player start, for the wall to be climbed near there. */
+  ready(castle: OpenCastle, inside?: { x: number; z: number }): void;
   failed(words: string): void;
   /** Lets time pass. While it is true the table has the picture, and the page neither walks nor draws. */
   advance(seconds: number): boolean;
-  /** Whether it has the camera, in the air. */
-  readonly isFlying: boolean;
+  /** Whether it has the player: in the air, or on the wall. */
+  readonly hasPlayer: boolean;
   /** The climb over the wall: moves the player for `seconds`, or says that it is over and they walk. */
   climb(walk: Walk, seconds: number, wish: Wish): boolean;
   /** What the paws do while it lasts. */
@@ -94,6 +95,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let blueprint: Blueprint | undefined;
   let floors: FloorPlan | undefined;
   let castle: OpenCastle | undefined;
+  let inside: { x: number; z: number } | undefined;
+  /** The castle being made is the last one under another sky, so its plan is on the table already. */
+  let isSamePlan = false;
   let tavern: Tavern | undefined;
   let menu: Menu | undefined;
   let whole: HTMLElement | undefined;
@@ -139,6 +143,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     window.dispatchEvent(new CustomEvent('castle opening', { detail: next }));
   }
 
+  /** The same castle again, under another sky. */
+  function under(sky: { time?: TimeOfDay; weather?: Weather }) {
+    isSamePlan = blueprint !== undefined;
+    page.sky.set(sky);
+  }
+
   const settings: Setting[] = [
     {
       by: 'window', name: 'Hour and weather',
@@ -150,8 +160,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       groups: () => {
         const [asked, now] = [page.sky.asked(), page.sky.now()];
         return [
-          { name: 'Hour', choices: TIMES_OF_DAY.map((time) => ({ label: named(time), isChosen: asked.time === time, choose: () => page.sky.set({ time }) })) },
-          { name: 'Weather', choices: WEATHERS.map((weather) => ({ label: named(weather), isChosen: now.weather === weather, choose: () => page.sky.set({ weather }) })) },
+          { name: 'Hour', choices: TIMES_OF_DAY.map((time) => ({ label: named(time), isChosen: asked.time === time, choose: () => under({ time }) })) },
+          { name: 'Weather', choices: WEATHERS.map((weather) => ({ label: named(weather), isChosen: now.weather === weather, choose: () => under({ weather }) })) },
         ];
       },
     },
@@ -238,7 +248,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** Looks for the wall and the way in to it, a little at a time. */
   function* look(at: OpenCastle, drawn: Blueprint): Generator<void, void> {
-    foothold = yield* findFoothold(at);
+    foothold = yield* findFoothold(at, inside);
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
     const player = foothold?.player ?? at.start;
     const camera = foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
@@ -293,10 +303,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   window.addEventListener('resize', () => menu?.refresh());
 
   page.mode.listen((isOn) => {
-    if (isOn && isWanted) {
-      if (castle && blueprint) search = look(castle, blueprint);
-      void open();
-    }
+    // The page makes another castle at each turn of the switch, for a heist's is built round it.
+    if (isOn && isWanted) void open();
     else if (stage !== 'over') {
       opened++;
       close();
@@ -310,7 +318,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   return {
     toHear: { isOn: true, plan: { seed: 0, crew: ['fox'], beats: [{} as Beat] }, clock: startClock(), room: undefined },
     get stage() { return stage; },
-    get isFlying() { return stage === 'air'; },
+    get hasPlayer() { return stage === 'air' || stage === 'wall'; },
     get doing() { return stage === 'air' && foothold || stage === 'wall' ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
 
     making(next) {
@@ -318,14 +326,15 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       waiting?.dispose();
       waiting = undefined;
       menu?.tell('');
-      if (next !== seed) {
+      if (!isSamePlan) {
         [seed, blueprint, floors] = [next, undefined, undefined];
         tavern?.showPlan(undefined);
       }
       menu?.refresh();
     },
     planned(plan) {
-      const isSame = blueprint?.seed === plan.seed;
+      const isSame = isSamePlan && blueprint?.seed === plan.seed;
+      isSamePlan = false;
       [seed, floors] = [plan.seed, plan];
       tavern?.showInWindow(plan);
       if (!isSame) {
@@ -334,8 +343,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       }
       menu?.refresh();
     },
-    ready(next) {
-      castle = next;
+    ready(next, start) {
+      [castle, inside] = [next, start];
       blueprint ??= blueprintOf(next.plan);
       if (stage === 'wall' || stage === 'air') {
         close();

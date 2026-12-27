@@ -738,7 +738,7 @@ async function sideways() {
   await upright.made();
   await page.evaluate(() => { document.querySelector<HTMLElement>('#look-hint')!.hidden = false; });
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
-  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
   // On the road the words fade after a few seconds, which may have passed: shown again, to see where they are.
   await page.evaluate(() => document.querySelector('#heist')!.classList.remove('faded'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, limit);
@@ -773,7 +773,7 @@ async function heist() {
   await page.locator('#heist-switch').scrollIntoViewIfNeeded();
   await page.tap('#heist-switch');
   await page.tap('#view', { position: { x: 420, y: 200 } });
-  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
   await phone.picture('heist-the-road');
   const box = (selector: string) => page.locator(selector).first().evaluate((one: Element) => {
     const { left, top, right, bottom } = one.getBoundingClientRect();
@@ -793,7 +793,7 @@ async function heist() {
 
   await page.reload();
   await phone.made();
-  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
   await page.tap('#cog');
   await page.locator('#heist-switch').scrollIntoViewIfNeeded();
   await page.tap('#heist-switch');

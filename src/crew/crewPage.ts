@@ -98,7 +98,7 @@ function pass(seconds: number) {
   }
 }
 
-function draw() {
+function draw(size?: readonly [number, number], nearer = 1) {
   const pose = showing();
   const up = pose.at(time).up ?? 0;
   const isDark = isOn(dark);
@@ -113,17 +113,25 @@ function draw() {
       stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));
     }
   }
-  const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+  const [width, height] = size ?? [canvas.clientWidth, canvas.clientHeight];
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   // As near as shows them all, with the menus under them; narrow, they stand further off.
+  const isHigh = pose.set === 'rope';
   const isRaised = up > 0 || pose.set !== undefined || pose.name === 'Jumping';
-  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isRaised ? 3 : shown.length > 1 ? 2.25 : 1.9)];
+  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isHigh ? 3.7 : isRaised ? 3 : shown.length > 1 ? 2.25 : 2.2)];
   const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const away = Math.max(tall / 2 / half, across / 2 / (half * camera.aspect)) + metres(0.6);
-  const middle = metres(isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.75);
-  camera.position.set(0, middle + away * 0.12, away);
-  camera.lookAt(0, middle, 0);
+  const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
+  // For a film of its face, it looks close at its head.
+  if (nearer > 1) {
+    const face = metres(1.45);
+    camera.position.set(0, face + (away / nearer) * 0.06, away / nearer);
+    camera.lookAt(0, face, 0);
+  } else {
+    camera.position.set(0, middle + away * 0.12, away);
+    camera.lookAt(0, middle, 0);
+  }
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
 }
@@ -159,15 +167,48 @@ canvas.addEventListener('pointerup', remember);
 window.addEventListener('hashchange', addressed);
 addressed();
 
+/** For making film strips (test/browser/crewFilm.ts): so many pictures of a pose, a step apart, side by side, as a PNG in words. */
+interface Film { readonly pose: string; readonly who: string; readonly turn: number; readonly from: number; readonly step: number; readonly frames: number; readonly size: readonly [number, number]; readonly nearer?: number }
+let isFilming = false;
+Object.assign(window, {
+  crewFilm(films: readonly Film[]): string {
+    isFilming = true;
+    const strip = document.createElement('canvas');
+    strip.width = Math.max(...films.map(({ frames, size }) => frames * size[0]));
+    strip.height = films.reduce((sum, { size }) => sum + size[1], 0);
+    const page = strip.getContext('2d')!;
+    let top = 0;
+    renderer.setPixelRatio(1);
+    for (const { pose, who, turn: turned, from, step, frames, size, nearer } of films) {
+      poseMenu.selectedIndex = SHOWINGS.findIndex(({ name }) => name === pose);
+      whoMenu.value = who;
+      [turn, still] = [turned, from];
+      setUp();
+      for (let i = 0; i < frames; i++) {
+        if (i > 0) pass(step);
+        draw(size, nearer);
+        page.drawImage(canvas, i * size[0], top);
+      }
+      page.fillStyle = '#33302a';
+      page.font = '13px sans-serif';
+      page.fillText(`${pose}, every ${step.toFixed(2)} s`, 6, top + 15);
+      top += size[1];
+    }
+    return strip.toDataURL('image/png');
+  },
+});
+
 let before = performance.now();
 function frame(now: number) {
   requestAnimationFrame(frame);
+  if (isFilming) return;
   // After a pause, such as another tab, it goes on from where it was.
   const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
   before = now;
   if (still === undefined) pass(seconds);
   if (isOn(turning)) turn += seconds * 0.6;
   draw();
+  document.documentElement.dataset.models = CREW.every(({ model }) => !model || model.model) ? 'here' : 'coming';
   document.documentElement.dataset.shown = `${showing().name}, ${shown.map(({ animal }) => animal.name).join(' ')}`;
 }
 requestAnimationFrame(frame);
