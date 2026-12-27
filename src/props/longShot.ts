@@ -182,38 +182,50 @@ const NUT = 0.3;
  * origin. The skis lie across the front, bound to the lute's belly with its own strap; the washing line is strung from
  * tip to tip and drawn back to the nut, two of its pegs still on it; the umbrella lies furled along the neck, its ferrule
  * past the bow; the bottle is strapped beside the neck as the spyglass; the lute's pegs at the back are the winder; and
- * the ski poles are its legs. `drawn` is how far the string is wound back, from 0 to 1.
+ * the two ski poles are its two front legs, its back end resting on Fox's shoulder. `drawn` is how far the string is wound back, from 0 to 1.
  */
-export function longShotShape(drawn = 1): THREE.BufferGeometry {
+export function longShotShape(drawn = 1, stage: number = LONG_SHOT_STAGES.length): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
+  const has = (piece: (typeof LONG_SHOT_STAGES)[number]) => LONG_SHOT_STAGES.indexOf(piece) < stage;
   // The stock: the lute with its neck towards the shooter (+z), so that its pegbox is at the back to be wound.
   parts.push(...luteParts());
   // The bow: the two skis, flat, end to end across the front of the belly, their tips out and curling forward.
   // Their tails overlap across the belly, where they are bound; drawn, the tips sweep back.
-  const bend = 0.22 * drawn;
+  const bend = has('line') ? 0.22 * drawn : 0;
   const reach = 0.55;
+  if (!has('skis')) return joined(parts);
   const placeOf = (side: number) => new THREE.Matrix4().makeTranslation(metres(side * reach * Math.cos(bend)), metres(0.05 + (side + 1) * 0.009), metres(-0.24 + reach * Math.sin(bend)))
     .multiply(new THREE.Matrix4().makeRotationY(side * bend - side * Math.PI / 2));
   for (const side of [-1, 1]) parts.push(oneSki().applyMatrix4(placeOf(side)));
   parts.push(slat(at(-0.12, 0.07, -0.24), at(0.12, 0.07, -0.24), 0.07, 0.02, LEATHER));
-  // The string: from each ski's tip back to the nut on the neck, with a peg still clipped on near each tip.
+  // Two legs in front, the two ski poles splayed under the belly down to the roof; behind, it rests on Fox's shoulder
+  // (or, while it is put together, on the parapet), so that it stands only when Fox is at it.
+  for (const side of [-1, 1]) parts.push(rod(at(side * 0.05, -0.08, -0.12), at(side * 0.4, -0.75, -0.45), 0.011, POLE));
+  // The string: from each ski's tip back to the nut on the neck, with a peg still clipped on near each tip. Before it is
+  // strung, the skis lie straight.
   const nut = at(0, 0.06, -0.24 + (NUT + 0.24) * drawn);
+  if (!has('line')) return joined(parts);
   for (const side of [-1, 1]) {
     // The string is tied just short of the tip, where the ski begins to curl.
     const tip = at(0, 0.03, -0.78).applyMatrix4(placeOf(side));
     parts.push(rod(tip, nut, 0.0045, LINE, 4));
     parts.push(peg().rotateZ(Math.PI).translate(tip.x + (nut.x - tip.x) * 0.12, tip.y + metres(0.02) + (nut.y - tip.y) * 0.12, tip.z + (nut.z - tip.z) * 0.12));
   }
-  // The bolt: the umbrella furled along the neck, its crook at the nut and its ferrule out past the bow.
-  parts.push(umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nut.z - metres(0.86)));
+  if (!has('bottle')) return joined(parts);
   // The spyglass: the bottle on its side beside the neck, its foot forward and its neck to the eye, in two straps.
   parts.push(bottleShape().rotateX(Math.PI / 2).translate(metres(0.075), metres(0.08), metres(0.12)));
   for (const z of [0.18, 0.36]) parts.push(slat(at(0.02, 0.06, z), at(0.12, 0.06, z), 0.02, 0.012, LEATHER));
-  // The legs: the two ski poles crossed under the belly, down to the roof.
-  for (const side of [-1, 1]) parts.push(rod(at(side * 0.05, -0.08, -0.12), at(side * 0.4, -0.75, -0.45), 0.011, POLE));
-  parts.push(rod(at(0, -0.06, 0.55), at(0, -0.75, 0.75), 0.011, POLE));
+  if (!has('umbrella')) return joined(parts);
+  // The bolt: the umbrella furled along the neck, its crook at the nut and its ferrule out past the bow.
+  parts.push(umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nut.z - metres(0.86)));
   return joined(parts);
 }
+
+/**
+ * The order the pieces go on to the lute (#276, the coordinator): Mouse puts on the skis (with their poles as legs), the
+ * line and the bottle, and Fox puts in the umbrella last.
+ */
+export const LONG_SHOT_STAGES = ['skis', 'line', 'bottle', 'umbrella'] as const;
 
 /** The five things by their names in the plan, each in its own shape. */
 export const LONG_SHOT_PIECES = [

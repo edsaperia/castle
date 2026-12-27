@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { bottleShape, LONG_SHOT_PIECES, longShotShape, luteShape, skisShape, umbrellaShape } from '../src/props/longShot';
+import { bottleShape, LONG_SHOT_PIECES, LONG_SHOT_STAGES, longShotShape, luteShape, skisShape, umbrellaShape } from '../src/props/longShot';
 import { METRES_PER_UNIT } from '../src/scale';
 
 /** A shape's size in metres, across, up and along. */
@@ -34,5 +34,29 @@ describe('the long shot', () => {
     // Every vertex has a colour, so that the whole of it is drawn at once.
     const shape = longShotShape(1);
     expect(shape.getAttribute('color').count).toBe(shape.getAttribute('position').count);
+  });
+});
+
+describe('the long shot put together, piece by piece', () => {
+  it('has more on it at each stage, in the order skis, line, bottle, umbrella, and is whole at the last', () => {
+    const counts = [0, 1, 2, 3, 4].map((stage) => longShotShape(0, stage).getAttribute('position').count);
+    for (let k = 1; k < counts.length; k++) expect(counts[k], `stage ${k}`).toBeGreaterThan(counts[k - 1]);
+    expect(longShotShape(0, 4).getAttribute('position').count).toBe(longShotShape(0).getAttribute('position').count);
+    expect([...LONG_SHOT_STAGES]).toEqual(['skis', 'line', 'bottle', 'umbrella']);
+  });
+});
+
+describe('the five about the harbour beforehand', () => {
+  it('has all five there, each in a place of its own, on the floor, the table or the wall', async () => {
+    const { SMUGGLED } = await import('../src/tavern/smuggled');
+    const spots = SMUGGLED.harbour!;
+    expect(Object.keys(spots).sort()).toEqual(['bottle', 'line', 'lute', 'skis', 'umbrella']);
+    const places = Object.values(spots).map((s) => s.at);
+    // No two within 0.4 m of each other: the nearest pair, lute and umbrella, are √(0.45² + 0.3²) = 0.54 m apart.
+    for (let a = 0; a < places.length; a++)
+      for (let b = a + 1; b < places.length; b++)
+        expect(Math.hypot(places[a][0] - places[b][0], places[a][2] - places[b][2])).toBeGreaterThan(0.4);
+    // On the floor (0), the table top (0.74), or hung on the wall.
+    for (const s of Object.values(spots)) expect(s.isHung || s.at[1] === 0 || s.at[1] === 0.74).toBe(true);
   });
 });
