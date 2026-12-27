@@ -6,7 +6,7 @@ import { judge, NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/min
 import { startClimb, type ClimbRun } from '../src/minigames/climb/climb';
 import { layHolds, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
 import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
-import { isBare, placeOn } from '../src/minigames/climb/wall';
+import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
 import { askedFor, NAMED } from '../src/minigames/names';
 import { MINIGAMES } from '../src/minigames/minigames';
 import type { Level } from '../src/player/level';
@@ -112,9 +112,10 @@ describe('the climb', () => {
     expect(kinds(run)).toContain('fumble');
     run.tick(TICK, LEAP);
     expect(isOn(run, 1)).toBe(true);
-    pass(run, 0.5);
-    run.tick(TICK, LEAP);
-    expect(run.doing.kind).toBe('leaps');
+    // The press waits until they are ready.
+    pass(run, 0.3, RIGHT);
+    expect(isOn(run, 1)).toBe(true);
+    until(run, () => run.doing.kind === 'leaps', RIGHT);
     expect(run.clean).toBe(0);
   });
 
@@ -389,13 +390,17 @@ describe('a wall to climb on a real castle', () => {
     }
   });
 
-  it('keeps its holds clear of the banners', () => {
-    for (const { u, v } of climb.holds) {
-      const { x, z } = placeOn(climb.wall, u, v, 0);
-      for (const { at: [cx, cy, top], width, height } of coversOf(dressed)) {
-        expect(Math.hypot(cx - x, cy + z) < width / 2 && v < top && v > top - height).toBe(false);
-      }
-    }
+  it('has no place for a hold where a banner hangs', () => {
+    const { u, v } = climb.holds[1];
+    const { x, z } = placeOn(climb.wall, u, v, 0);
+    // A banner a metre wide and two long, hung with its middle on one of the holds.
+    const banner = { at: [x, -z, v + M] as const, width: M, height: 2 * M };
+    const wallsWith = (covers: readonly Cover[]) => [...findWalls(dressed.storeys, level, { covers, leaves: new Set() })];
+    const isSame = (wall: ClimbWall) => wall.pieces[0].from[0] === climb.wall.pieces[0].from[0] && wall.pieces[0].from[1] === climb.wall.pieces[0].from[1];
+    expect(isBare(wallsWith([]).find(isSame)!, u, v, metres(0.2))).toBe(true);
+    expect(isBare(wallsWith([banner]).find(isSame)!, u, v, metres(0.2))).toBe(false);
+    // The castle's own are all told of.
+    expect(coversOf(dressed).filter(({ width }) => width > M).length).toBe(dressed.cloths.hung.filter(({ room, width }) => room === null && width > M).length);
   });
 
   it('comes over the top on to the wall-walk, with room to stand', () => {

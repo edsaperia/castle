@@ -112,9 +112,9 @@ await picture('minigames-5-upright', upright);
 const seen = (await upright.locator('#jump').boundingBox())!;
 assert.ok(seen.x < 200 && seen.y > 600, `the button is at ${JSON.stringify(seen)}`);
 await upright.touchscreen.tap(200, 600);
-await upright.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.leaps > 0, null, { timeout: 10_000 });
+await upright.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.happenings.length > 0, null, { timeout: 10_000 });
 await upright.close();
-step('on an upright phone it is drawn sideways, and a tap on its right half leaps');
+step('on an upright phone it is drawn sideways, and a tap on its right half presses the button');
 
 // The shot: held to steady, let go to shoot.
 await page.goto('http://localhost:4396/castle/?minigame=shot&round=1&seed=6&time=night');

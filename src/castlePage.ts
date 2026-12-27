@@ -1,4 +1,4 @@
-import { readAddress, skyOver, writeAddress } from './castle/address';
+import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
@@ -24,7 +24,7 @@ import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
-import { LIMITS, type ViewKind } from './player/settings';
+import { deviceStore, LIMITS, type ViewKind } from './player/settings';
 import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
@@ -32,6 +32,8 @@ import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
 import { createMinigamePlay } from './minigames/play';
+import { createHeistMusic, setUpMusicControls, wakeOnTouch } from './music/heistMusic';
+import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -67,6 +69,10 @@ let seenDoing: Watch = NOTHING_SEEN;
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
+/** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
+const band = createMusicPlayer({ onSilent: 'quiet' });
+const heistMusic = createHeistMusic(deviceStore, band);
+wakeOnTouch(band, () => heistMusic.settings.isOn && heistPlay.isOn);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -294,7 +300,11 @@ onPress(element('#start-again'), () => {
   guardsPlay.reset();
   heistPlay.reset();
 });
-onPress(element('#new-castle'), () => build(anySeed()));
+onPress(element('#new-castle'), () => {
+  // What the form chose is kept.
+  if (wanted === asked.recipe) wanted = wishAfter(asked);
+  void build(anySeed());
+});
 const chooser = createChooser(element<HTMLDialogElement>('#chooser'), (chosen) => {
   wanted = chosen;
   void build(anySeed());
@@ -314,6 +324,8 @@ for (const name of ['look', 'move'] as const) {
   });
 }
 setUpTurnedSliders(element('#sensitivities'), page);
+setUpMusicControls(element('#music-kind'), heistMusic);
+setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
@@ -399,6 +411,7 @@ function walkAndDraw(now: number) {
     // Caught by a guard: back to the start.
     if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     heistPlay.advance(seconds, walk.player);
+    heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame;
@@ -554,5 +567,6 @@ Object.assign(window, {
     guards: guardsPlay,
     heist: heistPlay,
     minigames,
+    music: heistMusic,
   },
 });

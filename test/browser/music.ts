@@ -102,13 +102,13 @@ try {
     step(`${seconds} s behind: ${text} after ${waited.toFixed(1)} s, at ${db.toFixed(1)} dB`);
     if (text === 'Nearly blown') await picture('music-page-heist');
   }
-  for (const name of ['The fox', 'The mouse', 'Both']) {
+  for (const name of ['The fox', 'The mouse', 'Fox and mouse']) {
     await page.locator('#nimble-fingers .who button', { hasText: name }).tap();
     await page.waitForTimeout(1500);
     assert.ok((await listen(1)).db > -45, name);
   }
   assert.equal(await now.textContent(), 'On plan');
-  step('the fox, the mouse and both');
+  step('the fox, the mouse, and both');
   await page.tap('#crooked-stair .play');
   await page.waitForFunction(() => document.querySelector('#crooked-stair .now')!.textContent === 'The first steps', null, { timeout: 12_000 });
 
