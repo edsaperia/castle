@@ -295,7 +295,7 @@ export function mouseAway({ level, gate, road }: Outside): Escape | undefined {
 const CLEARING = metres(5);
 
 /** The dachshund, where the castle has a secret passage: up its steps and out at its mouth, with what it has held before it. */
-export function dachshundByPassage({ level, passage }: Outside): Escape | undefined {
+export function dachshundByPassage({ level, passage, trees }: Outside): Escape | undefined {
   // One that has fallen in lets nobody out.
   if (!passage || passage.mouth === 'fallen') return undefined;
   const { from, out, treads, end } = passage;
@@ -318,23 +318,31 @@ export function dachshundByPassage({ level, passage }: Outside): Escape | undefi
     return { body, doing: { isCarrying: true, feels: time < up ? 'alert' : 'delighted' }, load: 'paws' };
   };
   const mouth = feet(end);
-  for (const [far, aside] of [[4.2, 1.3], [4.2, -1.3], [3.4, 1.7], [3.4, -1.7], [3, 0.8], [3, -0.8], [2.6, 2.2], [2.6, -2.2]]) {
-    const x = mouth.x + way.x * metres(far) - way.z * metres(aside);
-    const z = mouth.z + way.z * metres(far) + way.x * metres(aside);
-    const ground = groundAt(level, x, z, mouth.y, 2, 3);
-    if (ground === undefined) continue;
-    const camera = { x, y: Math.max(ground + metres(1), mouth.y + metres(1.1)), z };
-    // It is seen from its head's coming over the edge to the end.
-    if (!isAiry(level, camera) || ![0.8, 1, 1.2, seconds / up].every((k) => { const { body } = at(Math.min(seconds, up * k)); return isClear(level, camera, { x: body.x, y: body.y + metres(1), z: body.z }); })) continue;
-    return {
-      who: 'dachshund', seconds, at,
-      camera(time) {
-        const { body } = at(time);
-        return lookAt({ ...camera, y: camera.y + 0.03 * time }, { x: mix(mouth.x, body.x, 0.6), y: Math.max(mouth.y + metres(0.45), body.y + metres(0.85)), z: mix(mouth.z, body.z, 0.6) });
-      },
-    };
+  let best: { camera: Spot; worth: number } | undefined;
+  for (const far of [4.4, 3.8, 3.2, 2.7]) {
+    for (const aside of [0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3, -3]) {
+      const x = mouth.x + way.x * metres(far) - way.z * metres(aside);
+      const z = mouth.z + way.z * metres(far) + way.x * metres(aside);
+      const ground = groundAt(level, x, z, mouth.y, 2, 3);
+      if (ground === undefined) continue;
+      const camera = { x, y: Math.max(ground + metres(1), mouth.y + metres(1.1)), z };
+      // It is seen from its head's coming over the edge to the end.
+      if (!isAiry(level, camera) || ![0.8, 1, 1.2, seconds / up].every((k) => { const { body } = at(Math.min(seconds, up * k)); return isClear(level, camera, { x: body.x, y: body.y + metres(1), z: body.z }); })) continue;
+      // Trees are not in the level, and this is in a wood: the further they are from the camera and from what it sees, the better.
+      const open = Math.min(CLEARING, ...trees.flatMap((tree) => [0, 0.35, 0.7].map((k) => Math.hypot(tree.x - mix(x, mouth.x, k), tree.z - mix(z, mouth.z, k)) + k * metres(1))));
+      const worth = open - Math.abs(far - 3.5) * 0.06;
+      if (!best || worth > best.worth) best = { camera, worth };
+    }
   }
-  return undefined;
+  if (!best) return undefined;
+  const { camera } = best;
+  return {
+    who: 'dachshund', seconds, at,
+    camera(time) {
+      const { body } = at(time);
+      return lookAt({ ...camera, y: camera.y + 0.03 * time }, { x: mix(mouth.x, body.x, 0.6), y: Math.max(mouth.y + metres(0.45), body.y + metres(0.85)), z: mix(mouth.z, body.z, 0.6) });
+    },
+  };
 }
 
 /** The dachshund: up out of the ground well away from the walls, what it has held up before it, a shake, and off. */
