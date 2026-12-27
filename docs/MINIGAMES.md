@@ -73,6 +73,22 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Fresh players** (five, in stopped steps from still pictures): three before those helps took 31, 44 and 73 s, with one to several falls, and marked the opening 3, 3 and 2.5 of 5; two after them took 28 and 32 s, with one fall between them, and marked it 3 and 3.5. All liked the lit window and going in at it. Nobody felt very high up, and the moment for a clean spring cannot be judged from stills.
 
+**Pressing wildly:** a leap pressed far too soon is a *fumble*, and each in a row costs more than the last, up to four times as much, in time (0.45 s) and in grip (9%). In the first round, over 38 castles' walls, a careful script takes 14 s and never falls; one that hammers the button takes 32 s and falls three times. **What comes after ivy** is laid in reach of where the ivy will have slid to, for 1.8 s of thinking in the first round and 0.6 s in the last.
+
+**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. Below five floors a castle seldom or never has a window to climb to:
+
+| | Floors | Open with the window | Planning, middle and worst |
+|---|---|---|---|
+| Mousehold | 3 | 0 of 20 | 0.1 s, 0.2 s |
+| Belfry Crag | 3 | 0 | 0.2 s, 0.3 s |
+| Houndsmoor | 3 | 0 | 1.2 s, 3.9 s |
+| Goosemere | 4 | 0 | 0.4 s, 0.8 s |
+| Peacock Bridge | 4 | 3 | 0.2 s, 0.5 s |
+| Owlscar | 5 | 20 | 0.7 s, 1.4 s |
+| Foxhall | 7 | 18 | 0.7 s, 2.5 s |
+
+The rest open with a climb over the battlements, which in these castles is 2 m. A window on the third floor (9 m) was tried for them. It gives none that can be climbed to: their high walls are nearly all behind the gatehouse, or rise from a roof on their own floor. What would give them one is a tower in the floor plan: a room on the top floor but one or two, three cells wide, flush with an outside wall away from the gate, with wall straight down to the ground under it, no wall-walk before it and no roof against it.
+
 **How many castles have one:** 38 of the seeds 1 to 40, with a walk of 48 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
