@@ -1,6 +1,6 @@
 // The heist's countdown (src/heist/countdown.ts), by hand-worked numbers.
 import { describe, expect, it } from 'vitest';
-import { beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown } from '../src/heist/countdown';
+import { beginScene, clockFace, runDown, sceneSeconds, sceneStart, startCountdown, warningBetween } from '../src/heist/countdown';
 import type { Beat, Plan } from '../src/heist/plan';
 
 const beat = (who: string, round: number, target: number, kind = 'walk') => ({ who, round, target, kind }) as unknown as Beat;
@@ -13,23 +13,23 @@ describe('the countdown', () => {
     expect(PLAN.beats.map((_, i) => sceneStart(PLAN, i))).toEqual([0, 0, 2, 3, 4]);
   });
 
-  it('gives each scene its beats’ targets half as long again', () => {
-    // (40 + 20) × 1.5 = 90; 30 × 1.5 = 45; 50 × 1.5 = 75; 10 × 1.5 = 15.
-    expect([0, 2, 3, 4].map((i) => sceneSeconds(PLAN, i))).toEqual([90, 45, 75, 15]);
+  it('gives each scene its beats’ targets times 1.75, to the nearest second', () => {
+    // (40 + 20) × 1.75 = 105; 30 × 1.75 = 52.5, so 53; 50 × 1.75 = 87.5, so 88; 10 × 1.75 = 17.5, so 18.
+    expect([0, 2, 3, 4].map((i) => sceneSeconds(PLAN, i))).toEqual([105, 53, 88, 18]);
   });
 
   it('adds a scene’s time once, as it begins, and keeps what is left over', () => {
     let countdown = startCountdown(30);
     countdown = beginScene(countdown, PLAN, 0);
-    expect(countdown.left).toBe(120);
-    expect(countdown.added).toEqual({ seconds: 90, ago: 0 });
+    expect(countdown.left).toBe(135);
+    expect(countdown.added).toEqual({ seconds: 105, ago: 0 });
     // The second beat of the same scene adds nothing.
-    countdown = beginScene(runDown(countdown, 70), PLAN, 1);
+    countdown = beginScene(runDown(countdown, 85), PLAN, 1);
     expect(countdown.left).toBe(50);
-    expect(countdown.added).toEqual({ seconds: 90, ago: 70 });
-    // The mouse's scene: 50 left over, and 45 more.
+    expect(countdown.added).toEqual({ seconds: 105, ago: 85 });
+    // The mouse's scene: 50 left over, and 53 more.
     countdown = beginScene(countdown, PLAN, 2);
-    expect(countdown.left).toBe(95);
+    expect(countdown.left).toBe(103);
     expect(countdown.scenes).toEqual([0, 2]);
   });
 
@@ -39,5 +39,14 @@ describe('the countdown', () => {
 
   it('reads as a clock, the seconds rounded up, so that 0:00 is the end', () => {
     expect([65, 9.2, 0.4, 0, 600].map(clockFace)).toEqual(['1:05', '0:10', '0:01', '0:00', '10:00']);
+  });
+
+  it('warns once at half a minute left and once at ten seconds, as time passes them', () => {
+    expect(warningBetween(31, 30)).toBe(30);
+    expect(warningBetween(30, 29)).toBeUndefined();
+    expect(warningBetween(10.5, 10)).toBe(10);
+    // A long picture past both says the more urgent.
+    expect(warningBetween(40, 5)).toBe(10);
+    expect(warningBetween(60, 45)).toBeUndefined();
   });
 });

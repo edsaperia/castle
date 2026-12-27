@@ -1,5 +1,6 @@
 // Paints a castle's stained glass on to its one sheet, from the glazing and tracery of src/props/ (docs/FURNISHINGS.md).
 import * as THREE from 'three';
+import { houseOf } from '../houses';
 import { housesOf, type Arms } from '../materials/flags';
 import { GLAZING_TIERS, glazingSheet, type GlazingDesign } from '../materials/glazing';
 import { deriveSeed } from '../materials/noise';
@@ -14,7 +15,7 @@ const glazings = new Map<string, Sheet>();
 function glazing(design: GlazingDesign, seed: number, castleSeed?: number): Sheet {
   // Only the house's arms differ from castle to castle; every other design is shared by all.
   const arms: Arms | undefined = design === 'House arms' && castleSeed !== undefined ? housesOf(castleSeed)[0] : undefined;
-  const key = `${design} ${seed}${arms ? ` ${castleSeed}` : ''}`;
+  const key = `${design} ${seed}${arms ? ` ${castleSeed} ${houseOf(castleSeed!) ?? ''}` : ''}`;
   if (!glazings.has(key)) glazings.set(key, glazingSheet(design, seed, arms));
   return glazings.get(key)!;
 }

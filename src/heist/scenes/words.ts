@@ -1,5 +1,6 @@
 // What the narrator says between two scenes: what is ours now, and then who is next, where they are and what for.
 import type { CrewName } from '../ask';
+import { CROWNED } from '../crewNames';
 import { called, type NamedRoom } from '../places';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
@@ -24,9 +25,9 @@ const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), CROWNED, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
-/** And over the plan once the crown is theirs. */
-export const CROWNED = 'We have the crown.';
+export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), CROWNED, OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+/** And when the wall is climbed, and the first beat is somebody else's. */
+export const OVER_THE_WALL = 'That is the wall.';
 
 /** Over the plan as far as they got, last of all. */
 export const homeWords = (end: 'crown' | 'left' | 'blown', carried: number): string => (

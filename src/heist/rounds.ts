@@ -6,6 +6,7 @@
 import type { NavGraph } from '../guards/navigation';
 import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
+import { CROWNED, NAMES } from './crewNames';
 import { thingName } from './beats/pickUp';
 import { linesAlong, type Guide } from './guide';
 import { LOOT } from './loot';
@@ -116,21 +117,21 @@ function roomBefore(graph: NavGraph, path: readonly number[]): string | undefine
 /** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
 export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
   if (isBlown) return out.length ? `Blown in round ${roundsDone}, but not empty-handed.` : `Blown in round ${roundsDone}, and away with nothing.`;
-  if (roundsDone >= rounds) return 'You have the crown.';
+  if (roundsDone >= rounds) return CROWNED;
   return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
 }
 
 /** What was got away with, and what was left: for the end of a heist. */
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
   const away = out.length ? `away with ${listed(out)}, worth ${worth(out)}` : 'away with nothing';
-  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `You have the crown. ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
 }
 
 /**
  * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
- * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "The fox took the golden salt cellar, and got out by the gate."
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Fox took the golden salt cellar, and got out by the gate."
  */
 export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
   return plan.crew.map((who) => {
@@ -144,9 +145,9 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
       ...(walks ? [`went ahead to ${walks === 1 ? 'one place' : `${walks} places`}`] : []),
       ...(out ? [`got ${out.words[0].toLowerCase()}${out.words.slice(1, -1)}`] : []),
     ];
-    if (!deeds.length) return `The ${who} never had to stir.`;
+    if (!deeds.length) return `${NAMES[who]} never had to stir.`;
     const said = deeds.length === 1 ? deeds[0] : `${deeds.slice(0, -1).join(', ')}, and ${deeds.at(-1)}`;
-    return `The ${who} ${said}.`;
+    return `${NAMES[who]} ${said}.`;
   });
 }
 

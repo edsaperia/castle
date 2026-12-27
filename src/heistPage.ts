@@ -1,6 +1,7 @@
 // A heist's plan for any castle, as a timeline, to check plans at a glance: each beat's kind, place, target, the length
 // of its way and its words, and anything the plan's check finds wrong. The castle comes from the address, as the castle
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
+import { NAMES } from './heist/crewNames';
 import * as THREE from 'three';
 import { readAddress, writeAddress } from './castle/address';
 import { castleSolids, planFor } from './castle/createCastle';
@@ -74,7 +75,7 @@ function show(seed: number) {
       words.textContent = beat.words;
       const facts = document.createElement('div');
       facts.className = 'facts';
-      facts.textContent = `round ${beat.round} · ${beat.who} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
+      facts.textContent = `round ${beat.round} · ${NAMES[beat.who]} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
       const stages = document.createElement('div');
       stages.className = 'stages';
       // As a player who follows the lines is told them, room by room, coming into each the way they walk.
@@ -91,9 +92,9 @@ function show(seed: number) {
       item.textContent = words;
       crewList.append(item);
     };
-    for (const { who, by, where } of plan.starts!) say(`The ${who} starts ${by}, in ${called(names.get(where.room)!, true)} on the ${floorName(where.floor)}.`);
+    for (const { who, by, where } of plan.starts!) say(`${NAMES[who]} starts ${by}, in ${called(names.get(where.room)!, true)} on the ${floorName(where.floor)}.`);
     for (const round of new Set(plan.beats.map((beat) => beat.round))) {
-      say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `the ${who} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
+      say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `${NAMES[who]} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
     }
     for (const one of dropped) say(`Not given: ${one}`);
     for (const one of unkept) say(`Not as asked: ${one}`);

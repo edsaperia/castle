@@ -28,6 +28,8 @@ const BESIDE = metres(1.2);
 const IN_HIDE = metres(0.8);
 /** Further on than this, it is another hiding place, and not the same one shuffled about in. */
 const ANOTHER = metres(1.5);
+/** His movement of holding somebody up is under way until so long after he saw them. */
+const HOLDS_UP = 1;
 /** Whoever is walking already goes on from where they are, if that is so near to the start. */
 export const JOINS = metres(4);
 const STEP = 1 / 60;
@@ -189,6 +191,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         const { x, y, z } = by ?? guard;
         return {
           x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
+          ...(by && !by.isRunning && { act: { clip: held!.capture.since < HOLDS_UP ? 'hold up' : 'holding' } }),
           state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
           stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
         };
