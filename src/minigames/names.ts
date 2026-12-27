@@ -1,0 +1,18 @@
+// The minigames by name, for a page that only lists them and needs none of their code.
+import { ROUNDS, type Round } from './frame';
+
+export const NAMED = [
+  { name: 'climb', label: 'The climb', words: 'Up the castle’s outside wall, by paw and hook, and over the top.' },
+] as const;
+
+/** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
+export interface AskedFor { name: string; round: Round; turn: number }
+
+export function askedFor(search: string): AskedFor | undefined {
+  const address = new URLSearchParams(search);
+  const name = address.get('minigame');
+  if (!name) return undefined;
+  const round = ROUNDS.find((one) => one === Number(address.get('round'))) ?? 1;
+  const turn = Math.max(0, Math.floor(Number(address.get('turn')) || 0));
+  return { name, round, turn };
+}
