@@ -3,7 +3,8 @@
 //   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address]
 // Whoever is seen past the guards is held up, and said to be nabbed; the picture cuts to one of the others, some way behind
 // the guard who leads them off; bonked, he sleeps, and the heist goes on with the same beat as the one who was caught, from
-// there. Too late, they go on all the same, some seconds the worse. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// there. Too late, they go on all the same, some seconds the worse. They cry out as they are taken, Fox then says what to do
+// about it, and whoever is freed says thank you. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,6 +17,10 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
 const [seed = '104', more = ''] = process.argv.slice(3);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-capture-'));
+const NAMES: Record<string, string> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
+/** What each of them says as they are caught, and once they are free (src/narrator/crew.ts). */
+const CRIES: Record<string, string> = { fox: 'Evening', mouse: 'Mind the bottles', bat: 'Unhand me', dachshund: 'Put me down' };
+const THANKS: Record<string, string> = { fox: 'But thank you', mouse: 'You came back for me', bat: 'I had a plan', dachshund: 'About time' };
 const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -38,7 +43,11 @@ for (const isBonked of [true, false]) {
   await page.evaluate(() => {
     const told: string[] = (window as any).phases = [];
     addEventListener('heist-capture', (event) => told.push((event as CustomEvent).detail.phase));
+    const said: string[] = (window as any).said = [];
+    setInterval(() => { const { last } = (window as any).castleChecks.narrator.voice; if (last && last !== said.at(-1)) said.push(last); }, 50);
   });
+  await page.touchscreen.tap(422, 200);
+  await page.waitForFunction(() => (window as any).castleChecks.narrator.voice.canBeHeard, null, { timeout: 60_000 });
   await beginWatch(page);
   assert.equal(await read('heist.capture'), undefined);
   // Straight on, and at the nearest guard as soon as he notices, until he has them.
@@ -97,6 +106,14 @@ for (const isBonked of [true, false]) {
   assert.ok(now < left + 1);
   await page.waitForTimeout(1500);
   if (isBonked) await picture('free');
+  const heard = await page.evaluate(() => (window as any).said) as string[];
+  const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
+  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. Up behind him, and bonk.`), their(THANKS[who])];
+  assert.ok(cry >= 0 && task === cry + 1, `the cry, and then the task: ${JSON.stringify(heard)}`);
+  assert.equal(thanks > task, isBonked, JSON.stringify(heard));
+  // Those from before the tap were only not let out.
+  assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
+  step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
   step(`${isBonked ? 'bonked' : 'too late'}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - now)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
