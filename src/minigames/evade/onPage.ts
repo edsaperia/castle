@@ -21,7 +21,7 @@ import { roomiest } from './sideView';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE, WATCHING } from './measures';
-import { habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './words';
 
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
@@ -81,6 +81,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
+  const by = besideOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed, houseOf(castle.plan.seed))];
   let view: LanternLight | undefined;
@@ -106,7 +107,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
-      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling() } };
+      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, ...(run.isLooking && { faces: yaw }), doing: { feels: feeling() } };
     },
     camera(seconds) {
       if (run.isLooking) return glance();
@@ -123,7 +124,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     get says() {
       const now = saysNow(run, company?.who) ?? (run.time < HABIT ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
-      return { task: taskOf(watch, to, where.words), ...(now && { now }) };
+      return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },
     button: '',
     meter: undefined,

@@ -8,6 +8,7 @@ import type { CrewName } from '../../heist/ask';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
 import type { View } from '../../player/walk';
+import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import { createLanternLight, type LanternLight } from '../evade/lanternLight';
 import type { Asked } from '../frame';
@@ -24,8 +25,11 @@ import { shotOf } from './shot';
 import { resultWords, saysNow, taskOf } from './words';
 
 const STEPS = 2.6;
+/** So long after the swing, whoever is freed waves to whoever came. */
+const THANKS = 1.1;
 /** The camera looks so far to one side, or the head of whoever follows him would be over him. */
 const BESIDE = -0.34;
+const CLOSE = -0.55;
 
 const holdsOf = (house: HouseName | undefined, friend: CrewName = 'mouse'): Holds => ({ leading: heldAt(house, friend, true), standing: heldAt(house, friend, false) });
 
@@ -49,7 +53,13 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     return shotOf(level, [begins, ends].flatMap((at) => [at, { x: at.x + ahead.x, y: at.y, z: at.z + ahead.z }]), guard.yaw, true);
   })();
   /** As they swing at his helmet, and then whatever comes of itself. */
+  const thanks = () => ((run.swungFor ?? 0) > THANKS && run.isFreed === undefined ? { play: 'wave on' } : {});
   const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: HELMETS[house ?? 'preen'] ?? HELMETS.preen } : {});
+  /** Further to the side the nearer he is, where that head would hide more of him. */
+  const beside = () => {
+    const far = Math.hypot(run.guard.x - run.player.x, run.guard.z - run.player.z);
+    return BESIDE + (CLOSE - BESIDE) * Math.min(1, Math.max(0, (metres(4) - far) / metres(2.5)));
+  };
   const feeling = (): Feeling => (run.isFreed || run.guard.down > 0 ? 'delighted' : run.guard.state !== 'patrolling' ? 'afraid' : 'sly');
   return {
     round: lead.round,
@@ -60,16 +70,16 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
-      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling(), ...swings() } };
+      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, ...(run.isLooking && { faces: yaw }), doing: { feels: feeling(), ...swings() } };
     },
     club,
     camera(seconds) {
       const { x, y, z, yaw, pitch, crouching } = run.player;
       if (run.isLooking && first) return first;
-      // Once he is bonked, the picture cuts to where all three can be seen.
-      if (run.guard.down > 0) shot ??= shotOf(level, [run.player, run.guard, run.friend], run.player.yaw);
+      // As it is swung, the picture cuts to where all three can be seen.
+      if (run.swungFor !== undefined) shot ??= shotOf(level, [run.player, run.guard, run.friend], run.player.yaw);
       if (shot) return shot;
-      const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + BESIDE, pitch }, seconds);
+      const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + beside(), pitch }, seconds);
       return isFirstPerson ? { ...at, isFirstPerson } : at;
     },
     get says() {
@@ -77,6 +87,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
       return { task: taskOf(friend), ...(now && { now }) };
     },
     button: 'Bonk',
+    get isReady() { return run.canBonk; },
     walksToo: true,
     meter: undefined,
     meterName: '',
@@ -93,7 +104,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     get friend() {
       const { x, y, z, yaw, isHeld } = run.friend;
       const feels: Feeling = isHeld ? 'afraid' : 'delighted';
-      return { x, y, z, yaw, standing: true, vy: 0, doing: { feels, ...(isHeld && { play: 'held by the scruff' }) }, ...(friend && { who: friend }) };
+      return { x, y, z, yaw, standing: true, vy: 0, doing: { feels, ...(isHeld ? { play: 'held by the scruff' } : thanks()) }, ...(friend && { who: friend }) };
     },
     get others() { return [run.guard]; },
     heard(animal): readonly HeardAt[] {

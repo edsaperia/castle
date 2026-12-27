@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parOf, startBonk } from '../src/minigames/bonk/bonk';
 import { along, guardAt, lasts, leadOff, lengthOf } from '../src/minigames/bonk/lead';
 import { BONK, LEADING } from '../src/minigames/bonk/measures';
+import { saysNow } from '../src/minigames/bonk/words';
 import { ROUNDS } from '../src/minigames/frame';
 import type { Level } from '../src/player/level';
 import { playBonk } from './helpers/bonkers';
@@ -68,6 +69,33 @@ describe('bonking', () => {
     run.tick(1 / 60, { ...NOTHING, press: true });
     expect(run.happenings.map(({ kind }) => kind)).toEqual(['swung wide', 'stops']);
     expect(run.guard.down).toBe(0);
+  });
+  it('says why a swing met nothing, and when he is about to look and when he does', () => {
+    const lead = leadOff(WAY, 1, 3);
+    const far = startBonk(lead, OPEN);
+    while (far.isLooking) far.tick(1 / 60, NOTHING);
+    far.tick(1 / 60, { ...NOTHING, press: true });
+    expect([far.missed, saysNow(far)]).toEqual(['too far', 'Too far off. He heard that.']);
+    const run = startBonk(lead, OPEN);
+    const said: string[] = [];
+    while (run.time < lasts(lead) - 1 && !run.result) {
+      run.tick(1 / 60, NOTHING);
+      const now = run.looks;
+      if (now && said.at(-1) !== now) said.push(now);
+      // Looking back, he is turned to where he came from; about to, he is not yet.
+      if (now === 'back') expect(saysNow(run)).toMatch(/looking back/);
+      if (!now) expect(saysNow(run) ?? '').not.toMatch(/look(ing)? back\./);
+    }
+    expect(said.length).toBeGreaterThan(5);
+    said.forEach((one, i) => expect(one).toBe(i % 2 ? 'back' : 'soon'));
+  });
+  it('begins with whoever comes facing him, wherever the way bends', () => {
+    const run = startBonk(leadOff([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 1, y: 0, z: 14 }], 1, 3), OPEN);
+    while (run.isLooking) run.tick(1 / 60, NOTHING);
+    const { player: { x, z, yaw }, guard } = run;
+    const far = Math.hypot(guard.x - x, guard.z - z);
+    expect(-Math.sin(yaw) * far).toBeCloseTo(guard.x - x, 1);
+    expect(-Math.cos(yaw) * far).toBeCloseTo(guard.z - z, 1);
   });
   it('puts the friend down on their own feet, and the guard to sleep', () => {
     const run = playBonk(startBonk(leadOff(WAY, 1, 3), OPEN), 'patient');

@@ -13,14 +13,17 @@ export function saysNow(run: BonkRun): string | undefined {
   const { happenings, time, guard, canBonk, isFreed } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (isFreed === false || run.isLooking) return undefined;
+  if (run.swungFor !== undefined && run.guard.down === 0) return undefined;
   if (happenings.some(({ kind }) => kind === 'bonk')) return 'Out like a candle.';
-  if (latest('swung wide')) return 'Swung at nothing. He heard that.';
-  if (guard.state !== 'patrolling') return 'He’s seen something. Out of his light!';
   if (canBonk) return 'Now!';
-  if (guard.speed === 0) return 'He’s looking back. Stay out of his light.';
+  if (latest('swung wide')) return run.missed === 'too far' ? 'Too far off. He heard that.' : 'Not from the front. He heard that.';
+  if (run.isStartled) return 'He heard something. Out of his light!';
+  if (guard.state !== 'patrolling') return 'He’s seen something. Out of his light!';
+  if (run.looks === 'soon') return 'He’s stopped. He’s about to look back.';
+  if (run.looks === 'back') return 'He’s looking back. Stay out of his light.';
   const looks = happenings.filter(({ kind }) => kind === 'goes on').length;
   if (looks === 0) return 'Follow, but not too near: he looks back.';
-  return looks <= 2 ? 'Close in while he walks. The last steps on tiptoe.' : undefined;
+  return looks <= 2 ? 'Close in while he walks. Crouch for the last steps.' : undefined;
 }
 
 /** In a heist, where `friend` has a name, whoever is not freed gets loose by themselves (src/heist/capture.ts). */

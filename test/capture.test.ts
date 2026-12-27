@@ -13,6 +13,7 @@ import { nabbed, saysNow } from '../src/minigames/evade/words';
 import type { CrewName } from '../src/heist/ask';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type Asked, type Rescue } from '../src/heist/capture';
 import { HEIST } from '../src/heist/measures';
+import { called, type NamedRoom } from '../src/heist/places';
 import { routeTo } from '../src/heist/route';
 
 const rescueOf = (castle: HeistCastle, asked: Asked): Rescue | undefined => {
@@ -99,4 +100,9 @@ describe.each([103, 104, 111])('somebody caught in castle %i', (seed) => {
     expect(back.run.result?.isTaken).toBeUndefined();
     expect(back.run.happenings.map(({ kind }) => kind)).toContain('put back');
   });
+});
+
+it('a place that begins with a vowel is "an" one', () => {
+  const stairwell = { name: 'open stairwell', short: 'open stairwell', isOnly: false, isOnlyShort: false } as NamedRoom;
+  expect([called(stairwell), called(stairwell, true), called({ ...stairwell, isOnly: true })]).toEqual(['an open stairwell', 'an open stairwell', 'the open stairwell']);
 });

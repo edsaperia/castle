@@ -23,6 +23,8 @@ export interface Spot { readonly x: number; readonly y: number; readonly z: numb
 export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
   /** For one that is walked, as in the castle: the pace, how far up they look, and whether they are crouched. `yaw` is then the way they look, and the body turns to the way it goes. */
   readonly walks?: { readonly vx: number; readonly vz: number; readonly pitch: number; readonly crouching: boolean };
+  /** Where one that is walked faces, as a yaw, while it stands and waits to begin. */
+  readonly faces?: number;
 }
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
@@ -73,6 +75,8 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** Pressed now, its button would do what it is for: it lights up. */
+  readonly isReady?: boolean;
   /** What the one who plays has in their right paw for it. */
   readonly club?: ClubKind;
   /** Another of the crew in it, whom nobody plays: in a guard's grip, say. `who` is told where the heist knows it. */

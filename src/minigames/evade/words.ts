@@ -17,12 +17,18 @@ export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number;
   return Math.abs(side) < 0.6 ? 'ahead' : Math.abs(side) > 2.4 ? 'behind you' : side > 0 ? 'on your left' : 'on your right';
 }
 
-/** The task. `to` is what lies beyond the way out, by name, and `where` the way out is for them now. */
-export const taskOf = (watch: Watch, to: string | undefined, where: string): string =>
-  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${where}${to ? `, to ${to}` : ''}.`;
+/** The task. `to` is what lies beyond the way out, by name, `by` what is beside it, and `where` the way out is for them now. */
+export const taskOf = (watch: Watch, to: string | undefined, where: string, by?: string): string =>
+  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`;
 
 /** Something is by a guard's post within this of it. */
 const BY = metres(2.2);
+
+/** What the way out can be told by from the room's other doorways: something beside it that there is only one of. */
+export function besideOf({ exit }: Watch, sights: readonly Sight[]): string | undefined {
+  const far = ({ x, y }: Sight) => Math.hypot(x - exit.x, y + exit.z);
+  return sights.filter((one) => far(one) < BY && sights.filter(({ words }) => words === one.words).length === 1).sort((a, b) => far(a) - far(b))[0]?.words;
+}
 
 /** What one of them always does, if there is anything by where he stands to tell it by, and only one such in the room. */
 export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | undefined {

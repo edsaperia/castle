@@ -3,6 +3,8 @@
 import type { Storeys } from '../../castle/storeys';
 import { buildNavGraph, clearJoins, findPath, type NavGraph } from '../../guards/navigation';
 import type { Level } from '../../player/level';
+import { FOLLOW, freeShare } from '../../player/followCamera';
+import { EYE_HEIGHT } from '../../player/measures';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
@@ -19,6 +21,8 @@ const IN_VIEW = 0.8;
 const SEEN_FOR = metres(7);
 const VIEWS = 8;
 const SLIDES = metres(2);
+/** This much of the camera's own distance has to be free behind whoever begins. */
+const ROOM = 0.7;
 /** Pairs of places tried for one by itself. */
 const TRIES = 60;
 
@@ -63,11 +67,19 @@ function isInView(way: readonly Spot[], level: Level): boolean {
   return seen[0] && seen.filter(Boolean).length >= VIEWS * IN_VIEW;
 }
 
+/** Whether there is room for the camera behind whoever begins there, as they face him: with a wall at their back they would see little but the floor. */
+function hasRoom(way: readonly Spot[], level: Level): boolean {
+  const [at, him] = [along(way, 0), along(way, BONK.startsBehind)];
+  const far = Math.hypot(him.x - at.x, him.z - at.z) || 1;
+  const [dx, dz] = [(at.x - him.x) / far, (at.z - him.z) / far];
+  return freeShare(level, [at.x, at.y + EYE_HEIGHT, at.z], [dx * FOLLOW.behind, FOLLOW.above, dz * FOLLOW.behind]) >= ROOM;
+}
+
 /** The first stretch of a way on which it can be done, if any. It stops after each it looks at, which costs some milliseconds, for a page that has pictures to draw. */
 export function* seekLead(graph: NavGraph, path: readonly number[], level: Level, round: Round, seed: number): Generator<void, Lead | undefined> {
   for (const whole of stretchesOf(graph, path, round)) for (let from = 0; from + leastLength(round) <= lengthOf(whole); from += SLIDES) {
     const way = part(whole, from, from + LONGEST);
-    if (!isInView(way, level)) continue;
+    if (!isInView(way, level) || !hasRoom(way, level)) continue;
     // On the floor as it is there, which a rug or a threshold may raise.
     const lead = leadOff(way.map((at) => ({ ...at, y: level.surfaceBelow(at.x, at.z, at.y + metres(0.35), at.y - metres(0.35)) ?? at.y })), round, seed);
     const { isFreed, happenings } = playPatiently(startBonk(lead, level));
