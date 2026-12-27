@@ -211,7 +211,10 @@ for (const [wide, high] of [[844, 390], [390, 844]]) {
   step(`the lock: a finger puts a piece in, with the phone's own page ${wide > high ? 'sideways' : 'upright'}`);
   if (wide > high) {
     // Left to itself, it opens in the end, and nothing is shut then.
-    await own.evaluate(() => { (window as any).castleChecks.minigames.pace = 4; });
+    await own.evaluate(() => {
+      const { playing } = (window as any).castleChecks.minigames;
+      for (let i = 0; i < 60 * 120 && !playing.result; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
+    });
     await own.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
     assert.match((await own.textContent('#minigame-card'))!, /^Open/);
     assert.equal(await own.locator('#jump').isVisible(), true);
