@@ -50,11 +50,19 @@ describe('a charge', () => {
   });
 });
 
+const found = <Found>(search: Generator<void, Found>): Found => {
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+};
 const plain = (width: number, height: number) => ({ width, height, open: new Uint8Array(width * height).fill(1), entry: Math.floor((width - 1) / 2) });
 const everyExit = ({ width, height }: { width: number; height: number }) => [...Array(width * height).keys()].flatMap((square) => WAYS.filter((way) => (way === 0 && square >= width * (height - 1)) || (way === 1 && square % width === width - 1) || (way === 3 && square % width === 0)).map((way) => ({ square, way })));
 const laidOut = ROUNDS.flatMap((round) => [1, 2, 3, 4].map((seed) => {
   const floor = plain(...(BARGE[round].size as [number, number]));
-  return { round, seed, laid: layBarge(floor, everyExit(floor), BARGE[round], createRng(seed * 71 + round))! };
+  // Not straight ahead of her, or to one side of her, from where she stands.
+  const exits = everyExit(floor).filter(({ square, way }) => (way === 0 ? square % floor.width !== floor.entry : square >= floor.width));
+  return { round, seed, laid: found(layBarge(floor, exits[(seed * 5 + round) % exits.length], BARGE[round], createRng(seed * 71 + round)))! };
 }));
 
 /** Plays it through the stick and the button, by its best solution or by whatever `choose` says. */

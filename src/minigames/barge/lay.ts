@@ -1,5 +1,6 @@
 // Lays the things on the polished floor: jars, crates and barrels, and a way out, so that it takes as many charges as the
-// round asks for, and more than the first thing a thumb would try. Solvable, because it has been solved.
+// round asks for, and more than the first thing a thumb would try. Solvable, because it has been solved. It stops now and
+// then, for a page with pictures to draw.
 import type { Rng } from '../../rng';
 import type { Way } from '../push/puzzle';
 import type { BargeRound } from './measures';
@@ -21,13 +22,17 @@ const KEPT = 14;
 /** A search looks no further than this many places while layings are tried. */
 const LOOKS = 5000;
 
-export function layBarge(floor: { open: Uint8Array; width: number; height: number; entry: number }, exits: readonly Exit[], round: BargeRound, rng: Rng): Laid | undefined {
+export function* layBarge(floor: { open: Uint8Array; width: number; height: number; entry: number }, exit: Exit, asked: BargeRound, rng: Rng): Generator<void, Laid | undefined> {
+  // On a smaller floor, fewer things: as thickly as the round has them.
+  const clear = floor.open.reduce((sum, one) => sum + one, 0);
+  const share = Math.min(1, clear / (asked.size[0] * asked.size[1] * 0.85));
+  const round = { ...asked, jars: Math.max(4, Math.round(asked.jars * share)), barrels: Math.round(asked.barrels * share) };
   const squares = [...floor.open.keys()].filter((square) => floor.open[square] && square !== floor.entry);
   let best: { laid: Laid; worth: number } | undefined;
   let nearest: { laid: Laid; off: number } | undefined;
   let good = 0;
-  for (let k = 0; k < TRIES && good < KEPT && exits.length > 0; k++) {
-    const exit = exits[Math.floor(rng() * exits.length)];
+  for (let k = 0; k < TRIES && good < KEPT; k++) {
+    if (k % 3 === 2) yield;
     const free = squares.filter((square) => square !== exit.square);
     for (let i = free.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -59,7 +64,7 @@ export function layBarge(floor: { open: Uint8Array; width: number; height: numbe
     const byForce = solve(rink, start, found.length, LOOKS, [4]);
     // And the more the last one brings down, which is the one she is remembered by.
     const last = charge(rink, before, found.at(-1)!.way, 4).crash;
-    const worth = crash + most * 2 + last * 3 + Math.min(flown, 2) * 2 + (byForce ? 0 : 3);
+    const worth = crash + most * 2 + last * 6 + Math.min(flown, 2) * 2 + (byForce ? 0 : 3);
     if (!best || worth > best.worth) best = { laid, worth };
   }
   return best?.laid ?? nearest?.laid;

@@ -20,7 +20,7 @@ export function saysNow(run: BargeRun): string | undefined {
   if (charges === 0 && wound !== undefined && force === 1 && time > 1) return 'Hold on… and let go.';
   if (charges === 0) return 'Point, hold to wind up, and let go.';
   if ((just('spent') || just('thud')) && crash > 1) return `${numbered(crash)[0].toUpperCase()}${numbered(crash).slice(1)} at one go!`;
-  if (charges <= 2) return laid.start.crates.length > 0 ? 'Each jar takes one out of her. A crate takes the lot, and flies.' : 'Each jar takes one out of her.';
+  if (charges <= 2) return laid.start.crates.length > 0 ? 'Each jar takes one out of her. A crate takes the lot, and flies.' : charges === 1 ? 'Each jar takes one out of her.' : 'With nothing left in her, she stops at that jar.';
   return undefined;
 }
 

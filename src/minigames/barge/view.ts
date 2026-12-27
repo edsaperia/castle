@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { setLid } from '../../castle/lid';
 import { baleShape, barricadeShape, barShape, chevronShape, jarShape, pipShape, plankShape, puffShape, shardShape } from '../../props/bargeThings';
-import { barrelsShape, crateShape, flagstonesShape, frameShape } from '../../props/pushThings';
+import { barrelsShape, crateShape, flagstonesShape, frameShape, plateShape } from '../../props/pushThings';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { SQUARE } from '../push/measures';
@@ -13,6 +13,7 @@ import { AHEAD, next, WAYS, type Way } from '../push/puzzle';
 import type { MinigameStage } from '../stage';
 import { FORCES } from './measures';
 import type { BargeFloor } from './place';
+import type { Leg } from './rules';
 import type { BargeRun } from './run';
 
 export interface BargeView {
@@ -33,12 +34,20 @@ const LIFT = 0.004;
 /** The bales' middles are so far past the edge of the last square, in squares. */
 const RIM = 0.64;
 /** Bits of each jar, and of the barricade. */
-const BITS = 13;
-const PLANKS = 22;
+const BITS = 20;
+const PLANKS = 44;
 const GRAVITY = metres(9.8);
 /** Puffs of dust at once, and how long each lasts, in seconds. */
 const PUFFS = 24;
 const PUFF_LASTS = 0.5;
+
+/** From this round on, only her way to the first thing she hits is shown, and not what comes of it. */
+const SHOWS_FIRST = 3;
+function shownOf({ ahead, round }: BargeRun): { way: Way; legs: readonly Pick<Leg, 'what' | 'from' | 'length' | 'broke' | 'end'>[] } {
+  if (round < SHOWS_FIRST) return ahead;
+  const [first] = ahead.legs;
+  return { way: ahead.way, legs: [first.broke.length > 0 ? { ...first, length: first.broke[0].at, broke: first.broke.slice(0, 1), end: 'spent' } : first] };
+}
 
 /** One bit of something broken: where it starts, how it goes, how it turns, and how big it is. */
 interface Bit { readonly x: number; readonly y: number; readonly z: number; readonly vx: number; readonly vy: number; readonly vz: number; readonly spin: number; readonly axis: THREE.Vector3; readonly size: number; /** When it lies still. */ readonly lands: number }
@@ -110,38 +119,50 @@ export function createBargeView({ group, carried, library }: MinigameStage, floo
   const crates = many(crateShape(SQUARE * 0.82), start.crates.length);
   // The barricade, and its bars, which light up as she is wound up hard enough for them.
   const barricade = add(new THREE.Mesh(barricadeShape(SQUARE), material));
-  const doorAt = at(door.square, door.way, 0.58);
+  const doorAt = floor.door.at;
+  const wide = floor.door.wide / SQUARE;
   barricade.position.set(doorAt.x, doorAt.y, doorAt.z);
   barricade.rotation.y = turnOf(door.way);
+  barricade.scale.x = wide;
   const bars = many(barShape(SQUARE), door.bars);
-  const barAt = at(door.square, door.way, 0.5);
-  for (let i = 0; i < door.bars; i++) put(bars, i, barAt, turnOf(door.way), SQUARE * (0.26 + (i + 0.5) * (0.72 / door.bars)));
-  const [dull, lit, wanted] = [new THREE.Color(0x6a4a30), new THREE.Color(0xffc648), new THREE.Color(0xe8503a)];
+  const outward = worldWay(door.way);
+  const barAt = { x: doorAt.x - outward.x * SQUARE * 0.09, y: doorAt.y, z: doorAt.z - outward.z * SQUARE * 0.09 };
+  for (let i = 0; i < door.bars; i++) {
+    bars.setMatrixAt(i, matrix.compose(place.set(barAt.x, barAt.y + SQUARE * (0.2 + (i + 0.5) * (0.78 / door.bars)), barAt.z), quarter.setFromAxisAngle(upright, turnOf(door.way)), size.set(wide, 1, 1)));
+  }
+  const [dull, lit, wanted, night] = [new THREE.Color(0x6a4a30), new THREE.Color(0xffc648), new THREE.Color(0xe8503a), new THREE.Color(0x1a120c)];
 
   // Where she would go: chevrons along her way and a crate's, a frame round each thing that would break, and her force.
   const chevrons = many(chevronShape(SQUARE), floor.width * 3, glowing(0.85));
   const frames = many(frameShape(SQUARE * 0.98), 8, glowing(0.8));
   /** Hers, and over the way out one for each of its bars. */
-  const pips = many(pipShape(SQUARE), FORCES.length + door.bars, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const pips = many(pipShape(SQUARE), 2 * (FORCES.length + door.bars), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false }));
+  pips.renderOrder = 5;
+  // Where she would stop: a ring of gold and her paw print, on that square.
+  const stop = many(plateShape(SQUARE * 0.95, true), 1, glowing(0.75));
 
   // What has been broken: every bit's flight is worked out as it breaks.
   const shards = many(shardShape(SQUARE), 0 + start.jars.length * BITS);
   const planks = many(plankShape(SQUARE), PLANKS);
   const puffs = many(puffShape(), PUFFS, new THREE.MeshBasicMaterial({ color: 0xd9cdb8, transparent: true, opacity: 0.4, depthWrite: false }));
   const flights = new Map<number, { at: number; bits: Bit[] }>();
-  const bitsOf = (from: { x: number; y: number; z: number }, way: Way, speed: number, count: number, high: number, seed: number): Bit[] => {
+  const bitsOf = (from: { x: number; y: number; z: number }, way: Way, speed: number, count: number, high: number, seed: number, across = 0.4): Bit[] => {
     const rng = createRng(seed);
     const { x: wx, z: wz } = worldWay(way);
     return Array.from({ length: count }, () => {
-      const [on, side, vy] = [(0.15 + rng() * 0.55) * speed * SQUARE, (rng() - 0.5) * metres(5), metres(1.5 + rng() * 3.6)];
+      const [on, side, vy] = [(0.15 + rng() * 0.55) * speed * SQUARE, (rng() - 0.5) * metres(7), metres(1.5 + rng() * 5)];
       const up = high * (0.2 + 0.8 * rng());
       return {
-        x: from.x + (rng() - 0.5) * SQUARE * 0.4, y: from.y + ON_TILES, z: from.z + (rng() - 0.5) * SQUARE * 0.4,
+        ...strewn(from, wx, wz, (rng() - 0.5) * SQUARE * across, (rng() - 0.5) * SQUARE * 0.4),
         vx: wx * on + wz * side, vy, vz: wz * on - wx * side, spin: (rng() - 0.5) * 30, axis: new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), size: 0.6 + rng() * 0.8,
         lands: (vy + Math.sqrt(vy * vy + 2 * GRAVITY * up)) / GRAVITY, up,
       } as Bit & { up: number };
     });
   };
+  /** Somewhere about a place: so far across the way it goes, and so far along it. */
+  function strewn(from: { x: number; y: number; z: number }, wx: number, wz: number, across: number, along: number) {
+    return { x: from.x + wz * across + wx * along, y: from.y + ON_TILES, z: from.z - wx * across + wz * along };
+  }
   const drawBits = (mesh: THREE.InstancedMesh, from: number, bits: readonly Bit[], since: number, isKept = true) => bits.forEach((bit, i) => {
     const t = Math.min(since, bit.lands);
     // Down on a polished floor, it slides on a little.
@@ -166,7 +187,8 @@ export function createBargeView({ group, carried, library }: MinigameStage, floo
         board: { left: -half - SEEN.side, right: (floor.width - 1) * SQUARE + half + SEEN.side, near: -half - SEEN.near, far: (floor.height - 1) * SQUARE + half + SEEN.far },
         knee: OVER + (KNEE - OVER) * lift, walls: OVER + (KEPT - OVER) * lift,
       });
-      const { state, charging, ahead, time, wound, burstAt, broken } = now;
+      const { state, charging, time, wound, burstAt, broken } = now;
+      const ahead = shownOf(now);
       const isAiming = !charging && burstAt === undefined;
 
       // The jars that stand: those of the state, but for the ones broken in the charge under way.
@@ -203,14 +225,14 @@ export function createBargeView({ group, carried, library }: MinigameStage, floo
       planks.count = burstAt === undefined ? 0 : PLANKS;
       if (burstAt !== undefined) {
         let flight = flights.get(-1);
-        if (!flight) flights.set(-1, flight = { at: burstAt, bits: bitsOf(doorAt, door.way, 9, PLANKS, SQUARE * 0.9, 31) });
+        if (!flight) flights.set(-1, flight = { at: burstAt, bits: bitsOf(doorAt, door.way, 11, PLANKS, SQUARE * 0.95, 31, wide) });
         drawBits(planks, 0, flight.bits, time - burstAt, false);
         planks.instanceMatrix.needsUpdate = true;
       }
 
       // The bars that her force would break are lit, once she is in line with them and nothing takes it from her first.
-      const last = ahead.legs.at(-1)!;
-      const isAtDoor = isAiming && (last.end === 'burst' || last.end === 'held');
+      const last = now.ahead.legs.at(-1)!;
+      const isAtDoor = isAiming && (now.round < SHOWS_FIRST || ahead.legs[0].end === last.end) && (last.end === 'burst' || last.end === 'held');
       for (let i = 0; i < door.bars; i++) bars.setColorAt(i, isAtDoor && i < last.left ? lit : dull);
       bars.instanceColor!.needsUpdate = true;
 
@@ -227,20 +249,30 @@ export function createBargeView({ group, carried, library }: MinigameStage, floo
       frames.count = framed;
       chevrons.instanceMatrix.needsUpdate = frames.instanceMatrix.needsUpdate = true;
       (chevrons.material as THREE.MeshBasicMaterial).opacity = wound !== undefined ? 1 : 0.6;
-      // Her force, as three spots beside her, lit one by one.
-      pips.count = isAiming ? FORCES.length + door.bars : 0;
-      FORCES.forEach((force, i) => {
-        const isLit = wound !== undefined && now.force >= force;
-        const [c, r] = [(i - 1.5) * 0.24, 0.1];
-        put(pips, i, { x: dog.x + (floor.right.x * c + floor.away.x * r) * SQUARE, y: dog.y, z: dog.z + (floor.right.z * c + floor.away.z * r) * SQUARE }, 0, SQUARE * 1.05, isLit ? 1.1 : 0.7);
-        pips.setColorAt(i, isLit ? lit : dull);
+      // Where she would stop, while the whole of it is shown.
+      const [hers] = now.ahead.legs;
+      stop.count = isAiming && now.round < SHOWS_FIRST && hers.length > 0 && hers.end !== 'burst' ? 1 : 0;
+      if (stop.count) put(stop, 0, at(hers.to), turn, ON_TILES + LIFT);
+      stop.instanceMatrix.needsUpdate = true;
+      // Her force, as spots over her while she winds up, and what the way out takes, over it: each on a dark one, to stand out.
+      const spots: { at: { x: number; y: number; z: number }; up: number; size: number; colour: THREE.Color }[] = [];
+      if (wound !== undefined) FORCES.forEach((force, i) => {
+        const isLit = now.force >= force;
+        const [c, r] = [(i - 1.5) * 0.3, 0.1];
+        spots.push({ at: { x: dog.x + (floor.right.x * c + floor.away.x * r) * SQUARE, y: dog.y, z: dog.z + (floor.right.z * c + floor.away.z * r) * SQUARE }, up: SQUARE * 1.15, size: isLit ? 1.25 : 0.8, colour: isLit ? lit : dull });
       });
-      for (let i = 0; i < door.bars; i++) {
+      if (burstAt === undefined) for (let i = 0; i < door.bars; i++) {
+        const c = (i - (door.bars - 1) / 2) * 0.36;
         const isLit = isAtDoor && i < last.left;
-        const c = (i - (door.bars - 1) / 2) * 0.34;
-        put(pips, FORCES.length + i, { x: barAt.x + floor.right.x * c * SQUARE, y: barAt.y, z: barAt.z + floor.right.z * c * SQUARE }, 0, SQUARE * (1.38 + 0.03 * Math.sin(time * 4 + i)), isLit ? 1.7 : 1.4);
-        pips.setColorAt(FORCES.length + i, isLit ? lit : wanted);
+        spots.push({ at: { x: barAt.x + floor.right.x * c * SQUARE, y: barAt.y, z: barAt.z + floor.right.z * c * SQUARE }, up: SQUARE * (1.4 + 0.03 * Math.sin(time * 4 + i)), size: isLit ? 1.7 : 1.45, colour: isLit ? lit : wanted });
       }
+      pips.count = spots.length * 2;
+      spots.forEach((spot, i) => {
+        for (const [k, by, colour] of [[i, 0.55, night], [spots.length + i, 0, spot.colour]] as const) {
+          put(pips, k, spot.at, 0, spot.up, spot.size + by);
+          pips.setColorAt(k, colour);
+        }
+      });
       pips.instanceMatrix.needsUpdate = true;
       if (pips.instanceColor) pips.instanceColor.needsUpdate = true;
 

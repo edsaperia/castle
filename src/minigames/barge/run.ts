@@ -27,6 +27,8 @@ export interface BargeRun {
   /** What would come of letting go now. */
   readonly ahead: Charge;
   readonly broken: readonly Broken[];
+  /** The last thing that moved in the charge before. */
+  readonly last: Leg | undefined;
   readonly burstAt: number | undefined;
   readonly time: number;
   /** How long it has taken: it stands still once the way out is burst. */
@@ -49,7 +51,8 @@ export interface BargeRun {
 
 const MOST_KEPT = 40;
 
-export function startBarge(laid: Laid, round: Round, par: number): BargeRun {
+/** `gap` is how far beyond the last square the barricade stands, in squares. */
+export function startBarge(laid: Laid, round: Round, par: number, gap = 0): BargeRun {
   const { rink } = laid;
   let state = laid.start;
   let facing: Way = 0;
@@ -59,6 +62,7 @@ export function startBarge(laid: Laid, round: Round, par: number): BargeRun {
   /** Before each charge, for undoing them, one after another. */
   let before: BargeState[] = [];
   let broken: Broken[] = [];
+  let last: Leg | undefined;
   let burstAt: number | undefined;
   /** On her feet again from this moment on. */
   let ready = 0;
@@ -100,7 +104,9 @@ export function startBarge(laid: Laid, round: Round, par: number): BargeRun {
     }
     const leg = own.charge.legs[own.index];
     own.speed = Math.min(SPEED.most[own.charge.force], own.speed + SPEED.gathers * seconds);
-    own.along = Math.min(leg.length, own.along + own.speed * seconds);
+    // To the barricade itself, which stands a little beyond the last square.
+    const long = leg.length + (leg.end === 'burst' || leg.end === 'held' ? gap : 0);
+    own.along = Math.min(long, own.along + own.speed * seconds);
     const jar = leg.broke[own.broke];
     if (jar && own.along >= jar.at - REACH) {
       own.broke++;
@@ -109,17 +115,18 @@ export function startBarge(laid: Laid, round: Round, par: number): BargeRun {
       broken.push({ square: jar.square, at: time, way: own.charge.way, speed: own.speed });
       tell('breaks');
     }
-    if (own.along < leg.length) return;
+    if (own.along < long) return;
     if (leg.end === 'crate') {
       tell('strikes');
       charging = { ...own, index: own.index + 1, along: 0, broke: 0, waits: STOPS.jar };
       return;
     }
     charging = undefined;
+    last = leg;
     state = own.charge.state;
     if (leg.end === 'burst') {
       crash++;
-      [burstAt] = [time];
+      burstAt = time;
       tell('burst');
     } else tell(leg.end === 'stone' ? 'thud' : leg.end === 'held' ? 'held' : 'spent');
     mostAtOnce = Math.max(mostAtOnce, crash);
@@ -139,6 +146,7 @@ export function startBarge(laid: Laid, round: Round, par: number): BargeRun {
       if (ahead?.of !== state || ahead.way !== facing || ahead.force !== force) ahead = { of: state, way: facing, force, charge: charge(rink, state, facing, force) };
       return ahead.charge;
     },
+    get last() { return last; },
     get broken() { return broken; },
     get burstAt() { return burstAt; },
     get time() { return time; },
