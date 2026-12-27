@@ -27,7 +27,7 @@ async function open() {
   async function plan(seed: number) {
     const own = ++castles;
     tavern.showPlan(undefined);
-    const planned = await workshop.make('plan', { recipe: settle(asked.recipe, seed), seed });
+    const planned = await workshop.make('plan', { recipe: settle(asked.recipe, seed), seed, isHeist: true });
     if (own !== castles) return;
     tavern.showPlan(blueprintOf(planned), address.has('drawn'));
     canvas.dataset.seed = String(planned.seed);

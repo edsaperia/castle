@@ -71,6 +71,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const status = `${lateness(late)}`;
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
+        if (plan.starts?.length) return fill('inside', () => [line(plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running') {
@@ -84,7 +85,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
           ...(before ? [before] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
+          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
         ]);
       }
       const results = () => {

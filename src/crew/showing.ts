@@ -24,6 +24,22 @@ const leaps = (speed: number, every: number) => (t: number) => {
 /** How far off the floor the climbing and hanging ones are shown. */
 const OFF = metres(0.5);
 
+/** At a run for a second and a half, then stood still, over and over, taking up its pace and leaving it as the player does. */
+function startsAndStops(t: number) {
+  const into = t % 3.2;
+  const [top, hurry] = [metres(3.5), metres(14)];
+  const pace = Math.max(0, Math.min(top, into * hurry, (1.5 - into) * hurry + top));
+  // How far it has gone, near enough for the feet: whole rounds, and the part of this one.
+  const gone = (from: number) => Math.min(from, 1.5 + top / hurry) * top - (top * top) / hurry / 2;
+  return { player: player({ z: -(Math.floor(t / 3.2) * gone(9) + Math.max(0, gone(into))), vz: -pace }) };
+}
+/** Up a wall, and over the top of it, which is 1.2 m higher and 0.7 m further on. */
+const EDGE = 1.2;
+function overALedge(t: number): ReturnType<Showing['at']> {
+  if (t < EDGE) return { player: player({ y: metres(0.7) * t, standing: false }), doing: { hold: { on: 'wall', out: [0, 1] } } };
+  return { player: player({ y: metres(0.7 * EDGE + 1.2), z: metres(-0.7) }) };
+}
+
 export const SHOWINGS: readonly Showing[] = [
   { name: 'Standing', at: () => ({ player: player() }) },
   { name: 'Walking', at: going(metres(1.4)) },
@@ -35,5 +51,13 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Climbing', set: 'wall', at: (t) => ({ player: player({ y: metres(0.7) * t, standing: false }), doing: { hold: { on: 'wall', out: [0, 1] } }, up: OFF }) },
   { name: 'Hanging', set: 'ceiling', at: (t) => ({ player: player({ z: metres(-0.6) * t, standing: false }), doing: { hold: { on: 'ceiling' } }, up: OFF }) },
   { name: 'On the rope', set: 'rope', at: (t) => ({ player: player({ y: metres(1.2) * t, standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: false } }, up: OFF }) },
+  { name: 'Climbing along', set: 'wall', at: (t) => ({ player: player({ x: metres(-0.7) * t, standing: false }), doing: { hold: { on: 'wall', out: [0, 1] } }, up: OFF }) },
   { name: 'Carrying', set: 'thing', at: (t) => ({ player: player({ z: metres(-1.4) * t, vz: metres(-1.4) }), doing: { isCarrying: true } }) },
+  { name: 'Aiming', at: (t) => ({ player: player(), doing: { aim: { yaw: 0, pitch: 0.35 * Math.sin(t) }, shot: t % 2 < 1 / 60 } }) },
+  { name: 'Throwing', set: 'thing', at: (t) => ({ player: player(), doing: { isCarrying: t % 2 < 1.2, threw: t % 2 >= 1.2 && t % 2 < 1.2 + 1 / 60 } }) },
+  { name: 'Setting off and stopping', at: startsAndStops },
+  { name: 'Looking about', at: (t) => ({ player: player({ yaw: Math.sin(t * 0.8) * 0.9 }) }) },
+  { name: 'Over a ledge', at: (t) => overALedge(t % 2.4) },
+  { name: 'Sitting', at: () => ({ player: player(), doing: { play: 'sit' } }) },
+  ...(['alert', 'sly', 'afraid', 'delighted', 'straining'] as const).map((feels) => ({ name: `Feeling ${feels}`, at: () => ({ player: player(), doing: { feels } }) })),
 ];
