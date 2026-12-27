@@ -13,14 +13,14 @@ export function saysNow(run: PawRun): string | undefined {
     if (latest.kind === 'whisker') return 'By a whisker! A second back.';
     if (latest.kind === 'clinked') return 'Clink! Softly.';
   }
-  const has = (kind: string) => happenings.some((one) => one.kind === kind);
-  if (run.dip === 0) {
-    if (!run.isHeld && run.heave > 0) return 'He breathes in, and the hook heaves. Let it.';
-    if (!run.isHeld) return run.until < 1 ? 'Wait for his breath.' : 'Now, while he is still: hold, to lift the ring.';
-    if (run.nears > 0 && run.heave === 0) return 'He is about to breathe. Let go!';
-    return 'Along the hook, without touching it. Let go in a dip.';
+  if (run.isHeld) {
+    if (run.nears > 0 && run.heave === 0 && run.dip < 2) return 'He is about to breathe. Into a dip, and let go!';
+    return run.dip === 0 ? 'Along the hook, without touching it. Let go in a dip.' : undefined;
   }
-  return latest?.kind === 'new dip' && !has('whisker') && run.round <= 2 && time - latest.at < 3 ? 'There it stays. Wait for his breath.' : undefined;
+  // Until it has been done twice, what the hook's colour says is said in words too.
+  if (run.dip >= 2) return undefined;
+  if (run.heave > 0 || run.nears > 0) return 'He breathes, and the hook heaves. Let it.';
+  return 'He is still: hold, to lift the ring.';
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number): string {

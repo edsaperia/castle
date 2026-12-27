@@ -26,6 +26,8 @@ export interface PawRun {
   readonly gap: number;
   readonly isHeld: boolean;
   readonly isTouching: boolean;
+  /** How nearly the ring touches the wire as it is held, from 0 in its middle to 1. */
+  readonly tight: number;
   /** The furthest dip it has been left on. */
   readonly dip: number;
   readonly roused: number;
@@ -45,7 +47,7 @@ export interface PawRun {
 /** From dip to dip in a breath, and a breath to see how it is done. */
 export const parOf = (round: Round): number => {
   const { dips, still } = PAW[round];
-  return Math.round((dips + 1.6) * (still + BREATH.in + BREATH.holds + BREATH.out));
+  return Math.round((dips + 1.2) * (still + BREATH.in + BREATH.holds + BREATH.out));
 };
 const LONGEST = 4;
 /** It is off once it is this near the wire's end. */
@@ -68,6 +70,7 @@ export function startPaw(round: Round, seed: number): PawRun {
   let [dip, roused, slow, clinkedAt] = [0, 0, 0, -9];
   let [whiskers, clinks, stirs] = [0, 0, 0];
   let stirring: number | undefined;
+  let tight = 0;
   let overAt: number | undefined;
   let result: MinigameResult | undefined;
   /** The button has to be let go before it lifts again, after a stirring. */
@@ -175,6 +178,7 @@ export function startPaw(round: Round, seed: number): PawRun {
       far = near.far;
       const was = isTouching;
       isTouching = near.off > gap;
+      tight = Math.min(1, near.off / gap);
       if (isTouching) {
         const on = placed(onWire(wire, far));
         const k = gap / Math.hypot(ring.x - on.x, ring.y - on.y);
@@ -218,6 +222,7 @@ export function startPaw(round: Round, seed: number): PawRun {
     get gap() { return gap; },
     get isHeld() { return isHeld; },
     get isTouching() { return isTouching; },
+    get tight() { return isHeld ? tight : 0; },
     get dip() { return dip; },
     get roused() { return Math.min(1, roused); },
     get stirring() { return stirring; },
