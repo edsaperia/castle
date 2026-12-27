@@ -5,11 +5,11 @@
     <title>Castle</title>
     <link rel="icon" href="data:," />
     <script>
-      // The castle moved to the site's front page; older links, seed and all, follow it there.
-      location.replace('./' + location.search);
+      // The castle is at the site's bare address with something after it; older links, seed and all, follow it there.
+      location.replace('./' + (location.search || '?free'));
     </script>
   </head>
   <body>
-    <p><a href="./">The castle is now on the front page.</a></p>
+    <p><a href="./?free">The castle has moved.</a></p>
   </body>
 </html>

@@ -97,7 +97,9 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
-      page.classList.toggle('minigame-walks', playing.button === '');
+      page.classList.toggle('minigame-walks', playing.button === '' || playing.walksToo === true);
+      page.classList.toggle('minigame-bare', playing.button === '');
+      page.classList.toggle('minigame-ready', playing.isReady === true);
       if (jump) put(jump, playing.button);
       const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
@@ -151,7 +153,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready');
       if (jump) put(jump, jumpWords);
     },
   };

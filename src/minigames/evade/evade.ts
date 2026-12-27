@@ -53,6 +53,8 @@ export interface EvadeRun {
   readonly happenings: readonly Happening<EvadeKind>[];
   readonly par: number;
   readonly result: MinigameResult | undefined;
+  /** Whoever has them is leading them off. */
+  readonly isTaken: boolean;
   /** They went round by some other way, and never got past. */
   readonly wentRound: boolean;
   tick(seconds: number, asked: Asked): void;
@@ -117,6 +119,10 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     if (held) {
       held.capture.tick(STEP);
       if (!held.capture.isOver) return;
+      if (held.capture.isTaken) {
+        result = { ...judge({ seconds: time + cost, par, noises: 0, mistakes: timesCaught, clean: 0, lost: cost }), isTaken: true };
+        return;
+      }
       player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
       minds = watch.guards.map(() => CALM);
       aside = aside.map(() => 0);
@@ -197,6 +203,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         };
       });
     },
+    get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
     get timesCaught() { return timesCaught; },
     happenings,
