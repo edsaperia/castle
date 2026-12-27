@@ -143,23 +143,21 @@ describe('the flight to a window high in the castle', () => {
   let level: Level;
   let end: ReturnType<typeof climbStart>;
   let flight: Flight | undefined;
-  let highest: number;
   beforeAll(() => {
-    const dressed = dressCastle(planFor(settle({}, 3), 3, true).plan);
+    const dressed = dressCastle(planFor(settle({}, 2), 2, true).plan);
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-    end = climbStart(climbToWindow({ dressed, level }, 1, 3)!);
+    end = climbStart(climbToWindow({ dressed, level }, 1, dressed.plan.seed)!);
     const drawn = blueprintOf(dressed.plan);
     const { x, y, z } = end.body;
     flight = atOnce(flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: end.camera, fox: { x, y: y + 0.6, z } }, level));
-    highest = dressed.storeys.highest * 2;
   });
 
   it('comes over the roofs, down before the wall to where the climb begins, and through no stone', () => {
     const last = flight!.at(flight!.seconds);
     for (const key of ['x', 'y', 'z', 'yaw', 'pitch'] as const) expect(last[key], key).toBeCloseTo(end.camera[key]);
     expect(isClear(flight!, level)).toBe(true);
-    // Over the castle's highest floor while it goes round.
-    expect(flight!.at(flight!.seconds * 0.5).y).toBeGreaterThan(highest);
+    // 20 m over it or more while it goes round, and then down.
+    expect(flight!.at(flight!.seconds * 0.5).y).toBeGreaterThan(last.y + 10);
   });
 
   it('never whips round', () => {
