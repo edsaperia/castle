@@ -1,0 +1,225 @@
+// The long shot (#276): a great crossbow with a spyglass, smuggled into a castle as five innocent things and put together
+// on a roof. Each thing is one shape with its colours in its corners, as the other carried things are (`playThings.ts`),
+// so that each is drawn at once; and the crossbow is made of those very shapes, moved, so that it reads at a glance as
+// a pair of skis, a lute, a bottle of wine, a coil of washing line and an umbrella.
+//
+// | Looks like      | Carried by  | Is                                              |
+// |-----------------|-------------|-------------------------------------------------|
+// | a pair of skis  | Dog         | the bow: across the front, their tips curled out |
+// | a lute          | Fox         | the stock: its belly at the front, its pegs the winder at the back |
+// | a bottle of wine| Mouse       | the spyglass, strapped along the neck            |
+// | a washing line  | Bat         | the string, pegs and all                         |
+// | an umbrella     | whoever is left | the bolt, furled, its ferrule the point      |
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { metres } from '../scale';
+
+/** The lodge's skis are painted red with two cream bands (art/tavern/taverns/lodge.py), and these are those. */
+const SKI_RED = 0xb43a2a;
+const CREAM = 0xeee2c4;
+const LEATHER = 0x7a4a2a;
+const POLE = 0xa86a34;
+const LUTE_RIB = [0xa8682e, 0x7e4a20] as const;
+const SOUNDBOARD = 0xdcc08a;
+const ROSE = 0x3a2614;
+const NECK = 0x3e2a1a;
+const GUT = 0xf2e8d0;
+const BOTTLE = 0x1d4a2c;
+const LABEL = 0xe8dcb8;
+const WAX = 0x8a1a1a;
+const LINE = 0xd2c098;
+const PEG = 0x9a7040;
+const CANOPY = 0x2a2232;
+const HANDLE = 0x6b4a2c;
+const IRON = 0x3b3b3e;
+const BRASS = 0xc9a24a;
+
+/** One part, in one colour. Only positions, normals and colours are kept. */
+function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
+  for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
+  if (!loose.getAttribute('normal')) loose.computeVertexNormals();
+  const { r, g, b } = new THREE.Color(colour);
+  const count = loose.getAttribute('position').count;
+  loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
+  return loose;
+}
+
+function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const geometry = mergeGeometries([...parts])!;
+  for (const part of parts) part.dispose();
+  return geometry;
+}
+
+/** A box between two points, `width` across and `thick` up, lying flat. Sizes in metres. */
+function slat(from: THREE.Vector3, to: THREE.Vector3, width: number, thick: number, colour: number): THREE.BufferGeometry {
+  const along = to.clone().sub(from);
+  const box = new THREE.BoxGeometry(metres(width), metres(thick), along.length());
+  box.lookAt(along);
+  return tinted(box.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), colour);
+}
+
+/** A round rod between two points, in metres. */
+function rod(from: THREE.Vector3, to: THREE.Vector3, radius: number, colour: number, sides = 6): THREE.BufferGeometry {
+  const along = to.clone().sub(from);
+  const cylinder = new THREE.CylinderGeometry(metres(radius), metres(radius), along.length(), sides).rotateX(Math.PI / 2);
+  cylinder.lookAt(along);
+  return tinted(cylinder.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2), colour);
+}
+
+/** A shape turned on a lathe round y, from a profile of [radius, height] in metres. */
+const lathe = (profile: readonly (readonly [number, number])[], colour: number, sides = 14) =>
+  tinted(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(metres(r), metres(h))), sides), colour);
+
+const at = (x: number, y: number, z: number) => new THREE.Vector3(metres(x), metres(y), metres(z));
+
+// --- The skis: the bow ---
+
+/** One ski, lying on its back along -z, its tip at z = -0.85 m curling up, its tail at +0.85 m. Its middle is at the origin. */
+function oneSki(): THREE.BufferGeometry {
+  const points = [at(0, 0, 0.85), at(0, 0, -0.62), at(0, 0.012, -0.72), at(0, 0.04, -0.8), at(0, 0.085, -0.86), at(0, 0.12, -0.88)];
+  const parts = points.slice(1).map((to, k) => slat(points[k], to, 0.085 - k * 0.008, 0.016, SKI_RED));
+  // Two cream bands, and the leather strap for a boot.
+  for (const z of [0.36, 0.42]) parts.push(slat(at(0, 0.009, z - 0.012), at(0, 0.009, z + 0.012), 0.087, 0.004, CREAM));
+  parts.push(slat(at(0, 0.03, 0.05), at(0, 0.03, -0.05), 0.095, 0.02, LEATHER));
+  return joined(parts);
+}
+
+/** The pair of skis as they lean on the lodge's wall: side by side, upright, tips at the top and a little apart. */
+export function skisShape(): THREE.BufferGeometry {
+  const parts = [-1, 1].map((side) => oneSki().rotateX(Math.PI / 2 - 0.12).rotateZ(side * 0.04).translate(metres(side * 0.06), metres(0.85), 0));
+  // Their poles beside them, with leather rings.
+  for (const side of [-1, 1]) {
+    parts.push(rod(at(side * 0.16, 0, 0.02), at(side * 0.18, 1.3, -0.12), 0.011, POLE));
+    parts.push(tinted(new THREE.TorusGeometry(metres(0.05), metres(0.005), 4, 12).rotateX(Math.PI / 2).translate(metres(side * 0.162), metres(0.1), metres(0.01)), LEATHER));
+  }
+  return joined(parts);
+}
+
+// --- The lute: the stock ---
+
+/** A lute lying on its back, its belly towards +y, its neck along +z and its pegbox bent back at the end. Its belly's middle is at the origin. */
+function luteParts(): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  // The bowl: ribs of two woods, a half egg below the belly.
+  const ribs = 9;
+  for (let k = 0; k < ribs; k++) {
+    const half = new THREE.SphereGeometry(1, 4, 10, (k * Math.PI) / ribs, Math.PI / ribs, 0, Math.PI);
+    parts.push(tinted(half.rotateX(Math.PI / 2).scale(metres(0.17), metres(0.12), metres(0.25)), LUTE_RIB[k % 2]));
+  }
+  // The belly, with its carved rose and the bridge.
+  parts.push(tinted(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(metres(0.168), 1, metres(0.248)).translate(0, metres(0.001), 0), SOUNDBOARD));
+  parts.push(tinted(new THREE.CircleGeometry(metres(0.045), 16).rotateX(-Math.PI / 2).translate(0, metres(0.002), metres(0.06)), ROSE));
+  parts.push(slat(at(-0.07, 0.006, -0.13), at(0.07, 0.006, -0.13), 0.02, 0.01, NECK));
+  // The neck, the fingerboard, and the pegbox bent back with its pegs.
+  parts.push(slat(at(0, 0.0, 0.22), at(0, 0.0, 0.56), 0.055, 0.035, NECK));
+  parts.push(slat(at(0, 0.0, 0.56), at(0, -0.07, 0.7), 0.05, 0.03, NECK));
+  for (let k = 0; k < 5; k++) for (const side of [-1, 1]) {
+    const z = 0.585 + k * 0.024;
+    const y = -0.015 - (z - 0.56) * 0.5;
+    parts.push(rod(at(side * 0.025, y, z), at(side * 0.065, y, z), 0.006, NECK, 5));
+  }
+  // Six courses of gut from the bridge to the pegbox.
+  for (let k = 0; k < 6; k++) parts.push(rod(at(-0.025 + k * 0.01, 0.012, -0.13), at(-0.012 + k * 0.005, 0.022, 0.56), 0.0012, GUT, 3));
+  return parts;
+}
+
+/** The lute as it stands propped in a corner of the tavern: upright on the end of its bowl, its neck up, its belly forward. */
+export const luteShape = (): THREE.BufferGeometry => joined(luteParts()).rotateX(Math.PI / 2).rotateZ(Math.PI).rotateX(-0.18).translate(0, metres(0.26), metres(0.1));
+
+// --- The bottle: the spyglass ---
+
+/** A bottle of wine standing upright, its foot at the origin: dark green glass, a cream label, red wax over the cork. */
+export function bottleShape(): THREE.BufferGeometry {
+  return joined([
+    lathe([[0, 0], [0.038, 0], [0.041, 0.01], [0.041, 0.2], [0.03, 0.24], [0.016, 0.27], [0.014, 0.31], [0, 0.31]], BOTTLE),
+    lathe([[0.0425, 0.07], [0.0425, 0.16]], LABEL),
+    lathe([[0, 0.3], [0.0165, 0.3], [0.0165, 0.335], [0, 0.335]], WAX),
+  ]);
+}
+
+// --- The washing line: the string ---
+
+/** A coil of washing line lying flat, its middle at the origin, with three wooden pegs still clipped on to it. */
+export function lineShape(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 6; k++) {
+    parts.push(tinted(new THREE.TorusGeometry(metres(0.15 + k * 0.006), metres(0.006), 4, 28).rotateX(Math.PI / 2).translate(metres(k * 0.004), metres(0.006 + k * 0.009), 0), LINE));
+  }
+  for (const turn of [0.4, 2.3, 4.1]) parts.push(peg().rotateY(turn).translate(Math.cos(turn) * metres(0.165), metres(0.03), -Math.sin(turn) * metres(0.165)));
+  return joined(parts);
+}
+
+/** A clothes peg standing on its jaws, at the origin. */
+function peg(): THREE.BufferGeometry {
+  return joined([-1, 1].map((side) => slat(at(side * 0.004, -0.02, 0), at(side * 0.006, 0.06, 0), 0.008, 0.012, PEG)));
+}
+
+// --- The umbrella: the bolt ---
+
+/** A furled umbrella, along y from its ferrule at the origin to its crook, about 0.95 m. */
+function umbrellaUp(): THREE.BufferGeometry {
+  return joined([
+    lathe([[0, 0], [0.006, 0.0], [0.006, 0.05], [0, 0.05]], IRON, 8),
+    // The canopy, furled tight about the shaft and tied with a strap.
+    lathe([[0.004, 0.05], [0.03, 0.18], [0.042, 0.52], [0.03, 0.68], [0.008, 0.7]], CANOPY, 10),
+    lathe([[0.043, 0.36], [0.043, 0.39]], BRASS, 10),
+    rod(at(0, 0.7, 0), at(0, 0.86, 0), 0.009, HANDLE),
+    tinted(new THREE.TorusGeometry(metres(0.045), metres(0.011), 6, 12, Math.PI).translate(metres(0.045), metres(0.86), 0), HANDLE),
+  ]);
+}
+
+/** The umbrella as it leans by the door, ferrule down. */
+export const umbrellaShape = (): THREE.BufferGeometry => umbrellaUp().rotateZ(0.08);
+
+// --- Put together ---
+
+/** Where the string is drawn back to on the neck, and how far apart the ski tips are, in metres. */
+const NUT = 0.3;
+
+/**
+ * The great crossbow, put together from those five shapes, pointing along -z with the middle of the lute's belly at the
+ * origin. The skis lie across the front, bound to the lute's belly with its own strap; the washing line is strung from
+ * tip to tip and drawn back to the nut, two of its pegs still on it; the umbrella lies furled along the neck, its ferrule
+ * past the bow; the bottle is strapped beside the neck as the spyglass; the lute's pegs at the back are the winder; and
+ * the ski poles are its legs. `drawn` is how far the string is wound back, from 0 to 1.
+ */
+export function longShotShape(drawn = 1): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  // The stock: the lute with its neck towards the shooter (+z), so that its pegbox is at the back to be wound.
+  parts.push(...luteParts());
+  // The bow: the two skis, flat, end to end across the front of the belly, their tips out and curling forward.
+  // Their tails overlap across the belly, where they are bound; drawn, the tips sweep back.
+  const bend = 0.22 * drawn;
+  const reach = 0.55;
+  const placeOf = (side: number) => new THREE.Matrix4().makeTranslation(metres(side * reach * Math.cos(bend)), metres(0.05 + (side + 1) * 0.009), metres(-0.24 + reach * Math.sin(bend)))
+    .multiply(new THREE.Matrix4().makeRotationY(side * bend - side * Math.PI / 2));
+  for (const side of [-1, 1]) parts.push(oneSki().applyMatrix4(placeOf(side)));
+  parts.push(slat(at(-0.12, 0.07, -0.24), at(0.12, 0.07, -0.24), 0.07, 0.02, LEATHER));
+  // The string: from each ski's tip back to the nut on the neck, with a peg still clipped on near each tip.
+  const nut = at(0, 0.06, -0.24 + (NUT + 0.24) * drawn);
+  for (const side of [-1, 1]) {
+    // The string is tied just short of the tip, where the ski begins to curl.
+    const tip = at(0, 0.03, -0.78).applyMatrix4(placeOf(side));
+    parts.push(rod(tip, nut, 0.0045, LINE, 4));
+    parts.push(peg().rotateZ(Math.PI).translate(tip.x + (nut.x - tip.x) * 0.12, tip.y + metres(0.02) + (nut.y - tip.y) * 0.12, tip.z + (nut.z - tip.z) * 0.12));
+  }
+  // The bolt: the umbrella furled along the neck, its crook at the nut and its ferrule out past the bow.
+  parts.push(umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nut.z - metres(0.86)));
+  // The spyglass: the bottle on its side beside the neck, its foot forward and its neck to the eye, in two straps.
+  parts.push(bottleShape().rotateX(Math.PI / 2).translate(metres(0.075), metres(0.08), metres(0.12)));
+  for (const z of [0.18, 0.36]) parts.push(slat(at(0.02, 0.06, z), at(0.12, 0.06, z), 0.02, 0.012, LEATHER));
+  // The legs: the two ski poles crossed under the belly, down to the roof.
+  for (const side of [-1, 1]) parts.push(rod(at(side * 0.05, -0.08, -0.12), at(side * 0.4, -0.75, -0.45), 0.011, POLE));
+  parts.push(rod(at(0, -0.06, 0.55), at(0, -0.75, 0.75), 0.011, POLE));
+  return joined(parts);
+}
+
+/** The five things by their names in the plan, each in its own shape. */
+export const LONG_SHOT_PIECES = [
+  { name: 'skis', shape: skisShape, is: 'the bow', carriedBy: 'Dog' },
+  { name: 'lute', shape: luteShape, is: 'the stock', carriedBy: 'Fox' },
+  { name: 'bottle of wine', shape: bottleShape, is: 'the spyglass', carriedBy: 'Mouse' },
+  { name: 'washing line', shape: lineShape, is: 'the string', carriedBy: 'Bat' },
+  { name: 'umbrella', shape: umbrellaShape, is: 'the bolt', carriedBy: 'whoever is left' },
+] as const;
