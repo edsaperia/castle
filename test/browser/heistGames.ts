@@ -52,15 +52,22 @@ await picture('heist-games-1-the-shot');
 assert.equal(await read<number>('heist.clock.elapsed'), before);
 step('coming into its room begins it, with the heist’s words away and its clock standing');
 
+// The heist's clock in the picture the shot is over in: by the time a script asks, it may have gone on a good while.
+await page.evaluate(() => {
+  const { heist, minigames } = (window as any).castleChecks;
+  const at = () => { if (minigames.isPlaying) requestAnimationFrame(at); else (window as any).atItsEnd = heist.clock.elapsed; };
+  requestAnimationFrame(at);
+});
 await playShotOut(page);
 await until('!minigames.isPlaying', 120_000);
 const [took, noises] = await read<[number, number]>('[minigames.playing.result.seconds, minigames.playing.result.noises]');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#minigame-now')?.classList.contains('shown'));
 await picture('heist-games-2-and-on');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!.hidden);
-const [beat, elapsed] = await read<[number, number]>('[heist.clock.beat, heist.clock.elapsed]');
+const beat = await read<number>('heist.clock.beat');
+const elapsed = await page.evaluate(() => (window as any).atItsEnd) as number;
 assert.equal(beat, 0);
-assert.ok(elapsed >= before + took + noises * 3 && elapsed < before + took + noises * 3 + 10, `${elapsed} s, after ${before} s and a shot of ${took} s with ${noises} bolts wide`);
+assert.ok(elapsed >= before + took + noises * 3 && elapsed < before + took + noises * 3 + 2, `${elapsed} s, after ${before} s and a shot of ${took} s with ${noises} bolts wide`);
 assert.equal(await page.locator('#minigame-card').isVisible(), false);
 step(`the heist goes on with the same beat, ${took.toFixed(0)} s on: "${await page.textContent('#minigame-now')}"`);
 

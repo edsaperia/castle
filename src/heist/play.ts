@@ -212,7 +212,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, lastLooks, looking, offer, leaving] = [undefined, [], 0, undefined, undefined];
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
-    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
+    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
     toTheStart(isAgain);
   }
 
@@ -473,7 +473,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           made = planFromAnswer(castle.dressed, graph, castle.level, value ? startsOver(own, value, graph) : own)?.plan;
           names = nameRooms(castle.dressed);
           placing = made && placeGames(made, castle.dressed, castle.level, names);
-          marks = marksOf(castle.dressed);
+          marks = marksOf(castle.dressed, made?.signs);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
           const isOnTheWay = before === undefined && hasSetOut(player);

@@ -44,7 +44,7 @@ function show(seed: number) {
     const { plan: told, dropped, unkept } = planFromAnswer(dressed, graph, level, found.value ? startsOver(own, found.value, graph) : own)!;
     const names = nameRooms(dressed);
     const plan = withGames(told, dressed, level, names);
-    const marks = marksOf(dressed);
+    const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
