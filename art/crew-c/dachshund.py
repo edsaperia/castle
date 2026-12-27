@@ -25,7 +25,7 @@ def ears(e):
     out = []
     for s, k in ((1, 'L'), (-1, 'R')):
         # a leaf of soft leather, folded where it leaves the skull
-        g = []; pr = [(.078, .045, .086, .035), (.122, .030, .066, .062), (.142, .020, -.010, .070), (.148, .008, -.095, .078), (.142, -.002, -.170, .064), (.132, -.006, -.215, .024)]
+        g = []; pr = [(.062, .045, .094, .035), (.108, .030, .072, .062), (.134, .020, .0, .070), (.146, .008, -.085, .080), (.146, -.002, -.165, .068), (.138, -.006, -.215, .028)]
         for i, (x, y, z, w) in enumerate(pr): g.append([(x + .010 * abs(t) * (i > 1) - .012 * (t < 0) * (i > 1), y + t * w, z + .012 * (1 - abs(t)) * (i == 1)) for t in (-1, 0, 1)])
         x = sheet(g, .012, lambda p: srgb('#3a231b') if p[2] > -.12 else srgb('#2a1814'), '#8a5a48', 'fur', edge='#2a1814', inward=(0, 0, -.05))
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]; x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.085, .035, .080)); out.append((x if s > 0 else x.mirror(), k))
@@ -45,7 +45,7 @@ def rig():
     r.pair('ear', 'head', (.085, -.665, .88), (.14, -.69, .60)); r.pair('arm', 'chest', (.115, -.40, .47), (.150, -.345, .30)); r.pair('fore', 'arm.L', (.150, -.345, .30), (.135, -.385, .11)); r.pair('hand', 'fore.L', (.135, -.385, .11), (.145, -.46, .03))
     r.pair('thigh', 'hips', (.10, .45, .46), (.150, .36, .27)); r.pair('shin', 'thigh.L', (.150, .36, .27), (.145, .53, .15)); r.pair('foot', 'shin.L', (.145, .53, .15), (.145, .44, .03))
     r.pair('skirt', 'hips', (.14, .40, .50), (.19, .46, .24))
-    T = [(0, .60, .56), (0, .72, .64), (0, .82, .75), (0, .89, .90)]
+    T = [(0, .57, .58), (0, .70, .625), (0, .82, .72), (0, .91, .92)]
     for i in range(3): r.bone(f'tail{i}', f'tail{i - 1}' if i else 'hips', T[i], T[i + 1])
     return r
 SP = ['hips', 'loin', 'back', 'chest']
@@ -54,7 +54,7 @@ def body(r, curl=(10, 10)):
     # neck: long and proud
     n = limb([(0, -.40, .52), (0, -.50, .61), (0, -.575, .70), (0, -.625, .775)], [(.12, .13), (.105, .115), (.088, .096), (.086, .092)], 10, lambda p: srgb(TAN) if False else fur(p), 5, up=(0, 0, 1)); n.cut(lambda p: (-.13 * .0 + ((p[2] - .60) * .8 - (p[1] + .50) * .8 * -1) * 0 - .0) + (-(p[1] + .50) - .72 * (p[2] - .60) * 0 - .085 - (p[2] - .61) * .84), TAN); add(n, ['chest', 'neck', 'head'], 4)
     # belly and rump under the coat
-    b = ovals([(-.565, .60, .47, .05, .53, 2), (-.52, .64, .37, .12, .50, 2), (-.42, .675, .315, .152, .48, 2.), (-.25, .665, .325, .145, .49, 2.), (.05, .655, .365, .130, .51, 2.), (.30, .655, .36, .134, .51, 2.), (.48, .655, .36, .138, .50, 2.), (.58, .60, .42, .085, .51, 2.), (.61, .55, .46, .04, .51, 2)], [-.565, -.52, -.42, -.25, .0, .25, .45, .56, .61], half=(0, 40, 75, 105, 140, 180), c=lambda p: srgb(TAN) if p[1] < -.36 and p[2] < .50 else fur(p)); add(b, SP, 4)
+    b = ovals([(-.565, .60, .47, .05, .53, 2), (-.52, .64, .37, .12, .50, 2), (-.42, .675, .315, .152, .48, 2.), (-.25, .665, .325, .145, .49, 2.), (.05, .655, .365, .130, .51, 2.), (.30, .655, .36, .134, .51, 2.), (.48, .655, .36, .138, .50, 2.), (.58, .60, .42, .085, .51, 2.), (.61, .55, .46, .04, .51, 2)], [-.565, -.52, -.42, -.25, .0, .25, .45, .56, .61], half=(0, 40, 75, 105, 140, 180), c=lambda p: srgb(TAN) if p[1] < -.28 and p[2] < .50 else fur(p)); trunk = b.copy(); add(b, SP, 4)
     # the quilted coat: each diamond stands up from its seams
     L = [(-.50, .118, .672, .0), (-.40, .170, .712, .0), (-.25, .172, .706, .0), (-.08, .165, .700, .0), (.09, .162, .698, .0), (.26, .166, .700, .0), (.43, .184, .700, .0), (.585, .180, .690, .0)]
     ys = np.linspace(-.50, .585, 9); hw = curve([l[0] for l in L], [l[1] for l in L], ys); tp = curve([l[0] for l in L], [l[2] for l in L], ys); hem = curve([-.5, -.35, 0, .4, .585], [.38, .36, .35, .345, .335], ys)
@@ -93,21 +93,27 @@ def body(r, curl=(10, 10)):
             add(box((0, 0, 0), (w, d, h), c1, 'cloth', R=R, taper=.90).move(t[0]) + box((0, 0, 0), (w * 1.06, d * 1.25, h * .36), OWN3 if i == 1 else OWN, 'cloth', R=R).move(t[0] + zz * h * .40), SP, 6); o = t[0] + nn * d * .64 + zz * h * .30; add(stud(o, .010, BRASS, nn), SP, 6)
             if s > 0 and i == 1: add(tube([t[0] + zz * .03 + x * .03, t[0] + zz * .145 + x * .045], .019, 6, '#e8dbbd', 'cloth') + tube([t[0] + zz * .03 - x * .03, t[0] + zz * .125 - x * .035], .014, 6, '#e8dbbd', 'cloth'), SP, 6)     # rolled plans
             if s < 0 and i == 2: add(tube([t[0] + zz * .03, t[0] + zz * .135 + x * .01], .015, 5, '#f3ead4', 'fur') + tube([t[0] + zz * .135 + x * .01, t[0] + zz * .155 + x * .01], [.003, .001], 3, '#1a1311'), SP, 6)
+    # straps under the belly, buckled like a horse's rug
+    for y in (-.13, .235):
+        q = []
+        for a in np.radians(np.linspace(-98, 98, 7)): d = V(math.sin(a), 0, -math.cos(a)); h_ = trunk.hit((0, y, .50), d, far=True); q.append((h_[0] + d * .004, d))
+        add(strap(q, .034, .006, LEATHER), SP, 6)
+        add(box((0, 0, 0), (.044, .044, .014), BRASS, 'metal').move(q[2][0] + q[2][1] * .004), SP, 6)
     # belt round the coat's middle, and the short spade along the back
     pts = [];
     for u in np.linspace(-1, 1, 13): p = P(3.0, u, .02); pts.append((p, unit(V(p[0], 0, p[2] - .5))))
     add(strap(pts, .036, .007, LEATHER), SP, 6)
     sp = tube([(.045, -.30, .735), (.045, .16, .735)], .012, 5, '#8a5f38', 'leather') + tube([(.045 - .035, -.30, .735), (.045 + .035, -.30, .735)], .011, 5, '#8a5f38', 'leather')
-    bl = loft(np.array([[(.045 + x * w, y, .735 + z * .01 + .012 * abs(x)) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w in ((.14, .030), (.17, .055), (.30, .058), (.36, .008))]), '#8f9099', 'metal'); add(sp + bl, SP, 5)
+    bl = loft(np.array([[(.045 + x * w, y, .722 + z * .012 + .016 * abs(x)) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w in ((.14, .030), (.17, .055), (.30, .058), (.36, .008))]), '#8f9099', 'metal'); add(sp + bl, SP, 5)
     # legs: short, bent, with great digging paws
     for k in (1, -1):
-        up = limb([(.095, -.42, .50), (.135, -.375, .39), (.152, -.345, .30), (.145, -.365, .20), (.135, -.392, .09)], [(.075, .095), (.066, .075), (.050, .054), (.040, .042), (.042, .044)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.27, .30, p[2]))), 7)
+        up = limb([(.095, -.42, .50), (.135, -.375, .39), (.152, -.345, .30), (.145, -.365, .20), (.137, -.400, .06)], [(.075, .095), (.066, .075), (.050, .054), (.040, .042), (.042, .044)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.27, .30, p[2]))), 7)
         cf = limb([(.150, -.352, .325), (.151, -.345, .270)], [(.066, .070), (.064, .068)], 8, OWN3, 2, 'cloth'); sl = limb([(.100, -.41, .50), (.138, -.375, .39), (.150, -.35, .315)], [(.082, .10), (.074, .084), (.062, .066)], 8, OWN, 4, 'cloth')
         ft = foot((.139, -.415, .0), .088, TAN, 4, splay=9, claw=CLAW)
-        hl = limb([(.085, .47, .48), (.135, .41, .38), (.152, .37, .27), (.150, .455, .195), (.145, .525, .13), (.145, .495, .06)], [(.085, .115), (.080, .110), (.058, .066), (.042, .050), (.034, .038), (.038, .04)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.20, .24, p[2]))), 9); fb = foot((.145, .465, .0), .080, TAN, 4, splay=6, claw=CLAW)
-        for m, nm in ((up, ['chest', 'arm.L', 'fore.L']), (cf, ['arm.L', 'fore.L']), (sl, ['chest', 'arm.L']), (ft, 'hand.L'), (hl, ['hips', 'thigh.L', 'shin.L', 'foot.L']), (fb, 'foot.L')):
+        hl = limb([(.085, .47, .48), (.135, .41, .38), (.152, .37, .27), (.150, .455, .195), (.145, .525, .13), (.145, .485, .05)], [(.085, .115), (.080, .110), (.058, .066), (.042, .050), (.034, .038), (.038, .04)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.20, .24, p[2]))), 9); fb = foot((.145, .465, .0), .080, TAN, 4, splay=6, claw=CLAW)
+        for m, nm in ((up, ['chest', 'arm.L', 'fore.L', 'hand.L']), (cf, ['arm.L', 'fore.L']), (sl, ['chest', 'arm.L']), (ft, 'hand.L'), (hl, ['hips', 'thigh.L', 'shin.L', 'foot.L']), (fb, 'foot.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
-    add(limb([(0, .56, .56), (0, .70, .625), (0, .82, .75), (0, .90, .93)], [.050, .042, .028, .006], 6, fur, 7), ['hips', 'tail0', 'tail1', 'tail2'], 4)
+    add(limb([(0, .56, .58), (0, .70, .625), (0, .83, .73), (0, .91, .94)], [.044, .032, .021, .005], 5, fur, 6), ['hips', 'tail0', 'tail1', 'tail2'], 4)
     add(badge((0, -.628, .560), (0, -1, .1), .046), 'chest'); return out
 @cached
 def build(expr='neutral', curl=(10, 10)):
@@ -115,3 +121,52 @@ def build(expr='neutral', curl=(10, 10)):
     for m in head(e): m.keep = len(m.f) < 80 or 'eye' in m.m; bake(m).move(HEAD); out.append(rigid(m, 'head'))
     for m, s in ears(e): bake(m).move(HEAD); out.append(rigid(m, 'ear.' + s))
     return r, squash(r, finish(out + body(r, curl)), .10, .33, .52)
+
+# ------------------------------------------------------------------ poses
+FORE = ('arm', 'fore', 'hand')
+def fp(p, e, at, x=0, out=6, pole=None):
+    k = 1 if e == '.L' else -1; plant(p, e, V(at) + V(0, 0, .03), rot('z', out * k) @ rot('x', x), pole=pole if pole is not None else (k * .35, 1, 0), chain=FORE)
+def hp(p, e, at, x=0, out=4, pole=None):
+    k = 1 if e == '.L' else -1; plant(p, e, V(at) + V(0, 0, .03), rot('z', out * k) @ rot('x', x), pole=pole if pole is not None else (k * .3, -1, 0))
+TL = ['tail0', 'tail1', 'tail2']
+def idle(p):
+    p.set('back', 0, 0, 3); p.set('chest', -2, 0, 5); p.set('neck', -6, 0, 10); p.set('head', 2, -6, 18); fp(p, '.R', (-.14, -.47, 0)); fp(p, '.L', (.13, -.56, .12), x=46, pole=(.3, 1, .3)); hp(p, '.L', (.145, .47, 0)); hp(p, '.R', (-.145, .40, 0))
+    chainpose(p, TL, [4, 6, 8], 0, [8, 10, 10])
+def sneak(p):
+    p.root = V(0, 0, -.115); p.set('hips', -4); p.set('back', 3); p.set('chest', 8); p.set('neck', 40, 0, 6); p.set('head', -30, 0, 8)
+    fp(p, '.L', (.16, -.68, 0)); fp(p, '.R', (-.17, -.34, 0), pole=(-1, .6, .5)); hp(p, '.L', (.19, .30, 0), pole=(1, -.6, .6)); hp(p, '.R', (-.17, .68, 0), x=30, pole=(-1, -.6, .5)); chainpose(p, TL, [-34, -20, -14], 0, [10, 8, 8]); p.pair('ear', 0, 0, 0)
+def run(p):
+    p.root = V(0, 0, .13); p.set('hips', 6); p.set('loin', -4); p.set('back', -5); p.set('chest', -5); p.set('neck', 26); p.set('head', -20)
+    fp(p, '.L', (.12, -.80, .30), x=30, pole=(.2, 1, 1)); fp(p, '.R', (-.12, -.74, .22), x=30, pole=(-.2, 1, 1)); hp(p, '.L', (.13, .90, .24), x=110, pole=(.2, -.3, -1)); hp(p, '.R', (-.13, .84, .16), x=110, pole=(-.2, -.3, -1))
+    chainpose(p, TL, [-26, -10, 0]); p.pair('skirt', 18)
+def climb(p):
+    U = -78; p.pivot = V(0, .40, .40); p.turn = rot('x', U); p.root = V(0, -.36, .27); p.set('chest', 4, 0, 0); p.set('back', 0, 0, 8); p.set('neck', 22); p.set('head', 20, 0, -22)
+    W = rot('x', -84); fp(p, '.L', (.17, -.445, 1.66), pole=(1, .4, -.6)); p.face('hand.L', W); fp(p, '.R', (-.18, -.445, 1.38), pole=(-1, .4, -.8)); p.face('hand.R', W)
+    hp(p, '.L', (.20, -.43, .66), x=-60, pole=(1, -.4, .4)); hp(p, '.R', (-.17, -.30, .26), x=-10, pole=(-.8, -1, 0)); chainpose(p, TL, [-20, 20, 24], 0, [10, 10, 10]); return dict(props=[wall(-.47, -.62, .62, 0, 2.1)])
+def dig(p):
+    """Goes to ground: chest down, rump up, earth flying out behind."""
+    p.root = V(0, .02, .0); p.set('hips', 15); p.set('loin', 3); p.set('back', 3); p.set('chest', 2); p.set('neck', 20); p.set('head', -6, 0, 22)
+    fp(p, '.L', (.10, -.70, -.02), x=36, pole=(.6, .8, .6)); fp(p, '.R', (-.11, -.42, .04), x=70, pole=(-.6, .9, .5)); hp(p, '.L', (.19, .42, 0), out=12); hp(p, '.R', (-.19, .36, 0), out=12); chainpose(p, TL, [-6, 10, 16])
+    m = Mesh(); import random; q = random.Random(4)
+    for i in range(18): a = q.random(); m = m + ball((q.uniform(-.24, .24) * (1 + a), -.30 + a * 1.1, .10 + 1.5 * a * (1 - a) + q.uniform(-.05, .05)), q.uniform(.014, .034), 5, 3, q.choice(['#6b4a33', '#5a3d2a', '#7d5a40']))
+    n = 12; rg = [[(math.cos(t) * a * (1 + .1 * math.sin(3 * t)), -.62 + math.sin(t) * b, z * (1 + .5 * math.sin(2.3 * t + 1))) for t in (2 * math.pi * i / n for i in range(n))] for a, b, z in ((.44, .36, 0.001), (.33, .27, .055), (.24, .19, .035), (.17, .13, .004))]
+    e = loft(np.array(rg), '#6b4a33', 'stone', (False, True)); 
+    for i in range(len(e.f)): e.c[i] = '#6b4a33' if i < n else ('#5a3d2a' if i < 2 * n else '#2b1c15')
+    return dict(props=[m, e])
+def work(p):
+    """Sat up, as dachshunds will: the forepaws are free."""
+    p.pivot = V(0, .46, .40); p.turn = rot('x', -72); p.root = V(0, -.30, -.10); p.set('loin', 4); p.set('back', 4); p.set('chest', 6, 0, -4); p.set('neck', 32); p.set('head', 28, 0, 18)
+    hp(p, '.L', (.17, -.12, 0), out=16, pole=(.6, -1, .5)); hp(p, '.R', (-.17, -.12, 0), out=16, pole=(-.6, -1, .5)); c = V(.26, -.44, .98)
+    hold(p, '.L', (.20, -.34, .93), (.3, -1, .1), (-.3, 0, -1), (.9, .4, -.8), palm0=(0, 0, -1)); hold(p, '.R', (-.13, -.33, .80), (.3, -1, .1), (.5, .2, 1), (-.9, .3, -.8), palm0=(0, 0, -1))
+    chainpose(p, TL, [44, 10, 8], 0, [20, 16, 16]); g = [[V(-.23 + .32 * j / 4, -.46 - .03 * math.sin(j * .9), .74 + .24 * i) + V(0, -.05 * i, 0) for j in range(5)] for i in range(2)]
+    mp = sheet(g, .003, '#e8dbbd', '#d9caa6', edge='#c9b88f'); tp = tube([g[1][0], g[1][4]], .013, 6, '#e8dbbd', 'cloth')
+    f = lambda u, v, o: lerp(lerp(g[0][0], g[0][4], u), lerp(g[1][0], g[1][4], u), v) + V(0, o - .035 * math.sin(math.pi * u), 0)
+    ink = Mesh()
+    for o in (-.012, .012):                       # the plan: a keep, a passage and where to dig
+        for a, b in (((.12, .2), (.12, .8)), ((.12, .8), (.5, .8)), ((.5, .8), (.5, .2)), ((.12, .2), (.5, .2)), ((.31, .2), (.31, .5)), ((.5, .5), (.86, .5)), ((.86, .5), (.86, .75))):
+            d = unit(V(b[0] - a[0], b[1] - a[1], 0))[:2] * .012; n = V(-d[1], d[0], 0); ink = ink + Mesh([f(a[0] + n[0], a[1] + n[1], o), f(b[0] + n[0], b[1] + n[1], o), f(b[0] - n[0], b[1] - n[1], o), f(a[0] - n[0], a[1] - n[1], o)], [(0, 1, 2, 3)], '#6b3a2a', 'cloth')
+        ink = ink + Mesh([f(.82, .74, o), f(.90, .82, o), f(.88, .84, o), f(.80, .76, o), f(.90, .74, o), f(.82, .84, o)], [(0, 1, 2, 3)], '#a0202c', 'cloth')
+    return dict(props=[candle(c + V(0, 0, .03)), mp, tp, ink])
+POSES = dict(idle=('neutral', (10, 10), idle, dict(ang=42, h=1.45)), sneak=('sly', (10, 10), sneak, dict(ang=62, h=1.45)), run=('delighted', (10, 10), run, dict(ang=74, h=1.5)), climb=('straining', (25, 25), climb, dict(ang=148, h=2.3)),
+    only=('straining', (20, 20), dig, dict(ang=62, h=1.55)), extra=('sly', (40, 40), work, dict(ang=30, h=1.75)))
+NAMES = dict(idle='Idle: one paw up, thinking', sneak='Sneaking: belly to the floor', run='Running: ears first', climb='Climbing: slow, and sure', only='Only the dachshund: goes to ground', extra='Sits up to work')

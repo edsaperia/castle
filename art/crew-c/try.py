@@ -20,7 +20,11 @@ def bodyjob(A, ang, el=5, expr='neutral', pose=None, **k):
         r, ps = A.build(expr); p = Pose(r)
         if pose: r, ps, p = A.pose(pose)
         ps = [p.apply(x) for x in ps] + (A.after(p) if hasattr(A, 'after') and not pose else []); hi = max(x.v[:, 2].max() for x in ps); allv = np.vstack([x.v for x in ps]); c = (allv.max(0) + allv.min(0)) / 2; h = k.get('h') or max(np.ptp(allv[:, 2]), .75 * np.ptp(allv[:, 1])) * 1.12
-        studio(c, 1.); draw(ps); a = math.radians(ang); camera(c + V(math.sin(a), -math.cos(a), math.sin(math.radians(el))) * 6, c, ortho=h); print(ang, tris(ps), hi)
+        studio(c, 1., ang=ang); draw(ps); a = math.radians(ang); camera(c + V(math.sin(a), -math.cos(a), math.sin(math.radians(el))) * 6, c, ortho=h); print(ang, tris(ps), hi)
+    return go
+def posejob(A, name, asp=1.05):
+    def go():
+        ps, props, cam, p = figure(A, name); studio(np.vstack([x.v for x in ps]).mean(0), 1., ang=cam['ang']); draw(ps); draw(props, 'prop'); frame(ps, cam.get('see', ()) and props, cam['ang'], cam.get('el', 7), cam['h'], asp)
     return go
 if __name__ == '__main__':
     A = importlib.import_module(sys.argv[2]); k = sys.argv[1]
@@ -28,3 +32,4 @@ if __name__ == '__main__':
     if k == 'faces': strip([headjob(A, x, 28) for x in ('neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining')], sys.argv[3], 420, 460, 3)
     if k == 'body': strip([bodyjob(A, a) for a in (0, 40, 90, 180)], sys.argv[3], 440, 560, 4, 20)
     if k == 'both': strip([bodyjob(A, a) for a in (0, 40, 90, 180)] + [headjob(A, 'neutral', a) for a in (0, 35, 90, 160)], sys.argv[3], 440, 520, 4, 10)
+    if k == 'poses': strip([posejob(A, a) for a in A.POSES], sys.argv[3], 420, 400, 3, 8)

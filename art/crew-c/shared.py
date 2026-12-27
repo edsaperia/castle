@@ -230,7 +230,7 @@ def tuft(root, tip, width, c, side=(1, 0, 0), lift=.35, m='fur'):
 
 # ------------------------------------------------------------------ faces
 def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ring=46, gaze=(0, 0), dark='#160f10', white=None,
-        lid='#c8642a', line='#1a1113', open_=1., lower=0., tilt=0., shine=1., n=12, lidw=1.05, side=1, rim=62, flat=.74):
+        lid='#c8642a', line='#1a1113', open_=1., lower=0., tilt=0., shine=1., n=10, lidw=1.05, side=1, rim=62, flat=.74):
     """An eye that can act. gaze: degrees to its left and up. open_: upper lid (1 open, 0 shut, over 1 wide).
     lower: how far the lower lid is raised, 0 to 1. tilt: degrees, positive drops the inner corner (sly), negative the outer (afraid)."""
     look = unit(look); up = unit(V(up) - look * (V(up) @ look)); sx = np.cross(look, up)  # sx: the eye's right seen from outside-in
@@ -260,9 +260,9 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
             s = s + h
     # lids: skins that slide over the ball about its cross axis, with a dark edge
     def lidskin(edge, back, tilt, upper):
-        e1 = edge + (9 if upper else -6); rows = [back, lerp(back, e1, .5), e1, edge, edge]; R = []; T = rot((0, 1, 0), tilt * side)
+        e1 = edge + (9 if upper else -6); rows = [back, lerp(back, e1, .5), e1, edge]; R = []; T = rot((0, 1, 0), tilt * side)
         for k, a in enumerate(rows):
-            rad = (lidw + (.03 if k == 1 else 0)) if k < 4 else .96; row = []
+            rad = lidw + (.03 if k == 1 else 0); row = []
             for i in range(n // 2 + 2):
                 t = math.pi * i / (n // 2 + 1); a_ = math.radians(float(a))
                 w = math.sin(t); e = V(-math.cos(t), w * math.cos(a_), w * math.sin(a_)) * rad; row.append(P(T @ e))
@@ -369,7 +369,7 @@ def moth(at, normal, up=(0, 0, 1), s=.05, c=BRASS):
     for k in (1, -1):
         o = len(v); v += [P(0, .32, .28), P(.95 * k, .62, .05), P(1.0 * k, .1, .05), P(.45 * k, -.05, .16), P(.62 * k, -.62, .05), P(.16 * k, -.6, .06), P(0, -.3, .28)]
         f += [t if k < 0 else t[::-1] for t in ((o, o + 1, o + 3), (o + 1, o + 2, o + 3), (o, o + 3, o + 6), (o + 3, o + 4, o + 5), (o + 3, o + 5, o + 6))]
-    w = Mesh(v, f, c, 'metal'); b = tube([P(0, .5, .2), P(0, .28, .3), P(0, -.2, .3), P(0, -.62, .1)], [.05 * s, .14 * s, .13 * s, .03 * s], 5, '#f0c868', 'metal', up=n)
+    w = Mesh(v, f, c, 'metal'); b = tube([P(0, .5, .2), P(0, .2, .3), P(0, -.62, .1)], [.05 * s, .15 * s, .03 * s], 4, '#f0c868', 'metal', up=n, caps=(False, False))
     return w + b
 
 # ------------------------------------------------------------------ drawing
@@ -440,13 +440,19 @@ def shoot(path, w, h, samples=None):
     try: bpy.ops.render.render(write_still=True)
     finally: os.dup2(so, 1); os.close(dn); os.close(so)
 PAPER = '#cfc8ba'
-def studio(centre=(0, 0, .9), scale=1., floor=True):
-    """Plain, soft light for the sheets: a warm key, a cool fill and a rim so that dark cloth keeps its shape."""
-    import bpy
-    world('#dfe3ea', .55); c = V(centre); k = scale
-    light('AREA', c + V(-2.2, -3., 2.6) * k, c, 190 * k * k, '#fff0dc', 1.6 * k); light('AREA', c + V(3., -2., .8) * k, c, 45 * k * k, '#cfdcff', 2. * k)
-    light('AREA', c + V(1.2, 3., 2.2) * k, c, 150 * k * k, '#e6ecff', 1.2 * k); light('AREA', c + V(-2.4, 2.4, .8) * k, c, 50 * k * k, '#ffe2bd', 1. * k)
-    if floor: draw([Mesh([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], PAPER, 'stone')], 'floor', 0)
+def studio(centre=(0, 0, .9), scale=1., floor=True, ang=0, paper=PAPER):
+    """Plain, soft light for the sheets, turning with the camera: a warm key, a cool fill, and a rim so that dark cloth keeps its shape."""
+    world('#dfe3ea', .50); c = V(centre); k = scale; T = rot('z', ang); L = lambda *a: c + T @ V(*a) * k
+    light('AREA', L(-2.2, -3., 2.6), c, 150 * k * k, '#fff0dc', 1.6 * k); light('AREA', L(3., -2., .8), c, 42 * k * k, '#cfdcff', 2. * k)
+    light('AREA', L(1.8, 2.2, 2.4), c, 120 * k * k, '#e6ecff', 1. * k); light('AREA', L(-2.4, 2., 1.2), c, 50 * k * k, '#ffe2bd', 1. * k)
+    if floor:
+        prof = [(-12, 0), (2.6, 0)] + [(2.6 + 2.4 * math.sin(t), 2.4 - 2.4 * math.cos(t)) for t in np.linspace(.15, math.pi / 2, 10)] + [(5.0, 14)]; at = V(c[0], c[1], 0)
+        m = loft(np.array([[at + T @ V(x, y, z) for x in (-14, 14)] for y, z in prof]), paper, 'stone', (False, False), closed=False); m.smooth = True; draw([m], 'floor', 0)
+def frame(meshes, props=(), ang=0, el=6, h=0, aspect=1., margin=1.10, dist=9):
+    """An orthographic camera that takes in all of a figure."""
+    a, e = math.radians(ang), math.radians(el); d = V(math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)); right = V(math.cos(a), math.sin(a), 0); up = np.cross(d, right)
+    P = np.vstack([m.v for m in list(meshes) + list(props)]); x, y = P @ right, P @ up; c = right * (x.max() + x.min()) / 2 + up * (y.max() + y.min()) / 2 + d * (P @ d).mean()
+    H = max(h, np.ptp(y) * margin, np.ptp(x) * margin / aspect); camera(c + d * dist, c, ortho=H if aspect <= 1 else H * aspect); return c, H
 def bake(mesh):
     """Settle colours given as functions of place, before posing moves the faces."""
     mesh.c = [c(mesh.v[list(f)].mean(0)) if callable(c) else c for c, f in zip(mesh.c, mesh.f)]; return mesh
@@ -490,8 +496,8 @@ def foot(ball, s, c, toes=4, splay=0., claw=None, high=1.):
     b = V(ball); r = loft(np.array([[b + V(x * w, y, h + z * hh) * s for x, z in ((-1, 0), (-.75, .8), (0, 1.1), (.75, .8), (1, 0), (.7, -.55), (-.7, -.55))] for y, w, hh, h in ((.75, .30, .32, .36), (.30, .48, .42 * high, .38), (-.25, .60, .40 * high, .30))]), c).flip()
     for i in range(toes):
         o = (i - (toes - 1) / 2) / ((toes - 1) / 2); q = b + V(o * .42, -.25, .20) * s; e = q + V(o * .10 + splay * .1, -.62 + abs(o) * .16, -.02) * s
-        r = r + tube([q + V(0, .15, .05) * s, lerp(q, e, .55) + V(0, 0, .10 * high) * s, e], [.17 * s, .19 * s, .10 * s], 5, c, up=(0, 0, 1), caps=(False, True), phase=math.pi / 2)
-        if claw: r = r + tube([e, e + V(o * .03, -.16, -.10) * s], [.055 * s, .008 * s], 3, claw)
+        r = r + tube([q + V(0, .15, .05) * s, lerp(q, e, .55) + V(0, 0, .10 * high) * s, e], [.18 * s, .205 * s, .11 * s], 4, c, up=(0, 0, 1), caps=(False, True), phase=math.pi / 4)
+        if claw: k = e + V(0, .03, 0) * s; r = r + Mesh([k + V(-.06, 0, .02) * s, k + V(.06, 0, .02) * s, k + V(0, 0, .09) * s, e + V(o * .03, -.17, -.09) * s], [(0, 1, 3), (1, 2, 3), (2, 0, 3)], claw)
     return r.turn(rot('z', splay * 1.), b)
 def joined(ms):
     r = ms[0]
@@ -501,10 +507,15 @@ def ringed(mesh_hit, pts): return [q for q in pts if q is not None]
 def orient(mesh):
     """Turn every closed part's faces outwards."""
     import bpy, bmesh
-    mesh.tri(); me = bpy.data.meshes.new('o'); me.from_pydata([tuple(p) for p in mesh.v], [], mesh.f); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.faces.ensure_lookup_table(); mesh.f = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free(); bpy.data.meshes.remove(me); return mesh
+    mesh.tri(); me = bpy.data.meshes.new('o'); me.from_pydata([tuple(p) for p in mesh.v], [], mesh.f); bm = bmesh.new(); bm.from_mesh(me); vi = bm.verts.layers.int.new('i'); fi = bm.faces.layers.int.new('i')
+    for v in bm.verts: v[vi] = v.index
+    for f in bm.faces: f[fi] = f.index
+    if not getattr(mesh, 'keep', False) and set(mesh.m) <= {'fur', 'cloth'} and len(mesh.f) > 60: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0058)      # slivers left by the cuts
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.index_update(); vs = list(bm.verts); fs = list(bm.faces); mesh.v = np.array([v.co[:] for v in vs]); mesh.w = [mesh.w[v[vi]] for v in vs]
+    mesh.c = [mesh.c[f[fi]] for f in fs]; mesh.m = [mesh.m[f[fi]] for f in fs]; mesh.f = [tuple(v.index for v in f.verts) for f in fs]; bm.free(); bpy.data.meshes.remove(me); return mesh
 def finish(parts, near=.075, rays=26):
     """Leave out the facets that lie close under others (skin beneath clothes), which nobody can see."""
+    import bpy
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     vs, fs = [], []
@@ -558,7 +569,7 @@ def key(p, d, up, L, c='#5b5a60', w=1.):
     """An old key: a ring bow, a shank and a toothed bit."""
     d = unit(d); u = unit(V(up) - d * (V(up) @ d)); n = np.cross(d, u); p = V(p); k = L * w; r = .13 * k
     ring = [p + d * r * 1.1 * math.cos(a) + u * r * math.sin(a) for a in np.linspace(0, 2 * math.pi, 7)]
-    s = tube(ring, .030 * k, 4, c, 'metal', up=n, caps=(False, False)); s = s + tube([p + d * r, p + d * L], .030 * k, 5, c, 'metal', up=n) + tube([p + d * (r + .05 * L), p + d * (r + .10 * L)], .052 * k, 5, c, 'metal', up=n)
+    s = tube(ring, .032 * k, 3, c, 'metal', up=n, caps=(False, False)); s = s + tube([p + d * r, p + d * L], .030 * k, 4, c, 'metal', up=n, caps=(False, True)) + box((0, 0, 0), (.05 * L, .09 * k, .09 * k), c, 'metal', R=np.stack([d, n, u], 1)).move(p + d * (r + .07 * L))
     for a, h in ((.80, .16), (.92, .20)): s = s + box((0, 0, 0), (.09 * L, .028 * k, h * k), c, 'metal', R=np.stack([d, n, u], 1)).move(p + d * L * a + u * h * k * .5)
     return s
 def cached(fn):
@@ -573,9 +584,9 @@ def cached(fn):
     return go
 def badge(at, n, s=.044, c=BRASS):
     """The guild's badge: the brass moth on a night-blue roundel with a brass rim."""
-    n = unit(n); u = unit(V(0, 0, 1) - n * n[2]); x = np.cross(u, n); at = V(at); R = lambda r, h: [at + (x * math.cos(a) + u * math.sin(a)) * r * s + n * h * s for a in (2 * math.pi * i / 10 for i in range(10))]
-    d = loft(np.array([R(1.30, -.25), R(1.30, .12), R(1.10, .16)]), c, 'metal', (False, True))
-    for i in range(20, 30): d.c[i], d.m[i] = '#1b2036', 'cloth'
+    n = unit(n); u = unit(V(0, 0, 1) - n * n[2]); x = np.cross(u, n); at = V(at); R = lambda r, h: [at + (x * math.cos(a) + u * math.sin(a)) * r * s + n * h * s for a in (2 * math.pi * (i + .5) / 8 for i in range(8))]
+    d = loft(np.array([R(1.34, -.25), R(1.34, .12), R(1.12, .16)]), c, 'metal', (False, True))
+    for i in range(16, 24): d.c[i], d.m[i] = '#1b2036', 'cloth'
     return d + moth(at + n * s * .16, n, s=s * .98, c='#f0bf55')
 def squash(r, parts, z0, z1, k):
     """Shorten the legs: heights between z0 and z1 shrink to k of themselves, all above comes down with them."""
@@ -583,3 +594,54 @@ def squash(r, parts, z0, z1, k):
     for p in parts: p.v = p.v.copy(); p.v[:, 2] = f(p.v[:, 2])
     for n, (a, h, t) in r.b.items(): r.b[n] = (a, V(h[0], h[1], f(h[2])), V(t[0], t[1], f(t[2])))
     return parts
+# ------------------------------------------------------------------ poses
+def aim(d0, n0, d1, n1):
+    """The turn that takes direction d0 to d1, and n0 as near as it can to n1."""
+    def F(d, n): d = unit(d); n = unit(V(n) - d * (V(n) @ d)); return np.stack([d, n, np.cross(d, n)], 1)
+    return F(d1, n1) @ F(d0, n0).T
+def plant(p, e, at, R=None, pole=None, chain=('thigh', 'shin', 'foot'), toes=None, toeR=None):
+    """Put the tip of a limb's last bone at a place, that bone turned by R; the two above it reach there."""
+    a, b, c = (n + e for n in chain); R = np.eye(3) if R is None else R; _, h, t = p.rig.b[c]
+    A = p.at(a); at = V(at); w = at - R @ (t - h); s = 1 if e == '.L' else -1
+    p.reach(a, b, w, A + V(pole) if pole is not None else A + V(s * .1, -1, 0)); p.face(c, R)
+    if toes: p.face(toes + e, np.eye(3) if toeR is None else toeR)
+def hold(p, e, wrist, d, palm, pole, d0=None, palm0=None, chain=('arm', 'fore', 'hand')):
+    """Put a wrist at a place, with the hand pointing along d and its palm facing `palm`."""
+    a, b, c = (n + e for n in chain); s = 1 if e == '.L' else -1; _, h, t = p.rig.b[c]
+    p.reach(a, b, wrist, p.at(a) + V(pole)); p.face(c, aim(t - h if d0 is None else V(d0) * [s, 1, 1], V(palm0 if palm0 is not None else (-1, 0, 0)) * [s, 1, 1], d, palm))
+def chainpose(p, names, x=0, y=0, z=0):
+    """Bend a run of bones; each value is one number or a list."""
+    g = lambda v, i: v[i] if isinstance(v, (list, tuple)) else v
+    for i, n in enumerate(names): p.set(n, g(x, i), g(y, i), g(z, i))
+def figure(A, name):
+    """A character in one of its poses: meshes in the world, and how to look at it."""
+    expr, curl, fn, cam = A.POSES[name]; r, ps = A.build(expr, curl, **cam.get('build', {})); p = Pose(r); how = fn(p) or {}
+    out = [p.apply(m) for m in ps]
+    if hasattr(A, 'after'): out += A.after(p, how.get('wings'))
+    return out, how.get('props', []), cam, p
+STONE, STONE2, WOOD = '#d9d2c4', '#c4bbaa', '#7a5638'
+def wall(y, x0, x1, z0, z1, c=STONE, c2=STONE2):
+    """A piece of wall to climb: courses of blocks, each a little proud or shy."""
+    out = Mesh(); h = .30; k = 0
+    for i, z in enumerate(np.arange(z0, z1 - .01, h)):
+        x = x0 - (.22 if i % 2 else 0)
+        while x < x1 - .01:
+            a, b = max(x, x0), min(x + .52, x1); k += 1
+            if b - a > .05: q = ((k * 7919) % 13) / 13; out = out + box(((a + b) / 2, y - .1 - .012 * q, z + h / 2), (b - a - .012, .2, h - .012), c if k % 3 else c2, 'stone')
+            x += .52
+    return out
+def rope(x, y, z0, z1, r=.014): return tube([(x + .004 * math.sin(i), y, z) for i, z in enumerate(np.linspace(z0, z1, 14))], r, 5, '#c9ac78', 'cloth', up=(0, 1, 0))
+def candle(at, up=(0, 0, 1), s=1.):
+    """A brass candlestick with a lit candle."""
+    u = unit(up); a = V(at); q = lambda h: a + u * h * s
+    m = tube([q(-.10), q(-.085), q(-.07), q(-.03), q(.0), q(.04), q(.07), q(.085)], [.055 * s, .058 * s, .016 * s, .020 * s, .012 * s, .014 * s, .034 * s, .036 * s], 8, BRASS, 'metal', up=(0, 1, .01))
+    m = m + tube([q(.085), q(.19)], .016 * s, 6, '#f3ead4', up=(0, 1, .01)); return m + tube([q(.195), q(.215), q(.265)], [.006 * s, .015 * s, .001], 5, '#ffb347', 'glow', up=(0, 1, .01))
+def follow(p, names, pts):
+    """Lay a run of bones along a line of points, as a tail is laid round a rope."""
+    P = spline([p.at(names[0])] + [V(q) for q in pts], 120); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = 0; at = P[0]
+    for n in names:
+        _, h, t = p.rig.b[n]; L = np.linalg.norm(t - h); s = min(s + L, d[-1]); q = V(*[np.interp(s, d, P[:, i]) for i in range(3)]); w = unit(q - at) if np.linalg.norm(q - at) > 1e-4 else w
+        p.face(n, aim(t - h, (1, 0, 0), w, (0, 0, 1) if abs(w[2]) < .8 else (1, 0, 0)) if False else least(t - h, w)); at = p.at(n, tail=True)
+def least(a, b):
+    """The smallest turn from a to b."""
+    a, b = unit(a), unit(b); c = np.cross(a, b); n = np.linalg.norm(c); return np.eye(3) if n < 1e-8 else rot(c / n, math.degrees(math.atan2(n, a @ b)))
