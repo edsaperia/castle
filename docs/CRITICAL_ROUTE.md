@@ -15,6 +15,8 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 - **A dungeon** (`dungeon`), for whoever is caught ([UNDERGROUND.md](UNDERGROUND.md)). A stop can be for the `dungeon` too, such as to spring somebody: it is the gaoler's room, wherever the castle has it, so a way to it or from it climbs as it has to.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
+- **Places** (`places`), each asked for by what it is: a `crossing`, where the ways of two of the crew meet, or a castle's grand feature ([issue #213](https://github.com/edsaperia/castle/issues/213)). `by` says who comes there, in order: a stop of theirs is `at` it, or their way `from` one stop `to` the next leads through it. `least` is what it has to offer. **Nothing lays one out yet:** the ask is read, and answered as not given.
+
 The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked up there, which the generator hands back. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
 
 ## How the castle is made round it
@@ -36,6 +38,7 @@ The ground floor takes no more than about four stops. If no castle is found with
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
+- **`places`**: each that was asked for, given only if everybody who was to come there does: its rooms, the door that each comes in by and leaves by, and what it `offers`. Left out where none was asked for.
 - **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
 
 A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, `critical` has that room's id too.
