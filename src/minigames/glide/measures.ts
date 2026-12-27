@@ -7,17 +7,21 @@ import type { Round } from '../frame';
 export const COURSE = {
   /** It is looked for a step at a time, each so long. */
   step: metres(3),
-  /** Free air wanted all round it: half the bat's wings, and a margin. */
-  air: metres(1.9),
+  /**
+   * What room it wants: free air all round it, which is half the bat's wings and a margin; the radius of its tightest turn;
+   * and how far over a roof or a court it keeps. Where there is no such way, the second will do, which may
+   * also plunge: so many of the slopes are its to choose from.
+   */
+  rooms: [
+    { air: metres(1.9), turns: metres(14), overGround: metres(3), slopes: 7 },
+    { air: metres(1.55), turns: metres(10), overGround: metres(1.8), slopes: 9 },
+  ],
   /** Close by stone is where flying is best, up to so far from it, and no more air than this is looked for. */
   close: metres(6.4),
-  /** Over the land outside, and over the ground of a court. */
+  /** Over the land outside. */
   overLand: metres(9),
-  overGround: metres(3),
-  /** The tightest turn: a circle of this radius. */
-  turns: metres(14),
   /** How steeply it goes down, as height for each length, the ways it may choose from. Up is the end of a swoop. */
-  slopes: [-0.42, -0.24, -0.08, 0.08, 0.22, 0.36, 0.5] as readonly number[],
+  slopes: [-0.42, -0.24, -0.08, 0.08, 0.22, 0.36, 0.5, 0.72, 1] as readonly number[],
   /** Straight out from the window, for so many steps. */
   straight: 2,
   /** So many ways are followed at once. */
