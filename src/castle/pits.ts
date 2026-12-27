@@ -38,27 +38,46 @@ export const isInPit = (pits: readonly (readonly Point[])[], x: number, y: numbe
 /** The land as it is walked on, in the plan's drawing coordinates, without what is in the pits. */
 export function landWithout(land: THREE.BufferGeometry, pits: readonly (readonly Point[])[]): THREE.BufferGeometry {
   if (pits.length === 0) return land;
-  const [position, index] = [land.getAttribute('position'), land.getIndex()!];
-  const [low, high] = [[Infinity, Infinity], [-Infinity, -Infinity]];
-  for (const pit of pits) for (const p of pit) for (const axis of [0, 1]) [low[axis], high[axis]] = [Math.min(low[axis], p[axis]), Math.max(high[axis], p[axis])];
-  const corners: number[] = Array.from(position.array);
-  const kept: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    const face = three.map((k): FaceCorner => [position.getX(k), -position.getZ(k), position.getY(k)]);
-    const isBy = [0, 1].every((axis) => face.some((p) => p[axis] > low[axis]) && face.some((p) => p[axis] < high[axis]));
-    const pieces = isBy ? cutOut(face, pits.filter((pit) => [0, 1].every((axis) => Math.min(...face.map((p) => p[axis])) < Math.max(...pit.map((p) => p[axis])) && Math.max(...face.map((p) => p[axis])) > Math.min(...pit.map((p) => p[axis]))))) : undefined;
-    if (!pieces || (pieces.length === 1 && pieces[0].length === 3 && pieces[0].every((p, k) => p === face[k]))) {
-      kept.push(...three);
+  const [positions, index] = [land.getAttribute('position').array, land.getIndex()!.array];
+  const boxes = pits.map((pit) => ({ pit, x0: Math.min(...pit.map(([x]) => x)), x1: Math.max(...pit.map(([x]) => x)), y0: Math.min(...pit.map(([, y]) => y)), y1: Math.max(...pit.map(([, y]) => y)) }));
+  const [x0, x1, y0, y1] = [Math.min(...boxes.map((box) => box.x0)), Math.max(...boxes.map((box) => box.x1)), Math.min(...boxes.map((box) => box.y0)), Math.max(...boxes.map((box) => box.y1))];
+  // Of the land's 200,000 triangles only a few hundred are by a hole, so the rest are looked at without making anything.
+  const kept = new Uint32Array(index.length);
+  let count = 0;
+  const [corners, faces]: number[][] = [[], []];
+  const keep = (i: number) => { for (let k = 0; k < 3; k++) kept[count++] = index[i + k]; };
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+    const ax = positions[a], bx = positions[b], cx = positions[c];
+    const ay = -positions[a + 2], by = -positions[b + 2], cy = -positions[c + 2];
+    if (ax <= x0 && bx <= x0 && cx <= x0 || ax >= x1 && bx >= x1 && cx >= x1 || ay <= y0 && by <= y0 && cy <= y0 || ay >= y1 && by >= y1 && cy >= y1) {
+      keep(i);
+      continue;
+    }
+    const [left, right, low, high] = [Math.min(ax, bx, cx), Math.max(ax, bx, cx), Math.min(ay, by, cy), Math.max(ay, by, cy)];
+    const near = boxes.filter((box) => left < box.x1 && right > box.x0 && low < box.y1 && high > box.y0);
+    if (near.length === 0) {
+      keep(i);
+      continue;
+    }
+    const face: FaceCorner[] = [a, b, c].map((at) => [positions[at], -positions[at + 2], positions[at + 1]]);
+    const pieces = cutOut(face, near.map(({ pit }) => pit));
+    if (pieces.length === 1 && pieces[0].length === 3 && pieces[0].every((p, k) => p === face[k])) {
+      keep(i);
       continue;
     }
     for (const piece of pieces) {
-      const first = corners.length / 3;
+      const first = (positions.length + corners.length) / 3;
       for (const [x, y, z] of piece) corners.push(x, z, -y);
-      for (let k = 2; k < piece.length; k++) kept.push(first, first + k - 1, first + k);
+      for (let k = 2; k < piece.length; k++) faces.push(first, first + k - 1, first + k);
     }
   }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)).setIndex(kept);
+  const [all, triangles] = [new Float32Array(positions.length + corners.length), new Uint32Array(count + faces.length)];
+  all.set(positions);
+  all.set(corners, positions.length);
+  triangles.set(kept.subarray(0, count));
+  triangles.set(faces, count);
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(triangles, 1));
 }
 
 /** A map of the holes for drawing the ground: so many points each way, over so much of the plan round its middle. */

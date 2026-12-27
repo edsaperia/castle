@@ -64,5 +64,5 @@ Ed's thieves each have a way in of their own, one of them from underneath ([#94]
 
 - With a quarter turn and `usual` rooms there is seldom a chamber that a stair fits in, so many of those castles have only sunken halls, or nothing.
 - Light wells open in courts, not in the ground outside the walls, where the moat, the road and the gardens are.
-- There is no water gate. On the rivers here the water stands about 2 m under the castle's ground, and a cellar's floor is 4 m down, so a way to the water would be under it, or have no roof. The coasts are cliffs.
+- There is no water gate. On the rivers here the water stands about 2 m under the castle's ground, and a cellar's floor is 4 m down, so a way to the water would be under it, or have no roof. The coasts are cliffs of some 30 m.
 - In about one castle in twenty with a secret passage it can come up nowhere, and has fallen in.

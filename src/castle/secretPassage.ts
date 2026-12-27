@@ -9,6 +9,8 @@ import { FLOOR, HALF_WALL } from './measures';
 import type { MeshMaker, Place } from './meshData';
 import { fallenStone, growTuft } from './ruins';
 
+/** Laid of the same rough slabs as the castle's paving: a stone that nothing else here is made of would take half a second to paint. */
+const STONE = 'Flagstone floor';
 /** Its walls' inner faces, and its crown over its floor: 1.3 m wide, and 2 m high in the middle. */
 const HALF_WIDTH = 0.32;
 const CROWN = 1;
@@ -43,6 +45,8 @@ const HILLSIDE = 0.16;
 /** The ground past its mouth is no steeper than this, and it keeps this far from a tree's middle. */
 const STEEPEST = 0.5;
 const OFF_TREES = 0.75;
+/** A tree further off than this hides nothing. */
+const BY_TREES = 6;
 
 /** The land where the passage goes, by place in plan. */
 export interface PassageLand {
@@ -79,9 +83,17 @@ const placeOn = ({ from, out }: Pick<SecretPassage, 'from' | 'out'>, along: numb
 const TRIES = [{ isByTrees: false, onward: 1.5, dry: 0.9 }, { isByTrees: true, onward: 1.5, dry: 0.9 }, { isByTrees: true, onward: 0.5, dry: 0.5 }] as const;
 
 /** Lays the passage under the land: null where the plan has none. Where it can come up nowhere, its roof has fallen in not far from the cellar. */
-export function layPassage(plan: FloorPlan, land: PassageLand, chance: (name: string) => number): SecretPassage | null {
+export function layPassage(plan: FloorPlan, all: PassageLand, chance: (name: string) => number): SecretPassage | null {
   const way = plan.underground?.wayUnder;
   if (!way) return null;
+  // Of all the wood, only the trees near its line matter.
+  const [[ax, ay], [bx, by]] = way.edge;
+  const isNear = ([x, y]: Point) => {
+    const [dx, dy] = [x - (ax + bx) / 2, y - (ay + by) / 2];
+    const along = Math.min(way.clearAt + FURTHEST, Math.max(way.clearAt, dx * way.out[0] + dy * way.out[1]));
+    return Math.hypot(dx - way.out[0] * along, dy - way.out[1] * along) < BY_TREES;
+  };
+  const land = { ...all, trees: all.trees.filter(isNear) };
   for (const one of TRIES) {
     const found = layOut(way, land, chance, one);
     if (found) return found;
@@ -126,7 +138,7 @@ function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => numb
     if (beside(dry).some(([x, y]) => land.isWet(x, y))) continue;
     if ([roofed, (roofed + end) / 2, end, end + 1].some((s) => land.isPlanted(...placeOn(line, s, 0)))) continue;
     const [ax, ay] = placeOn(line, (roofed + end) / 2, 0);
-    const nearTree = Math.min(...land.trees.map(([x, y]) => Math.hypot(x - ax, y - ay)), 20);
+    const nearTree = Math.min(...land.trees.map(([x, y]) => Math.hypot(x - ax, y - ay)), BY_TREES);
     // One can walk on from it: over no steep ground, and past no tree.
     const onward = Array.from({ length: Math.round(far / LOOK) + 1 }, (_, k) => placeOn(line, end + k * LOOK, 0));
     const heights = onward.map(([x, y]) => land.heightAt(x, y));
@@ -134,7 +146,7 @@ function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => numb
     if (!isByTrees && (land.trees.some(([x, y]) => onward.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < OFF_TREES)) || nearTree < OFF_TREES + (end - roofed) / 2)) continue;
     const isHillside = (ground[i - 2] - ground[i + 4]) / (6 * LOOK) > HILLSIDE;
     // Out of a hillside, in the wild, by a tree, and not a long way off.
-    const cost = (isHillside ? 0 : 3) + (beside(1.2).every(([x, y]) => land.isWild(x, y)) ? 0 : 2.5) + Math.min(nearTree, 6) * 0.4 + (end - clearAt) * 0.12 + (end - roofed) * 0.6 + chance(`mouth ${i}`) * 0.8;
+    const cost = (isHillside ? 0 : 3) + (beside(1.2).every(([x, y]) => land.isWild(x, y)) ? 0 : 2.5) + nearTree * 0.4 + (end - clearAt) * 0.12 + (end - roofed) * 0.6 + chance(`mouth ${i}`) * 0.8;
     if (!best || cost < best.cost) best = { cost, end, low, roofed, isHillside };
   }
   if (!best) return null;
@@ -237,8 +249,8 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
   for (let i = 1; i < rings.length; i++) for (let k = 1; k < OUTLINE.length; k++) {
     const [a, b, c, d] = [rings[i - 1][k - 1], rings[i][k - 1], rings[i][k], rings[i - 1][k]];
     // Four corners a little out of one plane.
-    maker.face('Rubble wall', [b, a, d]);
-    maker.face('Rubble wall', [b, d, c]);
+    maker.face(STONE, [b, a, d]);
+    maker.face(STONE, [b, d, c]);
   }
 
   // A casing round it in the earth, which nobody sees: the ground throws no shadow, and the sun would shine in by the walls' feet.
@@ -246,14 +258,14 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
     const [s, t] = [ringAt[i - 1], ringAt[i]];
     const [high, next] = [base[i - 1], base[i]].map((z) => z + CROWN + COVER);
     const foot = Math.min(lowest[i - 1], lowest[i]) - 0.3;
-    maker.face('Rubble wall', [at(s, CASING, high), at(t, CASING, next), at(t, -CASING, next), at(s, -CASING, high)]);
-    maker.face('Rubble wall', [at(s, CASING, foot), at(t, CASING, foot), at(t, CASING, next), at(s, CASING, high)]);
-    maker.face('Rubble wall', [at(t, -CASING, foot), at(s, -CASING, foot), at(s, -CASING, high), at(t, -CASING, next)]);
+    maker.face(STONE, [at(s, CASING, high), at(t, CASING, next), at(t, -CASING, next), at(s, -CASING, high)]);
+    maker.face(STONE, [at(s, CASING, foot), at(t, CASING, foot), at(t, CASING, next), at(s, CASING, high)]);
+    maker.face(STONE, [at(t, -CASING, foot), at(s, -CASING, foot), at(s, -CASING, high), at(t, -CASING, next)]);
   }
 
   // Closed round its two ends: against the back of the cellar's doorway, and under the edge of the ground.
   const close = (ring: readonly Place[], along: number, [low, high]: readonly [number, number], wide: number, isFacingOut: boolean) => {
-    const put = (corners: Place[]) => maker.face('Rubble wall', isFacingOut ? corners.reverse() : corners);
+    const put = (corners: Place[]) => maker.face(STONE, isFacingOut ? corners.reverse() : corners);
     const [right, left] = [at(along, wide, low), at(along, -wide, low)];
     const top = (k: number): Place => at(along, OUTLINE[k][0] * (wide / HALF_WIDTH), high);
     // Beside it, up to where the vault starts, and then over each piece of its outline.
@@ -273,13 +285,13 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
       fallenStone(maker, placeOn(passage, roofed - 0.12 - (1 - up / CROWN) * 0.9 * own('along'), off), -FLOOR + up - 0.12, 0.26 + 0.2 * own('size'), own('turn') * Math.PI, (own('tip') - 0.5) * 1.2);
     }
     const last = rings[count];
-    maker.face('Rubble wall', last);
+    maker.face(STONE, last);
     // The casing goes on past them, and is shut.
     const [far, top, foot] = [roofed + 0.6, -FLOOR + CROWN + 0.25, -FLOOR - 0.3];
-    maker.face('Rubble wall', [at(roofed, CASING, top), at(far, CASING, top), at(far, -CASING, top), at(roofed, -CASING, top)]);
-    maker.face('Rubble wall', [at(roofed, CASING, foot), at(far, CASING, foot), at(far, CASING, top), at(roofed, CASING, top)]);
-    maker.face('Rubble wall', [at(far, -CASING, foot), at(roofed, -CASING, foot), at(roofed, -CASING, top), at(far, -CASING, top)]);
-    maker.face('Rubble wall', [at(far, CASING, foot), at(far, -CASING, foot), at(far, -CASING, top), at(far, CASING, top)]);
+    maker.face(STONE, [at(roofed, CASING, top), at(far, CASING, top), at(far, -CASING, top), at(roofed, -CASING, top)]);
+    maker.face(STONE, [at(roofed, CASING, foot), at(far, CASING, foot), at(far, CASING, top), at(roofed, CASING, top)]);
+    maker.face(STONE, [at(far, -CASING, foot), at(roofed, -CASING, foot), at(roofed, -CASING, top), at(far, -CASING, top)]);
+    maker.face(STONE, [at(far, CASING, foot), at(far, -CASING, foot), at(far, -CASING, top), at(far, CASING, top)]);
     return;
   }
   close(rings[count], roofed, [lowest[count] - 0.05, Math.min(...rim[0]) + KERB.high], HALF_WIDTH + 0.001, true);
@@ -292,16 +304,16 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
       const [a, b] = [rim[i - 1][k] + KERB.high, rim[i][k] + KERB.high];
       const low = Math.min(floorOf(passage, s), floorOf(passage, t - 1e-6)) - 0.1;
       const turned = (corners: Place[]) => (side > 0 ? corners : corners.reverse());
-      maker.face('Rubble wall', turned([at(t, near, low), at(s, near, low), at(s, near, a), at(t, near, b)]));
-      maker.face('Rubble wall', turned([at(t, near, b), at(s, near, a), at(s, far, a), at(t, far, b)]));
-      maker.face('Rubble wall', turned([at(s, far, a - KERB.high - 0.12), at(t, far, b - KERB.high - 0.12), at(t, far, b), at(s, far, a)]));
+      maker.face(STONE, turned([at(t, near, low), at(s, near, low), at(s, near, a), at(t, near, b)]));
+      maker.face(STONE, turned([at(t, near, b), at(s, near, a), at(s, far, a), at(t, far, b)]));
+      maker.face(STONE, turned([at(s, far, a - KERB.high - 0.12), at(t, far, b - KERB.high - 0.12), at(t, far, b), at(s, far, a)]));
     }
   }
   // Over the end of its roof.
   const [lip, back] = [Math.min(...rim[0]) + KERB.high, roofed - KERB.wide];
   const wide = HALF_WIDTH + KERB.wide;
-  maker.face('Rubble wall', [at(roofed, wide, lip), at(roofed, -wide, lip), at(back, -wide, lip), at(back, wide, lip)].reverse());
-  maker.face('Rubble wall', [at(back, wide, lip - 0.2), at(back, -wide, lip - 0.2), at(back, -wide, lip), at(back, wide, lip)]);
+  maker.face(STONE, [at(roofed, wide, lip), at(roofed, -wide, lip), at(back, -wide, lip), at(back, wide, lip)].reverse());
+  maker.face(STONE, [at(back, wide, lip - 0.2), at(back, -wide, lip - 0.2), at(back, -wide, lip), at(back, wide, lip)]);
 
   hide(maker, passage, chance, mouth);
 }
