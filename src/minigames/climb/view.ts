@@ -43,7 +43,8 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
   const { climb: { holds, wall } } = run;
   const own = new THREE.Group();
   group.add(own);
-  const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), carried);
+  // A little light of their own, so that a hold can be told from the wall on the darkest night.
+  const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x2b2115 }), carried);
   const [ring, round] = [softPicture('ring'), softPicture('round')];
   const shapes: Record<Shape, () => THREE.BufferGeometry> = { stone: stoneHold, ledge: ledgeHold, loose: looseHold, ivy: ivyHold, beam: beamHold, socket: socketHold };
   const meshes = new Map((Object.keys(shapes) as Shape[]).map((shape) => {

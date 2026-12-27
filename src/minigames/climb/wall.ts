@@ -28,6 +28,8 @@ export interface ClimbWall {
   readonly width: number;
   /** The height of the ground, or the water, before it: the lowest a climb can start. */
   readonly foot: number;
+  /** How far out from it the air is free. */
+  readonly air: number;
   /** The height of the walk along its top. */
   readonly walk: number;
   /** Where a climb can come over the top. */
@@ -42,8 +44,9 @@ const NARROWEST = metres(6);
 const WIDEST = metres(14);
 /** A corner sharper than this hides what is round it. */
 const SHARPEST = (50 * Math.PI) / 180;
-/** Free air needed before the wall, for the camera. */
-const AIR = metres(6.5);
+/** The free air wanted before the wall, for the camera, and the least that will do. */
+const AIR = metres(5.6);
+const LEAST_AIR = metres(3.6);
 /** What stands out or in by more than this is not bare wall. */
 const UNEVEN = metres(0.09);
 /** A buttress further out than this cannot be got round. */
@@ -200,16 +203,19 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
 
   // The ground before it: the highest, so that no part of the climb is in it.
   let foot = -Infinity;
+  let air = AIR;
   for (let u = metres(0.5); u < width; u += metres(1)) {
     const { x, z } = placeOn({ pieces }, u, 0, metres(1.4));
     foot = Math.max(foot, level.surfaceBelow(x, z, metres(3), metres(-60)) ?? metres(-1));
     // Air for the camera, at two heights.
     for (const v of [0.3 * walk, 0.85 * walk]) {
-      const { x, y, z, yaw } = placeOn({ pieces }, u, v, FURTHEST_OUT + metres(0.2));
-      if (level.cast!(x, y, z, Math.sin(yaw), 0, Math.cos(yaw), AIR)) return undefined;
+      const near = FURTHEST_OUT + metres(0.2);
+      const { x, y, z, yaw } = placeOn({ pieces }, u, v, near);
+      const hit = level.cast!(x, y, z, Math.sin(yaw), 0, Math.cos(yaw), AIR);
+      if (hit) air = Math.min(air, near + hit.distance);
     }
   }
-  if (foot > metres(2)) return undefined;
+  if (air < LEAST_AIR || foot > metres(2)) return undefined;
   foot = Math.max(foot, metres(-1));
 
   const hung = run.flatMap((one) => coversOn(covers, one));
@@ -252,7 +258,7 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
     }
   }
   if (!tops.length) return undefined;
-  return { pieces, width, foot, walk, tops, proud };
+  return { pieces, width, foot, air, walk, tops, proud };
 }
 
 /** Part of a run no wider than a climb wants. */

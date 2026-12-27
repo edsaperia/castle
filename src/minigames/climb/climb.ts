@@ -431,7 +431,7 @@ export function startClimb(climb: Climb): ClimbRun {
       timing = time < fumbledUntil ? 0 : clamp(1 - since / (own.late * kindness()));
       const own1 = pick(push, furthestNow(timing > 0), true);
       if (own1 !== undefined) aim = { hold: own1, needsSpring: false };
-      else {
+      else if (Math.hypot(push.u, push.v) > PUSH) {
         const further = pick(push, furthestNow(true), true);
         if (further !== undefined) aim = { hold: further, needsSpring: true };
       }

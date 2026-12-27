@@ -79,6 +79,8 @@ export function climbIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Ro
   }
 }
 
+/** The camera keeps out of what stands before the wall. */
+const outOf = ({ air }: ClimbWall) => Math.min(CAMERA.out, air - metres(0.4));
 const viewFrom = (wall: ClimbWall, u: number, v: number, out: number, pitch: number): View => ({ ...placeOn(wall, u, v, out), pitch });
 
 /** Where a climb begins: the climber's feet and the way they face, and where the camera is then. */
@@ -87,7 +89,7 @@ export function climbStart(climb: Climb): { body: Spot; camera: View } {
   const u = first.u + Math.sign(top.u - first.u) * CAMERA.ahead;
   return {
     body: { ...placeOn(wall, first.u, first.v - PAWS_UP, OUT.stands) },
-    camera: viewFrom(wall, u, first.v + CAMERA.over, CAMERA.out, CAMERA.pitch),
+    camera: viewFrom(wall, u, first.v + CAMERA.over, outOf(wall), CAMERA.pitch),
   };
 }
 
@@ -168,7 +170,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
-      const want = { u: isOver ? top.u : u + lead(spot.u, to?.u), v: v + CAMERA.over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)) + (isOver ? metres(1.4) : 0), out: CAMERA.out + clearanceAt(wall, u, v) * 0.5 };
+      const want = { u: isOver ? top.u : u + lead(spot.u, to?.u), v: v + CAMERA.over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)) + (isOver ? metres(1.4) : 0), out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0) };
       const share = seen ? 1 - Math.exp(-CAMERA.eases * seconds) : 1;
       seen ??= want;
       seen = { u: seen.u + (want.u - seen.u) * share, v: seen.v + (want.v - seen.v) * share, out: seen.out + (want.out - seen.out) * share };

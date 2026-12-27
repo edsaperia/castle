@@ -33,8 +33,9 @@ export interface MinigamePlay {
   view<Own extends View>(own: Own, seconds: number): Own;
   /** Draws the minigame's own things. */
   draw(seconds: number, paws: { x: number; y: number; z: number }): void;
-  /** For the browser checks. */
+  /** For the browser checks: what is under way, and how fast time goes in it: 0 holds it still. */
   readonly playing: Playing | undefined;
+  pace: number;
 }
 
 /** How long the camera takes to go back to the page's own. */
@@ -114,6 +115,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   return {
     get isPlaying() { return playing !== undefined && playing.result === undefined; },
     get playing() { return playing; },
+    pace: 1,
     open(next, sky) {
       stop();
       castle = next;
@@ -125,7 +127,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const own = playing;
       if (!own) return;
       if (press) isPressed = true;
-      walk.advance(seconds, STAND_STILL, (player): Player => {
+      walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
         own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held !== 0 || press });
         isPressed = false;
         const { x, y, z, yaw, standing, vy } = own.body;
