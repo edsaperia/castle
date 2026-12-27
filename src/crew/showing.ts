@@ -3,13 +3,13 @@ import { metres } from '../scale';
 import { placePlayer, type Player } from '../player/movement';
 import type { Doing } from './acts';
 
-/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, or a thing carried. */
-export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | undefined;
+/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, a thing carried, a table with one on it, or a sill ahead or under it. */
+export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | 'table' | 'sill ahead' | 'sill under' | undefined;
 export interface Showing {
   readonly name: string;
   readonly set?: Set;
-  /** At `t` seconds. The animal is drawn `up` over the floor, in grid units, or on it. */
-  at(t: number): { player: Player; doing?: Doing; up?: number };
+  /** At `t` seconds. The animal is drawn `up` over the floor, in grid units, or on it, and has a thing between its paws if it `holds` one. */
+  at(t: number): { player: Player; doing?: Doing; up?: number; holds?: boolean };
 }
 
 const GRAVITY = metres(9.81);
@@ -40,6 +40,17 @@ function overALedge(t: number): ReturnType<Showing['at']> {
   return { player: player({ y: metres(0.7 * EDGE + 1.2), z: metres(-0.7) }) };
 }
 
+/** Metres up of the table that the page shows a thing taken from. */
+export const SHOWN_TABLE = 0.75;
+/** Something off a table, looked at, and put away, over and over. The times are the clips' own (`art/storybook/acting.py`). */
+function takesAndHides(t: number): ReturnType<Showing['at']> {
+  const into = t % 4;
+  const doing: Doing = into < 2 ? { play: 'take', tableAt: SHOWN_TABLE, ...(into > 1.5 && { feels: 'delighted' }) } : into < 2.9 ? { play: 'put away', feels: 'sly' } : {};
+  return { player: player(), doing, holds: into > 0.55 && into < 2.42 };
+}
+/** A clip played for so long, and a rest of a second before it is played again. */
+const plays = (play: string, seconds: number, up = 0) => (t: number): ReturnType<Showing['at']> => ({ player: player(), ...(up && { up }), doing: t % (seconds + 1) < seconds ? { play } : {} });
+
 export const SHOWINGS: readonly Showing[] = [
   { name: 'Standing', at: () => ({ player: player() }) },
   { name: 'Walking', at: going(metres(1.4)) },
@@ -48,7 +59,6 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Creeping', at: going(metres(0.9), { crouching: true }) },
   { name: 'Jumping', at: leaps(metres(3.13), 1.6) },
   { name: 'Falling', at: (t) => ({ player: player({ y: -t, vy: metres(-6), standing: false }), up: OFF }) },
-  { name: 'Flying', at: (t) => ({ player: player({ z: -4 * t, y: -t, vy: t % 3 < 0.4 ? 1 : metres(-2), standing: false }), doing: { flies: { left: 0.6 * Math.sin(t), up: 0.35 * Math.sin(t * 0.7) } }, up: OFF }) },
   { name: 'Climbing', set: 'wall', at: (t) => ({ player: player({ y: metres(0.7) * t, standing: false }), doing: { hold: { on: 'wall', out: [0, 1] } }, up: OFF }) },
   { name: 'Hanging', set: 'ceiling', at: (t) => ({ player: player({ z: metres(-0.6) * t, standing: false }), doing: { hold: { on: 'ceiling' } }, up: OFF }) },
   { name: 'On the rope', set: 'rope', at: (t) => ({ player: player({ y: metres(1.2) * t, standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: false } }, up: OFF }) },
@@ -60,5 +70,13 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Looking about', at: (t) => ({ player: player({ yaw: Math.sin(t * 0.8) * 0.9 }) }) },
   { name: 'Over a ledge', at: (t) => overALedge(t % 2.4) },
   { name: 'Sitting', at: () => ({ player: player(), doing: { play: 'sit' } }) },
+  { name: 'Taking from a table', set: 'table', at: takesAndHides },
+  { name: 'Waving the next on', at: plays('wave on', 1.5) },
+  // What only one of them does; the others stand.
+  { name: 'Out over a sill (fox)', set: 'sill ahead', at: plays('out over the sill', 2.6, metres(0.9)) },
+  { name: 'On to a sill (fox)', set: 'sill under', at: plays('on to the sill', 1.4, metres(1.4)) },
+  { name: 'Flying (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, standing: false }), doing: { play: 'fly' }, up: OFF }) },
+  { name: 'Gliding (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, vy: metres(-1), standing: false }), doing: { play: 'glide', banks: Math.sin(t * 1.2), flies: { left: 0.5 * Math.sin(t * 1.2), up: 0.25 * Math.sin(t * 0.7) } }, up: OFF }) },
+  { name: 'Out of a hole (dachshund)', at: plays('out of the hole', 2.9) },
   ...(['alert', 'sly', 'afraid', 'delighted', 'straining'] as const).map((feels) => ({ name: `Feeling ${feels}`, at: () => ({ player: player(), doing: { feels } }) })),
 ];

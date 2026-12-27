@@ -10,7 +10,7 @@ ground, so that the feet stay where they are put. `loops` goes round.
 import math
 import numpy as np
 import fox_shape as F
-from acting import Actor, ease, hold as _hold, keys, lifted, repertoire, step, wave
+from acting import Actor, Taking, through, ease, hold as _hold, keys, lifted, repertoire, step, wave
 from crewkit import A, euler, lerp, rx
 
 CLIPS, clip = repertoire()
@@ -628,3 +628,166 @@ def sit(t):
     a.ears(3, 3)
     a.cloth(12)
     return a
+
+
+# ---------------------------------------------------------------- for the scenes of a heist
+
+HELD = (.100, -.345, F.RIG.at('armL')[2] - .060)
+
+
+def taking(t, h):
+    """Unhurried: a lean, two paws, and up into the light with it, to see whether it is as good as they said."""
+    k = Taking(t)
+    low = 1 - (h - .6) / .3
+    a = Actor(F, at=(0, .035 * k.lean, -(.012 + .055 * low * k.lean)), hips=(k.lean * (15 + 17 * low), 0, 0), spine=(k.lean * (5 + 4 * low) - 1, 0, 3 * k.look), chest=(k.lean * 8 - 4 - 3 * k.up, 0, 5 * k.look), neck=(2 - 5 * k.lean, 0, 0))
+    a.foot('L', .085, -.085, 0, 0, 14, 10 * k.lean).foot('R', .085, .055, 0, 12 * k.lean, 10, 8 * k.lean)
+    a.level_head((13 * k.lean * (1 + low * .5) + 15 * k.up, -12 * k.look, 7 * k.look), .9)
+    a.take(k, (.150, -.150, F.RIG.at('armL')[2] - .26), (.095, -m(.46), m(h + .082)), HELD)
+    a.curl(.12 + .5 * k.grip)
+    a.tail(-44 + 14 * k.lean, 10, 16, 5, wag=4 * k.look, t=t, tip=.35)
+    a.ears(3 + 5 * k.up - 4 * k.lean, 3)
+    return a.cloth(4 * k.lean + 1)
+
+
+clip('take', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .6))
+clip('take high', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .9))
+
+
+@clip('put away', .9, 27, marks={'gone': .42})
+def put_away(t):
+    """A turn of the shoulder, and it is under the cape as if it had never been anywhere else; the paw comes out empty and goes to its hip."""
+    k = float(keys(t, (0, 0), (.42, 1), (.52, 1), (1, 0)))
+    off = ease((t - .50) / .45)
+    a = Actor(F, at=(-.030 * off, .004, -.012), hips=(-2 * off, -6 * off, -7 * off - 6 * k), spine=(-1, 5 * off, 3 * off - 8 * k), chest=(-7 + 2 * off, 3 * off, 7 * off - 13 * k), neck=(2, 0, 0))
+    a.foot('L', lerp(.085, .125, off), lerp(-.085, -.075, off), .012 * math.sin(math.pi * off), 0, 14 + 8 * off, 12 * off).foot('R', .082, lerp(.055, .020, off), 0, 0, 10)
+    a.level_head((15 - 17 * off, -3 * off, 24 * k - 3 * off), .9)
+    # Both paws, with what is between them, to its left side under the cape's edge; then the left lingers and the right goes to its hip.
+    z = F.RIG.at('armL')[2]
+    away = {'L': A(.215, -.060, z - .190), 'R': A(-.120, -.150, z - .180)}
+    ends = {'L': A(HAND_REST[0] + .010, HAND_REST[1], HAND_REST[2] + .01), 'R': A(.168, -.018, HIP + .125)}
+    end_d = {'L': (A(.30, -.51, -.70), A(-1, -.1, -.12)), 'R': (A(-.55, -.55, -.6), A(-1, .35, 0))}
+    mid_d = {'L': (A(.10, -.25, -1), A(-1, -.3, 0)), 'R': (A(-1, .1, -.25), A(0, .8, -.6))}
+    go = ease(t / .42)
+    for s in 'LR':
+        at = lerp(lerp(A(*HELD), away[s], go), ends[s], off) + A(0, -.05, 0) * (math.sin(math.pi * go) if t < .42 else 0) + A(0, -.07, 0) * math.sin(math.pi * off)
+        d = lerp(lerp(A(-.35, -1, .25), mid_d[s][0], go), end_d[s][0], off)
+        palm = lerp(lerp(A(-1, .12, .15), mid_d[s][1], go), end_d[s][1], off)
+        a.hand(s, at, (1, .6, -.2), d, palm)
+    a.curl(.62 - .37 * off, .62 - .12 * off)
+    a.tail(-44, 10 + 10 * off, 16 + 3 * off, 5 + 2 * off, wag=5 * k, t=t, tip=.35)
+    a.ears(8 - 5 * off, 3)
+    return a.cloth(1 + 9 * k, 0, 5 * k, t)
+
+
+@clip('wave on', 1.5, 36)
+def wave_on(t):
+    """After you: to its left, two turns of the wrist, and a small bow with the last of them."""
+    k = float(keys(t, (0, 0), (.22, 1), (.80, 1), (1, 0)))
+    flick = sum(max(0, math.sin(math.pi * (t - s) / .20)) for s in (.26, .52) if s < t < s + .20)
+    bow = float(keys(t, (0, 0), (.50, 0), (.66, 1), (.80, .6), (1, 0)))
+    b = 1 - k
+    a = Actor(F, at=(-.030, .004, -.012 - .01 * bow), hips=(-2 + 6 * bow, -6, -7 + 10 * k), spine=(-1 + 3 * bow, 5, 3 + 8 * k), chest=(-5 + 5 * bow, 3, 7 + 10 * k), neck=(3, 0, 4 * k))
+    a.foot('L', .125, -.075, 0, 0, 22, 12).foot('R', .080, .020, 0, 0, 10)
+    a.level_head((-1 + 7 * bow, -3 - 5 * k, -3 + 48 * k), .9)
+    a.hand('R', (.168, -.018, HIP + .125), (1, .55, -.05), (-.55, -.55, -.6), (-1, .35, 0))
+    z = F.RIG.at('armL')[2]
+    x, y, zz = HAND_REST
+    # The paw goes out, palm up, and draws the air in after it.
+    out = lerp(A(.310, -.220, z + .030), A(.262, -.270, z + .080), flick)
+    a.hand('L', lerp(A(x + .01, y, zz + .01), out, k) + A(.04, -.06, 0) * math.sin(math.pi * k), (.8, .7, -.5), lerp(A(.30, -.51, -.70), lerp(A(.75, -.65, .15), A(-.35, -.50, .80), flick), k), lerp(A(-1, -.1, -.12), lerp(A(-.25, .1, 1), A(-.75, .6, .3), flick), k))
+    a.curl(.25 * b + .15 + .35 * flick, .5)
+    a.tail(-46, 20, 19, 7, wag=8 * k, t=t, n=2, along=.07, tip=.35)
+    a.ears(3 + 6 * k, 2)
+    return a.cloth(1.5 + 3 * bow)
+
+
+def legs(a, l, r):
+    """Its feet, given as from its hips when it stands: forward, knees and all, whichever way up it is."""
+    R = a.p.solved['hips'][0]
+    for s, (at, pitch) in (('L', l), ('R', r)):
+        x, y, z = at
+        a.leg(s, a.spot(s, at, 'hips') * A(1 if s == 'L' else -1, 1, 1), R @ A(0, -1, .1), R @ euler(pitch, 0, 0))
+    return a
+
+
+SILL, NEAR, FAR = m(.90), -m(.35), -m(.70)
+
+
+def over_sill(t):
+    z = F.RIG.at('armL')[2]
+    a0 = upright()
+    hang_arm(a0, 'L', 0, 0, 0, .3), hang_arm(a0, 'R')
+    a0.curl(.2)
+
+    def grip(a, y=NEAR - .06, x=.17, turned=1):
+        for s in 'LR':
+            a.put(s, (x * turned, y, SILL + .050), (.9 * turned, .5 * turned, -.2), (0, -turned, .05), (0, 0, -1))
+        return a.curl(.25)
+    a1 = Actor(F, at=(0, -.02, -.050), hips=(16, 0, 0), spine=(4, 0, 0), chest=(4, 0, 0))
+    a1.foot('L', .085, -.06, 0, 10, 10, 10).foot('R', .085, .07, 0, 24, 10, 10)
+    grip(a1).level_head((2, 0, 0)).tail(-34, 0, 12, 0, tip=.35).cloth(4)
+    # Up, on its arms, with its knees to its chest.
+    a2 = Actor(F, at=(0, NEAR - .04, SILL - .33), hips=(26, 0, 26), spine=(6, 0, 0), chest=(2, 0, -10))
+    legs(a2, ((.10, -.22, .28), 20), ((.10, -.10, .20), 40))
+    grip(a2).level_head((-2, 0, 10)).tail(-64, 0, 10, 0, tip=.35).cloth(14)
+    # Sat sideways on it, one leg out already, looking out at the night.
+    a3 = Actor(F, at=(.02, (NEAR + FAR) / 2, SILL + .105 - HIP), whole=(0, 0, 78), hips=(-6, 0, 0), spine=(-2, 0, 0), chest=(-4, 0, -14))
+    legs(a3, ((.10, -.34, .40), -20), ((.12, -.27, .30), 10))
+    a3.hand('L', (.235, .06, .62), (1, .5, .1), (.25, .1, -1), (-.3, -1, -.2)).hand('R', (.150, -.25, .64), (1, .4, -.2), (-.3, -1, -.3), (-.4, .1, -1)).curl(.2)
+    a3.level_head((-4, 0, -40)).tail(-30, 60, 14, 9, tip=.35).cloth(2)
+
+    def hung(dip=0., look=(0, 0, 0), ears=0., tail=0.):
+        """Outside, by its paws, with no more than its face over the edge."""
+        a = Actor(F, at=(0, FAR - .165, SILL - (z + .02) - dip), whole=(0, 0, 180), hips=(-4, 0, 0), spine=(2, 0, 0), chest=(2, 0, 0))
+        legs(a, ((.09, -.06, .06), 40), ((.09, .02, .03), 50))
+        grip(a, FAR + .075, .19, -1)
+        a.p.rots['head'] = euler(*look)
+        a.p._one('head'), a.p._below('head')
+        return a.ears(ears, 4).tail(-60 + tail, 0, 6, 0, tip=.35).cloth(2)
+    a4 = hung(0, (-4, 0, 0))
+    a5 = hung(.0, (-2, 9, 24), 4, 6)
+    a6 = hung(.05, (6, 0, 0), 10, 10)
+    gone = Actor(F, at=(0, FAR - .22, SILL - (z + .02) - 1.35), whole=(0, 0, 180), hips=(4, 0, 0), chest=(2, 0, 0))
+    legs(gone, ((.10, -.12, .12), 30), ((.10, .02, .08), 40))
+    for s in 'LR':
+        gone.hand(s, (.230, -.16, z + .22), (1, .4, .2), (.2, -.3, 1), (-.4, -1, 0))
+    gone.curl(.05).level_head((-10, 0, 0)).ears(-16, 6).tail(40, 0, -6, 0, tip=.35).cloth(40)
+    fall = max(0, (t - .88) / .12) ** 2
+    if t > .88:
+        # Let go of, it falls faster and faster.
+        from acting import Between
+        return Between(a6, gone, fall, F.RIG)
+    return through(t, F.RIG, (0, a0), (.13, a1), (.17, a1), (.29, a2), (.40, a3), (.50, a3), (.63, a4), (.67, a4), (.74, a5), (.80, a5), (.88, a6))
+
+
+clip('out over the sill', 2.6, 52)(over_sill)
+
+
+@clip('on to the sill', 1.4, 35)
+def on_to_sill(t):
+    """From its paws: a swing, a pull, a knee, and there it is, down on the sill with its tail coming after."""
+    z = F.RIG.at('armL')[2]
+    edge = m(.25)
+
+    def grip(a, y=edge - .070, x=.17):
+        for s in 'LR':
+            a.put(s, (x, y, .050), (1, .5, .2 if a.p.solved['armL'][1][2] > .1 else -.5), (0, -1, .05), (0, 0, -1))
+        return a.curl(.25)
+    hang_ = Actor(F, at=(0, edge + .200, -(z + .100)), hips=(4, 0, 0), chest=(2, 0, 0))
+    legs(hang_, ((.10, -.04, .07), 40), ((.10, .04, .05), 48))
+    grip(hang_).level_head((-26, 0, 0)).tail(-62, 0, 6, 0, tip=.35).cloth(2)
+    dip = Actor(F, at=(0, edge + .235, -(z + .150)), hips=(-8, 0, 0), chest=(4, 0, 0))
+    legs(dip, ((.10, -.20, .20), 30), ((.10, -.12, .14), 40))
+    grip(dip).level_head((-20, 0, 0)).tail(-50, 0, 8, 0, tip=.35).cloth(6)
+    up = Actor(F, at=(0, edge + .130, -.560), hips=(30, 0, 0), spine=(8, 0, 0), chest=(6, 0, 0))
+    legs(up, ((.10, .02, .05), 50), ((.10, -.10, .12), 40))
+    grip(up).level_head((-4, 0, 0)).tail(-80, 0, 6, 0, tip=.35).cloth(12)
+    # Half way up, the elbows out and the paws still flat on it.
+    half = Actor(F, at=(0, edge + .185, -.800), hips=(14, 0, 0), spine=(4, 0, 0), chest=(6, 0, 0))
+    legs(half, ((.10, -.08, .12), 40), ((.10, -.10, .13), 40))
+    grip(half).level_head((-10, 0, 0)).tail(-66, 0, 7, 0, tip=.35).cloth(9)
+    knee = Actor(F, at=(0, edge + .010, -.270), hips=(52, 0, 6), spine=(6, 0, 0), chest=(4, 0, 0))
+    legs(knee, ((.13, -.33, .42), 30), ((.10, .06, .07), 60))
+    grip(knee, edge - .200, .19).level_head((-4, 0, 0)).tail(-70, 0, 8, 0, tip=.35).cloth(14)
+    end = crouch(0)
+    return through(t, F.RIG, (0, hang_), (.16, dip), (.30, half), (.44, up), (.66, knee), (.94, end), (1, end))

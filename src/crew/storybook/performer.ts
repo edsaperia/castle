@@ -8,7 +8,7 @@ import { METRES_PER_UNIT } from '../../scale';
 import type { Doing, Feeling } from '../acts';
 
 /** What the performer needs to know of each clip. */
-export type Repertoire = Readonly<Record<string, { readonly seconds: number; readonly loops: boolean; readonly goes: number; readonly lands: readonly number[] }>>;
+export type Repertoire = Readonly<Record<string, { readonly seconds: number; readonly loops: boolean; readonly goes: number; readonly lands: readonly number[]; readonly marks: Readonly<Record<string, number>>; readonly isAway: readonly [boolean, boolean] }>>;
 
 /** A clip `at` 0 to 1 through itself, laid by `weight` over the parts of its layer before it. */
 export interface PlayedClip { readonly clip: string; readonly at: number; readonly weight: number }
@@ -104,6 +104,8 @@ const MIDDLE = 0.7;
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
+/** Metres over the feet of the things that `take` and `take high` are made for. */
+const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
 /** The furthest the head turns towards where the camera looks, and how much of the way. */
 const NECK = 1.0;
 const NOD = 0.45;
@@ -145,6 +147,8 @@ interface Act {
   weight: number;
   /** A share a second. */
   readonly comes: number;
+  /** The clip it was asked to play, if that is what it is doing. */
+  readonly clip?: string;
 }
 type State = 'ground' | 'jump' | 'fall' | 'wall' | 'ceiling' | 'rope' | 'play';
 
@@ -172,8 +176,9 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
 
   let [reach, along, under, pawOver] = [0, 0, 0, 0];
   let [upShare, sideShare, underShare, ropeShare, pulled] = [0, 0, 0, 0, 0];
-  let played = 'sit';
-  let playedAt = 0;
+  let banked = 0;
+  /** How much of `take` is from a high table. */
+  let high = 0.5;
   let tilt: Performance['tilt'] = { ahead: 0, left: 0 };
 
   let [carry, aim, aimUp, sinceShot] = [0, 0, 0, 10];
@@ -204,7 +209,8 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   const leave = (...names: string[]) => { for (const one of once) if (names.includes(one.clip)) one.isLeaving = true; };
 
   /** The clips of a state, the first of them whole. */
-  function clipsOf(state: string): PlayedClip[] {
+  function clipsOf(own: Act): PlayedClip[] {
+    const state = own.name;
     const loop = (clip: string) => (time / clips[clip].seconds) % 1;
     const round = (at: number) => ((at % 1) + 1) % 1;
     const act = states.filter(({ name }) => name === state).at(-1)!;
@@ -214,7 +220,14 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       case 'wall': return [{ clip: 'cling', at: loop('cling'), weight: 1 }, { clip: 'climb', at: round(reach), weight: ease(upShare) }, { clip: 'climb along', at: round(along), weight: ease(sideShare) }];
       case 'ceiling': return [{ clip: 'hang', at: loop('hang'), weight: 1 }, { clip: 'hang along', at: round(under), weight: ease(underShare) }];
       case 'rope': return [{ clip: 'rope still', at: loop('rope still'), weight: 1 }, { clip: 'rope', at: round(pawOver), weight: ease(ropeShare) }, { clip: 'rope pulled', at: loop('rope pulled'), weight: ease(pulled) }];
-      case 'play': return [{ clip: played, at: clips[played].loops ? (playedAt / clips[played].seconds) % 1 : Math.min(1, playedAt / clips[played].seconds), weight: 1 }];
+      case 'play': {
+        const clip = own.clip!;
+        const at = clips[clip].loops ? (own.since / clips[clip].seconds) % 1 : Math.min(1, own.since / clips[clip].seconds);
+        const also = (name: string, weight: number) => (weight > 0 && has(name) ? [{ clip: name, at, weight }] : []);
+        if (clip === 'take') return [{ clip, at, weight: 1 }, ...also('take high', high)];
+        if (clip === 'glide') return [{ clip, at, weight: 1 }, ...also('bank left', banked), ...also('bank right', -banked)];
+        return [{ clip, at, weight: 1 }];
+      }
       default: {
         const own = once.filter(({ clip }) => STANDING.includes(clip)).map(({ clip, at, weight, most }) => ({ clip, at, weight: ease(weight) * most }));
         return [
@@ -240,7 +253,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
 
   function compose(): Performance {
     const fours = onFours();
-    const layers: Layer[] = states.map(({ name, weight }, i) => ({ clips: clipsOf(name), weight: i === 0 ? 1 : ease(weight), on: 'all' as const }));
+    const layers: Layer[] = states.map((act, i) => ({ clips: clipsOf(act), weight: i === 0 ? 1 : ease(act.weight), on: 'all' as const }));
     if (carry > 0.001 && has('carry')) layers.push({ clips: [{ clip: 'carry', at: (time / clips.carry.seconds) % 1, weight: 1 }], weight: ease(carry) * (1 - fours), on: 'paws' });
     if (aim > 0.001 && has('aim')) {
       const kick = Math.min(1, sinceShot / clips.shot.seconds);
@@ -304,16 +317,17 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       else state = fallingFor > 0.12 || now !== 'ground' ? 'fall' : 'ground';
     }
     if (standing || hold) fallingFor = 0;
-    if (state === 'play' && doing.play !== played) {
-      [played, playedAt] = [doing.play!, 0];
-      if (states[states.length - 1].name === 'play') states.push({ name: 'play', since: 0, weight: 0, comes: 4 });
-    } else if (state === 'play') playedAt += seconds;
-    if (states[states.length - 1].name !== state) {
-      if (state === 'play') playedAt = 0;
+    banked = toward(banked, clamp(doing.banks ?? 0, -1, 1), 7);
+    if (doing.tableAt !== undefined) high = clamp((doing.tableAt - LOW_TABLE) / (HIGH_TABLE - LOW_TABLE), 0, 1);
+    const clip = state === 'play' ? doing.play : undefined;
+    const latest = states[states.length - 1];
+    if (latest.name !== state || latest.clip !== clip) {
+      // One that begins or ends with its body away from its place is cut to, and from: whoever asks for it puts it where that is.
+      const isCut = (clip !== undefined && clips[clip].isAway[0]) || (latest.clip !== undefined && clips[latest.clip].isAway[latest.since * 2 < clips[latest.clip].seconds ? 0 : 1]);
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: temper.swingsUp ?? 3.4, rope: 5.5, play: 4 }[state];
-      states.push({ name: state, since: 0, weight: 0, comes });
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: temper.swingsUp ?? 3.4, rope: 5.5, play: clip === 'fly' || clip === 'glide' ? 2.6 : 4 }[state];
+      states.push({ name: state, since: 0, weight: isCut ? 1 : 0, comes, ...(clip && { clip }) });
     }
     for (const act of states) {
       act.since += seconds;
@@ -447,7 +461,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     blink = into > 0 && into < 1 ? (into < 0.4 ? ease(into / 0.4) : 1 - ease((into - 0.4) / 0.6)) : 0;
 
     // The eyes go first and the head after them, to where the camera looks.
-    const looksAbout = isStill && (onFoot || state === 'play') && !isPlaying('preen') && !isPlaying('look');
+    const looksAbout = isStill && (onFoot || clip === 'sit') && !isPlaying('preen') && !isPlaying('look');
     if (time > glance.until) glance = { left: rng() < 0.45 ? 0 : (rng() - 0.5) * 1.1, up: (rng() - 0.5) * 0.5, until: time + 0.7 + rng() * 2.4 };
     const [wantLeft, wantUp] = looksAbout || aim > 0.5
       ? [clamp(cue.lookLeft, -NECK, NECK) * HEAD_FOLLOWS, clamp(cue.lookUp, -NOD, NOD) * 0.6]

@@ -8,6 +8,7 @@ import type { Round } from '../frame';
 import type { Body, Minigame, Playing } from '../minigame';
 import { findCourse, openingAt, openingsOf, sizeOf, type OpenWindow } from './course';
 import { startGlide, type GlideRun } from './glide';
+import { FLAP } from './measures';
 import { beside, layGlide, wayAt, type Glide } from './hoops';
 import { createGlideEars } from './sounds';
 import { createGlideView, type GlideView } from './view';
@@ -79,12 +80,12 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
   function body(): Body {
     const { at, yaw, slope, lean, landing, sinceFlap } = run;
     const flying = { left: lean * (isStill ? LEANS.less : LEANS.full), up: slope * 0.75 };
-    if (run.doing === 'flies') return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: false, vy: sinceFlap < 0.45 ? 1 : -1, doing: { flies: flying } };
+    if (run.doing === 'flies') return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: false, vy: sinceFlap < 0.45 ? 1 : -1, doing: { flies: flying, play: sinceFlap < FLAP.takes ? 'fly' : 'glide', banks: Math.max(-1, Math.min(1, lean / 0.6)) } };
     // In over the sill and down on to its feet, its wings held out until it is there.
     const { inside } = window;
     const k = smooth(landing);
     const over = Math.min(1, landing * 1.35);
-    const doing: Doing = landing < 0.6 ? { flies: { left: 0, up: 0.35 * landing } } : {};
+    const doing: Doing = landing < 0.6 ? { flies: { left: 0, up: 0.35 * landing }, play: 'glide' } : {};
     return { x: mix(at.x, inside.x, k), y: mix(at.y - MIDDLE, inside.y, over * over), z: mix(at.z, inside.z, k), yaw: yaw + turnBy(yaw, inside.yaw) * k, standing: landing >= 1, vy: -1, doing };
   }
 
