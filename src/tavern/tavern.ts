@@ -12,7 +12,7 @@ import { openRoom } from './room';
 import { createAir } from './smoke';
 
 /** What the camera is on. */
-export type View = 'all' | 'plan' | Sitter;
+export type View = 'all' | 'plan' | 'over the plan' | Sitter;
 
 export interface Tavern {
   /** Shows a castle's blueprint, drawn afresh, or a blank sheet. */
@@ -61,6 +61,8 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   function placed(at: View): { eye: THREE.Vector3; target: THREE.Vector3; close: number } {
     const [home, middle] = [new THREE.Vector3(...CAMERA), new THREE.Vector3(...LOOK_AT)];
     if (at === 'all') return { eye: home, target: middle, close: 1 };
+    // Straight down on it, till it fills the picture: the way out of the tavern. Nothing stands or hangs over it.
+    if (at === 'over the plan') return { eye: new THREE.Vector3(PLAN.at[0], TABLE.top + 1.1, PLAN.at[1] + 0.25), target: new THREE.Vector3(PLAN.at[0], TABLE.top, PLAN.at[1]), close: 0.62 };
     const on = at === 'plan' ? new THREE.Vector3(PLAN.at[0], TABLE.top + 0.1, PLAN.at[1]) : crew.headOf(at).add(new THREE.Vector3(0, -0.12, 0));
     // Nearer, but never far from where the pictures were made, or they would tear.
     return { eye: home.lerp(on, 0.13), target: on, close: at === 'plan' ? 0.55 : 0.5 };
