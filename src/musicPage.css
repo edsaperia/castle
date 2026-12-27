@@ -89,6 +89,49 @@ button {
   text-decoration: line-through;
 }
 
+.heist {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #d8cfbf;
+}
+
+.theme .heist .play {
+  border-color: #2f4a63;
+  background: #2f4a63;
+}
+
+.heist .behind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.heist input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: #2f4a63;
+}
+
+.heist output {
+  display: block;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.who button[aria-pressed='true'] {
+  border-color: #2f4a63;
+  background: #dfe6ec;
+}
+
 .theme:not(.on) :is(progress, .players) { display: none; }
 
 #settings {

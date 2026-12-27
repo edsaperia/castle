@@ -227,6 +227,16 @@ describe('the mix', () => {
   const wholes = new Map<string, [Float32Array, Float32Array]>();
   // One theme to a hook, so that a slow machine has the whole of a hook's time for each.
   for (const theme of THEMES) beforeAll(() => void wholes.set(theme.id, mix(perform(theme, 1), { rate: RATE })));
+  /** The leader's part alone, and everyone else's, without the room. */
+  const apart = new Map<string, readonly [Float32Array, Float32Array]>();
+  for (const theme of THEMES) beforeAll(() => {
+    const made = new Map<string, Float32Array>();
+    const mono = (only: InstrumentName[]) => {
+      const [left, right] = mix(perform(theme, 1), { rate: RATE, only, dry: true, made });
+      return left.map((v, k) => v + right[k]);
+    };
+    apart.set(theme.id, [mono([theme.lead]), mono(BAND.map(({ name }) => name).filter((name) => name !== theme.lead))]);
+  });
 
   it('is about as loud for each theme, with room left above the loudest moment', () => {
     for (const theme of THEMES) {
@@ -240,12 +250,7 @@ describe('the mix', () => {
 
   it.each(THEMES.map((theme) => [theme.name, theme] as const))('%s: the tune is heard through the band', (_, theme) => {
     const performance = perform(theme, 1);
-    const made = new Map<string, Float32Array>();
-    const mono = (only: InstrumentName[]) => {
-      const [left, right] = mix(performance, { rate: RATE, only, dry: true, made });
-      return left.map((v, k) => v + right[k]);
-    };
-    const [tune, others] = [mono([theme.lead]), mono(BAND.map(({ name }) => name).filter((name) => name !== theme.lead))];
+    const [tune, others] = apart.get(theme.id)!;
     // The ear sorts sounds into bands about a third of an octave wide. A note is heard if, in at least two of them
     // that a phone can play, it is stronger than everyone else together. A recorder is nearly a pure tone, with one band
     // to its name, and the others who double its tune an octave lower share the rest: for it, that one is enough.

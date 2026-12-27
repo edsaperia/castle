@@ -3,6 +3,7 @@
 //   node test/music/render.ts <folder> [seed] [theme's id, or all] [parts, or files for a file of each]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
+import { wav } from './wav.ts';
 
 const [folder = 'music-out', seedText = '1', only = 'all', parts] = process.argv.slice(2);
 const seed = Number(seedText);
@@ -16,16 +17,6 @@ const { makeSound } = await load<typeof import('../../src/music/sound/makeSound'
 const { mix } = await load<typeof import('../../src/music/mix')>('/src/music/mix.ts');
 const { loudness, loudnessOverTime, peakOf } = await load<typeof import('../../src/music/measure')>('/src/music/measure.ts');
 const { BAND } = await load<typeof import('../../src/music/band')>('/src/music/band.ts');
-
-function wav(channels: readonly Float32Array[]): Buffer {
-  const [count, length] = [channels.length, channels[0].length];
-  const out = Buffer.alloc(44 + length * count * 2);
-  out.write('RIFF', 0); out.writeUInt32LE(out.length - 8, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20);
-  out.writeUInt16LE(count, 22); out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * count * 2, 28); out.writeUInt16LE(count * 2, 32); out.writeUInt16LE(16, 34);
-  out.write('data', 36); out.writeUInt32LE(length * count * 2, 40);
-  for (let k = 0; k < length; k++) channels.forEach((samples, c) => out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[k])) * 32767), 44 + (k * count + c) * 2));
-  return out;
-}
 
 const performanceNow = () => globalThis.performance.now();
 for (const theme of THEMES) {
@@ -43,7 +34,7 @@ for (const theme of THEMES) {
   const began = Date.now();
   const whole = mix(performance, { rate: RATE, made });
   const took = (Date.now() - began) / 1000;
-  writeFileSync(`${folder}/${theme.id}.wav`, wav(whole));
+  writeFileSync(`${folder}/${theme.id}.wav`, wav(whole, RATE));
   console.log(`${theme.name}: ${performance.seconds.toFixed(1)} s, ${performance.played.length} sounds, made in ${took.toFixed(1)} s; ${loudness(whole, RATE).toFixed(1)} LUFS, peak ${peakOf(whole).toFixed(1)} dB`);
   let from = 0;
   for (const section of theme.sections) {
@@ -56,7 +47,7 @@ for (const theme of THEMES) {
     for (const { name } of BAND) {
       if (!performance.played.some(({ instrument }) => instrument === name)) continue;
       const alone = mix(performance, { rate: RATE, only: [name], dry: true, made });
-      if (parts === 'files') writeFileSync(`${folder}/${theme.id}-${name.replace(' ', '-')}.wav`, wav(alone));
+      if (parts === 'files') writeFileSync(`${folder}/${theme.id}-${name.replace(' ', '-')}.wav`, wav(alone, RATE));
       const loud = loudnessOverTime(alone, RATE).sort((a, b) => b - a);
       console.log(`   ${name.padEnd(16)} ${loudness(alone, RATE).toFixed(1)} LUFS, peak ${peakOf(alone).toFixed(1)} dB, loudest 0.4 s ${loud[0].toFixed(1)}`);
     }

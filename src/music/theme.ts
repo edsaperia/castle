@@ -1,5 +1,5 @@
 // What a theme is: its mode, its speed, its sections, and who plays what in each, as plain data.
-import { barsOf } from './notation';
+import { barsOf, type Note } from './notation';
 
 /** Everyone in the band. */
 export type InstrumentName =
@@ -10,8 +10,8 @@ export type InstrumentName =
 export interface Section {
   readonly name: string;
   readonly bars: number;
-  /** Each player's part for the whole of the section. Whoever has none is silent. */
-  readonly parts: Partial<Record<InstrumentName, string>>;
+  /** Each player's part for the whole of the section, written down or already read. Whoever has none is silent. */
+  readonly parts: Partial<Record<InstrumentName, string | readonly Note[]>>;
   /** How loud each plays here, in decibels against their usual; for a part that steps back or forward. */
   readonly level?: Partial<Record<InstrumentName, number>>;
 }
@@ -34,6 +34,10 @@ export interface Theme {
   /** Who leads: the tune's own player, whom the others keep out of the way of. */
   readonly lead: InstrumentName;
   readonly sections: readonly Section[];
+  /** How many of the notes that could have an ornament do; for the players who lead, and otherwise a third and less. */
+  readonly ornaments?: number;
+  /** How long a drone is held before it starts afresh, in bars; 8 if not said. */
+  readonly droneBars?: number;
 }
 
 export const stepsPerBar = ({ beats }: Pick<Theme, 'beats'>): number => beats.reduce((sum, steps) => sum + steps, 0);

@@ -85,6 +85,33 @@ try {
     step(`${id}: ready in ${ready.toFixed(1)} s, heard at ${db.toFixed(1)} dB, peak ${most.toFixed(2)}`);
   }
 
+  // As in the heist: the level follows the slider, the plan is blown and falls apart, and the crew take over.
+  const [play, now, slider] = ['.heist .play', '.heist .now', '.heist input'].map((own) => page.locator(`#nimble-fingers ${own}`));
+  const slide = (seconds: number) => slider.evaluate((input: HTMLInputElement, value: number) => { input.value = String(value); input.dispatchEvent(new Event('input')); }, seconds);
+  const reaches = (text: string) => page.waitForFunction((text: string) => document.querySelector('#nimble-fingers .heist .now')!.textContent === text, text, { timeout: 12_000 });
+  await play.tap();
+  await reaches('On plan');
+  assert.equal(await page.locator('.theme.on').count(), 0, 'the whole piece still on');
+  for (const [seconds, text] of [[-20, 'Swagger'], [8, 'Slipping'], [20, 'Nearly blown'], [31, 'It all falls down'], [31, 'Blown'], [0, 'On plan']] as const) {
+    await slide(seconds);
+    const began = Date.now();
+    await reaches(text);
+    const waited = (Date.now() - began) / 1000;
+    const { db, most } = await listen(1.2);
+    assert.ok(db > -40 && most < 0.95, `${text}: ${db.toFixed(1)} dB, peak ${most}`);
+    step(`${seconds} s behind: ${text} after ${waited.toFixed(1)} s, at ${db.toFixed(1)} dB`);
+    if (text === 'Nearly blown') await picture('music-page-heist');
+  }
+  for (const name of ['The fox', 'The mouse', 'Both']) {
+    await page.locator('#nimble-fingers .who button', { hasText: name }).tap();
+    await page.waitForTimeout(1500);
+    assert.ok((await listen(1)).db > -45, name);
+  }
+  assert.equal(await now.textContent(), 'On plan');
+  step('the fox, the mouse and both');
+  await page.tap('#crooked-stair .play');
+  await page.waitForFunction(() => document.querySelector('#crooked-stair .now')!.textContent === 'The first steps', null, { timeout: 12_000 });
+
   // Every player out, one by one: silence, then back.
   for (const chip of await page.locator('#crooked-stair .players button').all()) await chip.tap();
   await page.waitForTimeout(2500);

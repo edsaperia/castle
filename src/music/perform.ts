@@ -23,6 +23,8 @@ export interface Sound {
 /** A sound in its place. */
 export interface Played {
   readonly instrument: InstrumentName;
+  /** Which bar it is written in, from 0. */
+  readonly bar: number;
   /** Seconds from the start of the theme. A player who rushes the first beat starts just before 0. */
   readonly at: number;
   /** As a multiple of the instrument's usual loudness. */
@@ -35,6 +37,7 @@ export interface Performance {
   readonly seed: number;
   /** After this it starts again. */
   readonly seconds: number;
+  readonly bars: number;
   readonly played: readonly Played[];
 }
 
@@ -55,6 +58,7 @@ export function writtenNotes(theme: Theme, name: InstrumentName): Note[] {
     const start = from;
     from += section.bars;
     if (!text) return [];
+    if (typeof text !== 'string') return text.map((note) => ({ ...note, at: note.at + start * stepsPerBar(theme) }));
     if (barsOf(text) !== section.bars) throw new Error(`${theme.name}, ${section.name}: the ${name} has ${barsOf(text)} bars, not ${section.bars}`);
     return readNotes(text, stepsPerBar(theme), start);
   });
@@ -67,6 +71,7 @@ export function writtenStrokes(theme: Theme, name: InstrumentName): Stroke[] {
     const start = from;
     from += section.bars;
     if (!text) return [];
+    if (typeof text !== 'string') throw new Error(`${theme.name}, ${section.name}: the ${name} reads strokes, not notes`);
     if (barsOf(text) !== section.bars) throw new Error(`${theme.name}, ${section.name}: the ${name} has ${barsOf(text)} bars, not ${section.bars}`);
     return readStrokes(text, stepsPerBar(theme), start);
   });
@@ -169,7 +174,7 @@ export function perform(theme: Theme, seed: number): Performance {
       for (const { at, stroke } of soft ? fill(strokes, perBar, soft, createRng(seed * 31 + index)) : strokes) {
         const db = shape(at) + near(rng);
         played.push({
-          instrument: name, at: secondsAt(theme, at) + timing(), loud: decibels(db + levelAt(name, at)),
+          instrument: name, bar: Math.floor(at / perBar), at: secondsAt(theme, at) + timing(), loud: decibels(db + levelAt(name, at)),
           sound: { instrument: name, variant: variant(), force: force(db), stroke, notes: [] },
         });
       }
@@ -177,7 +182,7 @@ export function perform(theme: Theme, seed: number): Performance {
     }
 
     const written = writtenNotes(theme, name);
-    const notes = DECORATES.includes(name) ? decorate(theme, written, createRng(seed * 53 + index), name === theme.lead ? 0.35 : 0.2) : written;
+    const notes = DECORATES.includes(name) ? decorate(theme, written, createRng(seed * 53 + index), theme.ornaments ?? (name === theme.lead ? 0.35 : 0.2)) : written;
     const length = (note: Note): number => {
       const whole = secondsAt(theme, note.at + note.steps) - secondsAt(theme, note.at);
       if (note.short) return Math.max(0.07, Math.min(0.17, whole * 0.5));
@@ -192,7 +197,7 @@ export function perform(theme: Theme, seed: number): Performance {
         const db = shape(Math.floor(note.at)) + near(rng) + (note.accent ? 2.5 : 0) - (note.slurred ? 2.5 : 0);
         note.pitches.forEach((own, i) => played.push({
           // The strings of a chord are met one after another.
-          instrument: name, at: secondsAt(theme, note.at) + offset + i * 0.011, loud: decibels(db + levelAt(name, note.at) - 2 * (note.pitches.length - 1)),
+          instrument: name, bar: Math.floor(note.at / perBar), at: secondsAt(theme, note.at) + offset + i * 0.011, loud: decibels(db + levelAt(name, note.at) - 2 * (note.pitches.length - 1)),
           sound: { instrument: name, variant: variant(), force: force(db), notes: [{ at: 0, length: Number(round(length(note), 0.02).toFixed(2)), hertz: [own.hertz] }] },
         }));
       }
@@ -205,7 +210,7 @@ export function perform(theme: Theme, seed: number): Performance {
     for (const note of notes) {
       const last = breaths.at(-1)?.at(-1);
       if (last && note.slurred) breaths.at(-1)!.push(note);
-      else if (last && name === 'hurdy-gurdy' && last.at + last.steps === note.at && same(last, note) && note.at - breaths.at(-1)![0].at < 8 * perBar) {
+      else if (last && name === 'hurdy-gurdy' && last.at + last.steps === note.at && same(last, note) && note.at - breaths.at(-1)![0].at < (theme.droneBars ?? 8) * perBar) {
         breaths.at(-1)!.push({ ...breaths.at(-1)!.pop()!, steps: last.steps + note.steps });
       } else breaths.push([note]);
     }
@@ -213,7 +218,7 @@ export function perform(theme: Theme, seed: number): Performance {
       const start = secondsAt(theme, breath[0].at);
       const db = shape(breath[0].at) + near(rng) + (breath.some(({ accent }) => accent) ? 2.5 : 0);
       played.push({
-        instrument: name, at: start + timing(), loud: decibels(db + levelAt(name, breath[0].at)),
+        instrument: name, bar: Math.floor(breath[0].at / perBar), at: start + timing(), loud: decibels(db + levelAt(name, breath[0].at)),
         sound: {
           instrument: name, variant: variant(), force: force(db),
           notes: breath.map((note, i) => ({
@@ -225,5 +230,5 @@ export function perform(theme: Theme, seed: number): Performance {
       });
     }
   });
-  return { theme, seed, seconds: secondsAt(theme, steps), played: played.sort((a, b) => a.at - b.at) };
+  return { theme, seed, seconds: secondsAt(theme, steps), bars: barsIn(theme), played: played.sort((a, b) => a.at - b.at) };
 }
