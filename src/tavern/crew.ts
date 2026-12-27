@@ -1,12 +1,14 @@
 // The crew at the table as they are drawn: the game's own figures, in the tavern's light.
 import * as THREE from 'three';
 import type { Animal } from '../crew/animal';
-import { plainAnimalNamed } from '../crew/crew';
+import { animalNamed } from '../crew/crew';
 import { createFigure, type Figure } from '../crew/figure';
 import type { Limb, Pose } from '../crew/motion';
+import type { ThingKind } from '../play/carry';
 import { metres } from '../scale';
-import { createRegards, nodding, placeOf, SEAT_OF, sitting, SITTERS, type Sitter } from './crewAtTable';
+import { createRegards, faceOf, nodding, placeOf, SEAT_OF, sitting, SITTERS, type Mood, type Sitter } from './crewAtTable';
 import { COLOURS, type Strengths } from './lights';
+import { createLoot, disposeLoot } from './loot';
 import { FIRE, MOON_GOES, TABLE, type Place } from './places';
 import { SHADOW_FAR, SHADOW_REACH, SHADOWS, type Room } from './room';
 
@@ -48,8 +50,12 @@ export interface TavernCrew {
   advance(time: number, seconds: number, strengths: Strengths, viewer: THREE.Vector3): void;
   /** Draws their shadows by the candle, for the room. */
   castShadows(renderer: THREE.WebGLRenderer): void;
-  /** They turn to whoever speaks. */
-  speak(who: Sitter | undefined, time: number): void;
+  /** One of them is spoken to: they look up, and the others turn to them. */
+  address(who: Sitter | undefined, time: number): void;
+  /** How they take it: the loot on the table, or none. */
+  feel(mood: Mood): void;
+  /** Puts what they brought back on the plan. */
+  showLoot(kinds: readonly ThingKind[]): void;
   /** Where each one's head is, in metres. */
   headOf(who: Sitter): THREE.Vector3;
   /** All of them, posed, as triangles: for the scripts that make the pictures. */
@@ -118,6 +124,14 @@ function soften(geometry: THREE.BufferGeometry, crease = 0.95) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(out, 3));
 }
 
+/** Fetches the crew's model files. One that cannot be had is drawn plain. */
+export const readyCrew = () => Promise.all(SITTERS.map((who) => animalNamed(who).model?.load()));
+
+const REST = { left: 0, up: 0 };
+/** The motion's own pose, of which nothing is kept. */
+const NOBODYS = {} as Pose;
+
+/** Whoever has no model file by now sits there plain: wait for `readyCrew` first. */
 export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): TavernCrew {
   const object = new THREE.Group();
   // The figures are in grid units; the tavern is in metres.
@@ -131,29 +145,44 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
     ...room.shadow, strengths: strengthsNow, fireAt: vector(FIRE), moonFrom: { value: new THREE.Vector3(...MOON_GOES).negate().normalize() },
     candleColour: vector(COLOURS.candle), fireColour: vector(COLOURS.fire), moonColour: vector(COLOURS.moon),
   };
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\nuniform vec3 strengths, fireAt, moonFrom, candleColour, fireColour, moonColour;\n${SHADOWS}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIT}`);
+  const materials: THREE.Material[] = [];
+  const inThisLight = (look: THREE.MeshLambertMaterialParameters = { vertexColors: true, side: THREE.DoubleSide }) => {
+    const material = new THREE.MeshLambertMaterial(look);
+    materials.push(material);
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\nuniform vec3 strengths, fireAt, moonFrom, candleColour, fireColour, moonColour;\n${SHADOWS}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIT}`);
+    };
+    return material;
   };
+  // One for the plain ones, and one for each with a painted picture of its own.
+  const plain = inThisLight();
 
-  const pose = (who: Sitter, animal: Animal, time: number) => sitting(who, animal, time);
+  const pose = (who: Sitter, animal: Animal, time: number) => sitting(who, animal, time, mood);
+  let mood: Mood = 'planning';
+  let loot: THREE.Group | undefined;
   const sat: Sat[] = SITTERS.map((who) => {
-    // The plain ones: their seats, softened facets and the pictures' shadows were made for them, before the storybook crew.
-    const animal = plainAnimalNamed(who);
+    const named = animalNamed(who);
+    const model = named.model?.model;
+    // One whose file did not come stays plain, and is not changed at the table.
+    const animal: Animal = model ? named : { ...named, model: undefined };
+    const material = model ? inThisLight() : plain;
     const figure = createFigure(animal, material);
     const seat = SEAT_OF[who];
-    const foot = seat.hangs ? seat.at[1] - CEILING : seat.at[1] - animal.bones.hips[1][1];
+    const hips = model ? model.bones.find(({ name }) => name === 'root')!.at[1] : animal.bones.hips[1][1];
+    const foot = seat.hangs ? seat.at[1] - CEILING : seat.at[1] - hips;
     // Its own soft shadow under the feet is for the open ground, so it is left far below.
-    figure.place(metres(seat.at[0]), metres(foot), metres(seat.at[2]), seat.facing, -100);
+    // The models' arms are shorter, so they sit nearer the edge.
+    const ahead = !model || seat.hangs ? 0 : who === 'mouse' ? 0.1 : 0.06;
+    figure.place(metres(seat.at[0] - ahead * Math.sin(seat.facing)), metres(foot), metres(seat.at[2] - ahead * Math.cos(seat.facing)), seat.facing, -100);
     people.add(figure.object);
     let mesh!: THREE.SkinnedMesh;
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) mesh = one; });
-    soften(mesh.geometry);
+    if (!model) soften(mesh.geometry);
 
     object.updateMatrixWorld(true);
     const at = pose(who, animal, 0);
@@ -198,7 +227,13 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
       regards.advance(time);
       for (const one of sat) {
         const base = pose(one.who, one.animal, time);
-        one.figure.apply({ ...base, arms: [one.paws[0] ?? base.arms[0], one.paws[1] ?? base.arms[1]] });
+        const posed: Pose = { ...base, arms: [one.paws[0] ?? base.arms[0], one.paws[1] ?? base.arms[1]] };
+        // Its joints are all this pose's, and a face that acts is a performance with no clips; but one that hangs does so by its own clip.
+        const hang = SEAT_OF[one.who].hangs ? one.animal.model?.model?.clips.hang : undefined;
+        one.figure.apply(one.animal.model ? { ...posed, performance: {
+          of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
+          face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood),
+        } } : posed);
         // Nobody brings a crossbow to the table.
         one.mesh.skeleton.getBoneByName('slung')?.scale.setScalar(1e-4);
         // The head is turned last, to what it looks at, from however its neck is.
@@ -229,18 +264,32 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
       renderer.setRenderTarget(before);
       parent?.add(object);
     },
-    speak: (who, time) => regards.speak(who, time),
+    address: (who, time) => regards.address(who, time),
+    feel(next) {
+      mood = next;
+      regards.feel(next);
+    },
+    showLoot(kinds) {
+      if (loot) disposeLoot(loot);
+      loot = kinds.length ? createLoot(kinds, inThisLight) : undefined;
+      // With the crew, whose shadows the candle throws on the room.
+      if (loot) object.add(loot);
+    },
     headOf: (who) => new THREE.Vector3(...heads[who]),
     posed() {
       object.updateMatrixWorld(true);
       const corners: number[] = [];
       const corner = new THREE.Vector3();
-      for (const { mesh } of sat) for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) corners.push(...mesh.getVertexPosition(i, corner).applyMatrix4(mesh.matrixWorld).toArray());
+      for (const { mesh } of sat) {
+        const { index, attributes } = mesh.geometry;
+        for (let i = 0; i < (index ?? attributes.position).count; i++) corners.push(...mesh.getVertexPosition(index ? index.getX(i) : i, corner).applyMatrix4(mesh.matrixWorld).toArray());
+      }
       return corners;
     },
     dispose() {
+      if (loot) disposeLoot(loot);
       for (const { figure } of sat) figure.dispose();
-      for (const one of [material, caster, shadows]) one.dispose();
+      for (const one of [...materials, caster, shadows]) one.dispose();
     },
   };
 }

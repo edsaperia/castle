@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playClimbOut } from '../helpers/playClimb.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -63,32 +64,8 @@ await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.
 await point('touchEnd', []);
 step('the left thumb points and a tap anywhere on the right leaps');
 
-/** Plays it to its end, well, through what the stick and the button ask for: along the way up, waiting for the guard. */
-const playItOut = () => page.evaluate(() => {
-  const { minigames } = (window as any).castleChecks;
-  const { playing } = minigames;
-  const { run } = playing;
-  const { holds } = run.climb;
-  const way = holds.map((_: unknown, i: number) => i).filter((i: number) => holds[i].isOnWay);
-  const tick = playing.tick;
-  let pressed = -1;
-  playing.tick = (seconds: number) => {
-    const { doing } = run;
-    const asked = { right: 0, up: 0, press: false, isHeld: false };
-    if (doing.kind === 'swings') asked.press = run.aim?.hold === way[way.indexOf(doing.beam) + 1];
-    else if (doing.kind === 'holds') {
-      const next = holds[way[way.indexOf(doing.hold) + 1] ?? 0];
-      const [du, dv] = [next.u - run.spot.u, next.v - run.spot.v];
-      const far = Math.hypot(du, dv);
-      const isWatched = run.guard && Math.abs(run.guard.u - run.spot.u) < 1.7;
-      Object.assign(asked, { right: du / far, up: dv / far, press: !isWatched && run.time - doing.since > 0.3 && run.time - pressed > 0.4 });
-      if (asked.press) pressed = run.time;
-    }
-    tick.call(playing, seconds, asked);
-  };
-});
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
-await playItOut();
+await playClimbOut(page);
 // What it tells of and what is played, from now on.
 await page.evaluate(() => {
   const { minigames, sounds } = (window as any).castleChecks;

@@ -7,7 +7,7 @@ import type { Climb } from '../minigames/climb/holds';
 import { climbsIn } from '../minigames/climb/onPage';
 import type { Round } from '../minigames/frame';
 import type { HeistStop } from './ask';
-import type { PlanRoute } from './plan';
+import type { PlanRoute, Start } from './plan';
 import { placesIn, routeTo } from './route';
 
 /** How far from a place of the graph one may come out over the top, 2 m, and how much higher or lower, 80 cm. */
@@ -16,6 +16,9 @@ const NEAR = { across: 1, up: 0.4 } as const;
 const NEAR_ENOUGH = 10;
 /** No more climbs than this are laid. */
 const TRIED = 12;
+
+/** The minigame's round for it: the first thing that a player does in a heist. */
+export const OPENING_ROUND = 1;
 
 /** A climb, and the way from its top to the room of the fox's first beat. */
 export interface OpeningClimb { readonly climb: Climb; readonly route: PlanRoute }
@@ -37,6 +40,12 @@ export function* findOpeningClimb(castle: Pick<OpenCastle, 'dressed' | 'level'>,
     yield;
   }
   return best;
+}
+
+/** Where each of the crew starts, with the fox at the top of its climb. */
+export function startsOver(starts: readonly Start[], { climb: { top: { arrival } }, route: { path: [node] } }: OpeningClimb, graph: NavGraph): Start[] {
+  const { yaw, ...at } = arrival;
+  return starts.map((one) => (one.who === 'fox' ? { ...one, node, at, yaw, where: { room: graph.room[node]!, floor: graph.floor[node] } } : one));
 }
 
 /** The place of the graph nearest to somewhere to stand, if any is near. */

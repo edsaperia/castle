@@ -194,6 +194,11 @@ body.minigame-aims #minigame-now {
   color: #2f2b26;
 }
 
+/* A heist's own words wait. */
+body.minigame #heist {
+  display: none;
+}
+
 /* One button, and a large one. What else is on the page keeps out of the way. */
 body.minigame #crouch,
 body.minigame #look-hint,

@@ -232,6 +232,9 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   };
 }
 
+/** A climb already laid, as the page plays it: the heist's opening. */
+export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own);
+
 export const climb: Minigame = {
   name: 'climb',
   label: 'The climb',

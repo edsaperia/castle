@@ -21,7 +21,7 @@ const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4395, strictPort: true } });
-const address = 'http://localhost:4395/castle/?seed=12&floors=2&paths=1&rooms=1&symmetry=none&wall=square';
+const address = 'http://localhost:4395/castle/?seed=12&floors=2&paths=1&rooms=1&tavern=no&symmetry=none&wall=square';
 const browser = await chromium.launch();
 
 /** Runs in the page before its own scripts. */
@@ -415,7 +415,7 @@ async function copies() {
   const text = await page.evaluate(() => navigator.clipboard.readText()) as string;
   assert.match(text, /^Castle debug info, 20/);
   // A castle this small goes without great arches, a stairwell and a descent by itself, so its address need not say so.
-  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&symmetry=none&wall=square$/m);
+  assert.match(text, /^Castle: seed 12, \?seed=12&floors=2&paths=1&rooms=1&tavern=no&symmetry=none&wall=square$/m);
   assert.match(text, /^Errors: none$/m);
   assert.match(text, /^Last walk: told for \d+\.\d s, until \d+\.\d s ago, went (?!0\.00)\d+\.\d\d$/m);
   assert.match(text, /^Look: by swiping, free\nSensitivity: look 100%, move 100%, up and down not inverted$/m);

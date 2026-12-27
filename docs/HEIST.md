@@ -6,6 +6,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 ## What the player sees
 
+- It opens at the tavern's table, where how hard it is can be chosen, and begins on the castle's outside wall, just below where the plan has the fox ([TAVERN.md](TAVERN.md)). `?tavern=no` in the address goes straight to the wall-walk, as follows.
 - The player starts as the fox, on the wall-walk, with the first line and *"8 beats · The clock starts as you set out"* under it. A step or two on, the clock starts, and the line under it says *"The fox · Beat 1 of 8: to the stables · on time"*.
 - At each next beat the player is the next of the crew, where that one is.
 - The way is told **as a friend in your ear would tell it**, who can see where you are (Ed's first play, 2026-12-27: "I don't know even when I'm on the right track"; the brief is on #94). One line for the room the player is in, saying which way out and into what, as they face: *"The door on your left, into a corridor with tapestries."* When other ways out of the same kind are on the same side, it is told apart by the room beyond, then by something to see beside it (*"the door by a suit of armour"*), then by how near (*"the farther arch straight ahead"*, *"the second door on your left"*); ways out of other kinds are never counted. *"Turn round: the door behind you"*; one right beside the player is *"Just here on your left: the door"*. Round a corner, or past bars that can be seen through, the line follows the way there rather than pointing as the crow flies: *"Go right to the end, then left: the door, into a study."* The turn is held, once told, until it is reached. Not far off straight ahead, a side is *"ahead on your left"*; two alike side by side are *"the left-hand stair"* and *"the right-hand stair"*; a nearer opening of another kind is passed: *"the door straight ahead, past the arch"*. Left and right are as the player came in, or, once they stand still or turn about, as they face now. Every room gets a line.
@@ -54,6 +55,11 @@ At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its 
 - **They are placed while the player walks,** a few milliseconds in each picture, for the search takes up to two seconds in all on a computer. A beat already begun is left as it is.
 
 Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
+
+**The opening climb** (`openingClimb.ts`): the flight from the tavern ([TAVERN.md](TAVERN.md)) ends with the fox on a ledge at the foot of the outside wall, and the climb, at the minigame's round 1, takes it over the top. The wall-walk that the ask starts the fox on often has no wall below it that can be climbed. So the climb is looked for before the plan is told: the one whose top is the shortest walk from the fox's first beat, or the first that adds less than 20 m to it. The fox's start is moved to its top, and the plan's way and times go from there. All of 16 castles tried have one; a castle without keeps the plain climb of `src/tavern/foothold.ts`.
+
+- **The clock starts at the top,** and each noise on the way up has cost 3 s already.
+- **If the first beat is somebody else's,** the picture cuts to them once the fox is over.
 
 ## The timeline page
 

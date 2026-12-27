@@ -18,7 +18,7 @@ const limit = { timeout: 120_000 };
 const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4389, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
 const errors: string[] = [];
@@ -35,7 +35,7 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-await page.goto('http://localhost:4393/castle/?heist&seed=1&time=night&season=summer&weather=clear');
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=1&time=night&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');

@@ -1,0 +1,583 @@
+// The opening of a heist on the castle's page: the four at their table while the castle is made, what can be chosen there,
+// and, at *Let's go*, one shot without a cut: down on to the plan, whose lines become the real castle's from above, round the
+// castle, and in to the fox part of the way up its wall, whom the player then has (docs/TAVERN.md).
+//
+// The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
+// camera and the paws until the fox is over the wall.
+import type * as THREE from 'three';
+import { blueprintOf, type Blueprint } from '../castle/blueprint';
+import type { OpenCastle } from '../castle/createCastle';
+import type { Doing } from '../crew/acts';
+import type { FloorPlan } from '../floorplan/floorPlan';
+import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
+import type { CrewName } from '../heist/ask';
+import type { HeistPlay } from '../heist/play';
+import type { Climb } from '../minigames/climb/holds';
+import { climbStart } from '../minigames/climb/onPage';
+import type { Grip } from '../play/climb';
+import type { OpeningMusic } from '../music/heistMusic';
+import { createFollowCamera } from '../player/followCamera';
+import { STAND_STILL, type Player, type Wish } from '../player/movement';
+import { createWalk, type View, type Walk } from '../player/walk';
+import type { PrototypeMode } from '../prototypes/mode';
+import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
+import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
+import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
+import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
+import { createMenu, type Menu, type Setting } from './menu';
+import { narrate, showOutcome, type Narration } from './narration';
+import { sheetScale } from './planSheet';
+import { createTavern, DIVE, type Tavern } from './tavern';
+import { createWaiting, type Waiting } from './waiting';
+
+export interface OpeningPage {
+  /** The heist's switch: the table is there only while it is on. */
+  readonly mode: PrototypeMode;
+  readonly hardness: HardnessChoice;
+  /** What is asked of the sky by name, and how it is then for the castle being made. A change makes the same castle again under it. */
+  readonly sky: { asked(): { time?: TimeOfDay; weather?: Weather }; now(): SkySettings; set(change: { time?: TimeOfDay; weather?: Weather }): void };
+  /** Makes another castle; opens the form that says what kind; opens the page's own controls. */
+  another(): void;
+  choose(): void;
+  controls(): void;
+  /** Draws the castle from a place, to have it ready behind the table. */
+  draw(view: View): void;
+  /** Has something stand in the castle's scene, lit as the player is. */
+  addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
+  /** Puts the player somewhere, as the fox. */
+  place(player: Player): void;
+  /** The fox is in. Whether the player goes on as the fox: else the heist has just cut to whoever goes first. */
+  arrive(late?: number): boolean;
+  /** The minigame of the climb: laid on the wall and drawn, to stand still until `go`; `done` is told what its noises cost. Without `go`, it is as it was. */
+  readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
+  /** The band in the corner and what it plays for the flight. */
+  readonly music: OpeningMusic;
+  /** The heist being played, or to be. */
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset'>;
+}
+
+export interface Opening {
+  /** What the page is making now: a castle of this seed; its floor plan; the castle itself; or nothing, and why. */
+  making(seed: number): void;
+  planned(plan: FloorPlan): void;
+  /** `inside` is where the heist has the fox start, for the wall to be climbed near there. */
+  ready(castle: OpenCastle, inside?: { x: number; z: number }): void;
+  failed(words: string): void;
+  /** Lets time pass: for what is drawn, and `played` for the heist, which can be held still. While it is true the table has the picture, and the page neither walks nor draws. */
+  advance(seconds: number, played?: number): boolean;
+  /** Whether it has the player: in the air, or on the wall. */
+  readonly hasPlayer: boolean;
+  /** The climb over the wall: moves the player for `seconds`, or says that it is over and they walk. */
+  climb(walk: Walk, seconds: number, wish: Wish): boolean;
+  /** What the paws do while it lasts. */
+  readonly doing: Doing | undefined;
+  /** The camera's place, given the page's own. */
+  view<Own extends View>(own: Own): Own;
+  /** Puts the player on the wall again, as at the start, if there is a heist and a wall to climb. */
+  again(): void;
+  /** For the browser checks and the music: what it has got to. Each change is told to the window as `castle opening`. */
+  readonly stage: Stage;
+}
+
+/** `table`: choosing. `briefing`: the start is pressed, and the narrator tells the plan. `waiting`: that is over, and the castle may not be ready. `home`: back at the table, the heist over. `down`: on to the plan. `air`: round the castle. `wall`: climbing. `over`: none of it. */
+export type Stage = 'table' | 'briefing' | 'home' | 'waiting' | 'down' | 'air' | 'wall' | 'over';
+
+/** The most of a picture's time given to looking for the wall and the way to it, in milliseconds. */
+const SEARCH_SHARE = 5;
+/** When the candle goes out on the way down, and when the plan's lines are the only light, as shares of the way. */
+const BLOWN_AT = 0.86;
+/** Seconds in the air in which the plan's lines fade from the castle, from and to. */
+const LINES_FADE = [0.7, 3.2] as const;
+/** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
+const HAND_OVER = 1.2;
+const BACK = 1.1;
+/** Seconds from the end of a heist to the table: the music has its last bars, and the last line is read. */
+const HOME_AFTER = 5;
+
+/** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
+export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
+
+const named = (word: string) => word[0].toUpperCase() + word.slice(1);
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+export function createOpening(page: OpeningPage, body: HTMLElement = document.body): Opening {
+  let stage: Stage = 'over';
+  let seed = 0;
+  let blueprint: Blueprint | undefined;
+  let floors: FloorPlan | undefined;
+  let castle: OpenCastle | undefined;
+  let inside: { x: number; z: number } | undefined;
+  /** The castle being made is the last one under another sky, so its plan is on the table already. */
+  let isSamePlan = false;
+  let tavern: Tavern | undefined;
+  let menu: Menu | undefined;
+  /** The narrator's lines, while the briefing lasts, or how the heist went. */
+  let briefing: ReturnType<typeof narrate> | undefined;
+  let outcome: Narration | undefined;
+  /** Seconds since the heist was over. */
+  let overFor = 0;
+  let whole: HTMLElement | undefined;
+  let lines: HTMLCanvasElement | undefined;
+  let skip: HTMLElement | undefined;
+  /** Beside the stick on the wall: how to climb. */
+  let push: HTMLElement | undefined;
+  /** The camera on the wall, and how much of the way back from it to the page's own is left once the fox is over. */
+  let onWall: View | undefined;
+  let back = 0;
+  /** Counts the times it is opened, so that a tavern that comes too late is let go. */
+  let opened = 0;
+  /** The search for the wall and the way to it, while it goes on, and what it found. */
+  let search: Generator<void, void> | undefined;
+  let foothold: Foothold | undefined;
+  /** The minigame's climb, if the castle has a wall for one: then the foothold is where it begins. */
+  let game: Climb | undefined;
+  let flight: Flight | undefined;
+  /** The other three, for as long as the flight lasts. */
+  let waiting: Waiting | undefined;
+  let grip: Grip | undefined;
+  /** A castle made with no table over it: the fox goes on its wall as soon as that is found. */
+  let isForWall = false;
+  let isOut = false;
+  /** `?tavern=no` is for whoever wants the road, such as the browser checks; and a minigame that the address asks for begins by itself. */
+  const address = new URLSearchParams(location.search);
+  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame');
+  /** Where the climber is, and how long the last picture stood. */
+  let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+  let lasted = 0;
+  /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
+  let [since, warmed] = [0, 0];
+
+  function go(next: Stage) {
+    [stage, since] = [next, 0];
+    body.classList.toggle('at-table', next !== 'wall' && next !== 'over');
+    body.classList.toggle('on-wall', next === 'wall' && !game);
+    push?.remove();
+    push = undefined;
+    if (next === 'wall' && game) page.climb.go();
+    else if (next === 'wall') {
+      push = document.createElement('p');
+      push.id = 'tavern-push';
+      push.textContent = matchMedia('(pointer: coarse)').matches ? 'Push up to climb' : 'Hold W to climb';
+      body.append(push);
+    }
+    if (next === 'wall' || next === 'over') page.music.landed();
+    window.dispatchEvent(new CustomEvent('castle opening', { detail: next }));
+  }
+
+  /** The same castle again, under another sky. */
+  function under(sky: { time?: TimeOfDay; weather?: Weather }) {
+    isSamePlan = blueprint !== undefined;
+    page.sky.set(sky);
+  }
+
+  const settings: Setting[] = [
+    {
+      by: 'window', name: 'Hour and weather',
+      now: () => {
+        const { time } = page.sky.asked();
+        const { weather } = page.sky.now();
+        return `${time ? named(time) : 'By chance'}, ${weather}`;
+      },
+      groups: () => {
+        const [asked, now] = [page.sky.asked(), page.sky.now()];
+        return [
+          { name: 'Hour', choices: TIMES_OF_DAY.map((time) => ({ label: named(time), isChosen: asked.time === time, choose: () => under({ time }) })) },
+          { name: 'Weather', choices: WEATHERS.map((weather) => ({ label: named(weather), isChosen: now.weather === weather, choose: () => under({ weather }) })) },
+        ];
+      },
+    },
+    {
+      by: 'plan', name: 'The castle', now: () => `Seed ${seed}`,
+      groups: () => [{ name: 'The castle', choices: [
+        { label: 'Another castle', note: 'Drawn afresh, by chance', choose: () => page.another() },
+        { label: 'Choose a castle', note: 'Its floors, walls, site and more', choose: () => page.choose() },
+      ] }],
+    },
+    {
+      by: 'dice', name: 'How hard', now: () => HARDNESS[page.hardness.now].label,
+      groups: () => [{ name: 'How hard', choices: HARDNESSES.map((one) => {
+        const { label, times, blownAfter } = HARDNESS[one];
+        const pace = times === 1 ? 'The plan’s own times' : `${Math.round(Math.abs(times - 1) * 100)}% ${times > 1 ? 'more' : 'less'} time`;
+        return { label, note: `${pace}; blown at ${blownAfter} s behind`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
+      }) }],
+    },
+    { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
+  ];
+
+  /** Sits everybody down: to plan, or `home` from a heist. */
+  async function open(home = false) {
+    const own = ++opened;
+    close();
+    go(home ? 'home' : 'table');
+    page.music.tavern({ flight: FLIES_FOR });
+    whole = document.createElement('div');
+    whole.id = 'tavern';
+    const picture = document.createElement('canvas');
+    picture.className = 'tavern-picture';
+    picture.setAttribute('aria-label', 'A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
+    lines = document.createElement('canvas');
+    lines.setAttribute('aria-hidden', 'true');
+    lines.hidden = true;
+    whole.append(picture, lines);
+    body.append(whole);
+    try {
+      const made = await createTavern(picture, 1);
+      if (own !== opened) {
+        made.dispose();
+        return;
+      }
+      tavern = made;
+      tavern.showPlan(blueprint, home);
+      if (floors) tavern.showInWindow(floors);
+      if (home) comeHome();
+      else sitDown();
+      tavern.draw(0);
+      whole.classList.add('is-lit');
+    } catch (error) {
+      if (own !== opened) return;
+      // The heist can be played without its table.
+      console.error(error);
+      close();
+      leave();
+    }
+  }
+
+  const sitDown = () => { menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), start); };
+
+  /** The heist is over: what they brought is on the table, or nothing is, and how it went is beside them. */
+  function comeHome() {
+    const { plan, clock, names, taken } = page.heist;
+    if (!plan || !names) return leave();
+    tavern!.back(clock.state === 'done' ? taken : []);
+    outcome = showOutcome(whole!, outcomeOf(plan, clock, names), [
+      { label: 'Again', choose: again },
+      { label: 'Plan another', choose() {
+        outcome?.remove();
+        outcome = undefined;
+        tavern!.sitDown();
+        go('table');
+        page.another();
+        sitDown();
+      } },
+    ]);
+  }
+
+  /** The same heist from its start, on the wall. */
+  function again() {
+    opened++;
+    close();
+    leave();
+    page.heist.reset();
+  }
+
+  /** Takes the table away and gives its memory back. */
+  function close() {
+    menu?.remove();
+    briefing?.remove();
+    outcome?.remove();
+    [briefing, outcome] = [undefined, undefined];
+    tavern?.dispose();
+    whole?.remove();
+    skip?.remove();
+    [menu, tavern, whole, lines, skip] = [undefined, undefined, undefined, undefined, undefined];
+  }
+
+  /** The fox takes hold where the foothold is, or stands there with its minigame laid out before it. */
+  function toHold() {
+    if (!foothold) return;
+    standing = foothold.player;
+    if (!game) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
+    else page.climb.lay(game, (late) => {
+      go('over');
+      page.arrive(late);
+    });
+  }
+
+  /** Straight to the wall. */
+  function leave() {
+    waiting?.dispose();
+    waiting = undefined;
+    if (castle && foothold) {
+      page.place(foothold.player);
+      toHold();
+      go('wall');
+    } else go('over');
+  }
+
+  function start() {
+    if (stage !== 'table' || !whole) return;
+    go('briefing');
+    whole.classList.add('is-briefing');
+    const line = (i: number): Line | 'wait' | undefined => {
+      // The castle and its crown can be told as soon as it is planned, and the rest once the heist is.
+      if (!floors) return 'wait';
+      const known = theCastle(floors);
+      if (i < known.length) return known[i];
+      const { plan, names } = page.heist;
+      if (!castle || !plan || !names) return 'wait';
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].blownAfter)[i - known.length];
+    };
+    briefing = narrate(whole, line, (said) => {
+      tavern?.address(said?.who);
+      tavern?.look(!said ? 'all' : said.who ?? 'plan');
+    }, () => {
+      briefing = undefined;
+      whole?.classList.remove('is-briefing');
+      menu?.wait(true);
+      go('waiting');
+    });
+  }
+
+  /** Looks for the wall and the way in to it, a little at a time. */
+  function* look(at: OpenCastle, drawn: Blueprint): Generator<void, void> {
+    let found = page.heist.openingClimb;
+    for (; found === 'looking'; found = page.heist.openingClimb) yield;
+    game = found?.climb;
+    const begins = game && climbStart(game);
+    foothold = begins
+      ? { player: { ...begins.body, pitch: 0, vx: 0, vy: 0, vz: 0, standing: true }, out: { x: Math.sin(begins.body.yaw), z: Math.cos(begins.body.yaw) } }
+      : yield* findFoothold(at, inside);
+    // With no wall that can be climbed, the flight ends on the road, behind the fox.
+    const player = foothold?.player ?? at.start;
+    const camera = begins ? begins.camera : foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
+    flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
+    yield;
+    waiting?.dispose();
+    waiting = flight && tavern && createWaiting(at, flight);
+    waiting?.advance(0);
+    for (const { object, material } of waiting?.figures ?? []) page.addFigure(object, material);
+  }
+
+  /** The plan's lines where the real walls are, glowing, as a view has them. */
+  function drawLines(view: View, strength: number) {
+    if (!lines || !blueprint) return;
+    lines.hidden = strength <= 0;
+    if (strength <= 0) return;
+    const [wide, high, dense] = [lines.clientWidth, lines.clientHeight, Math.min(2, devicePixelRatio)];
+    if (lines.width !== Math.round(wide * dense)) lines.width = Math.round(wide * dense);
+    if (lines.height !== Math.round(high * dense)) lines.height = Math.round(high * dense);
+    const pen = lines.getContext('2d')!;
+    pen.setTransform(dense, 0, 0, dense, 0, 0);
+    pen.clearRect(0, 0, wide, high);
+    pen.lineCap = 'round';
+    pen.globalAlpha = strength;
+    const on = onPicture(view, wide, high);
+    // A blueprint has its own way up: its u and v are the plan's axes turned by an eighth.
+    const at = ([u, v]: readonly [number, number]) => on({ x: (u + v) * Math.SQRT1_2, y: 0, z: -(v - u) * Math.SQRT1_2 });
+    const draw = (all: readonly (readonly (readonly [number, number])[])[], colour: string, width: number) => {
+      pen.beginPath();
+      for (const line of all) {
+        let isDown = false;
+        for (const point of line) {
+          const place = at(point);
+          if (place) pen[isDown ? 'lineTo' : 'moveTo'](place[0], place[1]);
+          isDown = place !== undefined;
+        }
+      }
+      pen.strokeStyle = colour;
+      pen.lineWidth = width;
+      pen.stroke();
+    };
+    draw(blueprint.floors[0], '#9fc4ea', 1.2);
+    draw(blueprint.paths, '#ffd98a', 2);
+    draw(blueprint.outline, '#dbe9f5', 3);
+  }
+
+  const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));
+  /** A press while in the air goes straight to the end of it. */
+  const press = () => { if (stage === 'air') since = flight?.seconds ?? 0; };
+  window.addEventListener('pointerdown', press);
+  window.addEventListener('keydown', press);
+  window.addEventListener('resize', () => menu?.refresh());
+
+  page.mode.listen((isOn) => {
+    // The page makes another castle at each turn of the switch, for a heist's is built round it.
+    if (isOn && isWanted) void open();
+    else if (stage !== 'over') {
+      opened++;
+      close();
+      grip = undefined;
+      page.music.end();
+      go('over');
+    }
+  });
+
+  if (page.mode.isOn() && isWanted) void open();
+
+  return {
+    get stage() { return stage; },
+    get hasPlayer() { return stage === 'air' || stage === 'wall'; },
+    get doing() { return !game && (stage === 'air' && foothold || stage === 'wall') ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
+
+    making(next) {
+      [castle, search, foothold, game, flight, warmed] = [undefined, undefined, undefined, undefined, undefined, 0];
+      waiting?.dispose();
+      waiting = undefined;
+      menu?.tell('');
+      if (!isSamePlan) {
+        [seed, blueprint, floors] = [next, undefined, undefined];
+        tavern?.showPlan(undefined);
+      }
+      menu?.refresh();
+    },
+    planned(plan) {
+      const isSame = isSamePlan && blueprint?.seed === plan.seed;
+      isSamePlan = false;
+      [seed, floors] = [plan.seed, plan];
+      tavern?.showInWindow(plan);
+      if (!isSame) {
+        blueprint = blueprintOf(plan);
+        tavern?.showPlan(blueprint);
+      }
+      menu?.refresh();
+    },
+    ready(next, start) {
+      [castle, inside] = [next, start];
+      blueprint ??= blueprintOf(next.plan);
+      if (stage === 'wall' || stage === 'air') {
+        close();
+        go('over');
+      }
+      if (!page.mode.isOn() || !isWanted) return;
+      search = look(next, blueprint);
+      isForWall = stage === 'over';
+    },
+    failed(words) {
+      briefing?.remove();
+      briefing = undefined;
+      whole?.classList.remove('is-briefing');
+      tavern?.address(undefined);
+      tavern?.look('all');
+      menu?.tell(words);
+      menu?.wait(false);
+      if (stage === 'waiting' || stage === 'briefing') go('table');
+    },
+
+    advance(seconds, played = seconds) {
+      since += seconds;
+      lasted = seconds;
+      for (const until = performance.now() + SEARCH_SHARE; search && performance.now() < until;) if (search.next().done) search = undefined;
+      if (isForWall && !search) {
+        isForWall = false;
+        leave();
+      }
+      if (stage === 'over' && page.mode.isOn() && isWanted && castle) {
+        const { state } = page.heist.clock;
+        overFor = state === 'done' || state === 'blown' ? overFor + played : 0;
+        if (overFor > HOME_AFTER) {
+          overFor = 0;
+          void open(true);
+        }
+      }
+      if (stage === 'over' || stage === 'wall' || stage === 'air') return false;
+      briefing?.refresh();
+      if (!tavern) return true;
+      tavern.draw(seconds);
+      if (!castle || search || !blueprint) return true;
+      // The castle is drawn a few times behind the table, from along the way, for its first pictures take the longest.
+      if (warmed < 4) {
+        page.draw(warmed === 0 || !flight ? above() : flight.at((flight.seconds * warmed) / 4));
+        warmed++;
+        return true;
+      }
+      if (stage === 'waiting') {
+        isOut = false;
+        whole!.classList.add('is-diving');
+        tavern.look('over the plan');
+        go('down');
+      } else if (stage === 'down') {
+        const share = since / DIVE.seconds;
+        if (share > BLOWN_AT && !isOut) {
+          isOut = true;
+          tavern.light(false);
+          page.music.candleOut();
+        }
+        drawLines(above(), Math.min(1, Math.max(0, (share - 0.9) / 0.1)));
+        if (share < 1) return true;
+        page.draw(above());
+        whole!.classList.add('is-leaving');
+        page.place((foothold?.player ?? castle.start));
+        toHold();
+        if (flight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          go('air');
+          page.music.flight(flight.seconds);
+          skip = document.createElement('p');
+          skip.id = 'tavern-skip';
+          skip.textContent = 'Press to skip';
+          body.append(skip);
+        } else {
+          close();
+          go(foothold ? 'wall' : 'over');
+          if (!foothold) page.arrive();
+        }
+        return false;
+      }
+      return true;
+    },
+
+    climb(walk, seconds, wish) {
+      if (stage !== 'air' && (stage !== 'wall' || game)) return false;
+      if (stage === 'wall' && !grip) {
+        go('over');
+        back = page.arrive() ? 1 : 0;
+        return false;
+      }
+      const isHeld = stage === 'air';
+      walk.advance(seconds, STAND_STILL, (player) => {
+        if (isHeld || !grip || !castle || !foothold) return player;
+        const next = climbOn(castle.level, player, grip, foothold.player.y, wish);
+        standing = next.player;
+        grip = next.grip;
+        return { ...next.player, yaw: player.yaw, pitch: player.pitch };
+      });
+      return true;
+    },
+
+    view(own) {
+      const between = (one: View, other: View, share: number) => ({
+        ...own, x: mix(one.x, other.x, share), y: mix(one.y, other.y, share), z: mix(one.z, other.z, share),
+        yaw: one.yaw + around(other.yaw - one.yaw) * share, pitch: mix(one.pitch, other.pitch, share), distance: 10, isFirstPerson: false,
+      });
+      if (stage === 'wall' && foothold && !game) {
+        // The page's eye is over the feet, so the camera rises with the climber as smoothly as they do.
+        onWall = climbView(foothold, { x: standing.x, y: standing.y, z: standing.z });
+        return between(onWall, onWall, 0);
+      }
+      if (stage === 'over' && onWall && back > 0) {
+        back = Math.max(0, back - lasted / BACK);
+        const k = 1 - back;
+        return between(onWall, own, k * k * (3 - 2 * k));
+      }
+      if (stage !== 'air' || !flight) return own;
+      const left = flight.seconds - since;
+      const now = flight.at(since);
+      waiting?.advance(since);
+      const fading = (since - LINES_FADE[0]) / (LINES_FADE[1] - LINES_FADE[0]);
+      if (since < LINES_FADE[1]) drawLines(now, Math.min(1, 1 - fading));
+      else if (tavern) {
+        // Nothing of the table is seen any more: its memory goes back at once.
+        const kept = skip;
+        skip = undefined;
+        close();
+        skip = kept;
+      }
+      if (left <= 0) {
+        close();
+        waiting?.dispose();
+        waiting = undefined;
+        go(foothold ? 'wall' : 'over');
+        if (!foothold) page.arrive();
+        return own;
+      }
+      // On the road, where there is no wall to climb, the page's own camera follows on from it.
+      const k = foothold ? 0 : Math.max(0, 1 - left / HAND_OVER);
+      return between(now, own, k * k * (3 - 2 * k));
+    },
+
+    again() {
+      if (page.mode.isOn() && isWanted && foothold && (stage === 'wall' || stage === 'over')) leave();
+    },
+  };
+
+}

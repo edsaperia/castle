@@ -26,7 +26,7 @@ const SAT = 0.07;
 
 export const SEAT_OF: Readonly<Record<Sitter, Seat>> = {
   // Leaning in from its chair, one paw on the plan to point the way, one on the table's edge, its brush curled round the chair to where it is seen.
-  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.6, top, -0.24], [-0.44, top, 0.08]] },
+  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.6, top, -0.24], [-0.41, top, 0.08]] },
   // Up on a cask, both paws on the table's edge to see over.
   mouse: { at: [SEATS.mouse.at[0], SEATS.mouse.high + SAT + 0.02, SEATS.mouse.at[1]], facing: towards(SEATS.mouse.at, [0.05, 0.5]), hangs: false, paws: [[-0.14, top, -0.66], [-0.48, top, -0.58]] },
   bat: { at: [SEATS.bat.at[0], SEATS.bat.high, SEATS.bat.at[1]], facing: towards(SEATS.bat.at, [0.1, 0.9]), hangs: true, paws: [undefined, undefined] },
@@ -48,23 +48,33 @@ const EYES: Readonly<Record<Sitter, { stays: readonly [number, number]; likes: r
   dachshund: { stays: [4, 8], likes: [['plan', 10], ['fox', 2], ['bat', 1], ['mouse', 1], ['candle', 1.5]] },
 };
 
-/** Whom each looks at as time goes on. While somebody speaks, most of them look at who it is. */
+/** How they are: over the plan, back with the loot, or back with nothing. */
+export type Mood = 'planning' | 'glad' | 'sorry';
+
+/** Whom each looks at as time goes on. While one of them is spoken to, by the narrator, that one looks up at the viewer, and most of the others at them. */
 export function createRegards(seed: number) {
   const rng: Rng = createRng(seed);
   const now = Object.fromEntries(SITTERS.map((who) => [who, { at: 'plan' as Regard, since: 0, until: 9 + rng() * 6 }])) as Record<Sitter, { at: Regard; since: number; until: number }>;
   // To begin with, all of them are bent over the plan.
-  let speaker: Sitter | undefined;
+  let addressed: Sitter | undefined;
+  let mood: Mood = 'planning';
   const choose = (who: Sitter): Regard => {
-    if (speaker && speaker !== who && rng() < 0.75) return speaker;
+    if (addressed === who) return 'viewer';
+    if (addressed && rng() < 0.75) return addressed;
+    // With nothing to show for it, nobody meets another's eye.
+    if (mood === 'sorry') return rng() < 0.75 ? 'plan' : 'candle';
     const likes = EYES[who].likes.filter(([what]) => what !== now[who].at);
     let left = rng() * likes.reduce((sum, [, much]) => sum + much, 0);
     return (likes.find(([, much]) => (left -= much) <= 0) ?? likes[0])[0];
   };
   return {
-    speak(who: Sitter | undefined, time: number) {
-      speaker = who;
-      // They turn one after another, not as one.
-      for (const one of SITTERS) if (one !== who) now[one].until = Math.min(now[one].until, time + 0.15 + rng() * 0.7);
+    get addressed() { return addressed; },
+    address(who: Sitter | undefined, time: number) {
+      addressed = who;
+      // They turn one after another, not as one; whoever it is, first.
+      for (const one of SITTERS) now[one].until = Math.min(now[one].until, one === who ? time : time + 0.15 + rng() * 0.7);
+    },
+    feel(next: Mood) { mood = next;
     },
     advance(time: number) {
       for (const who of SITTERS) {
@@ -98,7 +108,16 @@ const STILL: Pose = {
 const twitch = (time: number, from: number) => ({ back: 0.35 * nowAndThen(time, 5.7, 0.25, from), turn: 0.12 * wave(time, 7.3, from) });
 
 /** How one of them sits at a time, all but its paws, which are put where they rest, and its head, which looks at something. */
-export function sitting(who: Sitter, animal: Animal, time: number): Pose {
+export function sitting(who: Sitter, animal: Animal, time: number, mood: Mood = 'planning'): Pose {
+  const pose = atWork(who, animal, time);
+  if (mood === 'planning') return pose;
+  if (mood === 'glad') return who === 'bat' ? pose : { ...pose, bob: pose.bob + 0.018 * nowAndThen(time, 2.6, 0.9, SITTERS.indexOf(who) * 0.7) };
+  // Sunk in on themselves, ears down; but the paws stay on the table, so not by much.
+  const drooped = pose.ears.map(({ turn }) => ({ back: 0.75, turn })) as unknown as Pose['ears'];
+  return { ...pose, ears: drooped, ...(who === 'bat' ? {} : { bob: -0.015, lean: pose.lean + 0.05 }) };
+}
+
+function atWork(who: Sitter, animal: Animal, time: number): Pose {
   const breath = wave(time, { fox: 4.4, mouse: 2.1, bat: 3.3, dachshund: 5.2 }[who]);
   const base: Pose = { ...STILL, breath, ears: [twitch(time, 0), twitch(time, 2.9)] };
   // Its own small ways of standing still, which are as good sitting.
@@ -106,7 +125,7 @@ export function sitting(who: Sitter, animal: Animal, time: number): Pose {
   const own = animal.habits.own?.(base, moment) ?? base;
   const kept = { arms: base.arms, legs: base.legs, bob: 0 };
   switch (who) {
-    case 'fox': return { ...own, ...kept, lean: 0.27 + 0.02 * wave(time, 11), roll: -0.05, twist: 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 1.4 + 0.1 * wave(time, 5.3), lift: 1, curl: 0.52 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
+    case 'fox': return { ...own, ...kept, lean: (animal.model ? 0.29 : 0.27) + 0.02 * wave(time, 11), roll: -0.05, twist: animal.model ? 0.85 : 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 1.4 + 0.1 * wave(time, 5.3), lift: 1, curl: 0.52 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
     // It leans over the table, and bobs up now and then to see better.
     case 'mouse': return { ...own, ...kept, lean: 0.4 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
     case 'bat': return { ...own, bob: 0, grip: { wall: 0, ceiling: 1, rope: 0 }, roll: 0.03 * wave(time, 4.7), arms: [limb(0.3, 0.02, 0.6), limb(0.3, 0.02, 0.6)], legs: [limb(0, 0.02, 0), limb(0, 0.02, 0)], cloak: 0.05 };
@@ -121,4 +140,17 @@ export function nodding(time: number): number {
   if (into < 6) return 0.55 * (into / 6) ** 2;
   if (into < 7.4) return 0.55 + 0.03 * Math.sin(into * 4);
   return into < 7.75 ? 0.55 * (1 - (into - 7.4) / 0.35) - 0.12 * Math.sin(((into - 7.4) / 0.35) * Math.PI) : 0;
+}
+
+/** What its face shows, for one that can show anything: a little sly over a plan, pricked up when it is spoken to, and a blink. */
+export function faceOf(who: Sitter, time: number, how: Mood | 'addressed'): Readonly<Record<string, number>> {
+  const from = SITTERS.indexOf(who) * 1.7;
+  const blink = Math.max(nowAndThen(time, 4.3, 0.19, from), nowAndThen(time, 11.9, 0.19, from));
+  const keen = nowAndThen(time, 17, 5, from);
+  switch (how) {
+    case 'planning': return { sly: 0.55 * (1 - keen), alert: 0.4 * keen, blink };
+    case 'addressed': return { alert: 0.6, blink };
+    case 'glad': return { delighted: 0.7 + 0.25 * keen, blink: 0.3 * blink };
+    case 'sorry': return { afraid: 0.45, blink };
+  }
 }

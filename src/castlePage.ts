@@ -32,8 +32,12 @@ import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
+import { createHardness } from './heist/hardness';
 import { createHeistPlay } from './heist/play';
+import { createOpening, overTheWall } from './tavern/opening';
+import { climbing } from './minigames/climb/onPage';
 import { createMinigamePlay } from './minigames/play';
+import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
@@ -77,11 +81,13 @@ let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
-const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk(), (who, spot) => {
+const hardness = createHardness(deviceStore);
+const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
-  fox.become(animalNamed(who ?? settings.playAs));
-  if (spot) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
-}, minigames);
+  // On the way in, over the wall, the opening has the player, as the fox, whoever's beat is first.
+  fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
+  if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
+}, hardness, minigames);
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
@@ -165,6 +171,38 @@ const drawing = materials.then((ready) => {
 drawing.catch(() => {});
 
 const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
+/** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
+if (heistMode.isOn()) asked.sky.time ??= 'night';
+const opening = createOpening({
+  mode: heistMode, hardness,
+  sky: {
+    asked: () => asked.sky,
+    now: () => skyOver(seedNow, asked.sky),
+    set(change) {
+      Object.assign(asked.sky, change);
+      void build(seedNow);
+    },
+  },
+  another: () => void build(anySeed()),
+  choose: () => chooser.open(wanted),
+  controls: () => openPanel(true),
+  draw: (from) => view?.draw(from, 0),
+  addFigure: (object, material) => view?.addFigure(object, material),
+  place(player) {
+    minigames.stop();
+    startWalk(player);
+    fox.become(animalNamed('fox'));
+  },
+  arrive: (late) => heistPlay.arrive('fox', walk!.player, late),
+  climb: {
+    lay: (climb, done) => minigames.hold((own) => climbing(own, climb), ({ noises }) => done(noises * HEIST.hush)),
+    go() { minigames.isHeld = false; },
+  },
+  music: heistMusic.opening,
+  heist: heistPlay,
+});
+// At the table nothing of the castle is heard.
+addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
 
 /** What the making has got to, since when. */
@@ -206,6 +244,7 @@ async function build(seed: number) {
   const own = ++latest;
   seedNow = seed;
   const began = performance.now();
+  opening.making(seed);
   sheet.begin();
   sounds.close();
   lastFailure = '';
@@ -220,7 +259,7 @@ async function build(seed: number) {
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed, isHeist });
-    planned.then((plan) => { if (own === latest) sheet.draw(blueprintOf(plan)); }, () => {});
+    planned.then((plan) => { if (own === latest) { sheet.draw(blueprintOf(plan)); opening.planned(plan); } }, () => {});
     void workshop.make('terrain', { recipe, seed }).catch(() => {});
     // The flags first, which are soon painted, for the land takes until the stone is ready.
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
@@ -257,6 +296,7 @@ async function build(seed: number) {
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
+    opening.ready(castle, heistPlay.spotOf('fox'));
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -264,6 +304,7 @@ async function build(seed: number) {
     reach(`failed while ${stage.name}`);
     console.error(error);
     making.textContent = `This castle cannot be made. ${(error as Error).message}`;
+    opening.failed(making.textContent);
     return;
   }
   canvas.dataset.made = String(Math.round(performance.now() - began));
@@ -335,9 +376,14 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   openPanel(false);
   act();
 });
-onPress(element('#start-again'), () => {
+/** Back to where the player began: the road, or in a heist the wall. */
+function startAgain() {
   minigames.stop();
   startWalk();
+  opening.again();
+}
+onPress(element('#start-again'), () => {
+  startAgain();
   guardsPlay.reset();
   heistPlay.reset();
 });
@@ -446,7 +492,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   if (!underfoot) return;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken, isInMinigame,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame,
   });
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
@@ -455,23 +501,31 @@ function walkAndDraw(now: number) {
   const shown = Math.max(0, now - before) / 1000;
   const seconds = isHeld ? 0 : shown;
   before = now;
+  if (opening.advance(shown, seconds)) {
+    // The heist's plan is made while the crew talk.
+    if (walk) heistPlay.advance(0, walk.player, '');
+    return;
+  }
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
-    const isInMinigame = minigames.isPlaying;
+    // The opening's climb, a minigame or the walk: one of them has the player.
+    const isClimbing = opening.climb(walk, seconds, wish);
+    const isInMinigame = !isClimbing && minigames.isPlaying;
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
-    else abilities.advance(walk, seconds, wish);
+    else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
-    if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-    const hadTaken = heistPlay.taken;
-    heistPlay.advance(seconds, walk.player);
-    const took = heistPlay.taken > hadTaken;
+    if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+    const hadTaken = heistPlay.taken.length;
+    // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
+    const took = heistPlay.taken.length > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
-    const isThird = settings.view === 'third' || isInMinigame;
+    const isThird = settings.view === 'third' || isInMinigame || isClimbing;
     // Aiming down the sights: where the crosshair is, as the fox's own eye sees it.
     const isAiming = abilities.isOn && abilities.isAiming && !isInMinigame;
     const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
@@ -480,12 +534,14 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...acts.doing, ...(feels && !isInMinigame && { feels }), ...(took && { took }) });
-    const seen = minigames.view(isThird ? follow!.follow(own, shown, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
+    const doing = (isClimbing ? opening.doing : undefined) ?? acts.doing;
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && { took }) });
+    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
+    const seen = isClimbing ? ownView : minigames.view(ownView, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
-    hear(walk.player, seconds, acts.doing, seen.yaw, isInMinigame);
+    hear(walk.player, seconds, doing, seen.yaw, isInMinigame);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
@@ -626,6 +682,7 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    opening,
     minigames,
     music: heistMusic,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */

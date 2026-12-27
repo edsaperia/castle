@@ -43,6 +43,8 @@ export interface WorldSounds {
   open(world: World): void;
   /** Nothing is heard until the next castle. */
   close(): void;
+  /** Nothing is heard until the next `advance`: the player is not in the castle for now. */
+  quiet(): void;
   advance(now: Now): void;
   /** A sound somewhere in the castle. */
   at(name: EffectName, spot: Spot): void;
@@ -216,6 +218,10 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
     },
     close() {
       [world, hears, birds, last] = [undefined, undefined, undefined, undefined];
+      hush();
+    },
+    quiet() {
+      [last, since] = [undefined, EVERY];
       hush();
     },
     advance(now) {
