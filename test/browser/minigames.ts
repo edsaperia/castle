@@ -62,6 +62,24 @@ await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.
 await point('touchEnd', []);
 step('the left thumb points and a tap anywhere on the right leaps');
 
+/** Writes down what the minigame tells of and what is played, from now on. */
+const listen = () => page.evaluate(() => {
+  const { minigames, sounds } = (window as any).castleChecks;
+  const { run } = minigames.playing;
+  const kept = ((window as any).kept = { told: [] as string[], heard: [] as string[] });
+  let last = run.happenings.at(-1)?.number ?? 0;
+  const { heard } = sounds;
+  const push = heard.push;
+  heard.push = (...names: string[]) => { kept.heard.push(...names); return push.apply(heard, names); };
+  const look = () => {
+    for (const { kind, number } of run.happenings) if (number > last) kept.told.push(kind);
+    last = run.happenings.at(-1)?.number ?? last;
+    if (!run.result) requestAnimationFrame(look);
+  };
+  look();
+});
+const count = (all: string[], ...names: string[]) => all.filter((one) => names.includes(one)).length;
+const said = (all: string[]) => [...new Set(all)].map((name) => `${name} ${count(all, name)}`).join(', ');
 /** Plays it to its end, well, through what the stick and the button ask for: along the way up, waiting for the guard. */
 const playItOut = () => page.evaluate(() => {
   const { minigames } = (window as any).castleChecks;
@@ -88,22 +106,7 @@ const playItOut = () => page.evaluate(() => {
 });
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await playItOut();
-// What it tells of and what is played, from now on.
-await page.evaluate(() => {
-  const { minigames, sounds } = (window as any).castleChecks;
-  const { run } = minigames.playing;
-  const kept = ((window as any).kept = { told: [] as string[], heard: [] as string[] });
-  let last = run.happenings.at(-1)?.number ?? 0;
-  const { heard } = sounds;
-  const push = heard.push;
-  heard.push = (...names: string[]) => { kept.heard.push(...names); return push.apply(heard, names); };
-  const look = () => {
-    for (const { kind, number } of run.happenings) if (number > last) kept.told.push(kind);
-    last = run.happenings.at(-1)?.number ?? last;
-    if (!run.result) requestAnimationFrame(look);
-  };
-  look();
-});
+await listen();
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 6, null, limit);
 await picture('minigames-3-climbing');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
@@ -116,13 +119,12 @@ assert.ok(Math.hypot(onWalk.x - player[0], onWalk.y - player[1], onWalk.z - play
 step(`a climb played out ends on the wall-walk, ${grade}: "${card!.slice(0, 80)}…"`);
 
 const { told, heard } = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
-const count = (all: string[], name: string) => all.filter((one) => one === name).length;
 // The two are looked at one after the other in a picture, so that one may be on this side of the beginning for either.
 for (const [kind, name] of [['catch', 'paws catch'], ['hook', 'hook thrown'], ['swing', 'hook bites'], ['crumbles', 'stone lands'], ['heard', 'who is there']]) {
   assert.ok(Math.abs(count(told, kind) - count(heard, name)) <= 1, `${kind} ${count(told, kind)} times, and “${name}” ${count(heard, name)} times`);
 }
 assert.ok(count(heard, 'paws catch') > 3);
-step(`it is heard: ${[...new Set(heard)].map((name) => `${name} ${count(heard, name)}`).join(', ')}`);
+step(`it is heard: ${said(heard)}`);
 
 await page.locator('#minigame-card button', { hasText: 'Again' }).click();
 await isBegun();
@@ -156,6 +158,8 @@ await point('touchMove', [{ x: 610, y: 200, id: 3 }]);
 await point('touchEnd', []);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.bolts === 4, null, { timeout: 10_000 });
 step('the shot steadies while the right thumb is held, and looses a bolt when it lets go');
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
+await listen();
 /** Turns the bow to each mark, over it by the bolt's fall, and lets go when the ring says that it would hit. */
 await page.evaluate(() => {
   const { playing } = (window as any).castleChecks.minigames;
@@ -185,6 +189,13 @@ await picture('minigames-9-shot-out');
 assert.equal(await run('run.hitAt.every((at) => at !== undefined)'), true);
 assert.match((await page.textContent('#minigame-card'))!, /Every one|Done/);
 step(`the lanterns are put out: "${(await page.textContent('#minigame-card'))!.slice(0, 60)}…"`);
+
+const shot = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
+for (const [kinds, name] of [[['loosed'], 'bow looses'], [['wound'], 'bow is ready'], [['missed'], 'bolt on stone'], [['hit', 'centre'], 'glass breaks']] as const) {
+  assert.ok(Math.abs(count(shot.told, ...kinds) - count(shot.heard, name)) <= 1, `${kinds} ${count(shot.told, ...kinds)} times, and “${name}” ${count(shot.heard, name)} times`);
+}
+assert.ok(count(shot.heard, 'glass breaks') >= 1 && count(shot.heard, 'heart beats') >= 1);
+step(`the shot is heard: ${said(shot.heard)}`);
 
 // With none asked for, nothing of it.
 await page.goto('http://localhost:4396/castle/?seed=6&time=noon');

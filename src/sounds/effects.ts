@@ -15,6 +15,7 @@ export type EffectName =
   | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
   | 'taken' | 'put down'
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
+  | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind';
 
@@ -24,6 +25,7 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
   taken: 2, 'put down': 2,
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
+  'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
 /** The sampling rate they are made at: enough for all they have. */
@@ -92,6 +94,17 @@ function creak(rate: number, rng: Rng, seconds: number, slips: readonly [from: n
     for (const one of wood) out[k] += one(x);
   }
   return out;
+}
+
+/** A breath through a small nose, or a mouth: how long, and from which pitch to which in Hz. */
+function sigh(out: Float32Array, rate: number, rng: Rng, at: number, seconds: number, [from, to]: readonly [number, number], size: number): void {
+  const [start, end, hush] = [bandPass(rate, from, 1.3), bandPass(rate, to, 1.3), lowPass(rate, 5200)];
+  const count = Math.round(seconds * rate);
+  for (let k = 0; k < count && Math.round(at * rate) + k < out.length; k++) {
+    const share = k / count;
+    const x = noise(rng);
+    out[Math.round(at * rate) + k] += size * hush(start(x) * (1 - share) + end(x) * share) * Math.sin(Math.PI * share ** 0.8) ** 1.5;
+  }
 }
 
 /** Makes one version of a sound. */
@@ -314,6 +327,84 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
         at += long + about(0.07, 0.3);
       }
       return out.map(lowPass(rate, 2200));
+    }
+    // The shot's: the breath, and the heart under it.
+    case 'breath in': {
+      const out = blank(0.45, rate);
+      sigh(out, rate, rng, 0.01, about(0.38), [1100, 2100], 1);
+      return out;
+    }
+    case 'breath out': {
+      const out = blank(0.6, rate);
+      sigh(out, rate, rng, 0.01, about(0.5), [1500, 800], 1);
+      return out;
+    }
+    case 'gasps': {
+      const out = blank(1.3, rate);
+      sigh(out, rate, rng, 0.01, 0.28, [1700, 850], 1.1);
+      sigh(out, rate, rng, 0.38, 0.24, [1100, 2300], 0.9);
+      sigh(out, rate, rng, 0.72, 0.42, [1500, 750], 0.8);
+      return out;
+    }
+    // Two soft thumps. Their overtones are what a phone gives of them.
+    case 'heart beats': {
+      const out = blank(0.4, rate);
+      for (const [at, size] of [[0.005, 1], [about(0.17, 0.05), 0.65]]) {
+        ring(out, rate, at, [[about(58, 0.05), 22, size], [about(116, 0.05), 28, 0.6 * size], [about(210, 0.05), 40, 0.3 * size]]);
+        burst(out, rate, rng, { at, size: 0.35 * size, dies: 0.02, rises: 0.006, filter: lowPass(rate, 320) });
+      }
+      return out;
+    }
+    // The string drops into its catch.
+    case 'bow is ready': {
+      const out = blank(0.2, rate);
+      burst(out, rate, rng, { size: 1.4, dies: 0.004, filter: bandPass(rate, 1900, 0.8) });
+      ring(out, rate, 0.001, [[about(430), 60, 0.5], [about(1250), 90, 0.35], [about(2450), 130, 0.2]]);
+      return out;
+    }
+    // A pane goes, and its pieces fall ringing.
+    case 'glass breaks': {
+      const out = blank(1.1, rate);
+      burst(out, rate, rng, { size: 1.7, dies: 0.009, filter: highPass(rate, 2200) });
+      for (let n = 0; n < 26; n++) {
+        const [at, hertz] = [0.004 + 0.75 * rng() ** 2.2, 2300 + 5200 * rng()];
+        ring(out, rate, at, [[hertz, 38 + 60 * rng(), 0.3 * (1 - at) * (0.3 + 0.7 * rng())], [hertz * 1.47, 90, 0.08]]);
+      }
+      return out;
+    }
+    case 'flame goes out': {
+      const out = blank(0.5, rate);
+      burst(out, rate, rng, { size: 0.9, dies: 0.1, rises: 0.03, filter: bandPass(rate, 620, 0.7) });
+      burst(out, rate, rng, { at: 0.05, size: 0.25, dies: 0.12, rises: 0.03, filter: highPass(rate, 3500) });
+      return out;
+    }
+    case 'rope is cut': {
+      const out = blank(0.4, rate);
+      burst(out, rate, rng, { size: 2, dies: 0.006, filter: bandPass(rate, 1500, 0.6) });
+      ring(out, rate, 0, [[about(190), 26, 0.5], [about(395), 36, 0.25]]);
+      grains(out, rate, rng, { count: 14, seconds: 0.2, low: 1400, high: 4600, dies: 0.003, size: 0.4 });
+      return out;
+    }
+    // Heavy and soft, and what is in it slides on a moment more.
+    case 'sack lands': {
+      const out = blank(0.8, rate);
+      burst(out, rate, rng, { size: 3, dies: 0.05, rises: 0.003, filter: chain(lowPass(rate, 380), highPass(rate, 45)) });
+      ring(out, rate, 0.002, [[about(88), 20, 0.5], [about(176), 28, 0.3]]);
+      grains(out, rate, rng, { count: 120, seconds: 0.5, low: 1300, high: 4800, dies: 0.003, size: 0.25 });
+      return out;
+    }
+    // A bell the size of a bucket. A bell's tones are its own: an octave under the note, a minor third over it, and the
+    // rest out of tune with any string. Each is really two, not quite alike, so that it throbs as it dies away.
+    case 'bell rings': {
+      const seconds = 5;
+      const out = blank(seconds, rate);
+      const note = 587 * (1 + 0.004 * noise(rng));
+      for (const [ratio, dies, size] of [[0.5, 0.75, 0.3], [1, 1.1, 0.42], [1.19, 1.3, 0.34], [1.5, 2, 0.14], [2, 1.7, 0.42], [2.52, 3, 0.16], [3.01, 3.4, 0.2], [4.1, 5, 0.13], [5.43, 8, 0.09]]) {
+        for (const side of [-1, 1]) ring(out, rate, 0, [[note * ratio + side * (0.35 + 0.5 * ratio * rng()), dies, size * (0.5 + 0.2 * side)]]);
+      }
+      burst(out, rate, rng, { size: 0.5, dies: 0.006, filter: bandPass(rate, 3200, 0.7) });
+      const fades = 1.2 * rate;
+      return out.map((x, k) => x * Math.min(1, (out.length - k) / fades));
     }
     // A short fluted phrase, lazy and never twice the same, that ends in a scratch.
     case 'blackbird': {

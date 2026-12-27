@@ -52,7 +52,8 @@ await page.addInitScript(countGraphics);
 // When each stage began, and what the heist's words were a moment after the wall was reached.
 await page.addInitScript(() => {
   const w = window as any;
-  w.began = {};
+  [w.began, w.cuts] = [{}, []];
+  addEventListener('heist-cut', (event) => { w.cuts.push({ ...(event as CustomEvent).detail, at: performance.now(), clock: w.castleChecks.heist.clock.state }); });
   addEventListener('castle opening', (event) => {
     const stage = (event as CustomEvent<string>).detail;
     w.began[stage] = performance.now();
@@ -173,8 +174,21 @@ await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 
 const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.heard) as string[];
 assert.ok(climbed.includes('climbing') && !climbed.some((name) => name.startsWith('step on')), `heard on the wall: ${climbed.join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
+if (first !== 'fox') {
+  // The picture cuts to them as it does later on: by an iris, for they have not been met, from the fox where it is.
+  const kind = await (await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (!heist.cut || !cut().isPlaying) return false; hold(true); return heist.cut.kind; }, null, { ...limit, polling: 'raf' })).jsonValue();
+  for (const [name, t] of [['closing', 0.25], ['opening', 0.8]] as const) {
+    await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), t);
+    await page.waitForTimeout(pictures ? 700 : 100);
+    await picture(`cut-from-the-wall-${name}`);
+  }
+  await page.evaluate(() => (window as any).castleChecks.hold(false));
+  assert.equal(kind, 'iris');
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
+  console.log(`    the heist cuts to the ${first}, whose beat is first, by an iris`);
+}
 assert.equal(await playedAs(), first);
-if (first !== 'fox') console.log(`    the heist cuts to the ${first}, whose beat is first`);
 // Whoever it is sets out.
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -197,10 +211,15 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state 
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
 for (let i = 0; i < beats; i++) {
+  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
   await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, limit);
 }
 await until('home');
+// First the last look at each of the others, to its end, and only then home.
+const looks = await page.evaluate(() => { const { cuts, began } = window as any; return { home: began.home, ends: cuts.filter(({ clock, phase }: any) => clock === 'done' && phase === 'end').map(({ at }: any) => at) }; }) as { home: number; ends: number[] };
+assert.equal(looks.ends.length, plan.crew.length - 1);
+assert.ok(looks.home - looks.ends.at(-1)! > 1500, `home ${looks.home - looks.ends.at(-1)!} ms after the last look began`);
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
 assert.equal(await page.locator('.tavern-outcome li').count(), beats);
@@ -213,7 +232,7 @@ assert.equal(await page.evaluate(() => (window as any).castleChecks.sounds.heard
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-crown');
 await held('home at the table, beside the castle');
-step('the crown taken, they are back at the table, with each beat and its time');
+step('the crown taken, each of the others is looked at in turn, and then they are back at the table, with each beat and its time');
 await page.tap('.tavern-outcome button:has-text("Again")');
 await until('wall');
 assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.clock.state), 'waiting');

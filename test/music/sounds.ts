@@ -1,5 +1,5 @@
 // Makes a file of the sounds of the world, one after another, each as loud as it is close by, and prints when each begins;
-// and one of a climb on a bare wall, as a script climbs it, with what happens when:
+// and one of a climb on a bare wall and one of a shot in a bare hall, as scripts play them, with what happens when:
 //   node test/music/sounds.ts <folder>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -87,4 +87,26 @@ while (!run.result && run.time < 170) {
 }
 const climbed = out.slice(0, Math.ceil((run.time + 2) * RATE));
 writeFileSync(`${folder}/climb.wav`, wav([climbed, climbed], RATE));
+
+// The shot, with the marks as far off as they are.
+const { startShot } = await load<typeof import('../../src/minigames/shot/shot')>('/src/minigames/shot/shot.ts');
+const { createShotEars } = await load<typeof import('../../src/minigames/shot/sounds')>('/src/minigames/shot/sounds.ts');
+const { bareHall, hallRange, shooter } = await load<typeof import('../helpers/shooters')>('/test/helpers/shooters.ts');
+out = new Float32Array(120 * RATE);
+const range = hallRange(4, 2);
+const shot = startShot(range, bareHall());
+const aims = shooter('practised', range, 2);
+const listens = createShotEars(shot, () => 0);
+told = 0;
+while (!shot.result && shot.time < 100) {
+  shot.tick(TICK, aims(shot));
+  for (const { kind, number, at: when } of shot.happenings) if (number > told) console.log(`   shot ${when.toFixed(1).padStart(5)} s  ${kind}`);
+  told = shot.happenings.at(-1)?.number ?? told;
+  for (const { name, loud, pitch, after = 0, at: from, near = 1.5 } of listens('fox')) {
+    const far = from ? Math.hypot(from.x - range.feet.x, from.y - range.feet.y - 0.8, from.z - range.feet.z) : 0;
+    add(sound(name, Math.floor(shot.time * 7)), 0.3 + shot.time + after, loud * Math.min(1, near / Math.max(far, 0.01)), pitch);
+  }
+}
+const shots = out.slice(0, Math.ceil((shot.time + 4) * RATE));
+writeFileSync(`${folder}/shot.wav`, wav([shots, shots], RATE));
 await server.close();
