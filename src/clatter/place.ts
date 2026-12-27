@@ -16,7 +16,7 @@ import { APART, MOST, PLACING, SEEN } from './measures';
 export interface Way { readonly path: readonly number[]; readonly round: number }
 export interface PlacingAsked {
   readonly ways: readonly Way[];
-  /** What must stay easy to get to, and how near: things to be taken. */
+  /** What must stay easy to get to and to see: things to be taken, and signs. */
   readonly keepOff: readonly Vec[];
   readonly starts: readonly Vec[];
   readonly seed: number;

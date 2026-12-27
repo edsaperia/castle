@@ -127,7 +127,7 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
         placing = placeFallible(graph, castle.dressed.storeys, castle.level, {
           harder: HARDER[hardness], suits: suitsOf(castle.dressed),
           ways: plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 })), seed: plan.seed,
-          keepOff: plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (plan.starts ?? []).map(({ at }) => at),
+          keepOff: [...plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), ...(plan.signs ?? []).map(({ at }) => at)], starts: (plan.starts ?? []).map(({ at }) => at),
         });
       }
       if (placing) {
