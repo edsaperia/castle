@@ -112,6 +112,8 @@ export interface HeistPlay {
   tryCut(): void;
   /** The crew who are not being played, where each is: waiting at their way in, or where their last beat left them. */
   others(): { who: CrewName; at: Spot; /** What they do besides standing there. */ doing?: Doing }[];
+  /** At the bars of somebody who sees the player, by their face: for a light to see them by. */
+  readonly atBars: { x: number; y: number; z: number } | undefined;
   /** Something one of the crew has to say now, once: a whisper through the bars. */
   takeLine(): { words: string; who: CrewName } | undefined;
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
@@ -737,6 +739,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     tryCut,
     others() {
       return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) ? { doing: behindBars(who) } : {}) }));
+    },
+    get atBars() {
+      const [who] = seenBy;
+      const cell = who && prisoners.get(who);
+      if (cell === undefined) return undefined;
+      const { door } = castle!.dungeon!.cells[cell];
+      return { x: door.x - Math.sin(door.yaw) * 0.03, y: door.y + 0.62, z: door.z - Math.cos(door.yaw) * 0.03 };
     },
     takeLine() {
       const said = line;
