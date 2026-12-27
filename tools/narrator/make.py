@@ -12,7 +12,7 @@ from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS, FOLDER, *ONLY = sys.argv[1:]
-RATE, BATCH, TRIES = 24000, 6, 4
+RATE, BATCH, TRIES = 24000, 8, 4
 # What the voice's first recording says (voices/fox.flac).
 SAYS = 'Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning, it is to be on this table. Off you go, then. Quietly.'
 NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 20 30 45 60'.split(), 'zero one two three four five six seven eight nine ten eleven twelve twenty thirty forty-five sixty'.split()))
@@ -36,32 +36,36 @@ def trimmed(sound):
     own *= 0.11 / np.sqrt((voiced ** 2).mean())
     return np.tanh(own * 1.1) / 1.1
 
-torch.set_num_threads(os.cpu_count())
-speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=torch.float32)
-listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper')
+torch.set_num_threads(int(os.environ.get('THREADS', os.cpu_count())))
+speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=torch.bfloat16)
+listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper', dtype=torch.bfloat16)
 sound, rate = sf.read(f'{HERE}/voices/fox.flac')
 voice = speaker.create_voice_clone_prompt(ref_audio=(sound, rate), ref_text=SAYS)
 
-def heard(sound):
+def heard(sounds):
+    """What is said in these, one after another: the ear hears half a minute at a time, however little is in it."""
+    quiet = np.zeros(RATE // 2)
+    sound = np.concatenate([part for own in sounds for part in (quiet, own)] + [quiet])
     at = np.arange(int(len(sound) * 16000 / RATE)) * RATE / 16000
     features = listener(np.interp(at, np.arange(len(sound)), sound), sampling_rate=16000, return_tensors='pt').input_features
-    return listener.batch_decode(ear.generate(features), skip_special_tokens=True)[0].strip()
+    return listener.batch_decode(ear.generate(features.to(ear.dtype)), skip_special_tokens=True)[0].strip()
 
 os.makedirs(FOLDER, exist_ok=True)
 wanted = ONLY or json.load(open(f'{HERE}/phrases.json'))
-left = [(phrase, 0) for phrase in wanted if not os.path.exists(f'{FOLDER}/{name(phrase)}')]
-best = {}
+share, shares = map(int, os.environ.get('SHARE', '1/1').split('/'))  # Several can work at once, each on its own share.
+left = [(phrase, 0) for phrase in wanted[share - 1::shares] if not os.path.exists(f'{FOLDER}/{name(phrase)}')]
 began = time.time()
 while left:
     batch, left = left[:BATCH], left[BATCH:]
     torch.manual_seed(1000 * batch[0][1] + 7)
     sounds, _ = speaker.generate_voice_clone(text=[phrase[0].upper() + phrase[1:] for phrase, _ in batch], language=['English'] * len(batch), voice_clone_prompt=voice, max_new_tokens=60)
-    for (phrase, tries), sound in zip(batch, sounds):
-        own = trimmed(np.asarray(sound))
-        says = heard(np.concatenate([np.zeros(RATE // 4), own, np.zeros(RATE // 2)]))
+    owns = [trimmed(np.asarray(sound)) for sound in sounds]
+    # All together first, and one by one only if that is not right.
+    is_all = plain(heard(owns)) == plain(' '.join(phrase for phrase, _ in batch))
+    for (phrase, tries), own in zip(batch, owns):
+        says = phrase if is_all else heard([own])
         # So many letters a second is speech; far fewer is a phrase drawn out, or something said after it.
-        pace = len(phrase) / (len(own) / RATE)
-        is_right = plain(says) == plain(phrase) and pace > 7
+        is_right = plain(says) == plain(phrase) and len(phrase) / (len(own) / RATE) > 7
         if is_right or tries + 1 == TRIES:
             sf.write(f'{FOLDER}/{name(phrase)}', own, RATE)
             print(f'{"ok  " if is_right else "LOOK"} {len(own) / RATE:.2f}s {phrase!r}' + ('' if is_right else f' heard as {says!r}'), flush=True)
