@@ -4,9 +4,9 @@
 import { gradeOf, judge, type Happening, type MinigameResult } from '../frame';
 import { lowestAt } from '../way';
 import type { Course } from './course';
-import { CLOSE, CRY, FLYING, MEASURES, PLANNED, THINGS, WORTH } from './measures';
+import { CLOSE, CRY, FLYING, MEASURES, NEARS, PLANNED, THINGS, WORTH } from './measures';
 
-export type EchoKind = 'rises' | 'cries' | 'rings' | 'dark' | 'dips' | 'climbs' | 'past' | 'brushes' | 'all past' | 'lands';
+export type EchoKind = 'rises' | 'cries' | 'rings' | 'dark' | 'nears' | 'dips' | 'climbs' | 'past' | 'brushes' | 'all past' | 'lands';
 export interface EchoHappening extends Happening<EchoKind> { readonly thing?: number; readonly hangs?: boolean; readonly run?: number; readonly isClose?: boolean }
 
 export interface EchoRun {
@@ -27,6 +27,8 @@ export interface EchoRun {
   readonly passed: readonly ({ readonly at: number; readonly isBrushed: boolean } | undefined)[];
   /** The next of them, by its number. */
   readonly next: number;
+  /** How near he is to the next thing, from 0 to 1, in the dark. */
+  readonly nears: number;
   readonly combo: number;
   readonly style: number;
   readonly brushes: number;
@@ -60,6 +62,7 @@ export function startEcho(course: Course): EchoRun {
   let [next, shown, cried] = [0, -1, -1];
   let [combo, style, brushes, closes, cries, clean] = [0, 0, 0, 0, 0, 0];
   let brushedAt = -9;
+  let neared = -1;
   const rang: (number | undefined)[] = things.map(() => undefined);
   const passed: EchoRun['passed'][number][] = things.map(() => undefined);
   let from = { s: 0, y: 0 };
@@ -70,6 +73,7 @@ export function startEcho(course: Course): EchoRun {
   const now = (to: EchoRun['doing']) => { [doing, since] = [to, time]; };
   const canCry = () => doing === 'flies' && next < things.length && time - since > 0.3;
 
+  const nears = () => (doing === 'flies' && next < things.length ? clamp(1 - (things[next].s - s) / (NEARS * speed), 0, 1) : 0);
   function callsOut() {
     cries++;
     cried = things[next].verse;
@@ -90,6 +94,10 @@ export function startEcho(course: Course): EchoRun {
     climbs += (FLYING.answers ** 2 * (to - y) - 2 * FLYING.answers * climbs) * seconds;
     y += climbs * seconds;
     s += pace * seconds;
+    if (next > neared && nears() > 0) {
+      neared = next;
+      tell('nears', { thing: next });
+    }
     while (next < things.length && s >= things[next].s) {
       const { hangs } = things[next];
       const isBrushed = hangs ? y + FLYING.round > THINGS.hangs : y - FLYING.round < THINGS.stands;
@@ -114,7 +122,7 @@ export function startEcho(course: Course): EchoRun {
   return {
     course, par, happenings, rang, passed,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get climbs() { return climbs; },
-    get isLow() { return isLow; }, get wave() { return wave; }, get next() { return next; }, get combo() { return combo; }, get style() { return style; },
+    get isLow() { return isLow; }, get wave() { return wave; }, get next() { return next; }, get nears() { return nears(); }, get combo() { return combo; }, get style() { return style; },
     get brushes() { return brushes; }, get closes() { return closes; }, get cries() { return cries; }, get canCry() { return canCry(); }, get result() { return result; },
     cry() {
       if (!canCry()) return;
@@ -171,7 +179,7 @@ export function startEcho(course: Course): EchoRun {
       } else if (time - since >= FLYING.bow) {
         // It takes as long whatever is brushed, so the time alone would call it well done: each counts by how few there are.
         const own = judge({ seconds: time, par, noises: 0, mistakes: brushes, clean });
-        const quality = Math.max(0, own.quality * (1 - (1.6 * brushes) / things.length));
+        const quality = Math.max(0, own.quality * (1 - (1.2 * brushes) / things.length));
         result = { ...own, quality, grade: gradeOf(quality) };
       }
     },

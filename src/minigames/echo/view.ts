@@ -64,6 +64,10 @@ export function createEchoView({ group }: MinigameStage, { course }: EchoRun): E
     root.add(mesh);
     return { mesh, back: k * 0.7 };
   });
+  // Where the next thing is, as he comes to it, but not which it is.
+  const glint = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: WAVE, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  glint.renderOrder = 31;
+  root.add(glint);
   const his = new THREE.Vector3();
   const dark = { value: 0 };
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x04050d, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false }));
@@ -108,8 +112,8 @@ export function createEchoView({ group }: MinigameStage, { course }: EchoRun): E
         const [rang, passed] = [run.rang[i], run.passed[i]];
         const { hangs } = things[i];
         const ringing = rang === undefined || passed ? 0 : Math.max(0, 1 - Math.max(0, time - rang - rings) / 0.25) * Math.min(1, (time - rang) / 0.06);
-        const isLast = passed && time - passed.at < 0.7 ? 1 - (time - passed.at) / 0.7 : 0;
-        material.opacity = Math.max(ringing * 0.9, isLast * (passed?.isBrushed ? 1 : 0.35));
+        const isLast = passed && time - passed.at < 0.5 ? 1 - (time - passed.at) / 0.5 : 0;
+        material.opacity = Math.max(ringing * 0.9, isLast * (passed?.isBrushed ? 1 : 0.22));
         material.color.copy(passed?.isBrushed ? HIT : hangs ? HANGS : STANDS);
         mesh.visible = material.opacity > 0.01;
         // Brushed, what hangs swings, and what stands rocks.
@@ -128,6 +132,15 @@ export function createEchoView({ group }: MinigameStage, { course }: EchoRun): E
         mesh.scale.setScalar(m(Math.min(1.5, 0.4 + (front - s) * 0.4)));
         material.opacity = Math.max(0, 0.75 - (front - s) * 0.035) * (1 - back * 0.35);
       });
+      glint.visible = run.nears > 0;
+      if (glint.visible) {
+        const { x, z, yaw } = along(course, things[run.next].s);
+        glint.position.set(x, floor + m(1.7), z);
+        glint.rotation.y = yaw;
+        // It closes as he comes, and is shut as he is there.
+        glint.scale.setScalar(m(0.25 + 1.15 * (1 - run.nears)));
+        (glint.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.6 * run.nears;
+      }
       group.updateMatrixWorld(true);
     },
     dispose() {
