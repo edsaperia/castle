@@ -59,8 +59,31 @@ export interface Cue {
   readonly overLedge?: readonly [number, number, number];
 }
 
+/** What an animal feels in what it does, and how quickly it looks. */
+export interface Temper {
+  /** Down low, taking aim, after a throw, and as it looks about. */
+  readonly creeps: Feeling;
+  /** How far through its creep a foot comes down each time, for the sound of it, if it is not twice, evenly. */
+  readonly creepLands?: readonly number[];
+  readonly aims: Feeling;
+  readonly threw: Feeling;
+  readonly looks: Feeling;
+  /** In a long fall: fear, unless it can fly. */
+  readonly falls?: Feeling;
+  /** How quickly a jump and a landing take over from what it was doing, a share a second: 16, unless there are wings to unfold. */
+  readonly leaps?: number;
+  /** How fast the head turns to what it looks at, a share a second, and how long it is content to stand. */
+  readonly turns: number;
+  readonly rests: readonly [least: number, most: number];
+}
+export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8] };
+export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
+export const NERVOUS: Temper = { creeps: 'alert', creepLands: [0, 0.18, 0.3, 0.4, 0.555], aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5] };
+
 export interface Performer {
   advance(cue: Cue): void;
+  /** How many times a foot has come down, walking, running or creeping. */
+  readonly steps: number;
   readonly performance: Performance;
 }
 
@@ -71,8 +94,6 @@ const toMetres = (units: number) => units * METRES_PER_UNIT;
 /** Paces in metres a second: standing still, and what counts as going for each clip. */
 const STILL = 0.08;
 const [WALK, RUN] = [1.4, 3.5];
-/** Seconds of standing before it finds something to do, and between two such things. */
-const RESTLESS = [4.5, 8] as const;
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
@@ -80,6 +101,11 @@ const BLINKS = [1.8, 5.2] as const;
 const NECK = 1.0;
 const NOD = 0.45;
 const HEAD_FOLLOWS = 0.7;
+
+/** How far through a stride of its clips the left foot comes down, for the sound of it, and the right. */
+const LANDS = [0.04, 0.54] as const;
+/** How many times a foot has come down by so far through its strides. */
+const footfalls = (stride: number, lands: readonly number[]) => lands.reduce((sum, at) => sum + Math.floor(stride - at), 0);
 
 /** Something that is pulled to where it should be and swings past it: stiffness and drag for each second. */
 function createSpring(stiff: number, drag: number) {
@@ -120,7 +146,7 @@ interface Act {
 }
 type State = 'ground' | 'jump' | 'fall' | 'wall' | 'ceiling' | 'rope' | 'play';
 
-export function createPerformer(clips: Repertoire, seed = 1): Performer {
+export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VAIN): Performer {
   const rng = createRng(seed);
   const between = ([low, high]: readonly [number, number]) => low + rng() * (high - low);
   let time = 0;
@@ -132,9 +158,11 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
 
   /** How far through a stride it is, and how much of each pace, eased. */
   let stride = 0;
+  let steps = 0;
   let [going, jog, low] = [0, 0, 0];
   let [sinceStill, sinceFast, ranFor, stillFor] = [10, 10, 0, 0];
-  let restless = between(RESTLESS);
+  /** Seconds of standing before it finds something to do, and between two such things. */
+  let restless = between(temper.rests);
   let lastHabit = '';
   let turned = 0;
 
@@ -231,10 +259,11 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     if (landed !== undefined && landed > 0.75) passing = { feels: 'straining', left: 0.5 };
     if (passing) return passing.feels;
     if (doing.hold) return doing.hold.on === 'rope' && doing.hold.isPulled ? 'alert' : upShare + sideShare + underShare + ropeShare > 0.4 ? 'straining' : 'neutral';
-    if (!standing && fallingFor > 0.55) return 'afraid';
-    if (doing.aim || low > 0.5) return 'sly';
+    if (!standing && fallingFor > 0.55) return temper.falls ?? 'afraid';
+    if (doing.aim) return temper.aims;
+    if (low > 0.5) return temper.creeps;
     if (isFast) return 'neutral';
-    return isPlaying('look') ? 'sly' : 'neutral';
+    return isPlaying('look') ? temper.looks : 'neutral';
   }
 
   function advance(cue: Cue) {
@@ -269,7 +298,7 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
       if (state === 'play') playedAt = 0;
       // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
       const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: held ? 3.6 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: temper.leaps ?? 16, fall: held ? 2.5 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
       states.push({ name: state, since: 0, weight: 0, comes });
     }
     for (const act of states) {
@@ -288,7 +317,10 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     jog = toward(jog, onFoot ? clamp((speed - WALK * 1.05) / (RUN - WALK * 1.05), 0, 1) : 0, 10);
     low = toward(low, cue.crouching && state !== 'play' ? 1 : 0, 9);
     const goes = clips.walk.goes + (clips.run.goes - clips.walk.goes) * jog;
+    const lands = low > 0.5 ? temper.creepLands ?? LANDS : LANDS;
+    const before = footfalls(stride, lands);
     stride += (speed * seconds) / (goes + (clips.creep.goes - goes) * low);
+    if (onFoot) steps += footfalls(stride, lands) - before;
     // From standing, the first step is always a new one.
     if (isStill && going < 0.03) stride = 0.93;
     if (onFoot) {
@@ -317,7 +349,7 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     if (stillFor > restless) {
       lastHabit = lastHabit === 'look' ? 'preen' : 'look';
       begin(lastHabit);
-      [stillFor, restless] = [0, between(RESTLESS)];
+      [stillFor, restless] = [0, between(temper.rests)];
     }
 
     // On a wall, a ceiling and a rope, each clip goes as far as it does.
@@ -330,22 +362,27 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     ropeShare = toward(ropeShare, state === 'rope' && hold?.on === 'rope' && !hold.isPulled ? share(rise, 1.2) : 0, 8);
     if (state === 'wall') [reach, along] = [reach + (rise * seconds) / clips.climb.goes, along + (aside * seconds) / clips['climb along'].goes];
     if (state === 'ceiling') under += (speed * seconds) / clips['hang along'].goes;
-    if (state === 'rope') pawOver += (rise * seconds) / clips.rope.goes;
+    // Pulled in by the hook, it only holds on.
+    if (state === 'rope' && hold?.on === 'rope' && !hold.isPulled) pawOver += (rise * seconds) / clips.rope.goes;
 
     // The paws.
     if (doing.isCarrying && !wasCarrying) {
       if (onFoot && isStill && low < 0.3) begin('pick up');
       passing = { feels: 'delighted', left: 1.6 };
     }
+    if (doing.took) {
+      if (onFoot && isStill && low < 0.3) begin('pick up');
+      passing = { feels: 'delighted', left: 2 };
+    }
     wasCarrying = doing.isCarrying === true;
     carry = ramp(carry, wasCarrying && !doing.aim, 0.28);
     aim = ramp(aim, doing.aim !== undefined, 0.24);
     if (doing.aim) aimUp = toward(aimUp, doing.aim.pitch, 22);
     sinceShot = doing.shot ? 0 : sinceShot + seconds;
-    // A throw takes the whole of it if it stands, and only its upper body on the way somewhere. It is pleased with itself, not amazed.
+    // A throw takes the whole of it if it stands, and only its upper body on the way somewhere. 
     if (doing.threw) {
       begin('throw', onFoot && isStill ? 'all' : 'upper');
-      passing = { feels: 'sly', left: 1.1 };
+      passing = { feels: temper.threw, left: 1.1 };
     }
     if (cue.landed !== undefined) begin('land', 'all', clamp(0.55 + cue.landed * 0.6, 0, 1) * (isStill ? 1 : 0.6));
     if (cue.overLedge) {
@@ -360,7 +397,7 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
       const isShort = clips[one.clip].seconds < 1;
       // It is over by degrees too, in its last part.
       if (one.at > (isShort ? 0.62 : 0.93)) one.isLeaving = true;
-      one.weight = ramp(one.weight, !one.isLeaving, one.isLeaving ? (isShort ? 0.2 : 0.3) : one.clip === 'land' || one.clip === 'over the edge' ? 0.07 : isShort ? 0.1 : 0.35);
+      one.weight = ramp(one.weight, !one.isLeaving, one.isLeaving ? (isShort ? 0.2 : 0.3) : one.clip === 'land' || one.clip === 'over the edge' ? 1.12 / (temper.leaps ?? 16) : isShort ? 0.1 : 0.35);
     }
     once = once.filter(({ isLeaving, weight }) => !isLeaving || weight > 0);
 
@@ -395,12 +432,12 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     const [wantLeft, wantUp] = looksAbout || aim > 0.5
       ? [clamp(cue.lookLeft, -NECK, NECK) * HEAD_FOLLOWS, clamp(cue.lookUp, -NOD, NOD) * 0.6]
       : [clamp(cue.turning * 0.10, -0.45, 0.45), 0];
-    [headLeft, headUp] = [toward(headLeft, aim > 0.5 ? 0 : wantLeft, 5), toward(headUp, aim > 0.5 ? 0 : wantUp, 5)];
+    [headLeft, headUp] = [toward(headLeft, aim > 0.5 ? 0 : wantLeft, temper.turns), toward(headUp, aim > 0.5 ? 0 : wantUp, temper.turns)];
     eyesLeft = toward(eyesLeft, clamp((wantLeft - headLeft) * 2.2 + (looksAbout ? glance.left : glance.left * 0.3), -1, 1), 26);
     eyesUp = toward(eyesUp, clamp((wantUp - headUp) * 2 + (looksAbout ? glance.up : 0), -1, 1), 26);
     made = compose();
   }
 
   made = compose();
-  return { advance, get performance() { return made; } };
+  return { advance, get steps() { return steps; }, get performance() { return made; } };
 }

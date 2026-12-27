@@ -59,6 +59,7 @@ Eight dials in the recipe, all off by default. Ed's ruling: "mostly buildable, s
 | Property | Values | What it asks for |
 |---|---|---|
 | `roomSizes` | `usual`, `large`, `grand` | Fewer and larger rooms of the castle's own, some of them crosses, rings, Ls and Ts, and halls up to 3 or 4 floors high |
+| `chapel` | `any`, `long` | With `long`, and rooms larger than usual, one destination room beside the paths is laid out as a **long chapel**: three cells wide and four or five long, two storeys high, with an octagon for its apse, or a plain long room of six cells or eight. It has one door, at the end away from the altar. It is the same as the chapel of a [critical route](CRITICAL_ROUTE.md), but only a wish: where it has no space, there is an ordinary room. With a symmetry its images have its shape, and one of them is the chapel. Between four mirrors there is none |
 | `greatArches` | 0 to 8 | Blocks of rooms carried on arches over a court or a lower roof |
 | `greatTowers` | 0 to 8 | Towers of 4 to 21 cells that rise over the rest of the castle |
 | `towerRise` | 1 to 6 | How many storeys they may rise |

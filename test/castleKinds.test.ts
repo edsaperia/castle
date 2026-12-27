@@ -149,7 +149,7 @@ describe('the address', () => {
     expect(settle(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe, 1)).toEqual({
       ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal', siteKind: 'valley',
       // The page's grand things, but for open stairwells and routes that go down, which leave no space with a quarter turn.
-      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 0, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'some', floorsBelow: 1,
+      roomSizes: 'large', chapel: 'long', greatArches: 2, greatTowers: 2, stairwells: 0, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'some', floorsBelow: 1,
     });
   });
 });

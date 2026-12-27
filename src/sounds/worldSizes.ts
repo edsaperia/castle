@@ -1,0 +1,20 @@
+// What `worldWorker.ts` makes and `world.ts` plays.
+import type { EffectName, LoopName } from './effects';
+
+type Samples = Float32Array<ArrayBuffer>;
+export interface WorldMade {
+  readonly effects: Record<EffectName, Samples[]>;
+  readonly loops: Record<LoopName, Samples>;
+  readonly echo: [Samples, Samples];
+}
+
+/** How loud each is close by, in decibels: its highest point for one sound, its average for a loop. */
+export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
+  'step on stone': -13, 'step on tile': -12, 'step on wood': -11, 'step on rug': -17, 'step on grass': -18, 'step on gravel': -14, claws: -18, 'board creaks': -22,
+  landing: -9, jump: -18, climbing: -19,
+  'hook thrown': -19, 'hook bites': -16, 'rope creaks': -25,
+  'bow looses': -12, 'bow winds': -22, 'bolt on stone': -10, 'bolt in a target': -10,
+  taken: -18, 'put down': -18,
+  blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
+};
+export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -36, torch: -40, wind: -30 };

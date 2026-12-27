@@ -22,7 +22,9 @@ const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
 };
 /** What can be picked up in a room, as places.ts finds it there. */
 const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
-  kitchen: 'Goblet', chapel: 'Candlestick', 'great hall': 'Goblet', library: 'Book', 'games room': 'Chess king', study: 'Book',
+  kitchen: 'Silver ewer', 'great hall': 'Salt cellar',
+  chapel: 'Reliquary', library: 'Jewelled book', 'games room': 'Golden king',
+  study: 'Astrolabe', 'bath room': 'Scent bottle', 'best bedchamber': 'Jewel casket',
 };
 /** The share of the rooms with something to pick up where it is asked for. */
 const PICKED = 0.7;

@@ -65,7 +65,7 @@ Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistM
 | `end()` | the tavern is left with no heist | it dies away |
 
 - **The corner** is an effect on the whole band (`PLACES` in `player.ts`): nothing above 1,900 Hz, quieter, and from one side.
-- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said.
+- **The fire and the voices** are loops of 17 and 23 s made by code (`src/sounds/air.ts`). The voices are six people whose vowels and pauses are drawn by chance, so no word is ever said. They have the *Sounds* switch, not the music's ([SOUNDS.md](SOUNDS.md)).
 - **One way out:** `src/sounds/speaker.ts` holds the page's only sound context, for the music and everything else, and opens it at the first tap. The tavern, the flight and the castle have to be on one page, or the sound breaks between them.
 
 ## From tune to sound

@@ -433,8 +433,9 @@ function porch(mason: Mason, whole: Porch, back: number) {
   const [wide, edge] = [steps.halfWidth, steps.halfWidth + CHEEK];
   mason.toWall('Flagstone floor', edge, back, landing, PAVING);
   for (const side of [-1, 1]) {
-    for (const z of [[-climb - FOOTING, -climb + 0.35], [-climb + 0.35, PAVING]] as const) mason.side('Ashlar wall', side * edge, [back, landing], z, side < 0);
-    mason.side('Carved stone', side * edge, [back, landing], [-0.02, PAVING], side < 0);
+    const slab = -0.02;
+    for (const z of [[-climb - FOOTING, -climb + 0.35], [-climb + 0.35, slab]] as const) mason.side('Ashlar wall', side * edge, [back, landing], z, side < 0);
+    mason.side('Carved stone', side * edge, [back, landing], [slab, PAVING], side < 0);
     balustrade(mason, side * (edge - CHEEK / 2), [back + 0.5, landing - 0.12], PAVING);
   }
   for (let i = 0; i < steps.count; i++) {
@@ -513,6 +514,8 @@ function chain(mason: Mason, from: readonly [number, number, number], to: readon
 
 /** The deck of the bridge is this high over the castle's ground, and its planks this thick. */
 const DECK = 0.1;
+/** Between one plank of the drawbridge and the next. */
+const PLANK_GAP = 0.012;
 /** How deep the stone stands that is in the moat. */
 const IN_MOAT = 2.8;
 
@@ -520,7 +523,7 @@ function moatBridge(mason: Mason, { halfWidth: half, from, lands, to }: MoatBrid
   // The drawbridge: planks across on three beams, with iron at its end, let down on to the stone.
   const planks = Math.round((lands - from) / 0.19);
   for (let i = 0; i < planks; i++) {
-    const [v0, v1] = [from + ((lands - from) * i) / planks, from + ((lands - from) * (i + 1)) / planks - 0.012];
+    const [v0, v1] = [from + ((lands - from) * i) / planks, from + ((lands - from) * (i + 1)) / planks - PLANK_GAP];
     mason.block('Rough timber', [-half, half], [v0, v1], [DECK - 0.05, DECK], { under: true });
   }
   for (const u of [-half + 0.12, 0, half - 0.12]) mason.block('Rough timber', [u - 0.06, u + 0.06], [from, lands - 0.03], [DECK - 0.17, DECK - 0.05], { under: true, top: false });
@@ -538,7 +541,8 @@ function moatBridge(mason: Mason, { halfWidth: half, from, lands, to }: MoatBrid
   const [pier, bank] = [lands + 0.5, to - 0.75];
   const middle = (pier + bank) / 2;
   const span: ArchLine = { half: (bank - pier) / 2, springing: -0.75, top: -0.2 };
-  mason.level('Flagstone floor', [-half, half], [lands - 0.02, to], DECK);
+  // From where the last plank ends, and not under it, for they are level.
+  mason.level('Flagstone floor', [-half, half], [lands - PLANK_GAP, to], DECK);
   mason.front('Carved stone', [-edge, edge], lands - 0.02, [-IN_MOAT, DECK], true);
   mason.front('Carved stone', [-edge, edge], to, [-FOOTING, DECK]);
   const line = lineOf(span, -IN_MOAT, 5);
@@ -601,8 +605,9 @@ function barbican(mason: Mason, { side, halfWidth: half, from, to, wallTop, gate
   face.level('Flagstone floor', [-gate.half, gate.half], [-deep, 0], gate.top);
   corbels(face, [-gate.half + 0.06, gate.half - 0.06], gate.top, OVERHANG);
   face.level('Carved stone', [-gate.half, gate.half], [0, OVERHANG], gate.top, true);
+  // Its underside is the ledge's, which it stands on: a face of its own there would flicker over the way in.
   const parapet = (v: Span) => {
-    face.block('Ashlar wall', [-gate.half, gate.half], v, [gate.top, gate.top + PARAPET.sill], { under: true });
+    face.block('Ashlar wall', [-gate.half, gate.half], v, [gate.top, gate.top + PARAPET.sill]);
     const stops = [0, ...crenels(2 * gate.half).flat(), 2 * gate.half];
     for (let i = 0; i < stops.length; i += 2) face.block('Ashlar wall', [stops[i] - gate.half, stops[i + 1] - gate.half], v, [gate.top + PARAPET.sill, gate.top + PARAPET.top]);
   };

@@ -5,7 +5,6 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
-import { THING_SIZES } from '../play/carry';
 import { BEAT_KINDS } from './beats';
 import type { Plan } from './plan';
 import { nameRooms } from './places';
@@ -58,11 +57,13 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       const { x, y, z } = beat.item.at;
       const here = storeys.under(x, y, z);
       if (!isRoom(here) || here.id !== beat.where.room) say(`the ${beat.item.kind} is not in the room`);
-      // What the player meets of a piece can take the thing in, as the crown's stand takes the crown: the surface found is
-      // at the thing's foot, or no higher than its top.
-      const top = y + THING_SIZES[beat.item.kind].height;
-      const surface = level?.surfaceBelow(x, z, top + 0.02, y - 0.05);
-      if (level && (surface === undefined || surface < y - 0.02)) say(`the ${beat.item.kind} stands on nothing`);
+      // Its foot is on a piece of the room's furniture, at one of the places that are known to be bare (loot.ts). What the
+      // player meets of a piece is a plain block round all that is on it, so that says nothing of how high its top is.
+      const own = names.get(beat.where.room)?.source?.at;
+      if (!own || Math.hypot(own.x - x, own.y - y, own.z - z) > 0.01) say(`the ${beat.item.kind} stands on nothing`);
+      // And that block is there.
+      const surface = level?.surfaceBelow(x, z, y + 1, y - 0.05);
+      if (level && surface === undefined) say(`there is no furniture where the ${beat.item.kind} is`);
     }
 
     // The words: only what is on the way, the room itself, and how to know it.

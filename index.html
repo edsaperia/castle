@@ -45,6 +45,9 @@
           <label class="tick"><input id="music-on" type="checkbox" /> Music, in a heist</label>
           <label for="music-volume">Volume <output></output></label>
           <input id="music-volume" type="range" min="0" max="100" step="5" />
+          <label class="tick"><input id="sounds-on" type="checkbox" /> Sounds</label>
+          <label for="sounds-volume">Volume <output></output></label>
+          <input id="sounds-volume" type="range" min="0" max="100" step="5" />
         </fieldset>
         <fieldset id="sensitivities">
           <legend>Sensitivity</legend>
@@ -192,6 +195,13 @@
             <option value="1">Arches without piers</option>
             <option value="2">And floating stairs</option>
             <option value="3">And towers on towers</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chapel">Chapel, in a castle with large rooms</label>
+          <select id="chapel">
+            <option value="long">Long and tall, where there is space</option>
+            <option value="any">Whichever room suits best</option>
           </select>
         </div>
         <div class="field">

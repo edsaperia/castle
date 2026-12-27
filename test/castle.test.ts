@@ -323,7 +323,7 @@ describe('the address', () => {
     const { recipe, seed, sky } = readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&wall=square&site=crag&entrance=porch&arches=1&buttresses=many');
     expect({ recipe: settle(recipe, 12), seed, sky }).toEqual({
       // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', curtainWall: 'square', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'many', floorsBelow: 1 },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', curtainWall: 'square', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', chapel: 'long', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'many', floorsBelow: 1 },
     });
   });
 

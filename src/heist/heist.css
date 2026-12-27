@@ -56,3 +56,26 @@
   color: #2f2b26;
   font: 600 14px system-ui, sans-serif;
 }
+
+/* The step just done, ticked for a moment above the next. */
+#heist .heist-done {
+  margin-bottom: 3px;
+  color: #b9e3a8;
+  font-size: 13px;
+  text-decoration: line-through;
+  text-decoration-color: rgb(185 227 168 / 60%);
+}
+
+/* A beat's place reached: the bigger moment. */
+#heist .heist-arrived {
+  margin-bottom: 4px;
+  color: #c9f0b5;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+/* Gone wrong: said plainly, and seen at a glance. */
+#heist .heist-line.is-wrong {
+  color: #ffc9b8;
+  font-weight: bold;
+}

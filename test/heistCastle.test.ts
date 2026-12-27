@@ -12,7 +12,9 @@ import { planFromAnswer, type ToldPlan } from '../src/heist/fromAnswer';
 import { HEIST, ROUNDS } from '../src/heist/measures';
 import type { PlanRoute } from '../src/heist/plan';
 import { gatePlace } from '../src/heist/route';
-import { guessesOf, roomMap, roomsOf } from '../src/heist/stages';
+import { roomsOf } from '../src/heist/stages';
+import { linesAlong } from '../src/heist/guide';
+import { kindOf } from '../src/heist/beats';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -208,7 +210,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   });
 
   /** Walks along a way of the graph as the player does, and says how many seconds it took. */
-  function follow({ path }: PlanRoute, name: string, stand?: { x: number; y: number }): number {
+  function follow({ path }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
     const [first] = path;
     const high = Number.isNaN(graph.height[first]) ? (graph.floor[first] - 1) * 2 : graph.height[first];
     let player = placePlayer(graph.x[first], high + 0.05, -graph.y[first], 0);
@@ -219,12 +221,13 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
       ticks += done.ticks;
     };
     for (const id of path) go(graph.x[id], -graph.y[id], 0.15);
-    if (stand) go(stand.x, -stand.y, 0.1);
+    // Round a table if need be, to where the thing is in reach.
+    for (const { x, y } of last) go(x, -y, 0.06);
     return ticks / TICKS_PER_SECOND;
   }
 
   it('can be played by one who never runs, each beat within its target', () => {
-    for (const { route, target, item, who, where } of told.plan.beats) expect(follow(route, `${who} to ${where.room}`, item?.stand), `${who} to ${where.room}`).toBeLessThanOrEqual(target);
+    for (const { route, target, item, who, where } of told.plan.beats) expect(follow(route, `${who} to ${where.room}`, item?.stand && [...item.bends ?? [], item.stand]), `${who} to ${where.room}`).toBeLessThanOrEqual(target);
   });
 
   it('can be left after every round, by each of the crew', () => {
@@ -255,11 +258,13 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
     }
   });
 
-  // An instrument, as the coordinator asked, before there are signs: it only asserts that the words help.
-  it('lets a walker who knows only the words guess less often than the place alone would', () => {
-    const [map, names] = [roomMap(dressed.storeys), nameRooms(dressed)];
-    const count = (only: boolean) => told.plan.beats.flatMap(({ route, stages }) => guessesOf(graph, route, map, names, only ? stages.slice(-1) : stages)).length;
-    console.log(`guesses in ${told.plan.beats.length} beats: ${count(false)}, and with the place alone ${count(true)}; rooms passed: ${told.plan.beats.reduce((sum, { route }) => sum + roomsOf(graph, route).length - 1, 0)}`);
-    expect(count(false)).toBeLessThan(count(true));
+  // An instrument, as the coordinator asked: a walker who follows the lines, coming into each room the way it walks,
+  // guesses wherever a line does not pick out one way out (guide.ts).
+  it('lets a walker who follows the lines never guess', () => {
+    const names = nameRooms(dressed);
+    const lines = told.plan.beats.flatMap((beat) => linesAlong({ graph, storeys: dressed.storeys, names }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item)));
+    console.log(`guesses in ${told.plan.beats.length} beats: ${lines.filter(({ isOne }) => !isOne).length} of ${lines.length} lines; rooms passed: ${told.plan.beats.reduce((sum, { route }) => sum + roomsOf(graph, route).length - 1, 0)}`);
+    expect(lines.length).toBeGreaterThan(told.plan.beats.length);
+    expect(lines.filter(({ isOne }) => !isOne)).toEqual([]);
   });
 });
