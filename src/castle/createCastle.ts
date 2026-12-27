@@ -6,6 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
+import { withShutWays, type ShutWay } from './shutWays';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
 import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
@@ -269,11 +270,17 @@ export interface CastleShape {
   dungeon?: Dungeon;
 }
 /** And to walk in it. */
-export interface OpenCastle extends CastleShape { level: Level }
+export interface OpenCastle extends CastleShape {
+  level: Level;
+  /** The ways that are shut now, which nobody goes through. Whoever shuts one adds it, and takes it out again. */
+  shut: Set<ShutWay>;
+}
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
   return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places) };
 }
-export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
-  ({ ...shape, level: withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon) });
+export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
+  const shut = new Set<ShutWay>();
+  return { ...shape, shut, level: withShutWays(withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+}
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

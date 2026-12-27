@@ -3,8 +3,8 @@ import { metres } from '../scale';
 import { placePlayer, type Player } from '../player/movement';
 import type { Doing } from './acts';
 
-/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, a thing carried, a table with one on it, or a sill ahead or under it. */
-export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | 'table' | 'sill ahead' | 'sill under' | undefined;
+/** What is drawn with a pose, for the paws to be on: a wall ahead, a ceiling, a rope, a thing carried, a table with one on it, a sill ahead or under it, a cell's bars, a lock too high, a crate, a thing in its feet, or another of them. */
+export type Set = 'wall' | 'ceiling' | 'rope' | 'thing' | 'table' | 'sill ahead' | 'sill under' | 'bars' | 'lock' | 'crate' | 'underneath' | 'friend' | undefined;
 export interface Showing {
   readonly name: string;
   readonly set?: Set;
@@ -51,6 +51,22 @@ function takesAndHides(t: number): ReturnType<Showing['at']> {
 /** A clip played for so long, and a rest of a second before it is played again. */
 const plays = (play: string, seconds: number, up = 0) => (t: number): ReturnType<Showing['at']> => ({ player: player(), ...(up && { up }), doing: t % (seconds + 1) < seconds ? { play } : {} });
 
+/** One that goes over the ground as it plays, at so many metres a second, ahead or, less than none, back. */
+const plods = (play: string, pace: number) => (t: number): ReturnType<Showing['at']> => ({ player: player({ z: metres(-pace) * t, vz: metres(-pace) }), doing: { play } });
+/** Looks up for something, and catches it or does not; the time it lands is the clips' own (`art/storybook/friends.py`). */
+const waitsFor = (ends: 'caught it' | 'missed it') => (t: number): ReturnType<Showing['at']> => {
+  const into = t % 5;
+  if (into < 2.4) return { player: player(), doing: { play: 'look up for it', feels: 'alert' } };
+  return { player: player(), doing: into < 4.4 ? { play: ends, feels: ends === 'caught it' ? 'delighted' : 'afraid' } : {}, holds: ends === 'caught it' && into > 2.55 && into < 4.4 };
+};
+/** With something in its feet, and then without it. */
+function dropsIt(t: number): ReturnType<Showing['at']> {
+  const into = t % 5;
+  const banks = Math.sin(t * 1.2);
+  const play = into < 1.6 ? 'fly laden' : into < 3.2 ? 'glide laden' : into < 3.9 ? 'let go' : 'glide';
+  return { player: player({ z: metres(-5) * t, standing: false }), doing: { play, banks }, up: OFF, holds: into < 3.42 };
+}
+
 export const SHOWINGS: readonly Showing[] = [
   { name: 'Standing', at: () => ({ player: player() }) },
   { name: 'Walking', at: going(metres(1.4)) },
@@ -78,5 +94,16 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Flying (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, standing: false }), doing: { play: 'fly' }, up: OFF }) },
   { name: 'Gliding (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, vy: metres(-1), standing: false }), doing: { play: 'glide', banks: Math.sin(t * 1.2), flies: { left: 0.5 * Math.sin(t * 1.2), up: 0.25 * Math.sin(t * 0.7) } }, up: OFF }) },
   { name: 'Out of a hole (dachshund)', at: plays('out of the hole', 2.9) },
+  { name: 'Behind bars', set: 'bars', at: (t) => ({ player: player(), doing: t % 7 < 4 ? { play: 'behind bars' } : t % 7 < 5.8 ? { play: 'waves through', feels: 'delighted' } : { play: 'behind bars' } }) },
+  { name: 'A hug', set: 'friend', at: (t) => ({ player: player(), doing: t % 3.4 < 2.2 ? { play: 'hug', beside: 0, feels: 'delighted' } : {} }) },
+  { name: 'Catching it', set: 'thing', at: waitsFor('caught it') },
+  { name: 'Missing it', at: waitsFor('missed it') },
+  { name: 'Dropping it (bat)', set: 'underneath', at: dropsIt },
+  { name: 'A bow (bat)', at: plays('bow', 1.8) },
+  { name: 'At a lock (mouse)', set: 'lock', at: (t) => ({ player: player(), doing: t % 6 < 3 ? { play: 'at a lock', feels: 'alert' } : t % 6 < 5 ? { play: 'it gives', feels: 'delighted' } : {} }) },
+  { name: 'Pushing (dachshund)', set: 'crate', at: plods('push', 3.1) },
+  { name: 'Pulling (dachshund)', set: 'crate', at: plods('pull', -2.8) },
+  { name: 'It won\u2019t budge (dachshund)', set: 'crate', at: () => ({ player: player(), doing: { play: 'lean on it', feels: 'straining' } }) },
+  { name: 'Proud of it (dachshund)', at: plays('proud', 2.5) },
   ...(['alert', 'sly', 'afraid', 'delighted', 'straining'] as const).map((feels) => ({ name: `Feeling ${feels}`, at: () => ({ player: player(), doing: { feels } }) })),
 ];
