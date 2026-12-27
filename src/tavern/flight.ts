@@ -26,6 +26,7 @@ const HELD = 0.07;
 const TRIED = 0.05;
 /** Free air wanted round the camera on its way, 0.8 m, and over the ground, 5 m; on the way in to the wall it only must not touch it. */
 const AIR = 0.4;
+const CLOSE_BY = 0.13;
 const OVER_GROUND = 2.5;
 /** The shares of the time at which it begins to come in, and is close by the wall. */
 const [COMING_IN, NEAR] = [0.7, 0.86];
@@ -115,7 +116,7 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn, 
 }
 
 /** Whether the camera would touch stone or ground anywhere on its way. The last of it, close by the wall, only must not go through. */
-export function isClear(flight: Flight, level: Level): boolean {
+export function isClear(flight: Flight, level: Level, air = AIR): boolean {
   let before = flight.at(0);
   for (let time = TRIED; time <= flight.seconds + 1e-9; time += TRIED) {
     const now = flight.at(time);
@@ -124,7 +125,7 @@ export function isClear(flight: Flight, level: Level): boolean {
     if (long > 1e-6 && level.cast?.(before.x, before.y, before.z, dx / long, dy / long, dz / long, long + 0.02)) return false;
     const isNear = time > flight.seconds * NEAR;
     if (!isNear) {
-      if (level.nearest(now.x, now.z, now.y - AIR, now.y + AIR, AIR)) return false;
+      if (level.nearest(now.x, now.z, now.y - air, now.y + air, air)) return false;
       if (time < flight.seconds * COMING_IN && level.surfaceBelow(now.x, now.z, now.y, now.y - OVER_GROUND) !== undefined) return false;
     }
     before = now;
@@ -151,10 +152,11 @@ export function isSteady(flight: Flight): boolean {
 export function* flightTo(blueprint: Pick<Blueprint, 'extent'>, tall: number, end: FlightEnd, level: Level): Generator<void, Flight | undefined> {
   const { left, right, low, top } = blueprint.extent;
   const [start, reach] = [overhead(blueprint, tall), Math.hypot(right - left, top - low) / 2];
-  for (const way of WAYS) {
+  // Down between towers it may come nearer to them, if there is no other way.
+  for (const air of [AIR, CLOSE_BY]) for (const way of WAYS) {
     yield;
     const flight = flying(start, end, reach * 0.8, way);
-    if (isSteady(flight) && isClear(flight, level)) return flight;
+    if (isSteady(flight) && isClear(flight, level, air)) return flight;
   }
   return undefined;
 }
