@@ -32,11 +32,11 @@ def ears(e):
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]; x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.085, .035, .080)); out.append((x if s > 0 else x.mirror(), k))
     return out
 NEUTRAL = dict(open=.66, lower=.16, tilt=-10, brow=0, browtilt=-.3, gaze=(0, 0), pupil=.3, jaw=0, smile=.15, ears=(0, 0, 0), grit=0, hp=(0, 0, 0))
-EXPR = dict(neutral={}, alert=dict(open=1.10, lower=0, tilt=-6, brow=1.7, browtilt=0, pupil=.8, ears=(-16, -26, -18), hp=(-10, 0, 0)),
+EXPR = dict(neutral={}, alert=dict(open=1.10, lower=0, tilt=-6, brow=1.7, browtilt=0, pupil=.8, ears=(-4, -24, 6), hp=(-10, 0, 0)),
     sly=dict(open=.54, lower=.38, tilt=2, brow=(1.7, .1), browtilt=(-.2, .6), gaze=(26, 0), smile=1.25, ears=((0, -4, 0), (0, 0, 0)), hp=(5, -9, 0)),
     afraid=dict(open=1.06, lower=0, tilt=-20, brow=1.2, browtilt=-2.1, pupil=-.3, jaw=.5, smile=-1., ears=(30, 10, 26), hp=(6, 0, -10)),
     delighted=dict(open=.98, lower=.90, tilt=-8, brow=1.7, browtilt=-.5, pupil=1., jaw=1.1, smile=1.4, ears=(-6, -32, -4), hp=(-9, 10, 0)),
-    straining=dict(open=.20, lower=.55, tilt=12, brow=-.9, browtilt=1.7, jaw=.08, smile=-.2, ears=(24, 6, 16), grit=1, hp=(12, 0, 0)))
+    straining=dict(open=.40, lower=.55, tilt=12, brow=-.9, browtilt=1.7, jaw=.08, smile=-.2, ears=(24, 6, 16), grit=1, hp=(12, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, -.04, -.04)
 DROP = -.11; HO = .66; WIDTHS = (460, 660, 840, 440)
@@ -57,7 +57,7 @@ def body(r, curl=(10, 10)):
     # belly and rump under the coat
     b = ovals([(-.565, .60, .47, .05, .53, 2), (-.52, .64, .37, .12, .50, 2), (-.42, .675, .315, .152, .48, 2.), (-.25, .665, .325, .145, .49, 2.), (.05, .655, .365, .130, .51, 2.), (.30, .655, .36, .134, .51, 2.), (.48, .655, .36, .138, .50, 2.), (.58, .60, .42, .085, .51, 2.), (.61, .55, .46, .04, .51, 2)], [-.565, -.52, -.42, -.25, .0, .25, .45, .56, .61], half=(0, 40, 75, 105, 140, 180), c=lambda p: srgb(TAN) if p[1] < -.28 and p[2] < .50 else fur(p)); trunk = b.copy(); add(b, SP, 4)
     # the quilted coat: each diamond stands up from its seams
-    L = [(-.50, .118, .672, .0), (-.40, .170, .712, .0), (-.25, .172, .706, .0), (-.08, .165, .700, .0), (.09, .162, .698, .0), (.26, .166, .700, .0), (.43, .184, .700, .0), (.585, .180, .690, .0)]
+    L = [(-.50, .118, .672, .0), (-.40, .170, .712, .0), (-.25, .172, .706, .0), (-.08, .165, .700, .0), (.09, .162, .698, .0), (.26, .166, .700, .0), (.43, .200, .700, .0), (.585, .196, .690, .0)]
     ys = np.linspace(-.50, .585, 9); hw = curve([l[0] for l in L], [l[1] for l in L], ys); tp = curve([l[0] for l in L], [l[2] for l in L], ys); hem = curve([-.5, -.35, 0, .4, .585], [.38, .36, .35, .345, .335], ys)
     def P(i, u, puff=0.):
         """i along the ring stations (may be half way), u from -1 (right hem) over the back to 1 (left hem)."""
@@ -65,7 +65,7 @@ def body(r, curl=(10, 10)):
         if a <= 1: q = a * math.pi / 2; x, z = w * math.sin(q) ** .9 * rr, c + (t - c) * math.cos(q) * rr + 0.
         else: v = (a - 1) / .55; x, z = (w + .022 * v) * rr, c - (c - h) * v
         return V(s * x if abs(u) > 1e-9 else 0, y + .03 * abs(u) ** 3 * (i > 6), z)
-    NI, NU = 16, 16; U = np.linspace(-1, 1, NU + 1); v, f, c, sh = [], [], [], []; idx = {}
+    NI, NU = 14, 14; U = np.linspace(-1, 1, NU + 1); v, f, c, sh = [], [], [], []; idx = {}
     def pt(i, j, puff):
         """Seams run where i + j is even; the middle of each diamond, where it is odd, stands up."""
         if (i, j) not in idx: idx[i, j] = len(v); v.append(P(i / NI * 8, U[j], .040 if puff else 0.)); sh.append(1.16 if puff else .58)
@@ -113,7 +113,7 @@ def body(r, curl=(10, 10)):
         up = limb([(.095, -.42, .50), (.135, -.375, .39), (.152, -.345, .30), (.145, -.365, .20), (.137, -.400, .06)], [(.075, .095), (.066, .075), (.050, .054), (.040, .042), (.042, .044)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.27, .30, p[2]))), 7)
         cf = limb([(.150, -.352, .325), (.151, -.345, .270)], [(.066, .070), (.064, .068)], 8, OWN3, 2, 'cloth'); sl = limb([(.100, -.41, .50), (.138, -.375, .39), (.150, -.35, .315)], [(.082, .10), (.074, .084), (.062, .066)], 8, OWN, 4, 'cloth')
         ft = foot((.139, -.415, .0), .088, TAN, 4, splay=9, claw=CLAW)
-        hl = limb([(.085, .47, .48), (.135, .41, .38), (.152, .37, .27), (.150, .455, .195), (.145, .525, .13), (.145, .485, .05)], [(.085, .115), (.080, .110), (.058, .066), (.042, .050), (.034, .038), (.038, .04)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.20, .24, p[2]))), 9); fb = foot((.145, .465, .0), .080, TAN, 4, splay=6, claw=CLAW)
+        hl = limb([(.085, .47, .48), (.128, .41, .38), (.148, .37, .27), (.150, .455, .195), (.145, .525, .13), (.145, .485, .05)], [(.080, .100), (.072, .094), (.056, .064), (.042, .050), (.034, .038), (.038, .04)], 8, lambda p: lerp(srgb(TAN), srgb(COAT), float(smooth(.20, .24, p[2]))), 8); fb = foot((.145, .465, .0), .080, TAN, 4, splay=6, claw=CLAW)
         for m, nm in ((up, ['chest', 'arm.L', 'fore.L', 'hand.L']), (cf, ['arm.L', 'fore.L']), (sl, ['chest', 'arm.L']), (ft, 'hand.L'), (hl, ['hips', 'thigh.L', 'shin.L', 'foot.L']), (fb, 'foot.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
     add(limb([(0, .56, .58), (0, .70, .625), (0, .83, .73), (0, .91, .94)], [.044, .032, .021, .005], 5, fur, 6), ['hips', 'tail0', 'tail1', 'tail2'], 4)
@@ -172,5 +172,5 @@ def work(p):
         ink = ink + Mesh([f(.82, .74, o), f(.90, .82, o), f(.88, .84, o), f(.80, .76, o), f(.90, .74, o), f(.82, .84, o)], [(0, 1, 2, 3)], '#a0202c', 'cloth')
     return dict(props=[candle(c + V(0, 0, .03)), mp, tp, ink])
 POSES = dict(idle=('neutral', (10, 10), idle, dict(ang=42, h=1.45)), sneak=('sly', (10, 10), sneak, dict(ang=62, h=1.45)), run=('delighted', (10, 10), run, dict(ang=74, h=1.5)), climb=('straining', (25, 25), climb, dict(ang=222, h=2.1)),
-    only=('straining', (20, 20), dig, dict(ang=62, h=1.55)), extra=('sly', (40, 40), work, dict(ang=30, h=1.75)))
+    only=('straining', (20, 20), dig, dict(ang=62, h=1.55)), extra=('neutral', (40, 40), work, dict(ang=30, h=1.75)))
 NAMES = dict(idle='Idle: one paw up, thinking', sneak='Sneaking: belly to the floor', run='Running: ears first', climb='Climbing: slow, and sure', only='Only the dachshund: goes to ground', extra='Sits up to work')

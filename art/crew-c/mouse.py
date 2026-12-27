@@ -31,14 +31,14 @@ def ears(e):
     for s, k in ((1, 'L'), (-1, 'R')):
         x = ear((.124, .036, .104), (.232, .050, .270), .094, .062, (.012, 0, 0), '#8d5f43', PINK, rows=5, face=(.25, -1, .05), prof=lambda t: [.62, .94, 1.02, .93, .62][min(4, int(round(t * 5)))], rim=.86, m='skin')
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]
-        x.v[-1] = V(.222, .050, .258); x.v[29] = x.v[29] + (V(.02, 0, -.035) if s < 0 else 0); x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.10, .04, .09)); out.append((x if s > 0 else x.mirror(), k))
+        x.v[-1] = V(.222, .050, .258); x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.10, .04, .09)); out.append((x if s > 0 else x.mirror(), k))
     return out
 NEUTRAL = dict(open=.88, lower=.04, tilt=-5, brow=.4, browtilt=-.6, gaze=(0, 0), pupil=.4, jaw=0, smile=.35, ears=(0, 0, 0), whisk=0, grit=0, hp=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1.14, lower=0, brow=1.5, browtilt=-.4, pupil=.9, smile=-.2, ears=(-20, -16, -22), whisk=.8, hp=(-12, 0, 0)),
     sly=dict(open=.62, lower=.34, tilt=2, brow=(1.6, .1), browtilt=(-.3, .6), gaze=(22, 4), smile=1.2, ears=((0, 0, 0), (10, 14, 22)), whisk=.3, hp=(3, -8, 0)),
     afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.2, browtilt=-1.9, pupil=-.4, jaw=.8, smile=-.8, ears=(48, 24, 34), whisk=-.6, hp=(8, 0, -10)),
     delighted=dict(open=1.0, lower=.92, tilt=-6, brow=1.6, browtilt=-.5, pupil=1., jaw=1.3, smile=1.5, ears=(4, 10, -10), whisk=.6, hp=(-8, 10, 0)),
-    straining=dict(open=.22, lower=.60, tilt=14, brow=-.9, browtilt=1.7, jaw=.10, smile=-.2, ears=(34, 16, 24), whisk=-.3, grit=1, hp=(12, 0, 0)))
+    straining=dict(open=.38, lower=.60, tilt=14, brow=-.9, browtilt=1.7, jaw=.10, smile=-.2, ears=(34, 16, 24), whisk=-.3, grit=1, hp=(12, 0, 0)))
 EXPR['brave'] = dict(open=.74, lower=.22, tilt=13, brow=-.5, browtilt=1.5, smile=-.2, ears=(20, 8, 12), pupil=.2)
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, 0, .06)
@@ -56,7 +56,7 @@ def rig():
 def body(r, curl=(35, 35), back=True):
     out = []; add = lambda m, names, power=4.: (bake(m), out.append(r.weigh(m, names, power) if isinstance(names, list) else rigid(m, names)))[1]
     ph = math.pi / 2 + math.pi / 12
-    belly = lambda p: srgb(CREAM) if p[1] < -.02 else fur(p + V(0, .05, 0))
+    belly = lambda p: srgb(CREAM) if p[1] < -.02 and p[2] < .70 else fur(p + V(0, .05, 0))
     # the pear of a mouse's body, cream before, jerkin over
     b = limb([(0, .12, .13), (0, .10, .24), (0, .07, .40), (0, .03, .55), (0, -.01, .68), (0, -.03, .80)], [(.08, .09), (.160, .160), (.146, .146), (.112, .108), (.085, .078), (.070, .072)], 12, belly, 7, phase=ph); add(b, ['hips', 'chest', 'neck'], 3)
     j = limb([(0, .094, .275), (0, .07, .42), (0, .04, .52), (0, .01, .62), (0, -.012, .71)], [(.180, .180), (.170, .168), (.146, .140), (.124, .114), (.088, .080)], 12, INK, 6, 'cloth', phase=ph, caps=(False, False))
@@ -77,19 +77,19 @@ def body(r, curl=(35, 35), back=True):
     add(box((-.06, .222, .40), (.075, .05, .075), '#5c3d2c', R=rot('z', -14)) + box((-.06, .224, .432), (.080, .058, .025), '#6e4a35', R=rot('z', -14)), 'hips')
     # limbs: big haunches, long narrow feet, little hands
     for k in (1, -1):
-        th = limb([(.075, .13, .36), (.125, .06, .335), (.165, -.055, .285), (.172, -.095, .24)], [(.085, .10), (.092, .118), (.070, .085), (.030, .035)], 8, fur, 6, up=(0, 0, 1))
+        th = limb([(.075, .13, .36), (.125, .06, .335), (.165, -.055, .285), (.172, -.095, .24)], [(.085, .10), (.092, .118), (.070, .085), (.030, .035)], 7, fur, 6, up=(0, 0, 1))
         sh = limb([(.165, -.075, .27), (.150, .02, .17), (.136, .095, .095), (.136, .100, .035)], [.044, .034, .026, .030], 6, fur, 5)
         ft = loft(np.array([[(.136 + (y0) * -.06 + x * w, y0, max(.003, .025 + z * h)) for x, z in ((-1, -.8), (-.8, .5), (0, 1), (.8, .5), (1, -.8))] for y0, w, h in ((.130, .022, .024), (.02, .030, .026), (-.09, .040, .026))]), PINK, 'skin')
         for i in range(4):
             o = (i - 1.5) / 1.5; ft = ft + tube([(.1415 + o * .030, -.08, .024), (.143 + o * .042, -.125, .030), (.145 + o * .050, -.165 + abs(o) * .02, .010)], [.012, .013, .006], 5, PINK, 'skin', caps=(False, True))
-        sl = limb([(.070, -.018, .69), (.108, -.018, .655), (.140, .002, .59), (.152, .008, .525), (.128, -.050, .53)], [.040, .046, .040, .036, .034], 7, INK2, 7, 'cloth')
+        sl = limb([(.070, -.018, .69), (.108, -.018, .655), (.140, .002, .59), (.152, .008, .525), (.128, -.050, .53)], [.040, .046, .040, .036, .034], 6, INK2, 6, 'cloth')
         fa = limb([(.136, -.030, .528), (.104, -.105, .538), (.084, -.155, .546)], [.028, .022, .017], 6, fur, 4)
         cf = limb([(.134, -.036, .529), (.122, -.064, .533)], [.040, .038], 7, OWN, 2, 'cloth')
         h = paw((.086, -.150, .545), (.040, -.215, .575), (-.6, -.1, -.7), .040, PINK, curl[0 if k > 0 else 1], long=1.15, thumb=-1); h.m = ['skin'] * len(h.f)
         for m, nm in ((th, ['hips', 'thigh.L']), (sh, ['thigh.L', 'shin.L']), (ft, 'foot.L'), (sl, ['chest', 'arm.L', 'fore.L']), (fa, 'fore.L'), (cf, 'fore.L'), (h, 'hand.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
-    P = spline([(0, .15, .30), (0, .34, .10), (0, .54, .055), (0, .72, .14), (0, .84, .34), (0, .82, .56), (0, .92, .76)], 14)
-    add(tube(P, list(np.linspace(1, .22, 14) ** 1.0 * .030), 4, lambda p: lerp(srgb(PINK2), srgb(PINK), float(smooth(.1, .7, p[1]))), 'skin', up=(1, 0, 0)), [f'tail{i}' for i in range(6)] + ['hips'], 4)
+    P = spline([(0, .15, .30), (0, .34, .10), (0, .54, .055), (0, .72, .14), (0, .84, .34), (0, .82, .56), (0, .92, .76)], 11)
+    add(tube(P, list(np.linspace(1, .22, 11) ** 1.0 * .030), 4, lambda p: lerp(srgb(PINK2), srgb(PINK), float(smooth(.1, .7, p[1]))), 'skin', up=(1, 0, 0)), [f'tail{i}' for i in range(6)] + ['hips'], 4)
     # the great key on its back
     if back: add(key((-.150, .215, .80), (.62, .06, -.86), (.80, .05, .55), .54, '#94929c', 1.05), 'chest')
     return out
@@ -103,7 +103,7 @@ def hood(r):
     h = sheet(g, .010, OWN, OWN2, trim=lambda i, j: '#e3ae3e' if i == 0 else None, edge='#e3ae3e', inward=H + V(0, .06, 0), lined=1); out = [rigid(bake(h), 'head')]
     l = limb([H + V(0, .14, .075), H + V(0, .235, .02), (0.005, .235, .80), (.02, .245, .66), (.03, .235, .53)], [.085, .070, .042, .030, .008], 6, OWN, 7, 'cloth'); out.append(r.weigh(bake(l), ['head', 'lir0', 'lir1', 'lir2'], 4))
     # its short cape, cut in points
-    n = 16; R = []
+    n = 14; R = []
     for k, (z, a, b, cy) in enumerate(((.800, .100, .100, -.040), (.770, .140, .135, -.030), (.705, .182, .168, -.010), (.630, .205, .190, .005))):
         R.append([(math.cos(t) * a, cy + math.sin(t) * b, z - (.045 if k == 3 and i % 2 else 0) + (.02 if k == 3 and not i % 2 else 0)) for i, t in enumerate(2 * math.pi * (i + 0) / n + math.pi / 2 for i in range(n))])
     R.append([lerp(p, (0, 0, p[2] + .02), .08) for p in R[-1]]); c = loft(np.array(R), OWN, 'cloth', (False, False))

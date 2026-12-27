@@ -484,7 +484,7 @@ def paw(wrist, tip, palm, s, c, curl=20., spread=1., pad=None, thumb=1, fingers=
         P = [root]; q = dr
         for i in range(2): P.append(P[-1] + q * l * (.55 if i == 0 else .5)); q = rot(ax, cu) @ q
         P[-1] = P[-1] + q * l * .15
-        out.append(tube(P, [r, r * 1.05, r * .5], 4, c, up=pn, caps=(False, True), phase=math.pi / 4))
+        out.append(tube(P, [r * 1.1, r * 1.15, r * .55], 3, c, up=pn, caps=(False, True), phase=-math.pi / 2))
         if claw: out.append(tube([P[-1] - q * l * .1, P[-1] + q * l * .3], [r * .4, r * .05], 3, claw))
     ax = np.cross(d, pn)
     for i in range(fingers):
@@ -499,7 +499,7 @@ def foot(ball, s, c, toes=4, splay=0., claw=None, high=1.):
     b = V(ball); r = loft(np.array([[b + V(x * w, y, h + z * hh) * s for x, z in ((-1, 0), (-.75, .8), (0, 1.1), (.75, .8), (1, 0), (.7, -.55), (-.7, -.55))] for y, w, hh, h in ((.75, .30, .32, .36), (.30, .48, .42 * high, .38), (-.25, .60, .40 * high, .30))]), c).flip()
     for i in range(toes):
         o = (i - (toes - 1) / 2) / ((toes - 1) / 2); q = b + V(o * .42, -.25, .20) * s; e = q + V(o * .10 + splay * .1, -.62 + abs(o) * .16, -.02) * s
-        r = r + tube([q + V(0, .15, .05) * s, lerp(q, e, .55) + V(0, 0, .10 * high) * s, e], [.18 * s, .205 * s, .11 * s], 4, c, up=(0, 0, 1), caps=(False, True), phase=math.pi / 4)
+        r = r + tube([q + V(0, .15, .05) * s, lerp(q, e, .55) + V(0, 0, .10 * high) * s, e], [.20 * s, .235 * s, .12 * s], 3, c, up=(0, 0, 1), caps=(False, True), phase=math.pi / 2)
         if claw: k = e + V(0, .03, 0) * s; r = r + Mesh([k + V(-.06, 0, .02) * s, k + V(.06, 0, .02) * s, k + V(0, 0, .09) * s, e + V(o * .03, -.17, -.09) * s], [(0, 1, 3), (1, 2, 3), (2, 0, 3)], claw)
     return r.turn(rot('z', splay * 1.), b)
 def joined(ms):
@@ -523,7 +523,7 @@ def finish(parts, near=.075, rays=26):
     from mathutils import Vector
     vs, fs = [], []
     for p in parts:
-        bake(p); orient(p); o = len(vs); vs += [tuple(x) for x in p.v]; fs += [tuple(i + o for i in f) for f in p.f]
+        bake(p); orient(p); slim(p); o = len(vs); vs += [tuple(x) for x in p.v]; fs += [tuple(i + o for i in f) for f in p.f]
     T = BVHTree.FromPolygons(vs, fs); D = []
     for i in range(rays):
         z = 1 - (i + .5) / rays * .97; a = i * 2.39996; k = math.sqrt(1 - z * z); D.append((k * math.cos(a), k * math.sin(a), z))
@@ -654,6 +654,18 @@ def teeth(base, y0, y1, z0, sag, w=.020, n=6, c='#fff8ea'):
     for i in range(n):
         a, b = lerp(0, 1, (i + .06) / n), lerp(0, 1, (i + .94) / n); P = []
         for t in (a, b):
-            q = side(base, lerp(y0, y1, t), z0 - sag * math.sin(math.pi * t * .8)); P.append((q[0] + q[1] * .003 - V(0, 0, w * .45), q[1])) if q else None
+            q = side(base, lerp(y0, y1, t), z0 - sag * math.sin(math.pi * t * .8)); P.append((q[0] + q[1] * .005 - V(0, 0, w * .45), q[1])) if q else None
         if len(P) == 2: m = ribbon(P, w * (1 - .4 * a), c, lift=.002); r = m if r is None else r + m
-    return r + r.mirror()
+    B = [side(base, lerp(y0 - .004, y1 + .010, t), z0 - sag * math.sin(math.pi * t * .8)) for t in np.linspace(0, 1, 5)]; B = [(q - V(0, 0, w * .45), k) for q, k in (x for x in B if x)]
+    r = r + ribbon(B, w * 1.55, '#3a1418', lift=.0035); return r + r.mirror()
+def slim(mesh, ratio=.72):
+    """Thin out limbs, paws and trunks, which can spare it; heads, cloth and eyes stay as laid."""
+    n = sum(len(f) - 2 for f in mesh.f)
+    if getattr(mesh, 'keep', False) or n < 85 or set(mesh.m) - {'fur', 'skin'} or any('head' in w or 'ear.L' in w or 'ear.R' in w or 'neck' in w for w in mesh.w): return mesh
+    import bpy
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    me = bpy.data.meshes.new('s'); me.from_pydata([tuple(p) for p in mesh.v], [], mesh.f); o = bpy.data.objects.new('s', me); bpy.context.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = ratio
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); v = np.array([x.co[:] for x in m.vertices]); f = [tuple(p.vertices) for p in m.polygons]; e.to_mesh_clear()
+    T = BVHTree.FromPolygons([tuple(p) for p in mesh.v], mesh.f); near = [T.find_nearest(Vector(v[list(q)].mean(0)))[2] for q in f]; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    mesh.c = [mesh.c[i] for i in near]; mesh.m = [mesh.m[i] for i in near]; mesh.w = [dict(mesh.w[int(np.argmin(((mesh.v - p) ** 2).sum(1)))]) for p in v]; mesh.v, mesh.f = v, f; return mesh

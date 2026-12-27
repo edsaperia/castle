@@ -1,7 +1,7 @@
 """The fox: the assassin. Stands on its toes on long black-stockinged hind legs."""
 from shared import *
 FUR, FUR2, WHITE, SOCK, TIP = '#d4622a', '#b84c1f', '#f4e9d8', '#231a1c', '#fbf4e6'
-CLOAK = '#3d4d75'; OWN, OWN2 = '#b02440', '#771730'                # its own colour: crimson
+CLOAK = '#36425f'; OWN, OWN2 = '#b02440', '#771730'                # its own colour: crimson
 HEAD = V(0, -.03, 1.50)
 
 def fur(p):
@@ -51,7 +51,7 @@ def head(e):
         # brow: a pale mark that lifts and dips
         b, o = (x[0 if s > 0 else 1] if isinstance(x, tuple) else x for x in (e['brow'], e['browtilt'])); P = []
         for t in np.linspace(0, 1, 4):
-            x = s * lerp(.034, .088, t); z = .074 + .012 * math.sin(math.pi * t) + b * .009 + (o * .014) * (t - .4)
+            x = s * lerp(.034, .088, t); z = .068 + .010 * math.sin(math.pi * t) + b * .009 + (o * .014) * (t - .4)
             q = None
             while q is None: q = base.hit((x, -.5, z), (0, 1, 0)); z -= .004
             P.append(q)
@@ -71,10 +71,10 @@ def ears(e):
     return out
 NEUTRAL = dict(open=.82, lower=.10, tilt=2, brow=.5, browtilt=-.3, gaze=(0, 0), pupil=.45, jaw=0, smile=.45, ears=(0, 0, 0), grit=0, hp=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1.10, lower=0, tilt=-6, brow=1.3, pupil=.9, smile=-.15, ears=(-14, -10, -16), hp=(-9, 0, 0)),
-    sly=dict(open=.58, lower=.32, tilt=2, brow=(1.5, -.2), browtilt=(-.2, .7), gaze=(24, 0), pupil=.1, smile=1.25, hp=(4, -7, 0), ears=((0, 4, 8), (8, 14, 30))),
+    sly=dict(open=.58, lower=.32, tilt=-3, brow=(1.7, .3), browtilt=(-.4, .3), gaze=(24, 0), pupil=.1, smile=1.25, hp=(4, -7, 0), ears=((0, 4, 8), (8, 14, 30))),
     afraid=dict(open=1.12, lower=0, tilt=-16, brow=1., browtilt=-1.6, pupil=1., jaw=.6, smile=-.8, ears=(42, 26, 40), hp=(-4, 0, -8)),
     delighted=dict(open=.96, lower=.98, tilt=-6, brow=1.5, browtilt=-.6, pupil=1.1, jaw=.9, smile=1.5, ears=(6, 12, -6), hp=(-7, 9, 0)),
-    straining=dict(open=.34, lower=.50, tilt=16, brow=-1., browtilt=1.8, jaw=.10, smile=-.2, ears=(36, 14, 26), grit=1, hp=(10, 0, 0)))
+    straining=dict(open=.40, lower=.56, tilt=14, brow=-1., browtilt=1.8, jaw=.10, smile=-.2, ears=(36, 14, 26), grit=1, hp=(10, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 
 # ------------------------------------------------------------------ the body
@@ -114,19 +114,19 @@ def body(r, curl=(18, 18)):
     add(dg.turn(rot('x', 24) @ rot('y', 8)).move((.128, -.03, .965)), 'hips')
     # arms: fitted sleeves, laced bracers, black paws
     for e, k in (('.L', 1), ('.R', -1)):
-        sl = limb([(.085, .0, 1.255), (.125, .005, 1.215), (.150, .030, 1.10), (.166, .044, 1.005), (.172, .012, .935)], [.050, .054, .041, .035, .036], 7, INK, 7, 'cloth')
-        br = limb([(.170, .020, .950), (.176, -.015, .87), (.180, -.040, .805)], [.040, .034, .027], 7, LEATHER, 4, 'leather', caps=(True, False))
+        sl = limb([(.085, .0, 1.255), (.125, .005, 1.215), (.150, .030, 1.10), (.166, .044, 1.005), (.172, .012, .935)], [.050, .054, .041, .035, .036], 6, INK, 6, 'cloth')
+        br = limb([(.170, .020, .950), (.176, -.015, .87), (.180, -.040, .805)], [.041, .035, .028], 6, LEATHER, 4, 'leather', caps=(True, False))
         for f in range(len(br.f)):
-            if f // 7 in (0, 2): br.c[f] = OWN
+            if f // 6 in (0, 2): br.c[f] = OWN
         h = paw((.180, -.046, .800), (.183, -.078, .70), (-1, 0, 0), .050, SOCK, curl[0 if k > 0 else 1], long=1.05, thumb=1)
         for m, nm in ((sl, ['chest', 'arm.L', 'fore.L']), (br, ['fore.L']), (h, 'hand.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
         # legs: a strong thigh, a thin black shin, the heel high off the ground
-        lg = limb([(.070, .03, .93), (.082, -.02, .75), (.092, -.090, .575), (.094, -.02, .43), (.095, .105, .285), (.095, .06, .17), (.095, .0, .055)], [(.070, .092), (.074, .092), (.052, .056), (.040, .046), (.034, .040), (.029, .033), (.036, .038)], 7, LEG, 10)
+        lg = limb([(.070, .03, .93), (.082, -.02, .75), (.092, -.090, .575), (.094, -.02, .43), (.095, .105, .285), (.095, .06, .17), (.095, .0, .055)], [(.070, .092), (.074, .092), (.052, .056), (.040, .046), (.034, .040), (.029, .033), (.036, .038)], 7, LEG, 9)
         r.weigh(bake(lg), ['hips', 'thigh.L', 'shin.L', 'meta.L'], 5); out.append(lg if k > 0 else lg.mirror())
         ft = rigid(foot((.095, -.035, .0), .100, SOCK, 4), 'toes.L'); out.append(ft if k > 0 else ft.mirror())
         # a crimson thong wound below the knee
-        th = rigid(limb([(.093, -.052, .49), (.094, -.040, .455)], [(.050, .055), (.045, .050)], 7, OWN2, 2, 'leather'), 'shin.L'); out.append(th if k > 0 else th.mirror())
+        th = rigid(limb([(.093, -.052, .49), (.094, -.040, .455)], [(.050, .055), (.045, .050)], 6, OWN2, 2, 'leather'), 'shin.L'); out.append(th if k > 0 else th.mirror())
     # the brush: what gives it away
     P = spline([(0, .07, .90), (0, .22, .80), (0, .36, .62), (0, .54, .50), (0, .74, .54), (0, .97, .80)], 11); rr = curve([0, .12, .35, .6, .8, .93, 1], [.030, .050, .092, .122, .106, .060, .004], np.linspace(0, 1, 11))
     t = tube(P, rr, 8, lambda p: lerp(srgb(FUR2), srgb(FUR), float(smooth(.10, .45, p[1]))), up=(0, 0, 1), shape=lambda k, q: 1 + .07 * (1 if k % 2 else -1) * math.cos(4 * q) * (k > 2))
@@ -227,5 +227,5 @@ def watch(p):
         plant(p, e, (k * .13, -.20, .05), rot('x', -52), pole=(k * .5, -1, .7), chain=('thigh', 'shin', 'meta'), toes='toes'); hold(p, e, (k * .055, -.25, .14), (0, -.35, -1), (0, 1, -.3), (k * .5, .6, 0))
     chainpose(p, TAIL, [-22, 16, 8, 8, -6], 0, [46, 50, 46, 40, 24]); cape(p, (-10, 4, 0), (-2, 6, 0))
 POSES = dict(idle=('sly', (45, 25), idle, dict(ang=16, h=1.95)), sneak=('neutral', (15, 15), sneak, dict(ang=62, h=1.6)), run=('alert', (12, 12), run, dict(ang=74, h=1.9)),
-    climb=('straining', (35, 35), climb, dict(ang=218, h=2.3)), only=('alert', (30, 30), pounce, dict(ang=60, h=1.9, el=2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.6)))
+    climb=('alert', (35, 35), climb, dict(ang=218, h=2.3)), only=('alert', (30, 30), pounce, dict(ang=60, h=1.9, el=2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.6)))
 NAMES = dict(idle='Idle: inspects its claws', sneak='Sneaking: stalks low and level', run='Running: a full gallop', climb='Climbing', only='Only the fox: the mousing pounce', extra='Watching, its brush round its feet')

@@ -31,7 +31,7 @@ def head(e):
     parts.append(mouthline(base, -.128, -.045, -.072, .005, e['smile'], .030, .006, '#4a2430'))
     if e['grit']: parts.append(teeth(base, -.122, -.060, -.074, .005, .017, 4))
     for s in (1, -1):
-        parts.append(eye(.051, V(s * .070, -.054, .020), look=(s * .50, -.86, .06), iris=lambda t: '#a98be0' if t < .5 else '#d3c2fa', pupil=(27 + 11 * e['pupil'],) * 2, ring=54, gaze=e['gaze'], lid='#3d2d60', open_=e['open'], lower=e['lower'], tilt=e['tilt'], side=s, rim=58, lidw=1.07, shine=1.25, line='#150c18', white='#1a1226'))
+        parts.append(eye(.051, V(s * .070, -.054, .020), look=(s * .50, -.86, .06), iris=lambda t: '#a98be0' if t < .5 else '#d3c2fa', pupil=(21 + 13 * e['pupil'],) * 2, ring=54, gaze=e['gaze'], lid='#3d2d60', open_=e['open'], lower=e['lower'], tilt=e['tilt'], side=s, rim=58, lidw=1.07, shine=1.25, line='#150c18', white='#1a1226'))
     parts.append(brows(base, .026, .084, .066, e['brow'], e['browtilt'], '#8c68d8', r=(.003, .008, .008, .002), arch=.010, out=.008)); return parts
 def ears(e):
     """Nearly as long as the body, and they furl like a ram's horns, as a real long-eared bat's do."""
@@ -54,16 +54,16 @@ def ears(e):
     return out
 NEUTRAL = dict(open=.80, lower=.10, tilt=2, brow=.3, browtilt=0, gaze=(0, 0), pupil=.3, jaw=0, smile=.4, ears=(0, 0, 0), furl=0, grit=0, hp=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1.12, lower=0, tilt=-6, brow=1.5, pupil=.9, smile=-.2, ears=(-20, -16, -24), hp=(-10, 0, 0)),
-    sly=dict(open=.62, lower=.32, tilt=3, brow=(1.5, 0), browtilt=(-.2, .7), gaze=(24, 0), smile=1.2, ears=((0, 0, 0), (0, 12, 10)), furl=(0, .75), hp=(4, -8, 0)),
+    sly=dict(open=.62, lower=.32, tilt=-1, brow=(1.7, .3), browtilt=(-.4, .3), gaze=(24, 0), smile=1.2, ears=((0, 0, 0), (0, 12, 10)), furl=(0, .75), hp=(4, -8, 0)),
     afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.1, browtilt=-1.9, pupil=-.3, jaw=.8, smile=-.8, ears=(38, 34, 24), furl=.45, hp=(8, 0, -10)),
     delighted=dict(open=1.0, lower=.92, tilt=-6, brow=1.6, browtilt=-.4, pupil=1., jaw=1.35, smile=1.5, ears=(0, 14, -10), hp=(-8, 10, 0)),
-    straining=dict(open=.24, lower=.58, tilt=14, brow=-.9, browtilt=1.7, jaw=.10, smile=-.2, ears=(34, 10, 16), furl=.2, grit=1, hp=(12, 0, 0)))
+    straining=dict(open=.40, lower=.58, tilt=14, brow=-.9, browtilt=1.7, jaw=.10, smile=-.2, ears=(34, 10, 16), furl=.2, grit=1, hp=(12, 0, 0)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, 0, .16)
 HO = .85
 def rig():
     r = Rig(); r.bone('hips', None, (0, .05, .34), (0, .04, .50)); r.bone('chest', 'hips', (0, .04, .52), (0, .02, .84)); r.bone('neck', 'chest', (0, .02, .86), (0, -.05, .98)); r.bone('head', 'neck', (0, -.06, 1.0), (0, -.10, 1.2))
-    r.pair('ear', 'head', (.07, -.11, 1.15), (.22, -.10, 1.5)); r.pair('arm', 'chest', (.105, .03, .85), (.215, .10, .47)); r.pair('fore', 'arm.L', (.215, .10, .47), (.200, -.070, .925))
+    r.pair('ear', 'head', (.07, -.11, 1.15), (.22, -.10, 1.5)); r.pair('arm', 'chest', (.105, .03, .85), (.172, .055, .50)); r.pair('fore', 'arm.L', (.172, .055, .50), (.200, -.070, .925))
     for n, t in (('d3', (.045, -.265, .150)), ('d4', (.285, -.120, .10)), ('d5', (.275, .185, .110))):
         m = lerp((.200, -.070, .925), t, .52); r.pair(n + 'a', 'fore.L', (.200, -.070, .925), m); r.pair(n + 'b', n + 'a.L', m, t)
     r.pair('thigh', 'hips', (.065, .04, .36), (.095, -.065, .235)); r.pair('shin', 'thigh.L', (.095, -.065, .235), (.080, .045, .070)); r.pair('foot', 'shin.L', (.080, .045, .070), (.085, -.07, .02)); return r
@@ -95,7 +95,7 @@ def body(r, curl=(20, 20)):
         an = limb([(.083, .02, .108), (.080, .038, .070)], [.032, .030], 7, OWN2, 2, 'leather')
         ft = loft(np.array([[(.082 + x * w, y, .020 + z * h) for x, z in ((-1, -.7), (-.8, .6), (.8, .6), (1, -.7))] for y, w, h in ((.060, .016, .018), (.0, .028, .018))]), SKIN, 'skin')
         for i in range(4): o = (i - 1.5) / 1.5; ft = ft + tube([(.082 + o * .022, .005, .022), (.083 + o * .040, -.045, .030), (.084 + o * .050, -.090 + abs(o) * .012, .004)], [.011, .010, .002], 4, SKIN, 'skin', caps=(False, True))
-        ua = limb([(.080, .03, .87), (.130, .045, .77), (.175, .075, .62), (.215, .10, .47)], [.056, .050, .034, .026], 6, fur, 5); fa = limb([(.215, .105, .455), (.222, .055, .62), (.212, -.005, .78), (.200, -.070, .927)], [.028, .030, .023, .022], 6, SKIN, 5, 'skin')
+        ua = limb([(.080, .03, .87), (.122, .030, .77), (.150, .042, .64), (.172, .055, .50)], [.056, .050, .034, .026], 6, fur, 5); fa = limb([(.172, .058, .485), (.196, .030, .62), (.212, -.005, .78), (.200, -.070, .927)], [.028, .030, .023, .022], 6, SKIN, 5, 'skin')
         cf = limb([(.214, .010, .72), (.206, -.040, .850)], [.033, .030], 6, OWN, 2, 'leather'); th = tube([(.200, -.070, .920), (.196, -.095, .975), (.176, -.128, .985)], [.016, .013, .010], 5, SKIN, 'skin') + tube([(.180, -.122, .985), (.160, -.150, .975), (.148, -.166, .945)], [.010, .007, .001], 4, '#efe2cc')
         for m, nm in ((lg, ['hips', 'thigh.L', 'shin.L']), (an, 'shin.L'), (ft, 'foot.L'), (ua, ['chest', 'arm.L']), (fa, 'fore.L'), (cf, 'fore.L'), (th, 'fore.L')):
             bake(m); m = r.weigh(m, nm, 5) if isinstance(nm, list) else rigid(m, nm); out.append(m if k > 0 else m.mirror())
@@ -105,7 +105,7 @@ def wings(p, fold=1., billow=0.):
     fold: 1 folded like a cloak, 0 spread. billow: how far the open sail fills."""
     out = []; T = 5
     for e, s in (('.L', 1), ('.R', -1)):
-        W = p.at('fore' + e, tail=True); S = p.at('chest', (0, .150, .870)); H = p.at('hips', (0, .200, .40)); A = p.at('hips', (0, .235, .105))
+        W = p.at('fore' + e, tail=True); S = p.at('chest', (0, .132, .900)); H = p.at('hips', (0, .200, .40)); A = p.at('hips', (0, .235, .105))
         dig = {n: (W, p.at(n + 'a' + e, tail=True), p.at(n + 'b' + e, tail=True)) for n in ('d3', 'd4', 'd5')}
         def on_d(n, t): a, b, c = dig[n]; return lerp(a, b, t / .52) if t < .52 else lerp(b, c, (t - .52) / .48)
         def flank(t): return lerp(S, H, t / .6) if t < .6 else lerp(H, A, (t - .6) / .4)
@@ -126,7 +126,7 @@ def wings(p, fold=1., billow=0.):
                 q = lerp(x, y, u); c = V(ctr(t)); o = q - c; o[2] = 0
                 if t == 1: q = lerp(q, lerp(W, S, u), .07)
                 if t == 0: q = q - V(0, 0, .045 * fold * math.sin(math.pi * u))
-                m.append(q + unit(o) * (.035 + .025 * fold) * math.sin(math.pi * u) * (1 - .3 * t) + nrm * billow * math.sin(math.pi * u) * (.4 + .6 * t))
+                m.append(q + unit(o) * (.035 + .025 * fold) * math.sin(math.pi * u) * (1 - .3 * t) * min(1, t * 3.5) + nrm * billow * math.sin(math.pi * u) * (.4 + .6 * t))
             cols.append(m)
         cols.append(b); G = np.array(cols).transpose(1, 0, 2)
         w = sheet(G, .006, WING, WING2, 'wing', trim=lambda i, j: '#3d263c' if i == T - 1 else None, edge=RIB, inward=ctr(.5) if fold > .5 else V(ctr(.5)) - nrm * 5); out.append(w)
@@ -181,7 +181,7 @@ def climb(p):
 def hang(p):
     """At home: by its toes, wrapped up."""
     p.turn = rot('x', 180) @ np.eye(3); p.pivot = V(0, 0, 0); p.root = V(0, 0, 1.72); p.turn = rot('y', 180) @ np.eye(3)
-    p.set('chest', -4); p.set('neck', -8); p.set('head', -26, 0, 0)
+    p.set('chest', -4); p.set('neck', -8); p.set('head', 6, 0, 8)
     for e, k in (('.L', 1), ('.R', -1)):
         # the feet hold the beam above; in the world the bat is upside down, so its left is at -X
         plant(p, e, (-k * .07, -.03, 1.70), rot('y', 180) @ rot('x', -60), pole=(-k * .4, -1, 0)); wrist(p, e, (-k * .185, -.13, .92), (-k * .1, .3, 1))
@@ -194,5 +194,11 @@ def glide(p):
         finger(p, e, 'd3', (k * 1.50, -.12, 2.36)); finger(p, e, 'd4', (k * 1.28, .30, 2.20)); finger(p, e, 'd5', (k * .78, .44, 2.05))
     return dict(wings=dict(fold=0, billow=.12))
 POSES = dict(idle=('sly', (20, 20), idle, dict(ang=22, h=1.62)), sneak=('neutral', (20, 20), sneak, dict(ang=58, h=1.35)), run=('alert', (20, 20), run, dict(ang=62, h=1.6)), climb=('neutral', (20, 20), climb, dict(ang=152, h=2.2)),
-    only=('neutral', (20, 20), hang, dict(ang=22, h=1.75, see=1)), extra=('delighted', (20, 20), glide, dict(ang=30, h=1.9, el=-6)))
+    only=('neutral', (20, 20), hang, dict(ang=14, h=1.75, see=1, el=2)), extra=('delighted', (20, 20), glide, dict(ang=30, h=1.9, el=3)))
+def flourish(p):
+    """For company: one wing swept open like a stage cloak."""
+    p.set('hips', 5, 0, 6); p.set('chest', 5, -4, 4); p.set('neck', 2); p.set('head', 0, 5, -12); foot_(p, '.L', (.10, -.10, 0), out=22); foot_(p, '.R', (-.075, -.03, 0), out=10)
+    wrist(p, '.R', (-.13, -.185, .80), (-.1, .3, -1)); finger(p, '.R', 'd3', (.06, -.29, .06)); finger(p, '.R', 'd4', (-.20, -.20, .05)); finger(p, '.R', 'd5', (-.25, .11, .055))
+    wrist(p, '.L', (.60, -.20, 1.14), (.5, .5, -1)); finger(p, '.L', 'd3', (1.12, -.26, .62)); finger(p, '.L', 'd4', (.86, -.12, .30)); finger(p, '.L', 'd5', (.52, .02, .16)); return dict(wings=dict(fold=.25, billow=.05))
+POSES['flourish'] = ('sly2', (20, 20), flourish, dict(ang=10, h=1.6)); EXPR['sly2'] = {**EXPR['sly'], 'furl': 0, 'ears': (0, 0, 0)}
 NAMES = dict(idle='Idle: wrapped, one ear furled', sneak='Sneaking: on its wrists', run='Running: bounds off its wrists', climb='Climbing: thumbs and toes', only='Only the bat: hangs and waits', extra='Off its feet at last')
