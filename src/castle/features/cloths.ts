@@ -11,7 +11,7 @@ declare module '../feature' {
 export const cloths = feature({
   name: 'cloths',
 
-  make: ({ made: { lamps }, ...castle }) => placeCloths({ ...castle, lamps }),
+  make: ({ made: { lamps, buttresses }, ...castle }) => placeCloths({ ...castle, lamps, buttresses }),
   paint: clothSheet,
 
   view: ({ materials: { light } }) => ({ castle: { dressed }, sky, rooms, picture }) => {

@@ -310,14 +310,14 @@ describe('making a castle', () => {
 describe('the address', () => {
   it('asks for the demo’s castle and any seed when it says nothing', () => {
     expect(readAddress('')).toEqual({ recipe: {
-      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1,
+      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1, buttresses: 'some',
     }, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
-    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch&arches=1')).toEqual({
+    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch&arches=1&buttresses=many')).toEqual({
       // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1 },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1, buttresses: 'many' },
     });
   });
 

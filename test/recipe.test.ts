@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { roomSizes: 'usual', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0 };
+const NOTHING_GRAND = { roomSizes: 'usual', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none' };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);
@@ -60,6 +60,7 @@ describe('the castle recipe', () => {
     [{ curtainWall: 'round' }, 'The curtain wall must be "square", "octagonal", "irregular" or "concentric". This recipe asks for "round".'],
     [{ siteKind: 'island' }, 'The site kind must be "valley", "crag", "coast", "river" or "gorge". This recipe asks for "island".'],
     [{ entrance: 'tunnel' }, 'The entrance must be "plain", "gatehouse", "moat", "barbican", "porch" or "any". This recipe asks for "tunnel".'],
+    [{ buttresses: 'few' }, 'The buttresses must be "none", "some" or "many". This recipe asks for "few".'],
     [{ towers: 4 }, 'A castle recipe has no property called "towers".'],
   ])('refuses %j and says why', (request, reason) => {
     expect(refusals(request)).toEqual([reason]);
