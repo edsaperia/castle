@@ -3,6 +3,10 @@ import { placeGames } from '../../src/heist/games';
 import { checkPlan } from '../../src/heist/checkPlan';
 import type { Plan } from '../../src/heist/plan';
 import { beginsAt, placeWatches } from '../../src/heist/watches';
+import { startBonk } from '../../src/minigames/bonk/bonk';
+import { lengthOf } from '../../src/minigames/bonk/lead';
+import { playPatiently } from '../../src/minigames/bonk/patience';
+import { leadIn, leastLength } from '../../src/minigames/bonk/place';
 import { WATCHING } from '../../src/minigames/evade/measures';
 import { parOf, startEvade } from '../../src/minigames/evade/evade';
 import { heistInHooks, type HeistCastle } from './heistCastles';
@@ -59,6 +63,18 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
       const own = plan.beats.filter(({ game }) => game?.watch);
       expect(single.beats.filter(({ game }) => game?.watch)).toEqual(own.slice(-1));
       expect(withAtMost(0)).toEqual(before);
+    });
+
+    it('has a stretch on which a guard who leads somebody off can be come up behind and bonked, in every round', () => {
+      const { dressed: { storeys }, level } = castle;
+      for (const round of [1, 3, 5] as const) {
+        const lead = leadIn(storeys, level, round, seed)!;
+        expect(lead, `round ${round}`).toBeDefined();
+        expect(lengthOf(lead.way)).toBeGreaterThanOrEqual(leastLength(round) - 0.01);
+        const run = playPatiently(startBonk(lead, level));
+        expect(run.happenings.map(({ kind }) => kind)).not.toContain('unsure');
+        expect(run.isFreed).toBe(true);
+      }
     });
 
     it('begins by its start, and never where it would have to move them', () => {

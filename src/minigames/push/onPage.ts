@@ -42,7 +42,7 @@ const lookedAt = (view: View, floorY: number) => {
  * Between two views as a crane moves: what is looked at goes evenly across the floor, the camera turns evenly, and its
  * distance and how narrowly it sees go up or down by the same share in each moment, so that it neither leaps nor lingers.
  */
-const between = (from: View, to: View, k: number, floorY: number): View => {
+export const between = (from: View, to: View, k: number, floorY: number): View => {
   const [a, b] = [lookedAt(from, floorY), lookedAt(to, floorY)];
   const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
   const [yaw, pitch] = [from.yaw + turn * k, from.pitch + (to.pitch - from.pitch) * k];
