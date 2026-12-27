@@ -118,6 +118,36 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 
 A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
 
+## The bank shot (`src/minigames/bank/`)
+
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+
+**The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
+
+- **By a whisker:** a bolt that passes a bell by less than 13 cm slows time for a blink, and takes a second off the clock. A bolt for the middle of the rope clears the bell by more, so it has to be meant. A bell that is struck is heard.
+- **A shield that turns** (from round 3) sends the line to and fro: let go as it crosses the rope.
+- **Two shields** (from round 4): the dotted line goes by way of both, and it is the way after the second that is only partly shown.
+- **Kinder after misses:** from the second miss at a rope the line after the bounce is longer each time, and the rope easier to cut. It is over at four times its par, cut or not.
+
+| Round | Ropes | Shields that turn | Ropes by two shields | Bells | Line after the last bounce | A rope is cut from |
+|---|---|---|---|---|---|---|
+| 1 | 2 | 0 | 0 | 0 | 9 m, mostly all the way | 24 cm |
+| 2 | 2 | 0 | 0 | 1 | 3.6 m | 20 cm |
+| 3 | 3 | 1 | 0 | 1 | 2.6 m | 18 cm |
+| 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
+| 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
+
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+
+| File | |
+|---|---|
+| `path.ts` | The way a bolt takes from shield to shield, until a rope, a bell or the stone ends it: the dotted line, the flight and the search all use it |
+| `place.ts` | Finds where Fox stands, and hangs the shields so that each rope can be cut. `findBank` stops every few milliseconds |
+| `bank.ts` | The run, tick by tick, and the camera that rides with the bolt |
+| `view.ts`, `words.ts`, `onPage.ts`, `measures.ts` | The drawing, all that is said, the page's side, and every number |
+
+`test/helpers/bankers.ts` plays it by a script, from *master* to *poor*. In a heist it is Fox's (`src/heist/games/bank.ts`).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
@@ -184,7 +214,17 @@ A rope and a bag of flour fall shorter than the rest, for the air slows them. Ev
 | `drop.ts`, `things.ts` | The rules, as plain numbers, and what is dropped |
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts` | The body, the friend, the guards and the camera; the drawing; what is said; what is heard, with sounds that there were already |
 
-**In a heist:** Bat's own way seldom goes through a hall high enough, but Bat needs no way to one. So `src/heist/drops.ts` finds a room that a later beat of *another* of the crew goes through, where Bat can bring them something first and knock out whoever guards it: `findBringing(plan, castle, round, 'key')`. It is not in the plan yet: that is for the links between scenes ([HEIST.md](HEIST.md)). Of castles 1 to 12 all have a place for a drop, and seven have one on another's way. The search stops every few milliseconds, 9 ms at the longest on a computer, and takes 0.3 to 8 s in all. By itself the page looks for one all at once, in the largest rooms in an order from the seed: 0.1 to 1.7 s, and 5 s in castle 1, whose court is the largest.
+**In a heist:** Bat's own way seldom goes through a hall high enough, but Bat needs no way to one. So `src/heist/drops.ts` finds a room that a later beat of *another* of the crew goes through, where Bat can bring them something first and knock out whoever guards it: `findBringing(plan, castle, round, 'key')`. It is not in the plan yet: that is for the links between scenes ([HEIST.md](HEIST.md)). Of castles 1 to 12 all have a place for a drop, and seven have one on another's way. The search stops every few milliseconds, 14 ms at the longest on a computer, and takes 0.3 to 8 s in all. By itself the page looks for one all at once, in the largest rooms in an order from the seed: 0.1 to 1.7 s, and 5 s in castle 1, whose court is the largest.
+
+## One swoop (`src/minigames/swoop/`)
+
+Bat's third, and rough: it is being tried in heists (#222). A hall or a chamber is seen from above with its lid off, with 4 to 9 candles on stands. A finger draws **one line** through all of them, as long as his **breath** lasts; let go, he flies it, with the camera down behind him, and puts them out; and at the last he lands, turns and bows.
+
+- **What is shown is what he flies** (`line.ts`): he is languid, makes for a place a little ahead of him, and swings wide of a corner. A candle that he will put out turns blue. A line touched is taken up again from there; lifted with some left, it waits.
+- **Hold, and he rolls:** faster, and a trick, but with his wings shut he puts out nothing. A candle rolled past flickers and burns on, the row is broken, and it wants another line. Let go, he hurries round; the line is red where it is too late to begin a roll. Wings open again only just in time is a **close shave**. What a trick is worth, his **style**, grows with how many things went right in a row.
+- **Help:** after three lines that ran out of breath there is more of it; after 45 s the best line is shown in dots; after 100 s of nothing drawn he flies that by himself.
+- **Where:** any room of three cells or more with a ceiling and 20 m² of free air at the height of a flame (`hall.ts`). It is laid out with the best line through the candles worked out, and flown, before it is used, so there always is one; the breath is that line's length and 1.7 (round 1) to 1.12 (round 5) times as much.
+- **Rough:** the candles are its own, and the castle's lamps stay lit; there is no movement of his for rolling with his wings shut; its sounds are the others'.
 
 ## The push (`src/minigames/push/`)
 
@@ -199,9 +239,9 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 
 **It opens with a look at the way out,** 2.6 s of it, which a push of the stick ends, and the task then says where the doorway is from the way they face. They begin facing the guards. It is over once they are through the doorway.
 
-**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
+**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse, and grows brighter as he notices. **It ends in a bright rim just where his sight does,** and is dark a hand's width past it, for players could not see where it ended (#230's); its sides are clear too, and where stone stops it short there is no rim, only the light at the stone's foot. Drawn by `lanternLight.ts` from `src/guards/sightShape.ts`, which says where a guard's sight reaches as plain numbers; the bonk's look back is drawn the same way. The faint pool round his feet, grey and with no rim, is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
 
-**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
+**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. In a heist, where another of the crew can come for them, they are led off instead (*The bonk*). Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
 
 **It is always possible** (`place.ts`). Rounds are tried at random in the room. For each, every place a metre apart is asked, for every third of a second of the round, whether it is seen. Then a way is looked for from every place at every moment, waiting where that helps, that stays unseen **by somebody so much early or late at any step of it** (the margin: 1.5 s in the first round, 0.6 s in the last). A room is taken only if
 
@@ -222,7 +262,7 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 
 **Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise turns the head of every guard who hears it: `heist-noise` on the window, `detail: { at: { x, y, z }, carries }` in the drawing's coordinates and grid units, which is sent by whatever makes one. `?minigame=evade&round=1` opens it by itself.
 
-**Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has not been played by anybody new. Four of the six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
+**Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has been played by two new players since, two scenes each: neither was caught, one was noticed once, clear 3.5 and fun 3.4. One lost the way out in a wide dark hall and tried three wrong doorways, so the task now names what stands beside it (*by the tapestry*) where there is only one such thing in the room. Four of the first six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
 
 `test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 ## The lock (`src/minigames/fit/`)
@@ -260,6 +300,21 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 
 Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
 
+## The bonk (`src/minigames/bonk/`)
+
+Ed, 2026-12-27: "If someone is caught by a guard, another character can knock the guard out or spring them from the dungeon?" This is the first of the two, played as whoever comes. A guard leads a friend off by the scruff, 8 m ahead. The player comes up behind him, out of his light, and presses **Bonk**: a cartoon bonk, stars round his head, and he is asleep on the floor and snoring. Nobody is hurt, and nothing is shot at anybody.
+
+- **It opens with a look at the two of them** from the side, 2.6 s, which a push of the stick ends. The player walks as always, with *Crouch*, and only the button itself is a press, for the right thumb looks round.
+- **He goes slowly** (0.45 to 0.5 m/s) along a level stretch of a real way. Every 6 to 8 s he stops, and 0.7 s later turns round and looks back for about 2 s, as far as his light falls. That stop is what to watch for.
+- **Close in while he walks.** He can be bonked from within 1.2 m and from behind, and not while he is turned round. A run is heard 7 m off and a walk 1.9 m, so the last steps are on tiptoe. A noise, or a swing at nothing, has him round in no time, looking for 2 s.
+- **The movements** are `held by the scruff` and `bonk` ([CREW.md](CREW.md)), made for each house's guards. What they swing is whatever came to hand, a loaf or a candlestick, by the seed.
+- **It is over** when he is bonked, when he is sure of whoever follows him, or when he has reached the end of the stretch.
+- **It is only where it can be done** (`place.ts`): on a stretch of 16 m or more with no stairs, on which he is in view for most of the first 7 m, with room for the camera behind whoever begins, and where a patient script (`patience.ts`) does it unheard, in the castle's own stone and furniture.
+
+**Its playtests.** Two fresh players, given only pictures and words, with time standing still between moves, two goes each. All four went well, in 20 to 35 s, and were noticed 0 to 4 times: clear 3.1 of 5, fun 4.3 (4, 4, 5, 4). Both knew the goal within a second and called the blow funny and not unpleasant. Both were put behind the player badly after the opening look, looked for a button called *tiptoe*, could not tell when they were near enough, and had the guard behind their own head as they closed in. So since then whoever comes begins facing him, and only where there is room for the camera behind; the words say *crouch*; the button lights up when it would do it; the camera stands further to the side near him; the blow itself is seen from the side; and the words tell his stopping from his looking, a noise from a sight, and a swing from too far off from one from the front. That has not been played by anybody new.
+
+In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Caught*). `?minigame=bonk&round=1` opens it by itself, with a guard who goes from one place in the castle to another. Its numbers are in `measures.ts`, and none has been ruled on by Ed.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
@@ -285,6 +340,7 @@ Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 
 - `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
 - `test/fit.test.ts`: the lock's cuts over 200 seeds in every round, its rules, its help, and players in the order of their skill. `test/fitCastle.test.ts`: the doors it is on, in three castles.
 - `test/glide.test.ts`: the rules of the glide on ways drawn by hand; that it always ends inside; that players come out in the order of their skill; how fast the picture may turn. `test/glideCastle.test.ts`: on a real castle on its land, that the way, the rings, the bat and the camera are clear of stone, however it is flown.
+- `test/bonk.test.ts`: the guard's walk and his looks back; that a patient player always does it, in every round, one who runs at him mostly doesn't, and one who does nothing never does. `test/watches1.test.ts` and `watches2.test.ts`: that every castle has a place for it.
 - `test/drop.test.ts`: the drop's rules over a floor drawn by hand: where things fall, that green is a hit wherever a guard is on his round, its help, its words. `test/dropCastle.test.ts`: in a castle built round its heist, that the air, the floor and the view are clear, that everybody can be hit, and that it always ends.
 - `node test/browser/minigames.ts [folder]`: in the built page, by thumb, sideways and upright. CI does not run it.
 
