@@ -75,7 +75,7 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 | File | |
 |---|---|
 | `measures.ts` | Every number. None has been ruled on by Ed |
-| `place.ts` | Finds a room, somewhere to stand in it, and places on its walls for the marks, each in plain sight all along its swing: `rangeIn(storeys, level, round, seed)`. Every castle tried has one for every round |
+| `place.ts` | Finds a room, somewhere to stand in it, and places on its walls for the marks, each in plain sight all along its swing, and nothing near the camera: `rangeIn(storeys, level, round, seed)`. Nine castles tried have one for every round, but for one of them at round 5 |
 | `shot.ts` | The shot itself, tick by tick. The bolts are the prototypes' own (`src/play/bolts.ts`) |
 | `onPage.ts`, `view.ts`, `words.ts`, `src/props/shotTargets.ts` | The body and the camera, the drawing, and all that is said |
 
