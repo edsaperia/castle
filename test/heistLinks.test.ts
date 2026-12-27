@@ -158,11 +158,12 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     // In turn, and all before the beat that needs it; the last comes to them just before it.
     for (let k = 1; k < hands.length; k++) expect(hands[k].beat).toBeGreaterThanOrEqual(hands[k - 1].beat);
     expect(hands.at(-1)!.beat).toBe(locked.for - 1);
-    // The first goes into the place by the door it hangs in, on that floor, a step from it (a place's middle is at most 1.3
-    // from its walls), and walks up to it there: the line says to take it (play.ts).
+    // Sent for it, the first walks to the place of its room nearest it, on that floor, a step from it (a place's middle is at
+    // most 1.3 from its walls). A beat that went into that room already ends in it, where the line says to take it (play.ts).
     const take = linked.beats[hands[0].beat];
     const nearest = Math.min(...take.route.path.filter((id) => graph.kind[id] === 'cell' && graph.room[id] === key.room && Math.abs(graph.height[id] - (key.at.y - LINK_KEY.high)) < 0.5).map((id) => Math.hypot(graph.x[id] - key.at.x, graph.y[id] + key.at.z)));
-    expect(nearest).toBeLessThanOrEqual(1.3 + LINK_KEY.reach);
+    if (take.kind === 'key') expect(nearest).toBeLessThanOrEqual(1.3 + LINK_KEY.reach);
+    else expect(take.where.room).toBe(key.room);
     // Where nothing stands in front of it: no furniture, nothing hung, no door's leaf laid back against the wall.
     const { dressed } = of();
     const [x, y] = [key.at.x + key.facing[0] * 0.2, -key.at.z + key.facing[1] * 0.2];
