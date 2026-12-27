@@ -28,3 +28,7 @@ export function wayThrough(graph: NavGraph, { path }: PlanRoute, room: string): 
   const [before, after] = [height(path[Math.max(0, first - 1)]), height(path[Math.min(path.length - 1, last + 1)])];
   return after > before + 0.5 ? 'up' : after < before - 0.5 ? 'down' : 'level';
 }
+
+/** The place of the graph where the castle's front gate is, or -1. */
+export const gatePlace = (graph: NavGraph, { cell, floor }: { cell: string; floor: number }): number =>
+  graph.cell.findIndex((own, id) => own === cell && graph.floor[id] === floor && graph.kind[id] === 'cell');

@@ -1,10 +1,10 @@
 // One beat of a plan, in a room, of a kind, by a way that its caller finds: shared by the plan made by searching a castle
-// (makePlan.ts) and the plan told from a castle's answer to what a heist asked of it (fromAsk.ts).
+// (makePlan.ts) and the plan told from a castle's answer to what a heist asked of it (fromAnswer.ts).
 import type { NavGraph, Solid } from '../guards/navigation';
 import { BODY_RADIUS } from '../player/measures';
 import type { CrewName } from './ask';
 import { kindOf } from './beats';
-import { HEIST } from './measures';
+import { HEIST, ROUNDS } from './measures';
 import type { Beat, PlanItem, PlanRoute } from './plan';
 import type { NamedRoom } from './places';
 import { placesIn } from './route';
@@ -45,9 +45,9 @@ function approaches(graph: NavGraph, level: Solid, item: PlanItem, inRoom: reado
 
 /**
  * A beat in a room, of a kind, by the way `find` gives to the places it could end at; undefined if the room does not fit
- * the kind or there is no way. With it, where the walker is after it.
+ * the kind or there is no way. With it, where the walker is after it. The later the round, the less time it allows.
  */
-export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined): { beat: Beat; walker: Walker } | undefined {
+export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number): { beat: Beat; walker: Walker } | undefined {
   const { graph, level, names, map, inside } = making;
   const kind = kindOf(kindName);
   const fit = kind.fits(place);
@@ -64,9 +64,9 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const act = kind.act(place, item);
   const { words, named } = wordsFor(graph, route, place, act, names);
   const stages = stagesOf(graph, route, map, names, act);
-  const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName]);
+  const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1));
   const beat: Beat = {
-    kind: kindName, who, where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}),
+    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}),
     route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
   };
   return { beat, walker: { at: route.path.at(-1)!, stepBack: way?.extra ?? 0, hour: walker.hour + target / 3600 } };

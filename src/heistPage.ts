@@ -3,19 +3,19 @@
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
 import * as THREE from 'three';
 import { readAddress } from './castle/address';
-import { castleSolids, firstPlan } from './castle/createCastle';
+import { castleSolids, firstHeistPlan } from './castle/createCastle';
 import { dressCastle } from './castle/dressCastle';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
-import { makePlan } from './heist/makePlan';
-import { called, nameRooms } from './heist/places';
+import { planFromAnswer } from './heist/fromAnswer';
+import { called, floorName, nameRooms } from './heist/places';
 import { guessesOf, roomMap } from './heist/stages';
 import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
-const [seedInput, status, timeline, list, problemsList, play] = [find<HTMLInputElement>('#seed'), find('#status'), find('#timeline'), find('#beats'), find('#problems'), find<HTMLAnchorElement>('#play')];
+const [crewList, seedInput, status, timeline, list, problemsList, play] = [find('#crew'), find<HTMLInputElement>('#seed'), find('#status'), find('#timeline'), find('#beats'), find('#problems'), find<HTMLAnchorElement>('#play')];
 const asked = readAddress(location.search);
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
@@ -23,16 +23,16 @@ const hour = (decimal: number) => `${String(Math.floor(decimal) % 24).padStart(2
 
 function show(seed: number) {
   status.textContent = `Making castle ${seed}…`;
-  [timeline, list, problemsList].forEach((element) => element.replaceChildren());
+  [timeline, list, problemsList, crewList].forEach((element) => element.replaceChildren());
   // Drawn first, so the words show before the castle takes its seconds.
   setTimeout(() => {
     const began = performance.now();
-    const dressed = dressCastle(firstPlan(asked.recipe, seed));
+    const dressed = dressCastle(firstHeistPlan(asked.recipe, seed));
     const ground = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
-    const plan = makePlan(dressed, graph, level);
+    const { plan, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
     const names = nameRooms(dressed);
     const map = roomMap(dressed.storeys);
     let guessed = 0;
@@ -48,7 +48,7 @@ function show(seed: number) {
       bar.className = beat.kind.replace(' ', '-');
       bar.style.flex = `${beat.target} 0 0`;
       bar.title = beat.words;
-      bar.textContent = `${i + 1} ${beat.kind}\n${clock(beat.target)}`;
+      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}\n${clock(beat.target)}`;
       bar.style.whiteSpace = 'pre';
       timeline.append(bar);
 
@@ -58,7 +58,7 @@ function show(seed: number) {
       words.textContent = beat.words;
       const facts = document.createElement('div');
       facts.className = 'facts';
-      facts.textContent = `${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
+      facts.textContent = `round ${beat.round} · ${beat.who} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
       const stages = document.createElement('div');
       stages.className = 'stages';
       const guesses = guessesOf(graph, beat.route, map, names, beat.stages);
@@ -68,6 +68,18 @@ function show(seed: number) {
       list.append(item);
     });
     status.textContent += ` A walker who knows only the words guesses ${guessed} time${guessed === 1 ? '' : 's'} in all.`;
+    const passed = ({ through }: { through: string[] }) => `${through.length} room${through.length === 1 ? '' : 's'}`;
+    const say = (words: string) => {
+      const item = document.createElement('li');
+      item.textContent = words;
+      crewList.append(item);
+    };
+    for (const { who, by, where } of plan.starts!) say(`The ${who} starts ${by}, in ${called(names.get(where.room)!)} on the ${floorName(where.floor)}.`);
+    for (const round of new Set(plan.beats.map((beat) => beat.round))) {
+      say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `the ${who} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
+    }
+    for (const one of dropped) say(`Not given: ${one}`);
+    for (const one of unkept) say(`Not as asked: ${one}`);
     for (const problem of checkPlan(plan, dressed, graph, level)) {
       const item = document.createElement('li');
       item.textContent = problem;

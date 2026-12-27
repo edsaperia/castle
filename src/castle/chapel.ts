@@ -2,6 +2,7 @@
 // chapel is the longest tall destination room; its east end is the end of its long way farthest from its doors, where
 // the altar stands against the wall. Pews face it in rows either side of a clear way down each cell's middle; the
 // pulpit, the lectern, the font and a tomb take places off every route and clear of every door.
+import { walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -92,7 +93,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
   const chapels: Chapel[] = [];
-  const onRoute = new Set(plan.routes.flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);
   for (const { floor, between } of storeys.grilles) for (const cell of between) waysAt.add(`${floor} ${cell}`);
@@ -227,7 +228,7 @@ export function layOutChapels({ plan, storeys, chance, hasWindow, leavesIn, lamp
     const pew = PIECES.Pew;
     const facing = Math.atan2(east[1], east[0]);
     // A cell a route goes through is only for pews if the route goes straight along the way down its middle.
-    const alongAisle = (id: string) => !waysAt.has(`${room.floor} ${id}`) && plan.routes.every((route) => route.every((spot, i) => {
+    const alongAisle = (id: string) => !waysAt.has(`${room.floor} ${id}`) && walksOf(plan).every((route) => route.every((spot, i) => {
       if (spot.floor !== room.floor || spot.cell !== id) return true;
       return [route[i - 1], route[i + 1]].every((next) => {
         if (!next || next.floor !== room.floor || !own.has(next.cell)) return false;

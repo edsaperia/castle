@@ -8,7 +8,7 @@ import { BEAT_KINDS } from './beats';
 import { HEIST } from './measures';
 import type { Beat, Plan } from './plan';
 import { nameRooms, type NamedRoom } from './places';
-import { placesIn, routeTo } from './route';
+import { gatePlace, placesIn, routeTo } from './route';
 import { roomMap, roomsOf } from './stages';
 import { beatIn, type Walker } from './beatMaker';
 
@@ -27,7 +27,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const rng = createRng((seed * 7919) ^ 0x4e157);
   const names = nameRooms(dressed);
   const map = roomMap(dressed.storeys);
-  const gate = graph.cell.findIndex((cell, id) => cell === plan.gate.cell && graph.floor[id] === plan.gate.floor && graph.kind[id] === 'cell');
+  const gate = gatePlace(graph, plan.gate);
   if (gate < 0) return { seed, crew: ['fox'], beats: [] };
   const inside = reachable(graph, gate);
 
