@@ -15,7 +15,7 @@ import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = process.argv[3] ?? '11';
+const seed = process.argv[3] ?? '54';
 const outDir = mkdtempSync(join(tmpdir(), 'castle-tavern-start-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
