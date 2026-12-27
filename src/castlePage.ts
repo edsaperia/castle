@@ -1014,7 +1014,7 @@ Object.assign(window, {
       eye = undefined;
       startWalk(placePlayer(x, y, z, yaw));
     },
-    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, pose: motion.pose(), crouching: walk?.player.crouching === true },
+    fox: () => motion && { animal: fox.animal.name, facing: motion.facing, isDrawn: fox.object.visible, pose: motion.pose(), crouching: walk?.player.crouching === true },
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,

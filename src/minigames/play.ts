@@ -74,6 +74,11 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 const between = (a: View, b: View, k: number) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: turnTo(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k) });
+/**
+ * The page's view with a minigame's camera `seen` in place of the walk's own. The body is drawn whole unless that camera says
+ * otherwise, as the follow camera of one walked behind the shoulder does; with the eye where its head is, it is not drawn.
+ */
+export const seenIn = <Own extends View>(own: Own, seen: Seen) => ({ ...own, distance: 10, isFirstPerson: false, ...seen, body: seen.body ?? (seen.distance === 0 ? 0 : 1) });
 
 /** `surface` is the view: on a phone a touch anywhere on its right half is a press of the button. */
 export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: HTMLElement = document.body): MinigamePlay {
@@ -327,9 +332,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        // Drawn whole unless the minigame's camera says otherwise, as the follow camera of one walked behind the shoulder does,
-        // and not at all where the eye is where its own head is.
-        return { ...own, distance: 10, isFirstPerson: false, body: last.distance === 0 ? 0 : 1, ...last };
+        return seenIn(own, last);
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.
