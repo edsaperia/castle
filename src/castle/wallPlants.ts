@@ -7,6 +7,7 @@ import { direction } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import { flowerBox, type FlowerTile } from '../materials/flowers';
 import { climberBox, type ClimberTile } from '../materials/climbers';
+import type { HousePlant } from '../materials/housePlants';
 import { FLOOR, HALF_WALL, PIER } from './measures';
 import { MeshMaker, type CastleMaterial, type MeshData, type Place } from './meshData';
 import type { HungCloth } from './cloths';
@@ -18,7 +19,7 @@ export interface Stretch { mesh: number; from: number; to: number }
 
 /** Something on the walls that can be drawn or left out by itself. */
 export interface WallPart {
-  kind: 'ivy' | 'wisteria' | 'roses' | 'streaks';
+  kind: 'ivy' | 'wisteria' | 'roses' | 'streaks' | `${HousePlant} of the house`;
   /** The way its wall faces, in plan. */
   out: Point;
   /** It is shown where the wall is this shady, from the first to the second: -1 is a wall that faces south, and 1 one that faces north. */
@@ -91,10 +92,10 @@ function ballRound(meshes: readonly MeshData[]): WallPart['ball'] {
 }
 
 /** One wall of a strip that is unrolled from a plant's foot: its ends are so far along the strip. */
-interface Piece { wall: OuterWall; start: number }
+export interface Piece { wall: OuterWall; start: number }
 
 /** The walls to both sides of the middle of one, as far as `reach`, on the ground's storey. */
-function unrolled(middle: OuterWall, reach: number, from: ReadonlyMap<string, readonly OuterWall[]>, to: ReadonlyMap<string, readonly OuterWall[]>): Piece[] {
+export function unrolled(middle: OuterWall, reach: number, from: ReadonlyMap<string, readonly OuterWall[]>, to: ReadonlyMap<string, readonly OuterWall[]>): Piece[] {
   const strip: Piece[] = [{ wall: middle, start: -middle.length / 2 }];
   const turnOf = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
   for (let last = strip[0]; last.start + last.wall.length < reach;) {
