@@ -144,13 +144,10 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
   });
 });
 
-it.each([['belfry-crag', 6], ['houndsmoor', 2], ['goosemere', 1]] as const)('answers that the feature is there, and how high it is: %s', (id, high) => {
-  for (const seed of [1, 2, 3, 4]) {
-    const { critical } = heistPlan(id, seed);
-    const place = critical!.places!.find(({ asked }) => asked.id === 'feature')!;
-    if (!place.given) throw new Error(`seed ${seed}: ${place.why}`);
-    expect(place.offers.high, `seed ${seed}`).toBe(high);
-  }
+it.each([['belfry-crag', 6], ['houndsmoor', 2], ['goosemere', 1]].flatMap(([id, high]) => [1, 2, 3, 4].map((seed) => [id, seed, high] as [string, number, number])))('answers that the feature is there, and how high it is: %s, seed %i', (id, seed, high) => {
+  const place = heistPlan(id, seed).critical!.places!.find(({ asked }) => asked.id === 'feature')!;
+  if (!place.given) throw new Error(place.why);
+  expect(place.offers.high).toBe(high);
 });
 
 describe.each([['owlscar', 3, 5], ['foxhall', 5, 7]] as const)('the heist of a castle with an open stairwell: %s', (id, least, most) => {
