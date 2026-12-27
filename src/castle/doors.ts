@@ -317,8 +317,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     if ([...corners, ...middles, leaf.at].some(([x, y]) => storeys.at(floor, storeys.cellAt(x, y)) !== room)) return false;
     return !lamps.some(({ kind, room: lit, at: [x, y, z], facing }) => {
       if (lit !== (isIndoors(room) ? room.id : null) || z > baseOf(floor) + (kind === 'Chandelier' ? top + 0.7 : top) || z < baseOf(floor) - 0.1) return false;
-      const out = kind === 'Wall torch' ? 0.15 : 0;
-      return away(leaf, [x + Math.cos(facing) * out, y + Math.sin(facing) * out]) < LAMP[kind];
+      // A torch is its bracket and, further out, its flame.
+      return (kind === 'Wall torch' ? [0.15, 0.3] : [0]).some((out) => away(leaf, [x + Math.cos(facing) * out, y + Math.sin(facing) * out]) < LAMP[kind]);
     });
   }
 
