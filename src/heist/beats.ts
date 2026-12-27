@@ -1,0 +1,15 @@
+// Every kind of beat. A new kind is a file in `beats/` and one line here.
+import type { BeatKind } from './beats/kind';
+import { pickUp } from './beats/pickUp';
+import { walk } from './beats/walk';
+
+export const BEAT_KINDS: readonly BeatKind[] = [
+  walk,
+  pickUp,
+];
+
+export const kindOf = (name: string): BeatKind => {
+  const found = BEAT_KINDS.find(({ kind }) => kind === name);
+  if (!found) throw new Error(`no kind of beat called ${name}`);
+  return found;
+};
