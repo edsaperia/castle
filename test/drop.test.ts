@@ -266,10 +266,9 @@ describe('a guard who walks', () => {
       const run = startDrop(drop);
       for (let i = 0; i < ticks; i++) run.tick(TICK, stick());
       const { isOn } = run.mark!;
-      const next = startDrop(drop);
-      for (let i = 0; i <= ticks; i++) next.tick(TICK, stick());
       // Just as it changes, a tick decides.
-      if (next.mark!.isOn !== isOn) continue;
+      const { mark, guards: [{ will }], reach } = run;
+      if (Math.abs(Math.hypot(mark!.x - will.x, mark!.z - will.z) - reach.guard) < 0.06) continue;
       run.tick(TICK, stick(0, true));
       wait(run, 1.4);
       const isHit = kinds(run).includes('knocked');

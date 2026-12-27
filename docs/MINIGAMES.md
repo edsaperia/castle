@@ -165,9 +165,9 @@ Bat's second. "Bat drops things to knock people out, and also to deliver items b
 |---|---|---|---|---|---|---|---|---|
 | 1 | friend, guard, friend | – | whole | 1.05 m, 1.15 m | not at all | 0.55 | – | 3.9 m/s |
 | 2 | guard, friend, guard | 1 m each way | whole | 0.9 m, 0.98 m | 40% | 0.78 | – | 4.6 m/s |
-| 3 | guard, friend, guard | 1.4 m | a little fainter | 0.85 m, 0.94 m | 65% | 0.88 | light | 5.1 m/s |
-| 4 | friend, guard, friend, guard | 1.6 m | fainter | 0.83 m, 0.92 m | 65% | 0.88 | more | 5.3 m/s |
-| 5 | guard, friend, guard, guard | 1.8 m | faint | 0.78 m, 0.87 m | 80% | 0.94 | most | 5.7 m/s |
+| 3 | guard, friend, guard | 1.4 m | a little fainter | 0.85 m, 0.94 m | 55% | 0.88 | light | 5.1 m/s |
+| 4 | friend, guard, friend, guard | 1.6 m | fainter | 0.83 m, 0.92 m | 55% | 0.88 | more | 5.3 m/s |
+| 5 | guard, friend, guard, guard | 1.8 m | faint | 0.78 m, 0.87 m | 60% | 0.94 | most | 5.7 m/s |
 
 *To be steered to* is how far off the middle of Bat's way somebody may be, as a share of the free air to that side.
 
