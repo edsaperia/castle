@@ -77,15 +77,22 @@ describe('work shared out between threads', () => {
     expect(shades).toEqual([10, 11]);
   });
 
-  describe('for one castle', () => {
+  describe('for the land of one castle', () => {
     const recipe = { ...USUAL_RECIPE, floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 1 };
     type Laid = ReturnType<typeof TASKS.land>;
+    let plan: ReturnType<typeof planFor>['plan'];
     let [plainly, ahead, afterAnother]: Laid[] = [];
+    // Laying it takes a second or two, so each has a set-up of its own. They run in this order: the first has to find
+    // no land grown yet.
     beforeAll(() => {
-      const { plan } = planFor(recipe, 4);
+      ({ plan } = planFor(recipe, 4));
       plainly = TASKS.land({ recipe, plan });
+    });
+    beforeAll(() => {
       TASKS.terrain({ recipe, seed: 4 });
       ahead = TASKS.land({ recipe, plan });
+    });
+    beforeAll(() => {
       TASKS.terrain({ recipe, seed: 5 });
       afterAnother = TASKS.land({ recipe, plan });
     });
@@ -99,13 +106,13 @@ describe('work shared out between threads', () => {
         expect(bytes(laid).map((one, i) => one.equals(bytes(plainly)[i]))).toEqual(bytes(plainly).map(() => true));
       }
     });
+  });
 
-    it('makes the same pieces with pictures that are lent as with its own', () => {
-      const models: Model[] = [{ kind: 'Trestle table', width: 0.4, length: 0.6, version: 0 }, { kind: 'High-backed chair', width: 0.3, length: 0.3, version: 0 }];
-      const pictures = TASKS.materials(FOR_FURNISHINGS);
-      expect([...pictures.keys()]).toEqual([...FOR_FURNISHINGS]);
-      TASKS.lend(structuredClone(pictures));
-      expect(TASKS.furnishings(models)).toEqual(createModelMaker(createMaterialLibrary(1))(models));
-    });
+  it('makes the same pieces with pictures that are lent as with its own', () => {
+    const models: Model[] = [{ kind: 'Trestle table', width: 0.4, length: 0.6, version: 0 }, { kind: 'High-backed chair', width: 0.3, length: 0.3, version: 0 }];
+    const pictures = TASKS.materials(FOR_FURNISHINGS);
+    expect([...pictures.keys()]).toEqual([...FOR_FURNISHINGS]);
+    TASKS.lend(structuredClone(pictures));
+    expect(TASKS.furnishings(models)).toEqual(createModelMaker(createMaterialLibrary(1))(models));
   });
 });
