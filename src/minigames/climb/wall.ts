@@ -318,12 +318,12 @@ function viewOfHeight(level: Level, pieces: readonly Piece[], width: number, foo
 }
 
 /** The camera's place and yaw before a place on a wall, by `seenFrom`. */
-export function cameraAt(wall: Pick<ClimbWall, 'pieces'> & { readonly seenFrom: NonNullable<ClimbWall['seenFrom']> }, u: number, v: number, share = 1): Place & { yaw: number } {
+export function cameraAt(wall: Pick<ClimbWall, 'pieces'> & { readonly seenFrom: NonNullable<ClimbWall['seenFrom']> }, u: number, v: number): Place & { yaw: number } {
   const { out, slant } = wall.seenFrom;
   const at = placeOn(wall, u, v, 0);
   // Round the place on the wall that it looks at. To look to the right it stands to the left, and is turned clockwise.
-  const yaw = at.yaw - slant * share;
-  return { x: at.x + Math.sin(yaw) * out * share, y: v, z: at.z + Math.cos(yaw) * out * share, yaw };
+  const yaw = at.yaw - slant;
+  return { x: at.x + Math.sin(yaw) * out, y: v, z: at.z + Math.cos(yaw) * out, yaw };
 }
 
 /** The sill of a window, and the first place inside where there is room to stand. */

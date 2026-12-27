@@ -20,9 +20,10 @@ declare module '../feature' {
 /** The casements, in grid units: how thick their frames are, how wide, and how far they are open, in radians. */
 const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, lattice: 3 } as const;
 /** The curtain: its rows and columns, and how far out of the window it is drawn. */
-const CURTAIN = { across: 8, down: 14, out: metres(1.1), share: 0.5 } as const;
+const CURTAIN = { across: 16, down: 14, out: metres(0.75), share: 0.42 } as const;
+const FOLDS = 19;
 /** How far the light round it is seen on the wall, and how strong it is by night and at noon. */
-const GLOW = { reach: metres(3.4), night: 0.62, day: 0.2 } as const;
+const GLOW = { reach: metres(4.6), night: 0.75, day: 0.2 } as const;
 const WARM = 0xffb45e;
 
 /** Turned and put so that x goes along the wall to the right as seen from outside, y up from the ground, and z out of the wall's middle. */
@@ -69,6 +70,13 @@ function curtain(window: CastleWindow, material: THREE.Material, wind: number) {
   const high = top - foot;
   const wide = width * CURTAIN.share;
   const geometry = new THREE.PlaneGeometry(1, 1, CURTAIN.across, CURTAIN.down);
+  // Its folds are darker where they go in, and a gilded hem runs along its foot.
+  const [plain, deep, hem] = [0xa83a32, 0x5d1a1c, 0xc79a4a].map((colour) => new THREE.Color(colour));
+  const colours = Array.from({ length: (CURTAIN.across + 1) * (CURTAIN.down + 1) }, (_, i) => {
+    const [across, down] = [(i % (CURTAIN.across + 1)) / CURTAIN.across, Math.floor(i / (CURTAIN.across + 1)) / CURTAIN.down];
+    return (down > 0.9 ? hem : plain).clone().lerp(deep, down > 0.9 ? 0 : 0.5 - 0.5 * Math.sin(across * FOLDS)).toArray();
+  });
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours.flat(), 3));
   const places = geometry.getAttribute('position') as THREE.BufferAttribute;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Curtain';
@@ -80,7 +88,7 @@ function curtain(window: CastleWindow, material: THREE.Material, wind: number) {
       for (let k = 0; k <= CURTAIN.across; k++, i++) {
         const across = k / CURTAIN.across;
         // Folds that run down it, and waves that run out to its end.
-        const fold = Math.sin(across * 13) * metres(0.05);
+        const fold = Math.sin(across * FOLDS) * metres(0.06);
         const wave = Math.sin(down * 7 - seconds * 3.4 + across * 1.7) * metres(0.13) * down * down;
         const out = -HALF_WALL - metres(0.06) + fold * (1 - down * 0.5) + (CURTAIN.out + HALF_WALL) * gust * down ** 1.7;
         // It clears the sill where it goes over it.
@@ -99,13 +107,15 @@ function curtain(window: CastleWindow, material: THREE.Material, wind: number) {
 const glowMaterial = (strength: number) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   uniforms: { warm: { value: new THREE.Color(WARM).multiplyScalar(strength) } },
-  vertexShader: 'varying vec2 at; void main() { at = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  vertexShader: 'varying vec2 at; varying float far; void main() { at = uv * 2.0 - 1.0; vec4 place = modelViewMatrix * vec4(position, 1.0); far = -place.z; gl_Position = projectionMatrix * place; }',
   fragmentShader: `
     uniform vec3 warm;
     varying vec2 at;
+    varying float far;
     void main() {
       float near = max(0.0, 1.0 - length(at));
-      gl_FragColor = vec4(warm * near * near, 1.0);
+      // Close to, one sees the lit room itself.
+      gl_FragColor = vec4(warm * near * near * near * (0.35 + 0.65 * smoothstep(1.0, 4.0, far)), 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -128,7 +138,7 @@ export const openWindow = feature({
     const wood = new THREE.MeshLambertMaterial({ color: 0x4a3322 });
     const pane = new THREE.MeshLambertMaterial({ color: 0x9fb7bd, emissive: WARM, emissiveIntensity: 0.12 + 0.2 * night, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
     // The room's light is behind it.
-    const cloth = new THREE.MeshLambertMaterial({ color: 0xb8322e, emissive: 0xc2452c, emissiveIntensity: 0.25 + 0.4 * night, side: THREE.DoubleSide });
+    const cloth = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a2414, emissiveIntensity: 0.15 + 0.35 * night, side: THREE.DoubleSide });
     const light = glowMaterial(GLOW.day + (GLOW.night - GLOW.day) * night);
     for (const way of [-1, 1]) group.add(casement(window, way, wood, pane));
     const { mesh, blow } = curtain(window, cloth, sky.wind);

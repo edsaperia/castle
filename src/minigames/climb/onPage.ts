@@ -24,10 +24,10 @@ const NEAR = { guard: metres(9), stone: metres(7) } as const;
 /** The camera: how far out from the climber, how far over them, and how far ahead of the way they go it looks. */
 const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch: 0.02, eases: 3.2 } as const;
 
-/** High up, the camera is over the climber, for the window to be seen that they climb to, and looks a little down. */
-const HIGH_CAMERA = { over: metres(1.5), pitch: -0.05 } as const;
-/** As the climber goes in at the window the camera comes in after them: this near, and this far over the sill. */
-const GOES_IN = { share: 0.42, over: metres(1.1), eases: 2.2 } as const;
+/** High up, the camera begins over the climber and looks down past them at the ground, and comes level as they near the window. */
+const HIGH_CAMERA = { over: [metres(2.1), metres(1.2)], pitch: [-0.27, 0] } as const;
+/** As the climber goes in at the window the camera comes in after them: this near, this far over the sill, and beside the curtain. */
+const GOES_IN = { share: 0.36, aside: metres(0.3), over: metres(1.1), eases: 2.2 } as const;
 
 /** What hangs on a castle's outside walls. */
 export const coversOf = ({ cloths, lamps }: Pick<OpenCastle['dressed'], 'cloths' | 'lamps'>): Cover[] => [
@@ -115,19 +115,25 @@ export function* climbsIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: 
 
 /** The camera keeps out of what stands before the wall. */
 const outOf = ({ air }: ClimbWall) => Math.min(CAMERA.out, air - metres(0.4));
-/** The camera on a wall, looking at a place on it; `share` of its usual way out. */
+/** The camera on a wall, looking at a place on it; `share` of its usual way out, and turned along it the less. */
 function viewFrom(wall: ClimbWall, u: number, v: number, out: number, pitch: number, share = 1): View {
   const { seenFrom } = wall;
-  return { ...(seenFrom ? cameraAt({ ...wall, seenFrom: { ...seenFrom, out: seenFrom.out + out - outOf(wall) } }, u, v, share) : placeOn(wall, u, v, out)), pitch };
+  return { ...(seenFrom ? cameraAt({ ...wall, seenFrom: { slant: seenFrom.slant * Math.max(0, (share - GOES_IN.share) / (1 - GOES_IN.share)), out: (seenFrom.out + out - outOf(wall)) * share } }, u, v) : placeOn(wall, u, v, out)), pitch };
 }
-const usualOf = ({ seenFrom }: ClimbWall) => (seenFrom ? HIGH_CAMERA : CAMERA);
+/** How far over the climber the camera is, and its pitch, with the paws so high up the wall. */
+function usualAt({ wall, holds, top }: Climb, v: number): { over: number; pitch: number } {
+  if (!wall.seenFrom) return CAMERA;
+  const share = Math.max(0, Math.min(1, (v - holds[0].v) / (top.v - holds[0].v)));
+  const [over, pitch] = [HIGH_CAMERA.over, HIGH_CAMERA.pitch].map(([first, last]) => first + (last - first) * share);
+  return { over, pitch };
+}
 
 /** Where a climb begins, on the ledge at its foot or part of the way up: the climber's feet and the way they face, and where the camera is then. */
 export function climbStart(climb: Climb): { body: Spot; camera: View } {
   const { wall, top } = climb;
   const { u: own, v } = startClimb(climb).spot;
   const u = own + Math.sign(top.u - own) * CAMERA.ahead;
-  const { over, pitch } = usualOf(wall);
+  const { over, pitch } = usualAt(climb, v);
   return {
     body: { ...placeOn(wall, own, v - PAWS_UP, OUT.stands) },
     camera: viewFrom(wall, u, v + over, outOf(wall), pitch),
@@ -189,7 +195,6 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
   let seen: { u: number; v: number; out: number; share: number; pitch: number } | undefined;
-  const usual = usualOf(wall);
   let stride = 0;
   const ears = createClimbEars(run, () => stride);
 
@@ -225,10 +230,11 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
+      const usual = usualAt(climb, spot.v);
       const goesIn = isOver && wall.goal === 'window';
       const over = goesIn ? GOES_IN.over : usual.over + (isOver ? metres(1.4) : 0);
       const want = {
-        u: isOver ? doing.top.u : u + lead(spot.u, to?.u),
+        u: isOver ? doing.top.u + (goesIn ? GOES_IN.aside : 0) : u + lead(spot.u, to?.u),
         v: (goesIn ? doing.top.v : v) + over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)),
         out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0),
         share: goesIn ? GOES_IN.share : 1, pitch: isOver ? -0.12 : usual.pitch,
