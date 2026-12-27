@@ -49,6 +49,7 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
   aim: () => aimFromBody(),
   body: () => (fox.object.visible ? bodyEye : undefined),
   paws: () => (fox.object.visible ? fox.pawsAt() : undefined),
+  head: () => (fox.object.visible ? fox.attach('head') : undefined),
 });
 // The jump button is also the grab while the prototypes are on (Ed: "jump is also climb").
 controls.gateJump(() => abilities.jump());

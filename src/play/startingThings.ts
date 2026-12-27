@@ -1,6 +1,7 @@
-// Where the things that can be carried are at first: a few on the ground before the player, to try at once, and some on
-// the castle's long tables.
+// Where the things that can be carried are at first: a few on the ground before the player, to try at once, some on the
+// castle's long tables, and the crown on its stand.
 import type { OpenCastle } from '../castle/createCastle';
+import { STAND } from '../castle/crown';
 import { propsOf } from '../castle/features';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
@@ -24,6 +25,10 @@ export function layThings(things: Things, castle: Pick<OpenCastle, 'dressed' | '
     const ground = level.surfaceBelow(px, pz, y + metres(1), y - metres(2));
     if (ground !== undefined) placeThing(things, kind, vec(px, ground, pz), yaw + i);
   });
+
+  // The crown, on its stand in the top room.
+  const [cx, cy, cz] = castle.dressed.crown;
+  placeThing(things, 'Crown', vec(cx, cz + STAND.height, -cy));
 
   let k = 0;
   for (const { props: { models, pieces } } of propsOf(castle.dressed)) {

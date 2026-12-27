@@ -3,6 +3,7 @@ import type { OpenCastle } from '../castle/createCastle';
 import type { PrototypeMode } from '../prototypes/mode';
 import { STAND_STILL, type Wish } from '../player/movement';
 import type { View, Walk } from '../player/walk';
+import type * as THREE from 'three';
 import { createAbilities, type Abilities } from './abilities';
 import { hits } from './hits';
 import { createPlayControls, type Action } from './playControls';
@@ -33,6 +34,8 @@ export interface Eyes {
   body(): View | undefined;
   /** Where the body holds what it carries, while it is drawn. */
   paws(): { x: number; y: number; z: number } | undefined;
+  /** Where a crown sits on the body, while it is drawn. */
+  head?(): THREE.Object3D | undefined;
 }
 
 /**
@@ -84,12 +87,13 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
 
   playStage.paintWith((stage, seconds) => {
     stage.group.visible = isOn;
+    if (!isOn && playStage.crownOnStand) playStage.crownOnStand.visible = true;
     if (!isOn || !walk || !abilities) return;
     if (view?.stage !== stage) {
       view?.drawing.dispose();
       view = { stage, drawing: createPlayView(stage) };
     }
-    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body(), { paws: eyes?.paws(), isAiming: controls.isAiming });
+    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body(), { paws: eyes?.paws(), head: eyes?.head?.(), isAiming: controls.isAiming });
   });
 
   return {
@@ -118,7 +122,7 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
       controls.show(own);
       surface.dataset.play = JSON.stringify(own && {
         quiver: own.quiver, bolts: own.quarrels.bolts.map(({ state }) => state), rope: own.rope?.phase ?? null,
-        grip: own.grip?.on ?? null, held: own.things.held?.kind ?? null, things: own.things.all.length, sign: own.sign?.words ?? null,
+        grip: own.grip?.on ?? null, held: own.things.held?.kind ?? null, worn: own.things.worn?.kind ?? null, things: own.things.all.length, sign: own.sign?.words ?? null,
       });
     },
   };

@@ -6,7 +6,7 @@ import { placePlayer } from '../src/player/movement';
 
 // Only what doingOf reads of the abilities: the grip, the rope, the things and the bow's spanning.
 const abilities = (more: Partial<Abilities>): Abilities =>
-  ({ grip: undefined, rope: undefined, things: { all: [], held: undefined, next: 0 }, reloading: 0, ...more }) as Abilities;
+  ({ grip: undefined, rope: undefined, things: { all: [], held: undefined, next: 0, worn: undefined }, reloading: 0, ...more }) as Abilities;
 const player = { ...placePlayer(0, 0, 0), standing: true };
 const goblet = (velocity = { x: 0, y: 0, z: 0 }, state: Thing['state'] = 'held'): Thing => ({ id: 1, kind: 'Goblet', at: { x: 0, y: 0, z: 0 }, velocity, yaw: 0, state });
 
@@ -31,7 +31,7 @@ describe('what the paws are doing', () => {
     const aim = { yaw: 1, pitch: 0.2 };
     expect(doingOf(abilities({}), player, aim, NOTHING_SEEN).doing).toEqual({ aim });
     expect(doingOf(abilities({ grip: { on: 'ceiling', height: 3 } }), player, aim, NOTHING_SEEN).doing.aim).toBeUndefined();
-    const carrying = doingOf(abilities({ things: { all: [], held: goblet(), next: 0 } }), player, aim, NOTHING_SEEN).doing;
+    const carrying = doingOf(abilities({ things: { all: [], held: goblet(), next: 0, worn: undefined } }), player, aim, NOTHING_SEEN).doing;
     expect(carrying).toEqual({ isCarrying: true });
   });
 
@@ -44,13 +44,13 @@ describe('what the paws are doing', () => {
 
   it('tells a throw from a thing put down', () => {
     const thrown = goblet();
-    const holding = doingOf(abilities({ things: { all: [thrown], held: thrown, next: 0 } }), player, undefined, NOTHING_SEEN);
+    const holding = doingOf(abilities({ things: { all: [thrown], held: thrown, next: 0, worn: undefined } }), player, undefined, NOTHING_SEEN);
     // Thrown: the same thing, now moving at 4.5 m/s (2.25) and 1.5 m/s up.
     Object.assign(thrown, { state: 'moving', velocity: { x: 0, y: 0.75, z: -2.25 } });
-    expect(doingOf(abilities({ things: { all: [thrown], held: undefined, next: 0 } }), player, undefined, holding.seen).doing.threw).toBe(true);
+    expect(doingOf(abilities({ things: { all: [thrown], held: undefined, next: 0, worn: undefined } }), player, undefined, holding.seen).doing.threw).toBe(true);
     const put = goblet();
-    const holdingAgain = doingOf(abilities({ things: { all: [put], held: put, next: 0 } }), player, undefined, NOTHING_SEEN);
+    const holdingAgain = doingOf(abilities({ things: { all: [put], held: put, next: 0, worn: undefined } }), player, undefined, NOTHING_SEEN);
     Object.assign(put, { state: 'resting' });
-    expect(doingOf(abilities({ things: { all: [put], held: undefined, next: 0 } }), player, undefined, holdingAgain.seen).doing.threw).toBeUndefined();
+    expect(doingOf(abilities({ things: { all: [put], held: undefined, next: 0, worn: undefined } }), player, undefined, holdingAgain.seen).doing.threw).toBeUndefined();
   });
 });
