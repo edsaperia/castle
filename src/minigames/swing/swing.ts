@@ -32,6 +32,8 @@ export interface SwingRun {
   readonly ahead: { readonly places: readonly { readonly s: number; readonly y: number }[]; readonly isGood: boolean } | undefined;
   /** The next is near enough to take now. */
   readonly isNear: boolean;
+  /** And will soon be too far off again. */
+  readonly isLate: boolean;
   readonly combo: number;
   readonly style: number;
   readonly turns: number;
@@ -45,6 +47,8 @@ export interface SwingRun {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
+/** The ring turns so long before the next is out of reach. */
+const LATE = 0.25;
 export const parFor = ({ things }: Pick<Course, 'things'>): number => Math.round(PLANNED.looks + things.length * PLANNED.each);
 
 export function startSwing(course: Course): SwingRun {
@@ -144,6 +148,11 @@ export function startSwing(course: Course): SwingRun {
     course, par, happenings, angles,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get on() { return on; },
     get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get isAlone() { return doing === 'hangs' && isPassive; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
+    get isLate() {
+      if (doing !== 'flies' || !isNear(on + 1)) return false;
+      const next = holdOf(on + 1);
+      return Math.hypot(s + vs * LATE - next.s, y + vy * LATE - (SWINGING.floats * LATE ** 2) / 2 - next.y) >= near || y + vy * LATE - (SWINGING.floats * LATE ** 2) / 2 < BODY.feet + WAY.clear * 0.4;
+    },
     get combo() { return combo; }, get style() { return style; }, get turns() { return turns; }, get joined() { return joined; }, get misses() { return misses; }, get result() { return result; },
     tick(seconds, isHeld) {
       if (result) return;

@@ -111,6 +111,21 @@ describe('the swing', () => {
     expect(late.style).toBeGreaterThan(early.style);
   });
 
+  it('warns, for most of a quarter of a second, before the next is out of reach', () => {
+    const run = plays(startSwing(courseOf(1)!), 0.1, ({ doing }) => doing === 'flies');
+    let [near, late, wasLate] = [0, 0, false];
+    while (run.doing === 'flies') {
+      if (run.isNear) near++;
+      if (run.isLate) late++;
+      if (run.isNear) wasLate = run.isLate;
+      run.tick(TICK, false);
+    }
+    expect(wasLate).toBe(true);
+    expect(late).toBeGreaterThanOrEqual(9);
+    expect(late).toBeLessThanOrEqual(16);
+    expect(near).toBeGreaterThan(late * 1.5);
+  });
+
   it('is over for one who does nothing at all, or only holds on', () => {
     for (const isHeld of [false, true]) {
       const run = startSwing(courseOf(1)!);
