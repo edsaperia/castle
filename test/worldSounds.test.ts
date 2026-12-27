@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CREW } from '../src/crew/crew';
 import { spectrum } from '../src/music/measure';
 import { createEars, TREADS, type Moment } from '../src/sounds/ears';
-import { effect, EFFECT_RATE, loop, LOOPS, SURFACES, VERSIONS, type EffectName, type LoopName } from '../src/sounds/effects';
+import { effect, EFFECT_RATE, effectsIn, loop, LOOPS, rateOf, SURFACES, VERSIONS, type EffectName, type LoopName } from '../src/sounds/effects';
 import { levelled } from '../src/sounds/levelled';
-import { birdsIn, createBirds, windLoudness } from '../src/sounds/nature';
-import { assign, nearest, placed, type Listener } from '../src/sounds/places';
+import { birdsIn, createBirds, createThunder, RAIN, windLoudness } from '../src/sounds/nature';
+import { assign, closest, nearest, placed, type Listener } from '../src/sounds/places';
 import { EFFECT_LEVELS, LOOP_LEVELS } from '../src/sounds/worldSizes';
 import { HOURS_TRIED } from './skyHours';
 
@@ -48,6 +48,80 @@ describe('the sounds themselves', () => {
     const steps = own.slice(1).map((x, k) => Math.abs(x - own[k])).sort();
     expect(Math.abs(own[0] - own.at(-1)!)).toBeLessThanOrEqual(steps[Math.floor(steps.length * 0.999)]);
     expect(20 * Math.log10(rms(levelled(own, LOOP_LEVELS[name], 'average')))).toBeCloseTo(LOOP_LEVELS[name], 3);
+  });
+});
+
+describe('what a phone has to hold', () => {
+  const megabytes = (names: readonly EffectName[]) => names.reduce((sum, name) => sum + Array.from({ length: VERSIONS[name] }, (_, k) => effect(name, k).length * 4).reduce((a, b) => a + b, 0), 0) / 1e6;
+
+  it('is each sound in one group, and under 5 MB of those that every castle has', () => {
+    const groups = (['always', 'minigames', 'guards', 'storm'] as const).map(effectsIn);
+    expect(groups.flat().sort()).toEqual([...NAMES].sort());
+    const [always, minigames, guards, storm] = groups.map(megabytes);
+    expect(always).toBeLessThan(5);
+    expect(minigames).toBeLessThan(3);
+    expect(guards).toBeLessThan(1.5);
+    expect(storm).toBeLessThan(1);
+  });
+
+  it('is nothing at a lower rate that has something higher in it', () => {
+    for (const name of NAMES.filter((one) => rateOf(one) < EFFECT_RATE)) {
+      // As made at the full rate, next to nothing of it is above what the lower one holds.
+      const powers = spectrum(effect(name, 0, EFFECT_RATE), 65536);
+      const top = Math.floor((rateOf(name) / 2 / EFFECT_RATE) * 65536);
+      const sum = (from: number, to?: number) => powers.slice(from, to).reduce((a, b) => a + b, 0);
+      expect(sum(top) / sum(0), name).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe('water and weather', () => {
+  /** The middle of what it is made of, in Hz. */
+  const middle = (name: LoopName) => {
+    const powers = spectrum(loop(name), 65536);
+    const [sum, weighed] = powers.reduce(([a, b], power, k) => [a + power, b + power * k], [0, 0]);
+    return ((weighed / sum) * LOOPS[name].rate) / 65536;
+  };
+  /** How much louder its loudest tenth of a second is than its quietest, in decibels. */
+  const swings = (name: LoopName) => {
+    const [own, block] = [loop(name), LOOPS[name].rate / 10];
+    const all = Array.from({ length: Math.floor(own.length / block) }, (_, k) => rms(own.slice(k * block, (k + 1) * block))).sort((a, b) => a - b);
+    return 20 * Math.log10(all[Math.floor(all.length * 0.95)] / all[Math.floor(all.length * 0.05)]);
+  };
+
+  it('is a deep river, a bright fountain and brighter rain, all steady, and a sea and a moat that come and go', () => {
+    expect(middle('fountain')).toBeGreaterThan(2 * middle('river'));
+    expect(middle('rain')).toBeGreaterThan(middle('fountain'));
+    for (const name of ['rain', 'river', 'fountain'] as const) expect(swings(name), name).toBeLessThan(6);
+    for (const name of ['sea', 'lapping'] as const) expect(swings(name), name).toBeGreaterThan(9);
+  });
+
+  it('is rain in the rain and harder in a storm, and none in the snow', () => {
+    expect(RAIN.storm!).toBeGreaterThan(RAIN.rain!);
+    expect(Object.keys(RAIN).sort()).toEqual(['rain', 'storm']);
+  });
+
+  it('thunders in a storm alone, some way in, and then every half minute or so', () => {
+    const hear = (weather: 'rain' | 'storm') => {
+      const next = createThunder(weather, 4);
+      return Array.from({ length: 36000 }, (_, k) => ({ at: k / 60, one: next(1 / 60) })).filter(({ one }) => one);
+    };
+    expect(hear('rain')).toEqual([]);
+    // In ten minutes, 14 to 48 s apart.
+    const all = hear('storm');
+    expect(all.length).toBeGreaterThan(12);
+    expect(all.length).toBeLessThan(43);
+    expect(all[0].at).toBeGreaterThan(4.9);
+    for (let k = 1; k < all.length; k++) {
+      expect(all[k].at - all[k - 1].at).toBeGreaterThan(13.9);
+      expect(all[k].at - all[k - 1].at).toBeLessThan(48.1);
+    }
+  });
+
+  it('is the nearest place on the water', () => {
+    const spots = [[9, 0, 0], [3, 0, 1], [-4, 0, 0]].map(([x, y, z]) => ({ x, y, z }));
+    expect(closest(spots, { x: 1, y: 0, z: 0 })).toBe(spots[1]);
+    expect(closest([], { x: 1, y: 0, z: 0 })).toBeUndefined();
   });
 });
 

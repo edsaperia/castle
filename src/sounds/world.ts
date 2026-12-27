@@ -3,13 +3,13 @@
 // own switch and volume, *Sounds*, and nothing is made while that is off.
 import { createRng } from '../rng';
 import type { SkySettings } from '../sky/settings';
-import { EFFECT_RATE, LOOPS, type EffectName, type LoopName } from './effects';
+import { effectsIn, LOOPS, rateOf, type EffectGroup, type EffectName, type LoopName } from './effects';
 import { createEars, type Heard, type HeardAt, type Moment } from './ears';
-import { createBirds, windLoudness } from './nature';
-import { assign, isThroughWall, nearest, placed, type Listener, type Source, type Spot } from './places';
+import { createBirds, createThunder, RAIN, windLoudness } from './nature';
+import { assign, closest, isThroughWall, nearest, placed, type Listener, type Source, type Spot } from './places';
 import { readSound, saveSound, type SoundSettings, type Store } from './soundSwitch';
 import type { Speaker } from './speaker';
-import type { WorldMade } from './worldSizes';
+import type { WorldAsked, WorldMade } from './worldSizes';
 
 const KEY = 'castle sounds';
 
@@ -21,6 +21,8 @@ export interface World {
   readonly wind: number;
   readonly fires: readonly Source[];
   readonly torches: readonly Source[];
+  /** Places on the water near by, of each kind, and its fountains. */
+  readonly waters: Readonly<Record<WaterName, readonly Spot[]>>;
 }
 
 /** One picture's worth: what the player does, where they listen from, and the room they are in, with its size in cells. */
@@ -30,6 +32,8 @@ export interface Now extends Moment {
   readonly size?: number;
   /** In a minigame, which tells its own sounds with `hear`: walking, climbing and the rest are not listened to. */
   readonly isInMinigame?: boolean;
+  /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
+  readonly hasGuards?: boolean;
   /** How many things the player has picked up so far in the heist. */
   readonly taken: number;
 }
@@ -46,37 +50,45 @@ export interface WorldSounds {
   advance(now: Now): void;
   /** A sound somewhere in the castle. */
   at(name: EffectName, spot: Spot): void;
-  /** Sounds of a minigame: the player's own, or somewhere. */
+  /** Sounds of a minigame or a guard: the player's own, or somewhere. */
   hear(sounds: readonly HeardAt[]): void;
   /** For the browser checks: the latest sounds, oldest first, and the lamps heard now. */
   readonly heard: string[];
   readonly lamps: number;
-  /** Whether they are made, and can be heard. */
+  readonly waters: readonly string[];
+  /** Whether all that is needed now is made, and can be heard. */
   readonly isReady: boolean;
 }
 
 /** How near a lamp is at its loudest and how far off it is heard, in grid units, and how many are heard at once. */
 const LAMPS = { fire: { near: 1, far: 7, most: 2 }, torch: { near: 0.6, far: 3.5, most: 3 } } as const;
 type LampName = keyof typeof LAMPS;
+type WaterName = 'river' | 'still' | 'sea' | 'fountain';
+/** The same for each kind of water, from the place on it that is nearest, and the loop it has. */
+const WATER = { river: { near: 2.5, far: 26 }, still: { near: 1, far: 8 }, sea: { near: 9, far: 110 }, fountain: { near: 0.9, far: 11 } } as const;
+const WATERS = Object.keys(WATER) as WaterName[];
+const LOOP_OF = { river: 'river', still: 'lapping', sea: 'sea', fountain: 'fountain' } as const;
 /** The same for sounds somewhere in the castle, and for birds, which are far off and loud. */
 const STRIKES = { near: 1.5, far: 45 };
 const BIRDS = { near: 7, far: 60 };
 /** What is left of a sound that comes through a wall, and how high it still goes, in Hz. */
 const THROUGH = { gain: 0.3, hertz: 520 };
 const OPEN = 18000;
+/** What is left of the rain under a roof. */
+const ROOF = 0.4;
 /** How often what goes on by itself is seen to, in seconds. */
 const EVERY = 0.12;
 /** At most this many sounds of the player's at once: a page that stood still does not catch up on its steps. */
 const MOST_AT_ONCE = 6;
 
-interface Loop { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly tone: BiquadFilterNode; readonly pan: StereoPannerNode }
+interface Loop { readonly gain: GainNode; readonly tone: BiquadFilterNode; readonly pan: StereoPannerNode }
 interface Mixer {
   readonly context: AudioContext;
   readonly all: GainNode;
   readonly echo: GainNode;
-  readonly effects: Record<EffectName, AudioBuffer[]>;
-  readonly lamps: Record<LampName, Loop[]>;
-  readonly wind: Loop;
+  /** What has been made so far. */
+  readonly effects: Partial<Record<EffectName, AudioBuffer[]>>;
+  readonly loops: Partial<Record<LoopName, Loop[]>>;
 }
 
 const bufferOf = (rate: number, ...sides: Float32Array<ArrayBuffer>[]) => {
@@ -94,54 +106,73 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
   let birds: ReturnType<typeof createBirds> | undefined;
   let last: Now | undefined;
   let since = 0;
+  let heardWaters: WaterName[] = [];
   let heardLamps: Record<LampName, (Source | undefined)[]> = { fire: [], torch: [] };
-  let isMaking = false;
+  let thunder: ReturnType<typeof createThunder> | undefined;
+  /** What has been asked of the other thread, for good; how many answers are still to come; and the groups wanted. */
+  const asked = new Set<EffectName | LoopName>();
+  let outstanding = 0;
+  const groups = new Set<EffectGroup>(['always']);
   let mixer: Mixer | undefined;
   const versions = createRng(5);
   const log: string[] = [];
 
-  /** Makes them once, when they are first wanted and a tap has let sound out. */
+  /** Has what this castle and this moment need made on another thread, but for what was made before; once a tap has let sound out. */
   function make() {
     const { context } = speaker;
-    if (!context || isMaking || !settings.isOn || !world) return;
-    isMaking = true;
+    if (!context || !settings.isOn || !world) return;
+    mixer ??= mixerFor(context);
+    const { waters, sky } = world;
+    const loops = (['fire', 'torch', 'wind', ...(RAIN[sky.weather] ? ['rain'] : []), ...WATERS.filter((name) => waters[name].length)] as LoopName[]).filter((name) => !asked.has(name));
+    const effects = [...groups].flatMap(effectsIn).filter((name) => !asked.has(name));
+    if (!loops.length && !effects.length) return;
+    const isFirst = asked.size === 0;
+    for (const name of [...loops, ...effects]) asked.add(name);
+    outstanding++;
     const worker = new Worker(new URL('./worldWorker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<WorldMade>) => {
       worker.terminate();
-      mixer = mixerFor(context, data);
+      outstanding--;
+      take(mixer!, data);
     };
-    worker.postMessage(context.sampleRate);
+    worker.postMessage({ effects, loops, ...(isFirst && { echoAt: context.sampleRate }) } satisfies WorldAsked);
+  }
+  /** From now on these can be heard too. */
+  function want(...wanted: EffectGroup[]) {
+    if (wanted.every((one) => groups.has(one))) return;
+    for (const one of wanted) groups.add(one);
+    make();
   }
   speaker.onOpen(make);
 
-  function mixerFor(context: AudioContext, made: WorldMade): Mixer {
-    const all = new GainNode(context, { gain: volume() });
+  function mixerFor(context: AudioContext): Mixer {
+    const [all, echo] = [new GainNode(context, { gain: volume() }), new GainNode(context, { gain: 0 })];
     all.connect(context.destination);
-    const echo = new GainNode(context, { gain: 0 });
-    echo.connect(new ConvolverNode(context, { buffer: bufferOf(context.sampleRate, ...made.echo), disableNormalization: true })).connect(all);
-    const goOn = (name: LoopName, after: number): Loop => {
-      const source = new AudioBufferSourceNode(context, { buffer: bufferOf(LOOPS[name].rate, made.loops[name]), loop: true });
-      const [tone, gain, pan] = [new BiquadFilterNode(context, { type: 'lowpass', frequency: OPEN }), new GainNode(context, { gain: 0 }), new StereoPannerNode(context)];
-      source.connect(tone).connect(gain).connect(pan).connect(all);
-      // Two fires never crackle together.
-      source.start(0, after * LOOPS[name].seconds);
-      return { source, gain, tone, pan };
-    };
-    const lampsOf = (name: LampName) => Array.from({ length: LAMPS[name].most }, (_, k) => goOn(name, k / LAMPS[name].most));
-    return {
-      context, all, echo,
-      effects: Object.fromEntries(Object.entries(made.effects).map(([name, own]) => [name, own.map((samples) => bufferOf(EFFECT_RATE, samples))])) as Mixer['effects'],
-      lamps: { fire: lampsOf('fire'), torch: lampsOf('torch') },
-      wind: goOn('wind', 0),
-    };
+    return { context, all, echo, effects: {}, loops: {} };
+  }
+  function take({ context, all, echo, effects, loops }: Mixer, made: WorldMade) {
+    if (made.echo) echo.connect(new ConvolverNode(context, { buffer: bufferOf(context.sampleRate, ...made.echo), disableNormalization: true })).connect(all);
+    for (const [name, own] of Object.entries(made.effects) as [EffectName, Float32Array<ArrayBuffer>[]][]) effects[name] = own.map((samples) => bufferOf(rateOf(name), samples));
+    for (const [name, samples] of Object.entries(made.loops) as [LoopName, Float32Array<ArrayBuffer>][]) {
+      const buffer = bufferOf(LOOPS[name].rate, samples);
+      const most = name === 'fire' || name === 'torch' ? LAMPS[name].most : 1;
+      loops[name] = Array.from({ length: most }, (_, k) => {
+        const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+        const [tone, gain, pan] = [new BiquadFilterNode(context, { type: 'lowpass', frequency: OPEN }), new GainNode(context, { gain: 0 }), new StereoPannerNode(context)];
+        source.connect(tone).connect(gain).connect(pan).connect(all);
+        // Two fires never crackle together.
+        source.start(0, (k / most) * LOOPS[name].seconds);
+        return { gain, tone, pan };
+      });
+    }
   }
 
   function play({ name, loud, pitch, after = 0 }: Heard, side = 0, isMuffled = false) {
-    if (!mixer || !settings.isOn) return;
+    const own = mixer?.effects[name];
+    if (!mixer || !own || !settings.isOn) return;
     log.push(name);
     if (log.length > 60) log.shift();
-    const { context, all, echo, effects } = mixer;
-    const own = effects[name];
+    const { context, all, echo } = mixer;
     const source = new AudioBufferSourceNode(context, { buffer: own[Math.floor(versions() * own.length)], playbackRate: pitch });
     const gain = new GainNode(context, { gain: loud });
     if (isMuffled) source.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: THROUGH.hertz * 2 })).connect(gain);
@@ -166,7 +197,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       const wanted = nearest(name === 'fire' ? world.fires : world.torches, listener, room, far, most);
       const before = heardLamps[name].length ? heardLamps[name] : Array<Source | undefined>(most).fill(undefined);
       const next = assign(before, wanted);
-      mixer.lamps[name].forEach((loop, k) => {
+      mixer.loops[name]?.forEach((loop, k) => {
         const own = next[k];
         // One that changes its place goes quiet first.
         if (!own || (before[k] && before[k] !== own)) {
@@ -181,20 +212,32 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       heardLamps[name] = next;
     }
     const isIndoors = room !== undefined;
-    setLoop(mixer.wind, windLoudness(world.wind, at.y, isIndoors), 0, isIndoors, 0.5);
+    const steady = (name: LoopName, loud: number, side = 0) => { for (const loop of mixer!.loops[name] ?? []) setLoop(loop, loud, side, isIndoors, 0.5); };
+    steady('wind', windLoudness(world.wind, at.y, isIndoors));
+    // On the roof over one's head, which keeps out all but the dull part of it.
+    steady('rain', (RAIN[world.sky.weather] ?? 0) * (isIndoors ? ROOF : 1));
+    heardWaters = [];
+    for (const name of WATERS) {
+      const spot = closest(world.waters[name], listener);
+      const { gain, side } = spot ? placed(listener, spot, WATER[name].near, WATER[name].far) : { gain: 0, side: 0 };
+      // It is all along the bank, and so never all to one side.
+      steady(LOOP_OF[name], gain * (isIndoors ? THROUGH.gain : 1), side * (name === 'fountain' ? 1 : 0.6));
+      if (gain > 0) heardWaters.push(name);
+    }
     mixer.echo.gain.setTargetAtTime(isIndoors ? 0.12 + 0.3 * Math.min(1, (size ?? 1) / 14) : 0.03, mixer.context.currentTime, 0.3);
   }
 
   function hush() {
     heardLamps = { fire: [], torch: [] };
     if (!mixer) return;
-    for (const loop of [...mixer.lamps.fire, ...mixer.lamps.torch, mixer.wind]) setLoop(loop, 0, 0, false);
+    for (const loop of Object.values(mixer.loops).flat()) setLoop(loop, 0, 0, false);
   }
 
   return {
     get settings() { return settings; },
     get heard() { return log; },
-    get isReady() { return mixer !== undefined; },
+    get waters() { return heardWaters; },
+    get isReady() { return asked.size > 0 && outstanding === 0; },
     get lamps() { return [...heardLamps.fire, ...heardLamps.torch].filter(Boolean).length; },
     set(change) {
       settings = { ...settings, ...change };
@@ -212,6 +255,8 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       [world, last, since] = [next, undefined, EVERY];
       hears = createEars(next.seed);
       birds = createBirds(next.sky, next.seed);
+      thunder = createThunder(next.sky.weather, next.seed);
+      if (next.sky.weather === 'storm') groups.add('storm');
       make();
     },
     close() {
@@ -226,13 +271,17 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       if (last && now.taken > last.taken && !heard.some(({ name }) => name === 'taken')) heard.push({ name: 'taken', loud: 1, pitch: 1 });
       last = now;
       const isOutside = now.room === undefined;
-      const calls = birds(now.seconds, now.at);
+      const [calls, crack] = [birds(now.seconds, now.at), thunder?.(now.seconds)];
+      // Whoever plays a minigame may meet its guard.
+      if (now.isInMinigame) want('minigames', 'guards');
+      if (now.hasGuards) want('guards');
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);
       for (const { name, at } of calls) {
         const { gain, side } = placed(now.listener, at, BIRDS.near, BIRDS.far);
         play({ name, loud: gain * (isOutside ? 1 : THROUGH.gain), pitch: 1 }, side, !isOutside);
       }
+      if (crack) play({ name: 'thunder', loud: crack.loud * (isOutside ? 1 : 0.5), pitch: crack.pitch }, crack.side, !isOutside);
       since += now.seconds;
       if (since < EVERY) return;
       since = 0;
@@ -241,9 +290,10 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
     at(name, spot) { this.hear([{ name, loud: 1, pitch: 1, at: spot }]); },
     hear(sounds) {
       if (!last) return;
-      for (const { at, near = STRIKES.near, ...one } of sounds.slice(0, MOST_AT_ONCE)) {
-        const { gain, side } = at ? placed(last.listener, at, near, STRIKES.far) : { gain: 1, side: 0 };
-        if (gain > 0.01) play({ ...one, loud: one.loud * gain }, side);
+      for (const { at, near = STRIKES.near, far = STRIKES.far, room, ...one } of sounds.slice(0, MOST_AT_ONCE)) {
+        const { gain, side } = at ? placed(last.listener, at, near, far) : { gain: 1, side: 0 };
+        const isBehind = room !== undefined && isThroughWall({ room }, last.room);
+        if (gain > 0.01) play({ ...one, loud: one.loud * gain * (isBehind ? THROUGH.gain : 1) }, side, isBehind);
       }
     },
   };
