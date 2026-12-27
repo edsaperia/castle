@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chanceOf } from '../src/castle/chance';
-import { buildLand, castleSolids, firstPlan, startBefore } from '../src/castle/createCastle';
+import { buildLand, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { forecourtCells, type Bay } from '../src/castle/railings';
 import { Storeys } from '../src/castle/storeys';
 import { fitRailings } from '../src/doorFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import type { Level } from '../src/player/level';
-import { createMeshLevel, openMeshLevel } from '../src/player/meshLevel';
+import { openMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { propBounds } from '../src/props/parts';
 import { railingPost, railings, stoneBay } from '../src/props/railings';
 import { each } from './helpers/castleChecks';
+import { standInHooks } from './helpers/castleInHooks';
 import { waypointsOf, walkTo } from './helpers/walkRoutes';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
@@ -21,14 +22,10 @@ const WITH_GATEHOUSE = { ...USUAL_RECIPE, entrance: 'gatehouse' } as const;
 
 /** In grid units of 2 m. One castle for each style of forecourt, and one that is its own mirror image: before a plain gate. */
 interface Walked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; start: Player }
-let castles: Walked[] = [];
-beforeAll(() => {
-  castles = [firstPlan(WITH_GATEHOUSE, 2), firstPlan(WITH_GATEHOUSE, 12), firstPlan(WITH_GATEHOUSE, 77), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7)].map((plan) => {
-    const dressed = dressCastle(plan);
-    const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-    return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan) };
-  });
-}, 30_000);
+const castles: Walked[] = [];
+for (const [recipe, seed] of [[WITH_GATEHOUSE, 2], [WITH_GATEHOUSE, 12], [WITH_GATEHOUSE, 77], [{ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', entrance: 'plain' }, 7]] as const) {
+  standInHooks(recipe, seed, (castle) => castles.push(castle));
+}
 
 const middleOf = ({ side: { from, to } }: Pick<Bay, 'side'>) => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;
 /** The level way into the cell that a side is a side of: to its left. */

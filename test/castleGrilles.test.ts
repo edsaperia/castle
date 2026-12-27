@@ -10,19 +10,21 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick } from '../src/player/movement';
 import { each, facesOf } from './helpers/castleChecks';
+import { flatLand } from './helpers/grandChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** In grid units of 2 m. */
 interface Looked { plan: DressedCastle['plan']; dressed: DressedCastle; level: Level; tree: ReturnType<typeof facesOf>['tree']; owners: string[]; sightlines: Sightlines }
-let castles: Looked[] = [];
-beforeAll(() => {
-  castles = [firstPlan(DEMO_RECIPE, 1), firstPlan(DEMO_RECIPE, 12), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
-    const dressed = dressCastle(plan);
+const castles: Looked[] = [];
+const dressings: DressedCastle[] = [];
+for (const [recipe, seed] of [[DEMO_RECIPE, 1], [DEMO_RECIPE, 12], [{ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7]] as const) {
+  beforeAll(() => { dressings.push(dressCastle(firstPlan(recipe, seed))); });
+  beforeAll(() => {
+    const dressed = dressings.at(-1)!;
     // The courts' ground is the land's, which is level there.
-    const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-    return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), ...facesOf(dressed), sightlines: new Sightlines(dressed.storeys) };
+    castles.push({ plan: dressed.plan, dressed, level: createMeshLevel([flatLand(), ...castleSolids(dressed)]), ...facesOf(dressed), sightlines: new Sightlines(dressed.storeys) });
   });
-}, 30_000);
+}
 
 /** Both sides of a grille: the space there, and a place so far `out` from the middle of the wall and `along` it. */
 function sidesOf({ dressed: { storeys } }: Looked, { floor, between, edge: [p, q] }: Grille) {
