@@ -67,4 +67,4 @@ export const lightWells = feature({
 });
 
 /** How bright the air in a well is, as a share of the sky's light. */
-const GLOW = 0.05;
+const GLOW = 0.03;

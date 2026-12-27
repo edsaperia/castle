@@ -199,6 +199,7 @@ describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
       // At least 1 m between its edge and the cell's, for railings and to pass them.
       expect(1.7071 / 2 - half).toBeGreaterThan(0.4);
       const wells = lightWells.map((well) => well.cell);
+      for (const other of lightWells) if (other.cell !== cell) expect(Math.hypot(other.at[0] - middle[0], other.at[1] - middle[1])).toBeGreaterThan(3.9);
       const left = plan.rooms.find(({ id }) => id === court)!.cells.filter((id) => !wells.includes(id));
       expect(spread(left)).toBe(left.length);
     }

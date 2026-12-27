@@ -184,6 +184,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
 
   const lampsOf = (room: Room): Lamp[] => {
     const isLit = (share: number) => chance(`lit ${room.id}`) < share;
+    // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
+    if (room.kind === 'chamber' && storeys.dropOf(room) > 0) return [...chandeliers(room, 2), ...fire(room), ...candelabra(room, 2)];
     switch (workRooms.get(room.id)?.use) {
       // A kitchen has the light of its own hearth besides (`furnish.ts`), and its walls are all wanted.
       case 'kitchen': return chandeliers(room, 2);

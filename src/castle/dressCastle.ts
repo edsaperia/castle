@@ -89,7 +89,7 @@ export interface OnWall { from: Point; to: Point; low: number; high: number }
 /** They are small, for the castle hides them one by one: a patch costs no draw of its own (`stoneView.ts`). */
 const PATCH = 3.6;
 /** The open sky straight over a light well gives this much more than what a window looks out on. */
-const DOWN_A_WELL = 2;
+const DOWN_A_WELL = 1.5;
 /** The foot of a sunken hall's windows, which are high over its own floor. */
 const JUST_OVER_GROUND = 0.3;
 const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };

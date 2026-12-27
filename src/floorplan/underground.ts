@@ -13,6 +13,8 @@ import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, 
 export const SUNK = 1;
 /** Half the side of a light well's opening, which is square to its cell: 1.8 m across. */
 export const WELL_HALF = 0.45;
+/** From the middle of one to the middle of the next: at least 8 m, so that they don't crowd a court. */
+const WELLS_APART = 4;
 
 /** How much there is, for one floor below ground and for two. */
 const MOST = {
@@ -650,6 +652,12 @@ class Digger {
     return this.in(1, cell)?.kind === 'courtyard' && !this.overhead.has(cell) && !this.plan.cloisters.some(({ garth }) => garth === this.in(1, cell)!.id);
   }
 
+  /** Whether two light wells would stand close together. */
+  private isNear(one: string, other: string): boolean {
+    const [[ax, ay], [bx, by]] = [this.cells.get(one)!.centre, this.cells.get(other)!.centre];
+    return Math.hypot(ax - bx, ay - by) < WELLS_APART;
+  }
+
   private isByCourt(cell: string): boolean {
     return [cell, ...this.beside.get(cell)!.map(({ id }) => id)].some((one) => this.isUnderSky(one));
   }
@@ -667,7 +675,7 @@ class Digger {
     const put = (cell: string): boolean => {
       const room = this.in(0, cell);
       if (this.wells.some((well) => well.cell === cell)) return true;
-      if (!room || !this.isUnderSky(cell) || this.wells.some((well) => well.room === room.id) || !leavesWay(cell)) return false;
+      if (!room || !this.isUnderSky(cell) || this.wells.some((well) => well.room === room.id || this.isNear(well.cell, cell)) || !leavesWay(cell)) return false;
       this.wells = [...this.wells, { room: room.id, court: this.in(1, cell)!.id, cell, at: this.cells.get(cell)!.centre, half: WELL_HALF }];
       return true;
     };
