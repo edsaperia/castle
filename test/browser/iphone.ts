@@ -527,8 +527,51 @@ async function views() {
   await context.close();
 }
 
+async function heist() {
+  const phone = await openPhone(true);
+  const { page, context } = phone;
+  await phone.open();
+  await phone.made();
+  assert.equal(await page.isVisible('#heist'), false);
+  step('the heist is off at first: no words over the view');
+
+  await page.tap('#cog');
+  await page.locator('#heist-switch').scrollIntoViewIfNeeded();
+  await page.tap('#heist-switch');
+  await page.tap('#view', { position: { x: 420, y: 200 } });
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await phone.picture('heist-the-road');
+  const box = (selector: string) => page.locator(selector).first().evaluate((one: Element) => {
+    const { left, top, right, bottom } = one.getBoundingClientRect();
+    return { left, top, right, bottom };
+  });
+  const words = await box('#heist');
+  assert.ok(words.left >= 0 && words.top >= 0 && words.right <= 844 && words.bottom <= 340, `the words on the screen: ${JSON.stringify(words)}`);
+  for (const other of ['#cog', '#move-stick', '#crouch', '#look-hint']) {
+    if (!await page.isVisible(other)) continue;
+    const them = await box(other);
+    const overlaps = words.left < them.right && them.left < words.right && words.top < them.bottom && them.top < words.bottom;
+    assert.ok(!overlaps, `the words ${JSON.stringify(words)} are clear of ${other} ${JSON.stringify(them)}`);
+  }
+  const size = await page.locator('#heist p').first().evaluate((one: Element) => parseFloat(getComputedStyle(one).fontSize));
+  assert.ok(size >= 14, `words ${size} px high`);
+  step('the cog\'s Heist switch turns it on: one line in the top left, clear of the cog, the stick and the buttons');
+
+  await page.reload();
+  await phone.made();
+  await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  await page.tap('#cog');
+  await page.locator('#heist-switch').scrollIntoViewIfNeeded();
+  await page.tap('#heist-switch');
+  await page.tap('#view', { position: { x: 420, y: 200 } });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#heist')?.hidden !== false);
+  step('it stays on at the next visit, and the switch turns it off again');
+  await context.close();
+}
+
 try {
-  if (process.argv[3] === 'prototypes') await prototypes();
+  if (process.argv[3] === 'heist') await heist();
+  else if (process.argv[3] === 'prototypes') await prototypes();
   else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
   else if (process.argv[3] !== 'swipes') {
@@ -538,8 +581,9 @@ try {
     await prototypes();
     await wearsCrown();
     await views();
+    await heist();
   }
-  if (!['prototypes', 'crown', 'views'].includes(process.argv[3])) await swipes();
+  if (!['prototypes', 'crown', 'views', 'heist'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();
