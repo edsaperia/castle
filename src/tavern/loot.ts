@@ -10,10 +10,45 @@ import { PLAN, TABLE } from './places';
 const [GILDING, VELVET] = [0xf0b040, 0x7a1626];
 /** The crown is in the middle of the sheet, clear of the candle, and the rest are round it: metres from there, and turned by so much. */
 const CROWN = { x: 0.02, z: 0.03, across: 0.24 };
-type Spot = readonly [x: number, z: number, turn: number];
-/** Books take the most room, so they have places of their own. */
-const BOOKS: readonly Spot[] = [[0.32, -0.11, 1.35], [-0.29, 0.18, 1.7]];
-const SMALL: readonly Spot[] = [[-0.19, -0.1, 1.2], [0.21, 0.2, 0.2], [-0.03, 0.25, -0.7], [0.35, 0.12, 0.9]];
+/** The sheet's half sizes, in metres, and a little over: a book may lie across its edge. */
+const SHEET = { across: PLAN.wide / 2 + 0.05, deep: PLAN.high / 2 + 0.05 };
+/** Between two things, in metres. */
+const APART = 0.012;
+
+interface Size { readonly reach: number; readonly tall: number }
+
+/** How far a shape reaches from its middle over the table, to its furthest corner, and how tall it is, in metres. */
+function sizeOf(shape: THREE.BufferGeometry): Size {
+  const at = shape.getAttribute('position');
+  let [reach, tall] = [0, 0];
+  for (let i = 0; i < at.count; i++) [reach, tall] = [Math.max(reach, Math.hypot(at.getX(i), at.getZ(i))), Math.max(tall, at.getY(i))];
+  return { reach: reach / metres(1), tall: tall / metres(1) };
+}
+
+/**
+ * Where things of these sizes each stand on the sheet, in metres from its middle: as near the crown, which is in the
+ * middle, as they fit, the largest first, and a tall one not before it, where it would hide it. One that no longer fits has no place.
+ */
+function placesFor(sizes: readonly Size[]): ({ x: number; z: number } | undefined)[] {
+  const taken = [{ x: CROWN.x, z: CROWN.z, reach: CROWN.across / 2 }];
+  const places: ({ x: number; z: number } | undefined)[] = sizes.map(() => undefined);
+  const order = sizes.map((size, i) => ({ i, ...size })).sort((a, b) => b.reach - a.reach || a.i - b.i);
+  for (const { i, reach, tall } of order) {
+    let best: { x: number; z: number; far: number } | undefined;
+    for (let x = -SHEET.across + reach; x <= SHEET.across - reach; x += 0.01) {
+      for (let z = -SHEET.deep + reach; z <= SHEET.deep - reach; z += 0.01) {
+        const far = Math.hypot(x - CROWN.x, z - CROWN.z) + Math.max(0, z - CROWN.z) * tall * 25;
+        if (best && far >= best.far) continue;
+        if (taken.every((other) => Math.hypot(x - other.x, z - other.z) >= reach + other.reach + APART)) best = { x, z, far };
+      }
+    }
+    if (!best) continue;
+    places[i] = { x: best.x, z: best.z };
+    taken.push({ x: best.x, z: best.z, reach });
+  }
+  return places;
+}
+
 /** Over the table, on the sheet, in metres. */
 const ON_SHEET = 0.006;
 
@@ -23,16 +58,18 @@ export function createLoot(kinds: readonly ThingKind[], lit: (look: THREE.MeshLa
   group.position.set(PLAN.at[0], TABLE.top + ON_SHEET, PLAN.at[1]);
   const small = lit({ vertexColors: true });
   const scale = 1 / metres(1);
-  for (const [those, spots] of [[kinds.filter((kind) => kind === 'Book'), BOOKS], [kinds.filter((kind) => kind !== 'Book' && kind !== 'Crown'), SMALL]] as const) {
-    those.slice(0, spots.length).forEach((kind, i) => {
-      const thing = new THREE.Mesh(thingShape(kind as Exclude<ThingKind, 'Crown'>), small);
-      const [x, z, turn] = spots[i];
-      thing.position.set(x, 0, z);
-      thing.rotation.y = turn;
-      thing.scale.setScalar(scale);
-      group.add(thing);
-    });
-  }
+  const shapes = kinds.flatMap((kind) => (kind === 'Crown' ? [] : [thingShape(kind)]));
+  const places = placesFor(shapes.map(sizeOf));
+  shapes.forEach((shape, i) => {
+    const place = places[i];
+    if (!place) return shape.dispose();
+    const thing = new THREE.Mesh(shape, small);
+    thing.position.set(place.x, 0, place.z);
+    // Put down, and not set out.
+    thing.rotation.y = 0.35 + i * 0.9;
+    thing.scale.setScalar(scale);
+    group.add(thing);
+  });
   if (kinds.includes('Crown')) {
     const gold = lit({ color: GILDING, side: THREE.DoubleSide });
     // The castle's own crown, all of one gold: its textures would be made for this alone.

@@ -177,7 +177,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
     const foot = seat.hangs ? seat.at[1] - CEILING : seat.at[1] - hips;
     // Its own soft shadow under the feet is for the open ground, so it is left far below.
     // The models' arms are shorter, so they sit nearer the edge.
-    const ahead = model ? 0.06 : 0;
+    const ahead = !model || seat.hangs ? 0 : who === 'mouse' ? 0.1 : 0.06;
     figure.place(metres(seat.at[0] - ahead * Math.sin(seat.facing)), metres(foot), metres(seat.at[2] - ahead * Math.cos(seat.facing)), seat.facing, -100);
     people.add(figure.object);
     let mesh!: THREE.SkinnedMesh;
@@ -228,9 +228,10 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
       for (const one of sat) {
         const base = pose(one.who, one.animal, time);
         const posed: Pose = { ...base, arms: [one.paws[0] ?? base.arms[0], one.paws[1] ?? base.arms[1]] };
-        // Its joints are all this pose's; a face that acts is a performance with no clips.
+        // Its joints are all this pose's, and a face that acts is a performance with no clips; but one that hangs does so by its own clip.
+        const hang = SEAT_OF[one.who].hangs ? one.animal.model?.model?.clips.hang : undefined;
         one.figure.apply(one.animal.model ? { ...posed, performance: {
-          of: NOBODYS, layers: [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
+          of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
           face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood),
         } } : posed);
         // Nobody brings a crossbow to the table.

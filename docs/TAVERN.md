@@ -20,7 +20,7 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 | `menu.ts`, `menu.css` | The words at the table and their cards |
 | `briefing.ts` | The narrator's lines and how a heist went, as plain text from the plan |
 | `narration.ts`, `narration.css` | Shows those: a line at a time, and the times at the end |
-| `loot.ts` | What was taken, on the table: the castle's own shapes in the tavern's light |
+| `loot.ts` | What was taken, on the table: the castle's own shapes in the tavern's light, fitted round the crown by their sizes |
 | `flight.ts` | The way round the castle, as plain numbers, tried against the castle's own stone. Twelve ways are tried, the lowest and closest first |
 | `foothold.ts` | Finds a stretch of outside wall that can be climbed to the top, away from the gate, and climbs it |
 | `waiting.ts` | The other three, placed where the flight sees them well |
@@ -85,7 +85,7 @@ To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.
 
 ## Other animals at the table
 
-The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook fox is, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, alert when it is spoken to, delighted or afraid at the end). It sits nearer the edge of its chair, for its arms are shorter. If its file cannot be had, its plain figure sits there.
+The seats ask only for what any animal in `src/crew/` can do: the shared pose, the bones `head`, `hips`, `handL` and `handR`, and to hang from a ceiling. The arms are worked out by trying, so that the paws rest where they should whatever the arms' length. New models of the plain kind take the seats without a change here; run the scripts again for the fire's shadows. One from a model file, as the storybook ones are, is fetched with the room's pictures and keeps its own shading, painted cloth and face (`faceOf` in `crewAtTable.ts`: a little sly over the plan, alert when it is spoken to, delighted or afraid at the end). It sits nearer the edge of its chair, for its arms are shorter. The bat hangs by its own clip, *hang*, wrapped in its wings, and turns only its head. If its file cannot be had, its plain figure sits there.
 
 ## What it takes
 
@@ -96,7 +96,7 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 
 ## Checks
 
-- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, with the plain fox and with the storybook fox, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all.
+- `test/tavern.test.ts`: the pictures were made from where things are; the four are on their seats, the plain ones and the storybook ones, with their paws on the table and the fox's on the plan, the bat on its beam, and nobody in anybody; where they look, planning, spoken to and home with nothing; the fox's face; the loot, each thing apart and on the sheet; the flicker; the size of it all.
 - `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.

@@ -18,7 +18,7 @@ import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed } from './crew/crew';
+import { animalNamed, fetchCrew } from './crew/crew';
 import { createPlayerFigure } from './crew/figure';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
@@ -284,6 +284,8 @@ async function build(seed: number) {
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
+    // A heist is played as each of them in turn.
+    if (isHeist) fetchCrew();
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
@@ -509,8 +511,10 @@ function walkAndDraw(now: number) {
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+    const hadTaken = heistPlay.taken.length;
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !isClimbing ? undefined : opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
+    const took = heistPlay.taken.length > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
@@ -524,7 +528,7 @@ function walkAndDraw(now: number) {
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : undefined) ?? acts.doing;
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...doing, feels } : doing);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && { took }) });
     const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
     const seen = isClimbing ? ownView : minigames.view(ownView, seconds);
     seenFrom = seen;

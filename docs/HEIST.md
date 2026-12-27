@@ -18,7 +18,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 - **Sounds**: `heist-cue` on the window, its detail `right` (a step done), `wrong` (a wrong turn or too far on a stair) or `arrived` (a beat's place reached). The castle page plays the music's *stage done* and *wrong way* for the first two ([MUSIC.md](MUSIC.md)); a beat's end the music hears for itself.
 - The crown room is kept for the last beat: no way before it leads through it, and a room that could only be got to the long way round it is left for another. Once taken, the crown is gone from its stand.
 - Rooms are called what can be seen in them; corridors too, where they have something to tell them by: *a corridor with tapestries*, *a corridor of portraits*, *a corridor with shields*, *a corridor with the long rug*, *a corridor with paintings*. Floors are counted as in Britain: the ground floor, then the first floor.
-- A walk beat is done on stepping into its room. A pick-up beat is done by walking up to the thing, within 1.4 m on its floor; it then shows as *"Carrying: candlestick"*.
+- A walk beat is done on stepping into its room. A pick-up beat is done by walking up to the thing, within 1.4 m on its floor; it then shows as *"Carrying: reliquary"*.
 - Too far behind in all (30 s), and *"The plan is blown: 30 s behind."*, with each beat's time and *Start again*.
 - After the last beat (taking the crown): *"Done, 12 s ahead."*, each beat's time against its target, and *Start again*.
 
@@ -83,6 +83,16 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
    - `starts`: for each of the crew, the way in, the room, the place, its height and the way they face. The fox's is on the wall-walk, facing in from the edge they came over.
    - `waysOut`: for each round and each of the crew, the way out from where they are then, by what, through which rooms, and how long the walk takes. For the offer to leave or go deeper, which is not made yet.
    - Each beat has its `round`.
+
+**What there is to take** (`src/heist/loot.ts`), one prize for each sort of room, worth more than anything in the round before. The worths and the weights are for the offer between rounds, and nothing uses them yet.
+
+| Round | Prizes, with their worth and weight |
+|---|---|
+| 1 | silver ewer in the kitchen (10, 1.5 kg), golden salt cellar in the great hall (15, 1 kg) |
+| 2 | golden chess king in the games room (25, 0.8 kg), jewelled book in the library (30, 2.5 kg), reliquary in the chapel (35, 3 kg) |
+| 3 | scent bottle in the bath room (45, 0.3 kg), astrolabe in the study (60, 1.5 kg), jewel casket in the best bedchamber (80, 4 kg), the crown (200, 2 kg) |
+
+Each stands at a bare, flat place on top of a piece of furniture, `SPOTS` in the same file: found by letting rays fall on the piece as it is made, as `test/loot.test.ts` does again for every size. The plan's last steps go straight to where the thing is in reach, on whichever side of its table, or round the table if they must (`bends`). In 104 castles, 5 of about 310 things besides the crown could not be reached, and those beats are walks.
 
 **Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. No castle has a passage from underneath yet, so the dachshund starts in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
 

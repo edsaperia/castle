@@ -8,6 +8,7 @@ import { animalNamed } from '../src/crew/crew';
 import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
 import { createRegards, faceOf, nodding, SITTERS, type Mood, type Sitter } from '../src/tavern/crewAtTable';
 import { flicker } from '../src/tavern/lights';
+import type { ThingKind } from '../src/play/carry';
 import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
 
@@ -55,14 +56,18 @@ describe('the pictures of the room', () => {
   });
 });
 
-// The plain fox first: once the storybook fox's file is given, everyone after has it.
-describe.each(['plain', 'storybook'] as const)('the four at the table, with the %s fox', (kind) => {
+// The plain ones first: once a storybook file is given, everyone after has it.
+describe.each(['plain', 'storybook'] as const)('the four at the table, the %s ones', (kind) => {
   let crew: TavernCrew;
   let figures: THREE.Object3D[];
   beforeAll(() => {
     if (kind === 'storybook') {
-      const glb = readFileSync('src/crew/storybook/fox.glb');
-      animalNamed('fox').model!.give(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer);
+      for (const who of SITTERS) {
+        const { model } = animalNamed(who);
+        if (!model) continue;
+        const glb = readFileSync(`src/crew/storybook/${who}.glb`);
+        model.give(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer);
+      }
     }
     crew = createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } }, 1);
     for (let time = 0; time < 2; time += 0.1) crew.advance(time, 0.1, { candle: 1, fire: 1, moon: 1 }, new THREE.Vector3(0.2, 1.86, 3.95));
@@ -205,19 +210,37 @@ describe('the face of one that has a face', () => {
 });
 
 describe('the loot on the table', () => {
-  it('is all on the sheet, clear of the candle, each thing apart from the others, the crown in the middle', () => {
-    const loot = createLoot(['Goblet', 'Candlestick', 'Book', 'Chess king', 'Book', 'Goblet', 'Crown'], (look) => new THREE.MeshLambertMaterial(look));
+  it.each([
+    [['Goblet', 'Candlestick', 'Book', 'Chess king', 'Book', 'Goblet', 'Crown']],
+    [['Jewelled book', 'Jewel casket', 'Reliquary', 'Astrolabe', 'Silver ewer', 'Crown']],
+    [['Salt cellar', 'Golden king', 'Scent bottle', 'Crown']],
+  ] as [ThingKind[]][])('is all on the sheet, clear of the candle, each thing apart from the others: %j', (kinds) => {
+    const loot = createLoot(kinds, (look) => new THREE.MeshLambertMaterial(look));
     loot.updateMatrixWorld(true);
-    expect(loot.children.length).toBe(7);
-    const boxes = loot.children.map((one) => new THREE.Box3().setFromObject(one, true));
-    for (const box of boxes) {
-      // The table is 0.74 m high, and nothing on it is a third of a metre tall.
+    expect(loot.children.length).toBe(kinds.length);
+    // Each thing's middle, and how far its furthest corner is from that over the table, from the shapes themselves.
+    const things = loot.children.map((one) => {
+      const [middle, corner, box] = [one.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(), new THREE.Box3().setFromObject(one, true)];
+      let reach = 0;
+      one.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const at = part.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) {
+          corner.fromBufferAttribute(at, i).applyMatrix4(part.matrixWorld);
+          reach = Math.max(reach, Math.hypot(corner.x - middle.x, corner.z - middle.z));
+        }
+      });
+      return { middle, reach, box };
+    });
+    things.forEach(({ middle, reach, box }, i) => {
+      // The table is 0.74 m high, and nothing on it is a third of a metre tall. The sheet is 0.94 m by 0.66 m about (-0.02, 0.16).
       expect(box.min.y).toBeGreaterThan(0.735);
       expect(box.min.y).toBeLessThan(0.76);
       expect(box.max.y).toBeLessThan(1.08);
-      expect(box.distanceToPoint(new THREE.Vector3(places.candle[0], 0.8, places.candle[2]))).toBeGreaterThan(0.04);
-      expect(Math.hypot(...box.getCenter(new THREE.Vector3()).toArray().filter((_, i) => i !== 1))).toBeLessThan(0.7);
-    }
-    boxes.forEach((one, i) => boxes.slice(i + 1).forEach((other, j) => expect(one.intersectsBox(other), `${i} and ${i + 1 + j}`).toBe(false)));
+      expect(Math.abs(middle.x + 0.02)).toBeLessThan(0.47);
+      expect(Math.abs(middle.z - 0.16)).toBeLessThan(0.33);
+      expect(Math.hypot(middle.x - places.candle[0], middle.z - places.candle[2]), `${i} and the candle`).toBeGreaterThan(reach + 0.02);
+      things.slice(i + 1).forEach((other, j) => expect(middle.distanceTo(other.middle), `${i} and ${i + 1 + j}`).toBeGreaterThan(reach + other.reach));
+    });
   });
 });
