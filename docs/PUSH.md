@@ -153,6 +153,11 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
   seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
   Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=10` (for Mouse), `goosemere&seed=1` (for Bat).
+- **On crossings** (#227): a heist that asks for crossings (`&crossings=1`, which the campaign's castles take from the
+  address for now) has Dog's work wherever it lays, with no table and no arches, a crossing's room first. In ten seeds
+  each, it laid in 4 of Goosemere's (1 at the crossing), 3 of Bearbridge's (3), 7 of Owlscar's (3) and 7 of Foxhall's (5).
+  The 3 by 3 of a crossing is nearly all on the crew's later ways, so a board on it alone takes at most 3 moves: the room
+  that would make the best board is asked for on #94.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
