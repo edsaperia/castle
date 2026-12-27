@@ -48,7 +48,7 @@ def head(e):
         parts.append(eye(.040, at, look=(s * .52, -.85, .04), iris=lambda t: '#f2a81d' if .5 < t else '#d9861a', pupil=(8 + 10 * e['pupil'], 24), ring=58, gaze=e['gaze'], lid=FUR, open_=e['open'], lower=e['lower'], tilt=e['tilt'] + 10, side=s, rim=54, lidw=1.06))
         # black liner running to a point at both corners
         # brow: a pale mark that lifts and dips
-        b = e['brow']; o = e['browtilt']; P = []
+        b, o = (x[0 if s > 0 else 1] if isinstance(x, tuple) else x for x in (e['brow'], e['browtilt'])); P = []
         for t in np.linspace(0, 1, 4):
             x = s * lerp(.034, .088, t); z = .074 + .012 * math.sin(math.pi * t) + b * .009 + (o * .014) * (t - .4)
             q = None
@@ -57,23 +57,23 @@ def head(e):
         if all(P): parts.append(tube([p + n * .002 for p, n in P], [.003, .008, .007, .001], 4, '#5e1f12', up=(0, -1, 0)))
     # the cheek ruff, one shape with three locks, white below and red above
     q = lambda y, z: base.hit((.4, y, z), (-1, 0, 0))[0] - V(.010, 0, 0)
-    t = fan([q(.045, .048), q(.040, .004), q(.020, -.045), q(-.025, -.088)], [(.196, .085, -.004), (.190, .060, -.074), (.130, .020, -.150)], [fur, WHITE, WHITE], .016, .42, out=(.5, -.8, .1)); parts += [t, t.mirror()]
+    t = fan([q(.036, .010), q(.018, -.045), q(-.030, -.090)], [(.196, .050, -.074), (.130, .012, -.156)], [WHITE, WHITE], .016, .42, out=(.5, -.8, .1)); parts += [t, t.mirror()]
     return parts
 def ears(e):
     out = []
     for s, k in ((1, 'L'), (-1, 'R')):
-        x = ear((.070, .030, .066), (.128, .045, .310), .068, .046, (.012, 0, 0), fur, '#f0dcc4', rows=5, tipc=SOCK, tipat=.6, face=(.35, -1, 0), prof=lambda t: [1.05, 1.02, .88, .66, .36][min(4, int(round(t * 5)))])
-        t = tuft((.076, .012, .10), (.112, .012, .205), .036, WHITE, side=(1, .3, 0)); x = x + t
+        x = ear((.086, .034, .108), (.132, .045, .315), .068, .046, (.012, 0, 0), fur, '#f0dcc4', rows=5, tipc=SOCK, tipat=.6, face=(.35, -1, 0), prof=lambda t: [1.05, 1.02, .88, .66, .36][min(4, int(round(t * 5)))])
+        t = tuft((.088, .010, .128), (.114, .010, .215), .036, WHITE, side=(1, .3, 0)); x = x + t
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]
         x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.08, .04, .09))
         out.append((x if s > 0 else x.mirror(), k))
     return out
 NEUTRAL = dict(open=.74, lower=.12, tilt=6, brow=0, browtilt=0, gaze=(0, 0), pupil=.35, jaw=0, smile=.35, ears=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1.02, lower=0, tilt=-4, brow=.9, pupil=.7, smile=.0, ears=(-6, -6, -10)),
-    sly=dict(open=.56, lower=.30, tilt=9, brow=-.2, browtilt=1.2, gaze=(24, 0), pupil=.1, smile=1.15, ears=((0, 4, 8), (8, 14, 30))),
-    afraid=dict(open=1.12, lower=0, tilt=-16, brow=1., browtilt=-1.6, pupil=1., jaw=.35, smile=-.6, ears=(42, 26, 40)),
-    delighted=dict(open=.72, lower=.60, tilt=-4, brow=1., pupil=1.1, jaw=.62, smile=1.2, ears=(-4, -4, -14)),
-    straining=dict(open=.34, lower=.50, tilt=16, brow=-1., browtilt=1.8, jaw=.2, smile=-.4, ears=(36, 14, 26)))
+    sly=dict(open=.58, lower=.32, tilt=2, brow=(1.5, -.2), browtilt=(-.2, .7), gaze=(24, 0), pupil=.1, smile=1.15, ears=((0, 4, 8), (8, 14, 30))),
+    afraid=dict(open=1.12, lower=0, tilt=-16, brow=1., browtilt=-1.6, pupil=1., jaw=.6, smile=-.8, ears=(42, 26, 40)),
+    delighted=dict(open=.72, lower=.60, tilt=-4, brow=1., pupil=1.1, jaw=.95, smile=1.3, ears=(-4, -4, -14)),
+    straining=dict(open=.34, lower=.50, tilt=16, brow=-1., browtilt=1.8, jaw=.3, smile=-.6, ears=(36, 14, 26)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 
 # ------------------------------------------------------------------ the body
@@ -179,7 +179,7 @@ def build(expr='neutral', curl=(18, 18), **k):
     r_ = out; extra = cloak(r); r_ += [extra[0]]
     for m in r_: m.size(BIG, (0, 0, 1.40))
     return r, finish(out + body(r, curl) + extra[1:])
-HO = .8; SIZE = (1.02, 1.95)       # half-height for framing, top
+HC = V(0, -.02, .06); HO = .8; SIZE = (1.02, 1.95)       # half-height for framing, top
 
 # ------------------------------------------------------------------ poses
 M0 = V(0, -.125, -.23)
@@ -196,8 +196,8 @@ def idle(p):
     hold(p, '.R', (-.20, -.27, 1.17), (.25, -.35, 1), (.1, 1, .3), (-.5, .2, -.6)); hold(p, '.L', (.165, -.02, .93), (-.5, -.5, -.6), (-.8, .3, 0), (1, .5, .1))
     chainpose(p, TAIL, [-12, -8, 4, 22, 28], 0, [18, 22, 24, 20, 14]); cape(p, (-4, -4, 0), (-4, 0, 0)); p.set('cloakA.R', -16, 6, 0)
 def sneak(p):
-    p.root = V(0, .16, -.46); p.set('hips', 72); p.set('chest', 14, 0, 6); p.set('neck', -22); p.set('head', -54, 0, 4)
-    step(p, '.L', (.10, -.10, 0), 8, pole=(.35, -1, .5)); step(p, '.R', (-.10, .58, 0), 40, toe=8, pole=(-.25, -1, .1))
+    p.root = V(0, .16, -.50); p.set('hips', 86); p.set('chest', 14, 0, 6); p.set('neck', -30); p.set('head', -60, 0, 4)
+    step(p, '.L', (.11, -.02, 0), 8, pole=(.25, -1, -.6)); step(p, '.R', (-.10, .60, 0), 40, toe=8, pole=(-.15, -1, -.5))
     hold(p, '.R', (-.12, -.78, .10), (0, -.9, -.45), (0, .3, -1), (-.3, .9, .5)); hold(p, '.L', (.13, -.50, .085), (0, -.8, -.5), (0, .3, -1), (.4, .9, .5))
     chainpose(p, TAIL, [-44, 4, 10, 8, -4], 0, [0, 6, 8, 8, 8]); cape(p, (-6, -6, 0), (6, -2, 0)); p.set('sash', -60)
 def run(p):
@@ -211,7 +211,7 @@ def climb(p):
     for e, b, k in (('.L', (.19, -.335, .42), 1), ('.R', (-.17, -.335, .72), -1)): plant(p, e, b, rot('x', -20), pole=(k * .9, -.55, .2), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', -78))
     chainpose(p, TAIL, [-46, -6, 10, 24, 20], 0, [-8, -14, -14, -10, -4]); cape(p, (0, 0, 0), (-4, 0, 0)); return dict(props=[wall(-.35, -.62, .62, 0, 2.4)])
 def pounce(p):
-    p.root = V(0, .10, .30); p.set('hips', 88); p.set('chest', 24); p.set('neck', 0); p.set('head', -34)
+    p.root = V(0, .10, .30); p.set('hips', 86); p.set('chest', 20); p.set('neck', -10); p.set('head', -44)
     for e, k in (('.L', 1), ('.R', -1)):
         hold(p, e, (k * .075, -.82, .74 + .03 * k), (0, -.4, -1), (0, 1, -.3), (k * .4, -.4, 1)); plant(p, e, (k * .10, .74 + .05 * k, 1.12 - .10 * k), rot('x', 118), pole=(k * .1, -.6, .4), chain=('thigh', 'shin', 'meta'), toes='toes', toeR=rot('x', 170))
     chainpose(p, TAIL, [-20, 26, 28, 20, 8], 0, 0); cape(p, (6, -12, 0), (26, -6, 0)); p.set('sash', 90)
@@ -222,5 +222,5 @@ def watch(p):
         plant(p, e, (k * .13, -.20, .05), rot('x', -52), pole=(k * .5, -1, .7), chain=('thigh', 'shin', 'meta'), toes='toes'); hold(p, e, (k * .055, -.25, .14), (0, -.35, -1), (0, 1, -.3), (k * .5, .6, 0))
     chainpose(p, TAIL, [-22, 16, 8, 8, -6], 0, [46, 50, 46, 40, 24]); cape(p, (-10, 4, 0), (-2, 6, 0))
 POSES = dict(idle=('sly', (45, 25), idle, dict(ang=24, h=2.05)), sneak=('neutral', (25, 25), sneak, dict(ang=62, h=1.75)), run=('neutral', (20, 20), run, dict(ang=74, h=2.0)),
-    climb=('alert', (35, 35), climb, dict(ang=150, h=2.5)), only=('alert', (30, 30), pounce, dict(ang=68, h=2.2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.75)))
+    climb=('alert', (35, 35), climb, dict(ang=150, h=2.5)), only=('alert', (30, 30), pounce, dict(ang=52, h=1.9, el=2)), extra=('sly', (15, 15), watch, dict(ang=30, h=1.75)))
 NAMES = dict(idle='Idle: inspects its claws', sneak='Sneaking: stalks low and level', run='Running: a full gallop', climb='Climbing', only='Only the fox: the mousing pounce', extra='Watching, its brush round its feet')

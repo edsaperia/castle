@@ -32,13 +32,13 @@ def ears(e):
     return out
 NEUTRAL = dict(open=.66, lower=.16, tilt=-10, brow=0, browtilt=-.3, gaze=(0, 0), pupil=.3, jaw=0, smile=.15, ears=(0, 0, 0))
 EXPR = dict(neutral={}, alert=dict(open=1., lower=0, tilt=-4, brow=1.3, browtilt=0, pupil=.6, ears=(-10, -16, -14)),
-    sly=dict(open=.50, lower=.40, tilt=4, brow=.5, browtilt=.8, gaze=(26, 0), smile=1.15, ears=((0, -4, 0), (0, 0, 0))),
-    afraid=dict(open=1.06, lower=0, tilt=-20, brow=1.2, browtilt=-2.1, pupil=-.3, jaw=.22, smile=-.9, ears=(30, 10, 26)),
+    sly=dict(open=.54, lower=.38, tilt=2, brow=(1.7, .1), browtilt=(-.2, .6), gaze=(26, 0), smile=1.15, ears=((0, -4, 0), (0, 0, 0))),
+    afraid=dict(open=1.06, lower=0, tilt=-20, brow=1.2, browtilt=-2.1, pupil=-.3, jaw=.5, smile=-1., ears=(30, 10, 26)),
     delighted=dict(open=.74, lower=.58, tilt=-6, brow=1.3, browtilt=-.4, pupil=1., jaw=.75, smile=1.25, ears=(-10, -24, -8)),
     straining=dict(open=.20, lower=.55, tilt=12, brow=-.9, browtilt=1.7, jaw=.14, smile=-.5, ears=(24, 6, 16)))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, -.04, -.04)
-DROP = -.11
+DROP = -.11; HO = .66
 def rig():
     r = Rig(); r.bone('hips', None, (0, .46, .50), (0, .24, .53)); r.bone('loin', 'hips', (0, .24, .53), (0, -.02, .53)); r.bone('back', 'loin', (0, -.02, .53), (0, -.27, .53)); r.bone('chest', 'back', (0, -.27, .53), (0, -.47, .54))
     r.bone('neck', 'chest', (0, -.47, .56), (0, -.60, .72)); r.bone('head', 'neck', (0, -.62, .75), (0, -.72, .90))

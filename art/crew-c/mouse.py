@@ -28,15 +28,15 @@ def head(e):
 def ears(e):
     out = []
     for s, k in ((1, 'L'), (-1, 'R')):
-        x = ear((.098, .040, .085), (.205, .050, .275), .098, .034, (.014, 0, 0), '#8d5f43', PINK, rows=5, face=(.25, -1, .05), prof=lambda t: [.52, .90, 1.02, .93, .62][min(4, int(round(t * 5)))], rim=.86, m='skin')
+        x = ear((.122, .042, .122), (.205, .050, .275), .098, .034, (.014, 0, 0), '#8d5f43', PINK, rows=5, face=(.25, -1, .05), prof=lambda t: [.62, .94, 1.02, .93, .62][min(4, int(round(t * 5)))], rim=.86, m='skin')
         r = e['ears'] if not isinstance(e['ears'][0], tuple) else e['ears'][0 if s > 0 else 1]
         x.v[-1] = V(.196, .050, .262); x.turn(rot('z', r[2]) @ rot('y', r[1]) @ rot('x', r[0]), (.10, .04, .09)); out.append((x if s > 0 else x.mirror(), k))
     return out
 NEUTRAL = dict(open=.86, lower=.05, tilt=-6, brow=.2, browtilt=-.7, gaze=(0, 0), pupil=.4, jaw=0, smile=.35, ears=(0, 0, 0), whisk=0)
 EXPR = dict(neutral={}, alert=dict(open=1.04, lower=0, brow=1.1, browtilt=-.4, pupil=.7, smile=0, ears=(-12, -10, -12), whisk=.6),
-    sly=dict(open=.52, lower=.36, tilt=8, brow=-.2, browtilt=1., gaze=(22, 4), smile=1.2, ears=((0, 0, 0), (10, 14, 22)), whisk=.3),
-    afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.2, browtilt=-1.9, pupil=-.4, jaw=.45, smile=-.7, ears=(48, 24, 34), whisk=-.6),
-    delighted=dict(open=.80, lower=.55, tilt=-6, brow=1.3, browtilt=-.4, pupil=1., jaw=.75, smile=1.3, ears=(-10, -6, -14), whisk=.4),
+    sly=dict(open=.62, lower=.34, tilt=2, brow=(1.6, .1), browtilt=(-.3, .6), gaze=(22, 4), smile=1.2, ears=((0, 0, 0), (10, 14, 22)), whisk=.3),
+    afraid=dict(open=1.08, lower=0, tilt=-18, brow=1.2, browtilt=-1.9, pupil=-.4, jaw=.8, smile=-.8, ears=(48, 24, 34), whisk=-.6),
+    delighted=dict(open=.80, lower=.55, tilt=-6, brow=1.3, browtilt=-.4, pupil=1., jaw=1.1, smile=1.4, ears=(-10, -6, -14), whisk=.4),
     straining=dict(open=.22, lower=.60, tilt=14, brow=-.9, browtilt=1.7, jaw=.12, smile=-.5, ears=(34, 16, 24), whisk=-.3))
 def face(name): return {**NEUTRAL, **EXPR[name]}
 HC = V(0, 0, .06)
@@ -56,7 +56,7 @@ def body(r, curl=(35, 35), back=True):
     ph = math.pi / 2 + math.pi / 12
     belly = lambda p: srgb(CREAM) if p[1] < -.02 else fur(p + V(0, .05, 0))
     # the pear of a mouse's body, cream before, jerkin over
-    b = limb([(0, .12, .13), (0, .10, .24), (0, .07, .40), (0, .03, .55), (0, -.01, .68), (0, -.03, .80)], [(.08, .09), (.165, .165), (.160, .160), (.130, .125), (.098, .09), (.070, .072)], 12, belly, 7, phase=ph); add(b, ['hips', 'chest', 'neck'], 3)
+    b = limb([(0, .12, .13), (0, .10, .24), (0, .07, .40), (0, .03, .55), (0, -.01, .68), (0, -.03, .80)], [(.08, .09), (.160, .160), (.146, .146), (.112, .108), (.085, .078), (.070, .072)], 12, belly, 7, phase=ph); add(b, ['hips', 'chest', 'neck'], 3)
     j = limb([(0, .094, .275), (0, .07, .42), (0, .04, .52), (0, .01, .62), (0, -.012, .71)], [(.180, .180), (.170, .168), (.146, .140), (.124, .114), (.088, .080)], 12, INK, 6, 'cloth', phase=ph, caps=(False, False))
     for i in range(len(j.f)):
         if i < 12: j.c[i] = OWN2
@@ -89,7 +89,7 @@ def body(r, curl=(35, 35), back=True):
     P = spline([(0, .15, .30), (0, .34, .10), (0, .54, .055), (0, .72, .14), (0, .84, .34), (0, .82, .56), (0, .92, .76)], 14)
     add(tube(P, list(np.linspace(1, .22, 14) ** 1.0 * .030), 4, lambda p: lerp(srgb(PINK2), srgb(PINK), float(smooth(.1, .7, p[1]))), 'skin', up=(1, 0, 0)), [f'tail{i}' for i in range(6)] + ['hips'], 4)
     # the great key on its back
-    if back: add(key((-.150, .235, .80), (.62, .06, -.86), (.80, .05, .55), .50, '#77747c', .95), 'chest')
+    if back: add(key((-.150, .215, .80), (.62, .06, -.86), (.80, .05, .55), .50, '#77747c', .95), 'chest')
     return out
 def hood(r):
     H = HEAD; g = []; ys = [-.040, .025, .10, .160, .20]; W = [.160, .180, .172, .110, .020]; T = [.150, .172, .160, .120, .085]; B = [-.155, -.17, -.185, -.16, -.02]

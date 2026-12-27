@@ -260,9 +260,9 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
             s = s + h
     # lids: skins that slide over the ball about its cross axis, with a dark edge
     def lidskin(edge, back, tilt, upper):
-        e1 = edge + (9 if upper else -6); rows = [back, lerp(back, e1, .5), e1, edge]; R = []; T = rot((0, 1, 0), tilt * side)
+        e1 = edge + (9 if upper else -6); rows = [back, lerp(back, e1, .36), lerp(back, e1, .70), e1, edge]; R = []; T = rot((0, 1, 0), tilt * side)
         for k, a in enumerate(rows):
-            rad = lidw + (.03 if k == 1 else 0); row = []
+            rad = lidw + (.0, .05, .06, .03, .015)[k]; row = []
             for i in range(n // 2 + 2):
                 t = math.pi * i / (n // 2 + 1); a_ = math.radians(float(a))
                 w = math.sin(t); e = V(-math.cos(t), w * math.cos(a_), w * math.sin(a_)) * rad; row.append(P(T @ e))
@@ -271,7 +271,7 @@ def eye(r, at, look=(0, -1, 0), up=(0, 0, 1), iris='#d9912b', pupil=(24, 24), ri
         if not upper: L.flip()
         nn = n // 2 + 1
         for k in range(len(L.f)):
-            if k >= nn * 2: L.c[k] = line
+            if k >= nn * 3: L.c[k] = line
         return L
     s = s + lidskin(lerp(-52, rim, open_) if open_ <= 1 else rim + (open_ - 1) * 60, 100, tilt, True) + lidskin(lerp(-rim, 10, lower), -100, tilt * .5, False)
     return s
@@ -558,9 +558,9 @@ def mouthline(base, y0, y1, z0, sag, smile, up=.03, w=.006, c='#2a1512', n=8):
     m = ribbon(pts, list(w * np.array([.6, .85, 1, 1, 1, 1, .85, .35]))[:len(pts)], c, lift=.0025); return m + m.mirror()
 def brows(base, x0, x1, z, lift, tilt, c, r=(.003, .008, .007, .001), arch=.012, out=.003):
     """tilt over 0 frowns (inner end down), under 0 worries."""
-    r_ = None
+    r_ = None; LF, TF = lift, tilt
     for s in (1, -1):
-        P = []
+        P = []; lift = LF[0 if s > 0 else 1] if isinstance(LF, tuple) else LF; tilt = TF[0 if s > 0 else 1] if isinstance(TF, tuple) else TF
         for t in np.linspace(0, 1, 4):
             p, n = on(base, s * lerp(x0, x1, t), z + arch * math.sin(math.pi * t) + lift * .009 + tilt * .016 * (t - .45)); P.append(p + n * out)
         b = tube(P, list(r), 4, c, up=(0, -1, 0)); r_ = b if r_ is None else r_ + b

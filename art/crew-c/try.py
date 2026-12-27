@@ -29,7 +29,7 @@ def posejob(A, name, asp=1.05):
 if __name__ == '__main__':
     A = importlib.import_module(sys.argv[2]); k = sys.argv[1]
     if k == 'head': strip([headjob(A, 'neutral', a) for a in (0, 35, 90, 160)], sys.argv[3], 420, 480, 4)
-    if k == 'faces': strip([headjob(A, x, 28) for x in ('neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining')], sys.argv[3], 420, 460, 3)
+    if k == 'faces': strip([headjob(A, x, 28) for x in ('neutral', 'alert', 'sly', 'afraid', 'delighted', 'straining')], sys.argv[3], 400, 400, 6, 8)
     if k == 'body': strip([bodyjob(A, a) for a in (0, 40, 90, 180)], sys.argv[3], 440, 560, 4, 20)
     if k == 'both': strip([bodyjob(A, a) for a in (0, 40, 90, 180)] + [headjob(A, 'neutral', a) for a in (0, 35, 90, 160)], sys.argv[3], 440, 520, 4, 10)
     if k == 'poses': strip([posejob(A, a) for a in A.POSES], sys.argv[3], 420, 400, 3, 8)
