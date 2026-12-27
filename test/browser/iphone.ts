@@ -716,6 +716,9 @@ async function sideways() {
   await page.evaluate(() => { document.querySelector<HTMLElement>('#look-hint')!.hidden = false; });
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
   await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+  // On the road the words fade after a few seconds, which may have passed: shown again, to see where they are.
+  await page.evaluate(() => document.querySelector('#heist')!.classList.remove('faded'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, limit);
   const playing = await boxes(upright, true);
   assert.equal(Object.keys(playing).filter((name) => name.startsWith('play-button')).length, 5);
   clear(playing);
