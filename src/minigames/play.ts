@@ -10,9 +10,9 @@ import type { View, Walk } from '../player/walk';
 import type { Doing } from '../crew/acts';
 import type { Sky } from '../sky/sky';
 import type { HeardAt } from '../sounds/ears';
-import type { MinigameResult, Round } from './frame';
+import type { MinigameResult, Round, Touch } from './frame';
 import { createMinigameHud } from './hud';
-import type { Playing, Spot } from './minigame';
+import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
 import { askedFor } from './names';
 import { minigameStage } from './stage';
@@ -80,8 +80,11 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   /** Presses are heeded from this moment on. */
   let heedsFrom = 0;
   const held = new Set<string>();
+  /** What fingers have done on the picture since the last tick, for a minigame that is played with them. */
+  let touches: Touch[] = [];
+  let isTurned = false;
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
-  let last: View | undefined;
+  let last: Seen | undefined;
   let back = 0;
   /** Begun by the heist, with the player walking: the page's own camera then, and how much of the way from it is left. */
   let before: View | undefined;
@@ -113,10 +116,43 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
   for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => held.delete(`pointer ${pointerId}`));
-  window.addEventListener('keydown', ({ code, repeat }) => { if (code === 'Space' && !repeat) press(code); });
+  window.addEventListener('keydown', ({ code, repeat }) => {
+    if (code === 'Space' && !repeat) press(code);
+    if (code === 'KeyR' && !repeat) isTurned = true;
+  });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
   // What is let go while the page is not looking is never heard of.
   window.addEventListener('blur', () => held.clear());
+
+  // One that is played on the picture itself gets every finger there, and the mouse: the page's own stick and view do not
+  // hear of them, nor is the mouse caught by a click.
+  const hasTouch = ({ target }: Event) => target === surface && playing?.isByTouch === true && !playing.result && (!isHeld || isSeen);
+  const onPicture = (event: PointerEvent, kind: Touch['kind']) => {
+    const { x, y } = page.placeOf(event);
+    const [wide, high] = [surface.clientWidth, surface.clientHeight];
+    touches.push({ kind, id: event.pointerId, x: (x - wide / 2) / (high / 2), y: (high / 2 - y) / (high / 2), isFinger: event.pointerType === 'touch' });
+    event.stopPropagation();
+  };
+  window.addEventListener('pointerdown', (event) => {
+    if (!hasTouch(event)) return;
+    if (event.button === 2) {
+      isTurned = true;
+      event.stopPropagation();
+      return;
+    }
+    surface.setPointerCapture(event.pointerId);
+    onPicture(event, 'down');
+  }, { capture: true });
+  window.addEventListener('pointermove', (event) => { if (hasTouch(event) && (event.pointerType === 'touch' || event.buttons & 1)) onPicture(event, 'move'); }, { capture: true });
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (event) => { if (hasTouch(event)) onPicture(event, end === 'pointerup' ? 'up' : 'lost'); }, { capture: true });
+  window.addEventListener('click', (event) => { if (hasTouch(event)) event.stopPropagation(); }, { capture: true });
+
+  /** A minigame has just begun: nothing that was done before it counts. */
+  function beginAfresh() {
+    [isPressed, isTurned, touches] = [false, false, []];
+    held.clear();
+    if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
+  }
 
   function stop() {
     clearTimeout(card);
@@ -133,8 +169,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     [last, back, near] = [undefined, 0, asked ? 0 : 1];
     playing = castle && minigameNamed(name)?.begin(castle, own, seed, room);
     told = done;
-    isPressed = false;
-    held.clear();
+    beginAfresh();
     return playing !== undefined;
   }
 
@@ -164,12 +199,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       isSeen = seen;
       [last, back, near] = [undefined, 0, 0];
       playing = castle && laid(castle);
-      [told, isHeld, isPressed] = [done, true, false];
-      held.clear();
+      [told, isHeld] = [done, true];
+      beginAfresh();
     },
     get isHeld() { return isHeld; },
     set isHeld(next) {
-      if (isHeld && !next) heedsFrom = performance.now() + SETTLES;
+      if (isHeld && !next) [heedsFrom, touches, isTurned] = [performance.now() + SETTLES, [], false];
       isHeld = next;
     },
     advance(walk, seconds, wish, press, turned = { left: 0, up: 0 }) {
@@ -178,8 +213,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       if (press && performance.now() >= heedsFrom) isPressed = true;
       let { left, up } = turned;
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
-        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up });
-        [isPressed, left, up] = [false, 0, 0];
+        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
         const { x, y, z, yaw, standing, vy } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false };
       });
@@ -209,7 +244,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
         }
-        return { ...own, ...last, distance: 10, isFirstPerson: false };
+        return { ...own, distance: 10, isFirstPerson: false, ...last };
       }
       before = own;
       // The player may be somebody else by now, somewhere else: that is a cut.

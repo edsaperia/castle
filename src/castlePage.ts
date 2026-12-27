@@ -589,7 +589,7 @@ function walkAndDraw(now: number) {
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
       fox.apply(motion!.pose());
       minigames.draw(seconds, fox.pawsAt());
-    }
+    } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));

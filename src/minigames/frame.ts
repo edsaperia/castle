@@ -15,7 +15,14 @@ export interface Asked {
   /** How far a swipe or the mouse has turned to the left and up since the last tick, in radians. */
   readonly turnLeft?: number;
   readonly turnUp?: number;
+  /** For one that is played with fingers on the picture itself: what they have done since the last tick, and the key that turns a thing over. */
+  readonly touches?: readonly Touch[];
+  readonly turn?: boolean;
+  /** How wide the picture is, for a height of 1. */
+  readonly wide?: number;
 }
+/** A finger, or the mouse, on the picture: x to the right and y up from its middle, in halves of the picture's height. */
+export interface Touch { readonly kind: 'down' | 'move' | 'up' | 'lost'; readonly id: number; readonly x: number; readonly y: number; readonly isFinger: boolean }
 export const NOTHING_ASKED: Asked = { right: 0, up: 0, press: false, isHeld: false };
 
 /** How it went, for the clock, the loot, the music and the narrator. */

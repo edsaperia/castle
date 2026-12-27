@@ -1,0 +1,35 @@
+// What is said while Mouse is at the lock: the task, what matters just now, and how it went.
+import type { MinigameResult } from '../frame';
+import { FIT } from './measures';
+import type { FitRun } from './fit';
+
+export const INTRO = 'Right, Mouse. There’s a lock.';
+export const TASK = 'Fill the lock with its pieces.';
+
+/** What has just happened is said for so long, in seconds. */
+const SAID_FOR = 1.8;
+
+export function saysNow(run: FitRun): string | undefined {
+  const { happenings, time, puzzle: { round, pieces }, homes } = run;
+  const has = (kind: string) => happenings.some((one) => one.kind === kind);
+  const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
+  const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
+  if (has('door')) return 'And in we go.';
+  if (has('full')) return 'That’s the one.';
+  if (latest('helped')) return 'That one found its own place.';
+  if (latest('slips')) return 'It doesn’t fit there.';
+  if (!has('home')) {
+    if (!has('taken')) return run.paws.isByKeys ? 'Space takes a piece, and lets it go.' : 'Drag a piece into the lock.';
+    if (round === 1) return 'It goes where the lock glows.';
+  }
+  if (FIT[round].turns && round <= 3 && !has('turned')) return run.paws.isByKeys ? 'R turns a piece.' : 'Tap a piece to turn it.';
+  if (homes === pieces.length - 1) return 'One more.';
+  return undefined;
+}
+
+export function resultWords({ grade, mistakes, clean, seconds, par }: MinigameResult, pieces: number): string {
+  if (mistakes > 0) return mistakes > pieces / 2 ? 'Open. The lock did most of it.' : 'Open, with a little luck.';
+  if (clean === pieces) return 'Open, and every piece right first time.';
+  if (grade === 'well') return 'Open, as if it had never been shut.';
+  return seconds <= par ? 'Open, and in good time.' : 'Open, in the end.';
+}

@@ -85,6 +85,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       aim.classList.toggle('shown', playing.aim !== undefined);
       page.classList.toggle('minigame-aims', playing.aim !== undefined);
       page.classList.toggle('minigame-flies', playing.who !== undefined);
+      page.classList.toggle('minigame-by-touch', playing.isByTouch === true);
       if (playing.aim) {
         const { steady, isOn, ready } = playing.aim;
         aim.classList.toggle('on', isOn);
@@ -125,7 +126,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch');
       if (jump) put(jump, jumpWords);
     },
   };

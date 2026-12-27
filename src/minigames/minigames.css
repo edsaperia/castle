@@ -226,6 +226,12 @@ body.minigame #help {
   display: none;
 }
 
+/* Played with fingers on the picture: no stick and no button. */
+body.minigame-by-touch #jump,
+body.minigame-by-touch #move-stick {
+  display: none;
+}
+
 @media (pointer: coarse) {
   body.minigame:not(.making) #jump {
     right: calc(20px + var(--safe-right));

@@ -8,7 +8,10 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide';
+export type Name = 'climb' | 'shot' | 'glide' | 'fit';
+
+/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
+export type Seen = View & { readonly distance?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
@@ -23,11 +26,13 @@ export interface Playing {
   readonly round: Round;
   /** Which of the crew it takes, by name: one that only the bat can do. Without it, whoever the player is. */
   readonly who?: string;
+  /** Played with fingers on the picture itself, or the mouse: the stick, the view and the button have none of them. */
+  readonly isByTouch?: boolean;
   /** Lets one tick of the walk pass. */
   tick(seconds: number, asked: Asked): void;
   readonly body: Body;
   /** Where it is seen from, `seconds` after the last picture. */
-  camera(seconds: number): View;
+  camera(seconds: number): Seen;
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
