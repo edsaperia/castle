@@ -19,7 +19,7 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Goosemere | `harbour`: a fishermen's inn over the water, with an ear trumpet through the curtain, a lobster on the plan and a seal in a hatch | all four | 3 | 441 |
 | Peacock Bridge | `inn`: a coaching inn, with a good fire, socks over it, and the coachman asleep, who is a tortoise | all four | 4 | 481 |
 | Owlscar | `lodge`: logs, furs and snow, an owl in the clock, a moose who has put its head in through the wall, and a bear asleep | all four | 4 | 435 |
-| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, and the bill, which reaches the floor | all four | 5 | 438 |
+| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill, which reaches the floor | all four | 5 | 429 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
 To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.
