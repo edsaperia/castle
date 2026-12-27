@@ -1,0 +1,423 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { isRoom } from '../src/castle/storeys';
+import { judge, NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
+import { startClimb, type ClimbRun } from '../src/minigames/climb/climb';
+import { layHolds, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
+import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
+import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
+import { askedFor, NAMED } from '../src/minigames/names';
+import { MINIGAMES } from '../src/minigames/minigames';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { fits } from '../src/play/body';
+import { metres } from '../src/scale';
+import { play, playerNamed, TICK } from './helpers/climbers';
+import { flatWall } from './helpers/flatWall';
+
+const M = metres(1);
+/** A climb drawn by hand: holds in metres, with the top last. */
+function drawn(holds: readonly (readonly [HoldKind, number, number])[], round: Round = 2): Climb {
+  const wall = flatWall();
+  const [, u, v] = holds.at(-1)!;
+  return { wall, round, seed: 1, length: 1, top: { ...wall.tops[0], u: u * M, v: v * M }, holds: holds.map(([kind, u, v]): Hold => ({ kind, u: u * M, v: v * M, isOnWay: true })) };
+}
+const RIGHT = { ...NOTHING_ASKED, right: 1 };
+const LEAP: Asked = { ...RIGHT, press: true };
+/** Lets time pass with one thing asked. */
+const pass = (run: ClimbRun, seconds: number, asked: Asked = NOTHING_ASKED) => { for (let i = 0; i < Math.round(seconds / TICK); i++) run.tick(TICK, asked); };
+/** Until something is so, or five seconds have gone. */
+function until(run: ClimbRun, isSo: () => boolean, asked: Asked = NOTHING_ASKED) {
+  for (let i = 0; i < 300 && !isSo(); i++) run.tick(TICK, asked);
+  expect(isSo()).toBe(true);
+}
+const isOn = (run: ClimbRun, hold: number) => run.doing.kind === 'holds' && run.doing.hold === hold;
+const kinds = (run: ClimbRun) => run.happenings.map(({ kind }) => kind);
+
+describe('what every minigame shares', () => {
+  it('says how well one went', () => {
+    const plain = { par: 20, noises: 0, mistakes: 0, clean: 0 };
+    expect(judge({ ...plain, seconds: 10 })).toMatchObject({ quality: 0.75 + 0.25, grade: 'well' });
+    expect(judge({ ...plain, seconds: 20 })).toMatchObject({ quality: 0.75, grade: 'well' });
+    expect(judge({ ...plain, seconds: 30 })).toMatchObject({ quality: 0.5, grade: 'slowly' });
+    expect(judge({ ...plain, seconds: 50 })).toMatchObject({ quality: 0, grade: 'badly' });
+    // A fall and a noise cost more than their time.
+    expect(judge({ ...plain, seconds: 20, mistakes: 1, noises: 1 }).quality).toBeCloseTo(0.63);
+    // Helped, it is never better than badly.
+    expect(judge({ ...plain, seconds: 10 }, true).grade).toBe('badly');
+  });
+
+  it('is asked for by the address, and otherwise not at all', () => {
+    expect(askedFor('?seed=3')).toBeUndefined();
+    expect(askedFor('?minigame=climb')).toEqual({ name: 'climb', round: 1, turn: 0 });
+    expect(askedFor('?minigame=climb&round=4&turn=2')).toEqual({ name: 'climb', round: 4, turn: 2 });
+    expect(askedFor('?minigame=climb&round=9&turn=-3')).toEqual({ name: 'climb', round: 1, turn: 0 });
+  });
+
+  it('is listed by the page that chooses one', () => {
+    expect(NAMED.map(({ name, label }) => ({ name, label }))).toEqual(MINIGAMES.map(({ name, label }) => ({ name, label })));
+  });
+});
+
+describe('the climb', () => {
+  const near = () => drawn([['ledge', 2, 3], ['stone', 3.3, 3], ['stone', 4.6, 3], ['stone', 6.6, 3], ['top', 9, 8.6]]);
+
+  it('leaps to the hold that the stick points at, and hangs there', () => {
+    const run = startClimb(near());
+    expect(run.aim).toBeUndefined();
+    run.tick(TICK, RIGHT);
+    expect(run.aim).toEqual({ hold: 1, needsSpring: false });
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    expect(run.spot).toEqual({ u: 3.3 * M, v: 3 * M });
+    expect(kinds(run)).toEqual(['leap', 'catch']);
+  });
+
+  it('goes further and faster on a leap pressed just as the paws land', () => {
+    const run = startClimb(near());
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    // 1.3 m, at the plain pace of 2.3 m/s.
+    expect(run.time).toBeCloseTo(1.3 / 2.3, 1);
+    run.tick(TICK, LEAP);
+    const from = run.time;
+    until(run, () => isOn(run, 2));
+    expect(run.clean).toBe(1);
+    expect(run.time - from).toBeLessThan(0.5);
+    // The next is 2 m on: only a clean spring reaches it.
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 3));
+    expect(run.clean).toBe(2);
+    expect(run.falls).toBe(0);
+  });
+
+  it('shows a hold that only a clean spring reaches as such, once the moment has gone', () => {
+    const run = startClimb(near());
+    for (const hold of [1, 2]) {
+      run.tick(TICK, LEAP);
+      until(run, () => isOn(run, hold));
+      pass(run, 0.6);
+    }
+    run.tick(TICK, RIGHT);
+    expect(run.aim).toEqual({ hold: 3, needsSpring: true });
+  });
+
+  it('is a fumble to press far too soon, which holds the paws up and is no clean spring', () => {
+    const run = startClimb(near());
+    run.tick(TICK, LEAP);
+    pass(run, 0.2, RIGHT);
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1), RIGHT);
+    expect(kinds(run)).toContain('fumble');
+    run.tick(TICK, LEAP);
+    expect(isOn(run, 1)).toBe(true);
+    // The press waits until they are ready.
+    pass(run, 0.3, RIGHT);
+    expect(isOn(run, 1)).toBe(true);
+    until(run, () => run.doing.kind === 'leaps', RIGHT);
+    expect(run.clean).toBe(0);
+  });
+
+  it('reaches to a near hold with the stick alone', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['stone', 2.8, 3], ['top', 9, 8.6]]));
+    until(run, () => isOn(run, 1), RIGHT);
+    expect(run.leaps).toBe(0);
+  });
+
+  it('holds on where there is nothing to leap to, at the cost of a moment and some grip', () => {
+    const run = startClimb(near());
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 0.5);
+    const { grip } = run;
+    run.tick(TICK, { ...NOTHING_ASKED, right: -0.3, up: 1, press: true });
+    pass(run, 1);
+    expect(isOn(run, 1)).toBe(true);
+    expect(run.falls).toBe(0);
+    expect(grip - run.grip).toBeGreaterThan(0.05 + 0.9 / 13);
+  });
+
+  it('holds on, too, when only a clean spring would get there and the moment has gone', () => {
+    const run = startClimb(near());
+    for (const hold of [1, 2]) {
+      run.tick(TICK, LEAP);
+      until(run, () => isOn(run, hold));
+      pass(run, 0.6);
+    }
+    run.tick(TICK, LEAP);
+    expect(kinds(run)).toContain('too far');
+    pass(run, 1);
+    expect(isOn(run, 2)).toBe(true);
+    expect(run.falls).toBe(0);
+  });
+
+  it('ends a fall on the nearest ledge below, though it was leapt past', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['stone', 2.9, 4.1], ['ledge', 3.8, 4.4], ['loose', 4.6, 5.2], ['top', 9, 8.6]]));
+    const to = (hold: number) => {
+      const [here, { u, v }] = [run.spot, run.climb.holds[hold]];
+      const far = Math.hypot(u - here.u, v - here.v);
+      return { right: (u - here.u) / far, up: (v - here.v) / far, press: true, isHeld: true };
+    };
+    run.tick(TICK, to(1));
+    until(run, () => isOn(run, 1));
+    run.tick(TICK, to(3));
+    until(run, () => isOn(run, 3));
+    until(run, () => isOn(run, 2));
+    expect(run.falls).toBe(1);
+  });
+
+  it('goes over any low place in the battlements that is near enough', () => {
+    const run = startClimb(drawn([['ledge', 6.8, 7.4], ['top', 7, 8.6], ['top', 9, 8.6]]));
+    run.tick(TICK, { ...NOTHING_ASKED, up: 1, press: true });
+    until(run, () => run.result !== undefined);
+    expect(run.doing).toMatchObject({ kind: 'done', top: { u: 7 * M } });
+  });
+
+  it('takes a press made while still lying on the ledge', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['loose', 3.3, 3], ['top', 9, 8.6]]));
+    run.tick(TICK, LEAP);
+    until(run, () => run.doing.kind === 'lies');
+    run.tick(TICK, LEAP);
+    until(run, () => run.doing.kind === 'leaps', RIGHT);
+  });
+
+  it('shows in the air where a clean spring would go on to, and when to press', () => {
+    const run = startClimb(near());
+    run.tick(TICK, LEAP);
+    pass(run, 0.2, RIGHT);
+    expect(run.aim?.hold).toBe(2);
+    expect(run.moment?.isNow).toBe(false);
+    until(run, () => run.moment?.isNow === true, RIGHT);
+    until(run, () => isOn(run, 1), RIGHT);
+    expect(run.moment).toEqual({ closes: 0, isNow: true });
+    pass(run, 0.4);
+    expect(run.moment).toBeUndefined();
+  });
+
+  it('drops who stays on a loose stone, and the hole it leaves then holds', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['loose', 3.3, 3.5], ['top', 9, 8.6]]));
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 1.6);
+    expect(isOn(run, 1)).toBe(true);
+    expect(run.wear(1)).toBeGreaterThan(0.9);
+    until(run, () => isOn(run, 0));
+    expect(run.isGone(1)).toBe(true);
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 3);
+    expect(isOn(run, 1)).toBe(true);
+  });
+
+  it('slides down with the ivy, which then tears', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['ivy', 3.3, 3.5], ['top', 9, 8.6]]));
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 1);
+    // 30 cm in a second.
+    expect(run.spot.v / M).toBeCloseTo(3.2, 1);
+    until(run, () => run.falls === 1);
+    expect(kinds(run)).toContain('tears');
+  });
+
+  it('tires the paws on a stone, and rests them on a ledge', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['stone', 3.3, 3], ['ledge', 4.6, 3], ['top', 9, 8.6]]));
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 6);
+    // 6 s of the round's 13, and a leap.
+    expect(run.grip).toBeCloseTo(1 - 6.57 / 13 - 0.05, 1);
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 2));
+    pass(run, 1.2);
+    expect(run.grip).toBe(1);
+  });
+
+  it('lets go when the paws are worn out', () => {
+    const run = startClimb(drawn([['ledge', 2, 3], ['stone', 3.3, 3], ['top', 9, 8.6]], 5));
+    run.tick(TICK, LEAP);
+    until(run, () => isOn(run, 1));
+    pass(run, 8);
+    expect(run.falls).toBe(1);
+  });
+
+  it('swings on the hook under a beam, and flies on to the far hold when it lets go as that lights up', () => {
+    const run = startClimb(drawn([['ledge', 3, 3], ['beam', 4.75, 4.7], ['stone', 6.5, 3.25], ['top', 9, 8.6]]));
+    run.tick(TICK, { right: 0.7, up: 0.7, press: true, isHeld: true });
+    until(run, () => run.doing.kind === 'swings');
+    until(run, () => run.aim?.hold === 2);
+    run.tick(TICK, { ...NOTHING_ASKED, press: true });
+    until(run, () => isOn(run, 2));
+    expect(run.falls).toBe(0);
+  });
+
+  it('goes on swinging for as long as the paws hold, and never comes to rest', () => {
+    const run = startClimb(drawn([['ledge', 3, 3], ['beam', 4.75, 4.7], ['stone', 6.5, 3.25], ['top', 9, 8.6]]));
+    run.tick(TICK, { right: 0.7, up: 0.7, press: true, isHeld: true });
+    let furthest = 0;
+    pass(run, 5);
+    for (let i = 0; i < 240; i++) {
+      run.tick(TICK, NOTHING_ASKED);
+      furthest = Math.max(furthest, run.spot.u / M);
+    }
+    expect(furthest).toBeGreaterThan(6);
+  });
+
+  /** Waits on a stone until the guard is right below. */
+  const underTheGuard = () => {
+    const run = startClimb(drawn([['ledge', 6, 3], ['ledge', 7.2, 3], ['ledge', 8.4, 3], ['top', 9, 8.6]], 3));
+    for (let i = 0; i < 40 * 60 && !(run.guard && Math.abs(run.guard.u - run.spot.u) < 0.1 * M); i++) run.tick(TICK, NOTHING_ASKED);
+    expect(run.guard).toBeDefined();
+    return run;
+  };
+  it('is heard by the guard below for a leap over his head', () => {
+    const run = underTheGuard();
+    run.tick(TICK, LEAP);
+    pass(run, 0.1);
+    expect(kinds(run)).toContain('heard');
+    expect(run.guard?.isLooking).toBe(true);
+  });
+  it('is not heard by him hanging still', () => {
+    const run = underTheGuard();
+    until(run, () => !run.guard || Math.abs(run.guard.u - run.spot.u) > 3 * M);
+    expect(kinds(run)).not.toContain('heard');
+  });
+
+  it('always ends: a rope comes down for one who does nothing at all', () => {
+    const run = play(layHolds(flatWall(), 1, 1)!, () => NOTHING_ASKED);
+    expect(run.isHelped).toBe(true);
+    expect(run.result?.grade).toBe('badly');
+  });
+
+  it('gives the same run for the same presses', () => {
+    const climb = layHolds(flatWall(), 4, 7)!;
+    const [one, other] = [1, 2].map(() => play(climb, playerNamed('careful', climb, 3)));
+    expect(one.result).toEqual(other.result);
+    expect(one.result).toBeDefined();
+  });
+});
+
+describe('the holds of a climb', () => {
+  const effortOf = ([a, b]: readonly [Hold, Hold]) => Math.hypot(b.u - a.u, (b.v - a.v) * (b.v > a.v ? 1.15 : 0.8)) / M;
+
+  it.each(ROUNDS)('are a way up in round %i that plain leaps and the hook can always climb', (round) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const climb = layHolds(flatWall(), round, seed)!;
+      const way = climb.holds.filter(({ isOnWay }) => isOnWay);
+      expect(way[0].kind).toBe('ledge');
+      expect(way.at(-1)!.kind).toBe('top');
+      way.slice(1).forEach((to, i) => {
+        const from = way[i];
+        // A leap goes 1.65 m, and the hook is thrown 3 m.
+        if (to.kind === 'beam') expect(Math.hypot(to.u - from.u, to.v - from.v) / M).toBeLessThan(3);
+        else if (from.kind === 'beam') expect(way[i - 1].kind).toBe('ledge');
+        else expect(effortOf([from, to])).toBeLessThanOrEqual(1.65);
+      });
+      // Every hold is a thing of its own on the wall.
+      const own = climb.holds.filter(({ kind }) => kind !== 'top');
+      own.forEach((one, i) => own.slice(0, i).forEach((other) => expect(Math.hypot(one.u - other.u, one.v - other.v) / M).toBeGreaterThan(0.5)));
+    }
+  });
+
+  it('are harder round by round: longer gaps, more that gives, and a guard from the third', () => {
+    const about = ROUNDS.map((round) => {
+      const climbs = Array.from({ length: 40 }, (_, seed) => layHolds(flatWall(), round, seed)!);
+      const all = climbs.flatMap(({ holds }) => holds.filter(({ kind }) => kind !== 'top'));
+      const gaps = climbs.flatMap(({ holds }) => holds.filter(({ isOnWay }) => isOnWay)).flatMap((to, i, way) => (i && way[i - 1].kind !== 'top' && to.kind !== 'beam' && way[i - 1].kind !== 'beam' ? [effortOf([way[i - 1], to])] : []));
+      return { gap: gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length, soft: all.filter(({ kind }) => kind === 'loose' || kind === 'ivy').length / all.length };
+    });
+    for (let i = 1; i < 5; i++) {
+      expect(about[i].gap).toBeGreaterThan(about[i - 1].gap);
+      expect(about[i].soft).toBeGreaterThan(about[i - 1].soft);
+    }
+  });
+
+  it('are the same for the same wall, round and seed, and others for another', () => {
+    const [one, same, other] = [5, 5, 6].map((seed) => layHolds(flatWall(), 3, seed)!.holds);
+    expect(one).toEqual(same);
+    expect(one).not.toEqual(other);
+  });
+});
+
+/** How a kind of player does over a few climbs: the middle of what they get, from 0 to 1. */
+function middling(name: Parameters<typeof playerNamed>[0], round: Round): number {
+  const got = Array.from({ length: 9 }, (_, seed) => {
+    const climb = layHolds(flatWall(), round, seed)!;
+    const { result } = play(climb, playerNamed(name, climb, seed));
+    // Whoever plays, it ends.
+    expect(result).toBeDefined();
+    return result!.quality;
+  }).sort((a, b) => a - b);
+  return got[4];
+}
+
+describe('the skill of it', () => {
+  it('lets anybody up the first round who points and presses with care', () => expect(middling('careful', 1)).toBeGreaterThan(0.7));
+  it('is worth getting better at', () => {
+    const [master, careful, poor] = (['master', 'careful', 'poor'] as const).map((name) => middling(name, 3));
+    expect(master).toBeGreaterThan(careful + 0.1);
+    expect(careful).toBeGreaterThan(poor + 0.1);
+  });
+  it('takes a master to go up the last round well', () => {
+    expect(middling('master', 5)).toBeGreaterThan(0.7);
+    expect(middling('careful', 5)).toBeLessThan(0.7);
+  });
+  it('is no use pressing wildly', () => {
+    expect(middling('masher', 2)).toBeLessThan(0.35);
+    expect(middling('random', 2)).toBeLessThan(0.35);
+  });
+});
+
+describe('a wall to climb on a real castle', () => {
+  let dressed: DressedCastle;
+  let level: Level;
+  let climb: Climb;
+  beforeAll(() => {
+    dressed = dressCastle(firstPlan({ floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3, symmetry: 'none', entrance: 'any' }, 3));
+    level = createMeshLevel(castleSolids(dressed));
+    climb = climbIn({ dressed, level }, 3, 1)!;
+  });
+
+  it('has its holds on bare stone, within reach of the paws', () => {
+    expect(climb).toBeDefined();
+    for (const { kind, u, v } of climb.holds) {
+      if (kind === 'top') continue;
+      expect(isBare(climb.wall, u, v, metres(0.2))).toBe(true);
+      const { x, y, z, yaw } = placeOn(climb.wall, u, v, metres(0.5));
+      // Straight ahead of one who faces the wall there is stone, half a metre off.
+      expect(level.cast!(x, y, z, -Math.sin(yaw), 0, -Math.cos(yaw), 4)!.distance / M).toBeCloseTo(0.5, 0);
+    }
+  });
+
+  it('has no place for a hold where a banner hangs', () => {
+    const { u, v } = climb.holds[1];
+    const { x, z } = placeOn(climb.wall, u, v, 0);
+    // A banner a metre wide and two long, hung with its middle on one of the holds.
+    const banner = { at: [x, -z, v + M] as const, width: M, height: 2 * M };
+    const wallsWith = (covers: readonly Cover[]) => [...findWalls(dressed.storeys, level, { covers, leaves: new Set() })];
+    const isSame = (wall: ClimbWall) => wall.pieces[0].from[0] === climb.wall.pieces[0].from[0] && wall.pieces[0].from[1] === climb.wall.pieces[0].from[1];
+    expect(isBare(wallsWith([]).find(isSame)!, u, v, metres(0.2))).toBe(true);
+    expect(isBare(wallsWith([banner]).find(isSame)!, u, v, metres(0.2))).toBe(false);
+    // The castle's own are all told of.
+    expect(coversOf(dressed).filter(({ width }) => width > M).length).toBe(dressed.cloths.hung.filter(({ room, width }) => room === null && width > M).length);
+  });
+
+  it('comes over the top on to the wall-walk, with room to stand', () => {
+    const { arrival: { x, y, z } } = climb.top;
+    const here = dressed.storeys.at(Math.floor(y / 2 + 0.2) + 1, dressed.storeys.cellAt(x, -z));
+    expect(isRoom(here) && here.kind).toBe('wallWalk');
+    expect(fits(level, { x, y, z })).toBe(true);
+    expect(level.surfaceBelow(x, z, y + 0.1, y - 0.1)).toBeCloseTo(y, 2);
+  });
+
+  it('says where it begins, for a camera to come to: in the open, looking at the climber', () => {
+    const { body, camera } = climbStart(climb);
+    const [dx, dz] = [body.x - camera.x, body.z - camera.z];
+    const far = Math.hypot(dx, dz);
+    expect(far / M).toBeGreaterThan(3);
+    // The way it looks, by its yaw, is the way to the climber.
+    expect((-Math.sin(camera.yaw) * dx - Math.cos(camera.yaw) * dz) / far).toBeGreaterThan(0.9);
+    expect(level.cast!(camera.x, camera.y, camera.z, dx / far, 0, dz / far, far - 0.4)).toBeUndefined();
+  });
+});

@@ -1,0 +1,105 @@
+// What the player sees of a minigame besides the castle: the task and one line about this moment, the grip that is left,
+// what the button does, and at the end how it went. Words only, in the heist's own box and manner.
+import type { MinigameResult, Round } from './frame';
+import type { Playing } from './minigame';
+import './minigames.css';
+
+export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void }
+
+export interface MinigameHud {
+  show(playing: Playing): void;
+  /** The end, with what can be done next, if it is played by itself. */
+  end(playing: Playing, result: MinigameResult): void;
+  /** That a castle has no place for it. */
+  refuse(words: string): void;
+  hide(): void;
+}
+
+export const seconds = (time: number): string => (time < 59.5 ? `${Math.round(time)} s` : `${Math.floor(Math.round(time) / 60)}:${String(Math.round(time) % 60).padStart(2, '0')}`);
+const times = (count: number, one: string, many: string) => (count === 0 ? undefined : count === 1 ? one : `${count} ${many}`);
+
+export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameResult): string {
+  return [`${seconds(took)}, for ${seconds(par)} in the plan`, times(clean, 'one clean spring', 'clean springs'), times(mistakes, 'one fall', 'falls'), times(noises, 'heard once by a guard', 'times heard by a guard')]
+    .filter(Boolean).join(' · ');
+}
+
+export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, isAlone: boolean, handlers: HudHandlers): MinigameHud {
+  const make = <T extends HTMLElement>(tag: string, className: string, parent: HTMLElement) => {
+    const element = document.createElement(tag) as T;
+    element.className = className;
+    parent.append(element);
+    return element;
+  };
+  const box = make('div', '', page);
+  box.id = 'minigame';
+  box.setAttribute('role', 'status');
+  box.hidden = true;
+  const [task, clock] = [make('p', 'minigame-task', box), make('p', 'minigame-clock', box)];
+  const now = make('p', '', page);
+  now.id = 'minigame-now';
+  now.setAttribute('role', 'status');
+  const meter = make('div', '', page);
+  meter.id = 'minigame-meter';
+  meter.setAttribute('aria-hidden', 'true');
+  const left = make('span', '', meter);
+  const card = make('div', '', page);
+  card.id = 'minigame-card';
+  card.hidden = true;
+  const jumpWords = jump?.textContent ?? '';
+  const put = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
+
+  const button = (words: string, act: () => void, isFirst = false) => {
+    const own = make<HTMLButtonElement>('button', isFirst ? 'first' : '', card);
+    own.type = 'button';
+    own.textContent = words;
+    own.addEventListener('click', () => {
+      own.blur();
+      act();
+    });
+  };
+
+  return {
+    show(playing) {
+      card.hidden = true;
+      box.hidden = false;
+      page.classList.add('minigame');
+      const { says } = playing;
+      put(task, says.task);
+      put(clock, `${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
+      clock.classList.toggle('is-behind', playing.seconds > playing.par);
+      if (says.now) put(now, says.now);
+      now.classList.toggle('shown', says.now !== undefined);
+      meter.classList.toggle('shown', playing.meter !== undefined && playing.meter < 0.995);
+      meter.classList.toggle('low', (playing.meter ?? 1) < 0.3);
+      left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
+      if (jump) put(jump, playing.button);
+    },
+    end(playing, result) {
+      this.hide();
+      if (!isAlone) return;
+      card.replaceChildren();
+      card.hidden = false;
+      make('p', 'minigame-verdict', card).textContent = playing.verdict ?? '';
+      make('p', 'minigame-tally', card).textContent = tally(result);
+      button('Again', handlers.again, true);
+      if (playing.round < 5) button(`Round ${playing.round + 1}`, () => handlers.round((playing.round + 1) as Round));
+      if (playing.round > 1) button(`Round ${playing.round - 1}`, () => handlers.round((playing.round - 1) as Round));
+      button('Another wall', handlers.another);
+      button('All minigames', handlers.leave);
+    },
+    refuse(words) {
+      this.hide();
+      card.replaceChildren();
+      card.hidden = false;
+      make('p', 'minigame-verdict', card).textContent = words;
+      button('All minigames', handlers.leave, true);
+    },
+    hide() {
+      box.hidden = card.hidden = true;
+      now.classList.remove('shown');
+      meter.classList.remove('shown');
+      page.classList.remove('minigame');
+      if (jump) put(jump, jumpWords);
+    },
+  };
+}
