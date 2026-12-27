@@ -90,6 +90,7 @@ export interface HeistPlay {
   readonly isCrownOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
+  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken. */
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
@@ -112,6 +113,8 @@ export interface HeistPlay {
   tryCut(): void;
   /** The crew who are not being played, where each is: waiting at their way in, or where their last beat left them. */
   others(): { who: CrewName; at: Spot; /** What they do besides standing there. */ doing?: Doing }[];
+  /** At the bars of somebody who sees the player, by their face: for a light to see them by. */
+  readonly atBars: { x: number; y: number; z: number } | undefined;
   /** Something one of the crew has to say now, once: a whisper through the bars. */
   takeLine(): { words: string; who: CrewName } | undefined;
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
@@ -738,6 +741,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     others() {
       return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) ? { doing: behindBars(who) } : {}) }));
     },
+    get atBars() {
+      const [who] = seenBy;
+      const cell = who && prisoners.get(who);
+      if (cell === undefined) return undefined;
+      const { door } = castle!.dungeon!.cells[cell];
+      return { x: door.x - Math.sin(door.yaw) * 0.03, y: door.y + 0.62, z: door.z - Math.cos(door.yaw) * 0.03 };
+    },
     takeLine() {
       const said = line;
       line = undefined;
@@ -945,6 +955,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const beat = plan?.beats[i];
       if (!beat || !graph) return undefined;
       const end = beat.route.path.at(-1)!;
+      // Somebody is let out by the keys, and then at their door.
+      const [dungeon, { friend }] = [castle?.dungeon, beat];
+      if (friend && dungeon) {
+        const [{ x, z, yaw }, far] = dungeon.keys.isTaken ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
+        return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
+      }
       const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];
       const stand = beat.item?.stand;
       return stand ? { x: stand.x, y, z: -stand.y } : { x: graph.x[end], y, z: -graph.y[end] };

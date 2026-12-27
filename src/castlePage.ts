@@ -60,7 +60,7 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
-import { aloud, WARNINGS } from './heist/spoken';
+import { aloud, beginning, GROANS, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
@@ -245,7 +245,7 @@ const keyLight = createKeyLight();
 /** The share of it that is left near a wall or a pillar, which it would burn white. */
 const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1, Math.max(0.06, (castle?.level.nearest(x, z, y - 0.4, y + 0.4, 0.9)?.distance ?? 0.9) / 0.9) ** 1.5);
 /** How strong it is in a shot: more under the open sky, where nothing gives it back. */
-const KEY = { inside: 1.1, outside: 1.5 } as const;
+const KEY = { inside: 1.1, outside: 1.5, bars: 0.16 } as const;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
@@ -366,6 +366,8 @@ addEventListener('heist-says', (event) => {
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
+// A guard has one of the crew (src/heist/capture.ts).
+addEventListener('heist-capture', (event) => { if ((event as CustomEvent<{ phase: string } | undefined>).detail?.phase === 'led off') narrator.warn(GROANS); });
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -691,6 +693,8 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
+/** Whether a minigame had the player in the picture before. */
+let wasInGame = false;
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -736,7 +740,10 @@ function walkAndDraw(now: number) {
       if (change) scenes.begin(change, seenFrom, walk.player, motion!.facing);
     }
     heistMusic.follow(heistPlay, fox.animal.name);
-    narrator.follow(seconds, isInMinigame || opening.hasPlayer && !isClimbing ? undefined : heistPlay.toSay);
+    narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
+    // One line as each minigame begins, but for the opening's climb.
+    if (isInMinigame && !wasInGame && heistPlay.isOn && !opening.hasPlayer) narrator.warn(beginning(minigames.playing?.intro));
+    wasInGame = isInMinigame;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing || scenes.isPlaying;
@@ -773,7 +780,9 @@ function walkAndDraw(now: number) {
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
-    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
+    const { atBars } = heistPlay;
+    if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
+    else keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();

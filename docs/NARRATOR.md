@@ -11,10 +11,11 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **Once for each step.** A step is a room of the way, or a floor passed on a stair. The words on the page follow the player ("ahead on your left", then "just here"); the voice does not say them again.
 - **Briefly to one who walks** (`forTheEar`). A room is crossed in about two seconds and a whole line takes four, so a way out close by is only which and where: *"The door on your left."*
 - **The whole line** when the player has stood still for 5 seconds, and once more at 14, as it is by then, with the help it has grown. And at once when they press the words.
-- **A new line cuts off the old one**, but for a phrase that ends within half a second; a wrong turn cuts off even that. A line that comes a second late is dropped. Late or wrong is worse than silent.
+- **A new line cuts off the old one**, but for a phrase that ends within half a second; a wrong turn cuts off even that. A direction that comes a second late is dropped, for late or wrong is worse than silent; a line of the table or the plan is given four.
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. Quickly, now."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
 - **Sums are for the eye** (`aloud`): the offer is *"Leave now, or go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
+- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. When a guard has one of the crew (`heist-capture`) he says *"Oh no."*
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
