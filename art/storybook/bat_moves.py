@@ -10,7 +10,7 @@ ground, so that the feet stay where they are put. `loops` goes round.
 import math
 import numpy as np
 import bat_shape as F
-from acting import Actor, ease, hold, keys, lifted, repertoire, step, wave
+from acting import Actor, Taking, through, ease, hold, keys, lifted, repertoire, step, wave
 from crewkit import A, euler, lerp, turn_to, unit
 
 CLIPS, clip = repertoire()
@@ -664,3 +664,114 @@ def sit(t):
     a.curl(.5)
     a.swivel((2, 4 + 34 * l), (3, 10 * lean))
     return a.cloak(1.05, .90, sway=(0, .05, 0), hem=.12, full=1.15)
+
+
+# ---------------------------------------------------------------- for the scenes of a heist
+
+HELD = (.100, -.315, SHOULDER + .040)
+
+
+def taking(t, h):
+    """As from an altar: a bow to it, two paws, and up with it before its face, wings a little open behind."""
+    k = Taking(t)
+    low = 1 - (h - .6) / .3
+    a = body(at=(0, -.010 * k.lean, -.008 + .014 * k.lean * (1 - low) - .012 * low * k.lean), hips=(k.lean * (8 + 14 * low), 0, 0), spine=(k.lean * 4, 0, 4 * k.look), chest=(6 * k.lean - 5 - 4 * k.up, 0, 5 * k.look), neck=(2 - 2 * k.lean, 0, 0))
+    a.foot('L', .080, -.030, 0, 22 * k.lean * (1 - low), 2).foot('R', .075, .030, 0, 24 * k.lean, 2, 8 * k.lean)
+    a.level_head((10 * k.lean * low - 4 + 11 * k.up, 10 * k.look - 4 * k.up, -5 * k.look), .9)
+    a.take(k, (.085, -.205, .565), (.095, -m(.36), m(h + .082)), HELD, bend=(1, .5, -.5), rest_d=((-.5, -.8, -.2), (-1, .2, .1)))
+    a.curl(.15 + .45 * k.grip)
+    a.swivel((8 * k.lean - 4 * k.up, 0), (8 * k.lean - 4 * k.up, 18 * k.look), 6 * k.lean)
+    return a.cloak(.45 + .12 * k.up, sway=(0, .02 + .04 * k.lean, 0)).off_floor()
+
+
+clip('take', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .6))
+clip('take high', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .9))
+
+
+@clip('put away', .9, 30, marks={'gone': .42})
+def put_away(t):
+    """The wings close over it, and open: nothing. A conjuror could not do it better, and it knows that."""
+    shut = float(keys(t, (0, 0), (.40, 1), (.52, 1), (.80, 0), (1, 0)))
+    off = ease((t - .54) / .42)
+    a = body(at=(.006 * off, .006 * off, -.008 - .010 * shut), hips=(-3 * off + 3 * shut, 4 * off, 4 * off), spine=(5 * shut - off, -3 * off, 0), chest=(-9 + 14 * shut + 3 * off, -2 * off, -off), neck=(2, 0, 0))
+    feet(a, (lerp(.080, .100, off), lerp(-.030, -.050, off)), (lerp(.075, .070, off), lerp(.030, .020, off)), 14 * off - 2)
+    a.level_head((7 * (1 - off) + 7 * shut - 5 * off, 6 * off - 4 * (1 - off), -12 * off), .9)
+    ends = {'L': A(.270, -.120, .500), 'R': A(*CLASP['R'])}
+    d_end = {'L': (A(.65, -.6, .30), A(0, -.4, 1)), 'R': (A(-.65, -.45, .35), A(-.3, .8, .1))}
+    go = ease(t / .42)
+    for s in 'LR':
+        at = lerp(lerp(A(*HELD), A(.045, -.185, SHOULDER - .110), go), ends[s], off) + A(.05, -.03, 0) * math.sin(math.pi * off)
+        a.hand(s, at, (1, .4, -.55), lerp(lerp(A(-.35, -1, .25), A(-.9, -.5, .1), go), d_end[s][0], off), lerp(lerp(A(-1, .12, .15), A(-.3, 1, 0), go), d_end[s][1], off))
+    a.curl(.60 - .45 * off, .60 - .10 * off)
+    a.swivel((4 + 10 * shut, 4 * off), (4 + 10 * shut, -2 * off), 8 * shut)
+    return a.cloak(lerp(lerp(.57, .02, shut), .80, off), lerp(lerp(.57, .02, shut), .10, off), sway=(.030 * off, .02 * (1 - shut), 0))
+
+
+@clip('wave on', 1.5, 36)
+def wave_on(t):
+    """It holds its whole wing open like a door, and bows a little to whoever goes through."""
+    up = float(keys(t, (0, 0), (.08, -.10), (.32, 1.04), (.40, 1), (.52, .50), (.64, 1.04), (.80, 1), (1, 0)))
+    bow = float(keys(t, (0, 0), (.36, 0), (.56, 1), (.74, 1), (1, 0)))
+    u = max(0, up)
+    a = body(at=(.006 - .012 * u, .006, -.008 - .010 * bow), hips=(-3 + 12 * bow, 4 - 4 * u, 4), spine=(-1 + 4 * bow, -3, 0), chest=(-6 + 6 * bow, -2, -1 - 4 * u), neck=(2, 0, 0))
+    feet(a, (.100, -.050), (.070, .020), 14)
+    a.level_head((-5 + 15 * bow, 7 - 9 * bow, -12 + 50 * u), .9)
+    clasped(a, 'R')
+    a.hand('L', lerp(A(.270, -.120, .500), A(.395, -.075, .640), up), (.5, .7, -.6), lerp(A(.65, -.6, .30), A(.90, -.35, .10), up), lerp(A(0, -.4, 1), A(0, -.6, .8), up))
+    a.curl(.15 - .1 * u, .5)
+    a.swivel((2 + 12 * bow, 4), (4 + 12 * bow, -2), 10 * bow)
+    a.cloak(.80, .10, sway=(.030, .02, 0))
+    if u > 0:
+        blend(a, 'L', u, *SPREAD)
+    return a.off_floor()
+
+
+# ---------------------------------------------------------------- on its wings
+
+def aloft(t, beat, late, pitch=62., drop=0.):
+    """Level on the air, its legs out behind; `beat` is how high its wings are, from -1 to 1, and `late` how high their tips."""
+    a = body(at=(0, .10, .12 - drop), hips=(pitch, 0, 0), spine=(-8, 0, 0), chest=(-14, 0, 0), neck=(-16, 0, 0))
+    a.level_head((-3, 0, 0), .95)
+    R = a.p.solved['hips'][0]
+    for s, sg in (('L', 1), ('R', -1)):
+        a.leg(s, a.p.solved['hips'][1] + R @ A(sg * .058, .040, -.238), (0, -1, -.2), R @ euler(54, 0, 0))
+    a.curl(.05)
+    return a
+
+
+@clip('fly', .52, 24, loops=True)
+def fly(t):
+    """Wings beating, all the way up and all the way down; the tips are behind, and the body goes up as they come down."""
+    beat, late = wave(t, 0), wave(t, .14)
+    down = max(0, -wave(t, .25))
+    a = aloft(t, beat, late, 60 - 5 * cos(t), .035 * wave(t, -.10))
+    for s in 'LR':
+        # Drawn in a little on the way up.
+        # Lying on the air, up is towards its back.
+        a.hand(s, (.385 - .045 * down, -.05 + .200 * beat, .660), (.3, .8 - 1.2 * beat, -.4), (.85, -.10 + .65 * beat, .10), (0, -.4, -1))
+        a.fan(s, (.10, .52, -1), (.48, .40 + .25 * late, -.86), (.80, .16 + .60 * late, -.45), (.95, .04 + .85 * late, .02), (.86, 0 + .85 * late, .46), bend=(-.10 * down, .05 - .40 * wave(t, .02), 0))
+    a.swivel((30, -4), (30, -4), 12 + 6 * late)
+    return a
+
+
+def gliding(t, bank=0.):
+    """Held out to their tips, and as still as it can keep them: the web trembles at the edge. `bank` drops the wing on that side
+    and lifts the other, and its head goes round to where it is going. The body's own lean is left to whoever flies it."""
+    b, v = wave(t), wave(t, .2, 5)
+    a = aloft(t, 0, 0, 62 + 1.2 * b, .008 * b)
+    for s, sg in (('L', 1), ('R', -1)):
+        low = bank * sg
+        # Lying on the air, down is towards its belly.
+        a.hand(s, (.405 - .04 * max(0, low), -.05 - .130 * low, .660 + .008 * b), (.3, .8, -.4), (.95, -.15 - .30 * low, .15), (0, -.4, -1))
+        a.fan(s, (.10, .46, -1), (.52, .38 - .12 * low, -.90), (.86, .22 - .24 * low, -.52), (1, .04 - .32 * low, .02), (.90, .02 - .34 * low, .50), bend=(0, .10 - .06 * low + .035 * v, 0))
+    a.level_head((-3 + 3 * abs(bank), -14 * bank, 24 * bank), .95)
+    R = a.p.solved['hips'][0]
+    for s, sg in (('L', 1), ('R', -1)):
+        # The feet go over to the other side, as a rudder does.
+        a.leg(s, a.p.solved['hips'][1] + R @ A(sg * .058 - .050 * bank, .040, -.238), (0, -1, -.2), R @ euler(54, 0, 0))
+    return a.swivel((26 + 8 * bank, -4), (26 - 8 * bank, -4), 10 + 3 * b)
+
+
+clip('glide', 3.2, 32, loops=True)(gliding)
+clip('bank left', 3.2, 32, loops=True)(lambda t: gliding(t, 1))
+clip('bank right', 3.2, 32, loops=True)(lambda t: gliding(t, -1))
