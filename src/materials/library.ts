@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { brushwork, type BrushworkLook } from './brushwork';
 import { boxHedge, gravel } from './garden';
 import { meadowGrass } from './grass';
+import { USUAL_STONE, type HouseStone } from './houseStone';
 import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
@@ -25,7 +26,7 @@ export const TILING_MATERIALS = {
   'Meadow grass': meadowGrass,
   Gravel: gravel,
   'Box hedge': boxHedge,
-} satisfies Record<string, (seed: number) => Surface>;
+} satisfies Record<string, (seed: number, stone: HouseStone) => Surface>;
 
 export type MaterialName = keyof typeof TILING_MATERIALS;
 export const MATERIAL_NAMES = Object.keys(TILING_MATERIALS) as MaterialName[];
@@ -54,9 +55,10 @@ const VARIED: Partial<Record<MaterialName, 'tones' | 'patches'>> = {
   'Chequered tile floor': 'tones', 'Plank floor': 'tones', 'Roof slates': 'tones', 'Meadow grass': 'tones', Gravel: 'tones', 'Box hedge': 'tones', 'Rough timber': 'patches',
 };
 
-export function tilingSurface(name: MaterialName, seed: number): Surface {
+/** `stone` is what the castle of a house is built of. The materials that have no part in that are the same for all. */
+export function tilingSurface(name: MaterialName, seed: number, stone: HouseStone = USUAL_STONE): Surface {
   const own = deriveSeed(seed, name);
-  const [surface, strokes] = [TILING_MATERIALS[name](own), deriveSeed(own, 'brushwork')];
+  const [surface, strokes] = [TILING_MATERIALS[name](own, stone), deriveSeed(own, 'brushwork')];
   if (VARIED[name] === 'tones') return brushworkWithTones(surface, strokes, BRUSHWORK[name]);
   surface.isInPatches = VARIED[name] === 'patches';
   return brushwork(surface, strokes, BRUSHWORK[name]);

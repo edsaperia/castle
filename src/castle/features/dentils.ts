@@ -1,4 +1,6 @@
 // The dentils under the castle's ledges, over its grand doorways and round its tall rooms (docs/DENTILS.md).
+import { houseOf } from '../../houses';
+import { stoneOf } from '../../materials/houseStone';
 import { dentilRelief } from '../../materials/dentils';
 import { layDentils, type Dentils } from '../dentils';
 import { createDentilsView } from '../dentilsView';
@@ -13,7 +15,7 @@ export const dentils = feature({
 
   make: layDentils,
   meshes: ({ relief }) => (relief ? [relief] : []),
-  paint: dentilRelief,
+  paint: (seed) => dentilRelief(seed, stoneOf(houseOf(seed))),
 
   view: ({ materials, isPhone }) => ({ castle: { dressed }, picture }) => {
     const { relief, courses } = dressed.dentils;
