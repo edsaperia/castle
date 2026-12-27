@@ -83,8 +83,8 @@ await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!
 assert.equal(await page.locator('#minigame').isVisible(), false);
 step('Start again begins it afresh, and stops one that is under way');
 
-// The bat's first scene begins in the sky. Seed 12's second beat is the bat's.
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=12&time=night&season=summer&weather=clear');
+// The bat's first scene begins in the sky. Seed 3's second beat is the bat's.
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=3&time=night&season=summer&weather=clear');
 await until('heist.plan?.beats[1].comesIn', 120_000);
 assert.equal(await read('heist.plan.beats[1].who'), 'bat');
 const own = await read<{ x: number; y: number; z: number }>('heist.spotOf("bat")');

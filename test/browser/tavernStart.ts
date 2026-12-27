@@ -186,7 +186,12 @@ async function setOut() {
   await until('over');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
-  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+  // Whoever came in at the end of a passage has a wall before them, and turns first, as a player would.
+  for (let turns = 0; await page.evaluate(() => (window as any).castleChecks.heist.clock.state) !== 'running'; turns++) {
+    assert.ok(turns < 60, 'nobody sets out, whichever way they turn');
+    await page.waitForTimeout(1500);
+    if (turns % 3 === 2) await page.evaluate(() => { const { face, player } = (window as any).castleChecks; face(player().yaw + Math.PI / 2); });
+  }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 // The page catches the first cut itself, as it begins, and holds it: it can begin and end while a script asks after it.
