@@ -22,7 +22,7 @@ import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import { createWalk, type View, type Walk } from '../player/walk';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
-import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
+import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
@@ -355,7 +355,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
     const player = foothold?.player ?? at.start;
     const camera = begins ? begins.camera : foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
-    flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
+    const fox = { x: player.x, y: player.y + 0.6, z: player.z };
+    const { above } = begins ?? {};
+    const toAbove = above && (yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: above, fox }, at.level));
+    flight = toAbove ? thenLookDown(toAbove, camera) : yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox }, at.level);
     yield;
     waiting?.dispose();
     waiting = flight && tavern && createWaiting(at, flight);

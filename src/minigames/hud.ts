@@ -78,7 +78,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       const { says } = playing;
       put(task, says.task);
       put(clock, isInHeist ? says.left ?? '' : `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
-      clock.classList.toggle('is-behind', !isInHeist && playing.seconds > playing.par);
+      clock.classList.toggle('is-behind', !isInHeist && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);

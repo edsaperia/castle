@@ -98,6 +98,17 @@ describe('the open window of a heist’s castle', () => {
     expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.climbTo!.room });
   });
 
+  it('is come to sooner with care than by hammering the button, whether the stick is pushed or not', () => {
+    const secondsOf = (name: 'careful' | 'masher' | 'hammerer') => [1, 2, 3].reduce((sum, seed) => sum + play(climb, playerNamed(name, climb, seed)).time, 0) / 3;
+    const careful = secondsOf('careful');
+    expect(secondsOf('masher')).toBeGreaterThan(careful);
+    expect(secondsOf('hammerer')).toBeGreaterThan(careful * 1.3);
+  });
+
+  it('is never said to be late, for nothing hangs on how long it takes', () => {
+    expect(climbing({ dressed, level } as OpenCastle, climb).isUnhurried).toBe(true);
+  });
+
   it('is gone in at over its sill: up on to it, and then down', () => {
     const playing = climbing({ dressed, level } as OpenCastle, climb) as ReturnType<typeof climbing> & { run: ReturnType<typeof startClimb> };
     const next = playerNamed('practised', climb, 1);

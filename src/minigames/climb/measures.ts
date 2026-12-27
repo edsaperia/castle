@@ -23,6 +23,10 @@ export const LEAST_FLIGHT = 0.3;
 export const SPRING = { further: 1.32, faster: 1.2, more: 0.05, most: 4 } as const;
 /** A leap pressed far too soon, in the air, is a fumble: the paws need this long before they can leap again. */
 export const FUMBLE = 0.45;
+/** And a fumble costs so much of the grip, so that pressing without looking wears the paws out. */
+export const FUMBLE_TIRES = 0.09;
+/** Each in a row costs that much more than the last, up to so many times it. */
+export const FUMBLES_COUNTED = 4;
 /** A hold within so many leaps, the way the stick points, is told of as too far. */
 export const IN_SIGHT = 2;
 /** With no hold where the stick points, the paws feel about for this long. */
