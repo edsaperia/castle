@@ -282,14 +282,14 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const isTurned = who === 'fox' ? to.at[0] > wide * 0.58 : who === 'dachshund' && to.at[0] < wide * 0.42;
       put('paw', who, [to.at[0] + BACK[who][0] * off * (isTurned ? -1 : 1), to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5), isTurned);
     };
-    if (isEnd || !tip) return;
-    if (offer) {
+    if (isEnd) return;
+    if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
       reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
       return;
     }
     const isBack = share(0, 0.32, on);
-    if (last && isBack < 1) reach(last.who, tip, Math.min(share(-0.25, 0, way), 1 - isBack), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : tick < 1 ? 0.006 * Math.abs(Math.sin(tick * 9)) : 0);
+    if (last && tip && isBack < 1) reach(last.who, tip, Math.min(share(-0.25, 0, way), 1 - isBack), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : tick < 1 ? 0.006 * Math.abs(Math.sin(tick * 9)) : 0);
     if (next) {
       const i = placed.findIndex(({ who }) => who === next.who);
       const [u, v] = spots[i] ?? next.at;
