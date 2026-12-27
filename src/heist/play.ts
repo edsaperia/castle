@@ -359,6 +359,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     castle?.dungeon?.reset();
+    castle?.snuffed.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);

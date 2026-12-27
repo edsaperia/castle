@@ -2,6 +2,7 @@
 // down behind Bat as he flies it, and the hall goes dark a candle at a time.
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Doing } from '../../crew/acts';
+import type { Snuffed } from '../../castle/snuffed';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
@@ -25,11 +26,13 @@ const OFF_STONE = metres(0.25);
 const ease = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { run: SwoopRun; over: View } {
+/** `snuffed` is where the castle keeps which of its candles are out: they go out there as he goes by, and stay so. */
+export function swooping(hall: Hall, level: Pick<Level, 'cast'>, snuffed?: Snuffed): Playing & { run: SwoopRun; over: View } {
   const run = startSwoop(hall);
   const over = overHall(hall);
   const ears = createSwoopEars(run);
   let view: SwoopView | undefined;
+  let told = 0;
   /** How far down behind him the camera is, from 0 over the hall to 1. */
   let down = 0;
   const fingers = new Set<number>();
@@ -82,6 +85,12 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     isByTouch: true,
     tick(seconds, asked) {
       run.tick(seconds, { isHeld: asked.isHeld || isDown(asked.touches), touches: (asked.touches ?? []).map(({ kind, x, y }) => ({ kind, at: underFinger(over, { x, y }, hall.y) })) });
+      for (; told < run.happenings.length; told++) {
+        const { kind, candle } = run.happenings[told];
+        if (kind !== 'out') continue;
+        const { x, z, reach } = hall.candles[candle!];
+        snuffed?.put(hall.room, x, -z, reach);
+      }
     },
     get body() {
       const { at, yaw, doing: does } = run;
@@ -120,7 +129,12 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     get ends() { return run.ends; },
     others: [],
     // On his face as he bows.
-    get shines() { return stays && run.doing === 'bows' ? { x: run.at.x + (stays.x - run.at.x) * 0.45, y: run.at.y + metres(1.5), z: run.at.z + (stays.z - run.at.z) * 0.45 } : undefined; },
+    get shines() {
+      if (!stays || run.doing !== 'bows') return undefined;
+      const { x, y, z } = run.at;
+      const near = metres(0.85) / Math.max(metres(0.85), Math.hypot(stays.x - x, stays.z - z));
+      return { x: x + (stays.x - x) * near, y: y + metres(1.6), z: z + (stays.z - z) * near };
+    },
     heard: ears,
     draw(stage, seconds) { (view ??= createSwoopView(stage, run, over)).draw(run, seconds, 1 - ease((down - 0.55) / 0.45)); },
     dispose() {
@@ -136,15 +150,21 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
   }
 }
 
+/** Begun again, its candles burn again. */
+function relit(castle: OpenCastle, hall: Hall) {
+  castle.snuffed.clear(hall.room);
+  return swooping(hall, castle.level, castle.snuffed);
+}
+
 export const swoop: Minigame = {
   name: 'swoop',
   label: 'One swoop',
-  beginLaid: (castle, laid) => swooping(laid as Hall, castle.level),
+  beginLaid: (castle, laid) => relit(castle, laid as Hall),
   begin(castle: OpenCastle, round, seed, room) {
     const search = findHall(castle, round, seed, room);
     for (;;) {
       const { done, value } = search.next();
-      if (done) return value && swooping(value, castle.level);
+      if (done) return value && relit(castle, value);
     }
   },
 };

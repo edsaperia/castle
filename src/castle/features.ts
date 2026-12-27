@@ -6,6 +6,7 @@ import type { Furnishings } from './furnish';
 import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
+import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
@@ -67,6 +68,7 @@ export const FEATURES: readonly AnyFeature[] = [
   chapel,
   crypts,
   furnishings,
+  candlelit,
   dungeon,
   gaoler,
   garden,
