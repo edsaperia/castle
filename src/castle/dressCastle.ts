@@ -52,6 +52,8 @@ export interface CastleWindow {
   top: number;
   /** Its glass, as a number in the castle's `glass`. */
   tile: number;
+  /** One of a heist's crew climbs in by it: its casements stand open. */
+  isOpen?: boolean;
 }
 
 /** What the castle's own walls and roofs tell of themselves, once they stand. */
@@ -289,6 +291,7 @@ class Dresser {
   private chooseWindows() {
     const { storeys, plan } = this;
     // Who comes in from above has a window to come in by.
+    const climbedTo = new Set((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.asked.wayIn === 'by a window' ? [stop.room] : [])));
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
     for (const room of plan.rooms) {
       if (room.openToSky || room.kind === 'cloister') continue;
@@ -319,7 +322,7 @@ class Dresser {
             }));
             if (point < (count > 1 ? 0 : foot) + width + 0.1) return;
             const [low, high] = [(floor - 1) * FLOOR + foot, (floor + count - 2) * FLOOR + point];
-            const window = { room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high, tile: this.glassOf(room, `${id} ${i} ${floor}`, width, high - low) };
+            const window = { room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high, tile: this.glassOf(room, `${id} ${i} ${floor}`, width, high - low), ...(climbedTo.has(room.id) && wayIn?.cell === id && wayIn.beyond === side.beyond && floor === room.floor ? { isOpen: true } : {}) };
             this.windows.push(window);
             const springing = point - (width * Math.sqrt(3)) / 2;
             const holes: Hole[] = count === 1 ? [{ width, springing, top: point, sill: foot }] : [
@@ -405,7 +408,7 @@ class Dresser {
       // Over a gorge, a wall ends where the vault under it begins.
       const footing = floor > 1 || storeys.isOverChannel(id) && storeys.isOverChannel(side.beyond) && plan.channel!.lowest === 1 ? 0 : storeys.isOverRoom(centre) ? -OVER_ROOM : -FOOTING;
       const foot = indoors ? -drop : !hole ? footing : 0;
-      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening === null || !['arcade', 'narrowArcade', 'railing', 'railingOnBase', 'cloisterArch'].includes(stand.opening) });
+      halfWall(maker, frame, { material: 'Ashlar wall', mitres, hole, foot, bands: indoors ? undefined : this.lightBands(floor, id, side), glass: window && !stand.opening && !window.window.isOpen ? this.glassIn(window.window, side.length, base, indoors) : undefined, surround: stand.opening === null || !['arcade', 'narrowArcade', 'railing', 'railingOnBase', 'cloisterArch'].includes(stand.opening) });
       if (indoors && stand.opening && hole && (floor > here.floor || drop > 0)) {
         // The way's own floor, over the wall below it, running a little under the floors on both sides. Up in a hall there is no floor below a grille on this side, and it stops at the wall.
         const [near, far] = [(side.length - hole.width) / 2, (side.length + hole.width) / 2];

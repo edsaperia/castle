@@ -90,7 +90,7 @@ export function parOf({ holds, round }: Climb): number {
 }
 
 export function startClimb(climb: Climb): ClimbRun {
-  const { holds, round, wall, seed } = climb;
+  const { holds, round, wall, seed, starts } = climb;
   const own = CLIMB[round];
   const rng = createRng(seed * 31 + round);
   const par = parOf(climb);
@@ -100,8 +100,8 @@ export function startClimb(climb: Climb): ClimbRun {
   const touched = new Map<number, number>();
 
   let time = 0;
-  let doing: Doing = { kind: 'holds', hold: 0, since: -10 };
-  let spot: Spot = { u: holds[0].u, v: holds[0].v };
+  let spot: Spot = { u: holds[starts].u, v: holds[starts].v };
+  let doing: Doing = { kind: 'holds', hold: starts, since: -10 };
   let grip = 1;
   let [streak, falls, noises, clean, leaps] = [0, 0, 0, 0, 0];
   let lastLedge = 0;
@@ -149,8 +149,8 @@ export function startClimb(climb: Climb): ClimbRun {
 
   /** Before the first leap, with the stick let go: the first hold of the way, so that one who only presses begins well. */
   function firstHold(push: Spot): number | undefined {
-    if (leaps > 0 || doing.kind !== 'holds' || doing.hold !== 0 || Math.hypot(push.u, push.v) > PUSH) return undefined;
-    const first = holds.findIndex(({ isOnWay }, i) => i > 0 && isOnWay);
+    if (leaps > 0 || doing.kind !== 'holds' || doing.hold !== starts || Math.hypot(push.u, push.v) > PUSH) return undefined;
+    const first = holds.findIndex(({ isOnWay }, i) => i > starts && isOnWay);
     return first > 0 && effort(holds[first].u - spot.u, holds[first].v - spot.v) <= LEAP ? first : undefined;
   }
 

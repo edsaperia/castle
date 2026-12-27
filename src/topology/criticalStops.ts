@@ -32,7 +32,7 @@ export function floorsFor(stops: readonly CriticalStop[], ways: readonly Critica
     const choices = ON_GROUND.has(stop.purpose) ? [1] : stop.purpose === 'crown room' ? [floors]
       // The wall-walk is on one of these, whichever the walls come out with.
       : stop.purpose === 'wall-walk' ? [2, 3].filter((floor) => floor <= floors)
-        : stop.wayIn === 'from above' && floors > 1 ? floorsOf(stop.where.height === 'ground' ? 'high' : stop.where.height, floors) : floorsOf(stop.where.height, floors);
+        : (stop.wayIn === 'from above' || stop.wayIn === 'by a window') && floors > 1 ? floorsOf(stop.where.height === 'ground' ? 'high' : stop.where.height, floors) : floorsOf(stop.where.height, floors);
     const next: typeof best = new Map();
     for (const floor of choices) {
       const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : 0;

@@ -1,12 +1,14 @@
 // What a finished floor plan has of the critical route it was asked for (docs/CRITICAL_ROUTE.md).
 import { completeCells } from '../grid/grid';
-import type { Climb, CriticalRoute, CriticalStop, CriticalWay, StopPurpose } from '../recipe/criticalRoute';
-import { floorsFor } from '../topology/criticalStops';
+import type { Climb, CriticalRoute, CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import { floorsFor, floorsOf } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
 import type { CriticalAnswer, FloorPlan, Fork, Room, WayOn } from './floorPlan';
 
 /** Corridors one after another are passed as one. */
 const CORRIDORS: ReadonlySet<Room['kind']> = new Set(['corridor', 'bridge', 'wallWalk']);
+/** The ways in that have a side of a room to come in by. */
+const COME_IN_BY: ReadonlySet<WayIn> = new Set(['over the wall', 'by a window', 'from above']);
 /** Not rooms to stop in. */
 const NOT_STOPS: ReadonlySet<Room['kind']> = new Set([...CORRIDORS, 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'gateHall', 'topRoom']);
 
@@ -96,6 +98,12 @@ const besides = (cell: string) => {
   const [u, v] = cornerOf(cell);
   return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => `${(u + a) % 2 === 0 ? 'main' : 'gap'}:${u + a},${v + b}`);
 };
+/**
+ * A window to climb to has at least so many clear storeys of wall under it, 12 m, open air for so many cells straight out,
+ * 7 m, and so many more sides of straight wall beside its own. More clear storeys than `MOST_CLEAR` are no better.
+ */
+const CLIMB_TO = { clear: 3, far: 2, mostFar: 6, wide: 1 } as const;
+const MOST_CLEAR = 5;
 const farOut = (cell: string) => Math.hypot(...cornerOf(cell));
 const octagonsOf = (plan: FloorPlan) => new Set(completeCells(plan.floors[0].cuts).filter(({ shape }) => shape === 'octagon').map(({ id }) => id));
 /** How many cells it is from one to each other over these. */
@@ -130,6 +138,31 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
   /** The sides of a room that have only open air beyond them, wide enough to come in by. On the wall, only those away from the castle's middle. */
   const entriesOf = ({ kind, floor, cells }: Room) => cells.filter((cell) => !octagons.has(cell)).flatMap((cell) => besides(cell)
     .filter((beyond) => !octagons.has(beyond) && !isTaken.has(`${floor} ${beyond}`) && (kind !== 'wallWalk' || farOut(beyond) > farOut(cell))).map((beyond) => ({ cell, beyond })));
+  /** How many storeys of clear wall there are under a side of a room: the building's own wall, with open air before it. */
+  const clearUnder = ({ floor }: Room, cell: string, beyond: string) => {
+    let clear = 0;
+    while (floor - clear > 1 && !isTaken.has(`${floor - clear - 1} ${beyond}`) && isTaken.has(`${floor - clear - 1} ${cell}`)) clear++;
+    return clear;
+  };
+  /** How well a side of a room would do to be climbed to, or 0 if it would not: a tall straight wall under it, with open air before it. */
+  const climbable = (room: Room, cell: string, beyond: string) => {
+    const clear = clearUnder(room, cell, beyond);
+    if (clear < CLIMB_TO.clear) return 0;
+    const [[u, v], [x, y]] = [cornerOf(cell), cornerOf(beyond)];
+    const [a, b] = [x - u, y - v];
+    const named = (p: number, q: number) => `${p % 2 === 0 ? 'main' : 'gap'}:${p},${q}`;
+    const floors = Array.from({ length: CLIMB_TO.clear }, (_, i) => room.floor - 1 - i);
+    const before = [room.floor, ...floors];
+    const isOpen = (id: string) => !octagons.has(id) && floors.every((floor) => !isTaken.has(`${floor} ${id}`));
+    const isWall = (k: number) => !octagons.has(named(u + k * a, v - k * b)) && isOpen(named(x + k * a, y - k * b)) && floors.every((floor) => isTaken.has(`${floor} ${named(u + k * a, v - k * b)}`));
+    // Straight out from it, and along the wall to each side.
+    let far = 0;
+    while (far < CLIMB_TO.mostFar && before.every((floor) => !isTaken.has(`${floor} ${named(x + far * a, y + far * b)}`))) far++;
+    let wide = 0;
+    for (const way of [1, -1]) for (let k = 1; k < 3 && isWall(way * k); k++) wide++;
+    return far < CLIMB_TO.far || wide < CLIMB_TO.wide ? 0 : Math.min(MOST_CLEAR, clear) + 0.5 * far + 1.5 * Math.min(2, wide);
+  };
+  const clearest = (room: Room) => Math.max(0, ...entriesOf(room).map(({ cell, beyond }) => climbable(room, cell, beyond)));
   // Those with rooms of their own first, for the rest are found between them.
   for (const stop of asked.stops) {
     if (dropped.has(stop.id)) continue;
@@ -152,9 +185,13 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       // The nearest on its floor to the stops before and after, but not right beside either.
       const far = [...new Set([before ?? from, after ?? from])].map((one) => graph.passedTo(one.id));
       const isFromAbove = stop.wayIn === 'from above';
-      const fit = plan.rooms.filter(({ id, kind, floor }) => floor === floorOf.get(stop.id) && !taken.has(id) && !NOT_STOPS.has(kind) && far.every((passed) => passed.has(id)))
+      const isByWindow = stop.wayIn === 'by a window';
+      // A window to climb to can be on any of the high floors, for few have a tall wall under them.
+      const onFloors = isByWindow ? floorsOf(stop.where.height, topology.floors) : [floorOf.get(stop.id)];
+      const fit = plan.rooms.filter(({ id, kind, floor }) => onFloors.includes(floor) && !taken.has(id) && !NOT_STOPS.has(kind) && far.every((passed) => passed.has(id)))
         .filter((room) => !isFromAbove || (room.floor > 1 && entriesOf(room).some(({ beyond }) => !isTaken.has(`${room.floor - 1} ${beyond}`))))
-        .map((room) => ({ room, by: far.reduce((sum, passed) => sum + passed.get(room.id)! + (passed.get(room.id)! < 2 ? 1.5 : 0), 0) + (room.place || room.connection ? 0 : 1) }));
+        .filter((room) => !isByWindow || clearest(room) > 0)
+        .map((room) => ({ room, by: (isByWindow ? 2 * Math.abs(room.floor - (after ?? room).floor) - 0.5 * clearest(room) : 0) + far.reduce((sum, passed) => sum + passed.get(room.id)! + (passed.get(room.id)! < 2 ? 1.5 : 0), 0) + (room.place || room.connection ? 0 : 1) }));
       const [nearest] = fit.sort((x, y) => x.by - y.by || (x.room.id < y.room.id ? -1 : 1));
       if (nearest) found.set(stop.id, nearest.room);
     }
@@ -165,7 +202,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
   const entries = new Map<string, { cell: string; beyond: string }>();
   for (const { id, wayIn } of asked.stops) {
     const room = found.get(id);
-    if (!room || (wayIn !== 'over the wall' && wayIn !== 'from above')) continue;
+    if (!room || !wayIn || !COME_IN_BY.has(wayIn)) continue;
     const next = neighboursOf(asked.stops.find((stop) => stop.id === id)!)[1];
     const first = next && graph.next.get(room.id)?.find(({ room: beyond }) => beyond === graph.way(room.id, next.id)?.rooms[1]);
     // The nearest to the door they go on by, but a few steps from it on the wall.
@@ -173,7 +210,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const far = ({ cell }: { cell: string }) => Math.abs((steps.get(cell) ?? 99) - (wayIn === 'over the wall' ? 3 : 1));
     // A roof right below would leave no space for a window, and a balcony's door has the wall already.
     const doors = new Set(plan.walkways.flatMap((one) => one.doors.filter(({ floor }) => floor === room.floor).map(({ between }) => between.join(' '))));
-    const poor = ({ cell, beyond }: { cell: string; beyond: string }) => (isTaken.has(`${room.floor - 1} ${beyond}`) ? 100 : 0) + (doors.has(`${cell} ${beyond}`) || doors.has(`${beyond} ${cell}`) ? 100 : 0);
+    const poor = ({ cell, beyond }: { cell: string; beyond: string }) => (isTaken.has(`${room.floor - 1} ${beyond}`) ? 100 : 0) - (wayIn === 'by a window' ? 10 * climbable(room, cell, beyond) : 0) + (doors.has(`${cell} ${beyond}`) || doors.has(`${beyond} ${cell}`) ? 100 : 0);
     const [entry] = entriesOf(room).sort((x, y) => poor(x) - poor(y) || far(x) - far(y) || (x.cell + x.beyond < y.cell + y.beyond ? -1 : 1));
     if (entry) entries.set(id, entry);
     else found.delete(id);
@@ -190,8 +227,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const first = round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    // Down from the wall, or up, is however high the wall is.
-    if (asked.stops.find(({ id }) => id === way.from)!.wayIn !== 'over the wall' && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
+    // Down from the wall, or up, is however high the wall is; and so from a window that was climbed to.
+    if (asked.stops.find(({ id }) => id === way.from)!.wayIn !== 'over the wall' && asked.stops.find(({ id }) => id === way.from)!.wayIn !== 'by a window' && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       const [before, after] = [first.rooms[i - 1], first.rooms[i + 1]];
       const ways = graph.next.get(id)!;
@@ -229,7 +266,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       const room = found.get(stop.id);
       const entry = entries.get(stop.id);
       return room ? { asked: stop, given: true, room: room.id, floor: room.floor, ...(entry ? { entry } : {}) }
-        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (NONE[stop.purpose] ?? (stop.wayIn === 'from above' ? 'Its room has no wall to the open air.' : 'There is no room for it on that floor.')) };
+        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (NONE[stop.purpose] ?? (stop.wayIn === 'by a window' ? 'No high room has a window over a tall, clear wall.' : stop.wayIn === 'from above' ? 'Its room has no wall to the open air.' : 'There is no room for it on that floor.')) };
     }),
     ways: asked.ways.map(answerWay),
     forks,

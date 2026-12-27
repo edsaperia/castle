@@ -26,7 +26,12 @@ export interface Hold {
   readonly isOnWay: boolean;
 }
 
-export interface Climb { readonly wall: ClimbWall; readonly round: Round; readonly seed: number; readonly holds: readonly Hold[]; readonly top: Top; readonly length: number }
+export interface Climb {
+  readonly wall: ClimbWall; readonly round: Round; readonly seed: number; readonly holds: readonly Hold[];
+  /** The hold it begins on: the ledge at the foot of a wall, or one part of the way up to a window. */
+  readonly starts: number;
+  readonly top: Top; readonly length: number;
+}
 
 /** How long a leap is, for what it takes: up counts for more and down for less. */
 export const effort = (du: number, dv: number): number => Math.hypot(du, dv * (dv > 0 ? UPHILL : DOWNHILL));
@@ -48,6 +53,8 @@ type Laid = { -readonly [K in keyof Hold]: Hold[K] };
 
 /** A wall one storey high has no room to swing. */
 const SWING_ROOM = metres(4);
+/** Under a window the wall may be narrow, and the legs with it. */
+const LEAST_LEG = metres(2.2);
 /** The last leg is so far under the top. */
 const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
@@ -66,8 +73,9 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   // The legs are as wide as the way is to be long, and the last ends under the top.
   const isLastRight = legs % 2 ? way > 0 : way < 0;
   const room = isLastRight ? top.u - MARGIN : wall.width - MARGIN - top.u;
+  const least = wall.goal === 'window' ? LEAST_LEG : metres(3);
   const wide = Math.min(room, Math.max(metres(3), (own.length - rise) / legs));
-  if (wide < metres(3)) return undefined;
+  if (wide < least) return undefined;
   const left = isLastRight ? top.u - wide : top.u;
   const right = left + wide;
   let [u, v] = [way > 0 ? left : right, lowest];
@@ -167,6 +175,9 @@ export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | u
   }
   if (!best) return undefined;
   const { holds, top, length } = best;
+  // To a window, the climber is part of the way up already, on good stone.
+  const starts = wall.goal === 'window' ? 1 : 0;
+  if (starts) holds[1].kind = holds[1].kind === 'ledge' ? 'ledge' : 'stone';
   // Other holds, each a leap from one of the way's. One of them may be a short cut; the rest lead nowhere much.
   const steps = holds.length;
   const far = along(holds);
@@ -187,5 +198,5 @@ export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | u
   }
   // Every low place in the battlements can be gone over, by whoever is near enough under it.
   for (const { u, v } of wall.tops) if (Math.abs(u - top.u) > metres(0.3)) holds.push({ kind: 'top', u, v, isOnWay: false });
-  return { wall, round, seed, holds, top, length };
+  return { wall, round, seed, holds, starts, top, length };
 }

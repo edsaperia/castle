@@ -13,7 +13,7 @@ import { layHolds, type Climb } from './holds';
 import { GUARD, OVER, PAWS_UP } from './measures';
 import { createClimbEars } from './sounds';
 import { createClimbView, type ClimbView } from './view';
-import { clearanceAt, findWalls, leafKey, placeOn, type ClimbWall, type Cover, type Leaves } from './wall';
+import { clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
 import { resultWords, saysNow, TASK } from './words';
 
 /** How far out from the wall the body's middle is: holding on, standing on a ledge, in the air, and on the rope. */
@@ -69,6 +69,21 @@ const wallsOf = new WeakMap<object, (i: number) => ClimbWall | undefined>();
 const BEST = 3;
 /** Seeds tried on each wall before the next is. */
 const SEEDS = 2;
+
+/** The climb to the castle's open window, if it has one over a wall that can be climbed: clear of what hangs and grows there, or else among its ivy. */
+export function climbToWindow({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): Climb | undefined {
+  const window = dressed.windows.find(({ isOpen }) => isOpen);
+  if (!window) return undefined;
+  const covers = coversOf(dressed);
+  for (const onThem of [{ covers, leaves: leavesOf(dressed) }, { covers, leaves: new Set<string>() }, { covers: [], leaves: new Set<string>() }]) {
+    const wall = wallUnder(dressed.storeys, level, window, onThem);
+    for (let k = 0; wall && k < SEEDS; k++) {
+      const climb = layHolds(wall, round, seed + k * 1009);
+      if (climb) return climb;
+    }
+  }
+  return undefined;
+}
 
 /** The climb that a castle has for a round and a seed, if it has a wall for one. */
 export function climbIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): Climb | undefined {
