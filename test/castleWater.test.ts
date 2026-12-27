@@ -1,0 +1,73 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { CASTLES } from '../src/campaign/castles';
+import { planFor, type Planned } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { settle } from '../src/castle/wish';
+import type { Machine } from '../src/machines/machine';
+import { startMachine } from '../src/machines/run';
+
+const recipeOf = (id: string) => CASTLES.find((one) => one.id === id)!.recipe;
+/** Makes a castle of the campaign as its heist has it, a step in each hook. */
+function inHooks(id: string, seed: number, done: (castle: DressedCastle) => void) {
+  let planned: Planned;
+  beforeAll(() => { planned = planFor(settle(recipeOf(id), seed), seed, true); });
+  beforeAll(() => { done(dressCastle(planned.plan)); });
+}
+const partOf = ({ parts }: Machine, id: string) => parts.find((part) => part.id === id)!;
+
+describe('the waterworks of Goosemere', () => {
+  let castle: DressedCastle;
+  inHooks('goosemere', 1, (made) => { castle = made; });
+
+  it('come down from a tank to the fountain in the cloister\'s garden, each from the last', () => {
+    const [machine] = castle.machines;
+    expect(machine.name).toBe('waterworks');
+    expect(['pipe down', 'pipe in the walk', 'panel', 'fountain'].map((id) => partOf(machine, id).by)).toEqual([['tank'], ['pipe down'], ['pipe in the walk'], ['panel']]);
+    const heights = ['tank', 'pipe down', 'pipe in the walk', 'panel', 'fountain'].map((id) => partOf(machine, id).at.y);
+    expect([...heights].sort((a, b) => b - a)).toEqual(heights);
+    const [cloister] = castle.plan.cloisters;
+    expect(partOf(machine, 'panel').room).toBe(cloister.walk);
+    const { x, z } = partOf(machine, 'fountain').at;
+    expect(castle.plan.rooms.find(({ id }) => id === cloister.garth)!.cells).toContain(castle.storeys.cellAt(x, -z));
+  });
+
+  it('feed the one fountain whose water the garden leaves to them', () => {
+    const fed = castle.garden.pieces.filter(({ isFed }) => isFed);
+    expect(fed.map(({ model: { kind } }) => kind)).toEqual(['Basin fountain']);
+  });
+
+  it('stop at the fountain when a pipe is taken out, and start again when it is put back', () => {
+    const run = startMachine(castle.machines[0]);
+    expect(run.movedOf('fountain')).toBe(1);
+    run.fail('panel', 'missing');
+    run.tick(6);
+    expect(run.stateOf('fountain')).toBe('still');
+    expect(run.movedOf('fountain')).toBe(0);
+    run.mend('panel');
+    run.tick(8);
+    expect(run.movedOf('fountain')).toBe(1);
+  });
+});
+
+describe('the mill of Bearbridge', () => {
+  let castle: DressedCastle;
+  inHooks('bearbridge', 3, (made) => { castle = made; });
+
+  it('has its wheel in the river, with nothing but sky over it', () => {
+    const { at: { x, y, z }, size } = partOf(castle.machines[0], 'wheel');
+    // The river is a unit below the banks: its paddles dip into it, and do not reach the bed, 2.05 down.
+    expect(y - size).toBeLessThan(-1.1);
+    expect(y - size).toBeGreaterThan(-2.05);
+    const cell = castle.storeys.cellAt(x, -z);
+    expect(castle.storeys.isOverChannel(cell)).toBe(true);
+    for (const floor of [1, 2]) expect(castle.storeys.at(floor, cell)).toBeUndefined();
+  });
+
+  it('turns while its sluice is up', () => {
+    const run = startMachine(castle.machines[0]);
+    expect(run.stateOf('wheel')).toBe('going');
+    run.fail('sluice', 'shut');
+    run.tick(4);
+    expect(run.speedOf('wheel')).toBe(0);
+  });
+});
