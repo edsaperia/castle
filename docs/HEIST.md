@@ -7,10 +7,14 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 ## What the player sees
 
 - On the road: *"Walk up to the castle. The clock starts at the gate."* for five seconds, and then the words fade, leaving the walk up to the castle (Ed's favourite part). The walk up is not timed.
-- At the gate (the first step into any of the castle's rooms) the clock starts, and the first line shows, with *"Beat 1 of 6 · on time"* under it.
-- The way is told **in short stages as the player goes**, never a turn, an arrow, a marker, a distance or a map (Ed dislikes minimaps and waypoints): *"Through a corridor with tapestries."* Then, on reaching it, *"Up a stair."* Then *"The chapel: take the candlestick from the altar."* A stage is given where the way forks, and names what tells the player which way to take there: the next room, or the named room a corridor leads to. Where there is only one way on, nothing is said. The target time stays one for the beat.
-- **Off the way**, the stages start again from wherever the player is, to the same place, with no word of blame.
-- Climbs of several stairs one after another are one stage: *"Up the stairs to the third floor."*
+- At the gate (the first step into any of the castle's rooms) the clock starts, and the first line shows, with *"Beat 1 of 6: to the great hall · on time"* under it: where the beat is going, and how the plan stands.
+- The way is told **as a friend in your ear would tell it**, who can see where you are (Ed's first play, 2026-12-27: "I don't know even when I'm on the right track"; the brief is on #94). One line for the room the player is in, saying which way out and into what, as they face: *"The door on your left, into a corridor with tapestries."* When other ways out are on the same side: *"The second door on your left"*, *"the farther arch straight ahead"*, *"Turn round: the door behind you"*. Left and right are as the player came in, or, once they stand still or turn about, as they face now. Every room gets a line.
+- **Right:** each step done is ticked above the next line for a moment, struck through in green; a beat's place reached is said bigger: *"✓ The kitchen"*.
+- **Wrong**, at once and plainly, in red: *"Not that way. Back through the door you came in by, into the guard room."* Off the way, the way is found again from where the player is; if that is not back the way they came, the new way is simply told.
+- **Stairs:** before one, how far it goes: *"The spiral stair on your right: up two floors, to the third floor."* On it, the line stays until the right floor: *"Up a spiral stair: two floors, to the third floor."*, *"Keep going: one more, to the third floor."*, then *"Off here, on the third floor: the door on your left, into a corridor."* Gone past it: *"Too far: back down one floor, to the third floor."*
+- **Hesitating:** standing still for four seconds, or in a room come back to, the line says what to look for beyond the way out (*"Look for the altar."*); for ten, the room after that as well.
+- Still never an arrow, a marker, a distance or a map (Ed dislikes minimaps and waypoints). Left and right were once kept out too: that was our reading of his dislike, not his ruling.
+- **Sounds** (for #103): `heist-cue` on the window, its detail `right` (a step done), `wrong` (a wrong turn or too far on a stair) or `arrived` (a beat's place reached).
 - The crown room is kept for the last beat: no way before it leads through it, and a room that could only be got to the long way round it is left for another. Once taken, the crown is gone from its stand.
 - Rooms are called what can be seen in them; corridors too, where they have something to tell them by: *a corridor with tapestries*, *a corridor of portraits*, *a corridor with shields*, *a corridor with the long rug*, *a corridor with paintings*. Floors are counted as in Britain: the ground floor, then the first floor.
 - A walk beat is done on stepping into its room. A pick-up beat is done by walking up to the thing, within 1.2 m on its floor; it then shows as *"Carrying: candlestick"*.
@@ -25,7 +29,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 | `beats.ts`, `beats/` | The kinds of beat, each a file and a line in the list: what rooms it fits, its words there, and when it is done. `walk` and `pick up` only |
 | `places.ts` | What each room is called, by what can be seen in it, from the castle's own furniture: a kitchen by its big hearth, a chapel by its altar, a library by its tall bookcases, and so on. A name used twice gets its floor; still twice, it is "a" one |
 | `route.ts`, `words.ts` | The way from one place to the next on the guards' navigation graph (`src/guards/navigation.ts`), and the whole of it in one sentence, for the timeline page: at most two things named on the way, climbs first, then rooms the castle has only one of |
-| `stages.ts`, `following.ts` | Which rooms open onto which; the way in stages, one at each fork; a walker that knows only the stages and what it can see at each junction, and how often it has to guess; and, as the player goes, which stage they are on, or a new way from where they are |
+| `guide.ts` | The line for where the player is, as they go: the way in rooms (each with the floor it is entered and left on and the door it is left by), each room's ways out, which way out and on which side as the player faces, stairs, going wrong, hesitating; and the lines a player who follows them is given along a whole way, for the timeline page and the checks. `stages.ts` has only the rooms a way goes through |
 | `makePlan.ts` | A plan for any castle: about six of its rooms, the crown last, each next one of the three nearest to where the last ended, chosen by the seed, so that a heist keeps to part of the castle. A thing to pick up is asked for only where it can be walked up to with nothing in the way |
 | `checkPlan.ts` | What is wrong with a plan: a room that does not exist, a way that is broken, a thing not where it says, words that name something not on the way, a fact needed before it is left without a slower way |
 | `clock.ts` | The clock: it waits for the gate, and keeps one running total. Beats done count in full; the one being played counts once it is over its target |
@@ -39,7 +43,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 ## The timeline page
 
-`heist.html` shows a castle's plan as a timeline, for any seed (`heist.html?seed=12`, and the castle page's recipe in the address): each beat as a bar as long as its target, then each beat's whole sentence, its stages as they are told and how often the walker who knows only those words guesses, its kind, place, hour, target, the length of its way, and anything the check finds wrong. *Play it* opens the castle with the heist on.
+`heist.html` shows a castle's plan as a timeline, for any seed (`heist.html?seed=12`, and the castle page's recipe in the address): each beat as a bar as long as its target, then each beat's whole sentence, its lines as a player who follows them is given them room by room, and how often a walker who knows only those words would have to guess, its kind, place, hour, target, the length of its way, and anything the check finds wrong. *Play it* opens the castle with the heist on.
 
 ## Checks
 

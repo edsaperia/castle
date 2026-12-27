@@ -9,7 +9,8 @@ import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { makePlan } from './heist/makePlan';
 import { called, nameRooms } from './heist/places';
-import { guessesOf, roomMap } from './heist/stages';
+import { linesAlong } from './heist/guide';
+import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
@@ -34,7 +35,6 @@ function show(seed: number) {
     while (!clearJoins(graph, level)(1000));
     const plan = makePlan(dressed, graph, level);
     const names = nameRooms(dressed);
-    const map = roomMap(dressed.storeys);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(location.search);
@@ -61,9 +61,10 @@ function show(seed: number) {
       facts.textContent = `${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
       const stages = document.createElement('div');
       stages.className = 'stages';
-      const guesses = guessesOf(graph, beat.route, map, names, beat.stages);
-      guessed += guesses.length;
-      stages.textContent = `As it is told: ${beat.stages.map(({ words: own }) => own).join(' → ')}${guesses.length ? ` · a walker who knows only these words guesses ${guesses.length} time${guesses.length === 1 ? '' : 's'}, between ${guesses.join(', ')} ways` : ' · a walker who knows only these words never guesses'}`;
+      // As a player who follows the lines is told them, room by room, coming into each the way they walk.
+      const guesses = linesAlong({ graph, storeys: dressed.storeys, names }, beat.route, kindOf(beat.kind).act(place, beat.item)).filter(({ isOne }) => !isOne).length;
+      guessed += guesses;
+      stages.textContent = `As it is told: ${beat.stages.map(({ words: own }) => own).join(' → ')}${guesses ? ` · a walker who knows only these words guesses ${guesses} time${guesses === 1 ? '' : 's'}` : ' · a walker who knows only these words never guesses'}`;
       item.append(words, stages, facts);
       list.append(item);
     });

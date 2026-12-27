@@ -77,7 +77,7 @@ async function answer(act: string): Promise<string> {
   log.push({ turn, act, words: now.lines.join(' | '), room: now.room, floor: now.floor, at: now.at, clock: now.clock, picture });
   writeFileSync(join(folder, 'log.json'), JSON.stringify({ seed: Number(seedText), errors, log }, null, 1));
   const over = now.clock.state === 'done' ? '\nThe heist is over: every beat is done.' : now.clock.state === 'blown' ? '\nThe heist is over: the plan is blown.' : '';
-  return `picture: ${picture}\nwords on the screen:\n${now.lines.map((line) => `  ${line}`).join('\n')}${over}\n`;
+  return `picture: ${picture}\nwords on the screen:\n${now.lines.map((line: string) => `  ${line}`).join('\n')}${over}\n`;
 }
 
 /** Lets the castle go on for so long, with a key held. */
@@ -103,6 +103,8 @@ createServer((request, response) => {
         const degrees = clamp(Number(url.searchParams.get('deg')), -180, 180);
         // Right is a smaller yaw.
         await page.evaluate((radians: number) => { const { player, face } = (window as any).castleChecks; face(player().yaw - radians); }, (degrees * Math.PI) / 180);
+        // The camera comes round behind the fox, while the walk and the clock stay held.
+        await page.waitForTimeout(900);
         return answer(`turn ${degrees}`);
       }
       case '/walk': await hold('KeyW', seconds); return answer(`walk ${seconds}`);

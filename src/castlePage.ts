@@ -377,7 +377,9 @@ function frame(now: number) {
   }
 }
 function walkAndDraw(now: number) {
-  const seconds = isHeld ? 0 : Math.max(0, now - before) / 1000;
+  // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
+  const shown = Math.max(0, now - before) / 1000;
+  const seconds = isHeld ? 0 : shown;
   before = now;
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
@@ -397,8 +399,8 @@ function walkAndDraw(now: number) {
     const acts = doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
     seenDoing = acts.seen;
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, acts.doing);
-    const seen = isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isThird ? undefined : walk.player.yaw, acts.doing);
+    const seen = isThird ? follow!.follow(own, shown, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;

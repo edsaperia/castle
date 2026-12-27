@@ -13,9 +13,8 @@ import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { makePlan } from './makePlan';
 import { HEIST } from './measures';
-import { nameRooms, type NamedRoom } from './places';
-import { followWay, type Way } from './following';
-import { roomMap, type RoomMap } from './stages';
+import { called, nameRooms, type NamedRoom } from './places';
+import { guideOn, type Cue, type Guiding } from './guide';
 import type { Plan } from './plan';
 
 export interface HeistPlay {
@@ -29,8 +28,10 @@ export interface HeistPlay {
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
-  /** The words of the stage the player is on. */
+  /** The line the player is given now. */
   readonly stage: string | undefined;
+  /** Where the guide has the player, for the checks. */
+  readonly guiding: Guiding | undefined;
   /** For the browser checks: whether the castle's own crown is drawn on its stand. */
   readonly isCrownOnStand: boolean | undefined;
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
@@ -38,6 +39,15 @@ export interface HeistPlay {
 
 /** For the playtests (test/browser/playtest.ts): `?slack=600` lets a plan run that far behind before it is blown. */
 const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
+
+/** How long a beat's place is said done, in seconds. */
+const ARRIVED = 2;
+
+/**
+ * Tells the page's sounds (#103) of a moment worth one: `heist-cue` on the window, its detail the cue: 'right' for a step
+ * done, 'wrong' for a wrong turn, 'arrived' for a beat's place reached.
+ */
+const cue = (kind: Cue) => globalThis.dispatchEvent?.(new CustomEvent('heist-cue', { detail: kind }));
 
 /** How long a phone's page gives each picture to clearing furniture from the graph, in milliseconds. */
 const CLEARING_SHARE = 4;
@@ -65,8 +75,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let names: ReadonlyMap<string, NamedRoom> | undefined;
   let clock = startClock();
   let things: ThingToTake[] = [];
-  let map: RoomMap | undefined;
-  let way: Way | undefined;
+  let guiding: Guiding | undefined;
+  /** The place of the beat just done, said for a moment as the next begins. */
+  let arrived: { words: string; left: number } | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
@@ -74,7 +85,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function reset() {
     clock = startClock();
-    way = undefined;
+    guiding = undefined;
+    arrived = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
   }
@@ -104,7 +116,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
     get clock() { return clock; },
-    get stage() { return way?.stages[way.stage]?.words; },
+    get stage() { return guiding?.words; },
+    get guiding() { return guiding; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     open(next) {
       castle = next;
@@ -117,7 +130,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           clearing = undefined;
           plan = makePlan(castle.dressed, graph, castle.level);
           names = nameRooms(castle.dressed);
-          map = roomMap(castle.dressed.storeys);
           reset();
         }
         hud.show(undefined, clock, []);
@@ -127,6 +139,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const room = roomOf(player);
       // The clock starts at the gate: on the first step into the castle's own rooms.
       if (clock.state === 'waiting' && room !== undefined) clock = atTheGate(clock);
+      const beatBefore = clock.beat;
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // A thing is taken by walking up to it.
@@ -134,8 +147,23 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
         clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK);
       }
-      if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words);
+      arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
+      if (clock.beat !== beatBefore || clock.state === 'done') {
+        // A beat done: its place said for a moment, the bigger moment.
+        const place = names!.get(plan.beats[beatBefore].where.room);
+        arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
+        cue('arrived');
+      }
+      if (clock.state === 'running') {
+        const beat = plan.beats[clock.beat];
+        const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
+        const floor = Math.floor(player.y / 2 + 0.2) + 1;
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names! }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw }, seconds);
+        guiding = told.state;
+        // A beat's place reached ends a walk at once: its own cue is the beat's.
+        for (const one of told.cues) if (one !== 'arrived') cue(one);
+      }
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), guiding && { words: guiding.words, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words });
     },
     reset,
     endOf(i) {
