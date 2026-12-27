@@ -589,7 +589,7 @@ def sit(t):
 
 # ---------------------------------------------------------------- for the scenes of a heist
 
-HELD = (.100, -.285, SHOULDER - .035)
+HELD = (.100, -.300, SHOULDER - .050)
 
 
 def taking(t, h):
@@ -643,7 +643,7 @@ def wave_on(t):
     a = body(at=(0, 0, -.012), hips=(4, 0, 4 * k), belly=(1, 0, 4 * k), spine=(4, 0, 5 * k), chest=(8 - 3 * k, 0, 7 * k), neck=(4, 0, 0))
     feet(a)
     thumbs(a, 'R')
-    a.hand('L', lerp(A(.150, -.235, .600 + F.LIFT), lerp(A(.300, -.180, SHOULDER - .180), A(.200, -.270, SHOULDER - .010), scoop), k), (1, .6, -.4), lerp(A(-.75, -.35, -.45), lerp(A(.55, -.70, -.35), A(-.20, -.60, .75), scoop), k), lerp(A(0, 1, .1), lerp(A(-.6, .1, .8), A(-.7, .7, .3), scoop), k))
+    a.hand('L', lerp(A(.150, -.235, .600 + F.LIFT), lerp(A(.300, -.180, SHOULDER - .180), A(.215, -.235, SHOULDER + .075), scoop), k), (1, .6, -.4), lerp(A(-.75, -.35, -.45), lerp(A(.55, -.70, -.35), A(-.35, -.30, 1), scoop), k), lerp(A(0, 1, .1), lerp(A(-.6, .1, .8), A(-.6, .9, .1), scoop), k))
     a.curl(.4, .5)
     a.nose(-3 - 9 * nod * k, 40 * k, 5 * k)
     a.ear(2 + 6 * nod, 3, 5 * nod)
@@ -665,14 +665,14 @@ def out_of_hole(t):
         a.ear(ear, 3)
         return a.tail(-60, 0, 4, 0, tip=.2)
     a0 = below(1.72)
-    a1, a2, a3 = below(1.20), below(1.17, (2, 48, 4)), below(1.16, (2, -46, -4))
+    a1, a2, a3 = below(.93, (6, 0, 0)), below(.90, (4, 48, 4)), below(.89, (4, -46, -4))
 
     def paws_on(a, y, x=.135):
         for s in 'LR':
             a.fore(s, x, y)
         return a.curl(.2)
-    a4 = body(at=(0, hole, -.800), hips=(14, 0, 0), belly=(2, 0, 0), spine=(4, 0, 0), chest=(4, 0, 0), neck=(-4, 0, 0))
-    a4.leg('L', (.10, hole + .06, -.75), (0, -1, 0), euler(20, 0, 0)).leg('R', (-.10, hole - .02, -.72), (0, -1, 0), euler(20, 0, 0))
+    a4 = body(at=(0, hole, -.720), hips=(14, 0, 0), belly=(2, 0, 0), spine=(4, 0, 0), chest=(4, 0, 0), neck=(-4, 0, 0))
+    a4.leg('L', (.10, hole + .06, -.67), (0, -1, 0), euler(20, 0, 0)).leg('R', (-.10, hole - .02, -.64), (0, -1, 0), euler(20, 0, 0))
     paws_on(a4, hole - m(.30) - .100).nose(4, 0, 0).ear(4, 5).tail(-60, 0, 4, 0, tip=.2)
     # Hauled out as far as the middle, and stuck there a moment, its hind legs hard at work.
     a5 = body(at=(0, hole + .02, -.400), hips=(52, 0, 0), belly=(16, 0, 0), spine=(14, 0, 0), chest=(-2, 0, 0), neck=(-14, 0, 0))
@@ -694,9 +694,9 @@ def out_of_hole(t):
 
     def fours(t):
         """Out, and shaking: the head begins it, and the tail has it last."""
-        on = float(keys(t, (0, 0), (.74, 0), (.78, 1), (.86, 1), (.91, 0), (1, 0)))
+        on = float(keys(t, (0, 0), (.73, 0), (.76, 1), (.88, 1), (.92, 0), (1, 0)))
         w = lambda late: on * math.sin((t - .74 - late) * 2 * math.pi * 21)
-        a = body(at=(0, .29, .245 - HIP + .010 * abs(w(0))), hips=(86, 9 * w(.020), 0), belly=(2, 6 * w(.014), 0), spine=(0, 6 * w(.008), 0), chest=(-4, 9 * w(.003), 0), neck=(-14, 0, 0))
+        a = body(at=(0, .29, .245 - HIP + .010 * abs(w(0))), hips=(86, 13 * w(.020), 0), belly=(2, 9 * w(.014), 0), spine=(0, 9 * w(.008), 0), chest=(-4, 13 * w(.003), 0), neck=(-14, 0, 0))
         a.foot('L', .115, .245, 0, 0, 12, 10).foot('R', .115, .285, 0, 0, 12, 10)
         a.fore('L', .125, -.330).fore('R', .125, -.300)
         a.nose(-2, 0, 24 * w(0)).curl(.1)

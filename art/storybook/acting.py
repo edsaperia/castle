@@ -116,7 +116,7 @@ class Taking:
         self.out = float(keys(t, (0, 0), (.27, 1), (1, 1)))
         self.up = float(keys(t, (0, 0), (.33, 0), (.60, 1), (1, 1)))
         self.grip = ease((t - .24) / .07)
-        self.look = float(keys(t, (0, 0), (.62, 0), (.80, 1), (.94, 0), (1, 0)))
+        self.look = float(keys(t, (0, 0), (.58, 0), (.70, 1), (.86, -.8), (.98, 0), (1, 0)))
         self.lean = self.out * (1 - self.up)
 
 
@@ -258,7 +258,9 @@ class Actor:
     def take(self, k, rest, table, held, bend=(1, .5, -.4), rest_d=((-.1, -.6, -.8), (-.8, .2, -.2)), held_d=((-.35, -1, .25), (-1, .12, .15))):
         """Both paws from `rest` (of the chest) to a thing on a table (in the world), and with it to `held` (of the chest)."""
         for s in 'LR':
-            r, h = self.spot(s, rest), self.spot(s, held)
+            # Turned a little between the paws, as it is looked at.
+            sg = 1 if s == 'L' else -1
+            r, h = self.spot(s, rest), self.spot(s, A(*held) + A(0, .050 * sg, .014 * sg) * k.look)
             # Out and over the edge of the table, not through it.
             at = lerp(lerp(r, A(*table), k.out) + A(.03, .02, .05) * math.sin(math.pi * k.out), h, k.up) + A(0, .02, 0) * math.sin(math.pi * k.up)
             d = lerp(lerp(self.way(s, rest_d[0]), A(-.18, -1, -.22), k.out), self.way(s, held_d[0]), k.up)

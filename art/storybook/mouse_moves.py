@@ -677,7 +677,7 @@ def wave_on(t):
     a.level_head((2 - 5 * k, 4 + 3 * k, -3 + 38 * k - 88 * other), .9)
     paws(a)
     # Drawn in towards itself, over and over, as high as it can.
-    a.hand('L', lerp(A(.045, -.165, .395), lerp(A(.262, -.085, .585), A(.185, -.200, .500), .5 + .5 * beat), k), (1, .5, -.3), lerp(A(-.6, -.3, .7), lerp(A(.45, -.30, 1), A(-.25, -.75, .55), .5 + .5 * beat), k), lerp(A(-.3, .8, 0), lerp(A(-.4, .5, .5), A(-.3, .5, -.8), .5 + .5 * beat), k))
+    a.hand('L', lerp(A(.045, -.165, .395), lerp(A(.275, -.080, .600), A(.190, -.205, .510), .5 + .5 * beat), k), (1, .5, -.3), lerp(A(-.6, -.3, .7), lerp(A(.45, -.30, 1), A(-.25, -.75, .55), .5 + .5 * beat), k), lerp(A(-.3, .8, 0), lerp(A(-.4, .5, .5), A(-.3, .5, -.8), .5 + .5 * beat), k))
     a.curl(.5 - .3 * k, .5)
     a.ears(-6 * k, 0, right=6 * k)
     pricked(a, k)

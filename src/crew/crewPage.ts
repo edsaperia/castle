@@ -117,7 +117,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
     if (pose.set === 'thing' || pose.set === 'table') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }
     if (thing.visible) {
       const { x, y, z } = figure.pawsAt();
-      stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));
+      stand.worldToLocal(thing.position.set(x, y - metres(pose.set === 'table' ? 0.05 : 0.125), z));
     }
   }
   const [width, height] = size ?? [canvas.clientWidth, canvas.clientHeight];

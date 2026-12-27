@@ -45,7 +45,7 @@ export const SHOWN_TABLE = 0.75;
 /** Something off a table, looked at, and put away, over and over. The times are the clips' own (`art/storybook/acting.py`). */
 function takesAndHides(t: number): ReturnType<Showing['at']> {
   const into = t % 4;
-  const doing: Doing = into < 2 ? { play: 'take', tableAt: SHOWN_TABLE, ...(into > 1 && { feels: 'delighted' }) } : into < 2.9 ? { play: 'put away', feels: 'sly' } : {};
+  const doing: Doing = into < 2 ? { play: 'take', tableAt: SHOWN_TABLE, ...(into > 1.5 && { feels: 'delighted' }) } : into < 2.9 ? { play: 'put away', feels: 'sly' } : {};
   return { player: player(), doing, holds: into > 0.55 && into < 2.42 };
 }
 /** A clip played for so long, and a rest of a second before it is played again. */

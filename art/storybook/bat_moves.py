@@ -668,7 +668,7 @@ def sit(t):
 
 # ---------------------------------------------------------------- for the scenes of a heist
 
-HELD = (.100, -.290, SHOULDER - .010)
+HELD = (.100, -.315, SHOULDER + .040)
 
 
 def taking(t, h):
@@ -710,7 +710,7 @@ def put_away(t):
 @clip('wave on', 1.5, 36)
 def wave_on(t):
     """It holds its whole wing open like a door, and bows a little to whoever goes through."""
-    up = float(keys(t, (0, 0), (.08, -.10), (.34, 1.04), (.42, 1), (.78, 1), (1, 0)))
+    up = float(keys(t, (0, 0), (.08, -.10), (.32, 1.04), (.40, 1), (.52, .50), (.64, 1.04), (.80, 1), (1, 0)))
     bow = float(keys(t, (0, 0), (.36, 0), (.56, 1), (.74, 1), (1, 0)))
     u = max(0, up)
     a = body(at=(.006 - .012 * u, .006, -.008 - .010 * bow), hips=(-3 + 12 * bow, 4 - 4 * u, 4), spine=(-1 + 4 * bow, -3, 0), chest=(-6 + 6 * bow, -2, -1 - 4 * u), neck=(2, 0, 0))

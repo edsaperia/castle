@@ -632,7 +632,7 @@ def sit(t):
 
 # ---------------------------------------------------------------- for the scenes of a heist
 
-HELD = (.100, -.300, F.RIG.at('armL')[2] + .015)
+HELD = (.100, -.345, F.RIG.at('armL')[2] - .060)
 
 
 def taking(t, h):
@@ -641,7 +641,7 @@ def taking(t, h):
     low = 1 - (h - .6) / .3
     a = Actor(F, at=(0, .035 * k.lean, -(.012 + .055 * low * k.lean)), hips=(k.lean * (15 + 17 * low), 0, 0), spine=(k.lean * (5 + 4 * low) - 1, 0, 3 * k.look), chest=(k.lean * 8 - 4 - 3 * k.up, 0, 5 * k.look), neck=(2 - 5 * k.lean, 0, 0))
     a.foot('L', .085, -.085, 0, 0, 14, 10 * k.lean).foot('R', .085, .055, 0, 12 * k.lean, 10, 8 * k.lean)
-    a.level_head((13 * k.lean * (1 + low * .5) + 8 * k.up, -13 * k.look + 4 * k.up, 3 * k.up), .9)
+    a.level_head((13 * k.lean * (1 + low * .5) + 15 * k.up, -12 * k.look, 7 * k.look), .9)
     a.take(k, (.150, -.150, F.RIG.at('armL')[2] - .26), (.095, -m(.46), m(h + .082)), HELD)
     a.curl(.12 + .5 * k.grip)
     a.tail(-44 + 14 * k.lean, 10, 16, 5, wag=4 * k.look, t=t, tip=.35)
@@ -660,7 +660,7 @@ def put_away(t):
     off = ease((t - .50) / .45)
     a = Actor(F, at=(-.030 * off, .004, -.012), hips=(-2 * off, -6 * off, -7 * off - 6 * k), spine=(-1, 5 * off, 3 * off - 8 * k), chest=(-7 + 2 * off, 3 * off, 7 * off - 13 * k), neck=(2, 0, 0))
     a.foot('L', lerp(.085, .125, off), lerp(-.085, -.075, off), .012 * math.sin(math.pi * off), 0, 14 + 8 * off, 12 * off).foot('R', .082, lerp(.055, .020, off), 0, 0, 10)
-    a.level_head((8 - 10 * off, 4 - 7 * off, 3 + 24 * k - 6 * off), .9)
+    a.level_head((15 - 17 * off, -3 * off, 24 * k - 3 * off), .9)
     # Both paws, with what is between them, to its left side under the cape's edge; then the left lingers and the right goes to its hip.
     z = F.RIG.at('armL')[2]
     away = {'L': A(.215, -.060, z - .190), 'R': A(-.120, -.150, z - .180)}
@@ -693,7 +693,7 @@ def wave_on(t):
     z = F.RIG.at('armL')[2]
     x, y, zz = HAND_REST
     # The paw goes out, palm up, and draws the air in after it.
-    out = lerp(A(.310, -.220, z + .030), A(.215, -.290, z + .075), flick)
+    out = lerp(A(.310, -.220, z + .030), A(.262, -.270, z + .080), flick)
     a.hand('L', lerp(A(x + .01, y, zz + .01), out, k) + A(.04, -.06, 0) * math.sin(math.pi * k), (.8, .7, -.5), lerp(A(.30, -.51, -.70), lerp(A(.75, -.65, .15), A(-.35, -.50, .80), flick), k), lerp(A(-1, -.1, -.12), lerp(A(-.25, .1, 1), A(-.75, .6, .3), flick), k))
     a.curl(.25 * b + .15 + .35 * flick, .5)
     a.tail(-46, 20, 19, 7, wag=8 * k, t=t, n=2, along=.07, tip=.35)
@@ -782,8 +782,12 @@ def on_to_sill(t):
     up = Actor(F, at=(0, edge + .130, -.560), hips=(30, 0, 0), spine=(8, 0, 0), chest=(6, 0, 0))
     legs(up, ((.10, .02, .05), 50), ((.10, -.10, .12), 40))
     grip(up).level_head((-4, 0, 0)).tail(-80, 0, 6, 0, tip=.35).cloth(12)
+    # Half way up, the elbows out and the paws still flat on it.
+    half = Actor(F, at=(0, edge + .185, -.800), hips=(14, 0, 0), spine=(4, 0, 0), chest=(6, 0, 0))
+    legs(half, ((.10, -.08, .12), 40), ((.10, -.10, .13), 40))
+    grip(half).level_head((-10, 0, 0)).tail(-66, 0, 7, 0, tip=.35).cloth(9)
     knee = Actor(F, at=(0, edge + .010, -.270), hips=(52, 0, 6), spine=(6, 0, 0), chest=(4, 0, 0))
     legs(knee, ((.13, -.33, .42), 30), ((.10, .06, .07), 60))
     grip(knee, edge - .200, .19).level_head((-4, 0, 0)).tail(-70, 0, 8, 0, tip=.35).cloth(14)
     end = crouch(0)
-    return through(t, F.RIG, (0, hang_), (.16, dip), (.42, up), (.66, knee), (.94, end), (1, end))
+    return through(t, F.RIG, (0, hang_), (.16, dip), (.30, half), (.44, up), (.66, knee), (.94, end), (1, end))
