@@ -19,9 +19,21 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | The wind | always, but in a mist | the weather, how high the player is, and whether indoors |
 | Birds | blackbird, sparrows and rooks by day, and a tawny owl by night | the season and the weather: none in a storm, the blackbird most at dawn and dusk and not in autumn or winter |
 
+In a minigame ([MINIGAMES.md](MINIGAMES.md)) those of the player's own give way to the minigame's. In the climb:
+
+| Sound | When |
+|---|---|
+| Paws catch | on every hold, with a step on a ledge, a rustle in ivy and grit on a loose stone |
+| A leap, a clean spring | a clean spring is a bright breath of air that goes up, a little higher with each in a row |
+| Paws scrabble | a fumble, a slip |
+| A loose stone | it breaks away, and lands at the foot of the wall after as long as that fall takes |
+| Ivy tears | root by root, and then all of it |
+| The hook, the rope | thrown, bites, and creaks at each end of a swing. The rope let down to help falls, and creaks as it pulls |
+| The guard | his boots, before his light is seen; and when he has heard something, a grunt that asks *Who's there?* without a word |
+
 Indoors, the player's own sounds have an echo that grows with the room.
 
-**Not there yet:** doors, which don't move in the castle; guards' steps; water; rain.
+**Not there yet:** doors, which don't move in the castle; guards' steps, but in the climb; water; rain.
 
 ## The parts of `src/sounds/`
 
@@ -38,12 +50,12 @@ Indoors, the player's own sounds have an echo that grows with the room.
 
 `src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, wind and sky a castle has.
 
-**Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`.
+**Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`. A minigame gives its own through `heard` in `src/minigames/minigame.ts`, as `src/minigames/climb/sounds.ts` does.
 
 ## Checking it
 
 It was made by an agent that cannot hear. What is measured is that each sound is as loud as it is meant to be, comes when it should and from the right side, and that floors differ (a rug is dull, grass is bright).
 
-- `test/worldSounds.test.ts` and `test/underfoot.test.ts`.
+- `test/worldSounds.test.ts`, `test/underfoot.test.ts` and `test/climbSounds.test.ts`.
 - `node test/browser/sounds.ts [folder for pictures]` walks in the real castle and measures what goes to the speaker. CI does not run it.
 - `node test/music/sounds.ts <folder>` makes a file of every sound, one after another.

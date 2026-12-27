@@ -440,12 +440,13 @@ function frame(now: number) {
   }
 }
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
-function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number) {
+function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken, isInMinigame,
   });
+  if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
@@ -480,7 +481,7 @@ function walkAndDraw(now: number) {
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
-    hear(walk.player, seconds, acts.doing, seen.yaw);
+    hear(walk.player, seconds, acts.doing, seen.yaw, isInMinigame);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);

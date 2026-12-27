@@ -4,6 +4,7 @@
 import type { Doing } from '../crew/acts';
 import { createRng } from '../rng';
 import type { EffectName, Surface } from './effects';
+import type { Spot } from './places';
 
 /** One sound, now or a little later: its loudness as a multiple of its own, and how fast it is played, which is its pitch. */
 export interface Heard {
@@ -12,6 +13,12 @@ export interface Heard {
   readonly pitch: number;
   /** Seconds from now. */
   readonly after?: number;
+}
+
+/** One that comes from somewhere: `near` is how far off it is still as loud as close by, for what has to be heard from far. */
+export interface HeardAt extends Heard {
+  readonly at?: Spot;
+  readonly near?: number;
 }
 
 /** What each of the crew sounds like on their feet, against the fox. */
