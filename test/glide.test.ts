@@ -106,6 +106,21 @@ describe('a ring', () => {
     expect(kinds(run)).toContain('flap back');
   });
 
+  it('shows where the bat will cross it: straight on when let go, and to the side it is steered', () => {
+    const run = pass(startGlide(glideOf(openWay(), [still(20)])), 0.5);
+    expect(run.aim).toMatchObject({ isMiddle: true });
+    expect(run.aim!.right).toBeCloseTo(0, 5);
+    pass(run, 0.5, { right: 1 });
+    expect(run.aim!.right).toBeGreaterThan(1.2);
+    expect(run.aim!.isMiddle).toBe(false);
+    // Let go, it is where it said it would be, within half a unit.
+    pass(run, 0.8);
+    const { right } = run.aim!;
+    while (run.passed.length < 1) run.tick(TICK, NOTHING_ASKED);
+    expect(Math.abs(run.right - right)).toBeLessThan(0.5);
+    expect(run.aim).toBeUndefined();
+  });
+
   it('that moves is where it has moved to when the bat gets there', () => {
     // A quarter through its swing it is all the way over; three quarters through, the other way.
     const run = through([still(15)]).run;
@@ -271,17 +286,31 @@ describe('what is said and heard of the glide', () => {
   it('begins with what to do, and says what matters as it happens', () => {
     const run = startGlide(glideOf(openWay(), [still(15), still(30, { right: 2.6 })]));
     pass(run, 0.1);
-    expect(saysNow(run)).toBe('Follow the fireflies. Steer for the middle of each ring.');
+    expect(saysNow(run)).toBe('Follow the fireflies. Steer the bright spot to the middle of each ring.');
     while (run.passed.length < 1) run.tick(TICK, NOTHING_ASKED);
-    expect(saysNow(run)).toBe('Through the middle: that gives you speed.');
+    expect(saysNow(run)).toBe('The middle! That gives you speed.');
     while (run.passed.length < 2) run.tick(TICK, NOTHING_ASKED);
+    expect(saysNow(run)).toBe('Missed. Make for the next.');
+    pass(run, 1.2);
     expect(saysNow(run)).toBe('There’s the window. In you go.');
+  });
+
+  it('says which side a gust comes from, which is where to steer, and tells of a lantern before its light', () => {
+    const run = startGlide(glideOf(openWay({ length: 200, round: 5 }), []));
+    while (run.happenings.at(-1)?.kind !== 'gust') run.tick(TICK, NOTHING_ASKED);
+    const [{ from }, before] = [run.happenings.at(-1)!, run.right];
+    pass(run, 0.3);
+    expect(Math.sign(run.right - before)).toBe(from === 'left' ? 1 : -1);
+    const lit = startGlide({ ...glideOf(openWay({ round: 4 }), []), beams: [{ s: 30, from: { x: 0, y: 0, z: 0 }, moves: 0, takes: 9, phase: 0 }] });
+    while (lit.s < 20) lit.tick(TICK, NOTHING_ASKED);
+    expect(lit.noises).toBe(0);
+    expect(saysNow(lit)).toBe('A lantern’s looking about. Keep out of its light.');
   });
 
   it('says how it went by its grade', () => {
     const result = { quality: 0, seconds: 20, par: 20, noises: 0, mistakes: 0, clean: 0 };
-    const said = [{ grade: 'well' }, { grade: 'well', mistakes: 1 }, { grade: 'slowly' }, { grade: 'badly' }, { grade: 'badly', noises: 3 }] as const;
-    expect(new Set(said.map((more) => resultWords({ ...result, ...more }))).size).toBe(5);
+    const said = [{ grade: 'well' }, { grade: 'well', mistakes: 1 }, { grade: 'slowly' }, { grade: 'slowly', seconds: 30 }, { grade: 'badly' }, { grade: 'badly', noises: 3 }] as const;
+    expect(new Set(said.map((more) => resultWords({ ...result, ...more }))).size).toBe(6);
   });
 
   it('rises with each ring in a row, and starts again after a miss', () => {

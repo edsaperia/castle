@@ -9,7 +9,7 @@ import { BRUSH, COMES_IN, FLAP, FLYING, GIVEN, LIGHT, MEASURES } from './measure
 
 /** `middle`, `through` and `missed` are of a hoop; `brush` is against stone, `light` in the lantern's, `gust` the wind; `in` is at the window. */
 export type GlideKind = 'middle' | 'through' | 'missed' | 'flap' | 'no flap' | 'flap back' | 'brush' | 'light' | 'gust' | 'dive' | 'in' | 'lands';
-export interface GlideHappening extends Happening<GlideKind> { /** Of which hoop. */ readonly hoop?: number }
+export interface GlideHappening extends Happening<GlideKind> { /** Of which hoop. */ readonly hoop?: number; /** Which side a gust comes from. */ readonly from?: 'left' | 'right' }
 
 export interface GlideRun {
   readonly glide: Glide;
@@ -28,6 +28,8 @@ export interface GlideRun {
   readonly s: number;
   readonly right: number;
   readonly up: number;
+  /** Where it will cross the next ring as it goes now, as far as can be told: to the right of the way there and over it, and whether that is through the ring's middle. */
+  readonly aim: { readonly right: number; readonly up: number; readonly isMiddle: boolean } | undefined;
   /** How far through its landing, 0 to 1. */
   readonly landing: number;
   /** The hoop to come, and what became of each before it. */
@@ -75,7 +77,7 @@ export function startGlide(glide: Glide): GlideRun {
   const gusts = (of: number) => waves.reduce((sum, { often, phase }) => sum + Math.sin((time * often + phase + of) * 2 * Math.PI), 0) / 3;
   let wasGust = false;
 
-  const tell = (kind: GlideKind, hoop?: number) => { happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time, ...(hoop === undefined ? {} : { hoop }) }); };
+  const tell = (kind: GlideKind, hoop?: number, from?: 'left' | 'right') => { happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time, ...(hoop === undefined ? {} : { hoop }), ...(from && { from }) }); };
   const gain = (share: number) => { speed = clamp(speed + share * own.cruise, FLYING.slowest * own.cruise, FLYING.fastest * own.cruise); };
 
   function fly(seconds: number, asked: Asked) {
@@ -85,7 +87,7 @@ export function startGlide(glide: Glide): GlideRun {
     const [stickRight, stickUp] = [clamp(asked.right, -1, 1) * given, clamp(asked.up, -1, 1) * given];
     const ease = (is: number, to: number, isAsked: boolean) => is + (to - is) * (1 - Math.exp(-(isAsked ? FLYING.answers : FLYING.levels) * seconds));
     offYaw = ease(offYaw, -stickRight * FLYING.turns, Math.abs(stickRight) > 0.08);
-    offSlope = ease(offSlope, stickUp * FLYING.dips, Math.abs(stickUp) > 0.08);
+    offSlope = ease(offSlope, stickUp * FLYING.dips, true);
 
     if (asked.press) {
       if (flaps > 0 && sinceFlap > FLAP.takes) {
@@ -119,7 +121,7 @@ export function startGlide(glide: Glide): GlideRun {
       right += push * seconds;
       up += gusts(3.3) * own.wind * 0.4 * given * seconds;
       const isGust = Math.abs(push) > own.wind * 0.62;
-      if (isGust && !wasGust) tell('gust');
+      if (isGust && !wasGust) tell('gust', undefined, push > 0 ? 'left' : 'right');
       wasGust = isGust;
     }
     const before = s;
@@ -208,8 +210,18 @@ export function startGlide(glide: Glide): GlideRun {
     }
   }
 
+  function aimNow(): GlideRun['aim'] {
+    const hoop = hoops[next];
+    if (!hoop || doing !== 'flies') return undefined;
+    // A turn off the way is soon over, unless it is held: it is reckoned on for so far and no further.
+    const far = Math.min(FLYING.reckons, hoop.s - s);
+    const aim = { right: right - Math.tan(offYaw) * far, up: up + Math.tan(offSlope) * far };
+    return { ...aim, isMiddle: Math.hypot(aim.right - asideAt(hoop, time + (hoop.s - s) / speed), aim.up - hoop.up) < hoop.radius * FLYING.heart };
+  }
+
   return {
     glide, par,
+    get aim() { return aimNow(); },
     get time() { return time; }, get doing() { return doing; }, get at() { return at; }, get yaw() { return yaw; }, get slope() { return slope; }, get lean() { return lean; },
     get speed() { return speed; }, get pace() { return speed / own.cruise; }, get s() { return s; }, get right() { return right; }, get up() { return up; },
     get landing() { return doing === 'flies' ? 0 : doing === 'done' ? 1 : clamp((time - began) / COMES_IN, 0, 1); },

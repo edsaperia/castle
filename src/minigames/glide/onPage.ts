@@ -16,9 +16,11 @@ import { INTRO, resultWords, saysNow, TASK } from './words';
 /** The middle of its body as it lies on the air, over its feet. */
 const MIDDLE = metres(0.7);
 /** The camera: how far behind and above it is, how far ahead it looks, and how quickly it comes after. */
-const CAMERA = { behind: metres(4.5), above: metres(1.2), ahead: metres(11), follows: 4.5, turns: 3.2, down: 0.05, steepest: 0.7 } as const;
+const CAMERA = { behind: metres(4.5), above: metres(1.75), ahead: metres(11), follows: 4.5, turns: 3.2, down: 0.05, steepest: 0.7 } as const;
 /** As near as this to the middle of the wall, the camera is through the window. */
 const BY_THE_LIGHT = 0.24;
+/** So near the window, the camera looks on as it did. */
+const BY_THE_SILL = metres(2);
 /** How much of its lean is seen, with everything moving and with less. */
 const LEANS = { full: 0.95, less: 0.35 } as const;
 /** No more windows than this are tried before a castle is said to have no way down. */
@@ -101,10 +103,10 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
     const back = Math.max(0, -behind);
     const place = { x: from.x + Math.sin(from.yaw) * back, y: from.y + CAMERA.above - Math.sin(from.slope) * back, z: from.z + Math.cos(from.yaw) * back };
     const heading = wayAt(course, s);
-    const isNear = course.length - s < CAMERA.ahead * 0.5;
+    const isNear = course.length - s < BY_THE_SILL;
     const [dx, dy, dz] = [at.x - place.x, at.y - place.y, at.z - place.z];
     const wantYaw = isNear ? heading.yaw : Math.atan2(-dx, -dz);
-    const wantPitch = isNear ? -0.12 : Math.max(-CAMERA.steepest, Math.min(0.3, Math.atan2(dy, Math.hypot(dx, dz)) - CAMERA.down));
+    const wantPitch = isNear ? seen?.pitch ?? 0 : Math.max(-CAMERA.steepest, Math.min(0.3, Math.atan2(dy, Math.hypot(dx, dz)) - CAMERA.down));
     const turns = share(isStill ? CAMERA.turns * 0.7 : CAMERA.turns);
     seen = { ...own, yaw: seen ? seen.yaw + turnBy(seen.yaw, wantYaw) * turns : wantYaw, pitch: mix(seen?.pitch ?? wantPitch, wantPitch, turns) };
     if (run.doing === 'flies') return { ...place, yaw: seen.yaw, pitch: seen.pitch };
@@ -129,7 +131,7 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
     camera,
     get says() {
       const now = saysNow(run);
-      return { task: TASK, left: run.flaps === 0 ? 'no wingbeats' : run.flaps === 1 ? 'one wingbeat' : `${run.flaps} wingbeats`, ...(now && { now }) };
+      return { task: TASK, left: run.flaps === 0 ? 'no flaps' : run.flaps === 1 ? 'one flap' : `${run.flaps} flaps`, ...(now && { now }) };
     },
     intro: INTRO,
     button: 'Flap',
@@ -138,7 +140,7 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
     get seconds() { return run.time; },
     par: run.par,
     another: 'Another window',
-    counts: { clean: ['one ring through the middle', 'rings through the middle'], mistakes: ['one ring missed', 'rings missed'], noises: ['noticed once', 'times noticed'] },
+    counts: { clean: ['one ring through the middle', 'rings through the middle'], mistakes: ['one ring missed', 'rings missed'], noises: ['once in the light or on the stone', 'times in the light or on the stone'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends: window.inside,

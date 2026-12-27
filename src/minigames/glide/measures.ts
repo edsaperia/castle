@@ -53,11 +53,11 @@ export interface RoundMeasures {
 }
 
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { length: metres(215), hoop: metres(2.6), apart: metres(19), moving: 0, moves: 0, takes: 5, wind: 0, bends: 0.5, aside: metres(2), cruise: metres(8.5), planned: 1.12, flaps: 5 },
-  2: { length: metres(240), hoop: metres(2.3), apart: metres(20), moving: 0, moves: 0, takes: 5, wind: metres(1.2), bends: 0.45, aside: metres(2.2), cruise: metres(9.2), planned: 1.12, flaps: 5 },
-  3: { length: metres(265), hoop: metres(2.0), apart: metres(21), moving: 0.3, moves: metres(1.4), takes: 4.6, wind: metres(1.8), bends: 0.4, aside: metres(2.2), cruise: metres(9.9), planned: 1.1, flaps: 4 },
-  4: { length: metres(290), hoop: metres(1.75), apart: metres(23), moving: 0.4, moves: metres(1.7), takes: 4.2, wind: metres(2.4), lantern: 9, bends: 0.35, aside: metres(2.4), cruise: metres(10.6), planned: 1.05, flaps: 4 },
-  5: { length: metres(320), hoop: metres(1.5), apart: metres(25), moving: 0.5, moves: metres(2), takes: 3.8, wind: metres(3), lantern: 7, bends: 0.3, aside: metres(2.8), cruise: metres(11.3), planned: 1, flaps: 3 },
+  1: { length: metres(215), hoop: metres(2.6), apart: metres(19), moving: 0, moves: 0, takes: 5, wind: 0, bends: 0.15, aside: metres(2.5), cruise: metres(8.5), planned: 1.12, flaps: 5 },
+  2: { length: metres(240), hoop: metres(2.3), apart: metres(20), moving: 0, moves: 0, takes: 5, wind: metres(1.2), bends: 0.1, aside: metres(2.5), cruise: metres(9.2), planned: 1.12, flaps: 5 },
+  3: { length: metres(265), hoop: metres(2.0), apart: metres(21), moving: 0.3, moves: metres(1.4), takes: 4.6, wind: metres(1.8), bends: 0.08, aside: metres(2.5), cruise: metres(9.9), planned: 1.1, flaps: 4 },
+  4: { length: metres(290), hoop: metres(1.75), apart: metres(23), moving: 0.4, moves: metres(1.7), takes: 4.2, wind: metres(2.4), lantern: 9, bends: 0.05, aside: metres(2.6), cruise: metres(10.6), planned: 1.05, flaps: 4 },
+  5: { length: metres(320), hoop: metres(1.5), apart: metres(25), moving: 0.5, moves: metres(2), takes: 3.8, wind: metres(3), lantern: 7, bends: 0, aside: metres(2.8), cruise: metres(11.3), planned: 1, flaps: 3 },
 };
 
 export const FLYING = {
@@ -65,8 +65,10 @@ export const FLYING = {
   turns: 0.85,
   dips: 0.7,
   answers: 4.2,
-  /** Left alone, it comes back to the way's own direction so quickly. */
-  levels: 1.6,
+  /** Left alone, it comes back to the way's own direction so quickly; up and down as quickly as it answers. */
+  levels: 3.6,
+  /** Where it will cross the next ring is reckoned as if it went on so for this far. */
+  reckons: metres(8),
   /** Going down gives speed and going up spends it: a share of real gravity. `usual` is the slope that is held without either. */
   falls: metres(9.81) * 0.5,
   usual: 0.19,

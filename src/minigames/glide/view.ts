@@ -27,7 +27,9 @@ const REACHES = 1.7;
 const FAR = metres(26);
 /** How long a ring takes to be gone once it is passed. */
 const GOES = 0.55;
-const [GOLD, PALE, LOST] = [0xffd45c, 0xffe9ae, 0x8fa4c4].map((hex) => new THREE.Color(hex));
+/** From so far off the spot shows where it will cross the next ring. */
+const AIMS = metres(34);
+const [GOLD, PALE, LOST, WHITE] = [0xffd45c, 0xffe9ae, 0x8fa4c4, 0xffffff].map((hex) => new THREE.Color(hex));
 
 /** A picture made of a colour and a strength for each place, from -1 to 1 across and up. */
 function painted(size: number, at: (x: number, y: number) => readonly [r: number, g: number, b: number, alpha: number]): THREE.DataTexture {
@@ -78,7 +80,7 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
     return mesh;
   };
   const clear = { transparent: true, depthWrite: false, fog: false } as const;
-  const flies = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps.fly, ...clear }), RINGS * EACH + BETWEEN + COME.each * COME.most, 4);
+  const flies = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps.fly, ...clear }), RINGS * EACH + BETWEEN + COME.each * COME.most + 1, 4);
   // The thread of light that they fly on, on a darker one that shows it against white stone.
   const threads = instanced(new THREE.TorusGeometry(1, 0.013, 4, 40), new THREE.MeshBasicMaterial({ fog: false }), RINGS, 2);
   const darks = instanced(new THREE.TorusGeometry(1, 0.032, 4, 40), new THREE.MeshBasicMaterial({ color: 0x3a2408, opacity: 0.38, ...clear }), RINGS, 1);
@@ -102,6 +104,9 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
   glow.position.copy(opened.position).add(new THREE.Vector3(window.out[0] * 0.12, 0, window.out[1] * 0.12));
   own.add(opened, glow);
 
+  // A soft light behind the bat, so that it stands off a dark roof.
+  const halo = new THREE.Mesh(glow.geometry, new THREE.MeshBasicMaterial({ map: maps.soft, color: 0xc4ccff, opacity: 0.4, ...clear }));
+  own.add(halo);
   const beamLight = new THREE.MeshBasicMaterial({ map: maps.beam, color: 0xffcf7a, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...clear });
   // A sheet turned to the camera about its own length, along +y from the lantern.
   const sheet = new THREE.PlaneGeometry(LIGHT.wide * 2 * REACHES, 1).translate(0, 0.5, 0);
@@ -160,7 +165,8 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
         place.set(at.x, at.y, at.z);
         // The thread's own thickness does not grow with the ring, near enough.
         matrix.compose(place, turn, size.set(radius, radius, Math.max(0.01, thick)));
-        if (gone < 0.6) {
+        // Only the next has the thread, so that it is told at once from those behind it.
+        if (gone < 0.15 && i <= next) {
           threads.setColorAt(threads.count, colour.copy(tint).multiplyScalar(i <= next ? 1 : 0.8));
           threads.setMatrixAt(threads.count++, matrix);
           darks.setMatrixAt(darks.count++, matrix);
@@ -172,6 +178,13 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
           const twinkle = 0.75 + 0.25 * Math.sin(time * 5 + k * 1.9);
           fly(metres(i <= next ? 0.52 : 0.42) * seen * twinkle * (1 - gone * 0.7), tint);
         }
+      }
+      // Where it is going to cross the next ring, on that ring: white, and gold once that is its middle.
+      const { aim } = now;
+      if (aim && hoops[next].s - s < AIMS) {
+        const at = beside(course, hoops[next].s, aim.right, aim.up);
+        place.set(at.x, at.y, at.z);
+        fly(metres(aim.isMiddle ? 1.15 : 0.8) * Math.max(1, (hoops[next].s - s) / FAR), aim.isMiddle ? GOLD : WHITE);
       }
       // A few along the way to the next two rings, so that the way itself is seen.
       const until = hoops[Math.min(hoops.length - 1, next + 1)]?.s ?? course.length;
@@ -214,6 +227,10 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
 
+      halo.quaternion.copy(facing);
+      halo.position.set(now.at.x, now.at.y, now.at.z).addScaledVector(ahead, 0.55);
+      halo.scale.setScalar(metres(3.4));
+      halo.visible = now.doing === 'flies';
       glow.quaternion.copy(facing);
       const far = Math.max(0, course.length - s);
       // As large to the eye from far off as from near by, until it is close.

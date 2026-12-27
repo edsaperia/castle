@@ -63,7 +63,7 @@ export function beside(course: Course, s: number, right: number, up: number): On
 export const asideAt = ({ right, moves, takes, phase }: Pick<Hoop, 'right' | 'moves' | 'takes' | 'phase'>, time: number): number => right + moves * Math.sin(2 * Math.PI * (time / takes + phase));
 
 /** Its first hoop is this long after it begins, in seconds, and its last so far before the window. */
-const FIRST = 2.1;
+const FIRST = 2.8;
 const LAST = metres(17);
 /** A hoop keeps so far off stone, and is never smaller than this. */
 const OFF_STONE = metres(0.3);
