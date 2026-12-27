@@ -18,8 +18,8 @@ export interface MinigameHud {
 export const seconds = (time: number): string => (time < 59.5 ? `${Math.round(time)} s` : `${Math.floor(Math.round(time) / 60)}:${String(Math.round(time) % 60).padStart(2, '0')}`);
 const times = (count: number, one: string, many: string) => (count === 0 ? undefined : count === 1 ? one : `${count} ${many}`);
 
-export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameResult): string {
-  return [`${seconds(took)}, for ${seconds(par)} in the plan`, times(clean, 'one clean spring', 'clean springs'), times(mistakes, 'one fall', 'falls'), times(noises, 'heard once by a guard', 'times heard by a guard')]
+export function tally({ seconds: took, par, clean, mistakes, noises }: MinigameResult, counts: Playing['counts']): string {
+  return [`${seconds(took)}, for ${seconds(par)} in the plan`, times(clean, ...counts.clean), times(mistakes, ...counts.mistakes), counts.noises && times(noises, ...counts.noises)]
     .filter(Boolean).join(' · ');
 }
 
@@ -42,6 +42,10 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
   meter.id = 'minigame-meter';
   meter.setAttribute('aria-hidden', 'true');
   const left = make('span', '', meter);
+  const meterName = make('b', '', meter);
+  const aim = make('div', '', page);
+  aim.id = 'minigame-aim';
+  aim.setAttribute('aria-hidden', 'true');
   const card = make('div', '', page);
   card.id = 'minigame-card';
   card.hidden = true;
@@ -65,13 +69,23 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
+      put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
       clock.classList.toggle('is-behind', playing.seconds > playing.par);
       if (says.now) put(now, says.now);
       now.classList.toggle('shown', says.now !== undefined);
       meter.classList.toggle('shown', playing.meter !== undefined && playing.meter < 0.995);
       meter.classList.toggle('low', (playing.meter ?? 1) < 0.3);
+      put(meterName, playing.meterName);
       left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
+      aim.classList.toggle('shown', playing.aim !== undefined);
+      page.classList.toggle('minigame-aims', playing.aim !== undefined);
+      if (playing.aim) {
+        const { steady, isOn, ready } = playing.aim;
+        aim.classList.toggle('on', isOn);
+        aim.classList.toggle('winding', ready < 1);
+        aim.style.setProperty('--open', (1 - steady).toFixed(2));
+        aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
+      }
       if (jump) put(jump, playing.button);
     },
     end(playing, result) {
@@ -80,11 +94,11 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       card.replaceChildren();
       card.hidden = false;
       make('p', 'minigame-verdict', card).textContent = playing.verdict ?? '';
-      make('p', 'minigame-tally', card).textContent = tally(result);
+      make('p', 'minigame-tally', card).textContent = tally(result, playing.counts);
       button('Again', handlers.again, true);
       if (playing.round < 5) button(`Round ${playing.round + 1}`, () => handlers.round((playing.round + 1) as Round));
       if (playing.round > 1) button(`Round ${playing.round - 1}`, () => handlers.round((playing.round - 1) as Round));
-      button('Another wall', handlers.another);
+      button(playing.another, handlers.another);
       button('All minigames', handlers.leave);
     },
     refuse(words) {
@@ -98,7 +112,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, i
       box.hidden = card.hidden = true;
       now.classList.remove('shown');
       meter.classList.remove('shown');
-      page.classList.remove('minigame');
+      aim.classList.remove('shown');
+      page.classList.remove('minigame', 'minigame-aims');
       if (jump) put(jump, jumpWords);
     },
   };

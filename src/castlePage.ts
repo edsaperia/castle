@@ -19,7 +19,8 @@ import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew } from './crew/crew';
-import { createPlayerFigure } from './crew/figure';
+import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
+import { createCutView } from './heist/cutView';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
@@ -101,6 +102,11 @@ addEventListener('heist-cue', (event) => {
   if (kind === 'right') heistMusic.cue('stage done');
   else if (kind === 'wrong') heistMusic.cue('wrong way');
 });
+// And each cut's own: a wipe and an iris are heard as they begin, a straight cut on the instant the picture changes.
+addEventListener('heist-cut', (event) => {
+  const { kind, phase } = (event as CustomEvent<{ kind: 'wipe' | 'iris' | 'straight'; phase: string }>).detail;
+  if (kind === 'straight' ? phase === 'switch' : phase === 'start') heistMusic.cue(kind === 'straight' ? 'straight cut' : kind);
+});
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -112,6 +118,29 @@ const fox = createPlayerFigure(animalNamed(settings.playAs));
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
+const cutView = createCutView(canvas);
+let cutCopied: boolean | undefined;
+/** The heist's crew who are not being played, drawn where they wait or where they stopped. */
+const waiting = new Map<string, { figure: Figure; motion: Motion }>();
+function drawOthers(seconds: number) {
+  const others = heistPlay.isOn ? heistPlay.others() : [];
+  for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
+  for (const { who, at } of others) {
+    let one = waiting.get(who);
+    if (!one) {
+      const animal = animalNamed(who);
+      const figure = createFigure(animal);
+      view?.addFigure(figure.object, figure.material);
+      one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
+      waiting.set(who, one);
+    }
+    const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true };
+    one.motion.advance(standing, seconds, at.yaw);
+    one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
+    one.figure.apply(one.motion.pose());
+  }
+}
 /** How much nearer things look aiming down the sights, and how much they look so now. */
 const AIM_ZOOM = 1.35;
 let zoom = 1;
@@ -442,12 +471,13 @@ function frame(now: number) {
   }
 }
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
-function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number) {
+function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken, isInMinigame,
   });
+  if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
@@ -457,14 +487,17 @@ function walkAndDraw(now: number) {
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
-    walk.look(left, up);
-    const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
+    // While the picture cuts to another of the crew, the controls are let go: nobody walks into a wall in the dark.
+    const isCutting = heistPlay.isCutting;
+    if (!isCutting) walk.look(left, up);
+    const asked = { ...controls.wish(), jump: controls.takeJump() };
+    const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     const isInMinigame = minigames.isPlaying;
-    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump);
+    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
-      if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-      const hadTaken = heistPlay.taken;
+    if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+    const hadTaken = heistPlay.taken;
     heistPlay.advance(seconds, walk.player);
     const took = heistPlay.taken > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
@@ -484,7 +517,7 @@ function walkAndDraw(now: number) {
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
-    hear(walk.player, seconds, acts.doing, seen.yaw);
+    hear(walk.player, seconds, acts.doing, seen.yaw, isInMinigame);
     fox.object.visible = !eye && !seen.isFirstPerson && seen.distance > INSIDE_FOX;
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
@@ -495,7 +528,20 @@ function walkAndDraw(now: number) {
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
+    drawOthers(shown);
+    // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
+    const cut = heistPlay.cut;
+    if (cut && !cut.isPlaying) view.redrawNext();
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
+    if (cut && !cut.isPlaying) {
+      cutCopied = cutView.capture(canvas);
+      heistPlay.beginCut();
+      cutView.play(cut.kind, `The ${cut.to}`, cut.side);
+    } else if (cutView.isPlaying) {
+      // By the walk's time, which only a playtest or a check holds still, to look at a transition half way.
+      const phase = cutView.advance(seconds);
+      if (phase) heistPlay.cutPhase(phase);
+    }
     canvas.dataset.camera = `${settings.view} ${seen.isFirstPerson ? 'at the eye' : 'behind'} ${[seen.x, seen.y, seen.z, seen.distance].map((value) => value.toFixed(3)).join(' ')}`;
     // Where the player is and what the picture took, for the browser checks.
     const { x, y, z, yaw } = walk.player;
@@ -625,6 +671,10 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
+    cut: () => ({ copied: cutCopied, copy: cutView.copy, isPlaying: cutView.isPlaying, progress: cutView.progress }),
+    /** Puts the cut playing part of its way, to look at it: with the castle held, it stays there. */
+    seekCut(t: number) { cutView.seek(t); },
     minigames,
     music: heistMusic,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
