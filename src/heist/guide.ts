@@ -78,6 +78,8 @@ const JUST_INSIDE = 2.5;
 const BESIDE = 2;
 /** A sign's mark is at the way out it hangs by: within this, in grid units, it is the same way out. */
 const SAME = 0.1;
+/** Something in the next room this near its door, in grid units, is seen through it. */
+const IN_SIGHT = 5;
 /** Within so many radians of straight ahead a way out is in the picture, on a phone held sideways: it shows 0.9 to each side. */
 const IN_VIEW = 0.8;
 /** Nearer than this, in grid units, a way out is just here. */
@@ -186,17 +188,27 @@ function noun(exit: Exit, beyond: NamedRoom | undefined): string {
   return exit.kind === 'doorway' ? 'door' : exit.kind === 'arcade' ? 'arch' : 'way through';
 }
 
-/** "into the guard room", "out into the court", "onto the wall-walk"; or "into a room with a bed", by something that none of the `others` has, if there is one. */
-function into(beyond: NamedRoom | undefined, room: string, others: readonly (NamedRoom | undefined)[] = []): string {
-  const sight = beyond?.sights.find((one) => !others.some((other) => other !== beyond && other?.sights.includes(one))) ?? beyond?.sights[0];
-  const name = sight ?? (beyond ? called(beyond, true) : room);
+/**
+ * "into the guard room", "out into the court", "onto the wall-walk"; or "into a room with a bed", by something that none
+ * of the `others` has and that is in sight from the door on the way in, or the nearest to that there is.
+ */
+function into(guide: Guide, room: string, others: readonly string[] = [], door?: { x: number; y: number; floor: number }): string {
+  const beyond = guide.names.get(room);
+  const ofOthers = new Set(others.flatMap((other) => (other === room ? [] : guide.names.get(other)?.sights.map(({ words }) => words) ?? [])));
+  const isSeen = (at: readonly { x: number; y: number }[]) => !door || !at.length || at.some((one) => Math.hypot(one.x - door.x, one.y - door.y) < IN_SIGHT && canSee(guide.storeys, room, door.floor, door, one));
+  const rank = ({ words, at }: NamedRoom['sights'][number]) => (isSeen(at) ? 0 : 2) + (ofOthers.has(words) ? 1 : 0);
+  const [sight] = [...beyond?.sights ?? []].sort((a, b) => rank(a) - rank(b));
+  const name = sight?.words ?? (beyond ? called(beyond, true) : room);
   const verb = beyond?.kind === 'courtyard' ? 'out into' : beyond?.kind === 'bridge' || beyond?.kind === 'wallWalk' ? 'onto' : 'into';
   return `${verb} ${name}`;
 }
 
-/** `into`, for a way out of a room: told apart from the rooms that its other ways out lead to. The same words before the step and when it is ticked. */
-const intoFrom = (guide: Guide, here: { room: string; floor: number }, to: string): string =>
-  into(guide.names.get(to), to, exitsOf(guide.storeys, here.room, here.floor, guide.graph).map((exit) => guide.names.get(exit.to)));
+/** `into`, for a way out of a room, by the door it is taken through. The same words before the step and when it is ticked. */
+function intoFrom(guide: Guide, here: { room: string; floor: number }, to: string, door?: { x: number; y: number }): string {
+  const exits = exitsOf(guide.storeys, here.room, here.floor, guide.graph);
+  const toNext = exits.filter((exit) => exit.to === to);
+  return into(guide, to, exits.map((exit) => exit.to), toNext.length ? { ...nearestTo(toNext, door), floor: here.floor } : undefined);
+}
 
 /** Whether a straight line in plan stays inside a room on a floor, so that its far end can be seen: sampled along it. */
 export function canSee(storeys: Storeys, room: string, floor: number, from: { x: number; y: number }, to: { x: number; y: number }): boolean {
@@ -215,10 +227,13 @@ export function canSee(storeys: Storeys, room: string, floor: number, from: { x:
 }
 
 /** The walk to a way out that cannot be seen from where the player stands: the farthest point on the way that can, and which way to turn there. */
-interface Bend { first: { x: number; y: number }; turn: 'left' | 'right' }
-const bends = new Map<string, Bend | null>();
-/** The bend last told for each way out, held while its turn is in sight and not yet reached, so that it does not flicker. */
-const held = new Map<string, Bend>();
+interface Bend { first: { x: number; y: number }; turn: 'left' | 'right'; /** Whether the way out is in sight once round it, with no corner more. */ isLast: boolean }
+/** For each castle, the bends found; and the one last told for each way out, held while its turn is in sight and not yet reached, so that it does not flicker. */
+const known = new WeakMap<NavGraph, { bends: Map<string, Bend | null>; held: Map<string, Bend> }>();
+function bendsOf(graph: NavGraph) {
+  if (!known.has(graph)) known.set(graph, { bends: new Map(), held: new Map() });
+  return known.get(graph)!;
+}
 
 /**
  * How the walk inside a room to a way out goes, when the way out cannot be seen in a straight line (round a corner, or
@@ -228,6 +243,7 @@ const held = new Map<string, Bend>();
 export function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: number; y: number }, door: { x: number; y: number }): Bend | undefined {
   const { graph, storeys } = guide;
   if (canSee(storeys, here.room, here.floor, spot, door)) return undefined;
+  const { bends, held } = bendsOf(graph);
   const inRoom = (id: number) => graph.floor[id] === here.floor && (graph.room[id] === here.room || graph.room[id] === '');
   let from = -1;
   let end = -1;
@@ -241,9 +257,9 @@ export function bendTo(guide: Guide, here: { room: string; floor: number }, spot
   if (last && Math.hypot(last.first.x - spot.x, last.first.y - spot.y) > 1.5 && canSee(storeys, here.room, here.floor, spot, last.first)) return last;
   const key = `${from} ${end}`;
   if (bends.has(key)) {
-    const known = bends.get(key);
-    if (known) held.set(`${here.room} ${end}`, known);
-    return known ?? undefined;
+    const found = bends.get(key);
+    if (found) held.set(`${here.room} ${end}`, found);
+    return found ?? undefined;
   }
   // The fewest-steps way, by breadth, through the room's own places and the doorways between them.
   const back = new Map<number, number>([[from, from]]);
@@ -269,7 +285,7 @@ export function bendTo(guide: Guide, here: { room: string; floor: number }, spot
       const [at, onward] = [points[k], points[k + 1]];
       const heading = k > 0 ? Math.atan2(at.y - origin.y, at.x - origin.x) : Math.atan2(onward.y - at.y, onward.x - at.x);
       const turning = Math.atan2(onward.y - at.y, onward.x - at.x) - heading;
-      found = { first: at, turn: Math.sin(turning) > 0 ? 'left' : 'right' };
+      found = { first: at, turn: Math.sin(turning) > 0 ? 'left' : 'right', isLast: [at, onward].some((from) => canSee(storeys, here.room, here.floor, from, door)) };
     }
   }
   if (bends.size > 500) bends.clear();
@@ -289,7 +305,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const exits = exitsOf(storeys, here.room, here.floor, guide.graph);
   const toNext = exits.filter(({ to }) => to === next);
   const beyond = names.get(next);
-  const inside = into(beyond, next, exits.map(({ to }) => names.get(to)));
+  const inside = intoFrom(guide, here, next, door);
   if (!toNext.length) return { words: `${capital(inside)}.`, isOne: false, isPlain: false };
   const exit = nearestTo(toNext, door);
   const kind = noun(exit, beyond);
@@ -321,7 +337,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
     const go = isFar
       ? { straight: 'Straight on to the end', left: 'Turn left and go to the end', right: 'Turn right and go to the end', behind: 'Turn round and go to the end' }[setOff]
       : { straight: 'Straight on', left: 'Go left', right: 'Go right', behind: 'Turn round' }[setOff];
-    return { words: `${notTried}${go}, then ${bend.turn}: the ${what}${kind === 'stair' ? '' : `, ${inside}`}.`, isOne: true, isPlain: sign !== undefined };
+    return { words: `${notTried}${go}, then ${bend.turn}${bend.isLast ? '' : ' and round the next corner'}: the ${what}${kind === 'stair' ? '' : `, ${inside}`}.`, isOne: true, isPlain: sign !== undefined };
   }
   // Told apart from ways out of the same kind on the same side that can be seen: by the room beyond, if that is named
   // otherwise, or by something to see beside it, or else by how near. Never counted among things of other kinds.
@@ -329,27 +345,27 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const isAlike = (one: Exit) => one === exit || (isOfKind(one) && sideOf(bearing(spot, facing, one)) === side && canSee(storeys, here.room, here.floor, spot, one));
   const markBy = (one: Exit) => (guide.marks?.get(here.room) ?? []).filter((mark) => !mark.isSign && Math.hypot(mark.x - one.x, mark.y - one.y) < BESIDE).sort((a, b) => Math.hypot(a.x - one.x, a.y - one.y) - Math.hypot(b.x - one.x, b.y - one.y));
   /** What tells the way out from others like it: a word before what it is, or something beside it after. */
-  const tellApart = (alike: readonly Exit[], nearness: number): { which: string; by: string } => {
+  const tellApart = (alike: readonly Exit[]): { which: string; by: string } => {
     if (sign || alike.length === 1) return { which: '', by: '' };
     const mark = markBy(exit).find(({ words }) => alike.every((one) => one === exit || !markBy(one).some((other) => other.words === words)));
     if (mark) return { which: '', by: ` by ${mark.words},` };
     const nth = alike.indexOf(exit);
     if (alike.length > 2) return { which: nth === 0 ? 'nearest ' : nth === alike.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `, by: '' };
-    // Two about as near as each other, both in view: the left-hand one and the right-hand one. By the angle between them
-    // from where the player stands, and not by the way they face, so that turning never changes one into the other.
+    // Two in view: the left-hand one and the right-hand one. By the angle between them from where the player stands, and not
+    // by the way they face, so that turning never changes one into the other; and not by how near, which changes on the walk.
     const other = alike[1 - nth];
-    const isInView = alike.every((one) => Math.abs(bearing(spot, facing, one)) < IN_VIEW);
-    if (isInView && Math.abs(distance(exit) - distance(other)) < nearness) return { which: bearing(spot, yawAlong(other.x - spot.x, other.y - spot.y), exit) > 0 ? 'left-hand ' : 'right-hand ', by: '' };
+    const isInView = alike.every((one) => Math.abs(bearing(spot, facing, one)) < IN_VIEW && canSee(storeys, here.room, here.floor, spot, one));
+    if (isInView) return { which: bearing(spot, yawAlong(other.x - spot.x, other.y - spot.y), exit) > 0 ? 'left-hand ' : 'right-hand ', by: '' };
     return { which: nth === 0 ? 'nearer ' : 'farther ', by: '' };
   };
   // Right beside the player: just here.
   if (distance(exit) < CLOSE && side !== 'behind') {
     const near = side === 'straight' ? 'ahead' : where;
-    const { which, by } = tellApart(exits.filter((one) => isAlike(one) && distance(one) < CLOSE + 1.5).sort((a, b) => distance(a) - distance(b)), Infinity);
+    const { which, by } = tellApart(exits.filter((one) => isAlike(one) && distance(one) < CLOSE + 1.5).sort((a, b) => distance(a) - distance(b)));
     return { words: `${notTried}Just here ${near}: the ${which}${what}${by.replace(/,$/, '')}${kind === 'stair' ? '' : `, ${inside}`}.`, isOne: true, isPlain: sign !== undefined || !exits.some((one) => one !== exit && isOfKind(one) && distance(one) < CLOSE + 1.5) };
   }
   const sameName = exits.filter((one) => isAlike(one) && (one === exit || (names.get(one.to) && beyond && called(names.get(one.to)!, true) === called(beyond, true)))).sort((a, b) => distance(a) - distance(b));
-  const { which, by } = tellApart(sameName, 1.5);
+  const { which, by } = tellApart(sameName);
   // Plain only if no other could be meant, whether it can be seen from here or not: the rest get signs (signs.ts).
   const isPlain = sign !== undefined || !exits.some((one) => one !== exit && isOfKind(one) && sideOf(bearing(spot, facing, one)) === side && names.get(one.to) && beyond && called(names.get(one.to)!, true) === called(beyond, true));
   // A nearer way out of another kind on the same side, which the eye goes to first: past it.
@@ -389,7 +405,7 @@ function stairWords(guide: Guide, segment: Segment, floor: number, entered: numb
   // Gone the other way from where they got on.
   if ((up && floor < entered) || (!up && floor > entered)) return { words: `Wrong way: ${up ? 'up' : 'down'} this stair, not ${up ? 'down' : 'up'}.`, mood: 'wrong' };
   // Between the last landing and the floor's own.
-  if (togo === 0) return { words: `Nearly there: off at the next landing, on the ${floorName(segment.out)}${spiral ? `, by the door on your ${spiral.door}` : ''}.`, mood: 'climb' };
+  if (togo === 0) return { words: `Nearly there: off at the next landing, on the ${floorName(segment.out)}${spiral ? `, by the door on your ${spiral.door} as you come to it` : ''}.`, mood: 'climb' };
   if (floor !== entered) return { words: `Keep going: ${Math.abs(togo) === 1 ? 'one more' : `${NUMBERS[Math.abs(togo)] ?? Math.abs(togo)} more floors`}, to the ${floorName(segment.out)}.`, mood: 'climb' };
   // On its steps, and no longer where they begin.
   if (spiral && spot.height !== undefined && Math.abs(spot.height - (floor - 1) * 2) > ON_STEPS) return { words: `Keep going ${up ? 'up' : 'down'}, round to the ${spiral.winds}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.`, mood: 'climb' };
@@ -449,7 +465,7 @@ function justInside(guide: Guide, segments: readonly Segment[], at: number, spot
   // Straight on needs no saying: only a turn is walked past.
   if (side === 'straight') return '';
   const where = { straight: 'straight on', left: 'on your left', right: 'on your right', behind: 'back on yourself' }[side];
-  return ` Then just inside, ${where}, ${intoFrom(guide, { room: next.room, floor: next.out }, after.room)}.`;
+  return ` Then just inside, ${where}, ${intoFrom(guide, { room: next.room, floor: next.out }, after.room, next.door)}.`;
 }
 
 /** The way from where the player stands to where the beat's way ends, room by room. */
@@ -496,7 +512,7 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
     const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room);
     if (ahead >= 0) {
       // Ticked: where they went, which they saw, whatever the line last said as they turned.
-      now = { ...entering, at: ahead, isWrong: false, tried: undefined, ticked: { words: `${capital(before ? intoFrom(guide, { room: before, floor: now.segments[ahead - 1].out }, spot.room) : into(guide.names.get(spot.room), spot.room))}.`, left: TICKED } };
+      now = { ...entering, at: ahead, isWrong: false, tried: undefined, ticked: { words: `${capital(before ? intoFrom(guide, { room: before, floor: now.segments[ahead - 1].out }, spot.room, now.segments[ahead - 1].door) : into(guide, spot.room))}.`, left: TICKED } };
       cues.push(ahead === now.segments.length - 1 ? 'arrived' : 'right');
     } else if (now.segments[now.at].room !== spot.room) {
       // Off the way: found again from here. Most often that is back the way they came, and the line says so.

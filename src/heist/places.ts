@@ -28,8 +28,8 @@ export interface NamedRoom {
   landmark: string | undefined;
   /** Whether it is worth naming on the way: a corridor or a store room is not. */
   isNotable: boolean;
-  /** For a room or a corridor with no name of its own: "a room with a bed", by each thing to see in it, what is seen best first. */
-  sights: readonly string[];
+  /** For a room or a corridor with no name of its own: "a room with a bed", by each thing to see in it, what is seen best first, and where such things are, in plan. */
+  sights: readonly { words: string; at: readonly { x: number; y: number }[] }[];
   source?: Source;
 }
 
@@ -138,18 +138,17 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     for (const piece of own) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
-  const lamps = new Map<string, Set<LampKind>>();
-  for (const { room, kind } of dressed.lamps) if (room) lamps.set(room, (lamps.get(room) ?? new Set()).add(kind));
-  const windowed = new Set(dressed.windows.map(({ room }) => room));
   /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */
-  const sightsOf = (room: Room, bare: string): string[] => {
-    const kinds = new Set((pieces.get(room.id) ?? []).map(({ model: { kind } }) => kind));
+  const sightsOf = (room: Room, bare: string): NamedRoom['sights'] => {
+    const own = pieces.get(room.id) ?? [];
+    const lamps = dressed.lamps.filter((lamp) => lamp.room === room.id);
+    const windows = dressed.windows.filter((window) => window.room === room.id);
     const seen = [
-      ...SIGHTS.flatMap(([kind, words]) => (kinds.has(kind) ? [words] : [])),
-      ...LIT.flatMap(([kind, words]) => (lamps.get(room.id)?.has(kind) ? [words] : [])),
-      ...(windowed.has(room.id) ? ['a window'] : []),
-    ];
-    return seen.length ? seen.map((words) => `a ${bare} with ${words}`) : [`a dark ${bare}`];
+      ...SIGHTS.map(([kind, words]) => ({ words, at: own.filter(({ model }) => model.kind === kind).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
+      ...LIT.map(([kind, words]) => ({ words, at: lamps.filter((lamp) => lamp.kind === kind).map(({ at: [x, y] }) => ({ x, y })) })),
+      { words: 'a window', at: windows.map(({ cell, side }) => { const { from, to } = dressed.storeys.cells.get(cell)!.sides[side]; return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 }; }) },
+    ].filter(({ at }) => at.length);
+    return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
   const read = plan.rooms.map((room) => {

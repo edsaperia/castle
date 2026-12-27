@@ -376,7 +376,7 @@ describe('the words of a plan', () => {
     // By height, as the page tells it: part way up the last flight, nearly there; below where they got on, the wrong way.
     const at = (height: number) => step(told.state, { ...spotIn(stair.room, stair.floor), floor: Math.floor(height / 2 + 0.2) + 1, height });
     told = at((stair.out - 1) * 2 - 0.9);
-    expect(told.state.words).toMatch(new RegExp(`^Nearly there: off at the next landing, on the ${floorName(stair.out)}, by the door on your right\\.$`));
+    expect(told.state.words).toMatch(new RegExp(`^Nearly there: off at the next landing, on the ${floorName(stair.out)}, by the door on your right as you come to it\\.$`));
     told = at((stair.floor - 1) * 2 - 2);
     if (stair.floor > 1) expect(told.state.words).toBe('Wrong way: up this stair, not down.');
     // On the floor to leave by: off here, and by which door.
@@ -431,7 +431,7 @@ describe('the words of a plan', () => {
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
           const words = wayOut(guide, { room: room.id, floor: segment.out }, spot, 0, segments[i + 1].room, door).words;
-          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right): /.test(words)) {
+          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right)( and round the next corner)?: /.test(words)) {
             told++;
             // Walking towards the turn, the turn stays the one first told: it does not flicker as the player goes.
             const bend = bendTo(guide, { room: room.id, floor: segment.out }, spot, door)!;
@@ -462,7 +462,7 @@ describe('the words of a plan', () => {
         const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
         byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
-        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right): /.test(words)).length;
+        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right)( and round the next corner)?: /.test(words)).length;
         inside += lines.filter(({ words }) => / Then just inside, (on your (left|right)|back on yourself), /.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;

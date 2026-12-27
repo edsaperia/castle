@@ -8,7 +8,7 @@ import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { bearing, canSee, exitsOf, lineFor, linesAlong, segmentsOf, wayOut, yawAlong, type Guide, type Segment } from '../src/heist/guide';
+import { bearing, bendTo, canSee, exitsOf, lineFor, linesAlong, segmentsOf, wayOut, yawAlong, type Guide, type Segment } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -73,7 +73,7 @@ describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
       const sign = isUp ? 1 : -1;
       expect(lineOn(segments, at, { x: 0, y: 0 }, 0, ground + sign * 0.6)).toMatch(new RegExp(`^Keep going ${isUp ? 'up' : 'down'}, round to the ${isUp ? 'left' : 'right'}: `));
       const words = lineOn(segments, at, { x: 0, y: 0 }, 0, (segment.out - 1) * 2 - sign * 0.7);
-      const [, side] = words.match(/^Nearly there: off at the next landing, on the .* floor, by the door on your (left|right)\.$/) ?? [];
+      const [, side] = words.match(/^Nearly there: off at the next landing, on the .* floor, by the door on your (left|right) as you come to it\.$/) ?? [];
       // As the way itself is walked: the last of the stair's places before the door it leaves by, and that door.
       const own = route.path.map((id, k) => ({ id, k })).filter(({ id }) => graph.room[id] === segment.room);
       const [before, last] = own.slice(-2).map(({ id }) => ({ x: graph.x[id], y: graph.y[id] }));
@@ -108,6 +108,7 @@ describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
           // The picture on a phone held sideways shows 0.9 radians to each side of straight ahead.
           const inView = exits.filter((one) => Math.abs(bearing(spot, turn, one)) < 0.9 && canSee(dressed.storeys, room, floor, spot, one));
           expect(inView, `${room}: ${words}`).toContain(exit);
+          expect(words).not.toMatch(/nearer|farther/);
           // Another in the picture on the other hand.
           expect(inView.some((one) => one !== exit && Math.sign(bearing(spot, turn, exit) - bearing(spot, turn, one)) === (hand === 'left' ? 1 : -1)), `${room}: ${words}`).toBe(true);
         }
@@ -131,11 +132,40 @@ describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
         [`a ${name} with a torch`]: lamps.some(({ kind }) => kind === 'Wall torch'), [`a ${name} with a window`]: dressed.windows.some((window) => window.room === room),
         [`a dark ${name}`]: !lamps.length && !dressed.windows.some((window) => window.room === room),
       };
-      for (const sight of sights) if (sight in isThere) expect(isThere[sight], `${room}: ${sight}`).toBe(true);
+      for (const { words } of sights) if (words in isThere) expect(isThere[words], `${room}: ${words}`).toBe(true);
     }
+    // And it is in sight from the door, if anything there is.
+    let chosen = 0;
+    for (const { route } of plan.beats) {
+      const segments = segmentsOf(graph, route);
+      linesAlong(guide, route, 'look').slice(0, -1).forEach(({ words }, i) => {
+        const [{ out, door }, next] = [segments[i], segments[i + 1]];
+        const sights = guide.names.get(next.room)!.sights;
+        const inSight = sights.filter(({ at }) => at.some((one) => door && Math.hypot(one.x - door.x, one.y - door.y) < 4.5 && canSee(dressed.storeys, next.room, out, door, one)));
+        if (!inSight.length || words.startsWith('Back ')) return;
+        chosen++;
+        const said = sights.find((one) => words.includes(`into ${one.words}.`));
+        expect(said && said.at.some((one) => canSee(dressed.storeys, next.room, out, door!, one)), `${next.room}: ${words}`).toBe(true);
+      });
+    }
+    expect(chosen).toBeGreaterThan(0);
     const lines = plan.beats.flatMap(({ route }) => linesAlong(guide, route, 'look').map(({ words }) => words));
     expect(lines.some((words) => / (room|corridor) with a |a dark (room|corridor)/.test(words))).toBe(true);
     for (const words of lines) expect(words).not.toMatch(/\ba (room|corridor)[.,]/);
+  });
+
+  it('say “then left: the door” only of a door in sight once round that corner', () => {
+    let more = 0;
+    for (const { room, floor, exits, spot } of stands()) for (const exit of exits.slice(0, 5)) {
+      const { words } = wayOut(guide, { room, floor }, spot, 0, exit.to, exit);
+      const bend = bendTo(guide, { room, floor }, spot, exit);
+      if (!bend || !/, then (left|right)/.test(words)) continue;
+      // From the corner, or up to 1.5 m past it any way that is still in the room: is the door in plain view?
+      const past = TURNS.map((turn) => ({ x: bend.first.x + 1.25 * Math.cos(turn), y: bend.first.y + 1.25 * Math.sin(turn) })).filter((one) => canSee(dressed.storeys, room, floor, bend.first, one));
+      const isSeen = [bend.first, ...past].some((from) => canSee(dressed.storeys, room, floor, from, exit));
+      if (!isSeen) { more++; expect(words, `${floor} ${room}`).toMatch(/, then (left|right) and round the next corner: /); }
+    }
+    if (seed === 107) expect(more).toBeGreaterThan(0);
   });
 
   it('never say “Go right to the end”, which was read as all the way on', () => {
@@ -144,7 +174,7 @@ describe.each([102, 104, 107])('the words of the ways of castle %i', (seed) => {
       for (const exit of exits.slice(0, 5)) for (const turn of TURNS.filter((_, i) => i % 4 === 0)) {
         const { words } = wayOut(guide, { room, floor }, spot, turn, exit.to, exit);
         expect(words).not.toMatch(/(Go left|Go right|Turn round) to the end/);
-        if (/to the end/.test(words)) { far++; expect(words).toMatch(/(Straight on|Turn (left|right|round) and go) to the end, then (left|right): /); }
+        if (/to the end/.test(words)) { far++; expect(words).toMatch(/(Straight on|Turn (left|right|round) and go) to the end, then (left|right)( and round the next corner)?: /); }
       }
     }
     if (seed === 102) expect(far).toBeGreaterThan(0);

@@ -266,6 +266,16 @@ signed.on('pageerror', (error: Error) => errors.push(`signs: ${error.message}`))
 await signed.goto('http://localhost:4398/castle/?heist&tavern=no&seed=106&time=noon&season=summer&weather=clear');
 await signed.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+// Before they set out: the fox faces into the castle, and the door to take is off to one side, 52 degrees to the right by
+// the plan. The line is as they face, and once they turn that way, it is straight ahead.
+const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
+await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
+const asTheyStand = await firstLine();
+assert.match(asTheyStand, /^The door [^,.:]*on your right/);
+await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
+const asTheyTurn = await firstLine();
+assert.match(asTheyTurn, /^The door [^,.:]*straight ahead/);
+step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
 await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });
 await signed.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running' && (window as any).castleChecks.heist.guiding, null, limit);
 /** The rooms of the first beat's way that are walked across, each with the colour of the sign by the door to take, if it has one. */
