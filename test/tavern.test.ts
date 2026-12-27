@@ -6,8 +6,9 @@ import info from '../src/tavern/pictures/shapes.json';
 import places from '../src/tavern/places.json';
 import { animalNamed } from '../src/crew/crew';
 import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
-import { createRegards, faceOf, nodding, SITTERS, type Sitter } from '../src/tavern/crewAtTable';
+import { createRegards, faceOf, nodding, SITTERS, type Mood, type Sitter } from '../src/tavern/crewAtTable';
 import { flicker } from '../src/tavern/lights';
+import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
 
 const PICTURES = 'src/tavern/pictures';
@@ -127,9 +128,10 @@ describe.each(['plain', 'storybook'] as const)('the four at the table, with the 
 });
 
 describe('what they look at', () => {
-  const watch = (seed: number, speaker?: Sitter) => {
+  const watch = (seed: number, addressed?: Sitter, mood: Mood = 'planning') => {
     const regards = createRegards(seed);
-    if (speaker) regards.speak(speaker, 0);
+    regards.feel(mood);
+    if (addressed) regards.address(addressed, 0);
     const seen: Record<Sitter, string[]> = { fox: [], mouse: [], bat: [], dachshund: [] };
     for (let time = 0; time < 120; time += 0.1) {
       regards.advance(time);
@@ -149,7 +151,18 @@ describe('what they look at', () => {
     expect(SITTERS.flatMap((who) => seen[who]).filter((at) => at === 'plan').length).toBeGreaterThan(1200 * 4 * 0.2);
   });
 
-  it('is mostly whoever speaks', () => {
+  it('is each other never, and mostly the bare table, when they come back with nothing', () => {
+    // They begin bent over the plan, for at most 15 s; from then on.
+    const seen = watch(3, undefined, 'sorry');
+    for (const who of SITTERS) {
+      const later = seen[who].slice(160);
+      expect(later.every((at) => at === 'plan' || at === 'candle'), who).toBe(true);
+      expect(later.filter((at) => at === 'plan').length, who).toBeGreaterThan(later.length * 0.4);
+    }
+  });
+
+  it('is mostly whoever is spoken to, who looks back at the viewer', () => {
+    expect(watch(3, 'bat').bat.every((at) => at === 'viewer')).toBe(true);
     const seen = watch(3, 'bat');
     for (const who of ['fox', 'mouse', 'dachshund'] as const) expect(seen[who].filter((at) => at === 'bat').length, who).toBeGreaterThan(1200 * 0.4);
   });
@@ -177,14 +190,34 @@ describe('small motions', () => {
 });
 
 describe('the face of one that has a face', () => {
-  it('blinks, and shuts its eyes for a moment only; its mouth moves only when it speaks; and nothing goes past its shape', () => {
-    const over = (isSpeaking: boolean) => Array.from({ length: 1200 }, (_, i) => faceOf('fox', i / 20, isSpeaking));
-    const quiet = over(false);
-    const shut = quiet.filter(({ blink }) => blink > 0.5).length;
+  const over = (how: Mood | 'addressed') => Array.from({ length: 1200 }, (_, i) => faceOf('fox', i / 20, how));
+  it('blinks for a moment only, and nothing goes past its shape', () => {
+    const shut = over('planning').filter(({ blink }) => blink > 0.5).length;
     expect(shut).toBeGreaterThan(12);
     expect(shut).toBeLessThan(60);
-    expect(Math.max(...quiet.map(({ speak }) => speak))).toBe(0);
-    expect(Math.max(...over(true).map(({ speak }) => speak))).toBeGreaterThan(0.4);
-    for (const face of [...quiet, ...over(true)]) for (const [name, much] of Object.entries(face)) expect(much >= 0 && much <= 1, `${name} ${much}`).toBe(true);
+    for (const how of ['planning', 'glad', 'sorry', 'addressed'] as const) for (const face of over(how)) for (const [name, much] of Object.entries(face)) expect(much >= 0 && much <= 1, `${name} ${much}`).toBe(true);
+  });
+
+  it('is sly over a plan, alert when spoken to, delighted with the loot, and none of those without it', () => {
+    const most = (how: Mood | 'addressed') => { const { blink: _, ...rest } = faceOf('fox', 10, how); return Object.entries(rest).sort(([, a], [, b]) => b - a)[0][0]; };
+    expect((['planning', 'addressed', 'glad', 'sorry'] as const).map(most)).toEqual(['sly', 'alert', 'delighted', 'afraid']);
+  });
+});
+
+describe('the loot on the table', () => {
+  it('is all on the sheet, clear of the candle, each thing apart from the others, the crown in the middle', () => {
+    const loot = createLoot(['Goblet', 'Candlestick', 'Book', 'Chess king', 'Book', 'Goblet', 'Crown'], (look) => new THREE.MeshLambertMaterial(look));
+    loot.updateMatrixWorld(true);
+    expect(loot.children.length).toBe(7);
+    const boxes = loot.children.map((one) => new THREE.Box3().setFromObject(one, true));
+    for (const box of boxes) {
+      // The table is 0.74 m high, and nothing on it is a third of a metre tall.
+      expect(box.min.y).toBeGreaterThan(0.735);
+      expect(box.min.y).toBeLessThan(0.76);
+      expect(box.max.y).toBeLessThan(1.08);
+      expect(box.distanceToPoint(new THREE.Vector3(places.candle[0], 0.8, places.candle[2]))).toBeGreaterThan(0.04);
+      expect(Math.hypot(...box.getCenter(new THREE.Vector3()).toArray().filter((_, i) => i !== 1))).toBeLessThan(0.7);
+    }
+    boxes.forEach((one, i) => boxes.slice(i + 1).forEach((other, j) => expect(one.intersectsBox(other), `${i} and ${i + 1 + j}`).toBe(false)));
   });
 });

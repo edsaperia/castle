@@ -16,7 +16,7 @@ export interface HeistHud {
 const ON_THE_ROAD = 5;
 
 /** "1:05", or "48 s". */
-const time = (seconds: number) => {
+export const time = (seconds: number) => {
   const whole = Math.round(seconds);
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };

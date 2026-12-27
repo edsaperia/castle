@@ -170,6 +170,7 @@ const opening = createOpening({
   },
   arrive: () => heistPlay.arrive('fox', walk!.player),
   music: heistMusic.opening,
+  heist: heistPlay,
 });
 const isDrawing = () => document.body.classList.contains('drawing');
 

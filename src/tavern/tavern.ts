@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import type { ThingKind } from '../play/carry';
 import type { Sitter } from './crewAtTable';
 import { createTavernCrew, readyCrew } from './crew';
 import { createFinish } from './finish';
@@ -31,8 +32,12 @@ export interface Tavern {
   look(at: View): void;
   /** Where something is on the picture, from its left and its top, as shares of it, when the camera is on everybody. */
   spot(thing: Thing): { x: number; y: number };
-  /** They turn to whoever speaks. */
-  speak(who: Sitter | undefined): void;
+  /** One of them is spoken to: they look up, and the others turn to them. */
+  address(who: Sitter | undefined): void;
+  /** They are back: with so many things to put on the plan, or with nothing, by a candle that burns low. */
+  back(loot: readonly ThingKind[]): void;
+  /** They sit down to plan, the table clear. */
+  sitDown(): void;
   /** Blows the candle out, or lights it. */
   light(isLit: boolean): void;
   /** Lets time pass without drawing. */
@@ -49,6 +54,8 @@ export interface Tavern {
 
 /** How much of the scene is always seen, in metres at the table: across and up. */
 const [ACROSS, UP] = [3.25, 2.12];
+/** How bright the candle is when they come back with nothing. */
+const LOW = 0.5;
 /** From the camera to what it looks at, in metres. */
 const FAR = new THREE.Vector3(...CAMERA).distanceTo(new THREE.Vector3(...LOOK_AT));
 /** The slow move in as the scene opens: from how much further off, and how many seconds. */
@@ -68,6 +75,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
 
   let [time, lit, size] = [0, 1, ''];
   let isLit = true;
+  let isLow = false;
   let view: View = 'all';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const [eye, target] = [new THREE.Vector3(...CAMERA), new THREE.Vector3(...LOOK_AT)];
@@ -96,7 +104,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   function pass(seconds: number) {
     time += seconds;
     // A candle blown out goes at once; one that is lit takes.
-    lit += ((isLit ? 1 : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
+    lit += ((isLit ? (isLow ? LOW : 1) : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
     const burning = flicker(time);
     strengths = { ...burning, candle: burning.candle * lit };
 
@@ -147,7 +155,17 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
       const { x, y } = new THREE.Vector3(...THINGS[thing]).project(home);
       return { x: x / 2 + 0.5, y: 0.5 - y / 2 };
     },
-    speak: (who) => crew.speak(who, time),
+    address: (who) => crew.address(who, time),
+    back(loot) {
+      isLow = !loot.length;
+      crew.feel(isLow ? 'sorry' : 'glad');
+      crew.showLoot(loot);
+    },
+    sitDown() {
+      isLow = false;
+      crew.feel('planning');
+      crew.showLoot([]);
+    },
     light(on) { isLit = on; },
     pass,
     draw(seconds) {

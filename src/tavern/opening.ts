@@ -11,6 +11,7 @@ import type { Doing } from '../crew/acts';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
+import type { HeistPlay } from '../heist/play';
 import type { Grip } from '../play/climb';
 import type { OpeningMusic } from '../music/heistMusic';
 import { createFollowCamera } from '../player/followCamera';
@@ -20,7 +21,9 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
+import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
+import { narrate, showOutcome, type Narration } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
 import { createWaiting, type Waiting } from './waiting';
@@ -45,6 +48,8 @@ export interface OpeningPage {
   arrive(): boolean;
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** The heist being played, or to be. */
+  readonly heist: Pick<HeistPlay, 'plan' | 'names' | 'clock' | 'taken' | 'reset'>;
 }
 
 export interface Opening {
@@ -70,8 +75,8 @@ export interface Opening {
   readonly stage: Stage;
 }
 
-/** `table`: choosing. `waiting`: the start is pressed and the castle is not ready. `down`: on to the plan. `air`: round the castle. `wall`: climbing. `over`: none of it. */
-export type Stage = 'table' | 'waiting' | 'down' | 'air' | 'wall' | 'over';
+/** `table`: choosing. `briefing`: the start is pressed, and the narrator tells the plan. `waiting`: that is over, and the castle may not be ready. `home`: back at the table, the heist over. `down`: on to the plan. `air`: round the castle. `wall`: climbing. `over`: none of it. */
+export type Stage = 'table' | 'briefing' | 'home' | 'waiting' | 'down' | 'air' | 'wall' | 'over';
 
 /** The most of a picture's time given to looking for the wall and the way to it, in milliseconds. */
 const SEARCH_SHARE = 5;
@@ -82,6 +87,8 @@ const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
 const BACK = 1.1;
+/** Seconds from the end of a heist to the table: the music has its last bars, and the last line is read. */
+const HOME_AFTER = 5;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
 export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is the ${first}’s turn`}.`;
@@ -101,6 +108,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let isSamePlan = false;
   let tavern: Tavern | undefined;
   let menu: Menu | undefined;
+  /** The narrator's lines, while the briefing lasts, or how the heist went. */
+  let briefing: ReturnType<typeof narrate> | undefined;
+  let outcome: Narration | undefined;
+  /** Seconds since the heist was over. */
+  let overFor = 0;
   let whole: HTMLElement | undefined;
   let lines: HTMLCanvasElement | undefined;
   let skip: HTMLElement | undefined;
@@ -185,11 +197,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
   ];
 
-  /** Sits everybody down. */
-  async function open() {
+  /** Sits everybody down: to plan, or `home` from a heist. */
+  async function open(home = false) {
     const own = ++opened;
     close();
-    go('table');
+    go(home ? 'home' : 'table');
     page.music.tavern({ flight: FLIES_FOR });
     whole = document.createElement('div');
     whole.id = 'tavern';
@@ -208,10 +220,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return;
       }
       tavern = made;
-      tavern.showPlan(blueprint);
+      tavern.showPlan(blueprint, home);
       if (floors) tavern.showInWindow(floors);
+      if (home) comeHome();
+      else sitDown();
       tavern.draw(0);
-      menu = createMenu(whole, settings, (thing) => tavern!.spot(thing), start);
       whole.classList.add('is-lit');
     } catch (error) {
       if (own !== opened) return;
@@ -222,9 +235,40 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     }
   }
 
+  const sitDown = () => { menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), start); };
+
+  /** The heist is over: what they brought is on the table, or nothing is, and how it went is beside them. */
+  function comeHome() {
+    const { plan, clock, names, taken } = page.heist;
+    if (!plan || !names) return leave();
+    tavern!.back(clock.state === 'done' ? taken : []);
+    outcome = showOutcome(whole!, outcomeOf(plan, clock, names), [
+      { label: 'Again', choose: again },
+      { label: 'Plan another', choose() {
+        outcome?.remove();
+        outcome = undefined;
+        tavern!.sitDown();
+        go('table');
+        page.another();
+        sitDown();
+      } },
+    ]);
+  }
+
+  /** The same heist from its start, on the wall. */
+  function again() {
+    opened++;
+    close();
+    leave();
+    page.heist.reset();
+  }
+
   /** Takes the table away and gives its memory back. */
   function close() {
     menu?.remove();
+    briefing?.remove();
+    outcome?.remove();
+    [briefing, outcome] = [undefined, undefined];
     tavern?.dispose();
     whole?.remove();
     skip?.remove();
@@ -244,9 +288,27 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   }
 
   function start() {
-    if (stage !== 'table') return;
-    menu?.wait(true);
-    go('waiting');
+    if (stage !== 'table' || !whole) return;
+    go('briefing');
+    whole.classList.add('is-briefing');
+    const line = (i: number): Line | 'wait' | undefined => {
+      // The castle and its crown can be told as soon as it is planned, and the rest once the heist is.
+      if (!floors) return 'wait';
+      const known = theCastle(floors);
+      if (i < known.length) return known[i];
+      const { plan, names } = page.heist;
+      if (!castle || !plan || !names) return 'wait';
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].blownAfter)[i - known.length];
+    };
+    briefing = narrate(whole, line, (said) => {
+      tavern?.address(said?.who);
+      tavern?.look(!said ? 'all' : said.who ?? 'plan');
+    }, () => {
+      briefing = undefined;
+      whole?.classList.remove('is-briefing');
+      menu?.wait(true);
+      go('waiting');
+    });
   }
 
   /** Looks for the wall and the way in to it, a little at a time. */
@@ -358,9 +420,14 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       isForWall = stage === 'over';
     },
     failed(words) {
+      briefing?.remove();
+      briefing = undefined;
+      whole?.classList.remove('is-briefing');
+      tavern?.address(undefined);
+      tavern?.look('all');
       menu?.tell(words);
       menu?.wait(false);
-      if (stage === 'waiting') go('table');
+      if (stage === 'waiting' || stage === 'briefing') go('table');
     },
 
     advance(seconds) {
@@ -371,7 +438,16 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         isForWall = false;
         leave();
       }
+      if (stage === 'over' && page.mode.isOn() && isWanted && castle) {
+        const { state } = page.heist.clock;
+        overFor = state === 'done' || state === 'blown' ? overFor + seconds : 0;
+        if (overFor > HOME_AFTER) {
+          overFor = 0;
+          void open(true);
+        }
+      }
       if (stage === 'over' || stage === 'wall' || stage === 'air') return false;
+      briefing?.refresh();
       if (!tavern) return true;
       tavern.draw(seconds);
       if (!castle || search || !blueprint) return true;

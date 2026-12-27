@@ -19,6 +19,7 @@ import { followWay, type Way } from './following';
 import { roomMap, type RoomMap } from './stages';
 import type { CrewName } from './ask';
 import type { Plan, Start } from './plan';
+import type { ThingKind } from '../play/carry';
 
 export interface HeistPlay {
   readonly isOn: boolean;
@@ -35,6 +36,10 @@ export interface HeistPlay {
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
+  /** What each of the castle's rooms is called, once there is a plan. */
+  readonly names: ReadonlyMap<string, NamedRoom> | undefined;
+  /** What has been taken so far. */
+  readonly taken: readonly ThingKind[];
   /** The room the player is in, if any. */
   readonly room: string | undefined;
   /** The words of the stage the player is on. */
@@ -155,6 +160,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
     get clock() { return clock; },
+    get names() { return names; },
+    get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
     get room() { return here; },
     get stage() { return way?.stages[way.stage]?.words; },
     get player() { return seen; },
