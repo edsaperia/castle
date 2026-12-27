@@ -7,7 +7,7 @@ import type { Animal } from './animal';
 import { CREW } from './crew';
 import { createFigure, type Figure } from './figure';
 import { createMotion } from './motion';
-import { SHOWINGS, type Showing } from './showing';
+import { SHOWINGS, SHOWN_TABLE, type Showing } from './showing';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = find<HTMLCanvasElement>('#view');
@@ -51,6 +51,11 @@ const showing = (): Showing => SHOWINGS[Math.max(0, poseMenu.selectedIndex)];
 function setFor(kind: Showing['set'], up: number): THREE.Group {
   const group = new THREE.Group();
   if (kind === 'wall') group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.95), metres(2.6), metres(0.06)).translate(0, metres(1.3), -WALL - metres(0.03)), stone));
+  const block = (wide: number, high: number, [from, to]: readonly [number, number], top: number) => group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(wide), metres(high), metres(to - from)).translate(0, top - metres(high / 2), metres((from + to) / 2)), stone));
+  if (kind === 'table') block(0.8, 0.04, [-0.75, -0.3], metres(SHOWN_TABLE));
+  // As far from it as the fox's clips are made for (docs/CREW.md).
+  if (kind === 'sill ahead') block(0.95, 1.8, [-0.7, -0.35], up + metres(0.9));
+  if (kind === 'sill under') block(0.95, 1.4, [-0.1, 0.25], up);
   if (kind === 'ceiling') group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.95), metres(0.06), metres(0.95)).translate(0, up + CEILING + metres(0.03), 0), stone));
   if (kind === 'rope') {
     // It is drawn from the paws up, as the castle does.
@@ -109,7 +114,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
     figure.apply(motion.pose());
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) one.material = isDark ? shape : figure.material; });
     // What it has thrown is gone.
-    if (pose.set === 'thing') thing.visible = pose.at(time).doing?.isCarrying === true;
+    if (pose.set === 'thing' || pose.set === 'table') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }
     if (thing.visible) {
       const { x, y, z } = figure.pawsAt();
       stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));

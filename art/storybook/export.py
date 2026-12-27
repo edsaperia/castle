@@ -1,7 +1,7 @@
 """Writes a figure for the game: python export.py fox ../../src/crew/storybook/fox.glb
 
-A standard GLB file (any viewer, and Blender's own importer, opens it): one mesh on a skeleton, its faces as shape keys, its
-clips as animations and its stitches and patches as a small picture. Besides, each triangle has its own colour and how softly
+A standard GLB file (any viewer, and Blender's own importer, opens it): one mesh on a skeleton, its faces as shape keys
+and its stitches and patches as a small picture. Its clips are numbers in a way of our own, for the game's reader only. Besides, each triangle has its own colour and how softly
 it is shaded, in the mesh's `extras`, which the game's reader (src/crew/storybook/readModel.ts) uses for the look of folded felt.
 """
 import io
@@ -291,7 +291,10 @@ def main(out):
             add(i, q, False, np.abs(q - q[0]).max() < near * .36, np.array([0, 0, 0, 1.]), near)
         move = np.array(move)
         add(0, move + np.array(nodes[0]['translation']), True, np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
-        about[name] = {'tracks': len(tracks) - first, 'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {})}
+        # Half a metre from its place is away from it, as beyond a sill: nothing can be blended with that.
+        away = [bool(np.linalg.norm(move[i]) > .5) for i in (0, -1)]
+        about[name] = {'tracks': len(tracks) - first, 'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {}),
+                       **({'marks': c['marks']} if c['marks'] else {}), **({'isAway': away} if any(away) else {})}
     assert len(turns) < 65536 and len(moves) < 65536
     told = [g.view(np.array(x, kind).tobytes()) for x, kind in ((tracks, 'u2'), (turns, 'i2'), (moves, 'f4'))]
 

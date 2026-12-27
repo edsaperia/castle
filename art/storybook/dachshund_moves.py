@@ -11,7 +11,7 @@ ground, so that the feet stay where they are put. `loops` goes round.
 import math
 import numpy as np
 import dachshund_shape as F
-from acting import Actor, ease, hold, keys, lifted, repertoire, step, wave
+from acting import Actor, Taking, through, ease, hold, keys, lifted, repertoire, step, wave
 from crewkit import A, euler, lerp
 
 CLIPS, clip = repertoire()
@@ -585,3 +585,124 @@ def sit(t):
     a.nose(-4 - 34 * drop + 6 * wake, 10 * wake, 9 * drop)
     a.ear(2 - 12 * drop + 14 * wake, 3 + 16 * wake, 8 * wake)
     return a.tail(-8, 40, 6, 12, wag=5 + 14 * wake, t=t, n=4, along=.08)
+
+
+# ---------------------------------------------------------------- for the scenes of a heist
+
+HELD = (.100, -.285, SHOULDER - .035)
+
+
+def taking(t, h):
+    """Nose first: it smells the thing over before it touches it. Then up with it, out to where it can see it, and yes, that is the one."""
+    k = Taking(t)
+    low = 1 - (h - .6) / .3
+    nod = sum(max(0, math.sin(math.pi * (t - s) / .07)) for s in (.78, .86) if s < t < s + .07)
+    a = body(at=(0, .030 * k.lean, -.012 - .030 * low * k.lean), hips=(4 + k.lean * (9 + 10 * low), 0, 0), belly=(1 + k.lean * (5 + 6 * low), 0, 0), spine=(4 + k.lean * (4 + 6 * low) - 4 * k.up, 0, 0), chest=(8 + 2 * k.lean - 9 * k.up, 0, 0), neck=(4, 0, 0))
+    a.foot('L', .100, -.045, 0, 0, 14, 12 * low * k.lean).foot('R', .100, .035, 0, 0, 14, 12 * low * k.lean)
+    a.take(k, (.150, -.235, .600 + F.LIFT), (.095, -m(.44), m(h + .082)), HELD, bend=(1, .5, -.4), rest_d=((-.75, -.35, -.45), (0, 1, .1)))
+    a.curl(.4 + .2 * k.grip)
+    a.nose(-3 + 5 * k.lean - 5 * k.up - 8 * nod, 0, 6 * k.look)
+    a.ear(2 - 6 * k.lean + 7 * nod, 2, 5 * nod - 4 * k.lean)
+    return a.tail(-28 + 14 * k.lean, 0, 15, 0, wag=6 + 12 * k.up, t=t, n=4, along=.05, tip=.2)
+
+
+clip('take', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .6))
+clip('take high', Taking.SECONDS, 38, marks={'taken': Taking.TAKEN})(lambda t: taking(t, .9))
+
+
+@clip('put away', .9, 30, marks={'gone': .42})
+def put_away(t):
+    """Down into the deep pocket at its right side, well down; and two pats, to be sure of it."""
+    go = ease(t / .36)
+    deep = float(keys(t, (0, 0), (.34, 0), (.47, 1), (.60, 0), (1, 0)))
+    pat = sum(max(0, math.sin(math.pi * (t - s) / .10)) for s in (.66, .79) if s < t < s + .10)
+    end = ease((t - .86) / .14)
+    side = go * (1 - ease((t - .78) / .22))
+    a = body(at=(0, 0, -.012 - .012 * deep), hips=(4, 0, -5 * side), belly=(1 + 2 * deep, -2 * side, -4 * side), spine=(4 * go, -2 * side, -5 * side), chest=(-1 + 9 * go, -3 * side - 4 * deep, -6 * side), neck=(4, 0, 0))
+    a.foot('L', .100, -.045 + .020 * end, 0, 0, 14).foot('R', .100, .035 - .015 * end, 0, 0, 14)
+    # Of its body, not of its chest: that is where the pocket is.
+    pocket = A(.150, -.255, .600 - .055 * deep + .035 * pat)
+    left = A(-.045, -.300, .625 - .020 * deep)
+    rest = A(.150, -.235, .600 + F.LIFT)
+    r = lerp(lerp(a.spot('R', HELD), a.spot('R', pocket, 'belly'), go), a.spot('R', rest), end)
+    l = lerp(lerp(a.spot('L', HELD), a.spot('L', left, 'belly'), go), a.spot('L', rest), ease((t - .52) / .30))
+    a.put('R', r + A(0, -.04, 0) * math.sin(math.pi * go), (1, .5, -.3), lerp(lerp(A(-.35, -1, .25), A(-.2, -.1, -1), go), A(-.75, -.35, -.45), max(end, .6 * (t > .62) * ease((t - .62) / .1))), lerp(lerp(A(-1, .12, .15), A(-.3, 1, 0), go), A(0, 1, .1), end))
+    a.put('L', l + A(0, -.05, 0) * math.sin(math.pi * go), (1, .5, -.4), lerp(lerp(A(-.35, -1, .25), A(-.8, -.3, -.7), go), A(-.75, -.35, -.45), ease((t - .52) / .30)), lerp(lerp(A(-1, .12, .15), A(0, 1, -.3), go), A(0, 1, .1), ease((t - .52) / .30)))
+    a.curl(.5)
+    a.nose(-8 - 10 * side + 5 * end - 3 * pat, -26 * side, 0)
+    a.ear(2 + 4 * pat, 2, 4 * pat)
+    return a.tail(-28, 0, 15, 0, wag=18, t=t, n=2, along=.05, tip=.2)
+
+
+@clip('wave on', 1.5, 36)
+def wave_on(t):
+    """A nod to one side, and the paw goes twice, low and slow, as one brings on a cart. In your own time."""
+    k = float(keys(t, (0, 0), (.18, 1), (.84, 1), (1, 0)))
+    scoop = .5 - .5 * math.cos(2 * math.pi * float(keys(t, (0, 0), (.20, 0), (.50, 1), (.80, 2), (1, 2))))
+    nod = float(keys(t, (0, 0), (.10, 1), (.24, 0), (.44, 0), (.56, 1), (.72, 0), (1, 0)))
+    a = body(at=(0, 0, -.012), hips=(4, 0, 4 * k), belly=(1, 0, 4 * k), spine=(4, 0, 5 * k), chest=(8 - 3 * k, 0, 7 * k), neck=(4, 0, 0))
+    feet(a)
+    thumbs(a, 'R')
+    a.hand('L', lerp(A(.150, -.235, .600 + F.LIFT), lerp(A(.300, -.180, SHOULDER - .180), A(.200, -.270, SHOULDER - .010), scoop), k), (1, .6, -.4), lerp(A(-.75, -.35, -.45), lerp(A(.55, -.70, -.35), A(-.20, -.60, .75), scoop), k), lerp(A(0, 1, .1), lerp(A(-.6, .1, .8), A(-.7, .7, .3), scoop), k))
+    a.curl(.4, .5)
+    a.nose(-3 - 9 * nod * k, 40 * k, 5 * k)
+    a.ear(2 + 6 * nod, 3, 5 * nod)
+    return a.tail(-28, 0, 15, 0, wag=20, t=t, n=2, along=.05, tip=.2)
+
+
+def out_of_hole(t):
+    """A cap comes up out of the ground, and a candle, and looks both ways. Then paws; then a great deal of dachshund; and it
+    shakes the earth off, from the nose to the tail, and stands up and is respectable."""
+    hole = m(.60)
+
+    def below(deep, head=(0, 0, 0), ear=0.):
+        """Upright in the hole, so far down."""
+        a = body(at=(0, hole, -deep), hips=(2, 0, 0), chest=(4, 0, 0), neck=(4, 0, 0))
+        a.leg('L', (.09, hole + .01, .05 - deep), (0, -1, 0), euler(0, 0, 0)).leg('R', (-.09, hole + .01, .05 - deep), (0, -1, 0), euler(0, 0, 0))
+        for s in 'LR':
+            a.hand(s, (.150, -.180, SHOULDER - .08), (1, .5, -.3), (-.1, -.7, .7), (-.2, .3, -1))
+        a.curl(.3).nose(*head)
+        a.ear(ear, 3)
+        return a.tail(-60, 0, 4, 0, tip=.2)
+    a0 = below(1.72)
+    a1, a2, a3 = below(1.20), below(1.17, (2, 48, 4)), below(1.16, (2, -46, -4))
+
+    def paws_on(a, y, x=.135):
+        for s in 'LR':
+            a.fore(s, x, y)
+        return a.curl(.2)
+    a4 = body(at=(0, hole, -.800), hips=(14, 0, 0), belly=(2, 0, 0), spine=(4, 0, 0), chest=(4, 0, 0), neck=(-4, 0, 0))
+    a4.leg('L', (.10, hole + .06, -.75), (0, -1, 0), euler(20, 0, 0)).leg('R', (-.10, hole - .02, -.72), (0, -1, 0), euler(20, 0, 0))
+    paws_on(a4, hole - m(.30) - .100).nose(4, 0, 0).ear(4, 5).tail(-60, 0, 4, 0, tip=.2)
+    # Hauled out as far as the middle, and stuck there a moment, its hind legs hard at work.
+    a5 = body(at=(0, hole + .02, -.400), hips=(52, 0, 0), belly=(16, 0, 0), spine=(14, 0, 0), chest=(-2, 0, 0), neck=(-14, 0, 0))
+    a5.leg('L', (.10, hole + .10, -.31), (0, -1, 0), euler(40, 0, 0)).leg('R', (-.10, hole + .03, -.26), (0, -1, 0), euler(40, 0, 0))
+    paws_on(a5, hole - .78).nose(6, 0, 0).ear(8, 8, 6).tail(-40, 0, 8, 0, tip=.2)
+
+    def stuck(t):
+        """The same, kicking."""
+        k = math.sin(t * 2 * math.pi * 21)
+        a = body(at=(0, hole + .010 + .012 * k, -.385 + .012 * k), hips=(54 + 3 * k, 5 * k, 0), belly=(16, 0, 0), spine=(14, 0, 0), chest=(-2, -3 * k, 0), neck=(-14, 0, 0))
+        a.leg('L', (.10, hole + .10 + .036 * k, -.29 + .036 * k), (0, -1, 0), euler(40 + 12 * k, 0, 0)).leg('R', (-.10, hole + .04 - .036 * k, -.26 - .036 * k), (0, -1, 0), euler(40 - 12 * k, 0, 0))
+        paws_on(a, hole - .78).nose(6, 0, 4 * k).ear(8 + 6 * k, 8, 6)
+        return a.tail(-30, 0, 8, 0, tip=.2)
+
+    # And out it comes, all at once.
+    out = body(at=(0, hole - .14, -.130), hips=(74, 0, 0), belly=(8, 0, 0), spine=(6, 0, 0), chest=(-3, 0, 0), neck=(-14, 0, 0))
+    out.leg('L', (.11, hole - .05, .02), (0, -1, 0), euler(30, 0, 0)).leg('R', (-.11, hole - .01, .0), (0, -1, 0), euler(30, 0, 0))
+    paws_on(out, -.18, .130).nose(3, 0, 0).ear(20, 8).tail(-40, 0, 7, 0, tip=.2)
+
+    def fours(t):
+        """Out, and shaking: the head begins it, and the tail has it last."""
+        on = float(keys(t, (0, 0), (.74, 0), (.78, 1), (.86, 1), (.91, 0), (1, 0)))
+        w = lambda late: on * math.sin((t - .74 - late) * 2 * math.pi * 21)
+        a = body(at=(0, .29, .245 - HIP + .010 * abs(w(0))), hips=(86, 9 * w(.020), 0), belly=(2, 6 * w(.014), 0), spine=(0, 6 * w(.008), 0), chest=(-4, 9 * w(.003), 0), neck=(-14, 0, 0))
+        a.foot('L', .115, .245, 0, 0, 12, 10).foot('R', .115, .285, 0, 0, 12, 10)
+        a.fore('L', .125, -.330).fore('R', .125, -.300)
+        a.nose(-2, 0, 24 * w(0)).curl(.1)
+        a.ear(10 + 32 * abs(w(.010)), 10 + 24 * w(.010), 12 * w(.016))
+        return a.tail(-50, 0, 6, 0, wag=0, tip=.2)
+    return through(t, F.RIG, (0, a0), (.10, a1), (.13, a1), (.18, a2), (.22, a2), (.28, a3), (.32, a3), (.42, a4), (.47, a4), (.54, a5), (.56, stuck), (.62, stuck), (.68, out), (.75, fours), (.90, fours), (1, stand(0)))
+
+
+clip('out of the hole', 2.9, 87)(out_of_hole)

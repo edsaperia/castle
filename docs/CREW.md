@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (467 KB), `mouse.glb` (498 KB), `bat.glb` (494 KB) and `dachshund.glb` (423 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 29 clips of its own under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (326 KB), `mouse.glb` (311 KB), `bat.glb` (316 KB) and `dachshund.glb` (306 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 33 to 37 clips of its own, 33 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -48,9 +48,32 @@ All four are in `src/crew/storybook/`: `fox.glb` (467 KB), `mouse.glb` (498 KB),
 - **The bat's cloak is its wings:** each is one sheet on five ribs of two lengths, which hang along its arm as a real bat's do: one from its nape, one from its upper arm, one from its elbow and two from its wrist. Let down round it they are a cloak, and held out they are a wing, so it is only bones that turn between the two. It half flies when it runs, and glides when it falls, to look at: how it moves in the game is the same as the others.
 - **The dachshund goes on all fours** to run, to hide, to creep, to jump and to land, and on two to stand and to walk. `isOnFours` in its temper says so. What it carries is then in its mouth, at a place its file names, and it gets up on two to aim or to throw, even crouched, so it then shows above what it hid behind. It is on all fours or off them, never between: it goes down at 2.45 m/s, and gets up when it has stopped, or been slower than that for a third of a second. Only the drawing changes: the body that collides stands or crouches as the others' do.
 - **Footsteps are heard as they are seen.** `export.py` writes down when each foot comes down in a clip (`lands`), front paws too for one that goes on them, and the performer counts them for the sounds.
+- **The clips are written as plain numbers** in the file (`export.py`, `readModel.ts`), and not as glTF's own animations, whose words were two fifths of it. So another program that opens the file sees the animal, its bones and its faces, and no clips.
 - **What hangs and what trails** is said in the file: keys hang straight down from the tail whatever it does, and tail, ears, cape and hood follow springs.
 - **Asking for more** (`Doing` in `acts.ts`): `feels` asks for a feeling (`alert`, `sly`, `afraid`, `delighted`, `straining`, `neutral`), `play` for a clip by name, such as `sit`, whose seat is 0.46 m high, and `took`, for one picture, says that it has taken something, as the heist's page does. Without them the face acts by itself: it blinks, its eyes go where it looks and its head after them, it strains on a climb, is afraid in a long fall or when chased, pricks up at a guard within 14 m that suspects something, is sly when it creeps, aims or has thrown, and delighted when it picks something up.
 - **Poses from elsewhere** still work: any joints given in place of the motion's own are put on the model's bones.
+
+### Movements for the scenes
+
+Played with `doing.play`. One that does not go round stays at its end for as long as it is asked for. An animal without the clip goes on as if it were not asked.
+
+| `play` | Who | Seconds | What it does |
+|---|---|---|---|
+| `take` | all | 1.9 | Both paws to a thing on a table, up with it, and a look at it. `doing.tableAt` is how high it stands, 0.6 to 0.9 m over the feet, or 0.75 at first. For a high table the mouse jumps, and hangs over the edge. |
+| `put away` | all | 0.9 | From where `take` ends: under the cape (fox), up its sleeve (mouse), into closed wings (bat), into a pocket (dachshund). |
+| `wave on` | all | 1.5 | Waves on whoever is to its left. |
+| `out over the sill` | fox | 2.6 | On to a sill, down outside by its paws, a last look in over the edge, and gone. |
+| `on to the sill` | fox | 1.4 | From hanging by its paws to crouched on the sill. |
+| `fly` | bat | 0.52 | One wingbeat, going round. |
+| `glide` | bat | 3.2 | Wings held out, going round. `doing.banks`, from -1 (right) to 1 (left), lowers that wing and turns its head there. It leaves the lean of the body to whoever flies it. |
+| `out of the hole` | dachshund | 2.9 | A cap, a look each way, paws, a haul, a shake, and up on two feet. |
+
+- **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, and `put away` is `gone` at 0.42. Between the two it is where `pawsAt()` says.
+- **How far off to stand:** `take` puts the paws 0.53 m before the fox, 0.39 m before the mouse, 0.45 m before the bat and 0.53 m before the dachshund, within 5 cm at any height.
+- **Some move the body away from its place**, which is in the file as `isAway`, at the clip's beginning or its end: `out over the sill` ends away, and the other two begin so. There it is cut to or from, with no blend, so its place can be changed in the same picture.
+  - `out over the sill`: the sill is 0.35 to 0.7 m before it and 0.9 m up. For another height, stand the fox so much higher or lower.
+  - `on to the sill`: the fox's place is on the sill, 0.25 m in from its outer edge, facing in.
+  - `out of the hole`: the hole's middle is 0.6 m behind it, and it needs to be 0.6 m wide.
 
 To give another animal a model: make its file as in the art folder's README, and add its line to `storybook/storybook.ts` and `crew.ts`. Its body plan can be its own; the performer asks only for the clips by name.
 
@@ -79,7 +102,7 @@ Every animal has the fox's bones by name, at its own places, and may add its own
 
 - `test/foxUnchanged.test.ts`: the fox's corners, colours, bones and twelve acts beside a record made from `main` before the crew. Only a meant change to the fox makes the record again (`RECORD_FOX=1`).
 - `test/crewMotion.test.ts`, `test/crewActs.test.ts`, `test/crewFigure.test.ts`: the fox's tests on every animal, one to a test, and besides: arms on the wall, paws at the ceiling (the bat's feet), on the rope and out before the body, feet on the floor at every pace, under 3,000 triangles, and each one's own habits.
-- `test/storybook.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; the dachshund up on two and down on four, with what it carries; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
+- `test/storybook.test.ts`: the file's size, triangles, draws and loops; every clip played by some state; feet that don't slide or sink; paws on the wall, ceiling and rope; no bone that jumps through a day of everything cutting into everything, at 60 and at 480 pictures a second; the ledge; the dachshund up on two and down on four, with what it carries; the movements for the scenes: both paws about the thing at three heights, no jump from each to the next, and where the sill, the hole and the wings are; poses from elsewhere; blinks, feelings and guards; what is drawn before the file comes or if it never does; and `[timed]`, under 0.5 ms a picture.
 - `node test/browser/crewFilm.ts`: film strips of anything on `crew.html`, for judging by eye. It asserts nothing.
 - `node test/browser/iphone.ts - views`: *Play as* in the cog, at once and kept after a reload.
 

@@ -61,6 +61,14 @@ def sets(name):
         return [slab((-.5, WALL - .03, -.1), (.5, WALL, 1.9), '#cfc7b6')]
     if name.startswith('hang'):
         return [slab((-.45, -.8, CEILING), (.45, .7, CEILING + .03), '#cfc7b6')]
+    if name.startswith('take'):
+        h = (.9 if 'high' in name else .6) / F.SCALE
+        near = {'fox': .34, 'mouse': .20, 'bat': .24, 'dachshund': .32}[sys.argv[1]] / F.SCALE
+        return [slab((-.35, -near - .4, h - .03), (.35, -near, h), '#8d6a44')]
+    if name == 'out over the sill':
+        return [slab((-.55, -.70 / F.SCALE, -1.2), (.55, -.35 / F.SCALE, .9 / F.SCALE), '#cfc7b6')]
+    if name == 'on to the sill':
+        return [slab((-.55, -.10 / F.SCALE, -1.2), (.55, .25 / F.SCALE, 0), '#cfc7b6')]
     if name.startswith('rope'):
         return [slab((-.014, -.014, ROPE_END), (.014, .014, 2.1), '#b08d55')]
     return []

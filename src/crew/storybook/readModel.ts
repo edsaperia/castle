@@ -14,6 +14,10 @@ export interface Clip {
   readonly goes: number;
   /** How far through it, from 0 to 1, a foot comes down on the floor, each time one does. */
   readonly lands: readonly number[];
+  /** Moments of it by name, in seconds from its beginning, such as when the paws close on a thing. */
+  readonly marks: Readonly<Record<string, number>>;
+  /** Whether the body is away from its place as it begins, and as it ends, as after going out over a sill. */
+  readonly isAway: readonly [boolean, boolean];
   readonly tracks: readonly Track[];
 }
 /** What swings behind: three parts of a tail from its root to its tip, a cape, and what is lightest, such as a scarf's end. */
@@ -58,7 +62,7 @@ interface Json {
   skins: { joints: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   images: { bufferView: number }[];
-  extras: { clips: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[] }>; tracks: number; turns: number; moves: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
+  extras: { clips: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; isAway?: [boolean, boolean] }>; tracks: number; turns: number; moves: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -106,7 +110,7 @@ export function readModel(file: ArrayBuffer): Model {
   const [list, turned, moved] = [new Uint16Array(bytesOf(listed).buffer), new Int16Array(bytesOf(turns).buffer), new Float32Array(bytesOf(moves).buffer)];
   const clips: Record<string, Clip> = {};
   let next = 0;
-  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [] }] of Object.entries(json.extras.clips)) {
+  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(json.extras.clips)) {
     // Many tracks share their times.
     const spread = new Map<number, Float32Array>();
     const timesOf = (keys: number) => {
@@ -119,7 +123,7 @@ export function readModel(file: ArrayBuffer): Model {
       const values = isMove ? moved.slice(from * 3, (from + keys) * 3) : Float32Array.from(turned.subarray(from * 4, (from + keys) * 4), (value) => value / 32767);
       return { bone: isMove ? on - MOVES : on, isMove, times: timesOf(keys), values };
     });
-    clips[name] = { name, seconds, loops, goes, lands, tracks };
+    clips[name] = { name, seconds, loops, goes, lands, marks, isAway, tracks };
   }
   takeSides(clips);
 
