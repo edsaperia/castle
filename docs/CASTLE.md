@@ -32,7 +32,7 @@ The seed shown on the page is a link to that very castle, and *Copy debug info* 
 | four mirrors | irregular | those, and great towers |
 | four mirrors | concentric | routes that go down, open stairwells, great arches, great towers, and so magic |
 
-A quarter turn could keep its stairwells, four of them, but then half the seeds or more have no plan and a plan takes seconds to find, against 0.2 s. With what is left, 240 seeds (5001 and every 7,919th after it) all gave a castle, and 30 of them only at a later seed, against 2 with the recipe before. Planning took 0.38 s in the middle and 5.4 s at most on the build machine, against 0.17 s and 1.5 s.
+A quarter turn could keep its stairwells, four of them, but then half the seeds or more have no plan and a plan takes seconds to find, against 0.2 s. With what is left, 240 seeds (5001 and every 7,919th after it) all gave a castle, and 30 of them only at a later seed, against 2 with the recipe before. Planning took 0.25 s in the middle and 4.9 s at most on the build machine, against 0.11 s and 1.0 s.
 
 ## From plan to stone
 
