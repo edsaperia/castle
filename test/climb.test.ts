@@ -8,7 +8,7 @@ import { layHolds, type Climb, type Hold, type HoldKind } from '../src/minigames
 import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
 import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
 import { saysNow } from '../src/minigames/climb/words';
-import { askedFor, NAMED } from '../src/minigames/names';
+import { askedFor, asksForCell, NAMED } from '../src/minigames/names';
 import { MINIGAMES } from '../src/minigames/minigames';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -94,6 +94,7 @@ describe('what every minigame shares', () => {
     expect(askedFor('?minigame=climb')).toEqual({ name: 'climb', round: 1, turn: 0 });
     expect(askedFor('?minigame=climb&round=4&turn=2')).toEqual({ name: 'climb', round: 4, turn: 2 });
     expect(askedFor('?minigame=climb&round=9&turn=-3')).toEqual({ name: 'climb', round: 1, turn: 0 });
+    expect(['?minigame=fit&cell', '?minigame=fit', '?minigame=climb&cell', '?cell'].map(asksForCell)).toEqual([true, false, false, false]);
   });
 
   it('is listed by the page that chooses one', () => {

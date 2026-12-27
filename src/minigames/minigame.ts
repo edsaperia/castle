@@ -1,6 +1,7 @@
 // What a minigame is to the page that plays it (docs/MINIGAMES.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
 import type { OpenCastle } from '../castle/createCastle';
+import type { ShutWay } from '../castle/shutWays';
 import type { Doing } from '../crew/acts';
 import type { GuardBody } from '../guards/guards';
 import type { Player } from '../player/movement';
@@ -9,7 +10,10 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'push' | 'evade';
+export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade';
+
+/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
+export type Seen = View & { readonly distance?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
@@ -27,11 +31,13 @@ export interface Playing {
   readonly round: Round;
   /** Which of the crew it takes, by name: one that only the bat can do. Without it, whoever the player is. */
   readonly who?: string;
+  /** Played with fingers on the picture itself, or the mouse: the stick, the view and the button have none of them. */
+  readonly isByTouch?: boolean;
   /** Lets one tick of the walk pass. */
   tick(seconds: number, asked: Asked): void;
   readonly body: Body;
   /** Where it is seen from, `seconds` after the last picture. */
-  camera(seconds: number): View & { readonly isFirstPerson?: boolean };
+  camera(seconds: number): Seen;
   /** The picture cuts to its camera at once, where it begins on the player's way: it opens with a look at something else. */
   readonly isCutTo?: boolean;
   /** Lets it go on from where the player was walking, for one that begins on their way. */
@@ -61,6 +67,8 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
+  readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

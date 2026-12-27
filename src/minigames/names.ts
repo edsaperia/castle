@@ -5,6 +5,7 @@ export const NAMED = [
   { name: 'climb', label: 'The climb', words: 'Up the castle’s outside wall, by paw and hook, and over the top.' },
   { name: 'shot', label: 'The shot', words: 'Lanterns, ropes and bells across a hall or a court, by crossbow.' },
   { name: 'glide', label: 'The glide', words: 'The bat, down out of the sky, through rings of fireflies, and in at a high window.' },
+  { name: 'fit', label: 'The lock', words: 'Mouse, with a lock and a handful of pieces to fit into it.' },
   { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
 ] as const;
@@ -20,3 +21,6 @@ export function askedFor(search: string): AskedFor | undefined {
   const turn = Math.max(0, Math.floor(Number(address.get('turn')) || 0));
   return { name, round, turn };
 }
+
+/** Whether the lock is asked for on a cell's door (`?minigame=fit&cell`), for which the castle has to have a dungeon, as one built round a heist does. */
+export const asksForCell = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('cell');
