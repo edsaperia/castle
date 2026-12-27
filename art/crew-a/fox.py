@@ -37,10 +37,10 @@ LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(8)]
 
 FACES = {
-    'neutral': dict(up=30, low=-50, tilt=2, browL=16, browR=3, browtilt=0, browbend=6, smile=.6, skew=.45),
-    'alert': dict(up=70, low=-62, iris=.80, brow=22, browtilt=8, browbend=8, jaw=7, smile=.0, ear=(-14, 0, 0)),
-    'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=.9, skew=.35, ear=(-4, 6, 0)),
-    'afraid': dict(up=72, low=-64, iris=.62, pupil=.7, tilt=-14, brow=18, browtilt=20, jaw=9, smile=-.7, ear=(62, 24, 0)),
+    'neutral': dict(up=30, low=-50, tilt=2, browL=16, browR=3, browtilt=0, browbend=6, smile=.6, skew=.6),
+    'alert': dict(up=70, low=-62, iris=.80, brow=22, browtilt=8, browbend=8, jaw=0, smile=-.25, ear=(-14, 0, 0)),
+    'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=.85, skew=.55, ear=(-4, 6, 0)),
+    'afraid': dict(up=72, low=-64, iris=.62, pupil=.7, tilt=-14, brow=18, browtilt=20, jaw=15, smile=-.5, ear=(62, 24, 0)),
     'delighted': dict(up=22, low=21, brow=16, browbend=8, jaw=26, smile=1.0, ear=(-10, -6, 0), puff=1),
     'straining': dict(up=4, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(46, 14, 0), puff=1.6),
 }
@@ -74,8 +74,8 @@ def head(M, face):
         P.append(cast(skull, A(*o), d))
     P = np.array(P)
     # the ruffs: two points of fur on each cheek
-    for r, j, d in ((6, 4, (.048, .036, -.046)), (6, 3, (.028, .028, -.026)), (5, 4, (.008, .0, -.012)), (6, 5, (.004, .01, .0)),
-                    (7, 4, (.028, .05, -.020)), (7, 3, (.05, .045, -.05)), (0, 8, (0, -.004, .004))):
+    for r, j, d in ((6, 4, (.032, .028, -.034)), (6, 3, (.022, .024, -.018)), (5, 4, (.008, .0, -.012)), (6, 5, (.004, .01, .0)),
+                    (7, 4, (.024, .036, -.018)), (7, 3, (.034, .034, -.034)), (0, 8, (0, -.004, .004))):
         P[r, j] += A(*d)
         if j != 8:
             P[r, n - j] += A(*d) * A(-1, 1, 1)
@@ -84,7 +84,7 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)      # 0 under the chin, 7 on top
         if r == 1 and k <= 1 or r == 2 and k < 1:
-            return MOUTH if f['jaw'] > 3 else WHITE
+            return WHITE
         if r <= 2:
             return WHITE if k <= 3 else ORANGE
         if r <= 5:
@@ -97,22 +97,16 @@ def head(M, face):
     M.ball(H + A(0, -.318, -.016 + nz), (.034, .028, .026), 'head', '#2e2022', n=8, rows=4, soft=.85)
     jaw(M, H + A(0, -.075, -.100), [(-.02, .07, .016, 0), (.05, .062, .026, .002), (.11, .046, .022, .010), (.165, .033, .016, .020), (.196, .020, .009, .030)], f['jaw'] - 2, WHITE, MOUTH, TONGUE, .012)
     if f['teeth']:
-        for sx in (1, -1):
-            q = [A(0, -.292, -.072), A(sx * .038, -.262, -.076), A(sx * .056, -.19, -.084), A(sx * .06, -.14, -.084)]
-            P = np.array([q, [x + A(0, 0, -.040) for x in q]]) + H
-            M.grid(P, 'head', TOOTH, False, EYE, soft=.2, flip=sx > 0)
-    # the line of the mouth, on up the cheek
-    for sd in (1, -1):
-        u = lambda c: c if sd > 0 else 16 - c
-        up = .8 * (sm + f.get('skew', 0) * sd)
-        M.line(s, [(u(.0), .95), (u(.7), .90), (u(1.35), .90), (u(1.8), 1.3), (u(1.75), 2.0), (u(1.75), 2.5), (u(2.0 + up * .35), 2.95), (u(2.3 + up * 1.1), 3.35)], .17, '#4a2323', .003, aspect=1.6)
+        gritted(M, skull, H, bend, -.15, -.074, 72, .036)
+    k = f.get('skew', 0)
+    lips(M, skull, H, bend, -.15, -.074, .021 * (sm + k), .021 * (sm - k), 84)
     for sd in (1, -1):
         eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), (.066, .072, .040), f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=9,
             lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6')
     M.swell(start, (0, 0, 1.12), BIG)
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = RIG0.at(b) - A(0, 0, .04)
-        ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(0, .112, 0), (.08, .115, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004)],
+        ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(0, .082, 0), (.075, .112, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004)],
             b, ORANGE_D, '#f3d3b4', rim=ORANGE, tipcol=SOCKS, tipn=1, dish=.9)
     return s
 
@@ -152,7 +146,7 @@ def make(face='neutral', curl=(.35, .35), scarf_up=False, wind=(0, 0, 0), tail=N
         M.tube(path, [0, .057, .050, .050, .056, .040, .034],
                [{}, {u: .8, 'chest': .2}, {u: .5, v: .5}, {u: .05, v: .95}, v, v, {v: .6, w: .4}],
                [INK, INK, INK, TEAL_D, INK_D, SOCKS], first=loop, up=(0, -1, 0), tip=.005, mat=CLOTH)
-        paw(M, sg, c, d, (-sg * .8, 0, -.4), w, SOCKS, curl[i], .92)
+        paw(M, sg, c, d, (-sg * .8, 0, -.4), w, SOCKS, curl[i], 1.04)
         if hold:
             hold(M, sg, c, d)
     # the skirt of the tunic, and the belt
@@ -207,8 +201,9 @@ def tail_(M, body):
         i = int(k)
         W.append({TAIL[i]: 1 - (k - i), TAIL[i + 1]: k - i})
     W[1] = {'hips': .5, TAIL[0]: .5}
-    s = M.tube(path, r, W, [ORANGE_D, ORANGE_D, ORANGE, ORANGE, ORANGE, ORANGE, TEAL_D, KNIT, TEAL, KNIT], first=loop)
-    M.patch(s, (3.0, 8.35), 1.05, GOLD, 8, aspect=.8)
+    s = M.tube(path, r, W, [ORANGE_D, ORANGE_D, ORANGE, ORANGE, ORANGE, ORANGE, KNIT, TEAL_L, TEAL_L, TEAL_L], first=loop)
+    M.line(s, [(x, 8.55) for x in np.linspace(0, 8, 9)], .30, KNIT, .002, aspect=.8, taper=False)
+    M.patch(s, (3.0, 7.75), .95, GOLD, 8, aspect=.8)
     # the sock is a little short: the white tip gives it away all the same
     e = path[-1]
     M.tube([e - A(0, .02, 0), e + A(0, .035, 0), e + A(0, .10, .01), e + A(0, .15, .025)], [.066, .086, .062, .028], TAIL[7], '#fffaf0', n=8, tip=.03)
@@ -288,7 +283,7 @@ def balls(pose, m=.02):
     w = pose.where
     o = [(w('hips', (0, .01, .56)), w('chest', (0, .01, .90)), .135 + m, .118 + m), (w('chest', (.07, .012, .985)), w('chest', (-.07, .012, .985)), .075 + m, .075 + m)]
     for s in 'LR':
-        o += [(w('arm' + s), w('fore' + s), .058 + m, .050 + m), (w('fore' + s), w('hand' + s), .052 + m, .045 + m),
+        o += [(w('arm' + s), w('fore' + s), .066 + m, .078 + m), (w('fore' + s), w('hand' + s), .078 + m, .050 + m),
               (w('thigh' + s), w('shin' + s), .085 + m, .06 + m)]
     o += [(w('tail0'), w('tail1'), .05 + m, .085 + m), (w('tail1'), w('tail2'), .085 + m, .125 + m), (w('tail2'), w('tail3'), .125 + m, .155 + m)]
     return o
@@ -362,7 +357,7 @@ def pose(name):
         p = P('sly', at=(-.030, 0, -.014), hips=(0, -5, -8), spine=(0, 5, 0), chest=(-5, 3, 10), head=(2, 8, 30))
         p.reach(LEG['L'], (.15, -.10, .075), (.3, -1, 0), euler(0, 0, 24), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.09, .03, .075), (0, -1, 0), euler(0, 0, -8), rest_bend=(0, -1, 0))
-        p.reach(ARM['L'], (.335, -.20, .895), (.6, .6, -.8), p.paw('L', (-.1, -1, .1), (-1, .2, 0)))
+        p.reach(ARM['L'], (.385, -.17, .865), (.6, .6, -.8), p.paw('L', (-.1, -1, .1), (-1, .2, 0)))
         p.reach(ARM['R'], (-.170, -.02, .61), (-1, .5, 0), p.paw('R', (.6, -.5, -.6), (1, .3, 0)))
         p.chain(TAIL, TAIL_REST)
         return make('sly', curl=(.85, .5), hold=candlestick('L'), face_extra=dict(look=(.30, -.05))), p, -12, []
@@ -383,7 +378,7 @@ def pose(name):
         p.chain(TAIL, [(0, .10, .60), (0, .36, .66), (.0, .66, .78), (.0, .92, .76), (0, 1.12, .66)])
         return make('neutral', curl=(.6, .6), wind=(0, 26, 7), face_extra=dict(up=40, look=(0, .1))), p, -68, []
     if name == 'climb':
-        p = P('alert', at=(0, -.13, .37), hips=(0, 6, 0), chest=(2, -6, 0), head=(-14, 0, -48))
+        p = P('alert', at=(0, -.13, .37), hips=(0, 6, 0), chest=(2, -6, -12), head=(-14, 0, -64))
         p.reach(ARM['L'], (.16, -.300, 1.60), (.8, .6, -.2), p.paw('L', (0, 0, 1), (0, -1, 0)))
         p.reach(ARM['R'], (-.25, -.300, 1.30), (-.8, .6, -.4), p.paw('R', (-.1, 0, 1), (0, -1, 0)))
         p.reach(LEG['L'], (.21, -.27, .76), (1, -.25, .3), euler(-68, 0, 14), rest_bend=(0, -1, 0))

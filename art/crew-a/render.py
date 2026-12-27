@@ -56,7 +56,7 @@ def material(kind, black=False):
     nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
     s = lambda k, v: b.inputs[k].__setattr__('default_value', v) if k in b.inputs else None
     if kind in (FUR, CLOTH):
-        s('Roughness', .82), s('Specular IOR Level', .18), s('Sheen Weight', .25), s('Sheen Roughness', .5)
+        s('Roughness', .82), s('Specular IOR Level', .18), s('Sheen Weight', .07), s('Sheen Roughness', .5)
     elif kind == METAL:
         s('Roughness', .38), s('Metallic', .75), s('Specular IOR Level', .5)
     elif kind == EYE:

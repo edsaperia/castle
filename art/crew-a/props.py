@@ -43,7 +43,7 @@ def rope(a, b, r):
 
 def beam(z):
     M = Model(R0)
-    M.box((0, .01, z), (1.15, .15, .15), 'o', '#8a6748')
+    M.box((0, .01, z), (1.15, .30, .15), 'o', '#8a6748')
     return done(M)
 
 
@@ -142,4 +142,4 @@ def clutch(M, sg, w, d):
     c, d, p, x = _grip(sg, w, d)
     for a, L, k in ((-20, .17, BRASS), (14, .14, '#cfd3da'), (44, .12, '#c57b45')):
         # hanging down out of the paws
-        M.key((.0 + a * .0007, -.195, .375), L, 'chest', euler(0, a, 0), k)
+        M.key(M.rig.at('keys') + A(a * .0007, 0, 0), L * 1.1, 'keys', euler(0, a, 0), k)

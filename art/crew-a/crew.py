@@ -104,7 +104,7 @@ def group():
     # the mouse, on tiptoe to see the plan
     p = mouse.P('alert', at=(0, 0, .03), hips=(-4, 0, 0), head=(-10, -6, 20), fl=40)
     for s, sg, y in (('L', 1, -.02), ('R', -1, .03)):
-        p.reach(mouse.LEG[s], (sg * .055, y, .072), (0, -1, 0), euler(38, 0, 0), rest_bend=(0, -1, 0))
+        p.reach(mouse.LEG[s], (sg * .055, y, .058), (0, -1, 0), euler(22, 0, sg * 8), rest_bend=(0, -1, 0))
         p.reach(mouse.ARM[s], (sg * .05, -.165, .43), (sg, .3, -.4), p.paw(s, (-sg * .6, -.3, .7), (-sg * .3, .8, 0)))
     mouse.finish_pose(p, None, [(-a, b, c) for a, b, c in mouse.TAIL_REST])
     m = mouse.make('alert', curl=(.55, .55), face_extra=dict(look=(.35, .22), jaw=0, smile=.5))
@@ -181,7 +181,7 @@ def phone(i):
     put(walking(c, name), (0, 0, 0), 0)
     # the game's own camera: 2.8 m behind, .4 to the right, 2 m up, looking a little down
     k = dict(fox=1.0, mouse=.80, bat=.9, dachshund=.95)[name]
-    camera((-.42, 3.0 * k, 1.46 * k + .45), (-.40, -2.4, .74 * k), 21)
+    camera((-.42, 3.0 * k, 1.46 * k + .45), (-.40, -2.4, .56 * k), 20)
     shoot(f'{OUT}/phone{i}.png', 844, 390, SP)
 
 

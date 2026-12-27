@@ -58,7 +58,7 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)
         if r == 1 and k <= 0:
-            return MOUTH if f['jaw'] > 3 else CREAMF
+            return CREAMF
         if r <= 2:
             return CREAMF if k <= 3 else GREY
         if r == 3:
@@ -70,14 +70,13 @@ def head(M, face):
     M.ball(H + A(0, -.268, -.022 + f['nose'] * .01), (.026, .022, .020), 'head', PINK_D, n=7, rows=4, soft=.9)
     jaw(M, H + A(0, -.09, -.105), [(-.01, .062, .012, 0), (.05, .054, .020, .004), (.10, .040, .016, .010), (.125, .022, .008, .014)], f['jaw'] - 3, CREAMF, MOUTH, TONGUE, .008, cols=5)
     if f['tonguetip']:
-        M.ball(H + A(.036, -.232, -.108), (.016, .024, .010), 'head', TONGUE, n=6, rows=3, soft=.8)
+        o = mouth_point(skull, H, bend, -.12, -.090, 34)
+        M.ball(o + A(.002, -.008, -.004), (.015, .022, .009), 'head', TONGUE, n=6, rows=3, R=rz(30), soft=.8)
+    lips(M, skull, H, bend, -.12, -.086, .034 * sm, .034 * sm, 72, '#6b3a35', .0034, dip=-.004)
     # the two front teeth, always out
     for sd in (1, -1):
         M.box(H + A(sd * .0095, -.238, -.102 + .012), (.017, .012, .036), 'head', TOOTH, mat=EYE, taper=1.0)
     for sd in (1, -1):
-        u = lambda c: c if sd > 0 else n - c
-        up = .8 * sm
-        M.line(s, [(u(.0), .15), (u(.9), .5), (u(1.15), .95), (u(1.35 + up * .1), 1.45), (u(1.55 + up * .45), 1.95), (u(1.7 + up * 1.1), 2.45)], .16, '#6b3a35', .003, aspect=1.4)
         # blush, and whiskers
         for i, (dz, a) in enumerate(((.010, 16), (-.006, 0), (-.020, -16))):
             o = bend(H + A(sd * .062, -.225, -.052 + dz))
@@ -111,13 +110,14 @@ def hood(M, f):
     P = np.array(P)
     s = M.grid(P, 'head', lambda r, c: GOLD_D if r == 0 else (GOLD_L if r == 1 else GOLD), True, CLOTH, flip=True, soft=.5)
     # the end of it hangs down behind, as there was nobody's head to fill it
-    M.tube([H + A(0, .200, .0), H + A(.012, .275, -.020), H + A(.035, .325, -.085), H + A(.065, .330, -.160), H + A(.085, .315, -.225)],
-           [0, (.105, .100), (.074, .070), (.046, .044), (.024, .024)], [{}, {'head': .5, 'hoodtip': .5}, 'hoodtip', 'hoodtip', 'hoodtip'],
+    M.tube([H + A(0, .200, .0), H + A(.018, .262, -.030), H + A(.058, .300, -.075), H + A(.115, .305, -.092), H + A(.165, .290, -.070)],
+           [0, (.108, .096), (.066, .064), (.044, .042), (.024, .024)], [{}, {'head': .5, 'hoodtip': .5}, 'hoodtip', 'hoodtip', 'hoodtip'],
            [GOLD, GOLD, GOLD, GOLD_D], first=s.row(-1), tip=.035, mat=CLOTH, soft=.5)
     # and a roll of it round the neck
     th = np.arange(8) * 2 * math.pi / 8
-    P = [np.stack([np.sin(th) * k * 1.05, -np.cos(th) * k * .95, np.full(8, z) - .012 * np.cos(th)], 1) for k, z in ((.085, .515), (.135, .520), (.150, .490), (.120, .462), (.07, .455))]
-    M.grid(np.array(P), {'chest': .6, 'neck': .4}, GOLD_L, True, CLOTH, flip=True, soft=.5)
+    P = [np.stack([np.sin(th) * k * 1.05, -np.cos(th) * k * .95, np.full(8, z) - .012 * np.cos(th)], 1) for k, z in ((.075, .540), (.135, .538), (.155, .505), (.125, .468), (.07, .455))]
+    M.grid(np.array(P), {'chest': .6, 'neck': .4}, lambda r, c: GOLD_D if r == 0 else GOLD_L, True, CLOTH, flip=True, soft=.5)
+    M.cap(M.S[-1].row(0), (0, -.01, .535), {'chest': .6, 'neck': .4}, GOLD_D, CLOTH)
     M.stitches(s, (.5, 2.35), (13.5, 2.35), 26, THREAD, .06, aspect=1)
     M.patch(s, (9.6, 3.35), .95, TEAL, 12, aspect=1.0)
 
@@ -185,9 +185,9 @@ def tail_(M, keys):
 
 def balls(pose, m=.016):
     w = pose.where
-    o = [(w('hips', (0, 0, .22)), w('chest', (0, 0, .40)), .122 + m, .095 + m), (w('chest', (.05, 0, .425)), w('chest', (-.05, 0, .425)), .055 + m, .055 + m)]
+    o = [(w('hips', (0, 0, .22)), w('chest', (0, 0, .40)), .138 + m, .095 + m), (w('chest', (.05, 0, .425)), w('chest', (-.05, 0, .425)), .055 + m, .055 + m)]
     for s in 'LR':
-        o += [(w('arm' + s), w('fore' + s), .046 + m, .044 + m), (w('fore' + s), w('hand' + s), .046 + m, .046 + m), (w('thigh' + s), w('shin' + s), .055 + m, .045 + m)]
+        o += [(w('arm' + s), w('fore' + s), .052 + m, .064 + m), (w('fore' + s), w('hand' + s), .064 + m, .054 + m), (w('thigh' + s), w('shin' + s), .055 + m, .045 + m)]
     o += [(w('tail0'), w('tail1'), .03 + m, .02 + m)]
     return o
 
@@ -263,6 +263,7 @@ def pose(name):
         p.reach(ARM['L'], (.055, -.275, .27), (1, .3, -.2), p.paw('L', (-.8, -.3, .3), (0, 1, 0)))
         p.reach(ARM['R'], (-.055, -.275, .23), (-1, .3, -.2), p.paw('R', (.8, -.3, .3), (0, 1, 0)))
         finish_pose(p, None, [(0, .10, .19), (.0, .24, .14), (.02, .38, .16), (.02, .50, .26), (.0, .60, .40), (.0, .72, .46)])
+        p.solved['keys'] = (rz(20), A(.0, -.315, .285))
         return make('alert', curl=(.6, .6), keys=False, hold=clutch, face_extra=dict(look=(.45, 0), jaw=0, smile=-.4)), p, -62, []
     if name == 'run':
         p = P('afraid', at=(0, 0, .09), hips=(26, 0, 0), chest=(10, 0, 0), head=(-34, 0, 0), ear=(56, 10, 0), fl=60, hoodtip=(70, 0, 0))

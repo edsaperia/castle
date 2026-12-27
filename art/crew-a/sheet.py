@@ -14,16 +14,16 @@ W = 2000
 PAPER = dict(fox='#cfddd3', mouse='#ecdcb4', bat='#dacde0', dachshund='#e6cfbd')
 SAY = {
     'fox': ('The assassin', 'Vain, smooth, patient. It has sewn its tail tip into a sock, because the white gives it away. The sock is a little short.',
-            [('Idle', 'there is always something silver to look into'), ('Sneaking', 'scarf up, belly low, tail kept off the floor'), ('Running', 'long and level; the tail steers'),
+            [('Idle', 'there is always something silver to look into'), ('Sneaking', 'scarf up, belly low, the tail following after'), ('Running', 'long and level; the tail steers'),
              ('Climbing', 'as if the wall had been put there for it'), ('Only the fox', 'folds itself into its own tail, and waits')]),
     'mouse': ('The lockpick', 'Nervous, quick, brave when it counts. The hood was cut for somebody bigger, with a pocket for each ear. Its tail holds the keys, so that they cannot ring.',
-              [('Idle', 'wrings its paws, and counts the exits'), ('Sneaking', 'on tiptoe, the keys hugged tight'), ('Running', 'everything at once'),
-               ('Climbing', 'eyes shut until it is over'), ('Only the mouse', 'forgets to be afraid, given a lock')]),
+              [('Idle', 'wrings its paws, and counts the exits'), ('Sneaking', 'bent double over the keys, so that they keep quiet'), ('Running', 'everything at once'),
+               ('Climbing', 'one eye open, to see if it is over'), ('Only the mouse', 'forgets to be afraid, given a lock')]),
     'bat': ('The shadow', 'Awkward on its feet, graceful off them, and a little theatrical. The cloak is its wings, patched where castles have caught them.',
             [('Idle', 'holds the pose until somebody looks'), ('Sneaking', 'behind its own wing, which hides nothing'), ('Running', 'three bad steps, and then the air takes it'),
              ('Climbing', 'hates this'), ('Only the bat', 'at home, upside down')]),
     'dachshund': ('The old hand', 'Digs, plans, and has done all this before. The coat has a pocket for everything, and it does the mending for all four of them.',
-                  [('Idle', 'reads the plan again; it was right the first time'), ('Sneaking', 'lifts one long ear to listen'), ('Running', 'down on all fours, and suddenly very fast'),
+                  [('Idle', 'reads the plan again; it was right the first time'), ('Sneaking', 'long and low, one paw in the air until it is sure'), ('Running', 'down on all fours, and suddenly very fast'),
                    ('Climbing', 'paw over paw, complaining'), ('Only the dachshund', 'goes under')]),
 }
 FACES = ['Neutral', 'Alert', 'Sly', 'Afraid', 'Delighted', 'Straining']
@@ -65,12 +65,12 @@ def turn(who):
         x += hi[0] - lo[0] + .16
     top = bounds([f])[1][2]
     w = x - .16 + .24
-    h = max(top + .24, w * .42)
-    s = max(w, h / .47)
+    h = max(top + .24, w * .38)
+    s = max(w, h / .42)
     cx = (x - .16) / 2
-    cz = s * .47 / 2 - .11
+    cz = s * .42 / 2 - .11
     camera((cx, -14, cz + 1.2), (cx, 0, cz), ortho=s)
-    shoot(f'{OUT}/{who}-turn.png', W, int(W * .47), SP)
+    shoot(f'{OUT}/{who}-turn.png', W, int(W * .42), SP)
 
 
 def face(who, i):
@@ -135,7 +135,7 @@ def page(who):
     c = importlib.import_module(who)
     ink, soft = '#2d2a33', '#6a6268'
     back = '#f6efe0'
-    H = 250 + int(W * .47) + 2 * 720 + 2 * 850 + 60
+    H = 250 + int(W * .42) + 2 * 720 + 2 * 850 + 60
     im = Image.new('RGB', (W, H), back)
     g = ImageDraw.Draw(im)
     job, say, poses = SAY[who]

@@ -27,9 +27,9 @@ LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(5)]
 
 FACES = {
-    'neutral': dict(up=30, low=-38, tilt=-10, brow=2, browtilt=10, smile=.35, ear=(0, 0, 0)),
+    'neutral': dict(up=42, low=-42, tilt=-10, brow=2, browtilt=8, smile=.75, ear=(0, 0, 0)),
     'alert': dict(up=64, low=-56, iris=.88, tilt=-4, brow=20, browtilt=4, jaw=3, smile=.1, ear=(-4, -16, 0)),
-    'sly': dict(upL=50, upR=22, low=-26, tilt=10, look=(-.40, .02), browL=24, browR=-10, browtilt=-8, smile=1.1, ear=(2, -4, 0)),
+    'sly': dict(upL=62, upR=18, low=-26, tilt=8, look=(-.42, .02), browL=34, browR=-14, browtilt=-8, smile=1.2, ear=(2, -4, 0)),
     'afraid': dict(up=74, low=-62, iris=.6, pupil=.7, tilt=-16, brow=18, browtilt=26, jaw=17, smile=-.6, ear=(26, 6, 0)),
     'delighted': dict(up=22, low=21, brow=20, browbend=8, jaw=24, smile=1.0, ear=(-6, -24, 0), puff=1),
     'straining': dict(up=0, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(20, -14, 0), puff=2),
@@ -64,11 +64,11 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)
         if 1 <= r <= 3 and k <= 0:
-            return MOUTH if f['jaw'] > 3 else GRIZ
+            return GRIZ
         if r <= 2:
             return GRIZ if k <= 3 else (TAN_L if k <= 5 else CHOC_L)
         if r <= 4:
-            return (GRIZ if k <= (2 if r == 3 else 1) else TAN) if k <= 3 else (CHOC_L if k == 7 and r < 4 else CHOC)
+            return (GRIZ if k <= 1 and r == 4 else TAN) if k <= 3 else (CHOC_L if k == 7 and r < 4 else CHOC)
         if r <= 5:
             return TAN if k <= 2 else CHOC
         return TAN if k <= 1 else (CHOC if r < 7 else CHOC_D)
@@ -78,16 +78,12 @@ def head(M, face):
     M.ball(H + A(0, -.400, -.012 + f['nose'] * .01), (.044, .034, .033), 'head', '#2a1d1e', n=8, rows=4, soft=.85)
     jaw(M, H + A(0, -.10, -.096), [(-.02, .066, .020, 0), (.06, .056, .026, .000), (.13, .046, .024, .004), (.20, .036, .018, .010), (.235, .020, .010, .016)], f['jaw'] - 2, GRIZ, MOUTH, TONGUE, .010, cols=5)
     if f['teeth']:
-        for sx in (1, -1):
-            q = [A(0, -.375, -.080), A(sx * .036, -.35, -.088), A(sx * .058, -.28, -.102), A(sx * .062, -.21, -.100)]
-            M.grid(np.array([q, [x + A(0, 0, -.040) for x in q]]) + H, 'head', TOOTH, False, EYE, soft=.2, flip=sx > 0)
+        gritted(M, skull, H, bend, -.20, -.092, 74, .040, 1.0)
+    lips(M, skull, H, bend, -.17, -.094, .034 * sm, .034 * sm, 76, '#3a1f1a', .0042)
     for sd in (1, -1):
-        u = lambda c: c if sd > 0 else n - c
-        up = .8 * sm
-        M.line(s, [(u(1.45), 3.3), (u(1.6 + up * .2), 3.9), (u(1.75 + up * .6), 4.4), (u(1.9 + up * 1.2), 4.85)], .16, '#4a2a22', .003, aspect=1.4)
         # a moustache that has seen a good many winters
-        o = [bend(H + A(sd * x, y, z)) for x, y, z in ((.016, -.388, -.044), (.050, -.372, -.048), (.088, -.335, -.066 + .010 * sm), (.120 + .010 * puff, -.290, -.092 + .034 * sm))]
-        g = M.tube(o, [(.012, .012), (.022, .020), (.022, .018), (.010, .010)], 'head', GRIZ, n=5, tip=.02, base=True, soft=.3)
+        o = [bend(H + A(sd * x, y, z)) for x, y, z in ((.016, -.388, -.044), (.050, -.372, -.048), (.088, -.335, -.066 + .010 * sm), (.128 + .010 * puff, -.300, -.084 + .034 * sm))]
+        g = M.tube(o, [(.012, .012), (.022, .020), (.022, .018), (.010, .010)], 'head', GRIZ, n=5, tip=.010, base=True, soft=.3)
         eye(M, sd, H + A(sd * .080, -.112, .052), (sd * .46, -1, .14), (.064, .070, .038), f, CHOC_L, ('#7a4a26', '#a8682f'), brow=TAN_L, slant=-6,
             lash_tip=0, skin_at=(skull, H), brow_low=True, lash_w=12, brow_beta=72, brow_out=1.16, brow_thick=.025, brow_len=(-36, 40), iris_r=64, pupil_r=38, white='#fbf2df', lash='#24110f')
     cap_(M)
@@ -114,7 +110,7 @@ def cap_(M):
     M.cap(s.row(-1), c + R @ A(0, 0, .192), 'head', CAP, CLOTH, soft=.4)
     M.patch(s, (3.4, 2.5), .8, TEAL, 10, aspect=.8)
     # its tin holder, a stub of wax and the flame
-    o = c + R @ A(0, -.152, .138)
+    o = c + R @ A(0, -.146, .126)
     M.tube([o, o + A(0, -.004, .010), o + A(0, -.006, .026)], [.030, .040, .042], 'head', BRASS, n=8, base=True, mat=METAL, soft=.2)
     M.tube([o + A(0, -.004, .008), o + A(0, -.004, .066)], [.024, .021], 'head', '#fbf0d2', n=7, tip=.0, soft=.4)
     M.ball(o + A(.021, -.012, .050), (.008, .008, .018), 'head', '#fbf0d2', n=5, rows=3)
@@ -193,7 +189,9 @@ def make(face='neutral', curl=(.35, .35), wind=(0, 0, 0), hold=None, face_extra=
         z = np.interp(y, range(11), [r[0] for r in rows])
         d = np.interp(y, range(11), [r[2] for r in rows])
         ww = w(int(round(y)), 0)
-        M.disc((.0, -d - .008, z), .017, 7, ww, BRASS, thick=.008)
+        I = coat.idx
+        q = lerp(np.array(M.V[I[int(y), 0]]), np.array(M.V[I[int(y) + 1, 0]]), y - int(y))
+        M.disc(q + A(0, -.001, 0), .017, 7, ww, BRASS, thick=.008)
     # the quilting: seams along the diamonds, each seam between two facets
     for k in range(0, n, 2):
         for d in (1, -1):
@@ -206,10 +204,10 @@ def make(face='neutral', curl=(.35, .35), wind=(0, 0, 0), hold=None, face_extra=
     M.keyhole(coat, (8, 6.5), 2.5, CREAM, aspect=1.05, lift=.0035, down=False)
     M.patch(coat, (10.6, 3.6), 1.3, PLUM, 8, aspect=-1.05, lift=.003)
     # what sticks out of the pockets: the plan, rolled; a wooden spoon
-    a = A(.150, -.195, .36)
+    a = A(.150, -.200, .42)
     W = {'hips': .5, 'belly': .5}
-    M.tube([a, a + A(.020, -.010, .20)], [.030, .030], W, '#f4e6c3', n=7, tip=.0, soft=.4)
-    M.tube([a + A(.011, -.006, .115), a + A(.0135, -.007, .140)], [.033, .033], W, TEAL, n=7, soft=.3)
+    M.tube([a, a + A(.016, -.008, .15)], [.030, .030], W, '#f4e6c3', n=7, tip=.0, soft=.4)
+    M.tube([a + A(.008, -.004, .075), a + A(.0105, -.005, .098)], [.033, .033], W, TEAL, n=7, soft=.3)
     a = A(-.150, -.190, .36)
     M.tube([a, a + A(-.012, -.012, .11)], [.010, .010], W, '#b98552', n=5)
     M.ball(a + A(-.015, -.015, .14), (.030, .014, .042), W, '#b98552', n=6, rows=3)
@@ -233,6 +231,7 @@ def make(face='neutral', curl=(.35, .35), wind=(0, 0, 0), hold=None, face_extra=
     # collar of the coat, turned up
     M.grid(rings([(.885, .118, .108, .110), (.935, .150, .125, .150), (.985, .172, .140, .175), (.975, .150, .118, .152), (.93, .11, .10, .11)], 12), {'chest': .6, 'neck': .4},
            BIND, True, CLOTH, soft=.4)
+    M.cap(M.S[-1].row(-1), (0, 0, .955), {'chest': .4, 'neck': .6}, BIND, CLOTH, soft=.4)
     if spade:
         # a short spade, at the hip
         W = {'hips': .6, 'belly': .4}
@@ -302,7 +301,7 @@ def pose(name):
         p.chain(TAIL, [(0, .16, .30), (0, .28, .36), (0, .42, .44), (0, .54, .46)])
         return make('delighted', curl=(.15, .15), face_extra=dict(up=58, low=-30, iris=1.05)), p, -66, []
     if name == 'climb':
-        p = P('straining', at=(0, .02, .40), hips=(-4, 0, 0), chest=(4, 0, 0), head=(-14, 0, 10), ear=(-4, -8, 0))
+        p = P('straining', at=(0, .06, .40), hips=(-4, 0, 0), chest=(2, 0, 0), head=(-8, 0, 40), ear=(-4, -8, 0))
         p.reach(ARM['L'], (.022, -.30, 1.40), (1, .2, -.3), p.paw('L', (-.9, -.25, .3), (-.2, 1, 0)))
         p.reach(ARM['R'], (-.022, -.30, 1.14), (-1, .2, -.4), p.paw('R', (.9, -.25, .3), (.2, 1, 0)))
         p.reach(LEG['L'], (.045, -.24, .56), (1, -.4, .3), euler(-20, 0, -40), rest_bend=(0, -1, 0))

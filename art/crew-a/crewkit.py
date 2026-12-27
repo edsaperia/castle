@@ -536,7 +536,8 @@ class Model:
                         pv = out[list(vi)]
                         fnn = fn[fi[tuple(vi)]]
                         bc = [bary(uv, q) for q in piece]
-                        pp = [b @ pv + fnn * lift for b in bc]
+                        vv = vn[list(vi)]
+                        pp = [b @ pv + unit(b @ vv) * lift for b in bc]      # the smooth normal, so that pieces meet over a fold
                         nn = [b @ n for b in bc]
                         for i in range(1, len(pp) - 1):
                             tri = [pp[0], pp[i], pp[i + 1]]
@@ -720,7 +721,7 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     bu = upA + tl * np.sin(np.radians(al))          # tilt > 0: the inner end comes down (sly, cross)
     bl = loA + tl2 * np.sin(np.radians(al))
     bl = np.minimum(bl, bu)
-    if (bu - bl).max() > 8:
+    if (bu - bl).max() > 15:
         disc(iris_r * face['iris'], 1.012, iris if isinstance(iris, str) else iris[0], EYE, 12, ring2=None if isinstance(iris, str) else iris[1])
         disc(pupil_r * face['iris'] * face['pupil'], 1.024, pupil, EYE, 10)
         lit = (bu - bl).max() > 26
@@ -898,3 +899,46 @@ def strip(M, rest, bone, col, back, post):
         out[g2.idx] = q - n * .005
     M.posts.append(f)
     return g
+
+
+def _mouth(skull, H, bend, oy, z, a, k=1.0):
+    """Points on a muzzle at height z, all round it: a is 0 in front, 90 at its left side."""
+    a = np.radians(a)
+    o = np.stack([np.zeros_like(a), np.full_like(a, oy), z], -1)
+    d = np.stack([np.sin(a), -np.cos(a), np.zeros_like(a)], -1)
+    p = cast(skull, o, d)
+    return bend(o + (p - o) * k + H)
+
+
+def lips(M, skull, H, bend, oy, z0, left, right, reach=104, col='#4a2323', w=.0038, dip=0., bone='head', n=17, out=.003):
+    """The line of a shut mouth: one clean curve. left, right: how far each corner lifts (metres)."""
+    a = np.linspace(-reach, reach, n)
+    t = np.abs(np.sin(np.radians(a))) / math.sin(rad(min(reach, 90)))
+    z = z0 + np.where(a > 0, left, right) * t ** 2.2 - dip * np.exp(-(a / 26) ** 2)
+    th = w * np.interp(np.abs(a), [0, reach * .55, reach * .9, reach], [.8, 1.0, .9, .25])
+    P = np.array([_mouth(skull, H, bend, oy, z + th, a), _mouth(skull, H, bend, oy, z - th, a)])
+    c = H + A(0, oy, z0)
+    d = P - c
+    P = P + d / np.linalg.norm(d, axis=2)[..., None] * out
+    M.grid(P, bone, col, False, CLOTH, flip=True, soft=1)
+
+
+def gritted(M, skull, H, bend, oy, z0, reach=74, h=.030, k=.95, n=9, bone='head'):
+    """Clenched teeth: a band that follows the muzzle, just inside the lip."""
+    a = np.linspace(-reach, reach, n)
+    top = _mouth(skull, H, bend, oy, np.full(n, z0), a, k)
+    low = top - A(0, 0, 1) * (h * np.cos(np.radians(a * .75)))[:, None]
+    M.grid(np.array([top + A(0, 0, .006), low]), bone, TOOTH_, False, EYE, flip=True, soft=.5)
+    for x in range(1, n - 1):       # the gaps between them
+        m, q = top[x], low[x]
+        d = unit((m - H - A(0, oy, 0)) * A(1, 1, 0))
+        s = np.cross(d, A(0, 0, 1)) * .0014
+        v = [M.vert(y + d * .0018 + e, bone) for y, e in ((m, s), (m, -s), (q, -s), (q, s))]
+        M.tri(v[0], v[1], v[2], '#8a5a4a', CLOTH, 0), M.tri(v[0], v[2], v[3], '#8a5a4a', CLOTH, 0)
+
+
+TOOTH_ = '#fff6e4'
+
+
+def mouth_point(skull, H, bend, oy, z, a):
+    return _mouth(skull, H, bend, oy, np.array([float(z)]), np.array([float(a)]))[0]

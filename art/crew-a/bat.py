@@ -58,7 +58,7 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)
         if r == 1 and k == 0:
-            return MOUTH if f['jaw'] > 3 else FURC_L
+            return FURC_L
         if r <= 1:
             return FURC_L if k <= 3 else FURC
         if r <= 3:
@@ -87,12 +87,9 @@ def head(M, face):
         v = [M.vert(b + A(*q), 'head') for q in ((-.010, 0, .006), (.010, 0, .006), (0, .014, .004), (sd * .002, -.004, -.026))]
         for t in ((0, 1, 3), (1, 2, 3), (2, 0, 3)):
             M.tri(v[t[0]], v[t[2]], v[t[1]], TOOTH, EYE, .2)
-        u = lambda c: c if sd > 0 else n - c
-        up = .8 * sm
-        M.line(s, [(u(.0), .05), (u(.9), .12), (u(1.7), .45), (u(2.0 + up * .2), 1.1), (u(2.1 + up * .5), 1.75), (u(2.2 + up * 1.0), 2.25)], .13, '#3a1f30', .003, aspect=1.4)
-        if f['teeth']:
-            q = [A(0, -.228, -.092), A(sd * .036, -.216, -.092), A(sd * .066, -.170, -.092)]
-            M.grid(np.array([q, [x + A(0, 0, -.032) for x in q]]) + H, 'head', TOOTH, False, EYE, soft=.2, flip=sd > 0)
+    lips(M, skull, H, bend, -.11, -.092, .034 * sm, .034 * sm, 76, '#3a1f30', .0036, dip=-.003)
+    if f['teeth']:
+        gritted(M, skull, H, bend, -.11, -.094, 66, .034, 1.09)
     # the mask: a strip of dark felt over the eyes, winged at the temples
     az = np.radians([-88, -64, -40, -18, 0, 18, 40, 64, 88])
     top = np.array([.128, .130, .122, .098, .072, .098, .122, .130, .128])
@@ -227,7 +224,7 @@ def wings(M, wind):
                 for c in range(NC):
                     a = rad(-3 + c / (NC - 1) * (175 - 75 * op))
                     ridge = 1.0 if c % 2 == 0 else .90
-                    hem = base + Rr @ A(sg * (math.sin(a) * .325 * ridge + .004), math.cos(a) * .30 * ridge, -.30 + .060 + (.105 if c % 2 else 0) + .02 * (1 - math.cos(a))) + sway
+                    hem = base + Rr @ A(sg * (math.sin(a) * .325 * ridge + .004), math.cos(a) * .30 * ridge, -.30 + .060 + (.105 if c % 2 else 0) + .02 * (1 - math.cos(a)) + (.06 if c == 0 else 0)) + sway
                     for r in range(NR):
                         t = r / (NR - 1)
                         b = top[c] * (1 - t) + hem * t
@@ -251,6 +248,8 @@ def wings(M, wind):
             # it sits where the wing turns
             k = q[0, 3] if kind[0] == 'cloak' else wr
             u = pose.turn @ A(sg * .25, .1, 1) if kind[0] == 'cloak' else A(sg * .2, -.5, .9)
+            if kind[0] == 'cloak':
+                rest_claw = rest_claw * 0 + A(sg * .2, 0, .67)      # folded away in the ruff
             out[claw] = (rest_claw - A(sg * .2, 0, .67)) @ turn_to(A(0, 0, 1), unit(u)).T + k
             out[g.idx] = q
             n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
@@ -266,7 +265,7 @@ def capelet(M, wind):
     P = []
     for r in range(R):
         t = r / (R - 1)
-        k = .135 + .11 * t ** .9
+        k = .150 + .135 * t ** .9
         P.append([A(math.sin(x) * k * 1.05, math.cos(x) * k * .98, .70 - .215 * t - .05 * math.cos(x) * t) for x in a])
     P = np.array(P)
 
@@ -293,10 +292,12 @@ def ears(f):
 
 
 def stand(face='neutral'):
-    p = Pose(RIG, footL=(0, 0, -16), footR=(0, 0, 16), chest=(-3, 0, 4), head=(0, -4, -2), **ears(FACES[face]))
+    p = Pose(RIG, footL=(0, 0, -16), footR=(0, 0, 16), hips=(0, -5, 0), chest=(-3, 2, 6), head=(0, 7, -4), **ears(FACES[face]))
+    p.reach(LEG['L'], (.105, -.045, .055), (-.5, -1, 0), euler(8, 0, -26), rest_bend=(0, -1, 0))
+    p.reach(LEG['R'], (-.075, .01, .045), (0, -1, 0), euler(0, 0, 20), rest_bend=(0, -1, 0))
     for s, sg in (('L', 1), ('R', -1)):
         p.reach(ARM[s], (sg * .085, -.205, .565), (sg, .1, -.6), euler(0, 0, 0) if False else None)
-    p.wings = {'L': ('cloak', .30, (0, 0, 0)), 'R': ('cloak', .30, (0, 0, 0))}
+    p.wings = {'L': ('cloak', .42, (.05, .02, -.03)), 'R': ('cloak', .24, (0, 0, .02))}
     return p
 
 
@@ -318,11 +319,11 @@ def pose(name):
     if name == 'sneak':
         # behind its own wing, on tiptoe
         p = P('alert', at=(0, .02, -.02), hips=(14, 0, 0), chest=(6, 0, -8), head=(-14, 0, 14), wings={'L': ('cloak', .05, (0, -.05, 0)), 'R': ('cloak', .55, (-.05, .10, 0))})
-        p.reach(ARM['L'], (-.06, -.305, .775), (1, -.35, .1), p.paw('L', (-1, 0, .1), (0, 1, 0)))
+        p.reach(ARM['L'], (-.06, -.310, .725), (1, -.35, .1), p.paw('L', (-1, 0, .1), (0, 1, 0)))
         p.reach(ARM['R'], (-.33, .06, .48), (-.6, .8, 0), p.paw('R', (-.8, .1, -.5), (0, .3, -1)))
         p.reach(LEG['L'], (.085, -.15, .075), (0, -1, 0), euler(28, 0, 6), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.075, .10, .095), (0, -1, 0), euler(48, 0, -6), rest_bend=(0, -1, 0))
-        return make('alert', curl=(.45, .1), face_extra=dict(look=(-.35, 0), up=56)), p, -34, []
+        return make('alert', curl=(.45, .1), face_extra=dict(look=(-.35, 0), up=56, jaw=0, smile=.3)), p, -34, []
     if name == 'run':
         # all elbows, until the air takes it
         p = P('delighted', at=(0, 0, .20), hips=(30, 0, 0), chest=(10, 0, 0), head=(-34, 0, 0), ear=(30, 10, 0))
