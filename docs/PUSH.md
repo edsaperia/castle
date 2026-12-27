@@ -8,12 +8,15 @@ Ed, 2026-12-27: "I think the dog is about pushing and pulling; we can have sokob
 
 - **The floor** is squares of about a metre, laid over a real room's floor: a store room's, a cellar's, a crypt's or a
   hall's. A square under a wall, a pillar or furniture is stone. Faint chalk lines show the squares.
-- **The goal:** every **plate** held down by a crate. A plate glows gold once it is held.
+- **The goal:** every **plate** held down by a crate. A plate glows gold once it is held, and its rim shows beyond the
+  crate. The crates are lower than they are wide, so that from the camera it is plain which square each stands on, and a
+  soft gold square on the floor shows the dog's.
 - **Walking into a crate pushes it** a square, if the square beyond is floor. Two crates in a row don't move.
 - **Take hold** (a tap on the right half of the screen, or Space) grips a crate: the one the stick points at, or the one
   before the dog, or the only one beside it. The dog turns to face it, and nothing moves. **Backing straight away from it
   pulls it** after the dog, if there is room behind. A pull, like a push, moves one crate one square. Any other step lets
-  go, and so does another tap.
+  go, and so does another tap. A gold frame on the floor round the crate shows that it is held. A tap made while a step
+  is under way is kept until the step ends, so none is lost.
 - **The stick** snaps to whichever of a row or a column is nearer, and the dog goes a square at a time for as long as it
   is held. No precise walking.
 - **Begin again** and **Undo** are small buttons at the foot of the picture, between the thumbs (R and U on a computer).
