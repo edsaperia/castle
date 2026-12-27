@@ -46,6 +46,12 @@ export interface HeistPlay {
   reset(): void;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
+  /** The castle's ways, which the plan's own are on. */
+  readonly graph: NavGraph | undefined;
+  /** Counts the goings at it: one more whenever everything is put back. */
+  readonly attempt: number;
+  /** Something was heard: the crew keep still until it is quiet again, which costs time. */
+  noise(): void;
   readonly clock: Clock;
   /** What each of the castle's rooms is called, once there is a plan. */
   readonly names: ReadonlyMap<string, NamedRoom> | undefined;
@@ -163,6 +169,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
+  let attempt = 0;
   let clearing: ((ms: number) => boolean) | undefined;
   /** The search for the climb it opens with, while it goes on, and what it found. */
   let seeking: ReturnType<typeof findOpeningClimb> | undefined;
@@ -214,6 +221,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   });
 
   function reset(isAgain = true) {
+    attempt++;
     if ((game && !game.isOver) || flown === 'flying') minigames.stop();
     flown = 'not yet';
     [game, owed, isOver] = [undefined, 0, false];
@@ -428,6 +436,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   return {
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
+    get graph() { return graph; },
+    get attempt() { return attempt; },
+    noise() { if (clock.state === 'running') clock = { ...clock, elapsed: clock.elapsed + HEIST.hush }; },
     get clock() { return clock; },
     get names() { return names; },
     get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },

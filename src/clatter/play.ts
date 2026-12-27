@@ -1,0 +1,132 @@
+// The things that can fall, on the page: placed beside the ways of a heist's plan a little at a time once it is made, met by
+// the player as they walk, heard, and told to whoever counts the noise.
+import type { OpenCastle } from '../castle/createCastle';
+import type { Doing } from '../crew/acts';
+import type { HeistPlay } from '../heist/play';
+import type { Player } from '../player/movement';
+import type { Walk } from '../player/walk';
+import { metres } from '../scale';
+import type { HeardAt } from '../sounds/ears';
+import { createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
+import { setClatterInPlay } from './live';
+import { standing, type Lying } from './pieces';
+import { placeFallible } from './place';
+import { heardOf } from './sounds';
+
+/** A thing has gone over: where, for whoever hears it. */
+export interface Crash { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly room: string | undefined; readonly by: string }
+
+export interface ClatterPlay {
+  /** A castle that can be walked in now. */
+  open(castle: OpenCastle): void;
+  /** Makes a walk meet them. */
+  meet(walk: Walk): void;
+  /** Lets time pass: places them once there is a plan, and says what is to be heard. `who` is played. */
+  advance(seconds: number, heist: HeistPlay, who: string): readonly HeardAt[];
+  /** What a touch or a crash does to the face, for a moment. */
+  readonly feels: Doing['feels'];
+  /** How many have gone over in this heist, and who had each of them over. */
+  readonly broken: readonly string[];
+  onCrash(act: (crash: Crash) => void): void;
+  readonly clatter: Clatter | undefined;
+}
+
+/** A wince lasts so long, and a held breath. */
+const [WINCES, HOLDS] = [1.5, 0.7];
+
+/** A candle burns for as long as it stands. */
+const withFlames = (pieces: readonly Lying[]): readonly Lying[] => [...pieces, ...pieces.filter(({ shape }) => shape === 'candle').map((one): Lying => ({ ...one, shape: 'flame', y: one.y + metres(0.1), turn: [0, 0, 0, 1] }))];
+
+export function createClatterPlay(): ClatterPlay {
+  let castle: OpenCastle | undefined;
+  let clatter: Clatter | undefined;
+  let things: readonly Placed[] = [];
+  let placing: ReturnType<typeof placeFallible> | undefined;
+  /** The plan that they were placed for, and the going at it that they are standing for. */
+  let [placedFor, attempt]: [object | undefined, number] = [undefined, -1];
+  let face: { feels: Doing['feels']; left: number } | undefined;
+  let broken: string[] = [];
+  let version = 0;
+  let who = '';
+  let waiting = 0;
+  let events: ClatterEvent[] = [];
+  const acts: ((crash: Crash) => void)[] = [];
+
+  function show(isMoved: boolean) {
+    if (!castle || !clatter) return setClatterInPlay(undefined);
+    if (!isMoved) return;
+    version++;
+    setClatterInPlay({
+      dressed: castle.dressed, version, things,
+      pieces: clatter.things.map((one) => (one.isOver ? one.pieces : withFlames(standing(one.placed, one.lean, one.away)))),
+    });
+  }
+
+  return {
+    get feels() { return face?.feels; },
+    get broken() { return broken; },
+    get clatter() { return clatter; },
+    onCrash(act) { acts.push(act); },
+    open(next) {
+      [castle, clatter, placing, placedFor, face, broken] = [next, undefined, undefined, undefined, undefined, []];
+      show(true);
+    },
+    meet(walk) {
+      walk.settle = (before: Player, after: Player) => clatter?.settle(before, after) ?? after;
+    },
+    advance(seconds, heist, playing) {
+      who = playing;
+      const { plan, graph } = heist;
+      if (!castle || !heist.isOn || !plan || !graph) {
+        if (clatter) {
+          clatter = placedFor = undefined;
+          show(true);
+        }
+        return [];
+      }
+      // The plan is copied as its times change: its seed's ways are the same, whatever they are.
+      const [key] = plan.beats;
+      if (placedFor !== castle && key) {
+        placedFor = castle;
+        placing = placeFallible(graph, castle.dressed.storeys, castle.level, {
+          ways: plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 })), seed: plan.seed,
+          keepOff: plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (plan.starts ?? []).map(({ at }) => at),
+        });
+      }
+      if (placing) {
+        const until = performance.now() + 3;
+        let now = placing.next();
+        while (!now.done && performance.now() < until) now = placing.next();
+        if (!now.done) return [];
+        placing = undefined;
+        things = now.value;
+        clatter = createClatter(things, castle.level, plan.seed);
+        show(true);
+      }
+      if (!clatter) return [];
+      if (heist.attempt !== attempt) {
+        attempt = heist.attempt;
+        [face, broken] = [undefined, []];
+        clatter.reset();
+        show(true);
+      }
+      waiting = Math.min(0.25, waiting + seconds);
+      const isBusy = clatter.things.some(({ lean, isOver }) => lean !== 0 || isOver);
+      while (waiting >= 1 / 60) {
+        waiting -= 1 / 60;
+        clatter.tick(1 / 60);
+      }
+      events = [...clatter.heard()];
+      if (face) face = face.left > seconds ? { ...face, left: face.left - seconds } : undefined;
+      for (const { kind, at } of events) {
+        if (kind === 'rocks' && !face) face = { feels: 'alert', left: HOLDS };
+        if (kind !== 'goes over') continue;
+        face = { feels: 'afraid', left: WINCES };
+        broken.push(who);
+        for (const act of acts) act({ at, room: heist.room, by: who });
+      }
+      show(isBusy || events.length > 0);
+      return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));
+    },
+  };
+}

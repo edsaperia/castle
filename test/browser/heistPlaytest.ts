@@ -7,7 +7,9 @@
 //   curl -s localhost:<port>/turn?deg=-45     turn on the spot: left is negative, right positive
 //   curl -s localhost:<port>/walk?s=1.5       walk forward for so many seconds (0.2 to 4); /back?s=1 steps back
 //   curl -s localhost:<port>/side?s=1&to=left steps sideways
-// Each answers with the path of a new picture and the words on the screen. The log (log.json in the folder) has, besides,
+//   any of those with &how=run or &how=creep  at a run, or crouched
+// Each answers with the path of a new picture and the words on the screen, and says when something beside the player was
+// heard to clink or to crash (src/clatter/). The log (log.json in the folder) has, besides,
 // where the player was and in which room, and the heist's clock, for whoever reads the results afterwards. CI does not
 // run it; it needs the global Playwright, as `iphone.ts`.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -34,6 +36,25 @@ await page.addStyleTag({ content: '#help { display: none !important; }' });
 // Where the game puts them: the heist's own start, from which its first line is told. The clock starts as they set out.
 await page.waitForTimeout(500);
 await page.evaluate(() => (window as any).castleChecks.hold(true));
+// What a player would hear of the things that can fall, put into words.
+await page.evaluate(() => {
+  const { clatter } = (window as any).castleChecks;
+  const heard: string[] = ((window as any).playtestHeard = []);
+  const advance = clatter.advance;
+  const [rocked, over] = [new Set<number>(), new Set<number>()];
+  clatter.advance = (...asked: unknown[]) => {
+    const sounds = advance(...asked);
+    clatter.clatter?.things.forEach(({ lean, isOver }: { lean: number; isOver: boolean }, i: number) => {
+      if (isOver && !over.has(i)) heard.push('a great crash, close by');
+      else if (lean !== 0 && !isOver && !rocked.has(i)) heard.push('a clink, close by');
+      if (isOver) over.add(i);
+      else over.delete(i);
+      if (lean !== 0) rocked.add(i);
+      else rocked.delete(i);
+    });
+    return sounds;
+  };
+});
 
 interface Entry { turn: number; act: string; words: string; room?: string; floor: number; at: number[]; clock: unknown; picture: string }
 const log: Entry[] = [];
@@ -62,20 +83,26 @@ async function answer(act: string): Promise<string> {
   const now = await state();
   const picture = join(folder, `turn-${String(++turn).padStart(3, '0')}.jpg`);
   await page.screenshot({ path: picture, type: 'jpeg', quality: 75 });
-  log.push({ turn, act, words: now.lines.join(' | '), room: now.room, floor: now.floor, at: now.at, clock: now.clock, picture });
+  const heard: string[] = await page.evaluate(() => (window as any).playtestHeard.splice(0) as string[]);
+  log.push({ turn, act: heard.length ? `${act} (${heard.join('; ')})` : act, words: now.lines.join(' | '), room: now.room, floor: now.floor, at: now.at, clock: now.clock, picture });
   writeFileSync(join(folder, 'log.json'), JSON.stringify({ seed: Number(seedText), errors, log }, null, 1));
+  const ears = heard.length ? `you hear: ${heard.join('; ')}\n` : '';
   const over = now.clock.state === 'done' ? '\nThe heist is over: every beat is done.' : now.clock.state === 'blown' ? '\nThe heist is over: the plan is blown.' : '';
-  return `picture: ${picture}\nwords on the screen:\n${now.lines.map((line: string) => `  ${line}`).join('\n')}${over}\n`;
+  return `picture: ${picture}\nwords on the screen:\n${now.lines.map((line: string) => `  ${line}`).join('\n')}${over}\n${ears}`;
 }
 
 /** Lets the castle go on for so long, with a key held. */
-async function hold(key: string | undefined, seconds: number) {
+async function hold(key: string | undefined, seconds: number, how: string | null) {
+  if (how === 'creep') await page.keyboard.press('KeyC');
+  if (how === 'run') await page.keyboard.down('ShiftLeft');
   await page.evaluate(() => (window as any).castleChecks.hold(false));
   if (key) await page.keyboard.down(key);
   await page.waitForTimeout(seconds * 1000);
   if (key) await page.keyboard.up(key);
+  if (how === 'run') await page.keyboard.up('ShiftLeft');
   // The player stops at once on letting go; a moment for the last step to be walked.
   await page.waitForTimeout(120);
+  if (how === 'creep') await page.keyboard.press('KeyC');
   await page.evaluate(() => (window as any).castleChecks.hold(true));
 }
 
@@ -85,6 +112,8 @@ createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const go = async (): Promise<string> => {
     const seconds = clamp(Number(url.searchParams.get('s')), 0.2, 4);
+    const how = url.searchParams.get('how');
+    const at = how ? ` at a ${how}` : '';
     switch (url.pathname) {
       case '/look': return answer('look');
       case '/turn': {
@@ -95,10 +124,10 @@ createServer((request, response) => {
         await page.waitForTimeout(1500);
         return answer(`turn ${degrees}`);
       }
-      case '/walk': await hold('KeyW', seconds); return answer(`walk ${seconds}`);
-      case '/back': await hold('KeyS', seconds); return answer(`back ${seconds}`);
-      case '/side': await hold(url.searchParams.get('to') === 'left' ? 'KeyA' : 'KeyD', seconds); return answer(`side ${url.searchParams.get('to')} ${seconds}`);
-      default: return 'commands: /look, /turn?deg=, /walk?s=, /back?s=, /side?s=&to=left|right\n';
+      case '/walk': await hold('KeyW', seconds, how); return answer(`walk ${seconds}${at}`);
+      case '/back': await hold('KeyS', seconds, how); return answer(`back ${seconds}`);
+      case '/side': await hold(url.searchParams.get('to') === 'left' ? 'KeyA' : 'KeyD', seconds, how); return answer(`side ${url.searchParams.get('to')} ${seconds}`);
+      default: return 'commands: /look, /turn?deg=, /walk?s=, /back?s=, /side?s=&to=left|right, each with &how=run|creep if wanted\n';
     }
   };
   // One command at a time, in the order they come.

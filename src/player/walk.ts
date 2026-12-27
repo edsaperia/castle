@@ -21,6 +21,8 @@ export interface Walk {
   look(left: number, up: number): void;
   /** Lets time pass with one wish held. `own`, if given, takes the place of walking in each tick (a prototype's climb, say). */
   advance(seconds: number, wish: Wish, own?: (player: Player) => Player): void;
+  /** What puts each tick of walking right for things that this level knows nothing of, such as one that can be knocked over. */
+  settle?: (before: Player, after: Player) => Player;
   view(): View;
 }
 
@@ -53,6 +55,7 @@ export function createWalk(level: Level, start: Player): Walk {
         waiting -= TICK;
         [before, lagBefore] = [player, lag];
         player = own ? own(player) : tick(level, player, { ...wish, jump: isJumpWaiting });
+        if (!own && this.settle) player = this.settle(before, player);
         isJumpWaiting = false;
         const step = before.standing && player.standing ? player.y - before.y : 0;
         lag = Math.min(STEP_HEIGHT, Math.max(-STEP_HEIGHT, lag - step)) * EYE_LAG;
