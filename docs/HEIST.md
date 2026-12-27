@@ -57,7 +57,13 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 
 ## Playtests
 
-Ed found the first directions impossible to follow, so they were tried by fresh eyes: agents who were given only what a player has, the picture on a phone's screen held sideways and the words on it, and played by turning and walking a command at a time (`node test/browser/playtest.ts`, which holds the castle still between commands so that thinking costs no time on the clock). Each had 160 commands, from just inside the gate, in the demo's castles of seeds 1 to 10, before and after this change. The results are on PR #110.
+Ed found the first directions impossible to follow, so they were tried by fresh eyes: agents who were given only what a player has, the picture on a phone's screen held sideways and the words on it, and played by turning and walking a command at a time (`node test/browser/playtest.ts`, which holds the castle still between commands so that thinking costs no time on the clock). Each had 160 commands, from just inside the gate, in the demo's castles of seeds 1 to 10, before and after this change, on the same castles.
+
+- **Before** (the stages at forks): 0 beats done in 10 heists. Every tester said the same: the lines name scenery found all over the castle and never say which way; off the way the line silently changes, which reads as a new instruction rather than "wrong way"; and nothing says where a beat is going.
+- **After** (the guide): 21 of 60 beats done, one to three in every heist, taking 7% longer than their targets in all. No heist was finished in 160 commands, at 50 to 75 commands a beat. Testers rated the words 2 or 3 out of 5, up from 1 or 2; the ticks, *Not that way* and the floors on a stair were what they liked most.
+- What they still found hard, and was not changed: a way out among several alike, a step or two apart; open door leaves and pillars that the fox catches on; the camera in a narrow place, filled with wall. Almost every tester asked for a mark on the door meant, which Ed's ruling keeps out.
+
+The results, round by round, are on PR #110.
 
 ## The heist first, then its castle
 
