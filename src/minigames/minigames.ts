@@ -2,6 +2,7 @@
 import { bank } from './bank/onPage';
 import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
+import { box } from './box/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
@@ -30,6 +31,7 @@ export const MINIGAMES: readonly Minigame[] = [
   swoop,
   bank,
   swing,
+  box,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
