@@ -12,7 +12,12 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { linesAlong, type Guide } from '../src/heist/guide';
 import { EVERY_WORD, floorName, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
-import { forTheEar, meanwhile } from '../src/heist/spoken';
+import { LOOT } from '../src/heist/loot';
+import { endingHeadline, offerWords } from '../src/heist/rounds';
+import { everyGoal } from '../src/heist/scenes/goals';
+import { everyLastLine } from '../src/heist/scenes/words';
+import type { ThingKind } from '../src/play/carry';
+import { aloud, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
 import { readPack, recordingsFor } from '../src/narrator/pack';
@@ -30,7 +35,7 @@ describe('Fox’s recordings', () => {
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
   it('are small enough for a phone’s first visit', () => {
-    expect(file.byteLength / 1e6).toBeLessThan(4);
+    expect(file.byteLength / 1e6).toBeLessThan(5);
   });
   it('tell any way, to anything a room can be known by', () => {
     const sides = ['straight ahead', 'on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'behind you', 'at the far end'];
@@ -44,6 +49,15 @@ describe('Fox’s recordings', () => {
       ...(['fox', 'mouse', 'bat', 'dachshund'] as const).map((who) => meanwhile(who).words), overTheWall(),
     ])).toEqual([]);
   });
+});
+
+it('tell every goal and every last line of the plan, every offer, and how it went', () => {
+  const kinds = Object.keys(LOOT) as ThingKind[];
+  const places = EVERY_WORD.rooms.map(({ name }) => `the ${name}`);
+  const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
+  const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
+  expect(offers.length).toBe(27);
+  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS)])).toEqual([]);
 });
 
 describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {

@@ -37,5 +37,18 @@ export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. Quickly, now.
 /** Over a cut to another of the crew. */
 export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${NAMES[who]}…`, step: `cut to ${who}` });
 
-/** The offer between rounds: the question first, then each way. */
-export const offered = (ways: readonly string[], still: number): ToSay => ({ words: ['Leave now, or go deeper?', ...ways].join(' '), step: 'offer', still });
+/** Once the offer has been made on the plan: each way. */
+export const offered = (ways: readonly string[], still: number): ToSay => ({ words: ways.join(' '), step: 'offer', still });
+
+/**
+ * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "Leave now with nothing, or go
+ * deeper for the book and the astrolabe, worth 90 more. 40 s in hand." is "Leave now, or go deeper, for the book, and the
+ * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
+ */
+export function aloud(line: string): string {
+  const offer = line.match(/^Leave now .*?, or go deeper(?: for (.*?), worth \d+ more)?\. /);
+  if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
+  const things = offer[1]?.split(/, | and /) ?? [];
+  if (!things.length) return 'Leave now, or go deeper.';
+  return `Leave now, or go deeper, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+}

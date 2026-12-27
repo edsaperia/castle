@@ -76,6 +76,54 @@ try {
   assert.equal(await checks('checks.narrator.voice.isSpeaking'), false);
   assert.equal(await page.evaluate(() => localStorage.getItem('castle narrator')), '{"voice":false,"words":false}');
   step('each switch turns its own off, both are kept, and with the voice off the words are always shown');
+
+  // From the tavern: the briefing, the plan between scenes, and every line on the way that comes up is one he has.
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&slack=900');
+  await page.waitForSelector('.tavern-go', { timeout: 120_000 });
+  await until('checks && checks.heist.plan && checks.narrator.voice.has("The door straight ahead.")', 240_000);
+  await page.tap('.tavern-go');
+  const briefing: string[] = [];
+  while (await page.isVisible('.tavern-line')) {
+    const line = (await page.textContent('.tavern-line'))!;
+    await until(`checks.narrator.voice.last === ${JSON.stringify(line)}`, 20_000);
+    briefing.push(line);
+    await page.waitForTimeout(400);
+    await page.touchscreen.tap(500, 120);
+    await page.waitForFunction((line: string) => document.querySelector('.tavern-line')?.textContent !== line, line, { timeout: 20_000 });
+  }
+  assert.ok(briefing.length >= 6, briefing.join(' / '));
+  step(`the briefing, ${briefing.length} lines, each said as it is shown: “${briefing[2]}”`);
+
+  await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no&slack=900');
+  await until('checks && checks.heist.toSay && checks.narrator.voice.has("The door straight ahead.")', 240_000);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.plans = [];
+    addEventListener('heist-says', (event) => {
+      const { words } = (event as CustomEvent<{ words: string }>).detail;
+      if (words) w.plans.push(words);
+    });
+    w.said = [];
+    setInterval(() => { const { last } = w.castleChecks.narrator.voice; if (last && last !== w.said.at(-1)) w.said.push(last); }, 50);
+  });
+  await page.touchscreen.tap(422, 200);
+  await until('checks.narrator.voice.last');
+  for (const beat of [0, 1]) {
+    const { x, y, z } = await checks<{ x: number; y: number; z: number }>(`checks.heist.endOf(${beat})`);
+    await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0), [x, y, z]);
+    await until(`checks.heist.clock.beat > ${beat}`, 90_000);
+    // The plan is told, and then the way of whoever is next.
+    await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
+    await page.waitForTimeout(1500);
+  }
+  const { plans, said } = await page.evaluate(() => ({ plans: (window as any).plans, said: (window as any).said })) as { plans: string[]; said: string[] };
+  assert.ok(plans.length >= 2);
+  // The offer is said without its sums.
+  for (const words of plans) assert.ok(said.includes(words) || (words.startsWith('Leave now') && said.some((line) => line.startsWith('Leave now, or go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
+  assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('Leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
+  assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
+  step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
   assert.deepEqual(errors, []);
   step('no errors');
 } finally {

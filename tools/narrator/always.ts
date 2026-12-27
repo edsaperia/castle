@@ -2,6 +2,7 @@
 import { EVERY_WORD } from '../../src/heist/places';
 import { everyGoal } from '../../src/heist/scenes/goals';
 import { everyLastLine } from '../../src/heist/scenes/words';
+import { CASTLES } from '../../src/campaign/castles';
 import { LOOT } from '../../src/heist/loot';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
@@ -21,7 +22,12 @@ export const ALWAYS: readonly string[] = [
   ...NAMES.flatMap((name) => [`Meanwhile, ${name}.`, `Next, ${name}.`, `${name}.`]),
   'Next, Mouse borrows the scent bottle.', 'I go over the wall. I walk in at the gate, and wait. There may yet be need of me.', 'You walk in at the gate, and wait. There may yet be need of you.',
   'Over the wall. The clock starts at the top.',
-  'Leave now, or go deeper?', 'Blown!', 'Then: out by the gate; or deeper.', 'Out over the wall: the way you came.', 'Out the way you came.', 'Deeper.',
+  ...THINGS.map((thing) => `And the ${thing}.`), 'Leave now, or go deeper.', 'Leave now, or go deeper, and so on.', 'Blown!',
+  ...EVERY_WORD.rooms.map(({ name }) => `Or deeper, to the ${name},`), 'Deeper, to the chapel.',
+  // Home, and the campaign's castles.
+  ...[2, 3].flatMap((rounds) => Array.from({ length: rounds - 1 }, (_, i) => `Out after round ${i + 1} of ${rounds}.`)), ...[1, 2, 3].map((round) => `Blown in round ${round}, but not empty-handed.`), 'And away with nothing. With nothing.',
+  ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.',
+ 'Then: out by the gate; or deeper.', 'Out over the wall: the way you came.', 'Out the way you came.', 'Deeper.',
   'Thirty seconds.', 'Ten seconds. Quickly, now.',
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyOf, phrasesOf } from '../src/narrator/phrases';
-import { forTheEar } from '../src/heist/spoken';
+import { aloud, forTheEar } from '../src/heist/spoken';
 import { createTurns, HESITATES, SETTLES, type ToSay } from '../src/narrator/turns';
 
 describe('a line’s phrases', () => {
@@ -89,3 +89,12 @@ describe('a line for the ear', () => {
     ['Keep going: one more, to the third floor.', 'Keep going: one more, to the third floor.'],
   ])('of “%s”', (line, brief) => expect(forTheEar(line)).toBe(brief));
 });
+
+it.each([
+  ['Leave now with nothing, or go deeper for the golden chess king and the jewelled book, worth 55 more. 900 s in hand.', 'Leave now, or go deeper, for the golden chess king, and the jewelled book.'],
+  ['Leave now with the reliquary and the astrolabe, worth 95, or go deeper for the crown, worth 200 more. 13 s behind.', 'Leave now, or go deeper, for the crown.'],
+  ['Leave now with nothing, or go deeper for the reliquary, the astrolabe and the crown, worth 295 more. 5 s in hand.', 'Leave now, or go deeper, for the reliquary, for the astrolabe, and the crown.'],
+  ['Leave now with nothing, or go deeper. 5 s in hand.', 'Leave now, or go deeper.'],
+  ['We have the crown. 1:05 to spare.', 'We have the crown.'],
+  ['The jewelled book is ours.', 'The jewelled book is ours.'],
+])('says “%s” without its sums', (line, said) => expect(aloud(line)).toBe(said));

@@ -55,7 +55,7 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
-import { WARNINGS } from './heist/spoken';
+import { aloud, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
@@ -335,12 +335,12 @@ const opening = createOpening({
   },
   music: heistMusic.opening,
   heist: heistPlay,
-  tell: (line) => narrator.tell(line),
+  tell: (line) => narrator.tell(line && aloud(line)),
 });
 // The lines of the plan between scenes (src/heist/scenes/), which the plan waits for; then the way again.
 addEventListener('heist-says', (event) => {
   const { words, hold } = (event as CustomEvent<{ words: string; hold(seconds: number): void }>).detail;
-  narrator.tell(words, hold);
+  narrator.tell(aloud(words), hold);
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
