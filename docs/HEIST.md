@@ -119,7 +119,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 **The opening climb** (`openingClimb.ts`): the flight from the tavern ([TAVERN.md](TAVERN.md)) ends with the fox on a ledge at the foot of the outside wall, and the climb, at the minigame's round 1, takes it over the top. The wall-walk that the ask starts the fox on often has no wall below it that can be climbed. So the climb is looked for before the plan is told: the one whose top is the shortest walk from the fox's first beat, or the first that adds less than 20 m to it. The fox's start is moved to its top, and the plan's way and times go from there. All of 16 castles tried have one; a castle without keeps the plain climb of `src/tavern/foothold.ts`.
 
 - **The clock starts at the top,** and each noise on the way up has cost 3 s already.
-- **If the first beat is somebody else's,** the picture cuts to them once the fox is over.
+- **If the first beat is somebody else's,** the change to them is by the plan once the fox is over (*Scenes*).
 
 **The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
 
