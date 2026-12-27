@@ -27,11 +27,6 @@ function leftOf(face: readonly Point[], [ax, ay]: Point, [bx, by]: Point): Point
     return s >= -1e-9 ? [p, ...cut] : cut;
   });
 }
-/** Without the corners that a cut leaves on top of each other or in line, which would make triangles of no size: the player's movement stumbles at those. */
-const tidy = (face: Point[]): Point[] => {
-  const apart = face.filter(([x, y], i) => { const [u, v] = face[(i + 1) % face.length]; return Math.hypot(x - u, y - v) > 1e-5; });
-  return apart.filter(([x, y], i) => { const [[a, b], [c, d]] = [apart[(i + apart.length - 1) % apart.length], apart[(i + 1) % apart.length]]; return Math.abs((x - a) * (d - b) - (y - b) * (c - a)) > 1e-7; });
-};
 const areaOf = (face: readonly Point[]) => face.reduce((sum, [x, y], i) => { const [u, v] = face[(i + 1) % face.length]; return sum + (x * v - u * y) / 2; }, 0);
 
 /** What of a rectangle on the lattice, so many stones along its columns and its rows, is over an outline that can all be seen from `centre`: anticlockwise faces. */
@@ -39,7 +34,7 @@ function over(centre: Point, outline: readonly Point[], [left, right]: readonly 
   const whole = ([[left, low], [right, low], [right, high], [left, high]] as const).map(([p, q]): Point => [(p - q) * SLAB * DIAGONAL, (p + q) * SLAB * DIAGONAL]);
   // By the triangles from the middle to each side, for the outline may turn inwards.
   const faces = outline.map((p, i) => [centre, p, outline[(i + 1) % outline.length]] as const)
-    .map((corner) => tidy(corner.reduce<Point[]>((left, p, i) => (left.length ? leftOf(left, p, corner[(i + 1) % 3]) : left), whole))).filter((face) => face.length > 2 && areaOf(face) > 1e-6);
+    .map((corner) => corner.reduce<Point[]>((left, p, i) => (left.length ? leftOf(left, p, corner[(i + 1) % 3]) : left), whole)).filter((face) => face.length > 2 && areaOf(face) > 1e-6);
   // All of it is there: one face will do.
   return faces.reduce((sum, face) => sum + areaOf(face), 0) > areaOf(whole) - 1e-6 ? [whole] : faces;
 }

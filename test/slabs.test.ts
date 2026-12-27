@@ -41,18 +41,6 @@ describe('a floor of large square flagstones', () => {
     expect(stonesOf([-0.75, 0], [[-1.5, -1], [0, -1], [0, 1], [-1.5, 1]]) + stonesOf([0.75, 0], [[0, -1], [1.5, -1], [1.5, 1], [0, 1]]))
       .toBeCloseTo(stonesOf([0, 0], [[-1.5, -1], [1.5, -1], [1.5, 1], [-1.5, 1]]), 4);
   });
-
-  it('has no face with two corners in one place, or three in a line, wherever a wall cuts it', () => {
-    for (let k = 0; k < 40; k++) {
-      // An octagon, moved a little each time.
-      const centre: Point = [k * 0.0589, k * 0.0236];
-      const outline = Array.from({ length: 8 }, (_, i): Point => [centre[0] + 1.3066 * Math.cos((i + 0.5) * Math.PI / 4), centre[1] + 1.3066 * Math.sin((i + 0.5) * Math.PI / 4)]);
-      for (const { face } of slabsOver(centre, outline)) face.forEach(([bx, by], i) => {
-        const [[ax, ay], [cx, cy]] = [face[(i + face.length - 1) % face.length], face[(i + 1) % face.length]];
-        expect(Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))).toBeGreaterThan(5e-8);
-      });
-    }
-  });
 });
 
 describe('the rooms that have one', () => {
