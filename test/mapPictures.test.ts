@@ -10,7 +10,7 @@ function reachOf(svg: string) {
   const inside: { x: number; y: number; size: number }[] = [{ x: 0, y: 0, size: 1 }];
   const [xs, ys]: number[][] = [[], []];
   const put = (x: number, y: number) => { const { x: dx, y: dy, size } = inside.at(-1)!; xs.push(dx + x * size); ys.push(dy + y * size); };
-  for (const [tag, d] of svg.matchAll(/<(?:g transform="[^"]*"|\/g|path class="(?:castle-lines|solid|land)" d="([^"]*)"\/|[^>]*)>/g)) {
+  for (const [tag, d] of svg.matchAll(/<(?:g transform="[^"]*"|\/g|path class="(?:ink|ink is-fine|ink is-water|paper|roof|dark|shade)" d="([^"]*)"\/|[^>]*)>/g)) {
     const moved = /translate\((-?[\d.]+) (-?[\d.]+)\)(?: scale\(([\d.]+)\))?/.exec(tag);
     if (moved) { const { x, y, size } = inside.at(-1)!; inside.push({ x: x + Number(moved[1]) * size, y: y + Number(moved[2]) * size, size: size * Number(moved[3] ?? 1) }); }
     else if (tag === '</g>') inside.pop();
@@ -26,9 +26,9 @@ describe.each(CASTLES.map((castle) => [castle.name, castle] as const))('on the m
   const { castle: drawn, find, findAt } = CASTLE_PICTURES[castle.id];
 
   it('has a castle of its own, under its name and its stars, and wide enough for the bars in its wall', () => {
-    const { left, right, top } = reachOf(drawn().replace(/<path class="land"[^>]*>/g, ''));
+    const { left, right, top } = reachOf(drawn().replace(/<path class="ink is-(?:fine|water)"[^>]*>/g, ''));
     expect(drawn()).not.toMatch(/NaN|undefined/);
-    // Not of the land, for a river comes from behind it. The stars reach down to where the tallest tower may go.
+    // Not of the land about it, which is in the finer lines. The stars reach down to where the tallest tower may go.
     expect(-top).toBeLessThanOrEqual(tall(castle));
     expect(-top).toBeGreaterThan(90);
     expect(Math.min(-left, right)).toBeGreaterThan(wideOf(castle) * 0.27 + 12);
