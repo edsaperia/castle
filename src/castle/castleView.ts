@@ -379,7 +379,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       materials.light.setSky(seen);
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
-      materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers);
+      materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers, castle.snuffed, new Set(dressed.candlelit.map(({ room }) => room)));
       scene.add(object);
       light.direct.updateMatrixWorld();
       // Everything casts its shadow, in sight or not, so this once it is all there. The dark sheets are not things.
@@ -393,10 +393,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       changed = true;
     },
 
-    async furnish({ dressed }, store) {
+    async furnish({ dressed, snuffed }, store) {
       const into = shown;
       if (!into) return;
-      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store));
+      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store, snuffed));
       const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       coverWithLid(all);

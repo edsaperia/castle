@@ -164,7 +164,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     if (code === 'KeyR' && !repeat) isTurned = true;
     // A minigame's own small buttons have keys of their own.
     const action = !repeat && playing && !playing.result && !isHeld ? actionsOf(playing).find(({ key }) => key === code) : undefined;
-    if (action && !action.isOff) playing!.act?.(action.name);
+    if (action && !action.isOff) act(action.name);
   });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
   // What is let go while the page is not looking is never heard of.

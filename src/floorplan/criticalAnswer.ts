@@ -154,6 +154,12 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       if (jail) found.set(stop.id, jail);
       continue;
     }
+    // Where two of them stop in one place, the second is where the first is.
+    const shared = asked.places?.flatMap(({ by }) => (by.some((use) => 'at' in use && use.at === stop.id) ? by : [])).map((use) => ('at' in use ? found.get(use.at) : undefined)).find((one) => one);
+    if (shared) {
+      found.set(stop.id, shared);
+      continue;
+    }
     const [before, after] = neighboursOf(stop);
     const from = before ?? after ?? gateHall;
     if (stop.purpose === 'court' || stop.purpose === 'cloister') {
@@ -288,11 +294,13 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const routes = place.by.map((use) => ('at' in use ? undefined : ways.find(({ asked: { from, to } }) => from === use.from && to === use.to)));
     const at = place.by.map((use) => ('at' in use ? found.get(use.at)?.id : undefined));
     if (place.by.some((use, i) => ('at' in use ? !at[i] : !routes[i]?.given))) return not('A stop or a way of somebody who was to come there was not given.');
-    const rooms = plan.rooms.filter(({ id }) => place.by.every((use, i) => ('at' in use ? at[i] === id : (routes[i] as { rooms: string[] }).rooms.includes(id))) && (place.is !== 'crossing' || !NOT_STOPS.has(plan.rooms.find((room) => room.id === id)!.kind)));
+    const rooms = plan.rooms.filter(({ id }) => place.by.every((use, i) => ('at' in use ? at[i] === id : (routes[i] as { rooms: string[] }).rooms.includes(id))) && (place.is === 'cloister' || !NOT_STOPS.has(plan.rooms.find((room) => room.id === id)!.kind)));
     if (!rooms.length) return not('Their ways do not meet.');
     const answers = rooms.map((room) => ({ room, offers: offersOf(plan, room, octagons) }));
     const [wide, long] = [...(place.least?.squares ?? [0, 0])].sort((x, y) => x - y);
-    const fit = answers.find(({ offers: { squares, high, overlookedFrom } }) => squares[0] >= wide && squares[1] >= long && high >= (place.least?.high ?? 1) && (!place.least?.isOverlooked || overlookedFrom.length > 0));
+    // A grand feature may have octagons among its cells, such as a tower's turrets: they are its floor too.
+    const isWide = ([least, most]: readonly number[]) => least >= wide && most >= long;
+    const fit = answers.find(({ room, offers: { squares, high, overlookedFrom } }) => (isWide(squares) || (place.is !== 'crossing' && isWide(offersOf(plan, room, new Set()).squares))) && high >= (place.least?.high ?? 1) && (!place.least?.isOverlooked || overlookedFrom.length > 0));
     if (!fit) return not('The room where they meet is smaller than was asked for.');
     const { room, offers } = fit;
     const doorTo = (other: string | undefined): WayOn | null => {
