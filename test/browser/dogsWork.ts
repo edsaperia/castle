@@ -2,7 +2,7 @@
 // sideways: Goosemere at seed 12, found for it (src/heist/dogArches.ts), from the start to home.
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
-// On the heist's own site, by its address (`?castle=bearbridge&seed=16`, or DOGS=goosemere:13 for another in the table), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
+// On the heist's own site, by its address (`?castle=bearbridge&seed=16`, or DOGS=goosemere:10 for another in the table), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
 // where their ways meet; played out, the things stay where Dog left them and the grille is up; Mouse comes through after;
 // and the heist goes on to home. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
