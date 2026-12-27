@@ -12,6 +12,7 @@ import { atTheGate, startClock, tick, type Clock } from './clock';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { makePlan } from './makePlan';
+import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST } from './measures';
 import { nameRooms, type NamedRoom } from './places';
 import { followWay, type Way } from './following';
@@ -22,8 +23,8 @@ export interface HeistPlay {
   readonly isOn: boolean;
   /** A castle that can be walked in now. */
   open(castle: OpenCastle): void;
-  /** Lets time pass, with the player where they are. */
-  advance(seconds: number, player: Player): void;
+  /** Lets time pass, with the player where they are. `before` is what is said until the clock starts, in place of the walk up. */
+  advance(seconds: number, player: Player, before?: string): void;
   /** The plan from the start, the clock waiting at the gate, every thing back where it was. */
   reset(): void;
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
@@ -43,7 +44,7 @@ const CLEARING_SHARE = 4;
  * `mode` is the heist's own switch, which this puts in the cog's panel `panel`, before `before`. `again` puts the player
  * back at the start, as the cog's *Start again* does.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, page: HTMLElement = document.body): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, hardness: HardnessChoice, page: HTMLElement = document.body): HeistPlay {
   const label = document.createElement('label');
   label.className = 'tick';
   label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
@@ -58,6 +59,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let castle: OpenCastle | undefined;
   let graph: NavGraph | undefined;
   let clearing: ((ms: number) => boolean) | undefined;
+  /** As it was made, and as it is played, by how hard it is to be. */
+  let made: Plan | undefined;
   let plan: Plan | undefined;
   let names: ReadonlyMap<string, NamedRoom> | undefined;
   let clock = startClock();
@@ -71,13 +74,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function reset() {
     clock = startClock();
+    plan = made && paced(made, HARDNESS[hardness.now].times);
     way = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
   }
 
   function start() {
-    [graph, clearing, plan, names] = [undefined, undefined, undefined, undefined];
+    [graph, clearing, made, plan, names] = [undefined, undefined, undefined, undefined, undefined];
     setHeistInPlay(undefined);
     hud.hide();
     if (!castle || !mode.isOn()) return;
@@ -107,12 +111,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       castle = next;
       start();
     },
-    advance(seconds, player) {
+    advance(seconds, player, before) {
       if (!mode.isOn() || !castle) return;
       if (clearing && graph) {
         if (clearing(CLEARING_SHARE)) {
           clearing = undefined;
-          plan = makePlan(castle.dressed, graph, castle.level);
+          made = makePlan(castle.dressed, graph, castle.level);
           names = nameRooms(castle.dressed);
           map = roomMap(castle.dressed.storeys);
           reset();
@@ -129,10 +133,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
-        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }));
+        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), HARDNESS[hardness.now].blownAfter);
       }
       if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words);
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words, before);
     },
     reset,
     endOf(i) {

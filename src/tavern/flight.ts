@@ -1,0 +1,143 @@
+// The way from the tavern to the castle, as plain numbers: from straight over the plan, whose lines lie just where the
+// real walls do, out and round the castle once, and in to whoever is on its wall. The castle's own stone is tried along the
+// whole way, so that the camera never goes through any. Places are the drawing's: y up, in grid units.
+import type { Blueprint } from '../castle/blueprint';
+import type { Level } from '../player/level';
+import type { View } from '../player/walk';
+import { FIELD_OF_VIEW } from '../player/measures';
+
+export interface Spot { readonly x: number; readonly y: number; readonly z: number }
+
+/** Where the flight ends: the camera's place there, and whom it looks at. */
+export interface FlightEnd { readonly camera: View; readonly fox: Spot }
+
+export interface Flight {
+  readonly seconds: number;
+  /** Where the camera is after so many seconds. */
+  at(seconds: number): View;
+}
+
+/** The blueprint is turned an eighth from the plan, to have the gate at its foot (src/castle/blueprint.ts). */
+const EIGHTH = Math.PI / 4;
+/** How long it takes, and how much of that it looks down on the plan before it moves. */
+const SECONDS = 11;
+const HELD = 0.07;
+/** Seconds between the places tried for stone. */
+const TRIED = 0.05;
+/** Free air wanted round the camera on its way, 0.8 m, and over the ground, 5 m; on the way in to the wall it only must not touch it. */
+const AIR = 0.4;
+const OVER_GROUND = 2.5;
+/** The shares of the time at which it begins to come in, and is close by the wall. */
+const [COMING_IN, NEAR] = [0.7, 0.86];
+
+/** How far out from the wall the straight run in begins: 9 m. */
+const RUN_IN = 4.5;
+
+const smooth = (from: number, to: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/** The middle of a blueprint, in the drawing's coordinates. */
+export function middleOf({ extent: { left, right, low, top } }: Pick<Blueprint, 'extent'>): { x: number; z: number } {
+  const [u, v] = [(left + right) / 2, (low + top) / 2];
+  return { x: (u + v) * Math.SQRT1_2, z: -(v - u) * Math.SQRT1_2 };
+}
+
+/** Straight over a castle, with as much of it in sight from the picture's foot to its top as `tall` grid units, its gate at the foot. */
+export function overhead(blueprint: Pick<Blueprint, 'extent'>, tall: number): View {
+  const { x, z } = middleOf(blueprint);
+  return { x, y: tall / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360), z, yaw: -EIGHTH, pitch: -Math.PI / 2 };
+}
+
+/** Where a place is on a picture `wide` by `high` drawn from a view; nothing for one behind it. */
+export function onPicture({ x, y, z, yaw, pitch }: View, wide: number, high: number): (at: Spot) => readonly [number, number] | undefined {
+  const [sy, cy, sp, cp] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)];
+  const size = high / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+  return (at) => {
+    const [dx, dy, dz] = [at.x - x, at.y - y, at.z - z];
+    const right = dx * cy - dz * sy;
+    const level = -dx * sy - dz * cy;
+    const [ahead, up] = [level * cp + dy * sp, dy * cp - level * sp];
+    return ahead > 0.05 ? [wide / 2 + (right / ahead) * size, high / 2 - (up / ahead) * size] : undefined;
+  };
+}
+
+/** Looks from one place at another. `yaw` is kept where the way is straight down. */
+function looking(from: Spot, to: Spot, yaw: number): View {
+  const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+  const level = Math.hypot(dx, dz);
+  return { ...from, yaw: level < 1e-4 ? yaw : Math.atan2(-dx, -dz), pitch: Math.atan2(dy, level) };
+}
+
+interface Way { readonly wide: number; readonly high: number; readonly turn: number }
+
+function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }: Way): Flight {
+  const middle = { x: start.x, z: start.z };
+  // Backing off from over it, the way it looks stays the same: the camera is opposite the way it faces.
+  const from = Math.atan2(Math.cos(start.yaw), Math.sin(start.yaw));
+  const { camera, fox } = end;
+  // The last of it is straight in to the wall, square to it and from a little above.
+  const [bx, bz] = [camera.x - fox.x, camera.z - fox.z];
+  const back = Math.hypot(bx, bz) || 1;
+  const [ex, ez] = [camera.x + (bx / back) * RUN_IN - middle.x, camera.z + (bz / back) * RUN_IN - middle.z];
+  const [endAngle, endFar] = [Math.atan2(ez, ex), Math.hypot(ex, ez)];
+  const swept = around(endAngle - from) + (turn > 0 ? (around(endAngle - from) < 0.6 * Math.PI ? 2 * Math.PI : 0) : (around(endAngle - from) > -0.6 * Math.PI ? -2 * Math.PI : 0));
+  const out = reach + wide;
+  const at = (seconds: number): View => {
+    const t = Math.min(1, Math.max(0, (seconds / SECONDS - HELD) / (1 - HELD)));
+    if (t <= 0) return start;
+    if (t >= 1) return camera;
+    const angle = from + swept * smooth(0.06, 0.86, t);
+    const closing = smooth(0.5, 0.9, t);
+    const far = mix(out * smooth(0, 0.42, t), endFar, closing);
+    const height = mix(mix(start.y, high, smooth(0.02, 0.55, t)), camera.y + RUN_IN * 0.4, closing);
+    const arriving = smooth(0.66, 1, t);
+    const place = { x: middle.x + Math.cos(angle) * far - (bx / back) * RUN_IN * arriving, y: height - RUN_IN * 0.4 * arriving, z: middle.z + Math.sin(angle) * far - (bz / back) * RUN_IN * arriving };
+    // First the castle, then the one on its wall, and at the very end just as the player will see it.
+    const onFox = smooth(0.5, 0.86, t);
+    const low = Math.min(5, high * 0.4) * smooth(0, 0.4, t);
+    const seen = looking(place, { x: mix(middle.x, fox.x, onFox), y: mix(low, fox.y, onFox), z: mix(middle.z, fox.z, onFox) }, start.yaw);
+    const last = smooth(0.86, 1, t);
+    // The way back from over it begins with the view just as it was.
+    const first = 1 - smooth(0, 0.12, t);
+    const yaw = seen.yaw + around(start.yaw - seen.yaw) * first;
+    return { ...place, yaw: yaw + around(camera.yaw - yaw) * last, pitch: mix(mix(seen.pitch, start.pitch, first), camera.pitch, last) };
+  };
+  return { seconds: SECONDS, at };
+}
+
+/** Whether the camera would touch stone or ground anywhere on its way. The last of it, close by the wall, only must not go through. */
+export function isClear(flight: Flight, level: Level): boolean {
+  let before = flight.at(0);
+  for (let time = TRIED; time <= flight.seconds + 1e-9; time += TRIED) {
+    const now = flight.at(time);
+    const [dx, dy, dz] = [now.x - before.x, now.y - before.y, now.z - before.z];
+    const long = Math.hypot(dx, dy, dz);
+    if (long > 1e-6 && level.cast?.(before.x, before.y, before.z, dx / long, dy / long, dz / long, long + 0.02)) return false;
+    const isNear = time > flight.seconds * NEAR;
+    if (!isNear) {
+      if (level.nearest(now.x, now.z, now.y - AIR, now.y + AIR, AIR)) return false;
+      if (time < flight.seconds * COMING_IN && level.surfaceBelow(now.x, now.z, now.y, now.y - OVER_GROUND) !== undefined) return false;
+    }
+    before = now;
+  }
+  return true;
+}
+
+/** The ways tried, the finest first: close and low, then wider and higher, each one way round and the other. */
+const WAYS: readonly Way[] = [[9, 9], [12, 12], [9, 15], [16, 18], [12, 26], [20, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn })));
+
+/** The flight, or nothing where every way is barred: then the picture must cut. It stops between the ways it tries, for the page to draw a picture. */
+export function* flightTo(blueprint: Pick<Blueprint, 'extent'>, tall: number, end: FlightEnd, level: Level): Generator<void, Flight | undefined> {
+  const { left, right, low, top } = blueprint.extent;
+  const [start, reach] = [overhead(blueprint, tall), Math.hypot(right - left, top - low) / 2];
+  for (const way of WAYS) {
+    yield;
+    const flight = flying(start, end, reach * 0.8, way);
+    if (isClear(flight, level)) return flight;
+  }
+  return undefined;
+}

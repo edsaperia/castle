@@ -30,7 +30,9 @@ import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
+import { createHardness } from './heist/hardness';
 import { createHeistPlay } from './heist/play';
+import { createOpening } from './tavern/opening';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -63,7 +65,8 @@ let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
-const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startWalk());
+const hardness = createHardness((() => { try { return localStorage; } catch { return undefined; } })());
+const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), hardness);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -104,6 +107,8 @@ let store: ModelStore | undefined;
 let wanted = asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
+/** The seed of the castle being made, or made. */
+let seedNow = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
 let lastFailure = '';
 /** For the browser checks: somewhere else to draw from. */
@@ -126,6 +131,24 @@ const drawing = materials.then((ready) => {
 drawing.catch(() => {});
 
 const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasElement>('#sheet'), (words) => { making.textContent = words; });
+/** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
+if (heistMode.isOn()) asked.sky.time ??= 'night';
+const opening = createOpening({
+  mode: heistMode, hardness,
+  sky: {
+    asked: () => asked.sky,
+    now: () => skyOver(seedNow, asked.sky),
+    set(change) {
+      Object.assign(asked.sky, change);
+      void build(seedNow);
+    },
+  },
+  another: () => void build(anySeed()),
+  choose: () => chooser.open(wanted),
+  controls: () => openPanel(true),
+  draw: (from) => view?.draw(from, 0),
+  place: (player) => startWalk(player),
+});
 const isDrawing = () => document.body.classList.contains('drawing');
 
 /** What the making has got to, since when. */
@@ -165,6 +188,7 @@ async function build(seed: number) {
   const recipe = settle(wanted, seed);
   const own = ++latest;
   const began = performance.now();
+  opening.making(seedNow = seed);
   sheet.begin();
   lastFailure = '';
   reach('making the stone');
@@ -178,7 +202,7 @@ async function build(seed: number) {
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed });
-    planned.then((plan) => { if (own === latest) sheet.draw(blueprintOf(plan)); }, () => {});
+    planned.then((plan) => { if (own === latest) { sheet.draw(blueprintOf(plan)); opening.planned(plan); } }, () => {});
     void workshop.make('terrain', { recipe, seed }).catch(() => {});
     // The flags first, which are soon painted, for the land takes until the stone is ready.
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
@@ -209,6 +233,7 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     heistPlay.open(castle);
+    opening.ready(castle);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -216,6 +241,7 @@ async function build(seed: number) {
     reach(`failed while ${stage.name}`);
     console.error(error);
     making.textContent = `This castle cannot be made. ${(error as Error).message}`;
+    opening.failed(making.textContent);
     return;
   }
   canvas.dataset.made = String(Math.round(performance.now() - began));
@@ -284,8 +310,13 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   openPanel(false);
   act();
 });
-onPress(element('#start-again'), () => {
+/** Back to where the player began: the road, or in a heist the wall. */
+function startAgain() {
   startWalk();
+  opening.again();
+}
+onPress(element('#start-again'), () => {
+  startAgain();
   guardsPlay.reset();
   heistPlay.reset();
 });
@@ -383,26 +414,32 @@ function frame(now: number) {
 function walkAndDraw(now: number) {
   const seconds = Math.max(0, now - before) / 1000;
   before = now;
+  if (opening.advance(seconds)) {
+    // The heist's plan is made while the crew talk.
+    if (walk) heistPlay.advance(0, walk.player);
+    return;
+  }
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
-    abilities.advance(walk, seconds, wish);
+    const isClimbing = opening.climb(walk, seconds, wish);
+    if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-    heistPlay.advance(seconds, walk.player);
+    if (!opening.isFlying) heistPlay.advance(seconds, walk.player, isClimbing ? 'Push forward to climb over the wall. The clock starts at the top.' : undefined);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
-    const isThird = settings.view === 'third';
+    const isThird = settings.view === 'third' || isClimbing;
     // Aiming down the sights: where the crosshair is, as the fox's own eye sees it.
     const isAiming = abilities.isOn && abilities.isAiming;
     const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
     const acts = doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
     seenDoing = acts.seen;
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, acts.doing);
-    const seen = isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, opening.doing ?? acts.doing);
+    const seen = opening.view(isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
@@ -545,5 +582,6 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    opening,
   },
 });

@@ -1,0 +1,278 @@
+/* The words at the tavern's table. A phone may draw the page sideways (src/walkPage.css), so sizes are of the page as it is
+   drawn, never `vw` or `vh`. `body` makes these outrank what the castle's page says of buttons. */
+#tavern {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0704;
+  color: #f4e6c8;
+  font: 16px/1.25 Georgia, 'Times New Roman', serif;
+}
+
+#tavern canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* The table fades before the castle, and the plan's lines stay on it. */
+#tavern .tavern-picture {
+  transition: opacity 0.7s;
+}
+
+#tavern.is-leaving {
+  background: none;
+  pointer-events: none;
+}
+
+#tavern.is-leaving .tavern-picture {
+  opacity: 0;
+}
+
+/* From black, once there is something to see. */
+#tavern::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #0b0704;
+  opacity: 1;
+  transition: opacity 1.6s;
+  pointer-events: none;
+}
+
+#tavern.is-lit::after {
+  opacity: 0;
+}
+
+/* The castle's page and its cog wait behind it, and in the air, but for the cog's panel, which *Controls* opens. */
+body.at-table #cog,
+body.at-table #help,
+body.at-table #making,
+body.at-table #heist,
+body.at-table #crouch,
+body.at-table #jump,
+body.at-table .stick,
+body.at-table #look-hint {
+  visibility: hidden;
+}
+
+.tavern-menu {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  transition: opacity 0.6s;
+}
+
+.is-diving .tavern-menu {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tavern-menu button {
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tavern-words {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  padding: 5px 12px;
+  border: 1px solid rgb(244 230 200 / 28%);
+  border-radius: 6px;
+  background: rgb(18 11 6 / 62%);
+  text-align: left;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+.tavern-words:hover,
+.tavern-words[aria-expanded='true'] {
+  border-color: rgb(244 230 200 / 75%);
+  background: rgb(30 18 9 / 82%);
+}
+
+.tavern-menu :focus-visible {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+.tavern-name {
+  font-size: 13px;
+  color: #cdb58c;
+}
+
+.tavern-now::after {
+  content: ' ▾';
+  color: #cdb58c;
+}
+
+/* Under the window, at the left edge. */
+.tavern-words.by-window {
+  left: calc(16px + var(--safe-left));
+  top: calc(var(--y) * 100% + 8px);
+}
+
+/* Under the plan, before the table. */
+.tavern-words.by-plan {
+  left: calc(var(--x) * 100%);
+  bottom: calc(14px + var(--safe-bottom));
+  transform: translateX(-50%);
+}
+
+/* To the right of the dice, clear of the dachshund. */
+.tavern-words.by-dice {
+  right: calc(16px + var(--safe-right));
+  top: calc(var(--y) * 100% - 70px);
+}
+
+.tavern-words.by-corner {
+  right: calc(16px + var(--safe-right));
+  top: calc(12px + var(--safe-top));
+}
+
+.tavern-menu .tavern-go {
+  position: absolute;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
+  min-width: 132px;
+  min-height: 52px;
+  padding: 0 22px;
+  border: 1px solid #ffdf9e;
+  border-radius: 8px;
+  background: #e2a240;
+  color: #241203;
+  font-size: 20px;
+  font-weight: bold;
+  box-shadow: 0 0 28px rgb(255 170 70 / 35%);
+}
+
+.tavern-menu .tavern-go:disabled {
+  border-color: rgb(255 223 158 / 45%);
+  background: rgb(70 44 18 / 85%);
+  color: #f4e6c8;
+  font-size: 16px;
+  font-weight: normal;
+  box-shadow: none;
+  cursor: default;
+}
+
+.tavern-note {
+  position: absolute;
+  left: 50%;
+  top: calc(12px + var(--safe-top));
+  max-width: 60%;
+  margin: 0;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgb(18 11 6 / 85%);
+}
+
+.tavern-note:empty {
+  display: none;
+}
+
+/* The choices, on a sheet of parchment. */
+.tavern-card {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  gap: 14px;
+  max-width: calc(100% - 32px);
+  max-height: calc(var(--drawn-high) - 24px);
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  border-radius: 4px;
+  background: #e6d2a4;
+  box-shadow: 0 6px 30px rgb(0 0 0 / 60%);
+  color: #2b1a0c;
+}
+
+.tavern-card[hidden] {
+  display: none;
+}
+
+.tavern-card.by-window {
+  left: calc(16px + var(--safe-left));
+  top: calc(12px + var(--safe-top));
+}
+
+.tavern-card.by-plan {
+  left: 50%;
+  bottom: calc(72px + var(--safe-bottom));
+  transform: translateX(-50%);
+}
+
+.tavern-card.by-dice {
+  right: calc(16px + var(--safe-right));
+  bottom: calc(76px + var(--safe-bottom));
+}
+
+.tavern-group {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 128px;
+}
+
+.tavern-card.by-window .tavern-group {
+  grid-template-columns: 1fr 1fr;
+  min-width: 210px;
+}
+
+.tavern-group h2 {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: normal;
+  color: #6b4a24;
+}
+
+.tavern-menu .tavern-choice {
+  padding: 6px 12px;
+  border: 1px solid rgb(107 74 36 / 45%);
+  border-radius: 4px;
+  background: rgb(255 248 226 / 55%);
+  text-align: left;
+}
+
+.tavern-choice small {
+  display: block;
+  font-size: 13px;
+  color: #6b4a24;
+}
+
+.tavern-menu .tavern-choice[aria-pressed='true'] {
+  border-color: #2b1a0c;
+  background: #4a2d14;
+  color: #fbeecb;
+}
+
+.tavern-choice[aria-pressed='true'] small {
+  color: #e6d2a4;
+}
+
+/* In the air: a press goes straight to the wall. */
+#tavern-skip {
+  position: fixed;
+  z-index: 3;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
+  margin: 0;
+  color: #fffdf8;
+  font: 14px Georgia, serif;
+  text-shadow: 0 0 4px #000;
+  opacity: 0.75;
+  pointer-events: none;
+}
