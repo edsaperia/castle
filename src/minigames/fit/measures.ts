@@ -21,29 +21,32 @@ export interface FitRound {
 
 export const FIT: Readonly<Record<Round, FitRound>> = {
   1: { pieces: 4, turns: false, slants: 2, alike: [0, 1], par: 22, near: 0.8, glows: true },
-  2: { pieces: 5, turns: true, slants: 3, alike: [0, 2], par: 36, near: 0.72, glows: false },
-  3: { pieces: 6, turns: true, slants: 4, alike: [1, 4], par: 50, near: 0.66, glows: false },
-  4: { pieces: 7, turns: true, slants: 5, alike: [2, 6], par: 66, near: 0.62, glows: false },
-  5: { pieces: 8, turns: true, slants: 6, alike: [3, 9], par: 84, near: 0.6, glows: false },
+  2: { pieces: 5, turns: true, slants: 3, alike: [0, 2], par: 36, near: 0.8, glows: false },
+  3: { pieces: 6, turns: true, slants: 4, alike: [1, 4], par: 50, near: 0.8, glows: false },
+  4: { pieces: 7, turns: true, slants: 5, alike: [2, 6], par: 66, near: 0.8, glows: false },
+  5: { pieces: 8, turns: true, slants: 6, alike: [3, 9], par: 84, near: 0.8, glows: false },
 };
 
-/** What a piece may be: so large, in squares, no longer or wider than this, and no longer times wider: there has to be room for all of them beside the lock. */
-export const PIECE = { least: 1.5, most: 5, longest: 3, box: 6 } as const;
+/** What a piece may be: so large, in squares, no longer or wider than this, and no longer times wider; and all of them together, longer times wider: there has to be room for them beside the lock. */
+export const PIECE = { least: 1.5, most: 5, longest: 3, box: 6, boxes: 46 } as const;
 /** No more ways than this to fill the hollow, or it would be no puzzle. */
 export const MOST_WAYS = 2;
 
 /** After so much of the par one piece finds its own place, and another after each further share, until it is done. */
-export const HELP = { first: 1.5, each: 0.3 } as const;
+export const HELP = { first: 1.25, each: 0.25 } as const;
 
 /** The picture, in hands, from its middle: what has to be seen of it, on however narrow a screen. */
 export const PICTURE = { wide: 2.06, high: 1 } as const;
 /** The hollow: the most it takes up, and how large a square of it may be. Its middle is a little over the picture's. */
 export const HOLLOW = { wide: 1.34, high: 1.12, square: 0.262, up: 0.12 } as const;
 /** Where the loose pieces lie, to either side: from the hollow's edge out, and between two heights, clear of the words above. */
-export const TRAY = { from: 0.13, to: 1.99, low: -0.93, high: 0.6, between: 0.03 } as const;
+export const TRAY = { from: 0.15, to: 2.02, low: -0.93, high: 0.6, between: 0.03 } as const;
 
-/** The thumbs. One that goes no further than `still` was a tap; a piece under a finger is held so far above it; and one that lands so near a piece has it. */
-export const THUMB = { still: 0.075, above: 0.17, slack: 0.13 } as const;
+/** A piece let go no further than this from a place it fits, in squares, was nearly there: that is said. */
+export const NEARLY = 1.7;
+
+/** The thumbs. One that goes no further than `still` was a tap; a piece under a finger is held so far above it; one that lands so near a piece has it; and for so many seconds after a tap, another there is for the same piece, though it may have turned from under the finger, unless it is on a different one. */
+export const THUMB = { still: 0.075, above: 0.17, slack: 0.13, again: 1.5 } as const;
 /** With keys: how fast the paws go, in hands a second, and how near a piece has to be to be taken. */
 export const PAWS = { pace: 1.7, reach: 0.34 } as const;
 

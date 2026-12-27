@@ -50,11 +50,12 @@ async function begin(own: URLSearchParams): Promise<string> {
       playing.isWrapped = true;
       const tick = playing.tick;
       playing.tick = (seconds: number) => {
-        const press = asked.presses.length > 0 && playing.seconds >= asked.presses[0] - 1e-6;
+        const time = playing.run?.time ?? playing.seconds;
+        const press = asked.presses.length > 0 && time >= asked.presses[0] - 1e-6;
         if (press) asked.presses.shift();
-        const isHeld = press || asked.holds.some(([from, to]) => playing.seconds >= from && playing.seconds < to);
+        const isHeld = press || asked.holds.some(([from, to]) => time >= from && time < to);
         const touches = [];
-        while (asked.touches.length > 0 && playing.seconds >= asked.touches[0].at - 1e-6) {
+        while (asked.touches.length > 0 && time >= asked.touches[0].at - 1e-6) {
           const { kind, x, y } = asked.touches.shift()!;
           touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
         }
@@ -116,7 +117,8 @@ async function play(own: URLSearchParams): Promise<string> {
   const long = Math.min(6, Math.max(0.1, Number(own.get('for') ?? (own.has('touch') ? touched.takes : 1))));
   const start = await page.evaluate(({ right, up, moments, touches }: { right: number; up: number; moments: string[]; touches: { at: number; kind: string; x: number; y: number }[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
-    const from = playing.seconds;
+    // The run's own time, which goes on after its clock has stopped.
+    const from = playing.run?.time ?? playing.seconds;
     // A press is a moment, or, held, two with a dash between.
     const each = moments.map((one) => one.split('-').map((value) => from + Number(value)));
     Object.assign((window as any).playtest, { right, up, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2), touches: touches.map((one) => ({ ...one, at: from + one.at })) });
@@ -130,13 +132,14 @@ async function play(own: URLSearchParams): Promise<string> {
       const { minigames } = (window as any).castleChecks;
       const look = () => {
         const { playing } = minigames;
-        if (playing.result || playing.seconds >= until - 1e-6) {
+        const time = playing.run?.time ?? playing.seconds;
+        if (playing.result || time >= until - 1e-6) {
           minigames.pace = playing.result ? 1 : 0;
           done();
           return;
         }
         // Never past the moment: a slow computer's pictures are far apart.
-        minigames.pace = Math.min(1, Math.max(0.02, (until - playing.seconds) / 0.12));
+        minigames.pace = Math.min(1, Math.max(0.02, (until - time) / 0.12));
         requestAnimationFrame(look);
       };
       look();

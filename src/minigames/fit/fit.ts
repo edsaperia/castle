@@ -4,9 +4,9 @@
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { covers, isRoomFor, quartersOf, waysToFill, type Place, type Placed, type Puzzle } from './cut';
-import { FIT, HELP, HOLLOW, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
+import { FIT, HELP, HOLLOW, NEARLY, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
 
-export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
+export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'nearly' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
 export interface FitHappening extends Happening<FitKind> { readonly piece?: number }
 
 export interface Spot2 { x: number; y: number }
@@ -78,6 +78,8 @@ export function startFit(puzzle: Puzzle): FitRun {
   let [time, took, back, wantsBack] = [0, 0, 1, 1];
   let fullAt: number | undefined;
   let helps = 0;
+  /** The piece that was last tapped, where and when. */
+  let tapped: { piece: number; at: Spot2; time: number } | undefined;
   /** How many things had happened when the loose pieces were last tidied. */
   let told = 0;
   let first = 0;
@@ -122,17 +124,19 @@ export function startFit(puzzle: Puzzle): FitRun {
       return Math.min(p.x + q.x - Math.abs(x - rest.x), p.y + q.y - Math.abs(y - rest.y));
     }));
   }
-  /** Finds every loose piece a place of its own: a little aside if that is enough, and if it is not, wherever there is room. */
-  function tidy() {
-    for (let step = 0; step < 60 && makeRoom() > 0; step++);
+  /** Finds every loose piece a place of its own: a little aside if that is enough, and if it is not, wherever there is room, on its own side before the other. */
+  function tidy(crossing = 0.06) {
+    for (let step = 0; step < 25 && makeRoom() > 0; step++);
     for (let i = 0; i < pieces.length; i++) {
       const piece = pieces[i];
       const now = isLoose(i) ? overlapAt(i, piece.rest) : 0;
       if (now <= 0.01) continue;
       let best = { over: now, far: 0, at: piece.rest };
-      for (const side of [-1, 1]) for (let across = 0; across <= 10; across++) for (let up = 0; up <= 14; up++) {
+      const isLeft = piece.rest.x < 0;
+      for (const side of isLeft ? [-1, 1] : [1, -1]) for (let across = 0; across <= 10; across++) for (let up = 0; up <= 14; up++) {
         const at = onTray(i, { x: side * (edge + ((TRAY.to - edge) * across) / 10), y: TRAY.low + ((TRAY.high - TRAY.low) * up) / 14 });
-        const [over, away] = [Math.max(0.01, overlapAt(i, at)), far(at, piece.rest)];
+        // A little over another is better than away on the other side, where it has to be looked for.
+        const [over, away] = [Math.max(0.01, overlapAt(i, at)) + ((side < 0) === isLeft ? 0 : crossing), far(at, piece.rest)];
         if (over < best.over - 1e-6 || (over < best.over + 1e-6 && away < best.far)) best = { over, far: away, at };
       }
       piece.rest = best.at;
@@ -141,7 +145,7 @@ export function startFit(puzzle: Puzzle): FitRun {
   (function layOut() {
     const rng = createRng(puzzle.seed * 13 + round);
     let best: { over: number; rests: Spot2[] } | undefined;
-    for (let tries = 0; tries < 120 && !(best && best.over < 0.01); tries++) {
+    for (let tries = 0; tries < 60 && !(best && best.over < 0.01); tries++) {
       // As much on one side as on the other.
       const room = { left: 0, right: 0 };
       const order = pieces.map((_, i) => ({ i, box: halfOf(i).x * halfOf(i).y * (0.6 + 0.8 * rng()) })).sort((a, b) => b.box - a.box);
@@ -151,12 +155,13 @@ export function startFit(puzzle: Puzzle): FitRun {
         pieces[i].rest = onTray(i, { x: (side === 'left' ? -1 : 1) * (edge + rng() * 1.2), y: TRAY.low + rng() * (TRAY.high - TRAY.low) });
       });
       let over: number;
-      for (let step = 0; step < 90 && makeRoom() > 0; step++);
+      for (let step = 0; step < 25 && makeRoom() > 0; step++);
+      // Where that does not do it time after time, one is put wherever there is room for it.
+      if (tries >= 20) tidy(0);
       over = Math.max(...pieces.map(({ rest }, i) => overlapAt(i, rest)));
       if (!best || over < best.over) best = { over, rests: pieces.map(({ rest }) => ({ ...rest })) };
     }
     pieces.forEach((piece, i) => { piece.rest = best!.rests[i]; });
-    tidy();
     for (const piece of pieces) piece.at = { ...piece.rest };
   })();
 
@@ -172,7 +177,8 @@ export function startFit(puzzle: Puzzle): FitRun {
     const [x, y] = [(at.x - corner.x) / square - shape.wide / 2, (at.y - corner.y) / square - shape.high / 2];
     const others = taken(i);
     let best: { x: number; y: number; far: number } | undefined;
-    for (let sx = Math.floor(x); sx <= Math.floor(x) + 1; sx++) for (let sy = Math.floor(y); sy <= Math.floor(y) + 1; sy++) {
+    const reach = Math.ceil(near);
+    for (let sx = Math.floor(x) - reach + 1; sx <= Math.floor(x) + reach; sx++) for (let sy = Math.floor(y) - reach + 1; sy <= Math.floor(y) + reach; sy++) {
       const away = Math.hypot(sx - x, sy - y);
       if (away <= near && (!best || away < best.far) && isRoomFor(shape, sx, sy, inside, others)) best = { x: sx, y: sy, far: away };
     }
@@ -230,6 +236,14 @@ export function startFit(puzzle: Puzzle): FitRun {
       tell('full');
     }
   }
+  /** Where the hollow glows for a piece, if that is near and has room: what is shown there is kept to. */
+  function whereItGlows(i: number, to: Spot2): { x: number; y: number } | undefined {
+    if (!own.glows) return undefined;
+    const { at } = goesTo(i);
+    return pieces[i].turn === at.turn && far(to, middleOf(i, at)) <= NEARLY * square && isRoomFor(shapeAt(i, at.turn), at.x, at.y, inside, taken(i)) ? { x: at.x, y: at.y } : undefined;
+  }
+  /** Where a held piece would go, let go there. */
+  const landing = (i: number, to: Spot2) => whereItGlows(i, to) ?? placeFor(i, to);
   function letGo(id: number, isLost = false) {
     const hold = holds.get(id);
     if (!hold) return;
@@ -238,18 +252,21 @@ export function startFit(puzzle: Puzzle): FitRun {
     piece.isHeld = false;
     if (!hold.isLifted) {
       // Never off the wood: a tap turns it.
-      if (!isLost && own.turns) turn(hold.piece);
+      if (!isLost && own.turns) {
+        turn(hold.piece);
+        tapped = { piece: hold.piece, at: hold.from, time };
+      }
       return;
     }
     const to = wanted(hold);
-    const slot = placeFor(hold.piece, to);
+    const slot = landing(hold.piece, to);
     if (slot) return home(hold.piece, slot, 'home');
     piece.pace = PACE.back;
     const isOverLock = Math.abs(to.x) < edge + TRAY.from && to.y > corner.y - square;
     if (isOverLock) {
       // It has no room there: back to where it lay.
       piece.isFirst = false;
-      tell('slips', hold.piece);
+      tell(placeFor(hold.piece, to, NEARLY) ? 'nearly' : 'slips', hold.piece);
     } else {
       piece.rest = onTray(hold.piece, to);
       tell('put down', hold.piece);
@@ -282,7 +299,8 @@ export function startFit(puzzle: Puzzle): FitRun {
       paws.isByKeys = false;
       letGo(BY_KEYS);
       letGo(id, true);
-      const i = nearest(at, isFinger ? THUMB.slack : square * 0.12);
+      const isAgain = tapped !== undefined && time - tapped.time < THUMB.again && far(at, tapped.at) < THUMB.slack * back && isFree(tapped.piece);
+      const i = nearest(at, 0) ?? (isAgain ? tapped!.piece : nearest(at, isFinger ? THUMB.slack : square * 0.12));
       if (i !== undefined) take(id, i, at, isFinger);
       // A tap beside the pieces turns the one that another finger holds.
       else if (own.turns) for (const { piece, isLifted } of holds.values()) if (isLifted) turn(piece);
@@ -313,6 +331,14 @@ export function startFit(puzzle: Puzzle): FitRun {
       holds.get(BY_KEYS)!.off = { x: 0, y: 0 };
       lift(holds.get(BY_KEYS)!);
     }
+  }
+
+  /** Where a piece goes, with what is in the hollow now; or if that leaves no way to fill it, where it was cut from. */
+  function goesTo(i: number): Placed {
+    const laid = pieces.flatMap(({ slot, turn: now }, piece): Placed[] => (slot && piece !== i ? [{ piece, at: { ...slot, turn: now } }] : []));
+    const key = JSON.stringify(laid);
+    if (key !== shown.key) shown = { key, way: waysToFill(puzzle, laid)[0] };
+    return shown.way?.find(({ piece }) => piece === i) ?? { piece: i, at: puzzle.pieces[i].home };
   }
 
   /** A piece finds its own place. Those that lie where it goes, or that leave no way to fill the hollow, are put out. */
@@ -348,11 +374,7 @@ export function startFit(puzzle: Puzzle): FitRun {
     get over() { return overNow(); },
     get glow() {
       const hold = own.glows ? [...holds.values()].find(({ isLifted }) => isLifted) : undefined;
-      if (!hold) return undefined;
-      const laid = pieces.flatMap(({ slot, turn: now }, piece): Placed[] => (slot ? [{ piece, at: { ...slot, turn: now } }] : []));
-      const key = JSON.stringify(laid);
-      if (key !== shown.key) shown = { key, way: waysToFill(puzzle, laid)[0] };
-      return shown.way?.find(({ piece }) => piece === hold.piece) ?? { piece: hold.piece, at: puzzle.pieces[hold.piece].home };
+      return hold && goesTo(hold.piece);
     },
     get time() { return time; },
     get took() { return fullAt === undefined ? time : took; },
@@ -381,7 +403,7 @@ export function startFit(puzzle: Puzzle): FitRun {
       for (const hold of holds.values()) {
         if (!hold.isLifted) continue;
         const to = wanted(hold);
-        const over = placeFor(hold.piece, to);
+        const over = landing(hold.piece, to);
         if (over && (over.x !== hold.over?.x || over.y !== hold.over?.y)) tell('over its place', hold.piece);
         hold.over = over;
       }

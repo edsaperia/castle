@@ -17,12 +17,14 @@ export function saysNow(run: FitRun): string | undefined {
   if (has('door')) return 'And in we go.';
   if (has('full')) return 'That’s the one.';
   if (latest('helped')) return 'That one found its own place.';
+  if (latest('nearly')) return 'Nearly. A little closer.';
   if (latest('slips')) return 'It doesn’t fit there.';
+  // That pieces turn is said until one has been turned, in every round where they do: nothing else shows it.
+  if (FIT[round].turns && !has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : has('home') ? 'Tap a piece to turn it.' : 'Tap a piece to turn it. Drag it into the lock.';
   if (!has('home')) {
     if (!has('taken')) return run.paws.isByKeys ? 'Space takes a piece, and lets it go.' : 'Drag a piece into the lock.';
     if (round === 1) return 'It goes where the lock glows.';
   }
-  if (FIT[round].turns && round <= 3 && !has('turned')) return run.paws.isByKeys ? 'R turns a piece.' : 'Tap a piece to turn it.';
   if (homes === pieces.length - 1) return 'One more.';
   return undefined;
 }

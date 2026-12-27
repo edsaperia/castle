@@ -74,6 +74,8 @@ describe.each(ROUNDS)('the locks of round %i', (round) => {
     expect(new Set(puzzles.map(({ pieces }) => pieces.length))).toEqual(new Set([[4, 5, 6, 7, 8][round - 1]]));
     const alike = puzzles.map(({ pieces }) => pairsAlike(pieces));
     expect(Math.min(...alike)).toBeGreaterThanOrEqual([0, 0, 1, 2, 3][round - 1]);
+    // No piece needs more than two taps to lie as it was cut.
+    for (const { turn } of puzzles.flatMap(({ pieces }) => pieces)) expect([0, 2, 3]).toContain(turn);
     const turned = puzzles.filter(({ pieces }) => pieces.some(({ turn }) => turn > 0)).length;
     expect(turned).toBe(round === 1 ? 0 : SEEDS.length);
   });
@@ -92,7 +94,8 @@ describe.each(ROUNDS)('the locks of round %i', (round) => {
         expect(Math.max(-a.left, a.right)).toBeLessThan(PICTURE.wide);
         expect(a.low).toBeGreaterThanOrEqual(TRAY.low - 1e-6);
         expect(a.high).toBeLessThanOrEqual(TRAY.high + 1e-6);
-        for (const b of boxes.slice(0, i)) expect(Math.min(a.right - b.left, b.right - a.left, a.high - b.low, b.high - a.low), `${round} ${puzzle.seed}`).toBeLessThan(0.03);
+        // The boxes round two pieces share 8 points of a phone's picture at most, which is less than their cut corners.
+        for (const b of boxes.slice(0, i)) expect(Math.min(a.right - b.left, b.right - a.left, a.high - b.low, b.high - a.low), `${round} ${puzzle.seed}`).toBeLessThan(0.04);
       });
     }
   });
@@ -204,14 +207,14 @@ describe('a piece in the paws', () => {
   });
 
   it('goes back where it lay if it has no room, and lies where it is put on the leather', () => {
-    const run = startFit(twoBars(1));
+    const run = startFit(twoBars(2));
     dragHome(run, { piece: 0, at: { x: 0, y: 0, turn: 0 } });
     wait(run, 0.5);
     const was = { ...run.pieces[1].at };
     // The other bar right over the first: the only room is a whole square higher.
     dragHome(run, { piece: 1, at: { x: 0, y: 0, turn: 0 } });
     expect(run.pieces[1].slot).toBeUndefined();
-    expect(run.happenings.at(-1)).toMatchObject({ kind: 'slips', piece: 1 });
+    expect(run.happenings.at(-1)).toMatchObject({ kind: 'nearly', piece: 1 });
     wait(run, 1.5);
     expect(run.pieces[1].at).toEqual({ x: expect.closeTo(was.x, 2), y: expect.closeTo(was.y, 2) });
     const side = was.x > 0 ? -1 : 1;
@@ -220,6 +223,66 @@ describe('a piece in the paws', () => {
     run.tick(TICK, touch('up', { x: side * 1.5, y: -0.6 }));
     wait(run, 1);
     expect(Math.sign(run.pieces[1].at.x)).toBe(side);
+  });
+
+  it('goes home where the lock glows for it, though it is let go a square and a half away', () => {
+    const run = start(1);
+    const { home } = run.puzzle.pieces[0];
+    const to = fingerFor(run, { piece: 0, at: home });
+    const off = { x: to.x, y: to.y - 1.5 * run.square };
+    run.tick(TICK, touch('down', metalOf(run, 0)));
+    run.tick(TICK, touch('move', off));
+    run.tick(TICK, touch('up', off));
+    expect(run.pieces[0].slot).toEqual({ x: home.x, y: home.y });
+  });
+
+  it('is said to be nearly there, where nothing glows, if it fits a square and a half away', () => {
+    const run = start(2);
+    const [{ piece, at }] = waysToFill(run.puzzle)[0];
+    while (run.pieces[piece].turn !== at.turn) {
+      run.tick(TICK, touch('down', metalOf(run, piece)));
+      run.tick(TICK, touch('up', metalOf(run, piece)));
+    }
+    wait(run, 0.5);
+    // Beside the hollow's lowest or highest row, where there is no nearer place.
+    const to = fingerFor(run, { piece, at });
+    const way = at.y === 0 ? -1 : 1;
+    const row = at.y === 0 ? 0 : run.puzzle.hollow.high - run.puzzle.pieces[piece].turned[at.turn].high;
+    const off = { x: to.x, y: to.y + (row - at.y + way * 1.3) * run.square };
+    run.tick(TICK, touch('down', metalOf(run, piece)));
+    run.tick(TICK, touch('move', off));
+    run.tick(TICK, touch('up', off));
+    expect(run.pieces[piece].slot).toBeUndefined();
+    expect(run.happenings.at(-1)).toMatchObject({ kind: 'nearly', piece });
+  });
+
+  it('is turned by each of several taps in one place, though it turns from under the finger', () => {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const run = start(3, seed);
+      const from = metalOf(run, 0);
+      const was = run.pieces[0].turn;
+      for (let i = 0; i < 4; i++) {
+        run.tick(TICK, touch('down', from));
+        run.tick(TICK, touch('up', from));
+        wait(run, 0.4);
+      }
+      expect(run.happenings.filter(({ kind }) => kind === 'turned').map(({ piece }) => piece)).toEqual([0, 0, 0, 0]);
+      expect(run.pieces[0].turn).toBe(was);
+    }
+  });
+
+  it('stays on its own side of the lock when it is turned', () => {
+    let [turns, crossed] = [0, 0];
+    for (const seed of SEEDS.slice(0, 12)) for (let i = 0; i < 8; i++) {
+      const run = start(5, seed);
+      const side = Math.sign(run.pieces[i].at.x);
+      run.tick(TICK, touch('down', metalOf(run, i)));
+      run.tick(TICK, touch('up', metalOf(run, i)));
+      wait(run, 0.4);
+      turns++;
+      if (Math.sign(run.pieces[i].at.x) !== side) crossed++;
+    }
+    expect(crossed / turns).toBeLessThan(0.03);
   });
 
   it('can be taken out of the hollow again', () => {
@@ -279,17 +342,17 @@ describe('the lock’s own help', () => {
   it('puts out a piece that is in the way, and fits the rest round what is right', () => {
     let seen = 0;
     for (const seed of SEEDS.slice(0, 60)) {
-      const run = startFit(layPuzzle(1, seed));
+      const run = startFit(layPuzzle(2, seed));
       // Every piece anywhere it goes but home, if there is such a place that spoils the rest.
       const { hollow, pieces } = run.puzzle;
-      const spoils = [...Array(hollow.wide * hollow.high).keys()].map((k) => ({ x: k % hollow.wide, y: Math.floor(k / hollow.wide), turn: 0 }))
-        .find((at) => covers(pieces[0].turned[0], at.x, at.y).every((key) => quartersOf(hollow).has(key)) && !waysToFill(run.puzzle, [{ piece: 0, at }]).length);
+      const spoils = [...Array(hollow.wide * hollow.high).keys()].map((k) => ({ x: k % hollow.wide, y: Math.floor(k / hollow.wide), turn: pieces[0].turn }))
+        .find((at) => covers(pieces[0].turned[at.turn], at.x, at.y).every((key) => quartersOf(hollow).has(key)) && !waysToFill(run.puzzle, [{ piece: 0, at }]).length);
       if (!spoils) continue;
       seen++;
       dragHome(run, { piece: 0, at: spoils });
       expect(laidIn(run)).toEqual([{ piece: 0, at: spoils }]);
       expect(playOut(run, undefined)).toBeDefined();
-      expect(run.homes).toBe(4);
+      expect(run.homes).toBe(5);
     }
     expect(seen).toBeGreaterThan(20);
   });

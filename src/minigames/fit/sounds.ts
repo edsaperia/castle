@@ -26,6 +26,7 @@ export function createFitEars(run: FitRun, at: Vec): () => HeardAt[] {
         },
         'put down': () => add('put down', 0.6, 1.5 * size(piece)),
         slips: () => add('bolt on stone', 0.3, 1.5 * size(piece)),
+        nearly: () => add('bolt on stone', 0.3, 1.5 * size(piece)),
         helped() {
           add('bow is ready', 1, 0.9 * size(piece));
           add('hook bites', 0.35, 1.5 * size(piece), 0.05);

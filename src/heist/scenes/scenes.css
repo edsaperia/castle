@@ -1,0 +1,81 @@
+/* A change between two scenes: the plan on the table over the castle's picture, and the narrator's line. Sizes are of the
+   page as it is drawn (src/walkPage.css). */
+#heist-plan {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#heist-plan[hidden],
+#heist-says[hidden] {
+  display: none;
+}
+
+#heist-plan img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+}
+
+#heist-plan canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#heist-plan .glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 75% at 50% 0%, rgb(255 170 80 / 90%), transparent);
+  mix-blend-mode: screen;
+}
+
+#heist-says {
+  position: fixed;
+  z-index: 2;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 40px calc(110px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(110px + var(--safe-left));
+  background: linear-gradient(transparent, rgb(8 4 2 / 78%) 55%);
+  color: #f4e6c8;
+  font: 19px/1.3 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+/* A film has nothing over it. */
+body.in-change #cog,
+body.in-change #help,
+body.in-change #heist,
+body.in-change #heist-countdown,
+body.in-change #jump,
+body.in-change #crouch,
+body.in-change .stick,
+body.in-change #look-hint {
+  visibility: hidden;
+}
+
+#heist-skip {
+  position: fixed;
+  z-index: 3;
+  right: calc(16px + var(--safe-right));
+  top: calc(14px + var(--safe-top));
+  margin: 0;
+  color: #fffdf8;
+  font: 14px Georgia, serif;
+  text-shadow: 0 0 4px #000;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* The finished plan stays until the tavern is there under it (src/tavern/menu.css). */
+body.heist-ended #heist-plan {
+  z-index: 3;
+}

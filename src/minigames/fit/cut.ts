@@ -221,14 +221,15 @@ export function layPuzzle(round: Round, seed: number): Puzzle {
   for (let tries = 0; ; tries++) {
     const hollow = shapeOf(choices[Math.floor(rng() * choices.length)]);
     const parts = tryCut(hollow, own, rng);
-    if (!parts) continue;
+    if (!parts || parts.map(settled).reduce((sum, { wide, high }) => sum + wide * high, 0) > PIECE.boxes) continue;
     const pieces = parts.map((quarters): FitPiece => {
       const { x, y, ...first } = settled(quarters);
       const second = turnedOnce(first);
       const third = turnedOnce(second);
       // Turned, but never so that it looks as if it were not.
       const turned = [first, second, third, turnedOnce(third)] as const;
-      const others = [1, 2, 3].filter((turn) => inOrder(turned[turn]) !== inOrder(first));
+      // One tap puts it right, or two, never three.
+      const others = [2, 3].filter((turn) => inOrder(turned[turn]) !== inOrder(first));
       return { turned: [...turned], area: quarters.length / 4, home: { x, y, turn: 0 }, turn: own.turns && others.length && rng() < 0.8 ? others[Math.floor(rng() * others.length)] : 0 };
     }).map((piece) => ({ piece, order: rng() })).sort((a, b) => a.order - b.order).map(({ piece }) => piece);
     const puzzle: Puzzle = { round, seed, hollow, pieces };
