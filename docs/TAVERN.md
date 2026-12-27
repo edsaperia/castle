@@ -19,7 +19,7 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Goosemere | `harbour`: a fishermen's inn over the water, with an ear trumpet through the curtain, a lobster on the plan and a seal in a hatch | all four | 3 | 441 |
 | Peacock Bridge | `inn`: a coaching inn, with a good fire, socks over it, and the coachman asleep, who is a tortoise | all four | 4 | 481 |
 | Owlscar | `lodge`: logs, furs and snow, an owl in the clock, a moose who has put its head in through the wall, and a bear asleep | all four | 4 | 435 |
-| those whose own is not made yet | `corner` | whoever goes there | 2 | 475 |
+| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, and the bill, which reaches the floor | all four | 5 | 438 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
 To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.
@@ -109,7 +109,7 @@ blender/bin/python art/tavern/paint.py /tmp/tavern --tavern corner
 
 The table from straight above and aslant, for the plan between two scenes ([HEIST.md](HEIST.md), *Scenes*), are made by themselves, each in a folder of its own: `room.py /tmp/above --above --wide 2000 --samples 48` and `room.py /tmp/slant --slant --wide 2000 --samples 48`, some ten minutes each, then `paint.py` on each. The pawns, the paws, the key and the string on it are `pieces.py /tmp/pieces --samples 40 --out src/heist/scenes/pictures`, four minutes, from the crew's model files: again after a change to their looks.
 
-If a tavern comes to much more than 500 kB, `--quality 87` on `paint.py` takes a fifth off its pictures, as for the harbour.
+If a tavern comes to much more than 500 kB, `--quality 87` on `paint.py` takes a fifth off its pictures, as for the harbour, the lodge and the hotel.
 
 To try things out, `--wide 900 --samples 16` takes under a minute. `test/tavern.test.ts` fails when the pictures were made with the camera somewhere else.
 
