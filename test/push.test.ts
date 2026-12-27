@@ -6,7 +6,7 @@ import { createRng } from '../src/rng';
 import { pushing } from '../src/minigames/push/onPage';
 import { saysNow } from '../src/minigames/push/words';
 import type { PushFloor } from '../src/minigames/push/place';
-import { startPush, wayOf, type PushRun } from '../src/minigames/push/run';
+import { grilleUp, startPush, wayOf, type PushRun } from '../src/minigames/push/run';
 
 // Boards drawn by hand, the far row first: '#' stone, '.' floor, '_' a plate, 'C' a crate, 'D' the dog, 'B' a crate on a
 // plate. Columns go right and rows go away from the camera, so the last line drawn is row 0. Moves: 0 away, 1 right,
@@ -345,6 +345,41 @@ describe('the push played', () => {
     run.tick(TICK, stick(AWAY));
     expect(run.blocked).toBe('stone');
     expect(saysNow(run)).toBe('Stone: Dog can’t go that way.');
+  });
+
+  it('lifts a grille as the last crate lands: so the task says, so it goes, so it is heard, and so it is left', () => {
+    const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const grille = { doorway: { floor: 1, between: ['a', 'b'] as const }, at: { x: 0, y: 0, z: -3 }, yaw: 0, way: { width: 0.86, springing: 0.82, top: 1.56 } };
+    const floor = { room: 'storeRoom-1', width: 6, origin: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 }, away: { x: 0, y: 0, z: -1 }, entry: 0, camera: at, close: at, grille } as unknown as PushFloor;
+    const run = lane();
+    const playing = pushing(floor, run);
+    expect(playing.says.task).toBe('A crate on the plate lifts the grille.');
+    go(run, LEFT);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    go(run, RIGHT);
+    go(run, RIGHT);
+    run.tick(TICK, still);
+    // Held: half a second on, while the camera comes down to it, the grille goes up over 1.4 s, eased; its chain creaks
+    // as it starts, and its iron clinks at the top.
+    expect(playing.says.task).toBe('Every plate held down: the grille is up.');
+    const heard: string[] = [];
+    expect(grilleUp(run)).toBe(0);
+    for (let i = 0; i < 0.5 * 60; i++) run.tick(TICK, still);
+    run.tick(TICK, still);
+    expect(grilleUp(run)).toBeGreaterThan(0);
+    heard.push(...playing.heard!('dachshund').map(({ name }) => name));
+    for (let i = 0; i < 0.7 * 60; i++) run.tick(TICK, still);
+    expect(grilleUp(run)).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < 0.8 * 60; i++) run.tick(TICK, still);
+    expect(grilleUp(run)).toBe(1);
+    heard.push(...playing.heard!('dachshund').map(({ name }) => name));
+    expect(heard.filter((name) => name === 'rope creaks')).toHaveLength(1);
+    expect(heard.filter((name) => name === 'armour clinks')).toHaveLength(1);
+    // Nothing is left until it is over; then the crate where it stands, the plate held, and the grille up.
+    expect(playing.leaves).toBeUndefined();
+    for (let i = 0; i < 30; i++) run.tick(TICK, still);
+    expect(playing.leaves).toEqual({ room: 'storeRoom-1', crates: [{ x: 1.5, y: 0, z: -0.5 }], plates: [{ at: { x: 1.5, y: 0, z: -0.5 }, held: true }], fact: 'grille up' });
   });
 
   /** In the lane, the crate is in column 1 of row 1, and the board is 6 wide. */

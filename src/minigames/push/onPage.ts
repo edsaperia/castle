@@ -22,6 +22,8 @@ const LEANS = 0.7;
  */
 const RISE = 1.2;
 const DOWN = 0.9;
+/** With a grille, the camera comes down to see it in so long, while it goes up. */
+const TO_GRILLE = 1;
 /** The lid comes off over the first share of the camera's way up, and goes on again over the last share of its way down. */
 const LID_SHARE = 0.6;
 
@@ -63,7 +65,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
   let view: PushView | undefined;
   /** How far up the camera is, 0 low behind the dog and 1 high over the floor; and how far the lid is off, a little ahead of it. */
   let [lift, off] = [0, 0];
-  const ears = createPushEars(run);
+  const ears = createPushEars(run, floor.grille !== undefined);
   const { sightFrom } = floor.camera;
   const spot = (): Spot => {
     const { moving, state, facing } = run;
@@ -95,11 +97,13 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     },
     camera() {
       const done = run.took < run.time ? run.time - run.took : 0;
-      lift = done > 0 ? 1 - ease((done - (PROUD - DOWN)) / DOWN) : ease(run.time / RISE);
+      const seen = floor.grille?.seen;
+      // With a grille, down at once as the last crate lands, to see it go up; without, the floor is looked at a while first.
+      lift = done > 0 ? 1 - ease(seen ? done / TO_GRILLE : (done - (PROUD - DOWN)) / DOWN) : ease(run.time / RISE);
       // The lid is off before the camera is up, and on again only once it is down: none of the room is ever across the picture.
       off = ease(lift / LID_SHARE);
-      // Down at the end to behind the dog where it is now, as it came in.
-      const low = done > 0 ? (() => {
+      // Down at the end to facing the grille, or to behind the dog where it is now, as it came in.
+      const low = done > 0 && seen ? seen : done > 0 ? (() => {
         const { x, z } = spot();
         const [dx, dz] = [floor.close.x - floor.origin.x - floor.right.x * floor.entry * SQUARE, floor.close.z - floor.origin.z - floor.right.z * floor.entry * SQUARE];
         return { ...floor.close, x: x + dx, z: z + dz };
@@ -107,9 +111,9 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       return lift >= 1 ? floor.camera : between({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
     },
     get says() {
-      const now = saysNow(run);
+      const now = saysNow(run, floor.grille !== undefined);
       const left = leftOf(run);
-      return { task: taskOf(run), ...(left && { left }), ...(now && { now }) };
+      return { task: taskOf(run, floor.grille !== undefined), ...(left && { left }), ...(now && { now }) };
     },
     intro: 'This lot needs shifting. Over to you, Dog.',
     get button() {
@@ -135,6 +139,16 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     get result() { return run.result; },
     get verdict() { return run.result && resultWords({ ...run.result, isHelped: run.help !== undefined }, run); },
     get ends() { return spot(); },
+    get leaves() {
+      if (!run.result) return undefined;
+      const { state, puzzle: { board } } = run;
+      return {
+        room: floor.room,
+        crates: state.crates.map((crate) => squareAt(floor, crate)),
+        plates: board.plates.map((plate) => ({ at: squareAt(floor, plate), held: state.crates.includes(plate) })),
+        ...(floor.grille && { fact: 'grille up' as const }),
+      };
+    },
     others: [],
     heard: ears,
     draw(stage) { (view ??= createPushView(stage, floor, run)).draw(run, off); },
@@ -166,8 +180,8 @@ export function puzzleOn(floor: PushFloor, round: Round, seed: number) {
 export const push: Minigame = {
   name: 'push',
   label: 'The push',
-  begin(castle: OpenCastle, round, seed, room) {
-    const floor = pushFloorIn(castle.dressed.storeys, castle.dressed.workRooms, castle.level, round, seed, room);
+  begin(castle: OpenCastle, round, seed, room, ask) {
+    const floor = pushFloorIn(castle.dressed.storeys, castle.dressed.workRooms, castle.level, round, seed, room, ask?.kind === 'plate' ? ask.grille : undefined);
     const puzzle = floor && puzzleOn(floor, round, seed);
     return floor && puzzle && pushing(floor, startPush(puzzle, round, PUSH[round].par));
   },

@@ -47,6 +47,16 @@ const DEAD = 0.45;
  * and a crate is never moved twice by one push of the thumb. Pointed afresh, the dog goes at once.
  */
 const REPEAT = { walk: 0.12, crate: 0.3 };
+/**
+ * How far up a grille is, 0 to 1: from `GRILLE_WAITS` seconds after the last crate lands, while the camera comes down to
+ * it, over `GRILLE_RISES` seconds, eased.
+ */
+export const GRILLE_WAITS = 0.5;
+export const GRILLE_RISES = 1.4;
+export const grilleUp = (run: Pick<PushRun, 'time' | 'took'>): number => {
+  const k = Math.min(1, Math.max(0, (run.time - run.took - GRILLE_WAITS) / GRILLE_RISES));
+  return k * k * (3 - 2 * k);
+};
 /** How long the dog stands proud before it is over. */
 export const PROUD = 2.4;
 const MOST_KEPT = 24;

@@ -89,6 +89,39 @@ describe('a floor to push on in a real castle', () => {
     for (const { name, floors } of castles) expect(new Set([floors[0].room, floors[2].room, floors[4].room]).size, name).toBe(3);
   });
 
+  it('has a grille in a doorway of the room, on its floor, seen as it goes up; or in the doorway asked for', () => {
+    for (const { name, dressed, level, floors } of castles) {
+      for (const floor of floors) {
+        const room = dressed.storeys.plan.rooms.find(({ id }) => id === floor.room)!;
+        const { grille } = floor;
+        if (!grille) continue;
+        const opening = dressed.storeys.plan.openings.find(({ floor: at, between }) => at === grille.doorway.floor && between.every((cell) => grille.doorway.between.includes(cell)))!;
+        expect(opening.kind, name).toBe('doorway');
+        expect(opening.floor).toBe(room.floor);
+        expect(opening.between.filter((cell) => room.cells.includes(cell)).length, `${name}: one side in the room`).toBe(1);
+        expect(grille.at.y).toBe(floor.origin.y);
+        // The camera it comes down to, in the room's open air, has its foot and its middle in the picture, and nothing
+        // in the way of its middle. (A grille is 1.5 grid units high; its middle is 0.4 over the floor here, its foot 0.)
+        const { seen } = grille;
+        expect(seen, name).toBeDefined();
+        expect(level.nearest(seen!.x, seen!.z, seen!.y - 0.1, seen!.y + 0.1, 0.1), `${name}: in the open`).toBeUndefined();
+        expect(roomInPicture(seen!, seen!.yaw, seen!.pitch, [grille.at, { ...grille.at, y: grille.at.y + 0.4 }]), `${name}: ${floor.room}'s grille in the picture`).toBeGreaterThanOrEqual(0);
+        const middle = { x: grille.at.x - seen!.x, y: grille.at.y + 0.4 - seen!.y, z: grille.at.z - seen!.z };
+        const far = Math.hypot(middle.x, middle.y, middle.z);
+        const hit = level.cast!(seen!.x, seen!.y, seen!.z, middle.x / far, middle.y / far, middle.z / far, far);
+        expect(hit === undefined || hit.distance > far - 0.3, `${name}: ${floor.room}'s grille in sight: hit at ${hit?.distance.toFixed(2)} of ${far.toFixed(2)}`).toBe(true);
+      }
+      // Most of the rooms taken have a doorway that is open and can be seen from the floor.
+      expect(floors.filter(({ grille }) => grille).length, name).toBeGreaterThanOrEqual(3);
+      // Asked for another doorway of the first room, the grille is there.
+      const first = floors.find(({ grille }) => grille)!;
+      const room = dressed.storeys.plan.rooms.find(({ id }) => id === first.room)!;
+      const other = dressed.storeys.plan.openings.find(({ floor, between }) => floor === room.floor && between.some((cell) => room.cells.includes(cell)) && between.join() !== first.grille!.doorway.between.join())!;
+      const asked = pushFloorIn(dressed.storeys, dressed.workRooms, level, 1, 1, room.id, { floor: other.floor, between: other.between });
+      expect(asked?.grille?.doorway.between).toEqual(other.between);
+    }
+  });
+
   it('has a puzzle on it, solved in as few moves as it says', () => {
     for (const { name, floors } of castles) {
       floors.forEach((floor, i) => {
