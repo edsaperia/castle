@@ -99,6 +99,8 @@ export interface Minigame {
    * played as if nothing were asked.
    */
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
+  /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
+  beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
