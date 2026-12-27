@@ -51,6 +51,8 @@ export interface CastleLight {
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
+  /** How strong the player's own light is, beside its usual strength. */
+  brighten(times: number): void;
   /** Puts the player's own light where they hold it, for a camera that is in its place already. */
   carry(view: View, camera: THREE.Camera): void;
 }
@@ -91,6 +93,7 @@ export function createCastleLight(): CastleLight {
     carriedColour: { value: new THREE.Color() },
   };
   uniforms.lamps.value.needsUpdate = true;
+  let times = 1;
   return {
     uniforms,
     setSky(sky) {
@@ -111,8 +114,9 @@ export function createCastleLight(): CastleLight {
     setSunThroughGlass(map) { uniforms.sunThroughGlass.value = map ?? BLANK; },
     flicker(seconds) {
       uniforms.seconds.value = seconds % 1000;
-      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * CARRIED_STRENGTH * carriedFlicker(seconds % 1000));
+      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * CARRIED_STRENGTH * times * carriedFlicker(seconds % 1000));
     },
+    brighten(asked) { times = asked; },
     carry(view, { matrixWorldInverse }) {
       const { at, ahead } = carriedBy(view);
       uniforms.carriedAt.value.copy(at).applyMatrix4(matrixWorldInverse);

@@ -1,5 +1,5 @@
-"""The mountain lodge: round logs, carved and painted beams, and furs on everything, with snow at the window. The head on the wall
-has the rest of the moose behind it, outside, for it only came in to be warm; and the bearskin on the floor is asleep."""
+"""The mountain lodge: round logs, carved and painted beams, and furs on everything, with snow at the window. Skis on the
+wall, a pile of logs, a clock with a carved owl in it, and a pot of cheese."""
 from kit import *
 
 RIGHT = 4.5     # the wall goes on past the picture's edge, for the table stands aside at home
@@ -15,14 +15,7 @@ PAINT_GREEN = stuff('painted green', 0x20401f, 0x568a4a, 0.6, scale=6, bump=0.15
 FUR_PALE = stuff('pale fur', 0xa79c8a, 0xefe8d8, 1.0, scale=22, bump=0.9, accent=0xcdc2ae)
 FUR_BROWN = stuff('brown fur', 0x2f1c10, 0x7e5633, 1.0, scale=22, bump=0.9, accent=0x553620)
 FUR_GREY = stuff('grey fur', 0x3c3c40, 0x90908e, 1.0, scale=22, bump=0.9, accent=0x646464)
-MOOSE = stuff('moose', 0x6e4628, 0xc08e5a, 0.95, scale=18, bump=0.5, accent=0x966a40)
-MOOSE_NOSE = stuff('moose nose', 0x9a7a58, 0xe2c8a4, 0.8, scale=14, bump=0.3)
-ANTLER = stuff('antler', 0x8a6a42, 0xdcc296, 0.6, scale=8, bump=0.3)
-BEAR = stuff('bear', 0x54341f, 0xa87448, 1.0, scale=22, bump=0.8, accent=0x7c5232)
-BEAR_NOSE = stuff('bear muzzle', 0xa88460, 0xe6c8a0, 0.95, scale=18, bump=0.4)
 DARK = stuff('dark', 0x080605, 0x18100c, 0.2, scale=3, bump=0, coat=0.7)
-EYE_WHITE = stuff('eye', 0xf2ead9, 0xfffaf0, 0.15, scale=3, bump=0, coat=1)
-HOLE = stuff('the night in the hole', 0x070808, 0x14161a, 1.0, scale=6, bump=0.1)
 SNOW = stuff('snow', 0xb8c6d8, 0xf6faff, 0.9, scale=6, bump=0.2)
 ICE = stuff('ice', 0x9fc0d6, 0xeaf6ff, 0.05, scale=4, bump=0.05, coat=1)
 WOOL_RED = stuff('red wool', 0x7d1a18, 0xcf4334, 1.0, scale=30, stretch=(1, 1, 3), bump=0.7)
@@ -92,7 +85,7 @@ def walls():
 
 
 def clock():
-    """It keeps an owl where others have a cuckoo. The owl is out, and has seen everything."""
+    """It keeps an owl where others have a cuckoo. The owl is out, carved out of a piece of pine and painted."""
     at = Vector((-0.56, BACK - 0.1, 1.95))
     put('clock case', box((0.3, 0.13, 0.26), at), PINE_UP, bevel=0.01)
     roof = [(-0.23, 0.1), (0, 0.29), (0.23, 0.1), (0.23, 0.06), (0, 0.24), (-0.23, 0.06)]
@@ -102,86 +95,50 @@ def clock():
     facing = Matrix.Rotation(math.radians(90), 3, 'X')
     put('clock face', turned([(0, 0), (0.085, 0), (0.085, 0.012), (0, 0.012)], at + Vector((0, -0.064, -0.045)), 24, facing, closed=False), PAINT_CREAM)
     joined('clock hands', [box((0.011, 0.004, 0.066), at + Vector((0.02, -0.081, -0.022)), spin(0, 0, 0.8)), box((0.012, 0.004, 0.046), at + Vector((-0.012, -0.081, -0.062)), spin(0, 0, 0.6))], DARK, exported=False)
-    # The owl on its sill.
+    # The owl on its sill: whittled, with flat facets, painted rings for eyes, and no more alive than the clock.
     o = at + Vector((0, -0.12, 0.15))
-    put('owl', ball((0.081, 0.072, 0.104), o, None, 14, 10), FUR_BROWN, smooth=True)
-    put('owl face', ball((0.075, 0.043, 0.058), o + Vector((0, -0.03, 0.026)) * 1.45, None, 12, 9), FUR_PALE, smooth=True)
+    put('owl', ball((0.081, 0.072, 0.104), o, None, 9, 6), PINE_UP)
+    put('owl face', ball((0.075, 0.043, 0.058), o + Vector((0, -0.03, 0.026)) * 1.45, None, 9, 5), PAINT_CREAM)
     for s in (-1, 1):
-        put(f'owl eye {s}', ball((0.030, 0.016, 0.030), o + Vector((0.022 * s, -0.055, 0.032)) * 1.45, None, 11, 8), EYE_WHITE, smooth=True, exported=False)
-        put(f'owl pupil {s}', ball((0.014, 0.009, 0.015), o + Vector((0.021 * s, -0.066, 0.032)) * 1.45, None, 8, 6), DARK, smooth=True, exported=False)
-        put(f'owl tuft {s}', tube([o + Vector((0.03 * s, -0.01, 0.056)) * 1.45, o + Vector((0.052 * s, -0.01, 0.1)) * 1.45], [0.016, 0.002], 7), FUR_BROWN, smooth=True, exported=False)
+        put(f'owl eye {s}', ball((0.030, 0.016, 0.030), o + Vector((0.022 * s, -0.055, 0.032)) * 1.45, None, 8, 5), PAINT_RED, exported=False)
+        put(f'owl pupil {s}', ball((0.018, 0.009, 0.018), o + Vector((0.022 * s, -0.064, 0.032)) * 1.45, None, 8, 4), PAINT_CREAM, exported=False)
+        put(f'owl tuft {s}', tube([o + Vector((0.03 * s, -0.01, 0.056)) * 1.45, o + Vector((0.052 * s, -0.01, 0.1)) * 1.45], [0.016, 0.002], 5), PINE_UP, exported=False)
     put('owl beak', tube([o + Vector((0, -0.055, 0.018)) * 1.45, o + Vector((0, -0.072, 0.004)) * 1.45], [0.0085, 0.001], 6), BRASS, smooth=True, exported=False)
     for x, down in ((-0.06, 0.42), (0.06, 0.3)):
         put(f'clock chain {x}', tube([at + Vector((x, -0.03, -0.13)), at + Vector((x, -0.03, -down))], 0.004, 5), BRASS, exported=False)
         put(f'clock weight {x}', ball((0.022, 0.022, 0.046), at + Vector((x, -0.03, -down - 0.03)), None, 9, 7), FUR_BROWN, smooth=True, exported=False)
 
 
-def moose():
-    """Its neck fills the hole that it came in by."""
-    at = Vector((2.2, BACK - 0.02, 1.5))
-    # The hole's broken ends of logs, and the snow it let in.
-    put('hole', turned([(0, 0), (0.46, 0)], at + Vector((0.02, -0.045, -0.06)), 14, Matrix.Rotation(math.radians(90), 3, 'X'), closed=False), HOLE, exported=False)
-    joined('hole snow', [ball((0.1 + 0.02 * (k % 3), 0.05, 0.055 + 0.012 * (k % 2)), at + Vector((0.02 + 0.46 * math.cos(a), -0.05, -0.06 + 0.45 * math.sin(a))), spin(0, 0, -(a + math.pi / 2)), 10, 7) for k, a in enumerate([j * math.pi / 9 for j in range(18)])], SNOW, smooth=True, exported=False)
-    ends = []
-    for k in range(9):
-        a = math.pi * (0.06 + 1.88 * k / 8)
-        ends.append(tube([at + Vector((0.33 * math.sin(a), 0.08, -0.36 * math.cos(a))), at + Vector((0.29 * math.sin(a), -0.05, -0.32 * math.cos(a)))], [0.06, 0.045], 7))
-    joined('broken logs', ends, LOG_END, smooth=False)
-    turn = spin(-0.5)
-    p = lambda x, y, z: at + turn @ Vector((x, y, z))
-    put('moose neck', tube([at + Vector((0.02, 0.24, -0.12)), at + Vector((0, 0.0, -0.05)), p(0, -0.2, 0.05), p(0, -0.34, 0.13)], [0.3, 0.27, 0.19, 0.14], 18), MOOSE, smooth=True)
-    put('moose head', tube([p(0, -0.24, 0.16), p(0, -0.36, 0.13), p(0, -0.52, 0.03), p(0, -0.66, -0.09), p(0, -0.755, -0.16)], [0.1, 0.135, 0.112, 0.108, 0.075], 16), MOOSE, smooth=True)
-    put('moose muzzle', ball((0.115, 0.115, 0.1), p(0, -0.7, -0.13), turn @ Matrix.Rotation(0.6, 3, 'X'), 16, 11), MOOSE_NOSE, smooth=True)
-    put('moose lip', ball((0.08, 0.075, 0.05), p(0, -0.72, -0.225), turn, 12, 9), MOOSE_NOSE, smooth=True)
-    put('moose bell', tube([p(0, -0.34, -0.06), p(0.0, -0.36, -0.19), p(0.01, -0.35, -0.29)], [0.05, 0.036, 0.006], 9), MOOSE, smooth=True)
+def skis():
+    """On the logs to the right, where there is nothing else: a pair of skis, crossed, with their poles."""
+    y = BACK - 0.05
+    middle = Vector((2.1, y, 1.42))
     for s in (-1, 1):
-        put(f'moose nostril {s}', ball((0.022, 0.016, 0.028), p(0.054 * s, -0.795, -0.13), turn, 9, 7), DARK, smooth=True)
-        put(f'moose eye {s}', ball((0.05, 0.036, 0.05), p(0.088 * s, -0.455, 0.158), turn, 13, 10), EYE_WHITE, smooth=True)
-        # It looks at the table, along its nose.
-        put(f'moose pupil {s}', ball((0.027, 0.018, 0.029), p(0.09 * s - 0.012, -0.492, 0.16), turn, 10, 8), DARK, smooth=True)
-        put(f'moose lid {s}', ball((0.055, 0.042, 0.024), p(0.088 * s, -0.447, 0.196), turn @ Matrix.Rotation(0.3 * s, 3, 'Y'), 11, 8), MOOSE, smooth=True, exported=False)
-        put(f'moose ear {s}', ball((0.092, 0.024, 0.042), p(0.19 * s, -0.26, 0.21), turn @ Matrix.Rotation(-0.3 * s, 3, 'Y'), 11, 8), MOOSE, smooth=True)
-        # Antlers like two dishes, with their points; there is snow on them still, and the wall's own mugs.
-        root = p(0.075 * s, -0.27, 0.25)
-        put(f'antler stem {s}', tube([root, p(0.19 * s, -0.25, 0.33), p(0.3 * s, -0.25, 0.38)], [0.03, 0.028, 0.034], 9), ANTLER, smooth=True)
-        palm_ = [(0.27, 0.33), (0.4, 0.33), (0.51, 0.4), (0.53, 0.5), (0.45, 0.58), (0.36, 0.56), (0.28, 0.45)]
-        n = len(palm_)
-        put(f'antler {s}', shape([p(x * s, y, z) for y in (-0.275, -0.235) for x, z in palm_], [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]), ANTLER, bevel=0.012)
-        tines = [((0.5, 0.41), (0.6, 0.44)), ((0.53, 0.48), (0.62, 0.55)), ((0.5, 0.55), (0.56, 0.66)), ((0.43, 0.58), (0.45, 0.69)), ((0.35, 0.55), (0.34, 0.66))]
-        joined(f'antler points {s}', [tube([p(a * s, -0.255, b), p((a + c) / 2 * s, -0.27, (b + d) / 2), p(c * s, -0.27, d)], [0.022, 0.017, 0.003], 7) for (a, b), (c, d) in tines], ANTLER, smooth=True)
-        joined(f'antler snow {s}', [ball((0.055, 0.03, 0.022), p(x * s, -0.255, z), turn, 9, 6) for x, z in ((0.4, 0.585), (0.47, 0.57), (0.3, 0.41))], SNOW, smooth=True, exported=False)
-    put('hung mug', turned([(0.036, 0), (0.038, 0.004), (0.034, 0.08), (0.028, 0.08), (0.028, 0.02)], p(-0.4, -0.29, 0.21), 14, closed=False), ENAMEL, smooth=True)
-    put('hung mug handle', tube([p(-0.4, -0.29, 0.285), p(-0.4, -0.3, 0.33), p(-0.405, -0.27, 0.34)], 0.006, 6), ENAMEL, smooth=True, exported=False)
-    # A scarf, which somebody kind has lent it.
-    ring = lambda k, r: at + turn @ Vector((0, -0.12, 0.02)) + turn @ Matrix.Rotation(math.radians(24), 3, 'X') @ Vector((r * math.cos(k * math.pi / 10), 0, r * 1.02 * math.sin(k * math.pi / 10)))
-    put('scarf', tube([ring(k, 0.235) for k in range(21)], 0.05, 9), WOOL_RED, smooth=True)
-    put('scarf end', tube([p(-0.13, -0.22, -0.12), p(-0.16, -0.27, -0.3), p(-0.15, -0.27, -0.52)], [(0.05, 0.03), (0.075, 0.022), (0.08, 0.018)], 10), WOOL_RED, smooth=True)
-    for k in range(3):
-        put(f'scarf stripe {k}', tube([p(-0.158, -0.272, -0.34 - 0.07 * k), p(-0.156, -0.273, -0.365 - 0.07 * k)], [(0.079, 0.024), (0.08, 0.023)], 10), WOOL_CREAM, smooth=True, exported=False)
-    put('blown in', ball((0.3, 0.1, 0.04), (at.x + 0.25, BACK - 0.05, 0.01), None, 16, 8), SNOW, smooth=True)
+        lean = Matrix.Rotation(0.42 * s, 3, 'Y')
+        p = lambda x, z, out=0.0: middle + Vector((0, -0.016 * (s + 1) - out, 0)) + lean @ Vector((x, 0, z))
+        put(f'wall ski {s}', tube([p(0, -0.72), p(0, 0.5), p(0, 0.66, 0.012), p(0, 0.76, 0.05), p(0, 0.82, 0.1)], [(0.012, 0.046), (0.012, 0.043), (0.011, 0.043), (0.01, 0.036), (0.008, 0.012)], 8), PAINT_RED, smooth=True)
+        joined(f'wall ski bands {s}', [box((0.094, 0.006, 0.03), p(0, z, 0.014), lean) for z in (0.36, 0.42)], PAINT_CREAM, exported=False)
+        put(f'wall ski strap {s}', tube([p(-0.05, -0.06, 0.01), p(0, -0.05, 0.045), p(0.05, -0.06, 0.01)], [(0.02, 0.005)] * 3, 6), LEATHER, smooth=True)
+    for s in (-1, 1):
+        x = 2.1 + 0.62 * s
+        put(f'ski pole {s}', tube([(x, y - 0.01, 0.8), (x + 0.02 * s, y - 0.01, 2.02)], 0.011, 7), PINE_UP, smooth=True)
+        put(f'ski pole ring {s}', tube([Vector((x, y - 0.03, 0.9)) + Vector((0.055 * math.cos(a), -0.012 * math.sin(a), 0.055 * math.sin(a))) for a in [k * math.pi / 7 for k in range(15)]], 0.0055, 6), LEATHER, smooth=True, exported=False)
 
 
-def bear():
-    """Flat out on the boards, its chin on a cushion, in a nightcap."""
-    at = Vector((1.86, 0.78, 0))
-    turn = spin(-0.5)
-    p = lambda x, y, z: at + turn @ Vector((x, y, z))
-    put('bearskin', ball((0.62, 0.72, 0.12), p(0.15, 0.55, 0.05), turn, 22, 10), BEAR, smooth=True, wobble=0.03, subdivide=1)
-    for s in (-1, 1):
-        put(f'bear arm {s}', tube([p(0.34 * s, 0.2, 0.08), p(0.44 * s, -0.08, 0.07), p(0.4 * s, -0.27, 0.05)], [0.15, 0.125, 0.09], 11), BEAR, smooth=True)
-        joined(f'bear claws {s}', [tube([p(0.4 * s + dx, -0.33, 0.05), p(0.4 * s + dx, -0.39, 0.015)], [0.014, 0.002], 6) for dx in (-0.05, -0.017, 0.017, 0.05)], BONE, smooth=True, exported=False)
-    put('bear cushion', pillow((0.52, 0.42, 0.14), p(0, -0.16, 0.07), turn, across=9), WOOL_RED, smooth=True)
-    head = p(0, -0.1, 0.27)
-    q = lambda x, y, z: head + turn @ Vector((x, y, z))
-    put('bear head', ball((0.19, 0.185, 0.155), head, turn, 18, 13), BEAR, smooth=True)
-    put('bear muzzle', ball((0.095, 0.11, 0.075), q(0, -0.17, -0.045), turn, 14, 10), BEAR_NOSE, smooth=True)
-    put('bear nose', ball((0.04, 0.026, 0.028), q(0, -0.272, -0.02), turn, 11, 8), DARK, smooth=True)
-    for s in (-1, 1):
-        put(f'bear eye {s}', tube([q(0.05 * s, -0.172, 0.036), q(0.08 * s, -0.168, 0.022), q(0.11 * s, -0.146, 0.036)], 0.0075, 6), DARK, smooth=True)
-        put(f'bear ear {s}', ball((0.056, 0.03, 0.056), q(0.14 * s, 0.0, 0.125), turn, 11, 8), BEAR, smooth=True)
-    put('nightcap', tube([q(0, 0.02, 0.07), q(0.0, 0.02, 0.14), q(0.03, 0.02, 0.22), q(0.13, -0.02, 0.27), q(0.22, -0.05, 0.2)], [0.135, 0.128, 0.085, 0.05, 0.02], 14), WOOL_CREAM, smooth=True)
-    put('nightcap hem', tube([q(0.137 * math.cos(a), 0.02 + 0.137 * math.sin(a), 0.085) for a in [k * math.pi / 9 for k in range(19)]], 0.024, 7), WOOL_RED, smooth=True, exported=False)
-    put('nightcap bobble', ball((0.042,) * 3, q(0.235, -0.052, 0.165), None, 11, 8), WOOL_RED, smooth=True)
+def woodpile():
+    """Split logs for the stove, and a rag rug before them."""
+    own = random.Random(4)
+    at = Vector((2.05, 1.12, 0))
+    for row, count in enumerate((6, 5, 4)):
+        for k in range(count):
+            r = 0.076 * own.uniform(0.88, 1.08)
+            x, z = (k - (count - 1) / 2) * 0.162, 0.075 + row * 0.138
+            ends = [at + Vector((x + own.uniform(-0.01, 0.01), dy + own.uniform(-0.03, 0.03), z)) for dy in (-0.24, 0.24)]
+            put(f'firewood {row} {k}', tube(ends, r, 11), PINE_DEEP, smooth=False, bevel=0.006)
+            put(f'firewood end {row} {k}', turned([(0, 0.0), (r * 0.86, 0.0)], ends[0] + Vector((0, -0.003, 0)), 11, Matrix.Rotation(math.radians(90), 3, 'X'), closed=False), LOG_END, exported=False)
+    for k in range(5):
+        wide = 0.52 - 0.1 * k
+        put(f'rag rug {k}', turned([(0, 0.012 + 0.0015 * k), (wide, 0.012 + 0.0015 * k), (wide + 0.012, 0.0)], (1.72, 0.32, 0), 30, closed=False), (WOOL_RED, WOOL_CREAM, FUR_GREY, WOOL_CREAM, WOOL_RED)[k], smooth=True, exported=k == 0)
 
 
 def fittings():
@@ -211,8 +168,8 @@ def lights(made, lamp, aimed):
     for x in (-1.0, 1.05):
         made['fire'].append(lamp(f'lantern {x}', 'POINT', (x, BACK - 0.32, 1.7), 9, (1.0, 0.66, 0.34), shadow_soft_size=0.05))
     made['fire'].append(aimed(lamp('warm all over', 'AREA', (0.6, -2.6, 2.4), 26, (1.0, 0.72, 0.44), size=2.3), (0.6, 1.6, 1.2)))
-    made['fire'].append(aimed(lamp('on the moose', 'SPOT', (2.5, -1.9, 1.8), 130, (1.0, 0.74, 0.48), spot_size=0.5, spot_blend=0.8, shadow_soft_size=0.1), (2.0, 1.3, 1.5)))
-    made['fire'].append(aimed(lamp('on the bear', 'SPOT', (2.6, -1.8, 1.8), 80, (1.0, 0.68, 0.4), spot_size=0.45, spot_blend=0.9, shadow_soft_size=0.1), (1.86, 0.65, 0.25)))
+    made['fire'].append(aimed(lamp('on the skis', 'SPOT', (2.5, -1.9, 1.8), 26, (1.0, 0.74, 0.48), spot_size=0.5, spot_blend=0.8, shadow_soft_size=0.1), (2.0, 1.3, 1.5)))
+    made['fire'].append(aimed(lamp('on the woodpile', 'SPOT', (2.6, -1.8, 1.8), 16, (1.0, 0.68, 0.4), spot_size=0.45, spot_blend=0.9, shadow_soft_size=0.1), (1.86, 0.65, 0.25)))
     made['fire'].append(aimed(lamp('on the owl', 'SPOT', (-0.2, -1.2, 1.6), 30, (1.0, 0.76, 0.5), spot_size=0.35, spot_blend=0.9), (-0.56, BACK, 2.05)))
     made['moon'][1].data.energy = 7
 
@@ -289,8 +246,8 @@ def table():
 def build():
     walls()
     clock()
-    moose()
-    bear()
+    skis()
+    woodpile()
     fittings()
     seats()
     table()

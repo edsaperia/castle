@@ -1,6 +1,5 @@
-"""The fishermen's inn, on posts over the water: a room to themselves behind a curtain, or so they think. Painted boards, a porthole, nets, a surprised fish on
-the wall, a lobster who has hold of the plan, an ear trumpet coming through the curtain, and a hatch in the floor for the catch, which has
-come up to see for itself."""
+"""The fishermen's inn, on posts over the water: a room to themselves behind a curtain. Painted boards, a porthole, nets, a surprised
+fish on the wall, a little anchor on the plan, and a hatch in the floor for the catch, which is shut."""
 from kit import *
 
 RIGHT = 4.5     # the wall goes on past the picture's edge, for the table stands aside at home
@@ -13,25 +12,20 @@ WHITE_DEEP = stuff('white paint, along the depth', 0x8f8a78, 0xe3dcc6, 0.6, scal
 WHITE_UP = stuff('white paint, upright', 0x8f8a78, 0xe3dcc6, 0.6, scale=5, stretch=(9, 9, 1), bump=0.3, accent=0xc4bca4)
 DECK = stuff('deck', 0x3a2a1a, 0x9c7a50, 0.65, scale=5, stretch=(9, 1, 9), bump=0.35, accent=0x6d5232)
 VELVET = stuff('red curtain', 0x5d0d14, 0xb52a2c, 0.95, scale=12, bump=0.15, accent=0x8c1a20)
-HORN = stuff('trumpet', 0xb8791e, 0xffd270, 0.32, metallic=0.35, scale=8, bump=0.05, coat=0.5)
 ROPE = stuff('rope', 0x7a6038, 0xcbae74, 0.95, scale=34, stretch=(1, 1, 3), bump=0.7)
 NET = stuff('net', 0x8a744a, 0xd2b980, 0.95, scale=20, bump=0.3)
 FLOAT_GREEN = stuff('glass float', 0x1d6a5c, 0x7ed0b4, 0.06, scale=2, bump=0.02, coat=1)
 FLOAT_AMBER = stuff('amber float', 0x8a4c12, 0xf0a83c, 0.06, scale=2, bump=0.02, coat=1)
-LOBSTER = stuff('lobster', 0x8f1a10, 0xe8502c, 0.35, scale=16, bump=0.25, coat=0.5, accent=0xc9341e)
 FISH = stuff('fish', 0x35566e, 0xa9c4cc, 0.3, scale=18, stretch=(1, 1, 3), bump=0.25, coat=0.5, accent=0x6d93a4)
 FISH_PALE = stuff('fish belly', 0xc4bda6, 0xf0ead8, 0.4, scale=10, bump=0.1, coat=0.4)
 FIN = stuff('fin', 0x8a3a1c, 0xd87a3c, 0.5, scale=14, bump=0.2)
 EYE_WHITE = stuff('eye', 0xf2ead9, 0xfffaf0, 0.15, scale=3, bump=0, coat=1)
 EYE_DARK = stuff('pupil', 0x0a0604, 0x1a0e08, 0.08, scale=3, bump=0, coat=1)
-BOOT = stuff('boot', 0x120d0a, 0x3a2a20, 0.35, scale=8, bump=0.15, coat=0.4)
 LIFEBUOY = stuff('lifebuoy', 0xbfb7a4, 0xefe8d6, 0.7, scale=9, bump=0.15)
 LIFE_RED = stuff('lifebuoy red', 0x8c1a16, 0xc93a2c, 0.7, scale=9, bump=0.15)
 RUM = stuff('rum bottle', 0x2c1206, 0x7d3a12, 0.08, scale=3, bump=0.02, coat=1)
 LABEL = stuff('label', 0xb8a272, 0xe6d6a8, 0.9, scale=8, bump=0.1)
 LEMON = stuff('lemon', 0xc79a14, 0xf5d644, 0.45, scale=20, bump=0.25)
-SEAL = stuff('seal', 0x2c3440, 0x7a8896, 0.25, scale=6, bump=0.05, coat=0.8, accent=0x4e5a68)
-SEAL_PALE = stuff('seal muzzle', 0x8a8f94, 0xd8d8d0, 0.3, scale=8, bump=0.05, coat=0.6)
 WATER = stuff('water', 0x04181e, 0x1f6a72, 0.05, scale=3, bump=0.5, coat=1)
 SAIL = stuff('sails', 0xcdc3a6, 0xf4ecd6, 0.9, scale=9, bump=0.1)
 
@@ -107,24 +101,12 @@ def curtain():
     x0, x1, y, rod = 1.04, 2.95, 1.12, 2.13
     put('curtain rod', tube([(x0 - 0.06, y, rod), (RIGHT, y, rod)], 0.02, 10), BRASS, smooth=True)
     joined('curtain rings', [tube([(x0 + 0.02 + k * 0.132, y + 0.032 * math.cos(a), rod - 0.012 + 0.04 * math.sin(a)) for a in [j * math.pi / 6 for j in range(13)]], 0.006, 6) for k in range(15)], BRASS, smooth=True, exported=False)
-    # Two of them that do not quite meet.
+    # Two of them, drawn right across.
     gap = 1.93
     drape('curtain 1', x0, gap + 0.02, y, 0.09, rod - 0.04, VELVET, pleats=7, deep=0.055, seed=5, exported=False)
     drape('curtain 2', gap - 0.0, x1, y + 0.05, 0.09, rod - 0.04, VELVET, pleats=8, deep=0.055, seed=6, exported=False)
     flat('curtain flat', [(x0, y, 0.09), (x1, y, 0.09), (x1, y, rod - 0.04), (x0, y, rod - 0.04)], VELVET)
     put('dark beyond', shape([(x0 - 0.02, y + 0.16, 0), (RIGHT, y + 0.16, 0), (RIGHT, y + 0.16, rod), (x0 - 0.02, y + 0.16, rod)], [(0, 1, 2, 3)]), TEAL, exported=False)
-    # The trumpet, listening.
-    mouth, back = Vector((1.5, 0.86, 1.36)), Vector((gap + 0.02, y + 0.02, 1.47))
-    way = back - mouth
-    put('ear trumpet', tube([mouth, mouth + way * 0.05, mouth + way * 0.16, mouth + way * 0.36, mouth + way * 0.7, back], [0.118, 0.092, 0.056, 0.032, 0.021, 0.017], 22), HORN, smooth=True)
-    put('trumpet lip', tube([mouth + (way.normalized().orthogonal().normalized() * math.cos(a) + way.normalized().cross(way.normalized().orthogonal().normalized()) * math.sin(a)) * 0.118 for a in [k * math.pi / 12 for k in range(25)]], 0.0085, 8), HORN, smooth=True, exported=False)
-    put('trumpet dark', ball((0.088, 0.088, 0.088), mouth + way * 0.1, None, 14, 9), EYE_DARK, smooth=True, exported=False)
-    # The boots of whoever has it, and three fingers round the curtain's edge.
-    for s in (-1, 1):
-        x = gap + 0.02 + s * 0.13
-        put(f'boot {s}', ball((0.064, 0.15, 0.066), (x, y - 0.1, 0.058), spin(-0.12 * s), 14, 9), BOOT, smooth=True)
-        put(f'boot sole {s}', box((0.115, 0.27, 0.02), (x, y - 0.1, 0.012), spin(-0.12 * s)), BOOT, bevel=0.008, exported=False)
-    joined('fingers', [tube([(gap + 0.1, y - 0.0, 1.13 + k * 0.034), (gap + 0.04, y - 0.075, 1.132 + k * 0.034), (gap - 0.03, y - 0.06, 1.13 + k * 0.034)], [0.014, 0.017, 0.012], 9) for k in range(3)], HAM, smooth=True)
 
 
 def fittings():
@@ -191,31 +173,35 @@ def fittings():
     put('lamp glass', ball((0.046, 0.046, 0.066), (x, y, z + 0.115), None, 12, 9), glow('lamp glass', 0xffc46a, 14), smooth=True)['lit by'] = 'fire'
 
 
-def seal():
-    """In the hatch, with its flippers on the edge and somebody's supper in its mouth."""
+def hatch():
+    """In the floor, for the catch: shut, with a ring to lift it by. Behind it, on a crate, a lobster pot, empty, with its rope."""
     h = HATCH
     at = Vector((h['x'], h['y'], 0))
     edge = [box((h['wide'] + 0.12, 0.06, 0.05), at + Vector((0, s * (h['deep'] / 2 + 0.03), 0.02))) for s in (-1, 1)] + [box((0.06, h['deep'], 0.05), at + Vector((s * (h['wide'] / 2 + 0.03), 0, 0.02))) for s in (-1, 1)]
     joined('hatch edge', edge, WHITE_PAINT, bevel=0.01)
-    turn = spin(-0.45)
-    head, k = at + Vector((-0.03, -0.06, 0.62)), 1.28
-    p = lambda x, y, z: head + turn @ Vector((x, y, z)) * k
-    size = lambda *r: tuple(one * k for one in r)
-    put('seal neck', tube([at + Vector((0.06, 0.08, -0.33)), at + Vector((0.05, 0.05, 0.05)), at + Vector((0.0, 0.0, 0.36)), head], [0.27, 0.25, 0.185, 0.155], 18), SEAL, smooth=True)
-    put('seal head', ball(size(0.138, 0.15, 0.13), head, turn, 18, 13), SEAL, smooth=True)
-    for s in (-1, 1):
-        put(f'seal cheek {s}', ball(size(0.056, 0.05, 0.046), p(0.04 * s, -0.135, -0.03), turn, 12, 9), SEAL_PALE, smooth=True)
-        put(f'seal eye {s}', ball(size(0.031, 0.02, 0.033), p(0.068 * s, -0.118, 0.036), turn, 12, 9), EYE_DARK, smooth=True)
-        put(f'seal glint {s}', ball(size(0.0075, 0.005, 0.0075), p(0.06 * s, -0.138, 0.05), turn, 7, 5), EYE_WHITE, smooth=True, exported=False)
-        joined(f'seal whiskers {s}', [tube([p(0.05 * s, -0.17, -0.03 - 0.012 * j), p(0.12 * s, -0.19, -0.02 - 0.024 * j), p(0.18 * s, -0.17, -0.035 - 0.035 * j)], [0.0028, 0.002, 0.001], 5) for j in range(3)], EYE_WHITE, exported=False)
-        flipper = at + Vector((s * 0.3, -h['deep'] / 2 - 0.03, 0.055))
-        put(f'seal flipper {s}', tube([at + Vector((s * 0.2, -0.08, 0.12)), at + Vector((s * 0.27, -0.24, 0.1)), flipper, flipper + Vector((s * 0.03, -0.09, -0.004))], [(0.05, 0.04), (0.055, 0.03), (0.062, 0.018), (0.04, 0.008)], 11), SEAL, smooth=True)
-    put('seal nose', ball(size(0.024, 0.016, 0.018), p(0, -0.182, 0.0), turn, 10, 8), EYE_DARK, smooth=True)
-    # The supper, crosswise.
-    supper = [p(x, -0.165, -0.075 + 0.02 * math.cos(x * 9)) for x in (-0.17, -0.09, 0.0, 0.09, 0.15)]
-    put('supper', tube(supper, [0.015, 0.041, 0.049, 0.038, 0.015], 11), FISH, smooth=True)
-    put('supper tail', shape([p(-0.165, -0.165, -0.075), p(-0.235, -0.16, -0.03), p(-0.215, -0.162, -0.075), p(-0.235, -0.16, -0.125)], [(0, 1, 2, 3)]), FIN)
-    put('supper eye', ball(size(0.009, 0.006, 0.009), p(0.115, -0.196, -0.06), turn, 7, 5), EYE_WHITE, smooth=True, exported=False)
+    for k in range(4):
+        put(f'hatch board {k}', box((h['wide'] / 4 - 0.006, h['deep'], 0.03), at + Vector((h['wide'] * (k - 1.5) / 4, 0, 0.008))), DECK, bevel=0.005)
+    put('hatch ring', tube([at + Vector((-0.2 + 0.045 * math.cos(a), -0.2 + 0.045 * math.sin(a), 0.032)) for a in [k * math.pi / 8 for k in range(17)]], 0.008, 7), BRASS, smooth=True)
+    # The pot: a floor of laths, four hoops, laths along them, and net between.
+    turn = spin(-0.35)
+    p = lambda x, y, z: at + Vector((0.12, 0.42, 0.36)) + turn @ Vector((x, y, z))
+    for z in (0.06, 0.175, 0.29):
+        for k, (dx, dy, broad, thick) in enumerate(((0, -0.19, 0.62, 0.02), (0, 0.19, 0.62, 0.02), (-0.3, 0, 0.02, 0.38), (0.3, 0, 0.02, 0.38))):
+            put(f'pot crate {z} {k}', box((broad, thick, 0.1), p(dx, dy, z - 0.36), turn), WHITE_PAINT if z > 0.1 else DECK, bevel=0.005)
+    put('pot crate lid', box((0.64, 0.42, 0.022), p(0, 0, -0.011), turn), DECK, bevel=0.005)
+    long, wide, high = 0.29, 0.18, 0.3
+    hoop = lambda x, a, less=1.0: p(x, -wide * less * math.cos(a), high * less * math.sin(a) + 0.02)
+    wood = [tube([hoop(x, k * math.pi / 10) for k in range(11)], 0.0105, 7) for x in (-long, -long / 3, long / 3, long)]
+    wood += [tube([hoop(-long, a), hoop(long, a)], 0.0085, 6) for a in (0.0, 0.62, 1.2, 1.94, 2.52, math.pi)]
+    joined('lobster pot', wood, OAK_UP, smooth=True)
+    joined('lobster pot floor', [box((long * 2 + 0.03, 0.03, 0.012), p(0, y, 0.01), turn) for y in (-0.13, -0.065, 0.0, 0.065, 0.13)], OAK_UP, exported=False)
+    net = [tube([hoop(-long + 0.045 * k + 0.09 * s * j / 6, math.pi * (0.03 + 0.94 * j / 6), 0.97) for j in range(7)], 0.0028, 4) for k in range(13) for s in (-1, 1) if abs(-long + 0.045 * k + 0.09 * s) <= long]
+    net += [tube([hoop(e, a, 0.97), hoop(e, math.pi - a, 0.97)], 0.0028, 4) for e in (-long, long) for a in (0.3, 0.6, 0.95, 1.25)]
+    net += [tube([p(e, y, 0.02), p(e, y, 0.02 + high * math.sqrt(max(0, 1 - (y / wide) ** 2)))], 0.0028, 4) for e in (-long, long) for y in (-0.12, -0.06, 0.0, 0.06, 0.12)]
+    joined('lobster pot net', net, NET, exported=False)
+    # Its rope hangs down before the crate, in a hank.
+    hank = [p(0.12 + 0.05 * math.sin(k * math.pi / 6) + 0.004 * (k // 12), -0.225, -0.13 + 0.12 * math.cos(k * math.pi / 6)) for k in range(49)]
+    put('lobster pot rope', tube([p(long / 3, -wide, 0.03), p(0.12, -0.2, 0.01)] + hank, 0.0105, 7), ROPE, smooth=True, exported=False)
 
 
 def lights(made, lamp, aimed):
@@ -224,7 +210,7 @@ def lights(made, lamp, aimed):
         one.data.color = (1.0, 0.6, 0.27)
     made['fire'].append(lamp('ship lamp', 'POINT', (1.3, 0.78, 1.84), 30, (1.0, 0.66, 0.32), shadow_soft_size=0.05))
     made['fire'].append(aimed(lamp('lamplight all over', 'AREA', (0.2, -2.4, 2.4), 26, (1.0, 0.76, 0.48), size=2.4), (0.2, 1.7, 1.3)))
-    made['fire'].append(aimed(lamp('on the seal', 'SPOT', (1.3, -1.7, 1.9), 60, (1.0, 0.74, 0.46), spot_size=0.4, spot_blend=0.9, shadow_soft_size=0.1), (HATCH['x'], HATCH['y'], 0.45)))
+    made['fire'].append(aimed(lamp('on the hatch', 'SPOT', (1.3, -1.7, 1.9), 22, (1.0, 0.74, 0.46), spot_size=0.4, spot_blend=0.9, shadow_soft_size=0.1), (HATCH['x'], HATCH['y'], 0.45)))
     # The moon comes up off the water too.
     made['moon'][1].data.energy = 9
     made['moon'].append(aimed(lamp('off the water', 'SPOT', (WINDOW['x'], BACK + 0.6, 1.3), 90, (0.45, 0.85, 0.95), spot_size=1.1, spot_blend=0.7), (-0.9, -0.4, 2.3)))
@@ -262,37 +248,20 @@ def seats():
         put(f'empty cask hoop {h}', turned([(0.18 * r + 0.003, 0.44 * h - 0.014), (0.18 * r + 0.009, 0.44 * h - 0.014), (0.18 * r + 0.009, 0.44 * h + 0.014), (0.18 * r + 0.003, 0.44 * h + 0.014)], (0.62, -1.18, 0), 22, closed=False), BRASS, 'front', exported=False)
 
 
-def lobster():
-    """It has the far corner of the plan, and does not mean to give it back."""
-    hold = on_table(PLAN['wide'] / 2 - 0.045, PLAN['high'] / 2 - 0.05) + Vector((0, 0, 0.012))
-    head = hold + Vector((0.1, 0.105, 0.028))
-    turn = spin(math.atan2(-0.105, -0.1) + math.pi / 2 + math.pi)  # its nose to the plan
-    p = lambda x, y, z: head + turn @ Vector((x, y, z))
-    # Its -y is ahead of it.
-    put('lobster back', ball((0.036, 0.062, 0.034), p(0, 0, 0), turn, 14, 10), LOBSTER, 'front', smooth=True)
-    tail = [(0.031, 0.062, 0.0), (0.028, 0.09, -0.002), (0.025, 0.115, -0.006), (0.021, 0.136, -0.012)]
-    for k, (r, y, z) in enumerate(tail):
-        put(f'lobster tail {k}', ball((r, 0.02, r * 0.86), p(0, y, z), turn, 12, 8), LOBSTER, 'front', smooth=True)
-    joined('lobster fan', [ball((0.013, 0.026, 0.004), p(0.026 * s, 0.166 - 0.006 * abs(s), -0.018), turn @ Matrix.Rotation(-0.5 * s, 3, 'Z'), 9, 6) for s in (-1, -0.4, 0.4, 1)], LOBSTER, 'front', smooth=True)
+def anchor():
+    """A small iron anchor holds down the far corner of the plan, and leaves rust on it."""
+    hold = on_table(PLAN['wide'] / 2 - 0.045, PLAN['high'] / 2 - 0.05) + Vector((0, 0, 0.017))
+    turn = spin(-0.75)      # its crown on the paper, its shank away from it to the far right
+    p = lambda x, y, z=0.0: hold + turn @ Vector((x, y, z))
+    iron = [tube([p(0, -0.012), p(0, 0.17)], [0.0115, 0.0085], 9)]
+    iron.append(tube([p(0.085 * math.sin(a), 0.072 - 0.088 * math.cos(a)) for a in [-1.25 + k * 0.25 for k in range(11)]], [0.005, 0.0075, 0.009, 0.0105, 0.0115, 0.012, 0.0115, 0.0105, 0.009, 0.0075, 0.005], 9))
     for s in (-1, 1):
-        # One claw shut on the paper, the other up, for anyone who has something to say about it.
-        if s < 0:
-            elbow, wrist, claw = p(-0.055, -0.055, 0.0), p(-0.036, -0.09, -0.008), hold + Vector((0.012, 0.012, 0.012))
-        else:
-            elbow, wrist, claw = p(0.066, -0.045, 0.02), p(0.076, -0.07, 0.06), p(0.07, -0.082, 0.112)
-        put(f'lobster arm {s}', tube([p(0.026 * s, -0.036, 0.0), elbow, wrist], [0.008, 0.0095, 0.009], 8), LOBSTER, 'front', smooth=True)
-        way = (claw - wrist).normalized()
-        out = way.cross(Vector((0, 0, 1)) if s < 0 else (hold - head)).normalized()
-        put(f'lobster palm {s}', tube([wrist, wrist.lerp(claw, 0.4), claw], [0.009, 0.0215, 0.016], 10), LOBSTER, 'front', smooth=True)
-        for j in (-1, 1):
-            spread = 0.004 if s < 0 else 0.015
-            put(f'lobster finger {s} {j}', tube([claw - way * 0.006 + out * 0.01 * j, claw + way * 0.022 + out * (0.012 + spread) * j, claw + way * 0.045 + out * spread * j], [0.011, 0.0085, 0.002], 8), LOBSTER, 'front', smooth=True)
-        put(f'lobster stalk {s}', tube([p(0.014 * s, -0.05, 0.018), p(0.019 * s, -0.062, 0.04)], 0.0035, 6), LOBSTER, 'front', smooth=True, exported=False)
-        put(f'lobster eye {s}', ball((0.0085, 0.0085, 0.0085), p(0.02 * s, -0.064, 0.044), None, 9, 7), EYE_DARK, 'front', smooth=True)
-        put(f'feeler {s}', tube([p(0.01 * s, -0.058, 0.01), p(0.05 * s, -0.1, 0.07), p(0.11 * s, -0.075, 0.1), p(0.16 * s, 0.0, 0.085)], [0.0028, 0.002, 0.0015, 0.0008], 5), LOBSTER, 'front', smooth=True, exported=False)
-        for k in range(3):
-            y = -0.02 + k * 0.024
-            put(f'lobster leg {s} {k}', tube([p(0.03 * s, y, -0.008), p(0.062 * s, y + 0.004, 0.006), p(0.082 * s, y + 0.012, -0.03)], [0.0045, 0.0035, 0.0018], 6), LOBSTER, 'front', smooth=True, exported=False)
+        o = p(0.077 * s, 0.03)
+        iron.append(shape([o + turn @ Vector(c) for c in ((0.017 * s, 0.034, 0), (-0.03 * s, -0.002, 0.006), (0.021 * s, -0.012, 0.006), (-0.03 * s, -0.002, -0.006), (0.021 * s, -0.012, -0.006))], [(0, 1, 2), (0, 4, 3), (1, 3, 4, 2), (0, 3, 1), (0, 2, 4)]))
+    iron.append(tube([p(0.026 * math.cos(a), 0.196 + 0.026 * math.sin(a)) for a in [k * math.pi / 8 for k in range(17)]], 0.0055, 7))
+    joined('anchor', iron, IRON, 'front', smooth=True)
+    put('anchor stock', tube([p(-0.07, 0.145), p(0, 0.145), p(0.07, 0.145)], [0.0075, 0.0105, 0.0075], 9), OAK, 'front', smooth=True)
+    put('anchor rope', tube([p(0.0, 0.215, -0.004), p(0.045, 0.25, -0.008), p(0.1, 0.23, -0.009), p(0.11, 0.18, -0.009), p(0.075, 0.165, -0.004)], 0.0065, 7), ROPE, 'front', smooth=True)
 
 
 def table():
@@ -316,7 +285,7 @@ def table():
         put('candle saucer', turned([(0.0, 0.0), (0.07, 0.0), (0.1, 0.014), (0.108, 0.024), (0.098, 0.018), (0.0, 0.008)], (x, y, z + 0.002), 26, closed=False), PEWTER, 'front', smooth=True)
         put('candle bottle', turned([(0.052, 0.008), (0.056, 0.02), (0.056, 0.075), (0.05, 0.082), (0.044, 0.075)], (x, y, z + 0.002), 22, closed=False), FLOAT_GREEN, 'front', smooth=True)
     candle(holder)
-    lobster()
+    anchor()
 
     mug("fox's mug", (-0.63, -0.36, top), COPPER, turn=2.4, high=0.13, wide=0.054)
     mug("mouse's mug", (-0.2, 0.52, top), BRASS, turn=1.9, high=0.075, wide=0.038)
@@ -348,6 +317,6 @@ def build():
     walls()
     curtain()
     fittings()
-    seal()
+    hatch()
     seats()
     table()

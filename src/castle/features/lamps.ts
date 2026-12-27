@@ -1,8 +1,12 @@
 // The castle's lamps: chandeliers, candelabra, torches and fires.
 import * as THREE from 'three';
+import { plantOf } from '../../materials/housePlants';
 import { feature } from '../feature';
+import { wallByGate } from '../housePlants';
 import { CANDELABRUM_RADIUS, FIREPLACE_BLOCK, placeLamps, type Lamp } from '../lamps';
 import { createLampShapes, createLampsView } from '../lampsView';
+import { isOnGround, outerWalls } from '../outerWalls';
+import { isRoom } from '../storeys';
 
 declare module '../feature' {
   interface Made { lamps: readonly Lamp[] }
@@ -19,7 +23,13 @@ function lampSolid({ kind, at: [x, y, z], facing }: Lamp): THREE.BufferGeometry[
 export const lamps = feature({
   name: 'lamps',
 
-  make: placeLamps,
+  make(castle) {
+    const { plan } = castle;
+    if (plantOf(plan.recipe.house) !== 'vine') return placeLamps(castle);
+    const { edge: [p, q] } = plan.gates[0];
+    const plantWall = wallByGate(outerWalls(castle), [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], (wall) => wall.holes.length === 0 && isOnGround(wall, castle) && !isRoom(castle.storeys.at(1, wall.cell)));
+    return placeLamps({ ...castle, plantWall });
+  },
   lights: (own) => own,
   solids: (own) => own.flatMap(lampSolid),
 

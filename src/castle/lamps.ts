@@ -45,6 +45,8 @@ const LANTERN_HEIGHT = { gatehouse: 1.5, porch: 1.6 } as const;
 const OVER_DOORS = 1.78;
 /** Round the front of a gatehouse's towers, from straight out towards the gate between them, in radians. */
 const ON_DRUM = 0.35;
+/** Under a vine's lowest arm, beside its trunk, to shine up into its leaves. */
+const BY_VINE = { aside: 0.45, height: 0.88 } as const;
 /** Beside an open window, clear of its casement, which is folded back; and its flame is so high over the sill. */
 const BY_WINDOW = { aside: 0.95, up: 0.75 } as const;
 
@@ -86,11 +88,13 @@ export interface LampOptions {
   hasWindow(floor: number, cell: string, side: number): boolean;
   workRooms: WorkRooms;
   windows: readonly CastleWindow[];
+  /** The wall with a plant that needs a lantern to be seen by, on the darkest of castles. */
+  plantWall?: Pick<Side, 'from' | 'to'>;
   /** The window that a heist's climber comes in by. */
   climbTo?: ClimbWindow;
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, plantWall }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -302,10 +306,21 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return [lamp('Lantern', null, [middle[0] + along[0] * aside - inwards[0] * HALF_WALL, middle[1] + along[1] * aside - inwards[1] * HALF_WALL, window.foot + BY_WINDOW.up - LANTERN.light], Math.atan2(-inwards[1], -inwards[0]))];
   }
 
+  /** A lantern beside the vine nearest the front gate, for its leaves are lost in the dark otherwise. */
+  function plantLantern(): Lamp[] {
+    if (!plantWall) return [];
+    const { from, to } = plantWall;
+    const [along, middle]: [Point, Point] = [direction(from, to), [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]];
+    // The open is on the left of the way along it.
+    const out = leftOf(along);
+    const [aside, far] = [Math.min(BY_VINE.aside, distance(from, to) / 2 - 0.25), HALF_WALL];
+    return [lamp('Lantern', null, [middle[0] + along[0] * aside + out[0] * far, middle[1] + along[1] * aside + out[1] * far, BY_VINE.height], Math.atan2(out[1], out[0]))];
+  }
+
   /** The lamps in the open. Where the lanterns leave too few for two torches at every other gate, each has one. */
   function outdoorLamps(): Lamp[] {
     if (!plan.gates.length) return windowLantern();
-    const front = [...gateLanterns(), ...(entrancesOf(plan)[0].kind === 'plain' ? [] : gateTorches(0)), ...windowLantern()];
+    const front = [...gateLanterns(), ...(entrancesOf(plan)[0].kind === 'plain' ? [] : gateTorches(0)), ...windowLantern(), ...plantLantern()];
     const others = plan.gates.slice(1).map((_, i) => gateTorches(i + 1));
     const each = front.length + 2 * others.length > MOST_LAMPS_OUTSIDE ? 1 : 2;
     return [...front, ...others.flatMap((torches) => torches.slice(0, each))];

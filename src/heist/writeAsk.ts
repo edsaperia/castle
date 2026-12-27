@@ -2,7 +2,7 @@
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
 import { DEFAULT_RECIPE, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
-import type { Climb, CriticalPlace, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
@@ -83,11 +83,25 @@ function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): Critic
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, feature: GrandFeature = 'none', hasClimbingTower = false): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, crossings = 0, feature: GrandFeature = 'none', hasClimbingTower = false): HeistAsk {
+  const own = askIn(null, seed, crewSize, roundsAsked, loot, frees, crossings, feature, hasClimbingTower);
+  if (!crossings || isForWorker(own)) return own;
+  // With somebody to cross, another order of turns than the one rolled, if that has Dog and another of them stop in one room.
+  return ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize))).map((order) => askIn(order, seed, crewSize, roundsAsked, loot, frees, crossings, feature, hasClimbingTower)).find(isForWorker) ?? own;
+}
+
+/** Whether its first crossing is a room where Dog stops, and then another. */
+const isForWorker = ({ places }: HeistAsk) => places?.[0]?.by[0].who === WORKERS[0] && 'at' in places[0].by[1];
+
+const ordersOf = <T,>(items: readonly T[]): T[][] => (items.length ? items.flatMap((one, i) => ordersOf([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [one, ...rest])) : [[]]);
+
+/** The ask with the turns after the first of them in an order, or as they are rolled. */
+function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number, roundsAsked: number, loot: LootChoice, frees: Captive | null, crossings: number, feature: GrandFeature, hasClimbingTower: boolean): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
-  const turns = [crew[0], ...shuffled(crew.slice(1), rng)];
+  const rolled = shuffled(crew.slice(1), rng);
+  const turns = [crew[0], ...(order ?? rolled)];
   const stops: HeistStop[] = crew.map((who, i) => {
     const { wayIn, purpose, height } = WAY_IN[who];
     // The secret passage is found once the castle is done, and the window to climb to as it is dressed: no other try is made for them.
@@ -132,7 +146,7 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
   // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
   const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
-  const places = feature === 'none' ? [] : [placeFor(feature, stops)];
+  const features = feature === 'none' ? [] : [placeFor(feature, stops)];
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {
@@ -142,7 +156,64 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
     });
   });
-  return { stops, ways, dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
+  const places = [...crossingsIn(stops, ways, crossings, features.flatMap(({ by }) => by.flatMap((use) => ('at' in use ? [use.at] : [])))), ...features];
+  // The room that they come through is one thing more on their way, and so may be a corridor to it.
+  const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
+  return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
+}
+
+/** Whose work is for whoever comes after, and who comes: the first of these before the next. */
+const WORKERS: readonly CrewName[] = ['dachshund', 'fox', 'mouse', 'bat'];
+const COMERS: readonly CrewName[] = ['mouse', 'bat', 'fox', 'dachshund'];
+/** Rooms that nobody goes through on the way to another, or that are found on the finished castle. */
+const NO_CROSSING: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber', 'way', 'crown room', 'dungeon']);
+
+/**
+ * Rooms where one of the crew has a beat and another comes through on a later one (#94, "A"): Dog's first, for what Dog
+ * moves is in somebody's way. Not where the castle's grand feature is `taken`. Only where the other's way goes over the same heights, and no more than one for each pair of them.
+ */
+function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], most: number, taken: readonly string[]): CriticalPlace[] {
+  const places: CriticalPlace[] = [];
+  const height = (id: string) => LEVELS.indexOf(stops.find((stop) => stop.id === id)!.where.height);
+  const [used, met] = [new Set<string>(taken), new Set<string>()];
+  // Only who comes second takes anything there. What a round has to give is not lost for it: in one round the two change rooms, if the first's was the one with something.
+  const isSpare = (stop: HeistStop) => !stop.thing || stops.some((other) => other !== stop && other.round === stop.round && other.thing);
+  const swapped = (stop: HeistStop, other: HeistStop) => {
+    if (!stop.thing || other.thing || stop.round !== other.round) return;
+    const [first, second] = [stop, other].map(({ purpose, isOnly, thing }) => ({ purpose, isOnly, thing }));
+    Object.assign(stop, second);
+    Object.assign(other, first);
+    delete stop.thing;
+  };
+  const canBeAt = (stop: HeistStop) => !stop.wayIn && !stop.playedBy && !NO_CROSSING.has(stop.purpose) && !used.has(stop.id);
+  const add = (stop: HeistStop, use: PlaceUse) => {
+    places.push({ id: `p${places.length + 1}`, is: 'crossing', by: [{ who: stop.who, at: stop.id }, use], where: { height: stop.where.height }, least: { squares: [3, 3] }, rank: 'would like' });
+    used.add(stop.id);
+    if ('at' in use) used.add(use.at);
+    met.add([stop.who, use.who].sort().join());
+  };
+  const later = (stop: HeistStop) => stops.slice(stops.indexOf(stop) + 1);
+  for (const who of WORKERS) for (const isShared of [true, false]) for (const comer of COMERS) for (const stop of stops) {
+    if (places.length >= most || stop.who !== who || comer === who || met.has([who, comer].sort().join())) continue;
+    if (isShared) {
+      // One room for a stop of each, which makes nothing longer for the second of them: they come to where the first has been.
+      // It is the second's room, so the first's can have been any but one that is found on the finished castle.
+      if (stop.wayIn || stop.playedBy || used.has(stop.id) || ['way', 'crown room', 'dungeon'].includes(stop.purpose)) continue;
+      const other = later(stop).find((one) => one.who === comer && canBeAt(one) && one.where.height === stop.where.height && (isSpare(stop) || (one.round === stop.round && !NO_CROSSING.has(stop.purpose))));
+      if (!other) continue;
+      if (!isSpare(stop)) swapped(stop, other);
+      delete stop.thing;
+      add(stop, { who: comer, at: other.id });
+      continue;
+    }
+    if (!canBeAt(stop)) continue;
+    // Else a room of the first's that the way of the second leads through.
+    const at = LEVELS.indexOf(stop.where.height);
+    const way = ways.find(({ from, to }) => later(stop).some((one) => one.id === to && one.who === comer)
+      && Math.min(height(from), height(to)) <= at && Math.max(height(from), height(to)) >= at && ![from, to].some((id) => stops.find((one) => one.id === id)!.purpose === 'dungeon'));
+    if (way) add(stop, { who: comer, from: way.from, to: way.to });
+  }
+  return places;
 }
 
 /**
@@ -164,5 +235,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none') };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none') };
 }

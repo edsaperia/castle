@@ -46,6 +46,8 @@ const CUTS = 1.1;
 const PASSES = 0.9;
 /** One who walks a way looks so far on along it. */
 const LOOKS = 0.7;
+/** One who cuts across so much of a turn has so much room beside it, 4 cm. */
+const CROOK = 0.02;
 /** The floor under it is flat to this. */
 const FLAT = 0.01;
 
@@ -140,6 +142,13 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
   const isClearOfDoors = (x: number, y: number, room: string, radius: number, wayIn: number) => walked.every(({ path }) => path.every((id, i) =>
     graph.kind[id] !== 'way' || Math.hypot(graph.x[id] - x, graph.y[id] - y) > radius + (path.slice(i + 1, i + 3).some((next) => graph.room[next] === room) ? wayIn : APART.doorway)));
 
+  /** Whether it is out of the crook of every turn: whoever only looks a little way on along a way cuts across that, and has no room to go round what stands there. */
+  const isClearOfCrooks = (x: number, y: number, floor: number, radius: number) => walked.every(({ at, steps }) => steps.every(({ s, x: px, y: py, height: here }) => {
+    if (here === undefined || Math.abs(here - floor) > 1 || Math.hypot(px - x, py - y) > PASSES + LOOKS) return true;
+    const on = at(s + LOOKS);
+    return offLine(x, y, px, py, on.x, on.y) >= radius + BODY_RADIUS + CROOK;
+  }));
+
   // Those that the castle has stand where they always did, a hand's breadth from the wall; but not in a small side room
   // where nobody would have room to go by.
   for (const { at: [x, y, z], facing, room } of suits) {
@@ -176,7 +185,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
         const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6
           && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, begins, APART.starts)
-          && isClearOfDoors(x, y, on.room, radius, wayIn) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
+          && isClearOfDoors(x, y, on.room, radius, wayIn) && isClearOfCrooks(x, y, floor, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
         if (!best) return undefined;
         const spot = { x: best.x, y: floor, z: -best.y };
         // Armour looks at whoever comes by.

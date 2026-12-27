@@ -10,13 +10,13 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, shown larger, in place of an ordinary line. */ offer?: OfferView }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
 
 /** The countdown as shown: seconds left, and the last addition with how long ago it was made. */
-export interface CountdownView { left: number; added?: { seconds: number; ago: number }; lost?: { seconds: number; ago: number } }
+export interface CountdownView { left: number; added?: { seconds: number; ago: number }; lost?: { seconds: number; ago: number }; /** The heist's first addition: said in words. */ isFirst?: boolean }
 
 export interface HeistHud {
   /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
@@ -26,6 +26,9 @@ export interface HeistHud {
   countdown(view: CountdownView | undefined): void;
   hide(): void;
 }
+
+/** How long the first of the time added is shown, in words, in seconds. */
+const FIRST_SHOWN = 6;
 
 /** How long the words stay on the road before they fade, in seconds. */
 const ON_THE_ROAD = 5;
@@ -48,9 +51,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   face.id = 'heist-countdown';
   face.setAttribute('aria-live', 'off');
   face.hidden = true;
-  const [digits, plus] = [document.createElement('span'), document.createElement('span')];
-  [digits.className, plus.className] = ['heist-time', 'heist-added'];
-  face.append(digits, plus);
+  const [digits, plus, why] = ['heist-time', 'heist-added', 'heist-why'].map((name) => { const own = document.createElement('span'); own.className = name; return own; });
+  why.textContent = 'time for this scene';
+  face.append(digits, plus, why);
   page.append(face);
   let [faceShown, left] = ['', 0];
   let fading: ReturnType<typeof setTimeout> | undefined;
@@ -64,7 +67,6 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...build());
-    box.classList.toggle('is-offer', key.startsWith('offer'));
     box.classList.remove('faded');
     clearTimeout(fading);
     if (key.startsWith('waiting') || key.startsWith('making')) fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
@@ -102,22 +104,12 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running' && told?.offer) {
-        // The biggest choice in the game: larger, and plain at a glance.
-        const { held, next, time: inHand, way } = told.offer;
-        const side = (title: string, what: string, className: string) => {
-          const own = document.createElement('div');
-          own.className = `heist-way ${className}`;
-          own.append(line(title, 'heist-way-title'), line(what, 'heist-way-what'));
-          return own;
-        };
-        const sides = document.createElement('div');
-        sides.className = 'heist-ways';
-        sides.append(side('Leave', held, 'is-out'), side('Go deeper', next, 'is-deeper'));
-        return fill(`offer ${told.words} ${way.join('|')} ${inHand}`, () => [
-          line('Leave now, or go deeper?', 'heist-offer-title'),
-          sides,
-          line(inHand, 'heist-offer-time'),
+        // Answered by walking: the choice was told on the plan, so here is only the way to each, no larger than any other line.
+        const { way, time: inHand } = told.offer;
+        return fill(`offer ${way.join('|')} ${inHand}`, () => [
+          line('Leave now, or go deeper?', 'heist-line'),
           ...way.map((words) => line(words, 'heist-offer-way')),
+          line(inHand, 'heist-clock'),
         ]);
       }
       if (clock.state === 'running') {
@@ -125,7 +117,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         // Where the beat is going, so that every line is a step towards something named.
         const place = names()?.get(plan.beats[clock.beat].where.room);
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
-        const goal = place ? `: to ${called(place)}${climb}` : '';
+        const beat = plan.beats[clock.beat];
+        const goal = beat.kind === 'out' ? `: ${beat.words[0].toLowerCase()}${beat.words.slice(1, -1)}` : place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}${held}`, () => [
@@ -158,7 +151,10 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
       // What a crash took off, unless something was added since.
       const isLost = view.lost !== undefined && view.lost.ago < COUNTDOWN.shown && !(isAdded && view.added!.ago < view.lost.ago);
-      const beside = isLost ? `−${view.lost!.seconds}` : isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      // The first time, what it is for as well, and for longer.
+      const isFirst = view.isFirst === true && view.added !== undefined && view.added.ago < FIRST_SHOWN;
+      const beside = isLost ? `−${view.lost!.seconds}` : isFirst || isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      why.hidden = !isFirst || isLost;
       const key = `${clockFace(view.left)} ${beside} ${view.left <= COUNTDOWN.low}`;
       if (key === faceShown) return;
       // A new addition flies in, from below.

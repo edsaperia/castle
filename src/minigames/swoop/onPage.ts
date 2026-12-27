@@ -6,6 +6,7 @@ import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
+import { bowSeat } from '../bowSeat';
 import { craned } from '../crane';
 import { findHall, type Hall } from './hall';
 import { overHall, underFinger } from './picture';
@@ -18,8 +19,6 @@ import { INTRO, resultWords, saysNow, taskOf } from './words';
 const MIDDLE = metres(0.7);
 /** Behind him as he flies: so far, so high over him, and how quickly it follows; and how long the camera takes down and up. */
 const CHASE = { back: metres(3.1), over: metres(1.5), ahead: metres(2.6), follows: 5 } as const;
-/** The bow is seen from so far, at the height of his chest. */
-const BOW = { far: metres(2.8), chest: metres(0.8) } as const;
 const COMES = 1.15;
 const OFF_STONE = metres(0.25);
 
@@ -38,24 +37,10 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
 
   /** Where the eye was as he came to the end of the line. From there it goes to `box`, where nothing is between it and him, and he takes his bow to it. */
   let stays: View | undefined;
-  let box: { x: number; y: number; z: number } | undefined;
-  /** The nearest to where the eye is of the places round him with room enough before him. */
-  function boxFor({ x, y, z }: View) {
-    const { ends } = run;
-    const chest = ends.y + BOW.chest;
-    const now = Math.atan2(x - ends.x, z - ends.z);
-    const all = Array.from({ length: 24 }, (_, i) => {
-      const way = now + (i * Math.PI) / 12;
-      const [dx, dz] = [Math.sin(way), Math.cos(way)];
-      const far = Math.min(BOW.far, (level.cast?.(ends.x, chest, ends.z, dx, 0, dz, BOW.far + OFF_STONE)?.distance ?? Infinity) - OFF_STONE);
-      return { x: ends.x + dx * far, y: chest + metres(0.15), z: ends.z + dz * far, worth: far / BOW.far - Math.abs(turnBy(now, way)) * 0.12 };
-    });
-    const best = all.reduce((a, b) => (b.worth > a.worth ? b : a));
-    const [dx, dy, dz] = [best.x - x, best.y - y, best.z - z];
-    const far = Math.hypot(dx, dy, dz);
-    // With stone on the way there, it is a cut.
-    const isShut = far > 0.01 && (level.cast?.(x, y, z, dx / far, dy / far, dz / far, far)?.distance ?? Infinity) < far;
-    if (isShut) stays = { ...stays!, x: best.x, y: best.y, z: best.z, yaw: Math.atan2(best.x - run.at.x, best.z - run.at.z), pitch: 0 };
+  let box: ReturnType<typeof bowSeat> | undefined;
+  function boxFor(from: View) {
+    const best = bowSeat(level, run.ends, from);
+    if (best.isCut) stays = { ...from, x: best.x, y: best.y, z: best.z, yaw: Math.atan2(best.x - run.at.x, best.z - run.at.z), pitch: 0 };
     return best;
   }
 
@@ -101,8 +86,8 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     get body() {
       const { at, yaw, doing: does } = run;
       const isUp = does === 'flies' || at.y > hall.floor + 0.02;
-      // Down, he turns to whoever is looking.
-      const faces = !isUp && stays && does !== 'draws' ? Math.atan2(-(stays.x - at.x), -(stays.z - at.z)) : yaw;
+      // Down, he turns to whoever is looking, until it is over.
+      const faces = !isUp && stays && does !== 'draws' && !run.result ? Math.atan2(-(stays.x - at.x), -(stays.z - at.z)) : yaw;
       return { x: at.x, y: isUp ? Math.max(hall.floor, at.y - MIDDLE * Math.min(1, (at.y - hall.floor) / MIDDLE)) : at.y, z: at.z, yaw: faces, standing: !isUp, vy: 0, doing: doing() };
     },
     camera(seconds) {

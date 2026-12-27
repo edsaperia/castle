@@ -47,3 +47,25 @@ Ivy and wisteria are one draw, the streaks one, and the roses one. `DressedCastl
 - Ivy on a corner tower can stop at a pier that stands out far.
 - What the rain leaves does not change with the weather of the day.
 - The gatehouses, bridges and barbicans have weathered stone, but no streaks and no plants.
+
+## A plant for each house
+
+Each of the campaign's castles has one plant on its outside walls, its house's, and no other (Ed, 2026-12-27: "Each castle should have a different plant growing on the outside"). A castle that is nobody's, and those of Nod and Fleece, keep the mixture above.
+
+| House | Castle | Plant | How it grows |
+|---|---|---|---|
+| Crumb | Mousehold | climbing roses | fans of canes from one foot, and round doors |
+| Dangle | Belfry Crag | Virginia creeper | flat, wide sheets, cut round the windows |
+| Drool | Houndsmoor | brambles | a low thicket, with canes that arch out of it |
+| Honk | Goosemere | wisteria | long boughs that dip and climb, hung with flowers |
+| Scratch | Bearbridge | honeysuckle | twisted ropes, each to a shaggy head |
+| Hoot | Owlscar | old ivy | a dark mass on thick stems, up to the battlements where the wall is low enough |
+| Swank | Foxhall | grape vine | one thick trunk, with level arms over each other |
+
+- `src/materials/housePlants.ts` says whose is which and paints each plant's sheet, four seasons of it, as large as the mixture's sheet, whose place it takes. `src/castle/housePlants.ts` grows them.
+- They start by the front gate and go on all round the castle, in some courts too. They do not ask which way is north.
+- They keep off windows, ways, slits, banners, lanterns, the brackets of balconies, and the wall that a heist's climber goes up.
+- Foxhall's vine nearest the front gate has a lantern of its own under its arm (`plantLantern` in `src/castle/lamps.ts`), for its leaves are lost in the dark otherwise.
+- The house is read from the plan's recipe, and not by the seed: a seed without a floor plan hands its castle on to the next one, which the stone's thread has not been told the house of.
+- In winter the ivy keeps its leaves, with snow on them, and the brambles some of theirs. The others are bare wood with hips or berries.
+- Checked by `test/housePlants.test.ts`.
