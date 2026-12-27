@@ -97,7 +97,7 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
       // And as far on either way as it drifts at the end.
       const free = Math.min(...[-0.1, 0, 0.1].map((on) => clearTo(level, about, round + on, high, want))) / want;
       // The side the camera is on already is the shorter way round, and level with the face is best.
-      const worth = free - i * 0.03 - Math.abs(wrap(round - start.round)) * 0.05 - high * 1.1 - (seesIt(round, high, free * want) ? 0 : 0.3) - (isBeside(round, high, free * want) ? 0.45 : 0) - (free * want < metres(0.6) ? 1.5 : 0);
+      const worth = free - i * 0.03 - Math.abs(wrap(round - start.round)) * 0.05 - high * 1.7 - (seesIt(round, high, free * want) ? 0 : 0.3) - (isBeside(round, high, free * want) ? 0.45 : 0) - (free * want < metres(0.6) ? 1.5 : 0);
       if (worth > most) [best, most] = [{ round, high }, worth];
     });
   }
