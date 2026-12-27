@@ -80,6 +80,21 @@
   font-weight: bold;
 }
 
+/* The offer between rounds: a line for each way, the door out and the door further in. */
+#heist .heist-choice {
+  margin-top: 2px;
+  padding-left: 10px;
+  border-left: 2px solid rgb(250 247 240 / 45%);
+  font-size: 14px;
+}
+
+/* At the end: what was got away with. */
+#heist .heist-ending {
+  margin-bottom: 4px;
+  color: #f3dc9a;
+  font-weight: bold;
+}
+
 /* A cut between the crew (cutView.ts): over the castle's picture, the copy of the last one, and for an iris a hole in the
    dark round a face. Nothing in it can be touched. */
 #heist-cut {

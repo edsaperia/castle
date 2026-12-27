@@ -8,11 +8,12 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** Ways to choose between, a line each: the offer's. */ choices?: string[] }
 
 export interface HeistHud {
-  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing. */
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string): void;
+  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
+   * `ending`, at the end, says what was got away with, above the plan's own result. */
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string, ending?: string): void;
   hide(): void;
 }
 
@@ -65,7 +66,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, told, before) {
+    show(plan, clock, carrying, told, before, ending) {
       if (before === '') {
         // Not what was said before, either, for the picture in which it is next seen.
         [box.hidden, shown] = [true, ''];
@@ -89,9 +90,10 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const goal = place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held} ${told?.choices?.join('|') ?? ''}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
+          ...(told?.choices ?? []).map((choice) => line(choice, 'heist-choice')),
           line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
         ]);
       }
@@ -110,7 +112,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (clock.state === 'blown') {
         return fill(`blown ${clock.beat}`, () => [line(`The plan is blown: ${lateness(late)}.`), results(), button()]);
       }
-      return fill(`done ${clock.took.length}`, () => [line(`Done, ${lateness(late)}.`), results(), button()]);
+      return fill(`done ${clock.took.length} ${ending ?? ''}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(`Done, ${lateness(late)}.`), results(), button()]);
     },
     hide() {
       box.hidden = true;
