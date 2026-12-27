@@ -37,8 +37,8 @@ const SHAPES = ROUNDS_OF_AIR.rooms.map(({ turns }) => {
 
 const isTall = ({ kind, floorsHigh, openToSky }: Room) => (openToSky || floorsHigh >= 2) && !/stair/i.test(kind);
 
-/** The largest oval of free air in a room, or none. */
-export function ovalIn(storeys: Storeys, lamps: DressedCastle['lamps'], level: Level, room: Room): Oval | undefined {
+/** The largest oval of free air in a room, or none. It stops every few milliseconds, for a page that has pictures to draw. */
+export function* ovalIn(storeys: Storeys, lamps: DressedCastle['lamps'], level: Level, room: Room): Generator<void, Oval | undefined> {
   const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
   const cells = new Set(room.cells);
   const corners = room.cells.map((id) => storeys.cells.get(id)!.centre);
@@ -53,13 +53,17 @@ export function ovalIn(storeys: Storeys, lamps: DressedCastle['lamps'], level: L
       return cell !== undefined && cells.has(cell) && !level.nearest(x, z, y - 0.35, y + 0.45, free) && hung.every((one) => Math.hypot(one.x - x, one.z - z) > chandelier);
     };
     const air = new Uint8Array(wide * deep);
-    for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) air[j * wide + i] = isClear(x0 + i * GRID, z0 + j * GRID) ? 1 : 0;
+    for (let j = 0; j < deep; j++) {
+      yield;
+      for (let i = 0; i < wide; i++) air[j * wide + i] = isClear(x0 + i * GRID, z0 + j * GRID) ? 1 : 0;
+    }
     const has = (x: number, z: number) => {
       const [i, j] = [Math.round((x - x0) / GRID), Math.round((z - z0) / GRID)];
       return i >= 0 && j >= 0 && i < wide && j < deep && air[j * wide + i] === 1;
     };
     for (const { half, length } of SHAPES[tier]) {
       if (Math.min(x1 - x0, z1 - z0) < half[1] * 2 || Math.hypot(x1 - x0, z1 - z0) < half[0] * 2) continue;
+      yield;
       for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) for (let k = 0; k < ANGLES; k++) {
         const oval = { x: x0 + i * GRID, z: z0 + j * GRID, half, along: (k * Math.PI) / ANGLES };
         let isFree = true;

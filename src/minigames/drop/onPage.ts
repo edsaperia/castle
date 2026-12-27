@@ -1,23 +1,24 @@
-// The drop as the page plays it: the run turned into the bat's body in the air, with something in its feet, a camera behind
-// and above it that looks down the way the thing will fall, the friend who waits below, and words.
+// The drop as the page plays it: the run turned into the bat's body in the air, with something in its feet, a camera that
+// keeps to one side and sees all of the room, the friend who waits below, and words.
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Doing, Feeling } from '../../crew/acts';
 import type { GuardBody } from '../../guards/guards';
-import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
+import type { Asked } from '../frame';
 import type { Friend, Minigame, Playing } from '../minigame';
 import { startDrop, type DropRun } from './drop';
 import { dropIn, type Drop } from './lay';
 import { onOval } from './space';
+import { leaning } from './seat';
 import { createDropEars } from './sounds';
 import { createDropView, type DropView } from './view';
 import { INTRO, resultWords, saysNow, taskOf } from './words';
 
 /** The middle of its body as it lies on the air, over its feet. */
 const MIDDLE = metres(0.7);
-/** How far behind and above it the camera is, and to the inside of the bend, where what comes next is seen past it; how far on along the way and how high over the floor it looks, and how quickly it turns. */
-const CAMERA = { behind: metres(4.3), above: metres(0.9), inside: metres(1.1), ahead: metres(4.8), over: metres(0.9), turns: 4.5, clear: metres(0.3) } as const;
+/** How quickly the camera leans after her. */
+const CAMERA = { leans: 1.6 } as const;
 /** `let go` is so long. */
 const LETS_GO = 0.7;
 /** Its wings beat for so much of each while. */
@@ -34,8 +35,9 @@ function feelingOf({ happenings, time, mark }: DropRun): Feeling {
 }
 
 /** `friend` is who waits below: by name as `src/crew/` has it, and as the words do. */
-export function dropping(drop: Drop, level: Level, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'Dog' }): Playing & { run: DropRun } {
+export function dropping(drop: Drop, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'Dog' }): Playing & { run: DropRun } {
   const run = startDrop(drop);
+  const { seat } = drop;
   const ears = createDropEars(run);
   let view: DropView | undefined;
   let seen: { yaw: number; pitch: number } | undefined;
@@ -70,32 +72,24 @@ export function dropping(drop: Drop, level: Level, friend: { readonly who: strin
     });
   }
 
+  /** From its seat, leaning after her. */
   function camera(seconds: number): View {
-    const { at, s, right } = run;
-    const { oval } = drop;
-    const on = (far: number, share: number) => {
-      const own = onOval(oval, s + far);
-      return { x: own.x + Math.cos(own.yaw) * right * share, z: own.z - Math.sin(own.yaw) * right * share, yaw: own.yaw };
-    };
-    const [back, front] = [on(-CAMERA.behind, 0.8), on(CAMERA.ahead, 0.7)];
-    // As far back and up as there is air for: under a vault it comes nearer.
-    const [ix, iz] = [oval.x - back.x, oval.z - back.z];
-    const inside = CAMERA.inside / (Math.hypot(ix, iz) || 1);
-    const [dx, dy, dz] = [back.x + ix * inside - at.x, CAMERA.above, back.z + iz * inside - at.z];
-    const long = Math.hypot(dx, dy, dz);
-    const free = Math.min(long, Math.max(metres(0.8), (level.cast?.(at.x, at.y, at.z, dx / long, dy / long, dz / long, long + CAMERA.clear)?.distance ?? long + CAMERA.clear) - CAMERA.clear)) / long;
-    const place = { x: at.x + dx * free, y: at.y + dy * free, z: at.z + dz * free };
-    const [lx, ly, lz] = [front.x - place.x, oval.floor + CAMERA.over - place.y, front.z - place.z];
-    const [yaw, pitch] = [Math.atan2(-lx, -lz), Math.atan2(ly, Math.hypot(lx, lz))];
-    const share = seen ? 1 - Math.exp(-CAMERA.turns * seconds) : 1;
-    seen = { yaw: seen ? seen.yaw + turnBy(seen.yaw, yaw) * share : yaw, pitch: seen ? seen.pitch + (pitch - seen.pitch) * share : pitch };
-    return { ...place, ...seen };
+    const want = leaning(seat, drop, run.at);
+    const share = seen ? 1 - Math.exp(-CAMERA.leans * seconds) : 1;
+    seen = { yaw: seen ? seen.yaw + turnBy(seen.yaw, want.yaw) * share : want.yaw, pitch: seen ? seen.pitch + (want.pitch - seen.pitch) * share : want.pitch };
+    return { ...want, ...seen };
+  }
+  /** The stick points in the picture, and she goes that way as far as it is across her own. */
+  function across({ right, up }: Asked): number {
+    const [cx, cz] = [Math.cos(seat.yaw) * right - Math.sin(seat.yaw) * up, -Math.sin(seat.yaw) * right - Math.cos(seat.yaw) * up];
+    const { yaw } = run;
+    return Math.max(-1, Math.min(1, cx * Math.cos(yaw) - cz * Math.sin(yaw)));
   }
 
   return {
     round: drop.round,
     who: 'bat',
-    tick: (seconds, asked) => run.tick(seconds, asked),
+    tick: (seconds, asked) => run.tick(seconds, { ...asked, right: across(asked) }),
     get body() {
       const { at, yaw } = run;
       return { x: at.x, y: at.y - MIDDLE, z: at.z, yaw, standing: false, vy: 0, doing: { ...doing(), feels: feelingOf(run) } };
@@ -126,6 +120,8 @@ export function dropping(drop: Drop, level: Level, friend: { readonly who: strin
     },
     get others() { return others(); },
     get friends() { return friends(); },
+    // By the lantern at their feet.
+    get shines() { return drop.friend && { x: drop.friend.x + Math.sin(drop.friend.yaw + Math.PI) * metres(0.7), y: drop.friend.y + metres(1.5), z: drop.friend.z + Math.cos(drop.friend.yaw + Math.PI) * metres(0.7) }; },
     heard: ears,
     draw(stage, seconds) { (view ??= createDropView(stage, run)).draw(run, seconds); },
     dispose() {
@@ -141,6 +137,6 @@ export const drop: Minigame = {
   label: 'The drop',
   begin(castle: OpenCastle, round, seed, room) {
     const own = dropIn(castle, round, seed, room);
-    return own && dropping(own, castle.level);
+    return own && dropping(own);
   },
 };

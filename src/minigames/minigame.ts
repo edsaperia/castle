@@ -76,6 +76,8 @@ export interface Playing {
   readonly others: readonly GuardBody[];
   /** Those of the crew who are in it besides the player, drawn as the crew are. */
   readonly friends?: readonly Friend[];
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */
   heard?(animal: string): readonly HeardAt[];
   /** Draws what is its own. `paws` is between the paws of the body as it is drawn. */

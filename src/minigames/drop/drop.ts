@@ -37,7 +37,7 @@ export interface DropRun {
   readonly held: Thing | undefined;
   readonly which: number;
   /** Where that would come down if it were let go now, and whether that is a hit. */
-  readonly mark: { readonly x: number; readonly y: number; readonly z: number; readonly isOn: boolean } | undefined;
+  readonly mark: { readonly x: number; readonly y: number; readonly z: number; readonly isOn: boolean; /** The way it would fall there. */ readonly path: readonly Vec[] } | undefined;
   /** How plain the mark is, 0 to 1. */
   readonly plain: number;
   readonly loose: readonly Loose[];
@@ -170,8 +170,8 @@ export function startDrop(drop: Drop): DropRun {
     get held() { return held; }, get which() { return which; }, get misses() { return misses; }, get noises() { return noises; },
     get mark() {
       if (!held) return undefined;
-      const { x, z } = landingOf(oval, s, right, across, own.speed, held.drag, floorNow(held));
-      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z) !== undefined };
+      const { x, z, path } = landingOf(oval, s, right, across, own.speed, held.drag, floorNow(held));
+      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z) !== undefined, path };
     },
     get plain() { return misses >= HELP.after ? 1 : own.mark; },
     get loose() {

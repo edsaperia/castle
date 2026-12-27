@@ -1,0 +1,86 @@
+// Where the drop is seen from: one place to a side of the way round, high enough to see all of it, that keeps still but for
+// leaning after the bat, so that a player learns where everybody is. Plain data.
+import type { Level } from '../../player/level';
+import type { View } from '../../player/walk';
+import { metres } from '../../scale';
+import type { Drop as Laid, Vec } from './lay';
+import { onOval } from './space';
+
+export interface Seat extends Vec { readonly yaw: number; readonly pitch: number }
+
+type Drop = Omit<Laid, 'seat'>;
+
+/** The picture reaches so far to each side of its middle, and up and down, as tangents, on a phone held sideways; with a margin inside that. */
+const REACH = { wide: 1.12, high: 0.52 } as const;
+/** Tried so many ways round the middle, so far out from the way's edge, and so high over the bat. */
+const ROUND = 32;
+const OUT = [-1.5, -0.5, 0.5, 1.5, 3, 4.5, 6].map(metres);
+const OVER = [0.6, 1.4, 2.4, 3.6, 5, 7, 9].map(metres);
+const CLEAR = metres(0.45);
+/** The words are along the top of the picture: what matters is under them. */
+const UNDER_WORDS = 0.6;
+/** The stick and the button are in the lower corners: nobody who stands below may be under a thumb. */
+const underThumb = (across: number, up: number) => Math.abs(across) > 0.55 && up < -0.15;
+/** So far down is best: the floor is seen for what it is, and the bat not only from above. */
+const LOOKS_DOWN = -0.62;
+/** The way round is looked at in so many places. */
+const LOOKED = 16;
+
+/** How a place falls in the picture from a seat: across and up from the middle, as shares of the way to its edge, and how far off. */
+export function inPicture({ x, y, z, yaw, pitch }: Seat, at: Vec): { across: number; up: number; ahead: number } {
+  const [dx, dy, dz] = [at.x - x, at.y - y, at.z - z];
+  const level = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const ahead = level * Math.cos(pitch) + dy * Math.sin(pitch);
+  return { across: across / Math.max(1e-6, ahead) / REACH.wide, up: (dy * Math.cos(pitch) - level * Math.sin(pitch)) / Math.max(1e-6, ahead) / REACH.high, ahead };
+}
+
+const seen = (level: Level, from: Vec, to: Vec): boolean => {
+  const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+  const far = Math.hypot(dx, dy, dz);
+  return !level.cast?.(from.x, from.y, from.z, dx / far, dy / far, dz / far, far - 0.1);
+};
+
+/** What has to be seen: the bat all round, and everybody who stands below, with where the guards walk to. */
+function sights({ oval, friend, guards }: Drop): { bat: Vec[]; below: Vec[] } {
+  const bat = Array.from({ length: LOOKED }, (_, i) => ({ ...onOval(oval, (i / LOOKED) * oval.length), y: oval.y }));
+  const up = metres(0.9);
+  return { bat, below: [...(friend ? [friend] : []), ...guards.flatMap(({ from, to }) => [from, to])].map(({ x, y, z }) => ({ x, y: y + up, z })) };
+}
+
+/** The best seat there is: whence most of it is seen, and all of it as large as can be. It stops every few milliseconds, for a page that has pictures to draw. */
+export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat> {
+  const { oval } = drop;
+  const { bat, below } = sights(drop);
+  const middle = { x: oval.x, y: oval.floor + (oval.y - oval.floor) * 0.42, z: oval.z };
+  let best: { seat: Seat; score: number } | undefined;
+  for (let k = 0; k < ROUND; k++) {
+    const angle = (k / ROUND) * 2 * Math.PI;
+    const [cx, cz] = [Math.cos(angle), Math.sin(angle)];
+    // How far the way's edge is from its middle, that way.
+    const along = angle - oval.along;
+    const edge = 1 / Math.hypot(Math.cos(along) / oval.half[0], Math.sin(along) / oval.half[1]);
+    yield;
+    for (const out of OUT) for (const over of OVER) {
+      const far = Math.max(metres(1), edge + out);
+      const at = { x: oval.x + cx * far, y: oval.y + over, z: oval.z + cz * far };
+      if (level.nearest(at.x, at.z, at.y - CLEAR, at.y + CLEAR, CLEAR)) continue;
+      const [dx, dy, dz] = [middle.x - at.x, middle.y - at.y, middle.z - at.z];
+      const seat = { ...at, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+      if (seat.pitch < -1.25) continue;
+      const isIn = (one: Vec, isBelow = false) => { const { across, up, ahead } = inPicture(seat, one); return ahead > metres(1.6) && Math.abs(across) < 1 && up > -1 && up < UNDER_WORDS && !(isBelow && underThumb(across, up)) && seen(level, seat, one); };
+      const share = (all: readonly Vec[], isBelow: boolean) => all.filter((one) => isIn(one, isBelow)).length / Math.max(1, all.length);
+      const score = 3 * share(below, true) + 2 * share(bat, false) - 0.2 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN);
+      if (!best || score > best.score + 1e-9) best = { seat, score };
+    }
+  }
+  return best?.seat ?? { x: middle.x, y: oval.y + metres(0.6), z: middle.z, yaw: 0, pitch: -0.9 };
+}
+
+/** The seat as it leans after the bat: a little that way, and looking a little more. */
+export function leaning(seat: Seat, { oval }: Drop, at: Vec): View {
+  const [x, z] = [at.x - oval.x, at.z - oval.z];
+  const LOOKS = 0.42;
+  const [lx, ly, lz] = [oval.x + x * LOOKS - seat.x, oval.floor + (oval.y - oval.floor) * 0.42 - seat.y, oval.z + z * LOOKS - seat.z];
+  return { x: seat.x, y: seat.y, z: seat.z, yaw: Math.atan2(-lx, -lz), pitch: Math.atan2(ly, Math.hypot(lx, lz)) };
+}

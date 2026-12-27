@@ -61,6 +61,8 @@ const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 
 
 /** Colours of the mark, off and on whoever it is for, and of the light on them. */
 const [OFF, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+/** They are drawn so much larger than they are, to be told from across a hall. */
+const LARGER = 1.7;
 /** Over the floor by so much, to clear a rug. */
 const OVER = metres(0.05);
 const PUFFS = 14;
@@ -89,7 +91,31 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
     return mesh;
   };
   const mark = decal(maps[0], 4);
+  /** The fall, in dots from her feet to the mark. */
+  const dots = Array.from({ length: 7 }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: maps[1], transparent: true, depthWrite: false, fog: false }));
+    sprite.scale.setScalar(metres(0.2));
+    root.add(sprite);
+    return sprite;
+  });
   const wanted = [...(drop.friend ? [0] : []), ...drop.guards].map(() => decal(maps[2], 3));
+  // By the friend, a lantern on the floor, with its light round them.
+  const pool = decal(maps[1], 2);
+  pool.material.blending = THREE.AdditiveBlending;
+  pool.material.color.setRGB(1, 0.62, 0.26);
+  const lantern = new THREE.Mesh(joined([
+    tinted(new THREE.CylinderGeometry(m(0.09), m(0.11), m(0.04), 8).translate(0, m(0.02), 0), 0x3b2f22), tinted(new THREE.CylinderGeometry(m(0.07), m(0.08), m(0.2), 8).translate(0, m(0.14), 0), 0xffd27a),
+    tinted(new THREE.ConeGeometry(m(0.1), m(0.09), 8).translate(0, m(0.28), 0), 0x3b2f22), tinted(new THREE.TorusGeometry(m(0.05), m(0.01), 5, 10).translate(0, m(0.36), 0), 0x3b2f22),
+  ]), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  root.add(lantern);
+  pool.visible = lantern.visible = drop.friend !== undefined;
+  if (drop.friend) {
+    const { x, y, z, yaw } = drop.friend;
+    pool.position.set(x, y + OVER * 0.5, z);
+    pool.scale.setScalar(metres(2.3));
+    // At their left hand, a little before them.
+    lantern.position.set(x - Math.cos(yaw) * metres(0.6) - Math.sin(yaw) * metres(0.2), y, z + Math.sin(yaw) * metres(0.6) - Math.cos(yaw) * metres(0.2));
+  }
   const puffs = Array.from({ length: PUFFS }, () => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: maps[1], transparent: true, depthWrite: false, fog: false, color: 0xfff8ea }));
     sprite.visible = false;
@@ -105,6 +131,7 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
       if (held) {
         heldMesh.geometry = shapeOf(held.name);
         heldMesh.position.set(at.x, at.y - FLYING.hangs, at.z);
+        heldMesh.scale.setScalar(LARGER);
         heldMesh.rotation.set(0.25 * Math.sin(time * 3), yaw, 0.3 * Math.sin(time * 2.2));
       }
       while (lying.length < loose.length) {
@@ -118,14 +145,25 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
         mesh.visible = one !== undefined && !one.isCaught;
         if (!mesh.visible) return;
         mesh.geometry = shapeOf(one.thing.name);
-        mesh.position.set(one.x, one.y, one.z);
+        mesh.scale.setScalar(LARGER);
+        mesh.position.set(one.x, one.y + (one.isFalling ? 0 : one.thing.lies * (LARGER - 1)), one.z);
         mesh.rotation.set(one.isFalling ? one.turn : Math.PI / 2, one.turn, 0);
       });
       const isShown = falls !== undefined && plain > 0;
+      pool.material.opacity = 0.5 + 0.03 * Math.sin(time * 9) * Math.sin(time * 3.1);
       mark.visible = isShown;
+      dots.forEach((sprite, i) => {
+        sprite.visible = isShown;
+        if (!isShown) return;
+        const { x, y, z } = falls.path[i + 1];
+        sprite.position.set(x, y, z);
+        const own = sprite.material as THREE.SpriteMaterial;
+        own.color.copy(falls.isOn ? ON : OFF);
+        own.opacity = plain * 0.85;
+      });
       if (isShown) {
         mark.position.set(falls.x, falls.y + OVER, falls.z);
-        mark.scale.setScalar(metres(0.42) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
+        mark.scale.setScalar(metres(0.5) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
         mark.material.color.copy(falls.isOn ? ON : OFF);
         mark.material.opacity = plain;
       }
@@ -156,8 +194,10 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
       root.removeFromParent();
       for (const shape of shapes.values()) shape.dispose();
       for (const map of maps) map.dispose();
-      for (const mesh of [mark, ...wanted]) mesh.material.dispose();
-      for (const sprite of puffs) sprite.material.dispose();
+      for (const mesh of [mark, pool, ...wanted]) mesh.material.dispose();
+      lantern.geometry.dispose();
+      lantern.material.dispose();
+      for (const sprite of [...puffs, ...dots]) sprite.material.dispose();
       flat.dispose();
       material.dispose();
     },

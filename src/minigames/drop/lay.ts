@@ -6,6 +6,7 @@ import { createRng } from '../../rng';
 import type { Round } from '../frame';
 import type { Spot } from '../minigame';
 import { FLYING, MEASURES, STANDS } from './measures';
+import { seatsFor, type Seat } from './seat';
 import { landingOf, onOval, ovalIn, tallRooms, type Oval } from './space';
 import { THINGS, type Thing } from './things';
 
@@ -24,6 +25,8 @@ export interface Drop {
   readonly things: readonly Thing[];
   /** Where it begins, along its way. */
   readonly from: number;
+  /** Where it is seen from. */
+  readonly seat: Seat;
 }
 
 /** The way round has so many steps, and so many places to each side of it are tried for somebody to stand at. */
@@ -42,9 +45,10 @@ function sideRoom(level: Level, oval: Oval, s: number, side: 1 | -1): number {
   return Math.min(FLYING.furthest, free);
 }
 
-export function layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, oval: Oval): Drop | undefined {
+export function* layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, oval: Oval): Generator<void, Drop | undefined> {
   const own = MEASURES[round];
   const rng = createRng(seed * 41 + round);
+  yield;
   const room = Array.from({ length: STEPS }, (_, i) => {
     const s = (i / STEPS) * oval.length;
     return { left: sideRoom(level, oval, s, -1), right: sideRoom(level, oval, s, 1) };
@@ -88,6 +92,7 @@ export function layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Leve
   let friend: Spot | undefined;
   const guards: GuardPost[] = [];
   for (const thing of things) {
+    yield;
     if (thing.for === 'friend') {
       if (friend) continue;
       const at = place(thing);
@@ -123,16 +128,27 @@ export function layDrop({ storeys }: Pick<DressedCastle, 'storeys'>, level: Leve
     stood.push(at, post.from, post.to);
     guards.push(post);
   }
-  return { round, seed, oval, room, friend, guards, things, from: rng() * oval.length };
+  yield;
+  const laid = { round, seed, oval, room, friend, guards, things, from: rng() * oval.length };
+  return { ...laid, seat: yield* seatsFor(laid, level) };
 }
 
-/** Every room of a castle that has one, the largest first. It stops at each room, for a page that has pictures to draw. */
+/** A search within a search: its stops are the other's. */
+function* nothing<Found>(search: Generator<void, Found>): Generator<undefined, Found> {
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+    yield undefined;
+  }
+}
+/** Every room of a castle that has one, the largest first. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
 export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lamps'>; level: Level }, round: Round, seed: number, wanted?: string): Generator<Drop | undefined, undefined> {
   const { storeys, lamps } = castle.dressed;
   for (const room of tallRooms(castle.dressed)) {
     if (wanted !== undefined && room.id !== wanted) continue;
-    const oval = ovalIn(storeys, lamps, castle.level, room);
-    yield oval && layDrop(castle.dressed, castle.level, round, seed, oval);
+    const oval = yield* nothing(ovalIn(storeys, lamps, castle.level, room));
+    const drop = oval && (yield* nothing(layDrop(castle.dressed, castle.level, round, seed, oval)));
+    if (drop) yield drop;
   }
   return undefined;
 }

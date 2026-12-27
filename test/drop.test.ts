@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
+import { FALLING, HELP, MEASURES } from '../src/minigames/drop/measures';
+import { onOval } from '../src/minigames/drop/space';
+import { resultWords, saysNow, taskOf } from '../src/minigames/drop/words';
+import { ROUNDS } from '../src/minigames/frame';
+import { metres } from '../src/scale';
+import { DROPPERS, dropper, heedless, idle, playOut, TICK } from './helpers/droppers';
+import { dropOf, OVAL, thing, under } from './helpers/drops';
+
+const stick = (right = 0, press = false) => ({ right, up: 0, press, isHeld: false });
+/** Goes on till it is so far along, and lets go there. */
+function letGoAt(run: DropRun, s: number, right = 0) {
+  while (run.s < s) run.tick(TICK, stick(right));
+  run.tick(TICK, stick(right, true));
+}
+const wait = (run: DropRun, seconds: number) => { for (const until = run.time + seconds; run.time < until && !run.result;) run.tick(TICK, stick()); };
+const kinds = ({ happenings }: DropRun) => happenings.map(({ kind }) => kind);
+
+describe('something let go', () => {
+  it('goes on as fast as the bat was going, and falls as things do', () => {
+    const run = startDrop(dropOf());
+    letGoAt(run, 10);
+    const [{ x, y, z }] = run.loose;
+    const { yaw } = onOval(OVAL, 10);
+    const began = run.time;
+    wait(run, 0.5);
+    const [now, took] = [run.loose[0], run.time - began];
+    // 4.2 m a second for that long, and half of 9.81 by its square; in units of 2 m.
+    expect(((now.x - x) * -Math.sin(yaw) + (now.z - z) * -Math.cos(yaw)) * 2).toBeCloseTo(4.2 * took, 1);
+    expect((y - now.y) * 2).toBeCloseTo((9.81 / 2) * took ** 2, 1);
+    expect(run.held).toBeUndefined();
+  });
+
+  it('comes down just where the mark was as it was let go, off to a side and across too', () => {
+    for (const right of [0, 1, -0.6]) {
+      const run = startDrop(dropOf());
+      while (run.s < 9) run.tick(TICK, stick(right));
+      const mark = run.mark!;
+      run.tick(0, stick(right, true));
+      wait(run, 1.2);
+      expect(Math.hypot(run.loose[0].x - mark.x, run.loose[0].z - mark.z)).toBeLessThan(0.001);
+    }
+  });
+
+  it('falls shorter for a rope than for a key', () => {
+    const [rope, key] = [under(9, 'rope'), under(9, 'key')];
+    const at = onOval(OVAL, 9);
+    const far = ({ x, z }: { x: number; z: number }) => Math.hypot(x - at.x, z - at.z);
+    expect(far(rope)).toBeLessThan(far(key) * 0.8);
+  });
+});
+
+describe('the drop', () => {
+  it('puts it in the friend’s paws from the right moment, and is over', () => {
+    const run = startDrop(dropOf());
+    letGoAt(run, 4);
+    wait(run, 5);
+    expect(kinds(run)).toEqual(['lets go', 'caught']);
+    expect(run.loose[0].isCaught).toBe(true);
+    expect(run.result).toMatchObject({ clean: 1, mistakes: 0, noises: 0, grade: 'well' });
+  });
+
+  it('is beside the friend a little later: they have it, but it was heard', () => {
+    const run = startDrop(dropOf());
+    // A metre and a half on.
+    letGoAt(run, 4 + metres(1.5));
+    wait(run, 5);
+    expect(kinds(run)).toEqual(['lets go', 'beside']);
+    expect(run.result).toMatchObject({ clean: 0, mistakes: 1, noises: 1 });
+  });
+
+  it('is fetched after a miss, and she can try again', () => {
+    const run = startDrop(dropOf());
+    letGoAt(run, 14);
+    wait(run, 1.2);
+    expect(kinds(run)).toEqual(['lets go', 'missed']);
+    expect(run.loose).toHaveLength(1);
+    wait(run, FALLING.fetched);
+    expect(run.held).toBe(thing('key'));
+    expect(run.loose).toEqual([]);
+    letGoAt(run, 4 + OVAL.length);
+    wait(run, 5);
+    expect(run.result).toMatchObject({ clean: 1, mistakes: 1 });
+  });
+
+  it('knocks a guard out with a hit on his head, who then lies where he was', () => {
+    const at = under(8, 'ham', 2);
+    const post = { from: { ...at, x: at.x - 0.7 }, to: { ...at, x: at.x + 0.7 }, phase: 0 };
+    const run = startDrop(dropOf({ round: 2, friend: undefined, guards: [post], things: [thing('ham')] }));
+    playOut(run, dropper(DROPPERS.practised, 1));
+    expect(kinds(run).at(-1)).toBe('knocked');
+    const { at: lies, downAt } = run.guards[0];
+    expect(downAt).toBeGreaterThan(0);
+    const before = { ...lies };
+    wait(run, 1);
+    expect(run.guards[0].at).toEqual(before);
+  });
+
+  it('has a guard near a miss stop and look up, and one far off hear nothing of it', () => {
+    const [near, far] = [under(9.5, 'ham', 2), { x: -40, y: 0, z: 0 }].map((at) => ({ from: at, to: { ...at, x: at.x + 0.6 }, phase: 0 }));
+    const run = startDrop(dropOf({ round: 2, friend: undefined, guards: [near, far], things: [thing('ham')] }));
+    letGoAt(run, 8.2);
+    wait(run, 1.1);
+    expect(kinds(run)).toEqual(['lets go', 'missed', 'looks up']);
+    expect(run.guards.map(({ speed }) => speed > 0)).toEqual([false, true]);
+    wait(run, FALLING.looksUp + 0.1);
+    expect(run.guards[0].speed).toBeGreaterThan(0);
+  });
+
+  it('keeps her within the air there is to each side, however long the stick is held', () => {
+    const room = dropOf().room.map(() => ({ left: 0.3, right: 0.5 }));
+    for (const [push, most] of [[1, 0.5], [-1, -0.3]]) {
+      const run = startDrop(dropOf({ room }));
+      for (let i = 0; i < 300; i++) run.tick(TICK, stick(push));
+      expect(run.right).toBeCloseTo(most, 5);
+    }
+  });
+
+  it('keeps her own speed outside a bend and inside it', () => {
+    for (const push of [1, -1]) {
+      const run = startDrop(dropOf());
+      for (let i = 0; i < 120; i++) run.tick(TICK, stick(push));
+      const from = run.at;
+      for (let i = 0; i < 12; i++) run.tick(TICK, stick(push));
+      expect(Math.hypot(run.at.x - from.x, run.at.z - from.z) / 0.2).toBeCloseTo(MEASURES[1].speed, 0);
+    }
+  });
+
+  it('gets easier when it goes badly, and then goes on without, but not as if it had gone well', () => {
+    const run = startDrop(dropOf({ round: 5 }));
+    expect(run.plain).toBe(0);
+    const plain: number[] = [];
+    playOut(run, (own) => {
+      plain[own.misses] = own.plain;
+      return stick(0, own.held !== undefined && (own.s - 4) % OVAL.length > 8 && (own.s - 4) % OVAL.length < 12);
+    });
+    expect(kinds(run).filter((kind) => kind === 'missed')).toHaveLength(HELP.gives);
+    expect(kinds(run).filter((kind) => kind !== 'draught').at(-1)).toBe('done without');
+    // The mark is there from the fourth try on.
+    expect(plain.slice(1)).toEqual([0, 0, 1, 1, 1]);
+    expect(run.result!.grade).toBe('badly');
+  });
+
+  it('comes to an end by itself, though nobody does anything', () => {
+    const run = playOut(startDrop(dropOf()), idle());
+    expect(run.result).toMatchObject({ clean: 0, grade: 'badly' });
+    expect(run.time).toBeLessThan((HELP.laps * OVAL.length) / MEASURES[1].speed + 5);
+  });
+
+  it('is the same again, played the same', () => {
+    const [one, other] = [1, 2].map(() => playOut(startDrop(dropOf({ round: 4 })), dropper(DROPPERS.usual, 5)));
+    expect(one.happenings).toEqual(other.happenings);
+  });
+
+  it('lets go of nothing twice: there is only what is in her feet', () => {
+    const run = startDrop(dropOf());
+    letGoAt(run, 2);
+    run.tick(TICK, stick(0, true));
+    expect(run.loose).toHaveLength(1);
+  });
+});
+
+describe('a guard’s round', () => {
+  it('goes from one end to the other and back, at an even pace', () => {
+    const post = { from: { x: 0, y: 0, z: 0 }, to: { x: 2, y: 0, z: 0 }, phase: 0 };
+    expect([0, 1, 2, 3, 4, 5].map((walked) => onRound(post, walked)).map(({ x, way }) => [x, way])).toEqual([[0, 1], [1, 1], [2, -1], [1, -1], [0, 1], [1, 1]]);
+    expect(onRound({ ...post, to: post.from }, 7)).toMatchObject({ x: 0, z: 0 });
+  });
+});
+
+describe('what is said', () => {
+  it('names the thing and whom it is for, and tells of a hit', () => {
+    const run = startDrop(dropOf({ things: [thing('key'), thing('ham')], guards: [{ from: under(14, 'ham'), to: under(14, 'ham'), phase: 0 }] }));
+    expect(taskOf(run, 'Mouse')).toBe('Drop the keys into Mouse’s paws.');
+    letGoAt(run, 4);
+    wait(run, 1.2);
+    expect(saysNow(run, 'Mouse')).toBe('Caught! Mouse has the keys.');
+    expect(taskOf(run, 'Mouse')).toBe('Drop the ham on a guard’s head.');
+  });
+
+  it('has a verdict for however it went', () => {
+    const words = (['well', 'slowly', 'badly'] as const).map((grade) => resultWords({ grade, quality: 1, seconds: 1, par: 1, noises: 1, mistakes: 1, clean: 1 }));
+    expect(new Set(words).size).toBe(3);
+  });
+});
+
+describe('the rounds', () => {
+  it('grow harder: less of a mark, smaller to hit, faster and windier', () => {
+    const all = ROUNDS.map((round) => MEASURES[round]);
+    all.slice(1).forEach((now, i) => {
+      const before = all[i];
+      expect(now.mark).toBeLessThanOrEqual(before.mark);
+      expect(now.head).toBeLessThan(before.head);
+      expect(now.paws).toBeLessThan(before.paws);
+      expect(now.speed).toBeGreaterThan(before.speed);
+      expect(now.wind).toBeGreaterThanOrEqual(before.wind);
+      expect(now.walks).toBeGreaterThan(before.walks);
+    });
+  });
+
+  it('are played well by the practised, and not by whoever lets go at once', () => {
+    const good = playOut(startDrop(dropOf()), dropper(DROPPERS.practised, 1));
+    const wild = playOut(startDrop(dropOf()), heedless());
+    expect(good.result!.quality).toBeGreaterThan(wild.result!.quality + 0.3);
+  });
+});
