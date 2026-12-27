@@ -125,12 +125,17 @@ step('another castle is drawn');
 await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
 await page.waitForSelector('.tavern-go', limit);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
-const inAll = () => page.evaluate(() => (window as any).castleChecks.heist.plan.beats.reduce((sum: number, { target }: { target: number }) => sum + target, 0)) as Promise<number>;
-const hard = await inAll();
 await page.tap('.tavern-words.by-dice');
-await page.tap('.tavern-choice:has-text("Easy")');
+await page.waitForSelector('.tavern-choice:has-text("Easy")');
+// All in one picture, for the plan is made again once its minigames are placed, with their times in it.
+const { hard, easy } = await page.evaluate(() => {
+  const inAll = () => (window as any).castleChecks.heist.plan.beats.reduce((sum: number, { target }: { target: number }) => sum + target, 0) as number;
+  const hard = inAll();
+  [...document.querySelectorAll<HTMLElement>('.tavern-choice')].find(({ textContent }) => textContent!.includes('Easy'))!.click();
+  return { hard, easy: inAll() };
+});
 // 1.35 of the plan's own times, where Hard was 0.8.
-assert.ok(Math.abs((await inAll()) / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${await inAll()} s`);
+assert.ok(Math.abs(easy / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${easy} s`);
 step('how hard, chosen when the plan is ready, changes the times that are played');
 await page.tap('.tavern-go');
 assert.equal(await stage(), 'briefing');

@@ -322,8 +322,15 @@ await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 const firstRound = await heist<number>('heist.plan.beats.filter(({ round }) => round === 1).length');
 for (let i = 0; i < firstRound; i++) {
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, { timeout: 15_000 });
+  await letBatIn(page);
   await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
+  // A minigame in that room is played first, as above.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    if (await heist<number>('heist.clock.beat') === i) await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
+  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
 }
 assert.ok(await heist<string | undefined>('heist.offer'), 'the offer after the first round');
