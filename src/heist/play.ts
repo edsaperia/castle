@@ -15,7 +15,7 @@ import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { beginsAt, placeScenes } from './watches';
 import { evading } from '../minigames/evade/onPage';
-import { canTakeOff, snatchIn, type Snatch } from '../minigames/snatch/lay';
+import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
@@ -264,9 +264,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let seenBy = new Set<CrewName>();
   const whispered = new Set<CrewName>();
   let waved = 0;
-  /** What opens the friend's cell cannot be played in this castle after all; Bat's ring in the air, once it has been looked for; and whether somebody is at the lock now. */
+  /** What opens the friend's cell cannot be played in this castle after all; and whether somebody is at the lock now. */
   let isGameShut = false;
-  let ring: Snatch | undefined;
   let isPicking = false;
   let met = new Set<CrewName>();
   /**
@@ -294,7 +293,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     castle?.dungeon?.reset();
     [prisoners, freed, line, seenBy, waved] = [new Map(), undefined, undefined, new Set(), 0];
     whispered.clear();
-    [isGameShut, ring, isPicking] = [false, undefined, false];
+    [isGameShut, isPicking] = [false, false];
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
@@ -367,18 +366,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function isToBegin(friend: Friend, player: Player): boolean {
     if (friend.by === 'lock') return isAtDoor(castle!.dungeon!, friend, player);
     if (here !== castle!.dungeon!.room) return false;
-    ring ??= snatchIn(castle!, friend.cell, friend.game!.round, friend.game!.seed);
-    return ring === undefined || canTakeOff(ring, castle!.level, player) || isAtDoor(castle!.dungeon!, friend, player);
+    return canTakeOff(friend.ring!, castle!.level, player) || isAtDoor(castle!.dungeon!, friend, player);
   }
 
   /** Mouse at the lock of whoever is locked up, or Bat on the wing for the keys: at its end the door stands open. */
-  function beginOpening({ who, cell, by, game: asked }: Friend): void {
+  function beginOpening({ who, cell, by, game: asked, ring }: Friend): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
     game = own;
     const { dungeon } = castle!;
-    const flown = ring;
     isPicking = by === 'lock';
-    const isBegun = (by === 'lock' || flown !== undefined) && minigames.begin(by === 'lock' ? 'fit' : () => snatching(flown!, dungeon!, NAMES[who]), asked!.round, asked!.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(by === 'lock' ? 'fit' : () => snatching(ring!, dungeon!, NAMES[who]), asked!.round, asked!.seed, ({ seconds, noises }) => {
       [own.isOver, isPicking] = [true, false];
       clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
       countdown = runDown(countdown, noises * HEIST.hush);

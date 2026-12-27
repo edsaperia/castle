@@ -60,7 +60,7 @@ export function snatching(snatch: Snatch, { keys, cells }: Pick<Dungeon, 'keys' 
     get seconds() { return run.time; },
     par: run.par,
     another: 'Another dungeon',
-    counts: { clean: ['swoop right on the light', 'swoops right on the light'], mistakes: ['more time round', 'more times round'] },
+    counts: { clean: ['one swoop right on the light', 'swoops right on the light'], mistakes: ['one more time round', 'more times round'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends: snatch.ends,

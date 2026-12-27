@@ -40,7 +40,7 @@ function tangents(middle: Vec, radius: number, way: 1 | -1, to: Vec): Pick<Aim, 
 
 /** Whether a body so wide goes straight from one place to another. The last of the way, where it closes on a wall, is not looked at. */
 export function isOpen(level: Pick<Level, 'nearest'>, from: Vec, to: Vec, half: number, until = 1): boolean {
-  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / 0.1);
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / 0.15);
   for (let i = 0; i <= steps; i++) {
     const k = (i / steps) * until;
     const [x, y, z] = [from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k];
@@ -55,7 +55,7 @@ const sees = (level: Level, from: Vec, to: Vec): boolean => {
 };
 
 /** So many rings are looked at from every side, and the first that is seen as well as this will do; one seen less than that is no use. */
-const [TRIED, SEEN_WELL, SEEN_ENOUGH] = [6, 0.93, 0.7];
+const [TRIED, SEEN_WELL, SEEN_ENOUGH] = [24, 0.88, 0.7];
 
 /** The best place to look on from: as much of it in the picture and in plain sight as can be. */
 function seatFor(level: Level, { middle, radius }: Pick<Snatch, 'middle' | 'radius'>, base: number, marks: readonly Vec[]): { seat: Seat; worth: number } | undefined {
@@ -63,20 +63,25 @@ function seatFor(level: Level, { middle, radius }: Pick<Snatch, 'middle' | 'radi
   const looked = [...[0, 1, 2, 3, 4, 5].map((k) => { const { x, y, z } = onRing({ middle, radius }, (k * Math.PI) / 3); return { x, y: y + metres(0.45), z }; }), ...marks, ...marks];
   const about = { x: 0, y: 0, z: 0 };
   for (const { x, y, z } of looked) { about.x += x / looked.length; about.y += y / looked.length; about.z += z / looked.length; }
-  let best: { seat: Seat; worth: number } | undefined;
-  for (const far of [1.4, 1.9, 2.5, 3.2]) for (const high of [0.8, 1.35]) for (let i = 0; i < 16; i++) {
+  // First by what falls in the picture alone, which costs nothing, and then, the best of them first, by what is in plain sight.
+  const seats = [1.4, 1.9, 2.5, 3.2].flatMap((far) => [0.8, 1.35].flatMap((high) => Array.from({ length: 16 }, (_, i) => {
     const round = (i / 16) * 2 * Math.PI;
     const from = { x: about.x + Math.cos(round) * far, y: base + high, z: about.z + Math.sin(round) * far };
-    if (level.nearest(from.x, from.z, from.y - 0.15, from.y + 0.15, 0.17) || !sees(level, middle, from)) continue;
     const [dx, dy, dz] = [about.x - from.x, about.y - from.y, about.z - from.z];
     const seat = { ...from, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
-    let worth = -0.02 * far;
-    looked.forEach((one, k) => {
+    const worths = looked.map((one, k) => {
       const { across, up, ahead } = inPicture(seat, one);
-      if (ahead < 0.25 || Math.abs(across) > 0.9 || up > 0.85 || up < -0.85 || !sees(level, from, one)) return;
+      if (ahead < 0.25 || Math.abs(across) > 0.9 || up > 0.85 || up < -0.85) return 0;
       // What he is after is not to be under a thumb, in either lower corner.
-      worth += (k >= 6 && Math.abs(across) > 0.5 && up < -0.2 ? 0.6 : 1) / looked.length;
+      return (k >= 6 && Math.abs(across) > 0.5 && up < -0.2 ? 0.6 : 1) / looked.length;
     });
+    return { seat, worths, most: worths.reduce((sum, one) => sum + one, -0.02 * far) };
+  }))).sort((a, b) => b.most - a.most);
+  let best: { seat: Seat; worth: number } | undefined;
+  for (const { seat, worths, most } of seats) {
+    if (most <= Math.max(SEEN_ENOUGH, best?.worth ?? 0)) break;
+    if (level.nearest(seat.x, seat.z, seat.y - 0.15, seat.y + 0.15, 0.17) || !sees(level, middle, seat)) continue;
+    const worth = looked.reduce((sum, one, k) => sum - (worths[k] > 0 && !sees(level, seat, one) ? worths[k] : 0), most);
     if (!best || worth > best.worth) best = { seat, worth };
   }
   return best;
@@ -99,34 +104,39 @@ export function snatchIn({ dressed: { storeys }, dungeon, level }: { dressed: Pi
   const stand = before(door, STANDS, base);
   if (level.nearest(stand.x, stand.z, base + 0.2, base + 0.85, metres(0.26))) return undefined;
   const cells = storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => storeys.cells.get(id)!.centre);
-  const rings: (Omit<Snatch, 'seat'> & { worth: number })[] = [];
+  // How far off the nearest thing is from places all over the room, as high as there is air for it: a ring fits in that.
+  const widest = RING.radii[0] + RING.airs[0];
+  const places = cells.flatMap(([cx, cy]) => [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].flatMap(([ox, oz]) => RING.heights.map((height) => {
+    const middle = { x: cx + ox, y: base + height, z: -cy + oz };
+    return { middle, height, free: level.nearest(middle.x, middle.z, middle.y - RING.airs[0], middle.y + metres(0.3), widest)?.distance ?? widest };
+  })));
+  const rings: (Pick<Snatch, 'middle' | 'radius' | 'way'> & { worth: number })[] = [];
   RING.airs.forEach((air) => {
     // A narrower one only where there is no better.
     if (rings.length) return;
-    for (const radius of RING.radii) for (const [cx, cy] of cells) for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
-      const [x0, z0] = [cx + ox, -cy + oz];
-      // As high as there is air for it there.
-      const height = RING.heights.find((high) => Array.from({ length: 12 }, (_, k) => onRing({ middle: { x: x0, y: base + high, z: z0 }, radius }, (k * Math.PI) / 6)).every(({ x, y, z }) =>
-        !level.nearest(x, z, y - air, y + metres(0.3), air) && level.surfaceBelow(x, z, base + 0.2, base - 0.2) !== undefined && !level.cast?.(x, y, z, 0, 1, 0, RING.over)));
-      if (height === undefined) continue;
-      const middle = { x: x0, y: base + height, z: z0 };
-      for (const way of [1, -1] as const) {
-        const [first, second] = [[takes, hook], [opens, bolt]].map(([at, thing]): Aim | undefined => {
-          const round = tangents(middle, radius, way, at);
-          return round && isOpen(level, onRing({ middle, radius }, round.leaves), at, SWOOP.folded, 0.8) && isOpen(level, onRing({ middle, radius }, round.joins), at, SWOOP.folded, 0.8) ? { at, thing, ...round } : undefined;
-        });
-        if (!first || !second || !isOpen(level, opens, { ...stand, y: stand.y + MIDDLE }, SWOOP.folded, 1)) continue;
-        // Large, high and near to both is best.
-        const far = [hook, bolt].reduce((sum, { x, z }) => sum + Math.hypot(x - middle.x, z - middle.z), 0);
-        rings.push({ round, seed, cell, middle, radius, way, keys: first, lock: second, ends: { ...stand, yaw: door.yaw + Math.PI }, worth: radius + 0.5 * height - 0.12 * far });
-      }
+    for (const radius of RING.radii) for (const { middle, height, free } of places) {
+      if (free < radius + air - 1e-6) continue;
+      const isOverFloor = Array.from({ length: 6 }, (_, k) => onRing({ middle, radius }, (k * Math.PI) / 3)).every(({ x, y, z }) => level.surfaceBelow(x, z, base + 0.2, base - 0.2) !== undefined && !level.cast?.(x, y, z, 0, 1, 0, RING.over));
+      if (!isOverFloor) continue;
+      // Large, high and near to both is best.
+      const far = [hook, bolt].reduce((sum, { x, z }) => sum + Math.hypot(x - middle.x, z - middle.z), 0);
+      for (const way of [1, -1] as const) rings.push({ middle, radius, way, worth: radius + 0.5 * height - 0.12 * far });
     }
   });
+  /** What is swooped at from a ring, if the ways there and back are open. */
+  const aimFrom = (ring: Pick<Snatch, 'middle' | 'radius' | 'way'>, at: Vec, thing: Vec): Aim | undefined => {
+    const own = tangents(ring.middle, ring.radius, ring.way, at);
+    return own && [own.leaves, own.joins].every((angle) => isOpen(level, onRing(ring, angle), at, SWOOP.folded, 0.8)) ? { at, thing, ...own } : undefined;
+  };
+  if (!isOpen(level, opens, { ...stand, y: stand.y + MIDDLE }, SWOOP.folded)) return undefined;
   let best: { snatch: Snatch; worth: number } | undefined;
-  for (const { worth: _, ...ring } of rings.sort((a, b) => b.worth - a.worth).filter((_, i, all) => i % Math.ceil(all.length / TRIED) === 0)) {
+  let tried = 0;
+  for (const { worth: _, ...ring } of rings.sort((a, b) => b.worth - a.worth)) {
+    const [first, second] = [aimFrom(ring, takes, hook), aimFrom(ring, opens, bolt)];
+    if (!first || !second) continue;
     const seen = seatFor(level, ring, base, [hook, bolt]);
-    if (seen && (!best || seen.worth > best.worth)) best = { snatch: { ...ring, seat: seen.seat }, worth: seen.worth };
-    if (best && best.worth > SEEN_WELL) break;
+    if (seen && (!best || seen.worth > best.worth)) best = { snatch: { round, seed, cell, ...ring, keys: first, lock: second, ends: { ...stand, yaw: door.yaw + Math.PI }, seat: seen.seat }, worth: seen.worth };
+    if (++tried >= TRIED || best && best.worth > SEEN_WELL) break;
   }
   return best && best.worth > SEEN_ENOUGH ? best.snatch : undefined;
 }

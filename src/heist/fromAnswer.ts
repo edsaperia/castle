@@ -164,8 +164,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     }
     // And Bat flies, in a jail with the air for it, to whichever cell it can be done at.
     if (by === 'bat') for (const { cell } of inSight) {
-      const snatch = snatchIn({ dressed, dungeon, level }, cell, game.round, game.seed);
-      if (snatch) return { who, cell, by: 'snatch', node: before(cell), game, past: 0, par: snatchPar(snatch) };
+      const ring = snatchIn({ dressed, dungeon, level }, cell, game.round, game.seed);
+      if (ring) return { who, cell, by: 'snatch', node: before(cell), game, ring, past: 0, par: snatchPar(ring) };
     }
     const [node, byKeys] = [before(seen.cell), nearest(to({ x: keys.x, y: -keys.z }))];
     return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };

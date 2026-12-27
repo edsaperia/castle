@@ -259,6 +259,26 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 
 Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
 
+## The snatch (`src/minigames/snatch/`)
+
+Bat's way with a cell: the keys off their hook on the wing, and then the lock. The drop needs a tall hall; this is the same kind of game for a jail one storey high. He goes round and round under the vault by himself, "languid and acrobatic; effortless movement, tricks and showing off" (Ed, 2026-12-27).
+
+**The skill:** one button, at the moment. A light hangs on his way where what he wants lies straight ahead. It turns from white to yellow as he comes to it, and green: a press then sends him down, he has the keys in passing, and comes back up with a roll. The second time round it is the lock, and the door swings open as he lands. Pressed too soon or too late, he only goes round again, and is told which it was: time, never a bump or a noise.
+
+| Round | Pace | The light is green for |
+|---|---|---|
+| 1 | 2.7 m/s | 0.52 s |
+| 2 | 3.1 m/s | 0.42 s |
+| 3 | 3.5 m/s | 0.34 s |
+| 4 | 3.9 m/s | 0.28 s |
+| 5 | 4.3 m/s | 0.24 s |
+
+After two misses it is green 1.7 times as long, and after four he goes by himself as it turns. Every number is in `measures.ts`. None has been ruled on by Ed.
+
+- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 26 of 30 jails of Houndsmoor that Bat came to had one. In the others he has the keys as Fox does.
+- **By itself:** `?minigame=snatch&round=1`, in a castle with a dungeon.
+- **It opens the dungeon's own door,** and takes its own ring of keys; broken off, the door is shut again.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.

@@ -6,6 +6,7 @@ import { BARS_AHEAD, HUG_APART } from '../crew/storybook/together';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
+import type { Snatch } from '../minigames/snatch/lay';
 import type { CrewName } from './ask';
 
 /** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board; by Mouse, who needs none, at the door's own lock; or by Bat, who takes the keys on the wing (the snatch). */
@@ -17,6 +18,8 @@ export interface Friend {
   readonly node: number;
   /** How hard that is, for a minigame, and the seed it is laid out from. */
   readonly game?: { readonly round: Round; readonly seed: number };
+  /** For Bat, his way through the air of the jail. */
+  readonly ring?: Snatch;
 }
 
 /** The keys are taken, and the door opened, by walking up to each: within this of them, level, in grid units (1.1 m, 1.3 m). */

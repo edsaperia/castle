@@ -17,7 +17,7 @@ const isPhone = process.argv[3] === 'phone';
 const step = (text: string) => console.log(`ok  ${text}`);
 const limit = { timeout: 180_000 };
 /** Each castle with a seed whose jail is come to on foot, without the bat's flight, and who is in it. */
-const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 78, 'dachshund', 'Dog']] as const;
+const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 2, 'dachshund', 'Dog']] as const;
 
 const outDir = mkdtempSync(join(tmpdir(), 'castle-spring-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -62,6 +62,13 @@ for (const [castle, seed, who, name] of CASTLES) {
     }
   }
 
+  // Bat comes in by the sky first, which goes faster here and gets him in though nobody steers.
+  await page.waitForTimeout(1500);
+  await settle();
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 8; });
+  await page.waitForFunction(() => { const c = (window as any).castleChecks; return !c.minigames.isPlaying && !c.scenes.isPlaying && !c.heist.isChanging && c.heist.cut === undefined; }, null, limit);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+
   // In sight of their door, further from it than it opens, and not by the keys.
   const places = await page.evaluate(() => {
     const c = (window as any).castleChecks;
@@ -97,6 +104,15 @@ for (const [castle, seed, who, name] of CASTLES) {
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
     assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
+  } else if (by === 'snatch') {
+    // Bat is up in the air as soon as he has the room for it, and takes the keys and the lock on the wing.
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.run?.part === 'round', null, limit);
+    await picture('1-snatch');
+    for (let i = 0; i < 400 && await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying); i++) {
+      if (await page.evaluate(() => (window as any).castleChecks.minigames.playing?.run?.isGreen)) await page.keyboard.press('Space');
+      await page.waitForTimeout(60);
+    }
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), true);
   } else {
     await put(places.door);
     await page.waitForTimeout(1500);
@@ -110,7 +126,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
   await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one}`), name, limit);
   await picture('2-out');
-  step(`${castle}: ${by === 'lock' ? 'the lock' : 'the keys'}, the door, and ${name} is out`);
+  step(`${castle}: ${({ lock: 'the lock', snatch: 'the snatch', keys: 'the keys' })[by]}, the door, and ${name} is out`);
 
   // On a slow machine the plan may have gone by already, while the last picture was taken.
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);

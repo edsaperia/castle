@@ -30,7 +30,6 @@ import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
 import type { Point } from '../src/grid/grid';
 import { placePlayer, type Player } from '../src/player/movement';
-import { snatchIn } from '../src/minigames/snatch/lay';
 import { snatching } from '../src/minigames/snatch/onPage';
 import { fitter, FITTERS, TICK } from './helpers/fitters';
 import { snatcher, SNATCHERS } from './helpers/snatchers';
@@ -164,8 +163,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     } else if (friend!.by === 'snatch') {
       // Bat takes them on the wing: from where he stands in the jail, twice down and once back up, and never through stone.
       expect(beat.who).toBe('bat');
-      const own = snatchIn({ dressed: stone.dressed, dungeon, level }, friend!.cell, friend!.game!.round, friend!.game!.seed)!;
-      const flying = snatching(own, dungeon);
+      const flying = snatching(friend!.ring!, dungeon);
       flying.joins!(player);
       const presses = snatcher(SNATCHERS.middling, seed);
       for (let t = 0; t < 120 && !flying.result; t += TICK) {
