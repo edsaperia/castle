@@ -3,17 +3,21 @@
 import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
 import type { GuardBody } from '../guards/guards';
+import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot';
+export type Name = 'climb' | 'shot' | 'evade';
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
 /** The body as the page draws it: its feet, the way it faces, and what its paws do. */
-export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing }
+export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
+  /** For one that is walked, as in the castle: the pace, how far up they look, and whether they are crouched. `yaw` is then the way they look, and the body turns to the way it goes. */
+  readonly walks?: { readonly vx: number; readonly vz: number; readonly pitch: number; readonly crouching: boolean };
+}
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
 export interface Says { readonly task: string; readonly now?: string; /** What there is only so much of: "4 bolts". */ readonly left?: string }
@@ -25,11 +29,13 @@ export interface Playing {
   tick(seconds: number, asked: Asked): void;
   readonly body: Body;
   /** Where it is seen from, `seconds` after the last picture. */
-  camera(seconds: number): View;
+  camera(seconds: number): View & { readonly isFirstPerson?: boolean };
+  /** Lets it go on from where the player was walking, for one that begins on their way. */
+  joins?(player: Player): void;
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
-  /** What the button does now. */
+  /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
   readonly meter: number | undefined;

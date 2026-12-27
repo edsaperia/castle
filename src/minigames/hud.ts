@@ -91,6 +91,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
+      page.classList.toggle('minigame-walks', playing.button === '');
       if (jump) put(jump, playing.button);
     },
     end(playing, result) {
@@ -124,7 +125,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-walks');
       if (jump) put(jump, jumpWords);
     },
   };

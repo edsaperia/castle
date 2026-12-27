@@ -21,6 +21,8 @@ export interface GuardBody {
   readonly y: number;
   readonly z: number;
   readonly yaw: number;
+  /** How far the head is turned from there, for one who looks about. */
+  readonly head?: number;
   readonly state: GuardState;
   readonly awareness: number;
   /** How far through its stride it is, in strides, and how fast it is going. */

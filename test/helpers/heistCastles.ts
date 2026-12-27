@@ -1,0 +1,27 @@
+import * as THREE from 'three';
+import { beforeAll } from 'vitest';
+import { castleSolids, planFor } from '../../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../../src/castle/dressCastle';
+import { settle } from '../../src/castle/wish';
+import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navigation';
+import { planFromAnswer } from '../../src/heist/fromAnswer';
+import { nameRooms, type NamedRoom } from '../../src/heist/places';
+import type { Plan } from '../../src/heist/plan';
+import type { Level } from '../../src/player/level';
+import { createMeshLevel } from '../../src/player/meshLevel';
+
+export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
+
+/** The page's own castle of a seed, built round its heist, on flat ground, with the plan it is told: made in hooks, a step in each. */
+export function heistInHooks(seed: number, done: (castle: HeistCastle) => void) {
+  let [dressed, level, graph] = [] as unknown as [DressedCastle, Level, NavGraph];
+  let built: ReturnType<typeof planFor> | undefined;
+  beforeAll(() => { built = planFor(settle({}, seed), seed, true); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(built!.plan); }, 60_000);
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
+  beforeAll(() => {
+    graph = buildNavGraph(dressed.storeys);
+    while (!clearJoins(graph, level)(1000));
+    done({ dressed, level, graph, names: nameRooms(dressed), plan: planFromAnswer(dressed, graph, level)!.plan });
+  }, 60_000);
+}

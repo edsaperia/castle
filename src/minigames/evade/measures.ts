@@ -1,0 +1,63 @@
+// Every number of the scene past the guards, in one place for tuning. None has been ruled on by Ed.
+import { GUARDS, type GuardTuning } from '../../guards/tuning';
+import { metres } from '../../scale';
+import type { Round } from '../frame';
+
+export interface Watching {
+  /** How many guards there are. */
+  readonly guards: 1 | 2;
+  /** How far one sees, which is as far as his lantern's light is drawn on the floor, and half the angle of it. */
+  readonly reach: number;
+  readonly halfAngle: number;
+  /** How fast he walks his round. */
+  readonly pace: number;
+  /** How long he stands at each end of it, least and most. */
+  readonly stands: readonly [number, number];
+  /** How sure he gets in a second, close by: from his ? to his ! is seven tenths of it. */
+  readonly notices: number;
+  /** The found way past stays unseen by somebody this many seconds early or late at any step of it. */
+  readonly margin: number;
+}
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** Harder with each round: they see further, stand for less long, and from round 3 there may be two of them. */
+export const WATCHING: Readonly<Record<Round, Watching>> = {
+  1: { guards: 1, reach: metres(6), halfAngle: radians(30), pace: metres(0.8), stands: [4.5, 6], notices: 0.5, margin: 1.5 },
+  2: { guards: 1, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.6, margin: 1.2 },
+  3: { guards: 2, reach: metres(7), halfAngle: radians(34), pace: metres(0.9), stands: [3.5, 5], notices: 0.7, margin: 1 },
+  4: { guards: 2, reach: metres(8), halfAngle: radians(38), pace: metres(1), stands: [3, 4.5], notices: 0.85, margin: 0.8 },
+  5: { guards: 2, reach: metres(9), halfAngle: radians(42), pace: metres(1.1), stands: [2.5, 4], notices: 1, margin: 0.6 },
+};
+
+export const EVADE = {
+  /** How far a guard turns his head to each side while he stands, and how long once there and back takes him. */
+  headTurn: radians(28),
+  headSweep: 3.4,
+  /** How fast he turns about, in radians a second. */
+  turns: 2.6,
+  /** The found way is walked at this share of the walking pace, so that nobody has to hurry. */
+  strolls: 0.9,
+  /** A run is heard this far off, a walk this near, and creeping only this near. */
+  hearRunning: metres(7),
+  hearWalking: metres(2.2),
+  hearCreeping: metres(0.9),
+  /** Caught: how long he holds them up by the scarf, and what is lost on the clock beside it. */
+  heldFor: 2.1,
+  caughtCosts: 6,
+  /** Out of the scene, by another way, once so far from anywhere in it. */
+  leash: metres(6),
+} as const;
+
+/** What a guard here sees, hears and makes of it, by the round, in the guards' own terms. */
+export const tuningOf = (round: Round): GuardTuning => {
+  const own = WATCHING[round];
+  return {
+    ...GUARDS,
+    sightRange: own.reach, sightHalfAngle: own.halfAngle, noticeRate: own.notices,
+    hearRunning: EVADE.hearRunning, hearWalking: EVADE.hearWalking, hearCreeping: EVADE.hearCreeping,
+    // Right beside him, facing away, he hears them rather than knows it.
+    catchReach: metres(0.6),
+    forgetRate: 0.4,
+  };
+};
