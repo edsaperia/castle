@@ -201,7 +201,7 @@ describe('walkways and cloisters on a plan', () => {
 
   it('leave every room a name of its own, where two cloisters are cut from one court', () => {
     for (const seed of [131, 195]) {
-      const { rooms, cloisters } = firstPlan({ ...settle({}, seed), floorsBelow: 0 }, seed);
+      const { rooms, cloisters } = firstPlan({ ...settle({}, seed), chapel: 'any', floorsBelow: 0 }, seed);
       expect(cloisters.length).toBeGreaterThan(1);
       expect(new Set(rooms.map(({ id }) => id)).size).toBe(rooms.length);
     }
