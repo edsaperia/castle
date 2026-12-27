@@ -1,6 +1,5 @@
 // What is said during Dog's push: the task, what matters just now, and how it went.
 import type { MinigameResult } from '../frame';
-import { next } from './puzzle';
 import type { PushRun } from './run';
 
 const SAID_FOR = 1.8;
@@ -32,8 +31,9 @@ export function saysNow(run: PushRun): string | undefined {
   if (just('nothing to hold')) return 'Nothing to hold here: stand beside a crate.';
   if (help) return 'Follow the paw prints: they show the next move.';
   if (just('blocked')) {
-    const ahead = next(run.puzzle.board, run.state.dog, run.facing);
-    return ahead >= 0 && run.state.crates.includes(ahead) ? 'It won’t go: something is behind it. Hold on and back away to pull.' : 'In the way.';
+    if (run.blocked === 'pull') return 'No room behind Dog to pull it.';
+    if (run.blocked === 'crate') return holding ? 'It won’t go: something is behind it.' : 'It won’t go: something is behind it. Tap to take hold, then back away to pull.';
+    return 'Stone: Dog can’t go that way.';
   }
   if (holding) return 'Holding on: back away to pull, or push on.';
   const pushed = happenings.some(({ kind }) => kind === 'push' || kind === 'pull');

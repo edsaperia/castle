@@ -140,3 +140,18 @@ export function jointsShape(open: Uint8Array, width: number, size: number): THRE
   }
   return joined(parts.map((part) => tinted(part, 0x2a2420)));
 }
+
+/**
+ * Dark squares on the board where it is stone, under a pillar's stump or a piece of furniture, so that what is stone is
+ * whole squares of it: every square of a board `width` wide and `height` deep that `open` does not have. As
+ * `flagstonesShape`, the squares go along x and back along -z.
+ */
+export function stoneSquaresShape(open: Uint8Array, width: number, height: number, size: number): THREE.BufferGeometry | undefined {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let square = 0; square < width * height; square++) {
+    if (open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    parts.push(tinted(new THREE.PlaneGeometry(size * 0.96, size * 0.96).rotateX(-Math.PI / 2).translate(column * size, 0, -row * size), 0x15120f));
+  }
+  return parts.length > 0 ? joined(parts) : undefined;
+}

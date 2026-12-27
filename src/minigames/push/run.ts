@@ -29,6 +29,10 @@ export interface PushRun {
   readonly result: MinigameResult | undefined;
   /** Whether there is a move to undo. */
   readonly canUndo: boolean;
+  /** What stopped the last step that would not go: a crate with something behind it, no room to back into, or stone. */
+  readonly blocked: 'crate' | 'pull' | 'stone' | undefined;
+  /** The square of the crate a tap would take hold of now, if any: the one before the dog, or the only one beside it. */
+  readonly wouldTake: number | undefined;
   tick(seconds: number, asked: Asked): void;
   beginAgain(): void;
   undo(): void;
@@ -38,6 +42,11 @@ export interface PushRun {
 
 /** A push of the stick less than this is no push. */
 const DEAD = 0.45;
+/**
+ * After a step, the stick still held the same way goes on only after so long, in seconds: a short push is one square,
+ * and a crate is never moved twice by one push of the thumb. Pointed afresh, the dog goes at once.
+ */
+const REPEAT = { walk: 0.12, crate: 0.3 };
 /** How long the dog stands proud before it is over. */
 export const PROUD = 2.4;
 const MOST_KEPT = 24;
@@ -61,6 +70,9 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
   let solvedAt: number | undefined;
   /** A tap made while a step was under way, kept for when it ends: one is never lost. */
   let tapped = false;
+  /** The way of the step just done, held since, and when the stick held that way may go on. */
+  let [heldWay, goesOn] = [undefined as Way | undefined, 0];
+  let blocked: PushRun['blocked'];
   let result: MinigameResult | undefined;
   const happenings: Happening<PushKind>[] = [];
   let number = 0;
@@ -68,6 +80,11 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
     happenings.push({ kind, number: number++, at: time });
     if (happenings.length > MOST_KEPT) happenings.shift();
   };
+  /** The ways from the dog to the crates beside it. */
+  const besideWays = () => WAYS.filter((one) => {
+    const square = next(board, state.dog, one);
+    return square >= 0 && state.crates.includes(square);
+  });
   const crateAhead = () => {
     const ahead = next(board, state.dog, facing);
     return ahead >= 0 && state.crates.includes(ahead);
@@ -90,6 +107,13 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
     get happenings() { return happenings; },
     get result() { return result; },
     get canUndo() { return last !== undefined && solvedAt === undefined; },
+    get blocked() { return blocked; },
+    get wouldTake() {
+      if (holding || moving || solvedAt !== undefined) return undefined;
+      const beside = besideWays();
+      const way = beside.find((one) => one === facing) ?? (beside.length === 1 ? beside[0] : undefined);
+      return way === undefined ? undefined : next(board, state.dog, way);
+    },
 
     tick(seconds, asked) {
       time += seconds;
@@ -109,8 +133,9 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
       if (moving) {
         moving = { ...moving, done: moving.done + seconds / STEP[moving.what as 'walk' | 'push' | 'pull'] };
         if (moving.done < 1) return;
-        const { to, what } = moving;
+        const { to, what, way: went } = moving;
         moving = undefined;
+        [heldWay, goesOn] = [went, time + (what === 'walk' ? REPEAT.walk : REPEAT.crate)];
         state = to;
         if (what !== 'walk') {
           const before = last?.crates ?? puzzle.start.crates;
@@ -134,10 +159,7 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
           tell('let go');
         } else {
           // The crate the stick points at, or the one before the dog, or the only one beside it: the dog turns to it.
-          const beside = WAYS.filter((one) => {
-            const square = next(board, state.dog, one);
-            return square >= 0 && state.crates.includes(square);
-          });
+          const beside = besideWays();
           const taken = beside.find((one) => one === way) ?? beside.find((one) => one === facing) ?? (beside.length === 1 ? beside[0] : undefined);
           if (taken !== undefined) {
             [facing, holding] = [taken, true];
@@ -148,12 +170,16 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
           tell('nothing to hold');
         }
       }
-      if (way === undefined) return;
+      // Let go of the stick, or pointed another way, and the next step is at once; held on, only after a moment.
+      if (way !== heldWay) heldWay = undefined;
+      if (way === undefined || (way === heldWay && time < goesOn)) return;
       // Holding, only straight at the crate or straight back from it; any other way lets go.
       if (holding && way !== facing && way !== backOf(facing)) holding = false;
       const done = step(board, state, way, holding);
       if (!holding) facing = way;
       if (done.what === 'blocked') {
+        const ahead = next(board, state.dog, way);
+        blocked = holding && way === backOf(facing) ? 'pull' : ahead >= 0 && state.crates.includes(ahead) ? 'crate' : 'stone';
         if (happenings.at(-1)?.kind !== 'blocked' || time - happenings.at(-1)!.at > 0.6) tell('blocked');
         return;
       }

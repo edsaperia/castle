@@ -17,8 +17,12 @@ import { leftOf, resultWords, saysNow, taskOf } from './words';
 const LEAN = 0.35;
 /** So long after the last try at a crate that won't go, the dog still leans on it, in seconds. */
 const LEANS = 0.7;
-/** How long the camera takes to rise as the lid comes off, at the start, and to come down again at the end, in seconds. */
+/**
+ * How long the camera takes to rise as the lid comes off, at the start, and to come down again at the end, in seconds:
+ * the solved floor is seen for the rest of the time the dog stands proud.
+ */
 const RISE = 1.2;
+const DOWN = 0.9;
 /** The lid comes off over the first share of the camera's way up, and goes on again over the last share of its way down. */
 const LID_SHARE = 0.6;
 
@@ -92,7 +96,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     },
     camera() {
       const done = run.took < run.time ? run.time - run.took : 0;
-      lift = done > 0 ? 1 - ease((done - (PROUD - RISE)) / RISE) : ease(run.time / RISE);
+      lift = done > 0 ? 1 - ease((done - (PROUD - DOWN)) / DOWN) : ease(run.time / RISE);
       // The lid is off before the camera is up, and on again only once it is down: none of the room is ever across the picture.
       off = ease(lift / LID_SHARE);
       // Down at the end to behind the dog where it is now, as it came in.

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { setLid } from '../../castle/lid';
 import { metres } from '../../scale';
-import { crateShape, flagstonesShape, jointsShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
+import { crateShape, flagstonesShape, jointsShape, stoneSquaresShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
@@ -74,7 +74,17 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   const here = new THREE.Mesh(squareShape(SQUARE), glow());
   const held = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
   (held.material as THREE.MeshBasicMaterial).opacity = 0.9;
-  group.add(chalk, lamp, ground, ...plates, crates, paws, here, held);
+  /** A fainter frame round the crate a tap would take. */
+  const aim = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
+  (aim.material as THREE.MeshBasicMaterial).opacity = 0.45;
+  // The board's stone squares, dark, so that a stump between two squares is plainly both of them.
+  const stoneShape = stoneSquaresShape(floor.open, floor.width, floor.height, SQUARE);
+  const stones = new THREE.Mesh(stoneShape ?? new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  stones.visible = stoneShape !== undefined;
+  stones.position.copy(chalk.position);
+  stones.position.y += LIFT;
+  stones.rotation.y = turn;
+  group.add(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -121,6 +131,13 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
       here.rotation.y = turn;
       const grip = own.holding ? next(board, state.dog, own.facing) : -1;
       held.visible = grip >= 0 && !moving;
+      const aimed = own.wouldTake;
+      aim.visible = aimed !== undefined;
+      if (aimed !== undefined) {
+        const { x, y, z } = at(aimed);
+        aim.position.set(x, y + ON_STONE + LIFT, z);
+        aim.rotation.y = turn;
+      }
       if (held.visible) {
         const { x, y, z } = at(grip);
         held.position.set(x, y + ON_STONE + LIFT, z);
@@ -140,9 +157,9 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
     },
     dispose() {
       setLid(undefined);
-      group.remove(chalk, lamp, ground, ...plates, crates, paws, here, held);
+      group.remove(chalk, lamp, ground, stones, ...plates, crates, paws, here, held, aim);
       lamp.dispose();
-      for (const mesh of [chalk, ground, paws, here, held]) {
+      for (const mesh of [chalk, ground, stones, paws, here, held, aim]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

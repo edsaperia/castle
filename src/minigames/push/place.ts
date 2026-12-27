@@ -233,7 +233,8 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
     if (!open[square]) continue;
     const [column, row] = [square % width, Math.floor(square / width)];
     for (const [dc, dr] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) corners.push(point(column + dc, row + dr));
-    if (row === height - 1) corners.push(point(column, row, metres(0.9)));
+    // The dog's head on the far row, hat and all, and the crates there.
+    if (row === height - 1) corners.push(point(column, row, metres(1.1)));
   }
   return corners;
 }
