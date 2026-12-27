@@ -164,6 +164,7 @@ describe('a plan for a castle', () => {
       for (const { words, named, route, where, stages } of plan.beats) {
         expect(words, words).not.toMatch(NEVER);
         expect(words, words).not.toMatch(/\b(left|right)\b/);
+        for (const stage of stages) expect(stage.words, stage.words).not.toMatch(/way out, out/);
         for (const room of named.rooms) expect(room === where.room || route.through.includes(room), `${room} in "${words}"`).toBe(true);
         for (const stage of stages) expect(stage.words, stage.words).not.toMatch(NEVER);
         expect(words.endsWith('.')).toBe(true);
@@ -360,6 +361,12 @@ describe('the words of a plan', () => {
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out + 1 });
     expect(told.state.words).toMatch(/^Too far: back down one floor, to the /);
     expect(told.cues).toEqual(['wrong']);
+    // By height, as the page tells it: part way up the last flight, nearly there; below where they got on, the wrong way.
+    const at = (height: number) => step(told.state, { ...spotIn(stair.room, stair.floor), floor: Math.floor(height / 2 + 0.2) + 1, height });
+    told = at((stair.out - 1) * 2 - 0.9);
+    expect(told.state.words).toMatch(new RegExp(`^Nearly there: off at the next landing, on the ${floorName(stair.out)}\\.$`));
+    told = at((stair.floor - 1) * 2 - 2);
+    if (stair.floor > 1) expect(told.state.words).toBe('Wrong way: up this stair, not down.');
     // On the floor to leave by: off here, and by which door.
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out });
     expect(told.state.words).toMatch(new RegExp(`^Off here, on the ${floorName(stair.out)}\\. (The|Just here|Go|Straight on|Turn round) `));

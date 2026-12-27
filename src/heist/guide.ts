@@ -152,7 +152,6 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** What a way into a room is called: a stair, a way out to the open, or a door, an arch or an opening. */
 function noun(exit: Exit, beyond: NamedRoom | undefined): string {
   if (beyond && STAIRS.has(beyond.kind)) return 'stair';
-  if (beyond?.kind === 'courtyard') return 'way out';
   return exit.kind === 'doorway' ? 'door' : exit.kind === 'arcade' ? 'arch' : 'way through';
 }
 
@@ -250,7 +249,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   // Back the way they came: said so, which is what they will know it by.
   if (next === cameFrom && toNext.length === 1) {
     if (kind === 'stair') return { words: 'Back to the stair you came by.', isOne: true };
-    return { words: kind === 'way out' ? `Back ${into(beyond, next)}.` : `Back through the ${kind} you came in by, ${into(beyond, next)}.`, isOne: true };
+    return { words: beyond?.kind === 'courtyard' ? `Back ${into(beyond, next)}.` : `Back through the ${kind} you came in by, ${into(beyond, next)}.`, isOne: true };
   }
   const side = sideOf(bearing(spot, facing, exit));
   const distance = (one: Exit) => Math.hypot(one.x - spot.x, one.y - spot.y);
@@ -270,8 +269,11 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   }
   // Right beside the player: just here, and ahead over a wider angle, for so near, a step aside turns it a long way.
   if (distance(exit) < CLOSE && side !== 'behind') {
-    const near = Math.abs(bearing(spot, facing, exit)) < 1 ? 'ahead' : where;
-    return { words: `${notTried}Just here ${near}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
+    const near = Math.abs(bearing(spot, facing, exit)) < 1.2 ? 'ahead' : where;
+    // Another like it close by: the left-hand or the right-hand one.
+    const twin = exits.find((one) => one !== exit && nounOf(one) === kind && (kind !== 'stair' || names.get(one.to)?.short === beyond?.short) && distance(one) < CLOSE + 1.5);
+    const hand = twin ? `${bearing(spot, facing, exit) > bearing(spot, facing, twin) ? 'left' : 'right'}-hand ` : '';
+    return { words: `${notTried}Just here ${near}: the ${hand}${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
   }
   // Told apart from ways out of the same kind on the same side: by the room beyond, if that is named otherwise, or else by
   // how near. Never counted among things of other kinds.
@@ -281,7 +283,10 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   // Better than how near: something to see beside it that is beside none of the others.
   const markBy = (one: Exit) => (guide.marks?.get(here.room) ?? []).filter((mark) => Math.hypot(mark.x - one.x, mark.y - one.y) < BESIDE).sort((a, b) => Math.hypot(a.x - one.x, a.y - one.y) - Math.hypot(b.x - one.x, b.y - one.y));
   const mark = sameName.length > 1 ? markBy(exit).find(({ words }) => sameName.every((one) => one === exit || !markBy(one).some((other) => other.words === words))) : undefined;
-  const which = mark || sameName.length === 1 ? '' : sameName.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : nth === sameName.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `;
+  // Two side by side, about as near as each other: the left-hand one and the right-hand one, which stay so as the player turns.
+  const pair = sameName.length === 2 && Math.abs(distance(sameName[0]) - distance(sameName[1])) < 1.5 ? sameName : undefined;
+  const handed = pair && (bearing(spot, facing, exit) > bearing(spot, facing, pair.find((one) => one !== exit)!) ? 'left-hand ' : 'right-hand ');
+  const which = mark || sameName.length === 1 ? '' : handed ?? (sameName.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : nth === sameName.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `);
   const by = mark ? ` by ${mark.words},` : '';
   // A nearer way out of another kind on the same side, which the eye goes to first: past it.
   const before = exits.filter((one) => one !== exit && nounOf(one) !== kind && sideOf(bearing(spot, facing, one)) === side && distance(one) < distance(exit) - 1).sort((a, b) => distance(a) - distance(b))[0];
@@ -299,6 +304,10 @@ function stairWords(names: ReadonlyMap<string, NamedRoom>, segment: Segment, flo
   const up = segment.out > segment.floor;
   // Gone past the floor to leave by.
   if ((up && togo < 0) || (!up && togo > 0)) return { words: `Too far: back ${togo < 0 ? 'down' : 'up'} ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.`, mood: 'wrong' };
+  // Gone the other way from where they got on.
+  if ((up && floor < entered) || (!up && floor > entered)) return { words: `Wrong way: ${up ? 'up' : 'down'} this stair, not ${up ? 'down' : 'up'}.`, mood: 'wrong' };
+  // Between the last landing and the floor's own.
+  if (togo === 0) return { words: `Nearly there: off at the next landing, on the ${floorName(segment.out)}.`, mood: 'climb' };
   if (floor !== entered) return { words: `Keep going: ${Math.abs(togo) === 1 ? 'one more' : `${NUMBERS[Math.abs(togo)] ?? Math.abs(togo)} more floors`}, to the ${floorName(segment.out)}.`, mood: 'climb' };
   return { words: `${up ? 'Up' : 'Down'} ${stair ? called(stair, true) : 'the stair'}: ${floors(Math.abs(togo))}, to the ${floorName(segment.out)}.`, mood: 'climb' };
 }
