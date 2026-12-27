@@ -552,6 +552,8 @@ function walkAndDraw(now: number) {
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
     const isInMinigame = !isClimbing && minigames.isPlaying;
+    const flier = isInMinigame ? minigames.playing?.who : undefined;
+    if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.

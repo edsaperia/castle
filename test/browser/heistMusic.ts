@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -121,7 +123,15 @@ try {
   // Each beat at once, which is far ahead of the plan.
   const count = await checks<number>('checks.heist.plan.beats.length');
   for (let i = 0; i < count - 1; i++) {
+    await letBatIn(page);
     await place(await checks(`checks.heist.endOf(${i})`));
+    // A shot in that room is played first, and then the player walks on to where the beat ends.
+    await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+    if (await checks('checks.minigames.isPlaying && checks.minigames.playing.who !== "bat"')) {
+      await playShotOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
+      if (await checks<number>('checks.heist.clock.beat') === i) await place(await checks(`checks.heist.endOf(${i})`));
+    }
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
   }
   await heard('Swagger');

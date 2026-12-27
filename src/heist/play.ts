@@ -13,6 +13,8 @@ import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { placeGames } from './games';
+import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
+import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
 import type { MinigamePlay } from '../minigames/play';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
@@ -120,13 +122,16 @@ export interface Spot { x: number; y: number; z: number; yaw: number }
 /** So far from where they start, 0.6 m, the player is on the way, and the clock starts. */
 const SET_OUT = 0.3;
 
+/** Each picture gives at least so long, in milliseconds, to looking for the bat's way down, which the plan waits for. */
+const SEEKING_SHARE = 9;
+
 /**
  * `mode` is the heist's own switch, which this puts in the cog's panel `panel`, before `before`. `again` puts the player
  * back at the start, as the cog's *Start again* does. `playAs` makes the player one of the crew, at a spot in the drawing's
  * coordinates if there is one; with nobody named, the one they chose for themselves. `minigames` plays the beats that are
  * minigames.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: Pick<MinigamePlay, 'begin' | 'stop'>, page: HTMLElement = document.body): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld'>, page: HTMLElement = document.body): HeistPlay {
   const label = document.createElement('label');
   label.className = 'tick';
   label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
@@ -164,6 +169,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** When the last picture was drawn. */
   let drawnAt = performance.now();
   let openingClimb: OpeningClimb | 'looking' | undefined;
+  /** The same for the bat's flight in; what became of it since the heist began. */
+  let seekingFlight: ReturnType<typeof findBatFlight> | undefined;
+  let flight: BatFlight | undefined;
+  let flown: 'not yet' | 'flying' | 'done' = 'not yet';
   /** Seconds that the way in cost, on the clock from its start. */
   let owed = 0;
   /** The player has come over the top as the one who goes first: the clock starts there. */
@@ -205,7 +214,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   });
 
   function reset(isAgain = true) {
-    if (game && !game.isOver) minigames.stop();
+    if ((game && !game.isOver) || flown === 'flying') minigames.stop();
+    flown = 'not yet';
     [game, owed, isOver] = [undefined, 0, false];
     clock = startClock();
     plan = made && paced(made, HARDNESS[hardness.now].times);
@@ -362,9 +372,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     else own.isOver = true;
   }
 
+  /** The bat's first scene begins in the sky. Until a cut to it is over it is held still, as it will begin. */
+  function flyIn(isHeld: boolean) {
+    const { glide, node } = flight!;
+    flown = 'flying';
+    hud.hide();
+    minigames.hold(() => gliding(glide), ({ seconds, noises }) => {
+      flown = 'done';
+      const took = seconds + noises * HEIST.hush;
+      if (clock.state === 'waiting') [owed, isOver] = [owed + took, true];
+      else clock = { ...clock, elapsed: clock.elapsed + took };
+      // What was said before the flight is long past.
+      [guiding, arrived] = [undefined, undefined];
+      // Too far to walk from there: a cut, to where the plan has the bat.
+      if (node === undefined) playAs('bat', spots.get('bat'));
+    }, true);
+    minigames.isHeld = isHeld;
+  }
+  /** Not once they are leaving: then the bat is on its way out, wherever it is. */
+  const isToFly = () => flight !== undefined && flown === 'not yet' && playing === 'bat' && !leaving;
+
   function start() {
-    if (game && !game.isOver) minigames.stop();
-    game = undefined;
+    if ((game && !game.isOver) || flown === 'flying') minigames.stop();
+    [game, flown, flight, seekingFlight] = [undefined, 'not yet', undefined, undefined];
     if (playing) playAs();
     [seeking, openingClimb] = [undefined, undefined];
     [cut, lastLooks, looking, offer, leaving] = [undefined, [], 0, undefined, undefined];
@@ -438,12 +468,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         goOnAs(cut.to, seen);
         met.add(cut.to);
         guiding = undefined;
+        if (isToFly() && clock.state !== 'done') flyIn(true);
       }
     },
     cutPhase(phase) {
       if (!cut) return;
       cutCue(cut, phase);
       if (phase === 'end') {
+        if (flown === 'flying') minigames.isHeld = false;
         cut = undefined;
         looking = LAST_LOOK;
       }
@@ -471,18 +503,27 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const share = planningShare(now - drawnAt);
       drawnAt = now;
       if (!mode.isOn() || !castle?.plan.critical) return;
-      if ((clearing || seeking) && graph) {
+      if ((clearing || seeking || seekingFlight) && graph) {
         if (clearing?.(share)) {
           clearing = undefined;
           seeking = findOpeningClimb(castle, graph, startsOf(castle.dressed, graph).find(({ who }) => who === 'fox'), OPENING_ROUND, castle.plan.seed);
-        } else if (!clearing) {
-          let sought = seeking!.next();
-          while (!sought.done && performance.now() < now + share) sought = seeking!.next();
+        } else if (seeking) {
+          let sought = seeking.next();
+          while (!sought.done && performance.now() < now + share) sought = seeking.next();
           if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
           const { value } = sought;
           [seeking, openingClimb] = [undefined, value];
-          const own = startsOf(castle.dressed, graph);
-          made = planFromAnswer(castle.dressed, graph, castle.level, value ? startsOver(own, value, graph) : own)?.plan;
+          seekingFlight = findBatFlight(castle, graph, startsOf(castle.dressed, graph).find(({ who }) => who === 'bat'), castle.plan.seed);
+        } else if (seekingFlight) {
+          let sought = seekingFlight.next();
+          while (!sought.done && performance.now() < now + Math.max(SEEKING_SHARE, share)) sought = seekingFlight.next();
+          if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
+          [seekingFlight, flight] = [undefined, sought.value];
+          let own = startsOf(castle.dressed, graph);
+          if (openingClimb && openingClimb !== 'looking') own = startsOver(own, openingClimb, graph);
+          if (flight) own = startsFlown(own, flight, graph);
+          made = planFromAnswer(castle.dressed, graph, castle.level, own)?.plan;
+          if (made && flight) made = withFlight(made, flight);
           names = nameRooms(castle.dressed);
           placing = made && placeGames(made, castle.dressed, castle.level, names);
           marks = marksOf(castle.dressed, made?.signs);
@@ -497,7 +538,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (!plan) return;
       placeMore(share);
-      if (game && !game.isOver) return;
+      if ((game && !game.isOver) || flown === 'flying') return;
+      // The bat goes first, with nobody to cut from.
+      if (isToFly() && !cut && before === undefined && clock.state === 'waiting') return flyIn(false);
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
         hud.show(plan, clock, held(), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, the ${cut.to}…` : before, ending());

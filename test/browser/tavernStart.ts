@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
+import { letBatIn } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -236,11 +237,12 @@ await playClimbOut(page);
 await setOut();
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
 for (let i = 0; i < beats; i++) {
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  await letBatIn(page);
   await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   // A shot in that room is played first, and then the player walks on to where the beat ends.
   await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+  // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
+  if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.who !== 'bat'; })) {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
     await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
