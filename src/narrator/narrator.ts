@@ -30,6 +30,8 @@ export interface Narrator {
   /** Says the heist's line again. */
   again(): void;
   readonly voice: Voice;
+  /** Whether a scene's own line is being told, and the heist's wait. */
+  readonly isTelling: boolean;
 }
 
 /** `under` is told as the voice begins and ends, for what plays to go down under it. */
@@ -50,6 +52,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
   show();
   return {
     voice,
+    get isTelling() { return isTelling; },
     get telling() { return telling; },
     set(change) {
       telling = { ...telling, ...change };
@@ -69,7 +72,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (said) voice.say(said.words, said.when);
     },
     warn(line) {
-      if (!telling.voice || isTelling || !voice.canBeHeard) return;
+      if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
       const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
       voice.say(rest ? `${line} ${rest}` : line, 'now');
     },
@@ -79,7 +82,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (!line) {
         turns.reset();
         voice.hush();
-      } else if (telling.voice) voice.say(line, 'now', hold);
+      } else if (telling.voice) voice.say(line, 'now', { ...(hold && { begun: hold }), isStory: true });
     },
     again: () => turns.ask(),
   };
