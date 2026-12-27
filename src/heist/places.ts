@@ -4,6 +4,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { STAND } from '../castle/crown';
 import { propsOf } from '../castle/features';
 import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
+import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
 import { spotOn } from './loot';
@@ -27,6 +28,8 @@ export interface NamedRoom {
   landmark: string | undefined;
   /** Whether it is worth naming on the way: a corridor or a store room is not. */
   isNotable: boolean;
+  /** For a room or a corridor with no name of its own: "a room with a bed", by each thing to see in it, what is seen best first. */
+  sights: readonly string[];
   source?: Source;
 }
 
@@ -72,6 +75,18 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   straightStair: { name: 'stair', landmark: 'the steps' },
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
+/** What to look for in a room with no name of its own, what is seen best from its door first. */
+const SIGHTS: readonly [FurnishingKind, string][] = [
+  ['Single bed', 'a bed'], ['Truckle bed', 'a low bed'], ['Day bed', 'a couch'], ['Tall bookcase', 'a tall bookcase'], ['Bookcase and ladder', 'a bookcase and its ladder'],
+  ['Globe', 'a globe'], ['Chess table', 'a chess table'], ['Card table', 'a card table'], ['Tapestry', 'a tapestry'], ['Suit of armour', 'a suit of armour'], ['Weapon rack', 'a weapon rack'],
+  ['Trophy', 'a trophy of arms'], ['Shield', 'a shield on the wall'], ['Crossed weapons', 'crossed weapons on the wall'], ['Banner', 'a banner'], ['Wardrobe', 'a wardrobe'], ['Dresser', 'a dresser'],
+  ['Desk', 'a desk'], ['Reading table', 'a reading table'], ['Lectern', 'a lectern'], ['Folding screen', 'a folding screen'], ['Vanity', 'a dressing table'], ['Washstand', 'a washstand'],
+  ['Bottle rack', 'a bottle rack'], ['Sacks', 'sacks'], ['Firewood', 'firewood'], ['Ropes', 'coils of rope'], ['Large rug', 'a large rug'], ['Runner', 'a long rug'], ['Chest', 'a chest'],
+  ['Console table', 'a side table'], ['Portrait painting', 'a portrait'], ['Landscape painting', 'a painting'],
+];
+/** And by its lamps, after its furniture. */
+const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'a tall candlestick'], ['Wall torch', 'a torch']];
+
 /** What is worth naming on the way. */
 const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'corridor']);
 
@@ -123,6 +138,20 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     for (const piece of own) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
+  const lamps = new Map<string, Set<LampKind>>();
+  for (const { room, kind } of dressed.lamps) if (room) lamps.set(room, (lamps.get(room) ?? new Set()).add(kind));
+  const windowed = new Set(dressed.windows.map(({ room }) => room));
+  /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */
+  const sightsOf = (room: Room, bare: string): string[] => {
+    const kinds = new Set((pieces.get(room.id) ?? []).map(({ model: { kind } }) => kind));
+    const seen = [
+      ...SIGHTS.flatMap(([kind, words]) => (kinds.has(kind) ? [words] : [])),
+      ...LIT.flatMap(([kind, words]) => (lamps.get(room.id)?.has(kind) ? [words] : [])),
+      ...(windowed.has(room.id) ? ['a window'] : []),
+    ];
+    return seen.length ? seen.map((words) => `a ${bare} with ${words}`) : [`a dark ${bare}`];
+  };
+
   const read = plan.rooms.map((room) => {
     const own = pieces.get(room.id) ?? [];
     const counts = new Map<FurnishingKind, number>();
@@ -154,7 +183,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return [room.id, {
       room: room.id, floor: room.floor, kind: room.kind, name, isOnly: reading !== undefined && full.get(name) === 1,
       short: reading?.name ?? name, isOnlyShort: reading !== undefined && plain.get(reading.name) === 1,
-      landmark: reading?.landmark, isNotable: reading !== undefined && !NOT_NOTABLE.has(reading.name), ...(source ? { source } : {}),
+      landmark: reading?.landmark, isNotable: reading !== undefined && !NOT_NOTABLE.has(reading.name),
+      sights: reading ? [] : sightsOf(room, name), ...(source ? { source } : {}),
     }];
   }));
 }
