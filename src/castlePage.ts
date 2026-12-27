@@ -13,6 +13,7 @@ import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
+import { nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -266,6 +267,7 @@ let eye: View | undefined;
 const seedAsked = asked.seed ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
+nameHouse(seedAsked, asked.recipe.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
@@ -369,11 +371,16 @@ async function build(seed: number) {
     if (own === latest && isDrawing()) making.textContent = `This is taking longer than usual. Still ${stage.name}.`;
   }, LONG);
   document.body.classList.add('making', 'drawing');
+  nameHouse(seed, recipe.house);
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    const planned = workshop.make('plan', { recipe, seed, isHeist });
+    const planned = workshop.make('plan', { recipe, seed, isHeist }).then((plan) => {
+      // The plan may be of a seed after the one asked for.
+      nameHouse(plan.seed, recipe.house);
+      return plan;
+    });
     planned.then((plan) => {
       if (own !== latest) return;
       sheet.draw(blueprint = blueprintOf(plan));
