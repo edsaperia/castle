@@ -13,11 +13,13 @@ import { SHIN, THIGH, type Limb, type Pose } from '../motion';
 import type { Layer, Performance } from './performer';
 import { mixStance, newStance, restStance, sampleClip, type Model, type Stance } from './readModel';
 
-/** How much of each bone a layer on the paws, or on the upper body, takes. */
-const PAWS = /^(arm|fore|hand|fing)|^bow$/;
-const UPPER: Readonly<Record<string, number>> = { spine: 0.6, chest: 1, neck: 1, head: 1, scarf1: 0.5, scarf2: 0.5 };
+/** How much of each bone (a bat's wings are on its arms) a layer on the paws, or on the upper body, takes. */
+const PAWS = /^(arm|fore|hand|fing|rib|web)|^bow$/;
+const UPPER: Readonly<Record<string, number>> = { spine: 0.6, chest: 1, neck: 1, head: 1, tipL: 1, tipR: 1, hoodtip: 1, scarf1: 0.5, scarf2: 0.5 };
 /** Metres over the feet that the paws hold the rope, about which the body leans with it. */
 const ROPE_HOLD = 1.78;
+/** What hangs from the shoulders. */
+const HANGS_FROM_CHEST = /^(cape[LMR]|scarf)1$/;
 const COLOUR = new THREE.Color();
 
 /** Every triangle with corners of its own: places, normals, colours, bones, and what each shape of the face does to them. */
@@ -184,10 +186,13 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     });
   }
 
+  /** Its tail, from its root, of however many lengths it has. */
+  const tailBones = Object.keys(number).filter((name) => /^tail\d/.test(name));
   const set = (name: string, turn: THREE.Quaternion) => turn.toArray(stance.turns, number[name] * 4);
   const own = new THREE.Quaternion();
   /** Turns a bone more, before its own turn or after it. */
   function add(name: string, turn: THREE.Quaternion, isBefore = false) {
+    if (number[name] === undefined) return;
     own.fromArray(stance.turns, number[name] * 4);
     if (isBefore) own.premultiply(turn);
     else own.multiply(turn);
@@ -225,29 +230,28 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     });
     if (has('tail')) {
       const { sway, lift, curl } = pose.tail;
-      for (let i = 0; i < 8; i++) set(`tail${i}`, i === 0 ? turnOf(animal.tailDroop - lift, sway, 0) : turnOf(-curl * 0.42, sway * 0.21, 0));
+      // The poses are made for a tail of eight lengths.
+      const share = 8 / tailBones.length;
+      tailBones.forEach((name, i) => set(name, i === 0 ? turnOf(animal.tailDroop - lift, sway, 0) : turnOf(-curl * 0.42 * share, sway * 0.21 * share, 0)));
     }
   }
 
   function trail({ tail, ears, cape, scarf, look, aimUp, face }: Performance) {
-    for (let i = 0; i < 8; i++) {
-      const [link, share] = i < 3 ? [tail[0], 0.42] : i < 6 ? [tail[1], 0.36] : [tail[2], 0.42];
-      add(`tail${i}`, turnOf(-link.up * share, link.left * share, 0), true);
+    const springs = { tail0: tail[0], tail1: tail[1], tail2: tail[2], cape, scarf };
+    for (const [name, [spring, up, aside]] of Object.entries(model.trails)) {
+      const { up: sways, left } = springs[spring];
+      // A tail is turned about the upright; cloth swings from where it hangs, and leaning back to aim up, clear of the back.
+      if (name.startsWith('tail')) add(name, turnOf(-sways * up, left * aside, 0), true);
+      else add(name, turnOf(-sways * up - (HANGS_FROM_CHEST.test(name) ? Math.max(0, aimUp) : 0), 0, -left * aside), true);
     }
     // Feelings are in the ears as much as in the eyes.
-    let [ahead, out] = [0, 0];
+    let [ahead, out, tip] = [0, 0, 0];
     for (const [name, much] of Object.entries(face)) {
-      const [toAhead, toOut] = model.ears[name] ?? [0, 0];
-      [ahead, out] = [ahead + toAhead * much * RADIANS, out + toOut * much * RADIANS];
+      const [toAhead, toOut, toTip = 0] = model.ears[name] ?? [0, 0];
+      [ahead, out, tip] = [ahead + toAhead * much * RADIANS, out + toOut * much * RADIANS, tip + toTip * much * RADIANS];
     }
     for (const { ear, side } of limbs) add(ear, turnOf(-ahead + ears.up, 0, side * out - ears.left * 0.6), true);
-    for (const s of ['L', 'M', 'R']) {
-      // Leaning back to aim up, the cape hangs clear of its back.
-      add(`cape${s}1`, turnOf(-cape.up - Math.max(0, aimUp), 0, -cape.left), true);
-      add(`cape${s}2`, turnOf(-cape.up * 0.6, 0, -cape.left * 0.5), true);
-    }
-    add('scarf1', turnOf(-scarf.up - Math.max(0, aimUp), 0, -scarf.left), true);
-    add('scarf2', turnOf(-scarf.up * 0.7, 0, -scarf.left * 0.7), true);
+    if (tip !== 0) add('tipR', turnOf(-tip, 0, 0), true);
     add('neck', turnOf(look.up * 0.35, look.left * 0.35, 0), true);
     add('head', turnOf(look.up * 0.65, look.left * 0.65, 0, 'YXZ'), true);
     if (aimUp !== 0) {
@@ -280,6 +284,12 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       }
       const { turns, move } = stance;
       all.forEach((bone, i) => bone.quaternion.fromArray(turns, i * 4));
+      for (const name of model.hangs) {
+        // Against all that it hangs from, whichever way up that is.
+        own.identity();
+        for (let on = bones[name].parent; on instanceof THREE.Bone; on = on.parent) own.premultiply(on.quaternion);
+        bones[name].quaternion.premultiply(own.invert());
+      }
       const [x, y, z] = model.bones[number.root].at;
       bones.root.position.set(x + move[0], y + move[1], z + move[2]);
       bones.chest.scale.setScalar(1);
@@ -292,7 +302,7 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       leaning.position.x += right;
       leaning.position.y += up;
       leaning.position.z += back;
-      bones.bow.scale.setScalar(Math.max(1e-4, performance?.bow ?? 0));
+      bones.bow?.scale.setScalar(Math.max(1e-4, performance?.bow ?? 0));
       const shown = mesh.morphTargetInfluences!;
       shown.fill(0);
       for (const [name, much] of Object.entries(performance?.face ?? {})) {

@@ -10,17 +10,11 @@ ground, so that the feet stay where they are put. `loops` goes round.
 import math
 import numpy as np
 import fox_shape as F
-from acting import Actor, SCALE, ease, keys, m, step, wave
+from acting import Actor, ease, hold as _hold, keys, lifted, repertoire, step, wave
 from crewkit import A, euler, lerp, rx
 
-CLIPS = {}
-
-
-def clip(name, seconds, frames, loops=False, goes=0., upper=False):
-    def keep(f):
-        CLIPS[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f)
-        return f
-    return keep
+CLIPS, clip = repertoire()
+m = lambda metres: metres / F.SCALE
 
 
 # where things are at rest, in the model's units
@@ -363,13 +357,13 @@ def climbing(t, up=0., along=0., still=False):
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off = _hold(u, duty)
-        lift = 0 if still else max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
+        lift = 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
         a.hand(q, (.190 + sg * along * away * off * 1.0, WALL + .0415 + .055 * lift, z + .150 + up * reach * off + along * .05 * lift), (.9, .55, -.45), (.10, .0, 1), (0, -1, 0), of='world')
     for q, ph in (('R', .06), ('L', .56)):
         u = (t + ph) % 1
         off = _hold(u, duty)
-        lift = 0 if still else max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
+        lift = 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
         # On its toes against the stone, the knees out like a frog's.
         a.leg(q, (sg * (.150 + sg * along * away * off * .8), WALL + .1205 + .03 * lift, .235 + up * reach * off * .8), (sg * 1, -.35, .35), euler(-62, 0, sg * 22))
@@ -378,11 +372,6 @@ def climbing(t, up=0., along=0., still=False):
     a.ears(16, 8)
     a.cloth(5, 5 * pull, 1.5, t)
     return a
-
-
-def _hold(u, duty):
-    """From 1 down to -1 at one pace while it holds, and back up while it reaches."""
-    return 1 - 2 * u / duty if u < duty else -1 + 2 * ease((u - duty) / (1 - duty))
 
 
 @clip('climb', UP_CYCLE / .7, 24, loops=True, goes=UP_CYCLE)
@@ -418,13 +407,13 @@ def under(t, going):
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off = _hold(u, duty)
-        lift = max(0, math.sin(math.pi * (u - duty) / (1 - duty))) * going if u > duty else 0
+        lift = lifted(u, duty) * going
         # Turned over and about, its left is still +x.
         sg = 1 if q == 'L' else -1
         a.hand(q, (.155, -.215 - r * off, top - .046 - .05 * lift), (.9, .1, -.5), (0, -1, .05), (0, 0, 1), of='world')
         u = (t + ph + .5 + .06) % 1
         off = _hold(u, duty)
-        lift = max(0, math.sin(math.pi * (u - duty) / (1 - duty))) * going if u > duty else 0
+        lift = lifted(u, duty) * going
         a.leg(q, (sg * .115, .165 - r * off * .85, top - .080 - .045 * lift), (sg * .55, -.2, -1), euler(180, 0, 0) @ euler(0, 0, 0))
     a.curl(.45)
     a.tail(-64, 0, 6, 0, wag=6 + 5 * going, late=.2, t=t, along=.1)
@@ -460,7 +449,7 @@ def roping(t, going, pulled=0.):
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off = _hold(u, duty)
-        lift = max(0, math.sin(math.pi * (u - duty) / (1 - duty))) * going if u > duty else 0
+        lift = lifted(u, duty) * going
         s = 1 if q == 'L' else -1
         # The palm to the rope from its own side.
         a.hand(q, (.050 + .03 * lift, .012 + .02 * lift, base + (.045 if q == 'L' else -.045) + r * off), (1, .35, -.35), (-.42, -.95, .30), (-.95, .35, 0), of='world')

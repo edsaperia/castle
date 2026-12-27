@@ -18,7 +18,7 @@ import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed } from './crew/crew';
+import { animalNamed, fetchCrew } from './crew/crew';
 import { createPlayerFigure } from './crew/figure';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
@@ -251,6 +251,8 @@ async function build(seed: number) {
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
+    // A heist is played as each of them in turn.
+    if (isHeist) fetchCrew();
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
@@ -461,8 +463,10 @@ function walkAndDraw(now: number) {
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump);
     else abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
-    if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+      if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+      const hadTaken = heistPlay.taken;
     heistPlay.advance(seconds, walk.player);
+    const took = heistPlay.taken > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
@@ -475,7 +479,7 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...acts.doing, feels } : acts.doing);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...acts.doing, ...(feels && !isInMinigame && { feels }), ...(took && { took }) });
     const seen = minigames.view(isThird ? follow!.follow(own, shown, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };

@@ -19,6 +19,8 @@ export interface Doing {
   /** Set for the one picture in which a bolt is loosed, or a thing thrown. */
   readonly shot?: boolean;
   readonly threw?: boolean;
+  /** Set for the one picture in which it takes something it came for, which is put away at once. */
+  readonly took?: boolean;
   /** What its face shows, in place of what comes of itself: for a cut, a briefing, or a guard that has seen it. */
   readonly feels?: Feeling;
   /** A clip of its own to play for as long as this is set, such as `sit`, for an animal that has it. */

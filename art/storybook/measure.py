@@ -1,9 +1,9 @@
-"""Measures the clips: how far into the floor, the wall or the ceiling anything goes, whether the paws are on it, and whether
-a foot on the ground stays where it is put. Metres throughout. It asserts nothing; the game's own tests do (test/storybookFox.test.ts)."""
+"""Measures an animal's clips (python measure.py fox): how far into the floor, the wall or the ceiling anything goes, whether the paws are on it, and whether
+a foot on the ground stays where it is put. Metres throughout. It asserts nothing; the game's own tests do (test/storybook.test.ts)."""
 import numpy as np
-from acting import SCALE, m
-from fox_moves import CEILING, CLIPS, F, ROPE_END, WALL
-from strip import BASE, BONES, WT, bent
+from strip import BASE, BONES, CEILING, CLIPS, F, ROPE_END, WALL, WT, bent
+
+SCALE = F.SCALE
 
 HIDE = np.array([w.get('bow', 0) > 0 for w in BASE.W])
 on = lambda *names: (WT[:, [BONES.index(n) for n in names]].sum(1) > .5) & ~HIDE
@@ -20,7 +20,9 @@ for n, c in CLIPS.items():
         s += f"  into the wall {w - Q[..., 1].min():+.3f} ({max(BASE.W[k], key=BASE.W[k].get)}), paws short of it {P[:, HANDS][..., 1].min(1).max() - w:+.3f}, feet {P[:, FEET][..., 1].min(1).max() - w:+.3f}"
     if n.startswith('hang'):
         w = CEILING * SCALE
-        s += f"  into the ceiling {Q[..., 2].max() - w:+.3f}, paws {P[:, HANDS][..., 2].max(1).min() - w:+.3f}, feet {P[:, FEET][..., 2].max(1).min() - w:+.3f}"
+        i = Q[..., 2].max(1).argmax()
+        k = np.where(~HIDE)[0][Q[i][:, 2].argmax()]
+        s += f"  into the ceiling {Q[..., 2].max() - w:+.3f} ({max(BASE.W[k], key=BASE.W[k].get)}), paws {P[:, HANDS][..., 2].max(1).min() - w:+.3f}, feet {P[:, FEET][..., 2].max(1).min() - w:+.3f}"
     if n.startswith('rope'):
         r = np.hypot(P[..., 0], P[..., 1])
         head = on('head', 'neck', 'chest', 'spine', 'hips')
