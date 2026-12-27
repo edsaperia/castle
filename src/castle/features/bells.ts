@@ -1,7 +1,8 @@
 // The bells of a tower that is a castle's grand feature (docs/CRITICAL_ROUTE.md, *Grand features*): three on beams across
 // it, one over the other, each large enough to be seen from the floor, with their ropes hanging down.
 import * as THREE from 'three';
-import { bell, cord } from '../../props/shotTargets';
+import { bellRope } from '../../props/bellRope';
+import { bell } from '../../props/shotTargets';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
@@ -46,6 +47,7 @@ export const bells = feature({
     if (!dressed.bells) return {};
     const { room, bells: hung } = dressed.bells;
     const [metal, wood] = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 })];
+    const hemp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     const object = new THREE.Group();
     for (const { at: [x, y, z], along, half, radius, rope } of hung) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(half * 2, BEAM, BEAM), wood);
@@ -53,9 +55,9 @@ export const bells = feature({
       beam.rotation.y = Math.atan2(along[1], along[0]);
       const own = new THREE.Mesh(bell(radius), metal);
       own.position.set(x, z - BEAM / 2 - radius * 0.95, -y);
-      const line = new THREE.Mesh(cord(), metal);
-      line.position.set(x + along[0] * radius * 0.5, z - BEAM / 2 - radius, -y - along[1] * radius * 0.5);
-      line.scale.y = Math.max(0.1, line.position.y - rope);
+      const top = z - BEAM / 2 - radius;
+      const line = new THREE.Mesh(bellRope(top - rope), hemp);
+      line.position.set(x + along[0] * radius * 0.5, top, -y - along[1] * radius * 0.5);
       object.add(beam, own, line);
     }
     lightInRoom(object, light, dressed.roomNumbers.get(room)!, 0.35);

@@ -212,6 +212,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'gateHall':
         return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
       case 'destinationRoom':
+        // Up a bell tower nothing hangs before its bells: torches by its floor, and two by the bells.
+        if (room.rises) return [...torches(room, 2, room.floor).slice(0, 4), ...torches(room, 4, room.floor + Math.ceil((room.floorsHigh + room.rises) / 2)).slice(0, 2)];
         // One that a heist's plan asked for keeps its walls and corners for what it is.
         if (room.purpose && !WARM.has(room.purpose)) return chandeliers(room, 2);
         return [...(room.cells.length >= 4 ? chandeliers(room, 2) : []), ...(!hasVault(room) || room.cells.length >= 6 ? fire(room) : []), ...candelabra(room, 2)];

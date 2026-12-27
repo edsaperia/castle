@@ -454,7 +454,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   type OnWalls = readonly (readonly [(room: Room, wall: PlainWall) => boolean, number])[];
   function dressWalls(room: Room, low: OnWalls, high: OnWalls = low) {
     for (const wall of plainWalls(room)) {
-      if (armed.has(wall.name)) continue;
+      // Up a bell tower one looks at its bells.
+      if (armed.has(wall.name) || (room.rises && wall.floor > room.floor)) continue;
       if (lowBefore.has(wall.name)) {
         if (chance(`over ${wall.name}`) < 0.55) hangPainting(room, wall);
         continue;
@@ -609,11 +610,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
-  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room' };
+  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower' };
   for (const room of plan.rooms) {
     const purpose = room.purpose && OF_PURPOSE[room.purpose];
     if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);
   }
+  // The walk that somebody comes to has desks along its wall; others are bare.
+  const walked = plan.critical?.stops.find(({ asked }) => asked.purpose === 'cloister');
+  for (const room of plan.rooms) if (walked?.given && room.id === walked.room && room.kind === 'cloister') furnishChamber(room, 'cloister');
   for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 

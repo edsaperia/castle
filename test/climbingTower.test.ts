@@ -12,6 +12,7 @@ import type { Point } from '../src/grid/grid';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Climb } from '../src/minigames/climb/holds';
+import { heistRecipe } from '../src/heist/writeAsk';
 import { climbToWindow } from '../src/minigames/climb/onPage';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -75,15 +76,16 @@ describe('the climbing tower', () => {
     expect(climbWindowOf(plan)?.room).toBe(plan.climbingTower!.window);
   });
 
-  it('is no long walk from the fox’s first room: Goosemere, seed 7, whose own castle has none nearer than 50 cells', () => {
-    const plan = smallerGoosemere(7);
-    expect(plan.seed).not.toBe(7);
+  it('is no long walk from the fox’s first room: Goosemere, seed 3, whose own castle has none near enough', () => {
+    const plan = smallerGoosemere(3);
+    expect(plan.seed).not.toBe(3);
     expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);
   });
 
   it.each([['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['bearbridge', 2]] as const)('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without: %s, seed %i', (id, seed) => {
     const asked = heistPlan(id, seed);
-    const without = planFor({ ...recipeOf(id, seed), climbingTower: 'none' }, seed, true).plan;
+    // The same heist, written for a tower, in a castle without one.
+    const without = planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan;
     expect(asked.seed).toBe(without.seed);
     expect(without.climbingTower).toBeUndefined();
     expect(asked.rooms.slice(0, without.rooms.length)).toEqual(without.rooms);
@@ -139,7 +141,7 @@ describe('the climbing tower', () => {
   it('is three cells wide where it can be, and two where the wall has no long flat stretch near enough', () => {
     const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
     expect(widths).toEqual([3, 3, 3, 3, 3]);
-    expect(smallerGoosemere(9).climbingTower!.cells).toHaveLength(4);
+    expect(smallerGoosemere(32).climbingTower!.cells).toHaveLength(4);
   });
 
   it('is only in a heist’s castle', () => {

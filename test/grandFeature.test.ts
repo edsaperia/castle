@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
+import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
+import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 
@@ -35,7 +37,7 @@ describe('the heist of a castle with a feasting hall', () => {
     }
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('is built round it: a hall of 15 cells or more, two storeys high or three, that somebody goes to: seed %i', (seed) => {
+  it.each([1, 2, 3, 4, 5, 7, 8, 9])('is built round it: a hall of 15 cells or more, two storeys high or three, that somebody goes to: seed %i', (seed) => {
     const plan = quick(seed);
     const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'great hall')!;
     expect(stop.given).toBe(true);
@@ -62,7 +64,22 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
       for (const one of [purpose, 'crown room']) expect(stops.filter((stop) => stop.purpose === one), `seed ${seed}, ${one}`).toHaveLength(1);
       if (recipe.frees) expect(stops.some((stop) => stop.purpose === 'dungeon'), `seed ${seed}`).toBe(true);
       for (let round = 1; round <= recipe.rounds!; round++) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
+      // Something in the feature itself, and never what is in another room as well.
+      const thing = stops.find((stop) => stop.purpose === purpose)!.thing;
+      expect(thing, `seed ${seed}`).toBeDefined();
+      expect(stops.filter((stop) => stop.thing === thing), `seed ${seed}, ${thing}`).toHaveLength(1);
     }
+  });
+
+  it('starts from the climbing tower’s wall-walk on the floor below it, not up another stair', () => {
+    let changed = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const { recipe } = castleNamed('goosemere')!;
+      const first = (one: typeof recipe) => (heistRecipe(settle(one, seed), seed).criticalRoute!.stops as readonly HeistStop[]).find(({ who, wayIn }) => who === 'fox' && !wayIn)!.where.height;
+      expect(first(recipe), `seed ${seed}`).not.toBe('high');
+      if (first({ ...recipe, climbingTower: 'none' }) === 'high') changed++;
+    }
+    expect(changed).toBeGreaterThan(0);
   });
 
   it.each([1, 2, 3, 4, 5, 6])('is given the tower: nine cells, right through the top floor and four storeys over it, with nothing above: seed %i', (seed) => {
@@ -93,5 +110,23 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
       expect(z).toBeLessThan(14);
       expect(rope - 2).toBeCloseTo(0.75);
     }
+  });
+  it('has nothing up its tower but torches and its bells, so that they are seen from the floor', () => {
+    // Seed 1 had banners across it, chandeliers under its bells, and shields and paintings up its walls.
+    const dressed = dressCastle(heistPlan('belfry-crag', 1));
+    const { storeys: { plan }, cloths, lamps } = dressed;
+    const tower = plan.rooms.find(({ rises }) => rises)!;
+    const over = (tower.floor - 1) * 2 + 2;
+    expect(propsOf(dressed).flatMap(({ props }) => props.pieces).filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
+    expect(cloths.hung.filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
+    const own = lamps.filter(({ room }) => room === tower.id);
+    expect(new Set(own.map(({ kind }) => kind))).toEqual(new Set(['Wall torch']));
+    expect(own.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 2], ['goosemere', 'cloister', 20]] as const)('has what the heist asked for on a table there: %s, %s, seed %i', (id, purpose, seed) => {
+    const dressed = dressCastle(heistPlan(id, seed));
+    const stop = dressed.storeys.plan.critical!.stops.find(({ asked }) => asked.purpose === purpose)!;
+    expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
   });
 });

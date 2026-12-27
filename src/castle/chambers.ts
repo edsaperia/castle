@@ -19,7 +19,7 @@ import { lanesOf } from './lanes';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -431,6 +431,9 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       const rest: Want[] = [chance('clothes') < 0.5 ? 'Wardrobe' : 'Dresser', 'Chest', 'Washstand', 'Vanity', 'Console table', 'Truckle bed'];
       return [beds, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
     }
+    // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
+    case 'bell tower': return [['Desk', 'Reading table'], 'Ropes', 'Chest', 'Globe'];
+    case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];

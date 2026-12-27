@@ -18,7 +18,7 @@ const OFF_GATE = 9;
 /** It keeps this far from the way of a secret passage under the ground, to its middle. */
 const OFF_PASSAGE = 5;
 /** No more cells than this from its door to the climber's first stop. The window's own way is a few longer (`src/castle/climbWindow.ts`). */
-const FURTHEST = 32;
+const FURTHEST = 26;
 /** Cells along the wall. The narrow one is for a wall with few long flat stretches, such as one with eight sides: a wide one is worth so many cells more of a walk. */
 const WIDTHS = [{ asides: [-1, 0, 1], dearer: 0 }, { asides: [0, 1], dearer: 8 }, { asides: [-1, 0], dearer: 8 }] as const;
 /** What each unit that it stands behind the front is worth, in cells walked from it: one is to see it from the road. */

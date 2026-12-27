@@ -57,26 +57,24 @@ function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPu
   }
 }
 
-/** What a stop in each grand feature is for, how high it may be, the likeliest first, and the least that the feature is. */
-const GRAND: Record<Exclude<GrandFeature, 'none'>, { purpose: StopPurpose; heights: readonly Height[]; least?: CriticalPlace['least'] }> = {
-  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], least: { squares: [3, 5], high: 2 } },
-  'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], least: { squares: [3, 3], high: 4 } },
-  cloister: { purpose: 'cloister', heights: ['ground'] },
+/** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
+const GRAND: Record<Exclude<GrandFeature, 'none'>, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
+  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Salt cellar'], least: { squares: [3, 5], high: 2 } },
+  'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Astrolabe', 'Jewelled book', 'Reliquary'], least: { squares: [3, 3], high: 4 } },
+  cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Reliquary', 'Golden king', 'Astrolabe', 'Silver ewer'] },
 };
 
 /**
  * The castle's grand feature as a place of the heist's: the room of one of its stops. That is the stop that is for it
- * already, or else the deepest at one of its heights; and rather one whose round has something else to take, where there
- * is nothing in the feature itself.
+ * already, or else the deepest at one of its heights. It has something to take that is nowhere else in the heist.
  */
 function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): CriticalPlace {
-  const { purpose, heights, least } = GRAND[is];
+  const { purpose, heights, least, things } = GRAND[is];
   const free = stops.filter((stop) => !stop.wayIn && stop.purpose !== 'dungeon' && stop.purpose !== 'crown room');
-  const hasMore = (stop: HeistStop) => THINGS[purpose] !== undefined || stops.some((other) => other !== stop && other.round === stop.round && other.thing);
   const fits = free.filter(({ where: { height } }) => heights.includes(height));
-  const stop = free.find((one) => one.purpose === purpose) ?? fits.filter(hasMore).at(-1) ?? free.filter(hasMore).at(-1) ?? fits.at(-1) ?? free.at(-1)!;
-  delete stop.thing;
-  Object.assign(stop, { purpose, isOnly: true, ...(THINGS[purpose] ? { thing: THINGS[purpose] } : {}), rank: 'must', where: { ...stop.where, height: heights.includes(stop.where.height) ? stop.where.height : heights[0] } });
+  const stop = free.find((one) => one.purpose === purpose) ?? fits.at(-1) ?? free.at(-1)!;
+  const thing = things.find((one) => stops.every((other) => other === stop || other.thing !== one)) ?? things[0];
+  Object.assign(stop, { purpose, isOnly: true, thing, rank: 'must', where: { ...stop.where, height: heights.includes(stop.where.height) ? stop.where.height : heights[0] } });
   return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, ...(least ? { least } : {}), rank: 'must' };
 }
 
@@ -85,7 +83,7 @@ function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): Critic
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, feature: GrandFeature = 'none'): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, feature: GrandFeature = 'none', hasClimbingTower = false): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -131,6 +129,9 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       return other;
     });
   });
+  // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
+  const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
+  if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
   const places = feature === 'none' ? [] : [placeFor(feature, stops)];
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
@@ -163,5 +164,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.grandFeature) };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none') };
 }
