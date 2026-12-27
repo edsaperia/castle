@@ -37,7 +37,7 @@ export function inPicture({ x, y, z, yaw, pitch }: Seat, at: Vec): { across: num
 }
 
 /** A chandelier hides what is behind it, for so far round. */
-const CHANDELIER = metres(1);
+const CHANDELIER = metres(1.3);
 /** How far a place is from the line between two others. */
 function offLine(at: Vec, from: Vec, to: Vec): number {
   const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
@@ -99,7 +99,7 @@ export function* seatsFor(drop: Drop, level: Level, hung: readonly Hung[] = [], 
       if (seat.pitch < -1.12) continue;
       if (!below.every((one) => isIn(seat, one, true))) continue;
       const share = bat.filter((one) => isIn(seat, one, false)).length / LOOKED;
-      const score = 3 * share - 0.22 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN) - below.filter((one) => lamps.some((lamp) => offLine(lamp, seat, one) < CHANDELIER)).length / below.length;
+      const score = 3 * share - 0.22 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN) - 2.5 * below.filter((one) => lamps.some((lamp) => offLine(lamp, seat, one) < CHANDELIER)).length / below.length;
       if (!best || score > best.score + 1e-9) best = { seat, score };
     }
   }

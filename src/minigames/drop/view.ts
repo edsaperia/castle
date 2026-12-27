@@ -90,7 +90,7 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
   const heldMesh = new THREE.Mesh(shapeOf(drop.things[0].name), material);
   root.add(heldMesh);
   const lying: THREE.Mesh[] = [];
-  const maps = [rounds((r) => Math.max(band(r, 0.8, 0.11), r < 0.2 ? 1 : 0), (r) => 0.6 * Math.max(band(r, 0.8, 0.2), r < 0.3 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.9, 0.08) * 0.9 + Math.max(0, 1 - r) * 0.25)];
+  const maps = [rounds((r) => Math.max(band(r, 0.8, 0.11), r < 0.2 ? 1 : 0), (r) => 0.6 * Math.max(band(r, 0.8, 0.2), r < 0.3 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.88, 0.08) * 0.95 + Math.max(0, 1 - r) * 0.15, (r) => 0.6 * band(r, 0.88, 0.15))];
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const decal = (map: THREE.Texture, order: number) => {
     const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: order < 3, fog: false });

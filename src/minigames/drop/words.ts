@@ -4,6 +4,9 @@ import { HELP } from './measures';
 import type { DropRun } from './drop';
 
 export const INTRO = 'You fly round by yourself. Let go when the mark turns green.';
+export const THE_STICK = 'Lean with the stick to bring the mark over them.';
+/** They are said for so long, one after the other. */
+const [INTRO_FOR, STICK_FOR] = [4, 5];
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.7;
 
@@ -28,7 +31,8 @@ export function saysNow({ time, happenings, held, misses }: DropRun, friend: str
     if (last.kind === 'nothing to drop') return undefined;
   }
   if (happenings.some(({ kind, at }) => kind === 'looks up' && time - at < SAID_FOR)) return '“What was that?”';
-  if (time < 4) return INTRO;
+  if (time < INTRO_FOR) return INTRO;
+  if (time < INTRO_FOR + STICK_FOR && held) return THE_STICK;
   if (held && misses >= HELP.after) return 'Anywhere near will do.';
   return undefined;
 }

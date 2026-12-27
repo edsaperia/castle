@@ -36,6 +36,8 @@ export const STEPS = 64;
 const ASIDE = [0, 0.5, -0.5, 1, -1] as const;
 /** Everything has to come down so near to somebody, as a share of what is a hit. */
 const SURELY = 0.7;
+/** A chandelier's ring of candles hangs so far under its hook. */
+const RING_UNDER = 0.5;
 /** A guard's round slants from Bat's way by no more than half of this. */
 const SLANTS = 1;
 /** A floor is flat to this, and is where the room's own is to this. */
@@ -184,7 +186,7 @@ export function* layDrop({ storeys, cloths, lamps }: Pick<DressedCastle, 'storey
   }
   if (!ends) return undefined;
   const laid = { round, seed, oval, room, friend, guards, things, ends, from: rng() * oval.length };
-  const seat = yield* seatsFor(laid, level, hungIn({ cloths }, oval.room), lamps.filter(({ kind, room: own }) => kind === 'Chandelier' && own === oval.room).map(({ at: [x, y, up] }) => ({ x, y: up, z: -y })));
+  const seat = yield* seatsFor(laid, level, hungIn({ cloths }, oval.room), lamps.filter(({ kind, room: own }) => kind === 'Chandelier' && own === oval.room).map(({ at: [x, y, up] }) => ({ x, y: up - RING_UNDER, z: -y })));
   return seat && { ...laid, seat };
 }
 

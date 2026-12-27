@@ -4,7 +4,7 @@ import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
 import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
 import { hungIn, inPicture, isBehind, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
-import { resultWords, saysNow, taskOf } from '../src/minigames/drop/words';
+import { INTRO, resultWords, saysNow, taskOf, THE_STICK } from '../src/minigames/drop/words';
 import { ROUNDS } from '../src/minigames/frame';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { metres } from '../src/scale';
@@ -313,6 +313,12 @@ describe('what is said', () => {
     wait(run, 1.2);
     expect(saysNow(run, 'Mouse')).toBe('Caught! Mouse has the keys.');
     expect(taskOf(run, 'Mouse')).toBe('Drop the ham on a guard’s head.');
+  });
+
+  it('says how it goes, then what the stick does, and then nothing', () => {
+    const run = startDrop(dropOf({ friend: { x: 0, y: 0, z: 0, yaw: 0 } }));
+    const said = [1, 5, 10].map((at) => { wait(run, at - run.time); return saysNow(run, 'Dog'); });
+    expect(said).toEqual([INTRO, THE_STICK, undefined]);
   });
 
   it('has a verdict for however it went', () => {
