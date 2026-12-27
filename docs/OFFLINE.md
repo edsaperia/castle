@@ -17,7 +17,7 @@ The service worker is our own, not `vite-plugin-pwa`'s. It is short, it needs no
 
 ## What is kept only once it is wanted
 
-A campaign's taverns and the crew's outfits are half a megabyte each, and few are wanted at one time. So the service worker lists them apart (`later`, chosen by where they are in the sources: `LATER` in `offlineSite.ts`). It does not fetch them at the first visit. When a page asks for one it is fetched, checked against its hash, and kept: from then on it opens with no connection too. A new version takes over what was kept, if it has not changed; what has changed is fetched when it is next asked for.
+A campaign's taverns and the crew's outfits are half a megabyte each, and few are wanted at one time. So the service worker lists them apart (`later`, chosen by where they are in the sources: `LATER` in `offlineSite.ts`). It does not fetch them at the first visit. When a page asks for one it is fetched, checked against its hash, and kept: from then on it opens with no connection too. On a first visit the page has it before the worker is there, so a page that has shown one also asks for it to be kept (`keepTable` in `src/tavern/files.ts`). A new version takes over what was kept, if it has not changed; what has changed is fetched when it is next asked for.
 
 ## Two sites from one repository
 

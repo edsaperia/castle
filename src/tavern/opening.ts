@@ -28,6 +28,7 @@ import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
+import { keepTable } from './files';
 import { ANY_TABLE, homeAt, wordsFor, type Table } from './tables';
 import { createWaiting, type Waiting } from './waiting';
 
@@ -235,6 +236,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return;
       }
       tavern = made;
+      keepTable(table);
       tavern.showPlan(blueprint, home);
       if (floors) tavern.showInWindow(floors);
       if (home) comeHome();

@@ -10,7 +10,14 @@ const filesOf = (tavern: TavernName) => Object.entries(FILES).filter(([path]) =>
 export const filesFor = ({ at, crew, freed, outfit }: Table): string[] =>
   [...filesOf(at), ...[...crew, ...(freed ? [freed] : [])].map((who) => outfitFile(who, outfit)).filter((url) => url !== undefined)];
 
+/** Has the site's service worker keep a table that has been seen, for a visit with no connection: on a first visit it was not there yet to see it asked for. */
+export function keepTable(table: Table): void {
+  const keep = filesFor(table).map((url) => new URL(url, location.href).href);
+  void navigator.serviceWorker?.ready.then(({ active }) => active?.postMessage({ keep }));
+}
+
 /** Brings a table's files to the device before they are wanted; from then on it opens with no connection too. Whatever cannot be had now is asked for again at the table. */
 export async function fetchTable(table: Table): Promise<void> {
   await Promise.allSettled(filesFor(table).map(async (url) => { await (await fetch(url)).arrayBuffer(); }));
+  keepTable(table);
 }

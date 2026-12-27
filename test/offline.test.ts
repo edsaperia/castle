@@ -158,6 +158,17 @@ describe('the service worker', () => {
     expect((await newer.visit(seen, 'no-cors'))!.ok).toBe(true);
   });
 
+  it('keeps a tavern that a page had before it was there, when the page asks, and nothing else that is asked for', async () => {
+    const { browser, worker } = await visited();
+    const [seen, unseen] = Object.keys(siteOf(first).later);
+    const keep = (ask: unknown[]) => worker.ask({ keep: ask });
+    await keep([`https://example.test/castle/${seen}`, 'https://example.test/castle/elsewhere.png', 'https://elsewhere.test/castle/' + unseen, 7]);
+    expect(browser.network.asked).not.toContain('elsewhere.png');
+    browser.network.online = false;
+    expect((await worker.visit(seen, 'no-cors'))!.ok).toBe(true);
+    await expect(worker.visit(unseen, 'no-cors')).rejects.toThrow();
+  });
+
   it('does not keep a tavern\'s file that is not the one of its version, nor one that is missing', async () => {
     const { browser, worker } = await visited();
     const [file, other] = Object.keys(siteOf(first).later);

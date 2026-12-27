@@ -15,6 +15,7 @@ import { wearOutfit } from '../crew/crew';
 import type { Outfit } from '../crew/storybook/outfits';
 import { SITTERS, type Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
+import { keepTable } from './files';
 import { homeAt, tableAt, wordsFor, type Table } from './tables';
 import { TAVERN_NAMES } from './taverns';
 
@@ -42,6 +43,7 @@ async function open() {
   const crew = address.has('back') ? homeAt(table, address.get('back') !== '') : table.crew;
   canvas.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
   const tavern = await createTavern(canvas, 1, { at: table.at, crew });
+  keepTable(table);
   Object.assign(window, { tavern });
   const still = address.has('still') ? Number(address.get('still')) : undefined;
   let castles = 0;
