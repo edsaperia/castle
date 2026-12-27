@@ -1,6 +1,6 @@
 # Walkways at height, and cloisters
 
-Narrow ways high along the castle's walls, each with a stone balustrade at its edge (Ed, 2026-12-26), and vaulted walks round gardens in its courts. The recipe asks for them: `walkways` is `none`, `some` or `many`, and `cloisters` is the most there may be, from 0 to 3. Both are none unless asked for, and the demo's recipe has some walkways and one cloister.
+Narrow ways high along the castle's walls, each with a stone balustrade at its edge (Ed, 2026-12-26), and vaulted walks round gardens in its courts. The recipe asks for them: `walkways` is `none`, `some` or `many`, and `cloisters` is the most there may be, from 0 to 3. Both are none unless asked for, and the page's own recipe has some walkways and one cloister.
 
 | File | What it does |
 |---|---|

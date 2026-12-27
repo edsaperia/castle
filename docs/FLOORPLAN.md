@@ -49,6 +49,8 @@ With `large` or `grand` rooms a route walks through one room after another, and 
 
 In the walkable castle these rooms are lit by the way through them, and are parlours, studies, games rooms, libraries, picture galleries and guard rooms. None is a bath room or a store room ([FURNITURE.md](FURNITURE.md)).
 
+With a **critical route** in the recipe the castle is laid out round the rooms and ways that a heist's plan uses: [CRITICAL_ROUTE.md](CRITICAL_ROUTE.md).
+
 ## Grand architecture (`grand.ts`)
 
 Eight dials in the recipe, all off by default. Ed's ruling: "mostly buildable, some magic".
@@ -167,7 +169,7 @@ Each goes with every kind and degree of symmetry, except that `eightfold` needs 
 - Most cells are chambers, and with `usual` room sizes many are small. A default castle has over 300 rooms and corridors, counting each stretch of corridor.
 - There are no roofs. Only great towers rise over the castle.
 - A route sometimes crosses a river or a gorge by a narrow bridge of its own, for which the plan has no piers, as for no narrow bridge. The walkable castle gives it some.
-- Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused. So are castles whose routes go down 2 or 3 times and have 6 or more paths.
+- Each grand thing by itself is nearly always possible. Several at once, with a strong symmetry, are often refused: which of them the page gives up with which symmetry and wall, and how often what is left has no plan, is in [CASTLE.md](CASTLE.md#the-castle-where-nothing-is-asked-for). So are castles whose routes go down 2 or 3 times and have 6 or more paths.
 - Floors of the curtain wall under its wall-walk are solid.
 - The outer ring of a concentric castle with 7 or 8 paths has no way up to its wall-walk, so it has none.
 - Recipes with 7 or 8 paths and no symmetry can take a second or more, and are sometimes refused.
