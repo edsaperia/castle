@@ -5,7 +5,6 @@ import { withWaysIn, type CriticalRoute, type CriticalStop, type StopPurpose } f
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
-import { SITE_RADIUS } from '../terrain/site';
 import { createTopology } from '../topology/createTopology';
 import { imagesOfPlace, type Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
@@ -24,8 +23,8 @@ import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
 
-/** The radii the generator is tested with. */
-export const SMALLEST_FOOTPRINT = 22;
+/** The radii the generator is tested with: as a recipe's `size`. */
+export const SMALLEST_FOOTPRINT = 14;
 export const LARGEST_FOOTPRINT = 32;
 
 const ATTEMPTS = 150;
@@ -41,6 +40,7 @@ export class NoFloorPlan extends Error {}
 
 /** The disc to stand in, and how many searches to spend, if not the usual. */
 export interface FloorPlanOptions {
+  /** Instead of the recipe's own size. */
   radius?: number;
   searches?: number;
   /**
@@ -58,9 +58,10 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
+  const radius = asked ?? reading.recipe.size;
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
@@ -200,7 +201,7 @@ export function canCross(recipe: CastleRecipe): boolean {
 }
 
 /** One attempt, or null at a dead end. */
-export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, { radius = SITE_RADIUS, edge }: Pick<FloorPlanOptions, 'radius' | 'edge'>, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
+export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: number, { radius = recipe.size, edge }: Pick<FloorPlanOptions, 'radius' | 'edge'>, attempt: number, effort: Effort = { left: Infinity }): FloorPlan | null {
   const rng = createRng(seed * 7919 + attempt * 104729 + 1);
   const lattice = makeLattice(Math.ceil(radius / LONG_EDGE) + 1);
   const { symmetry, symmetryDegree: degree, curtainWall: shape, floors } = recipe;

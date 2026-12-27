@@ -534,7 +534,8 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
 }
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
-  const shown = Math.max(0, now - before) / 1000;
+  // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
+  const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
   if (opening.advance(shown, seconds)) {
