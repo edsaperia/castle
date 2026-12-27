@@ -61,7 +61,7 @@ describe('a heist that asks for the crew to cross', () => {
 describe('a crossing where somebody is sprung', () => {
   it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
     const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
-      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
+      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 'none', false, 1);
       const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
       return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
     }));
