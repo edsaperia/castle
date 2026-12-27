@@ -150,7 +150,7 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
   const last = run.happenings.at(-1);
   const recent = last && run.time - last.at < 2.5 ? last.kind : undefined;
   const now = run.took < run.time ? `Done. ${forWho} can come through.`
-    : run.isStuck ? 'That can’t be done from here now. Undo, and put it back.'
+    : run.isStuck ? 'Stuck now: Undo.'
     : recent === 'crate' ? 'Crates only go by pushing.'
     : recent === 'nothing to hold' ? 'Nothing here to take hold of.'
     : recent === 'wall' ? 'A wall that way.'

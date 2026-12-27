@@ -203,7 +203,7 @@ const CELL_BAND = 0.9;
 const EDGES = {
   wide: { inner: CELL_BAND, tint: 0xf3d27a, alpha: 0.45 },
   narrow: { inner: 0.94, tint: 0xe0873a, alpha: 0.8 },
-  wall: { inner: 0.86, tint: 0x24160b, alpha: 0.85 },
+  wall: { inner: 0.8, tint: 0x1a0f07, alpha: 0.92 },
 } as const;
 /** The cells beside the board are darkened so much, from a little over the floor: over what is left of their walls too. */
 const BESIDE_DARK = 0.82;

@@ -14,6 +14,8 @@ export async function toDogsPush(page: any): Promise<{ dogBeat: number; forBeat:
       const { beat, state } = await read<{ beat: number; state: string }>('({ beat: heist.clock.beat, state: heist.clock.state })');
       if (beat > i || state === 'done') break;
       if (await playBeat(page, i) !== 'minigame') continue;
+      // Dog's push, begun where one beat ends and Dog's begins: it is there.
+      if (await read('minigames.playing.run?.board !== undefined')) return { dogBeat, forBeat };
       if (await read('minigames.playing.run?.glide !== undefined')) await playGlideOut(page);
       else await playOut(page);
       await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });

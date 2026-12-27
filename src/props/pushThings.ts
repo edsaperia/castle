@@ -178,8 +178,8 @@ export function barrelsShape(size: number): THREE.BufferGeometry {
   return joined(parts);
 }
 
-const SACKCLOTH = 0xc9b48a;
-const SACK_SHADE = 0xa08a62;
+const SACKCLOTH = 0xf2e2bc;
+const SACK_SHADE = 0xe0c896;
 const CORD = 0x6b4f2e;
 
 /**

@@ -2,9 +2,9 @@
 // sideways: Goosemere at seed 12, found for it (src/heist/dogArches.ts), from the start to home.
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
-// On the heist's own site, by its address (`?castle=goosemere&seed=12`), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
+// On the heist's own site, by its address (`?castle=bearbridge&seed=16`, or DOGS=goosemere:13 for another in the table), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
 // where their ways meet; played out, the things stay where Dog left them and the grille is up; Mouse comes through after;
-// and the heist goes on to home. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and the heist goes on to home. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -59,14 +59,25 @@ async function doBeat(i: number) {
     await skipChange(page);
     const { beat, state } = await now();
     if (beat > i || state !== 'running') return;
-    if (await playBeat(page, i) === 'minigame') await playGame();
+    if (await playBeat(page, i) !== 'minigame') continue;
+    // Dog's push, begun where one beat ends and Dog's begins, is played by itself.
+    if (await read('minigames.playing.run?.board !== undefined')) return;
+    await playGame();
   }
   assert.fail(`beat ${i} is never over`);
 }
 
-await page.goto('http://localhost:4395/heist/?castle=goosemere&seed=12');
+const [castleId, seedText] = (process.env.DOGS ?? 'bearbridge:16').split(':');
+await page.goto(`http://localhost:4395/heist/?castle=${castleId}&seed=${seedText}`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 300_000 });
-assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), 12);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), Number(seedText));
+// Every minigame but Dog's push is left out, as a playtest of the walking alone leaves them out: the heist goes on past one
+// that does not begin. The bat's flight in and the opening climb are not begun so, and are played.
+await page.evaluate(() => {
+  const { minigames } = (window as any).castleChecks;
+  const begin = minigames.begin.bind(minigames);
+  minigames.begin = (...asked: unknown[]) => ((asked[5] as { work?: unknown } | undefined)?.work ? begin(...asked) : false);
+});
 await page.waitForTimeout(1500);
 await picture('the-table');
 await page.tap('.tavern-go');
@@ -86,11 +97,12 @@ step('from the table, by the opening, into the castle');
 
 await until('heist.plan?.beats.some((beat) => beat.game?.work)', 300_000);
 const { dogBeat, forBeat, room, moves } = await read<{ dogBeat: number; forBeat: number; room: string; moves: number }>('(({ dogBeat, forBeat, room, moves }) => ({ dogBeat, forBeat, room, moves }))(heist.plan.beats.find((beat) => beat.game?.work).game.work)');
-assert.equal(await read(`heist.plan.beats[${forBeat}].who`), 'mouse');
+const forWho = await read<string>(`heist.plan.beats[${forBeat}].who`);
+assert.ok(['mouse', 'bat'].includes(forWho), forWho);
 assert.equal(await read(`heist.plan.beats[${dogBeat}].who`), 'dachshund');
 const shut = await page.evaluate(() => (window as any).castleChecks.castle().shut.size) as number;
 assert.ok(shut >= 2, `${shut} ways shut`);
-step(`Dog's beat ${dogBeat} has the push in ${room}, ${moves} moves, for Mouse's beat ${forBeat}; ${shut} ways shut by its things from the start`);
+step(`Dog's beat ${dogBeat} has the push in ${room}, ${moves} moves, for ${forWho}'s beat ${forBeat}; ${shut} ways shut by its things from the start`);
 
 // Mouse's way where it crosses the board, to be seen after.
 const across = await read<number[]>(`(() => {
@@ -169,7 +181,7 @@ const blocked = await page.evaluate((nodes: number[]) => {
   return nodes.filter((node) => (level.nearest(x[node], -y[node], height[node] + 0.1, height[node] + 1, 0.15)?.distance ?? 1) < 0.1);
 }, across);
 assert.deepEqual(blocked, [], 'nothing stands on Mouse’s way across the board now');
-step('Mouse comes through after, and nothing stands on her way');
+step(`${forWho} comes through after, and nothing stands in the way`);
 
 for (;;) {
   await skipChange(page);
