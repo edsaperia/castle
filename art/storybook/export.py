@@ -1,7 +1,7 @@
 """Writes a figure for the game: python export.py fox ../../src/crew/storybook/fox.glb
 
-A standard GLB file (any viewer, and Blender's own importer, opens it): one mesh on a skeleton, its faces as shape keys, its
-clips as animations and its stitches and patches as a small picture. Besides, each triangle has its own colour and how softly
+A standard GLB file (any viewer, and Blender's own importer, opens it): one mesh on a skeleton, its faces as shape keys
+and its stitches and patches as a small picture. Its clips are numbers in a way of our own, for the game's reader only. Besides, each triangle has its own colour and how softly
 it is shaded, in the mesh's `extras`, which the game's reader (src/crew/storybook/readModel.ts) uses for the look of folded felt.
 """
 import io
@@ -239,10 +239,12 @@ def main(out):
     ibm[:, :3, 3] = -np.array([place(F.RIG.at(b)) for b in bones])
     inverse = g.acc(ibm.transpose(0, 2, 1).astype('f4'), 'MAT4')
 
-    anims, about, told = [], {}, {}
+    # The clips are written as numbers and not as glTF's own animations, whose words were two fifths of the file. For each track,
+    # one bone's turns or its moves in one clip: the bone (and 32768 if it is its moves), how many keys it has, and where they
+    # begin. Its keys are evenly spread over the clip, and one alone stands for all of it.
+    about, told, tracks, turns, moves = {}, {}, [], [], []
     for name, c in CLIPS.items():
         n = c['frames'] + 1
-        times = np.linspace(0, c['seconds'], n)
         R, move = {b: [] for b in bones}, []
         for i in range(n):
             t = i / (n - 1)
@@ -254,15 +256,7 @@ def main(out):
                 own = S[b][0] if par is None or b in F.HANGS else S[par][0].T @ S[b][0]
                 R[b].append(quat(Q @ own @ Q.T))
             move.append(place(S['root'][1]) - place(F.RIG.at('root')))
-        g.shared = None
-        g.shared = g.view(b'')
-        inputs = {}
-
-        def every(k):
-            """The times of one key in `k`, or of the first alone."""
-            if k not in inputs:
-                inputs[k] = g.acc((times[::k] if k else np.zeros(1)).astype('f4'), 'SCALAR', bounds=True)
-            return inputs[k]
+        first = len(tracks)
 
         def fewest(vals, near):
             """The fewest even keys that a straight line between them does not leave by more than `near`."""
@@ -274,21 +268,19 @@ def main(out):
                 if np.abs(line - vals).max() < near:
                     return k
             return 1
-        samplers, channels = [], []
 
-        def add(target, path, vals, kind, still, rest, norm=False, near=.0008):
-            if still and np.abs(vals[0] - rest).max() < max(1e-3, near * .4 if norm else 0):
+        def add(bone, vals, isMove, still, rest, near=.0008):
+            if still and np.abs(vals[0] - rest).max() < max(1e-3, 0 if isMove else near * .4):
                 return
-            k = 0 if still else fewest(vals, near)
-            vals = vals[::k] if k else vals[:1]
-            data = np.round(vals * 32767).astype('i2') if norm else vals.astype('f4')
+            vals = vals[:1] if still else vals[::fewest(vals, near)]
+            data = vals.astype('f4') if isMove else np.round(vals * 32767).astype('i2')
+            into = moves if isMove else turns
             # What stands still is often the same from clip to clip: a paw held shut is told once.
-            key = (kind, data.tobytes())
-            if k or key not in told:
-                told[key] = g.acc(data, kind, norm)
-            a = told[key]
-            samplers.append({'input': every(k), 'output': a})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': target, 'path': path}})
+            key = (isMove, data.tobytes())
+            if key not in told:
+                told[key] = len(into)
+                into.extend(data)
+            tracks.append((bone + 32768 * isMove, len(data), told[key]))
         for i, b in enumerate(bones):
             q = np.array(R[b])
             for k in range(1, n):        # the short way round
@@ -296,11 +288,15 @@ def main(out):
                     q[k] *= -1
             # What trails need not be as exact as what holds on.
             near = F.NEAR if b in F.TRAILS or b.startswith('ear') else .0022
-            add(i, 'rotation', q, 'VEC4', np.abs(q - q[0]).max() < near * .36, np.array([0, 0, 0, 1.]), True, near)
+            add(i, q, False, np.abs(q - q[0]).max() < near * .36, np.array([0, 0, 0, 1.]), near)
         move = np.array(move)
-        add(0, 'translation', move + np.array(nodes[0]['translation']), 'VEC3', np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
-        anims.append({'name': name, 'samplers': samplers, 'channels': channels})
-        about[name] = {'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {})}
+        add(0, move + np.array(nodes[0]['translation']), True, np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
+        # Half a metre from its place is away from it, as beyond a sill: nothing can be blended with that.
+        away = [bool(np.linalg.norm(move[i]) > .5) for i in (0, -1)]
+        about[name] = {'tracks': len(tracks) - first, 'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {}),
+                       **({'marks': c['marks']} if c['marks'] else {}), **({'isAway': away} if any(away) else {})}
+    assert len(turns) < 65536 and len(moves) < 65536
+    told = [g.view(np.array(x, kind).tobytes()) for x, kind in ((tracks, 'u2'), (turns, 'i2'), (moves, 'f4'))]
 
     g.shared = None
     image = g.view(png)
@@ -315,8 +311,7 @@ def main(out):
         'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
         'images': [{'bufferView': image, 'mimeType': 'image/png'}],
         'skins': [{'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': inverse}],
-        'animations': anims,
-        'extras': {'clips': about, 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
+        'extras': {'clips': about, 'tracks': told[0], 'turns': told[1], 'moves': told[2], 'hangs': list(F.HANGS), 'ears': ear, 'trails': {b: [s, round(u, 3), round(x, 3)] for b, (s, u, x) in F.TRAILS.items()}, 'crownAt': [round(float(v), 4) for v in place((0, 0, skull))], 'backAt': [round(float(v), 4) for v in place((0, .16, F.RIG.at('chest')[2] + .12))],
                    # Where one that goes on all fours has what it carries: in its mouth.
                    **({'mouthAt': [round(float(v), 4) for v in place(F.MOUTH_AT)]} if hasattr(F, 'MOUTH_AT') else {})},
         'accessors': g.accs, 'bufferViews': g.views, 'buffers': [{'byteLength': 0}],
@@ -328,7 +323,7 @@ def main(out):
     j += b' ' * (-len(j) % 4)
     body = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(j) + 8 + len(g.bytes)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(g.bytes), 0x004E4942) + bytes(g.bytes)
     open(out, 'wb').write(body)
-    print(f'{len(T)} triangles, {len(P)} corners, {len(bones)} bones, {len(targets)} face shapes, {len(anims)} clips, picture {len(png) // 1024} KB, words {len(j) // 1024} KB, in all {len(body) / 1000:.0f} KB')
+    print(f'{len(T)} triangles, {len(P)} corners, {len(bones)} bones, {len(targets)} face shapes, {len(about)} clips, picture {len(png) // 1024} KB, words {len(j) // 1024} KB, in all {len(body) / 1000:.0f} KB')
 
 
 if __name__ == '__main__':

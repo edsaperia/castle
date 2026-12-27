@@ -30,10 +30,16 @@ for (const [recipe, seed] of [[WITH_GATEHOUSE, 2], [WITH_GATEHOUSE, 12], [WITH_G
 const middleOf = ({ side: { from, to } }: Pick<Bay, 'side'>) => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;
 /** The level way into the cell that a side is a side of: to its left. */
 const inwardOf = ({ side: { from, to, length } }: Pick<Bay, 'side'>) => [-(to[1] - from[1]) / length, (to[0] - from[0]) / length] as const;
-/** Runs straight on for two seconds from one place towards another, and says how far along that way the player has come. */
-function runs(level: Level, [x, y]: readonly [number, number], [dx, dy]: readonly [number, number]) {
+/**
+ * Runs straight on for two seconds from one place towards another, and says how far along that way the player has come.
+ * `each` is told where they are in every tick.
+ */
+function runs(level: Level, [x, y]: readonly [number, number], [dx, dy]: readonly [number, number], each: (at: readonly [number, number]) => void = () => {}) {
   let player = placePlayer(x, 0.05, -y, Math.atan2(-dx, dy));
-  for (let t = 0; t < 120; t++) player = tick(level, player, { right: 0, forward: 1, fast: true });
+  for (let t = 0; t < 120; t++) {
+    player = tick(level, player, { right: 0, forward: 1, fast: true });
+    each([player.x, -player.z]);
+  }
   return (player.x - x) * dx + (-player.z - y) * dy;
 }
 
@@ -104,18 +110,23 @@ describe('a forecourt', () => {
 
   it('is entered by its open gates and in no other way', () => {
     let tried = 0;
-    each(castles, ({ dressed: { railings: { forecourts } }, level }) => {
-      for (const { bays } of forecourts) {
+    each(castles, ({ dressed: { storeys, railings: { forecourts } }, level }) => {
+      for (const { bays, cells } of forecourts) {
         for (const bay of bays) {
           const [[x, y], [nx, ny]] = [middleOf(bay), inwardOf(bay)];
           const [ex, ey] = [ny, -nx];
           for (const aside of [-0.6, 0, 0.6]) {
             tried++;
             const from = [x - nx * 1 + ex * aside, y - ny * 1 + ey * aside] as const;
-            const far = runs(level, from, [nx, ny]);
-            // A bay stops the player 0.125 before it; through the open gate they run on, 7 in two seconds at most.
-            if (bay.isGate && aside === 0) expect(far).toBeGreaterThan(1.5);
-            else if (!bay.isGate) expect(far, `${aside} along a bay at ${x.toFixed(1)}, ${y.toFixed(1)}`).toBeLessThan(0.9);
+            let [isInside, isPast] = [false, false];
+            const far = runs(level, from, [nx, ny], ([px, py]) => {
+              isInside ||= cells.includes(storeys.cellAt(px, py)!);
+              // In the bay's own width, nobody comes nearer than 0.1 to it.
+              isPast ||= Math.abs((px - x) * ex + (py - y) * ey) < bay.side.length / 2 - 0.1 && (px - x) * nx + (py - y) * ny > -0.1;
+            });
+            // Through the open gate they run on, 7 in two seconds at most. A bay stops them, or they go round its post outside.
+            if (bay.isGate && aside === 0) expect([far > 1.5, isInside]).toEqual([true, true]);
+            else if (!bay.isGate) expect([isInside, isPast], `${aside} along a bay at ${x.toFixed(1)}, ${y.toFixed(1)}`).toEqual([false, false]);
           }
         }
       }

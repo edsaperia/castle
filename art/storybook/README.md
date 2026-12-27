@@ -4,7 +4,7 @@ These scripts make `src/crew/storybook/fox.glb`, `mouse.glb`, `bat.glb` and `dac
 
 ## Running them
 
-The shape, the skeleton and the clips are all worked out by these scripts, with numpy. Blender itself is needed only by `render.py`, for drawing pictures; it also opens the files with its own importer, clips and faces and all, for anyone who would work on it by hand. Made with Python 3.13, kept outside the repository:
+The shape, the skeleton and the clips are all worked out by these scripts, with numpy. Blender itself is needed only by `render.py`, for drawing pictures; it also opens the files with its own importer, bones and faces and all, but not the clips, which are written in a way of the game's own (docs/CREW.md). Made with Python 3.13, kept outside the repository:
 
 ```
 python3.13 -m venv ~/castle-art && ~/castle-art/bin/pip install numpy pillow   # and bpy, for render.py
@@ -22,9 +22,9 @@ After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as th
 |---|---|
 | `crewkit.py` | The modelling kit: lofted shapes, a sculpted head, eyes with lids, paws, cloth that hangs, and `Pose`, which bends a skeleton. Any animal can use it. |
 | `guild.py`, `render.py` | Colours and pictures shared with the contest's drawings (issue #107). |
-| `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth. |
+| `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth, taking a thing from a table (`Taking`), and going from pose to pose (`through`). |
 | `fox_shape.py`, `mouse_shape.py`, `bat_shape.py`, `dachshund_shape.py` | An animal: bones, body, clothes, faces (`FACES`), and what trails and hangs. |
-| `fox_moves.py`, `mouse_moves.py`, `bat_moves.py`, `dachshund_moves.py` | Its 29 clips, a function each. |
+| `fox_moves.py`, `mouse_moves.py`, `bat_moves.py`, `dachshund_moves.py` | Its clips, a function each. |
 | `export.py` | Writes the file. |
 | `strip.py`, `measure.py` | Film strips, and measurements: into the floor or a wall, paws off a hold, feet that slip, and the fastest turn of any bone, which shows a joint that flips. |
 
