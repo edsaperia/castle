@@ -232,12 +232,20 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   new ResizeObserver(resize).observe(canvas);
 
   let sight: Sight | undefined;
+  /** What any of several places sees. */
+  const sightOfAll = (all: readonly Sight[]): Sight => ({
+    rooms: new Set(all.flatMap(({ rooms }) => [...rooms])),
+    outside: all.some(({ outside }) => outside),
+    waysOut: all.some(({ waysOut }) => waysOut === null) ? null : all.flatMap(({ waysOut }) => waysOut ?? []),
+    seesInRoom: (...asked) => all.some((one) => one.seesInRoom(...asked)),
+  });
 
   /** What the camera sees and a little more, for the turn the player may make before it is worked out again. */
   const wide = new THREE.PerspectiveCamera();
   const inFront = new THREE.Frustum();
   const lookedAlong = { yaw: 0, pitch: 0 };
   let lookedFromInside: View['sightFrom'];
+  let lookedFromToo: View['alsoFrom'];
 
   /** Shows what is in sight and in front of the player: stone, land, pieces and lamps. */
   function showParts({ rooms: groups, sheets, stone, land, sightlines, features, props }: Shown, view: View, half: number) {
@@ -447,14 +455,18 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
       const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
-      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
+      const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {
         lookedFrom.set(view.x, view.y, view.z);
         Object.assign(lookedAlong, { yaw: view.yaw, pitch: view.pitch });
         // Not all round, for that would take three times as long; but all round from inside a room whose lid is off.
         const { sightFrom: from } = view;
         lookedFromInside = from;
+        lookedFromToo = view.alsoFrom;
         sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, view.y - EYE_HEIGHT, view.y, facingOf(view, half + TURN_AGAIN));
+        // From several rooms at once, what any of them sees.
+        const { sightlines } = shown;
+        if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);
       }
       // A step of a hand's breadth is worth choosing again how finely to draw what is near.
       if (place !== stoodAt) {
