@@ -9,6 +9,7 @@ import { glide } from './glide/onPage';
 import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
 import { shot } from './shot/onPage';
+import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import type { Minigame } from './minigame';
 
@@ -19,6 +20,7 @@ export const MINIGAMES: readonly Minigame[] = [
   fit,
   push,
   barge,
+  topple,
   evade,
   bonk,
   drop,
