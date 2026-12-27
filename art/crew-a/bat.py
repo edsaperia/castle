@@ -6,10 +6,10 @@ from guild import *
 
 NAME, TITLE, TALL = 'bat', 'The Bat', 1.12
 HEAD, HEADW, ZOOM = 1.02, .92, 1.12
-FURC, FURC_D, FURC_L, RUFF = '#6f4a68', '#553854', '#b792a8', '#f3e3ea'
+FURC, FURC_D, FURC_L, RUFF = '#8b6285', '#6e4b6b', '#c9a5ba', '#f6e8ee'
 SKIN, SKIN_D = '#d79db5', '#b97a98'
-WING, WING_IN, BONE = '#8549a0', '#b983c4', '#4f2d60'
-MASK = '#33233f'
+WING, WING_IN, BONE = '#8549a0', '#a765b8', '#4f2d60'
+MASK = '#241932'
 
 H = A(0, -.01, .895)
 RIG = Rig({
@@ -25,12 +25,12 @@ ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}
 LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 
 FACES = {
-    'neutral': dict(up=40, low=-50, tilt=2, brow=4, browtilt=2, smile=.5, ear=(4, 4, 0)),
-    'alert': dict(up=78, low=-68, iris=.9, brow=20, jaw=3, smile=.1, ear=(-12, -10, 0), tip=-6),
+    'neutral': dict(up=44, low=-54, tilt=0, brow=8, browtilt=4, browbend=4, smile=.7, ear=(4, 4, 0)),
+    'alert': dict(up=84, low=-74, iris=.76, brow=26, browbend=8, browtilt=6, jaw=13, smile=-.1, ear=(-16, -14, 0), tip=-8),
     'sly': dict(upL=30, upR=8, low=-24, tilt=14, look=(-.4, .0), browL=20, browR=-12, browtilt=-10, smile=1.0, ear=(6, 10, 0), tip=10),
     'afraid': dict(up=82, low=-74, iris=.6, pupil=.7, tilt=-12, brow=18, browtilt=24, jaw=15, smile=-.8, ear=(44, 30, 0), tip=40),
-    'delighted': dict(up=25, low=24, brow=20, browbend=8, jaw=25, smile=1.0, ear=(-10, -12, 0), tip=-8, puff=1),
-    'straining': dict(up=6, low=-10, tilt=16, ltilt=-10, brow=-16, browtilt=-20, jaw=7, teeth=1, smile=-.3, ear=(30, 16, 0), tip=24, puff=1),
+    'delighted': dict(up=25, low=24, brow=20, browbend=8, jaw=36, smile=1.0, ear=(-10, -12, 0), tip=-8, puff=1),
+    'straining': dict(up=4, low=-4, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=17, teeth=1, smile=-.1, ear=(30, 16, 0), tip=24, puff=1.8),
 }
 
 
@@ -58,7 +58,7 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)
         if r == 1 and k == 0:
-            return MOUTH
+            return MOUTH if f['jaw'] > 3 else FURC_L
         if r <= 1:
             return FURC_L if k <= 3 else FURC
         if r <= 3:
@@ -80,7 +80,7 @@ def head(M, face):
     M.ball(o + A(0, .004, .022), (.016, .014, .026), 'head', SKIN, n=6, rows=3, soft=.6)
     for sd in (1, -1):
         M.ball(o + A(sd * .015, -.0145, -.002), (.0075, .005, .009), 'head', SKIN_D, n=5, rows=3, soft=.6)
-    jaw(M, H + A(0, -.08, -.112), [(-.01, .066, .012, 0), (.05, .060, .020, .004), (.10, .042, .016, .010), (.126, .022, .008, .015)], f['jaw'] - 3, FURC_L, MOUTH, TONGUE, .008, cols=5)
+    jaw(M, H + A(0, -.08, -.112), [(-.01, .070, .012, 0), (.05, .066, .022, .004), (.105, .050, .018, .010), (.134, .028, .010, .015)], f['jaw'] - 3, FURC_L, MOUTH, TONGUE, .008, cols=5)
     for sd in (1, -1):
         # two small fangs, worn outside
         b = H + A(sd * .034, -.196, -.094)
@@ -89,10 +89,10 @@ def head(M, face):
             M.tri(v[t[0]], v[t[2]], v[t[1]], TOOTH, EYE, .2)
         u = lambda c: c if sd > 0 else n - c
         up = .8 * sm
-        M.line(s, [(u(.0), .5), (u(.9), .8), (u(1.35 + up * .1), 1.4), (u(1.75 + up * .5), 1.95), (u(2.0 + up * 1.2), 2.4)], .14, '#3a1f30', .003, aspect=1.4)
+        M.line(s, [(u(.0), .05), (u(.9), .12), (u(1.7), .45), (u(2.0 + up * .2), 1.1), (u(2.1 + up * .5), 1.75), (u(2.2 + up * 1.0), 2.25)], .13, '#3a1f30', .003, aspect=1.4)
         if f['teeth']:
-            q = [A(0, -.214, -.088), A(sd * .030, -.206, -.088), A(sd * .058, -.170, -.088)]
-            M.grid(np.array([q, [x + A(0, 0, -.022) for x in q]]) + H, 'head', TOOTH, False, EYE, soft=.2, flip=sd > 0)
+            q = [A(0, -.228, -.092), A(sd * .036, -.216, -.092), A(sd * .066, -.170, -.092)]
+            M.grid(np.array([q, [x + A(0, 0, -.032) for x in q]]) + H, 'head', TOOTH, False, EYE, soft=.2, flip=sd > 0)
     # the mask: a strip of dark felt over the eyes, winged at the temples
     az = np.radians([-88, -64, -40, -18, 0, 18, 40, 64, 88])
     top = np.array([.128, .130, .122, .098, .072, .098, .122, .130, .128])
@@ -109,8 +109,8 @@ def head(M, face):
         rows[:, e] = rows[:, e].mean(0) * .4 + rows[:, e] * .6 + A(sx * .035, .01, .035)
     M.grid(bend(rows + H), 'head', MASK, False, CLOTH, flip=False, soft=.5)
     for sd in (1, -1):
-        eye(M, sd, H + A(sd * .092, -.140, .030), (sd * .48, -1, .10), (.064, .072, .042), f, PLUM_D, ('#e9ef8d', '#b9c94c'), brow='#c9a3bd', slant=5,
-            lash_tip=.2, lash_w=9, brow_beta=100, brow_out=1.24, brow_thick=.012, brow_len=(-40, 46), iris_r=62, pupil_r=36, white='#fbf7e6', lash='#1f1428')
+        eye(M, sd, H + A(sd * .092, -.140, .030), (sd * .48, -1, .10), (.064, .072, .042), f, '#6b4a86', ('#e9ef8d', '#b9c94c'), brow='#c9a3bd', slant=5,
+            lash_tip=.2, lash_w=9, brow_beta=100, brow_out=1.24, brow_thick=.012, brow_len=(-40, 46), iris_r=62, pupil_r=36, white='#fbf7e6', lash='#170e20', skin_at=(skull, H))
     # ears like sails
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
         o = RIG.at(b) - A(sd * .02, 0, .06)
@@ -170,7 +170,7 @@ def ruff(M):
     """A collar of pale fur, in points."""
     n = 16
     P = []
-    for r, (z, k) in enumerate(((.735, .085), (.715, .150), (.650, .168), (.655, .10))):
+    for r, (z, k) in enumerate(((.770, .080), (.735, .150), (.655, .178), (.655, .10))):
         th = np.arange(n) * 2 * math.pi / n
         w = k * (1 + (.16 * (np.arange(n) % 2) if r == 2 else 0))
         P.append(np.stack([np.sin(th) * w * 1.08, -np.cos(th) * w * .98, z - .030 * (np.arange(n) % 2) * (r == 2) - .012 * np.cos(th)], 1))
@@ -204,7 +204,12 @@ def wings(M, wind):
             M.patch(g, (3.0, 2.75), 1.0, BRICK, -12, aspect=1.3)
             M.patch(g2, (3.0, 2.75), 1.0, BRICK, -12, aspect=1.3)
 
-        def post(out, pose, s=s, sg=sg, g=g, g2=g2):
+        # the claw of the wing's thumb, standing up at the shoulder
+        t = M.tube(np.array([(sg * .2, 0, .66), (sg * .21, 0, .72), (sg * .20, -.01, .77)]), [.020, .016, .009], 'chest', [BONE, '#f0dfd0'], n=5, tip=.03, soft=.4)
+        claw = [i for r in t.idx for i in r] + [int(t.idx.max()) + 1]
+        rest_claw = np.array([M.V[i] for i in claw])
+
+        def post(out, pose, s=s, sg=sg, g=g, g2=g2, claw=claw, rest_claw=rest_claw):
             kind = getattr(pose, 'wings', {}).get(s, ('cloak', .25, (0, 0, 0)))
             q = np.zeros((NR, NC, 3))
             w = pose.where
@@ -222,7 +227,7 @@ def wings(M, wind):
                 for c in range(NC):
                     a = rad(-3 + c / (NC - 1) * (175 - 75 * op))
                     ridge = 1.0 if c % 2 == 0 else .90
-                    hem = base + Rr @ A(sg * (math.sin(a) * .285 * ridge + .004), math.cos(a) * .27 * ridge, -.30 + .075 + (.055 if c % 2 else 0) + .02 * (1 - math.cos(a))) + sway
+                    hem = base + Rr @ A(sg * (math.sin(a) * .325 * ridge + .004), math.cos(a) * .30 * ridge, -.30 + .060 + (.105 if c % 2 else 0) + .02 * (1 - math.cos(a))) + sway
                     for r in range(NR):
                         t = r / (NR - 1)
                         b = top[c] * (1 - t) + hem * t
@@ -243,6 +248,10 @@ def wings(M, wind):
                         q[r, c] = lerp(pc[c], hem[c], t) + bow * math.sin(math.pi * t) * (1.0 if c % 2 == 0 else 1.7)
                     if c >= 5:
                         q[0, c] = wr + unit(hem[c] - wr) * .012
+            # it sits where the wing turns
+            k = q[0, 3] if kind[0] == 'cloak' else wr
+            u = pose.turn @ A(sg * .25, .1, 1) if kind[0] == 'cloak' else A(sg * .2, -.5, .9)
+            out[claw] = (rest_claw - A(sg * .2, 0, .67)) @ turn_to(A(0, 0, 1), unit(u)).T + k
             out[g.idx] = q
             n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
             n /= np.linalg.norm(n, axis=2)[..., None] + 1e-9
@@ -284,7 +293,7 @@ def ears(f):
 
 
 def stand(face='neutral'):
-    p = Pose(RIG, footL=(0, 0, -16), footR=(0, 0, 16), **ears(FACES[face]))
+    p = Pose(RIG, footL=(0, 0, -16), footR=(0, 0, 16), chest=(-3, 0, 4), head=(0, -4, -2), **ears(FACES[face]))
     for s, sg in (('L', 1), ('R', -1)):
         p.reach(ARM[s], (sg * .085, -.205, .565), (sg, .1, -.6), euler(0, 0, 0) if False else None)
     p.wings = {'L': ('cloak', .30, (0, 0, 0)), 'R': ('cloak', .30, (0, 0, 0))}
@@ -325,12 +334,15 @@ def pose(name):
         p.wings = {'L': w(1), 'R': w(-1)}
         return make('delighted', curl=(.2, .2), face_extra=dict(up=70, low=-40, iris=1.05)), p, -30, []
     if name == 'climb':
-        p = P('straining', at=(0, -.06, .30), hips=(4, 0, 0), chest=(-4, 0, 0), head=(-12, 0, -46), wings={'L': ('cloak', .55, (.10, .10, .03)), 'R': ('cloak', .45, (-.03, .08, .0))})
-        p.reach(ARM['L'], (.20, -.265, 1.20), (.8, .6, -.3), p.paw('L', (0, 0, 1), (0, -1, 0)))
-        p.reach(ARM['R'], (-.24, -.265, .98), (-.8, .6, -.3), p.paw('R', (0, 0, 1), (0, -1, 0)))
-        p.reach(LEG['L'], (.14, -.235, .42), (.8, -.5, 0), euler(-70, 0, 10), rest_bend=(0, -1, 0))
-        p.reach(LEG['R'], (-.12, -.215, .31), (-.8, -.5, 0), euler(-70, 0, -10), rest_bend=(0, -1, 0))
-        return make('straining', curl=(.45, .45)), p, 138, [wall(-.33, 1.15, 1.75)]
+        # flat against the stone, hooked on by its thumbs
+        p = P('straining', at=(0, -.02, .42), hips=(2, 0, 0), chest=(-4, 4, 0), head=(-10, 10, -52), ear=(30, 20, 0))
+        p.reach(ARM['L'], (.36, -.215, 1.20), (.6, .3, -.8), p.paw('L', (.3, 0, 1), (0, -1, 0)))
+        p.reach(ARM['R'], (-.38, -.215, 1.00), (-.6, .3, -.8), p.paw('R', (-.5, 0, 1), (0, -1, 0)))
+        p.reach(LEG['L'], (.17, -.19, .50), (.9, -.4, .2), euler(-70, 0, 14), rest_bend=(0, -1, 0))
+        p.reach(LEG['R'], (-.14, -.19, .38), (-.9, -.4, 0), euler(-70, 0, -14), rest_bend=(0, -1, 0))
+        p.wings = {'L': ('spread', [(.30, -.10, .46), (.56, -.16, .58), (.72, -.20, .86), (.66, -.22, 1.24)], (.06, .16, .44), (0, .08, 0)),
+                   'R': ('spread', [(-.28, -.10, .32), (-.54, -.16, .36), (-.74, -.20, .60), (-.72, -.22, .98)], (-.06, .16, .40), (0, .08, 0))}
+        return make('straining', curl=(.55, .55), face_extra=dict(up=20, low=-20)), p, 158, [wall(-.27, 1.7, 1.75)]
     if name == 'own':
         # at home: upside down, wrapped up, and pleased about it
         p = P('sly', at=(0, 0, 1.25), turn=(0, 180, 0), head=(-10, 0, 0), ear=(-8, -8, 0), wings={'L': ('cloak', -.06, (0, 0, 0)), 'R': ('cloak', .10, (0, 0, 0))})

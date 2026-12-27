@@ -66,11 +66,11 @@ def padlock(c):
     return done(M)
 
 
-def plan(c):
+def plan(c, tip=-28):
     """The plan: a sheet with a castle on it, and the way in."""
     M = Model(R0)
     c = A(*c)
-    R = rx(-28)
+    R = rx(tip)
     P = []
     for z in np.linspace(-.17, .17, 5):
         P.append([R @ A(x, -.035 * math.cos(x * 9) + .02 * (abs(z) / .17) ** 3, z) + c for x in np.linspace(-.22, .22, 7)])
@@ -142,4 +142,4 @@ def clutch(M, sg, w, d):
     c, d, p, x = _grip(sg, w, d)
     for a, L, k in ((-20, .17, BRASS), (14, .14, '#cfd3da'), (44, .12, '#c57b45')):
         # hanging down out of the paws
-        M.key((.0 + a * .0007, -.195, .365), L, 'chest', euler(0, a, 0), k)
+        M.key((.0 + a * .0007, -.195, .375), L, 'chest', euler(0, a, 0), k)

@@ -466,7 +466,7 @@ class Model:
         R = np.asarray(R)
         c = A(*c)
         r = L * .2
-        t = np.arange(8) * 2 * math.pi / 8 + math.pi / 8
+        t = np.arange(6) * 2 * math.pi / 6 + math.pi / 6
         for sy in (1,):
             o = [np.array([(math.cos(a) * r, y, math.sin(a) * r - r) for a in t]) for y in (-L * .035, L * .035)]
             i = [np.array([(math.cos(a) * r * .5, y, math.sin(a) * r * .5 - r) for a in t]) for y in (-L * .035, L * .035)]
@@ -655,7 +655,7 @@ FACE = dict(up=48, low=-52, tilt=0, ltilt=0, look=(0, 0), iris=1.0, pupil=1.0, b
 
 def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='#2a1c1c', white='#f7efdf', pupil='#1c1216',
         iris_r=52, pupil_r=32, brow=None, brow_len=(-50, 62), brow_beta=86, brow_out=1.16, brow_thick=.022, thick=1.13,
-        lowskin=None, slant=0, morph=None, shine=(-.42, .5), lash_w=11, lash_tip=0):
+        lowskin=None, slant=0, morph=None, shine=(-.42, .5), lash_w=11, lash_tip=0, skin_at=None, brow_low=False):
     """An eye with lids that close over it. side: 1 its left, -1 its right. size: (half width, half height, bulge)."""
     n = unit(A(*n))
     u = unit(A(*up) - n * A(*up).dot(n))
@@ -723,8 +723,11 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     if (bu - bl).max() > 8:
         disc(iris_r * face['iris'], 1.012, iris if isinstance(iris, str) else iris[0], EYE, 12, ring2=None if isinstance(iris, str) else iris[1])
         disc(pupil_r * face['iris'] * face['pupil'], 1.024, pupil, EYE, 10)
-        disc(9.5, 1.04, '#ffffff', GLOW, 6, unit(g + A(shine[0] * side, shine[1], 0)))
-        disc(4.5, 1.04, '#ffffff', GLOW, 5, unit(g + A(-shine[0] * side * .75, -shine[1] * .75, 0)))
+        lit = (bu - bl).max() > 26
+        if lit:
+            disc(9.5, 1.04, '#ffffff', GLOW, 6, unit(g + A(shine[0] * side, shine[1], 0)))
+        if lit:
+            disc(4.5, 1.04, '#ffffff', GLOW, 5, unit(g + A(-shine[0] * side * .75, -shine[1] * .75, 0)))
     top = 118
     rows = [lid(al, lerp(np.full(7, float(top)), bu, t)) for t in (0, .36, .7, 1)]
     M.grid(at(np.array(rows), thick), bone, skin, False, FUR, soft=.7, flip=ccw)
@@ -746,6 +749,21 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
         mid = np.stack([np.sin(np.radians(a)), np.sin(np.radians(np.clip(b, 0, 90))) + np.maximum(b - 90, 0) / 57 - .0 * x * x, np.cos(np.radians(a)) * .45 + .25], -1)
         mid[:, 1] -= .18 * x * x
         m = at(mid * A(1, 1, 1) * A(1, brow_out, 1))
+        if b0 - brow_beta < -28:
+            # squeezed down on to the shut lid
+            al, be = np.linspace(-52, 52, 5), 40 - face['browtilt'] * x * .8
+            m = at(lid(al, be), thick + .06)
+            th = th * 1.25
+        elif brow_low:
+            # heavy brows that sit right on the lids
+            al, be = np.linspace(-50, 54, 5), 70 + (b0 - brow_beta) * .75 - face['browtilt'] * x + face['browbend'] * (1 - x * x) * .6 - 5 * x * x
+            m = at(lid(al, be), thick + .05)
+        elif skin_at:
+            # lay it on the forehead, wherever the face has moved it to
+            f, o = skin_at
+            d = m - o
+            d /= np.linalg.norm(d, axis=1)[:, None]
+            m = cast(f, np.zeros(3), d) + o + d * brow_thick * .35
         cs = []
         for i in range(5):
             cs.append([m[i] - u * th[i], m[i] + n * th[i] * .9, m[i] + u * th[i], m[i] - n * th[i]])
@@ -846,11 +864,16 @@ def jaw(M, hinge, prof, turn, fur, inside, tongue, tip=.012, flat=2.4, bone='hea
     for y, w, z, up in prof:
         t = np.linspace(-1, 1, cols)
         row = [A(x * w, -y, up - z * (1 - abs(x) ** flat)) for x in t]
-        row += [A(w * .6, -y, up + .001), A(-w * .6, -y, up + .001)]
+        row += [A(w * .5, -y, up - .004), A(-w * .5, -y, up - .004)]
         P.append(row)
     P = np.array(P) @ J.T + A(*hinge)
     g = M.grid(P, bone, lambda r, c: fur if c < cols - 1 else (inside if c != cols else tongue), True, FUR, flip=False)
     M.cap(g.row(-1), P[-1].mean(0) + J @ A(0, -tip, 0), bone, fur, FUR)
+    if turn > 3:
+        # the dark of the open mouth, between the lips
+        rim = lambda R: np.array([A(-w * .84, -y, up) for y, w, z, up in prof] + [A(0, -prof[-1][0] + tip * .3, prof[-1][3])] + [A(w * .84, -y, up) for y, w, z, up in prof[::-1]]) @ R.T + A(*hinge)
+        a, b = rim(np.eye(3)), rim(J)
+        M.grid(np.array([a + A(0, 0, .004), lerp(a, b, .58), b]), bone, lambda r, c: tongue if r == 1 and abs(c - (len(a) - 2) / 2) < 2.1 else inside, False, FUR, soft=.6)
     return g
 
 

@@ -4,33 +4,45 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-NAME, TITLE, TALL = 'fox', 'The Fox', 1.62
-HEAD, HEADW, ZOOM = 1.36, .88, 1.0
+NAME, TITLE, TALL = 'fox', 'The Fox', 1.46
+HEAD, HEADW, ZOOM = 1.29, .96, 1.0
 ORANGE, ORANGE_D, ORANGE_L, WHITE, SOCKS = '#e2712b', '#c4551f', '#ee8c42', '#fbeed6', '#46302f'
 
+KNIT = '#efe0bd'
 H = A(0, -.01, 1.27)
-BIG = 1.1
+BIG = 1.19
+LEGS = .80          # how long its legs are, against the first drawing of it
+DROP = .47 * (1 - LEGS)
+
+
+def low(z):
+    """Shorter legs, and everything above them let down by as much."""
+    return z * LEGS if z < .47 else z - DROP
+
+
 RIG = Rig({
     'root': (None, (0, 0, .56)), 'hips': ('root', (0, 0, .56)), 'spine': ('hips', (0, .01, .70)), 'chest': ('spine', (0, .01, .86)),
     'neck': ('chest', (0, .01, 1.04)), 'head': ('neck', (0, 0, 1.13)),
-    'earL': ('head', (.148, .02, 1.45)), 'earR': ('head', (-.148, .02, 1.45)),
+    'earL': ('head', (.160, .02, 1.475)), 'earR': ('head', (-.160, .02, 1.475)),
     'armL': ('chest', (.125, .01, .985)), 'foreL': ('armL', (.245, .015, .82)), 'handL': ('foreL', (.335, -.02, .665)),
     'armR': ('chest', (-.125, .01, .985)), 'foreR': ('armR', (-.245, .015, .82)), 'handR': ('foreR', (-.335, -.02, .665)),
     'thighL': ('hips', (.085, 0, .52)), 'shinL': ('thighL', (.095, -.015, .30)), 'footL': ('shinL', (.10, .015, .075)),
     'thighR': ('hips', (-.085, 0, .52)), 'shinR': ('thighR', (-.095, -.015, .30)), 'footR': ('shinR', (-.10, .015, .075)),
     **{f'tail{i}': (f'tail{i-1}' if i else 'hips', (0, .10 + .13 * i, .60)) for i in range(8)},
 })
+RIG0 = Rig(RIG.bones)
+RIG.bones = {k: (p, A(x[0], x[1], .075 if 'foot' in k else low(x[2]))) for k, (p, x) in RIG.bones.items()}
 ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}
 LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(8)]
 
 FACES = {
-    'neutral': dict(up=30, low=-50, tilt=2, brow=4, browtilt=2, browbend=5, smile=.55),
-    'alert': dict(up=66, low=-62, iris=.86, brow=20, jaw=2, smile=.05, ear=(-14, 0, 0)),
-    'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=1.0, ear=(-4, 6, 0)),
+    'neutral': dict(up=30, low=-50, tilt=2, browL=16, browR=3, browtilt=0, browbend=6, smile=.6, skew=.45),
+    'alert': dict(up=70, low=-62, iris=.80, brow=22, browtilt=8, browbend=8, jaw=7, smile=.0, ear=(-14, 0, 0)),
+    'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=.9, skew=.35, ear=(-4, 6, 0)),
     'afraid': dict(up=72, low=-64, iris=.62, pupil=.7, tilt=-14, brow=18, browtilt=20, jaw=9, smile=-.7, ear=(62, 24, 0)),
-    'delighted': dict(up=22, low=21, brow=16, browbend=8, jaw=21, smile=1.0, ear=(-10, -6, 0), puff=1),
-    'straining': dict(up=2, low=-12, tilt=15, ltilt=-10, brow=-20, browtilt=-20, jaw=8, teeth=1, smile=-.35, ear=(40, 12, 0), puff=.6),
+    'delighted': dict(up=22, low=21, brow=16, browbend=8, jaw=26, smile=1.0, ear=(-10, -6, 0), puff=1),
+    'straining': dict(up=4, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(46, 14, 0), puff=1.6),
 }
 
 
@@ -62,7 +74,7 @@ def head(M, face):
         P.append(cast(skull, A(*o), d))
     P = np.array(P)
     # the ruffs: two points of fur on each cheek
-    for r, j, d in ((6, 4, (.066, .040, -.052)), (6, 3, (.038, .03, -.030)), (5, 4, (.008, .0, -.012)), (6, 5, (.004, .01, .0)),
+    for r, j, d in ((6, 4, (.048, .036, -.046)), (6, 3, (.028, .028, -.026)), (5, 4, (.008, .0, -.012)), (6, 5, (.004, .01, .0)),
                     (7, 4, (.028, .05, -.020)), (7, 3, (.05, .045, -.05)), (0, 8, (0, -.004, .004))):
         P[r, j] += A(*d)
         if j != 8:
@@ -72,59 +84,46 @@ def head(M, face):
     def col(r, c):
         k = min(c, n - 1 - c)      # 0 under the chin, 7 on top
         if r == 1 and k <= 1 or r == 2 and k < 1:
-            return MOUTH
+            return MOUTH if f['jaw'] > 3 else WHITE
         if r <= 2:
             return WHITE if k <= 3 else ORANGE
         if r <= 5:
             return WHITE if k <= 3 - (r == 5) else (ORANGE if k < 7 else ORANGE_L)
-        return WHITE if k <= 1 else (ORANGE_D if r >= 7 else ORANGE)
+        return WHITE if k <= 1 and r < 7 else ORANGE
     s = M.grid(P, 'head', col, True, FUR, flip=True)
     M.cap(s.row(0), bend(H + A(0, -.312, -.036)), 'head', lambda i: WHITE if min(i, 15 - i) <= 5 else ORANGE, FUR, flip=False)
-    M.cap(s.row(-1), H + A(0, .20, .04), 'head', ORANGE_D, FUR, flip=True)
+    M.cap(s.row(-1), H + A(0, .20, .04), 'head', ORANGE, FUR, flip=True)
     nz = f['nose'] * .01
     M.ball(H + A(0, -.318, -.016 + nz), (.034, .028, .026), 'head', '#2e2022', n=8, rows=4, soft=.85)
-    # jaw
-    hinge = H + A(0, -.075, -.088)
-    J = rx(f['jaw'] - 6)
-    jw = [(.02, .07, -.028), (-.05, .062, -.034), (-.11, .046, -.026), (-.165, .033, -.018), (-.196, .020, -.010)]
-    PJ = []
-    for i, (y, w, z) in enumerate(jw):
-        t = np.linspace(-1, 1, 6)
-        up = .030 * (i / 4) ** 1.2
-        row = [A(x * w, y, -.012 + up + z * (1 - abs(x) ** 2.4)) for x in t]
-        row += [A(w * .6, y, -.011 + up), A(-w * .6, y, -.011 + up)]
-        PJ.append(row)
-    PJ = np.array(PJ) @ J.T + hinge
-    g = M.grid(PJ, 'head', lambda r, c: WHITE if c < 5 else (MOUTH if c != 6 else TONGUE), True, FUR, flip=False)
-    M.cap(g.row(-1), np.array(PJ[-1]).mean(0) + J @ A(0, -.012, 0), 'head', WHITE, FUR)
+    jaw(M, H + A(0, -.075, -.100), [(-.02, .07, .016, 0), (.05, .062, .026, .002), (.11, .046, .022, .010), (.165, .033, .016, .020), (.196, .020, .009, .030)], f['jaw'] - 2, WHITE, MOUTH, TONGUE, .012)
     if f['teeth']:
         for sx in (1, -1):
-            q = [A(0, -.288, -.066), A(sx * .036, -.256, -.070), A(sx * .053, -.19, -.080), A(sx * .06, -.14, -.084)]
-            P = np.array([q, [x + A(0, 0, -.026) for x in q]]) + H
+            q = [A(0, -.292, -.072), A(sx * .038, -.262, -.076), A(sx * .056, -.19, -.084), A(sx * .06, -.14, -.084)]
+            P = np.array([q, [x + A(0, 0, -.040) for x in q]]) + H
             M.grid(P, 'head', TOOTH, False, EYE, soft=.2, flip=sx > 0)
     # the line of the mouth, on up the cheek
     for sd in (1, -1):
         u = lambda c: c if sd > 0 else 16 - c
-        up = .8 * sm
-        M.line(s, [(u(2.0), .5), (u(1.95), 1.2), (u(1.75), 2.0), (u(1.75), 2.5), (u(2.0 + up * .35), 2.95), (u(2.3 + up * 1.1), 3.35)], .17, '#4a2323', .003, aspect=1.6)
+        up = .8 * (sm + f.get('skew', 0) * sd)
+        M.line(s, [(u(.0), .95), (u(.7), .90), (u(1.35), .90), (u(1.8), 1.3), (u(1.75), 2.0), (u(1.75), 2.5), (u(2.0 + up * .35), 2.95), (u(2.3 + up * 1.1), 3.35)], .17, '#4a2323', .003, aspect=1.6)
     for sd in (1, -1):
         eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), (.066, .072, .040), f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=9,
-            lash_tip=.42, brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6')
+            lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6')
     M.swell(start, (0, 0, 1.12), BIG)
     for sd, b in ((1, 'earL'), (-1, 'earR')):
-        o = RIG.at(b) - A(0, 0, .04)
+        o = RIG0.at(b) - A(0, 0, .04)
         ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(0, .112, 0), (.08, .115, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004)],
             b, ORANGE_D, '#f3d3b4', rim=ORANGE, tipcol=SOCKS, tipn=1, dish=.9)
     return s
 
 
 def make(face='neutral', curl=(.35, .35), scarf_up=False, wind=(0, 0, 0), tail=None, dagger=True, hold=None, face_extra=None):
-    M = Model(RIG)
+    M = Model(RIG0)
     f = dict(FACES[face]) if isinstance(face, str) else dict(face)
     f.update(face_extra or {})
     n = 12
     th = np.arange(n) * 2 * math.pi / n
-    rows = [(.50, .125, .10, .115), (.56, .142, .115, .13), (.63, .143, .115, .125), (.71, .128, .105, .108), (.79, .120, .10, .10), (.87, .127, .104, .104),
+    rows = [(.50, .125, .10, .115), (.56, .142, .115, .13), (.63, .146, .120, .130), (.71, .122, .102, .104), (.79, .110, .094, .094), (.87, .127, .104, .104),
             (.94, .135, .102, .106), (1.02, .110, .085, .09), (1.07, .068, .06, .062), (1.13, .06, .055, .055)]
     P = [np.stack([np.sin(th) * w, .01 - np.cos(th) * np.where(np.cos(th) > 0, fr, bk), np.full(n, z)], 1) for z, w, fr, bk in rows]
     W = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'spine': .7}, {'spine': .8, 'chest': .2}, {'spine': .25, 'chest': .75}, {'chest': 1}, {'chest': 1},
@@ -134,30 +133,30 @@ def make(face='neutral', curl=(.35, .35), scarf_up=False, wind=(0, 0, 0), tail=N
     crotch = M.vert((0, .01, .47), 'hips')
     # legs: breeches, then the black stockings a fox is born with
     for s, sg, loop in (('L', 1, body.row(0)[0:7] + [crotch]), ('R', -1, body.row(0)[6:12] + [body.row(0)[0], crotch])):
-        a, b, c = (RIG.at(k) for k in LEG[s])
-        path = [(sg * .065, .01, .49), lerp(a, b, .32), lerp(a, b, .72), b, lerp(b, c, .22), lerp(b, c, .6), c + A(0, 0, .0), c + A(0, -.01, -.035)]
+        a, b, c = (RIG0.at(k) for k in LEG[s])
+        path = [(sg * .065, .01, .49), lerp(a, b, .32), lerp(a, b, .72), b, lerp(b, c, .22), c + A(0, 0, .0), c + A(0, -.01, -.035)]
         t = f'thigh{s}'
         k = f'shin{s}'
         q = f'foot{s}'
-        M.tube(path, [0, (.078, .085), (.066, .07), (.054, .058), (.047, .05), (.040, .042), (.040, .044), (.042, .05)],
-               [{}, {t: .75, 'hips': .25}, {t: .95, k: .05}, {t: .5, k: .5}, {t: .1, k: .9}, {k: 1}, {k: .5, q: .5}, {q: 1}],
-               [INK_D, INK_D, INK_D, ORANGE, SOCKS, SOCKS, SOCKS], first=loop, tip=.01)
+        M.tube(path, [0, (.078, .085), (.066, .07), (.054, .058), (.047, .05), (.040, .044), (.042, .05)],
+               [{}, {t: .75, 'hips': .25}, {t: .95, k: .05}, {t: .5, k: .5}, {t: .1, k: .9}, {k: .5, q: .5}, {q: 1}],
+               [INK_D, INK_D, INK_D, ORANGE, SOCKS, SOCKS], first=loop, tip=.01)
         foot(M, c, sg, q)
     # sleeves and paws
     for i, (s, sg) in enumerate((('L', 1), ('R', -1))):
         loop = M.hole(body, 5, 7, 2, 4) if sg > 0 else M.hole(body, 5, 7, 8, 10)
-        a, b, c = (RIG.at(k) for k in ARM[s])
+        a, b, c = (RIG0.at(k) for k in ARM[s])
         u, v, w = ARM[s]
         d = unit(c - b)
-        path = [a, lerp(a, b, .3), lerp(a, b, .72), b, lerp(b, c, .3), lerp(b, c, .72), lerp(b, c, .74), lerp(b, c, 1.0)]
-        M.tube(path, [0, .058, .052, .049, .050, .056, .040, .034],
-               [{}, {u: .75, 'chest': .25}, {u: .95, v: .05}, {u: .5, v: .5}, {u: .05, v: .95}, v, v, {v: .6, w: .4}],
-               [INK, INK, INK, INK, TEAL_D, INK_D, SOCKS], first=loop, up=(0, -1, 0), tip=.005, mat=CLOTH)
+        path = [a, lerp(a, b, .4), b, lerp(b, c, .3), lerp(b, c, .72), lerp(b, c, .74), lerp(b, c, 1.0)]
+        M.tube(path, [0, .057, .050, .050, .056, .040, .034],
+               [{}, {u: .8, 'chest': .2}, {u: .5, v: .5}, {u: .05, v: .95}, v, v, {v: .6, w: .4}],
+               [INK, INK, INK, TEAL_D, INK_D, SOCKS], first=loop, up=(0, -1, 0), tip=.005, mat=CLOTH)
         paw(M, sg, c, d, (-sg * .8, 0, -.4), w, SOCKS, curl[i], .92)
         if hold:
             hold(M, sg, c, d)
     # the skirt of the tunic, and the belt
-    rr = [(.715, .131, .108, .112), (.655, .152, .124, .136), (.56, .178, .148, .165), (.475, .198, .165, .180)]
+    rr = [(.715, .131, .108, .112), (.655, .156, .128, .140), (.56, .190, .158, .175), (.475, .212, .178, .192)]
     P = [np.stack([np.sin(th) * w, .01 - np.cos(th) * np.where(np.cos(th) > 0, fr, bk), np.full(n, z) - .012 * (np.arange(n) % 2) * (i == 3)], 1) for i, (z, w, fr, bk) in enumerate(rr)]
 
     def sw(r, c):
@@ -181,6 +180,9 @@ def make(face='neutral', curl=(.35, .35), scarf_up=False, wind=(0, 0, 0), tail=N
     head(M, f)
     cape(M, wind)
     scarf(M, scarf_up, wind)
+    for v in M.V:
+        v[2] = low(v[2]) if v[2] > .10 else v[2]
+    M.rig = RIG
     return M
 
 
@@ -195,7 +197,7 @@ def foot(M, c, sg, q):
 def tail_(M, body):
     """Longer and fatter than its body, with a knitted sock buttoned over the tip."""
     loop = M.hole(body, 1, 3, 5, 7)
-    p = [RIG.at(b) for b in TAIL]
+    p = [RIG0.at(b) for b in TAIL]
     p.append(p[-1] + A(0, .13, 0))
     path = [A(0, .11, .60), lerp(p[0], p[1], .55), p[1] + A(0, .04, 0), p[2] + A(0, .04, 0), p[3] + A(0, .04, 0), p[4] + A(0, .05, 0), p[5] + A(0, .0, 0), p[5] + A(0, .035, 0), p[6], p[6] + A(0, .095, 0), p[7] + A(0, .07, 0)]
     r = [0, .045, .070, .125, .172, .190, .178, .190, .168, .130, .080]
@@ -205,18 +207,17 @@ def tail_(M, body):
         i = int(k)
         W.append({TAIL[i]: 1 - (k - i), TAIL[i + 1]: k - i})
     W[1] = {'hips': .5, TAIL[0]: .5}
-    s = M.tube(path, r, W, [ORANGE_D, ORANGE_D, ORANGE, ORANGE, ORANGE, ORANGE, INK_D, INK, INK, INK], first=loop)
-    M.stitches(s, (0, 7.25), (8, 7.25), 12, THREAD, .1, aspect=.6)
-    M.patch(s, (3.2, 8.5), 1.0, GOLD, 8, aspect=.8)
+    s = M.tube(path, r, W, [ORANGE_D, ORANGE_D, ORANGE, ORANGE, ORANGE, ORANGE, TEAL_D, KNIT, TEAL, KNIT], first=loop)
+    M.patch(s, (3.0, 8.35), 1.05, GOLD, 8, aspect=.8)
     # the sock is a little short: the white tip gives it away all the same
     e = path[-1]
     M.tube([e - A(0, .02, 0), e + A(0, .035, 0), e + A(0, .10, .01), e + A(0, .15, .025)], [.066, .086, .062, .028], TAIL[7], '#fffaf0', n=8, tip=.03)
-    M.tube([e - A(0, .035, 0), e - A(0, .01, 0), e + A(0, .012, 0)], [.078, .094, .078], TAIL[7], INK_D, n=8)
+    M.tube([e - A(0, .035, 0), e - A(0, .01, 0), e + A(0, .012, 0)], [.078, .094, .078], TAIL[7], TEAL_D, n=8)
 
 
 def scarf(M, up, wind):
     """Fat, soft and too long. Up over the nose for work; down to be admired."""
-    n, m = 14, 6
+    n, m = 12, 6
     th = np.arange(n) * 2 * math.pi / n
     P = []
     for j, t in enumerate(th):
@@ -248,10 +249,10 @@ def scarf(M, up, wind):
             P.append(row)
         M.grid(np.array(P), 'head', TEAL_L, False, CLOTH, flip=False)
     # its two ends, over the left shoulder and down the back
-    for i, (x, L, tw) in enumerate(((.10, .40, 4),)):
+    for i, (x, L, tw) in enumerate(((.135, .40, 4),)):
         rows = 6
         w = .044
-        rest = np.array([[A(x + sx * w * (1 + .3 * r / rows), .125 + .02 * r, 1.09 - L * r / (rows - 1)) for sx in (-1, 0, 1)] for r in range(rows)])
+        rest = np.array([[A(x * (.75 if r == 0 else 1) + sx * w * (.5 if r == 0 else 1 + .3 * r / rows), .095 + .03 * min(r, 2) + .01 * r, 1.085 - L * r / (rows - 1)) for sx in (-1, 0, 1)] for r in range(rows)])
         g = M.grid(rest, 'chest', lambda r, c: TEAL_L if r != 3 else CREAM, False, CLOTH, flip=False)
         g2 = M.grid(rest, 'chest', TEAL, False, CLOTH, flip=True)
 
@@ -260,6 +261,12 @@ def scarf(M, up, wind):
             pin[0] = True
             Q = out[g.idx]
             q = hang(Q, rest, pin, balls(pose, .065), A(*wind) * 1.6, steps=110, bend=.35)
+            k = np.linalg.norm(wind) / 26
+            if k > .5:
+                t = np.arange(rows)[:, None]
+                q = q + (np.sin(t * 1.35 + .4) * t / rows * .11)[..., None] * A(.25, 0, 1) + (np.cos(t * 1.2) * t / rows * .07)[..., None] * A(1, 0, 0)
+                turnw = np.array([-1, 0, 1])[None, :, None] * w * 1.1 * np.r_[.4, np.ones(rows - 1)][:, None, None]
+                q = q.mean(1, keepdims=True) + turnw * (A(.35, 0, .94) + 0 * q)
             c, n = pose.cape
             for v in np.ndindex(q.shape[:2]):       # and over the cape
                 k = np.argmin(((c - q[v]) ** 2).sum(1))
@@ -334,9 +341,11 @@ def ears(f):
 
 
 def stand(face='neutral'):
-    p = Pose(RIG, at=(0, 0, -.004), chest=(-2, 0, 0), **ears(FACES[face]))
+    p = Pose(RIG, at=(-.022, 0, -.012), hips=(0, -5, -4), spine=(0, 5, 0), chest=(-3, 3, 6), head=(0, -3, -2), **ears(FACES[face]))
+    p.reach(LEG['L'], (.125, -.055, .075), (.2, -1, 0), euler(0, 0, 18), rest_bend=(0, -1, 0))
+    p.reach(LEG['R'], (-.095, .02, .075), (0, -1, 0), euler(0, 0, -10), rest_bend=(0, -1, 0))
     for s, sg in (('L', 1), ('R', -1)):
-        p.reach(ARM[s], (sg * .235, -.03, .64), (sg * .5, .8, 0), None)
+        p.reach(ARM[s], (sg * .245, -.03 - .03 * sg, .57), (sg * .5, .8, 0), None)
     p.chain(TAIL, TAIL_REST)
     return p
 
@@ -350,15 +359,15 @@ def pose(name):
     from props import wall, candlestick
     if name == 'idle':
         # there is always something silver to look into
-        p = P('sly', at=(-.035, 0, -.012), hips=(0, -5, -8), spine=(0, 5, 0), chest=(-5, 3, 10), head=(2, 8, 30))
+        p = P('sly', at=(-.030, 0, -.014), hips=(0, -5, -8), spine=(0, 5, 0), chest=(-5, 3, 10), head=(2, 8, 30))
         p.reach(LEG['L'], (.15, -.10, .075), (.3, -1, 0), euler(0, 0, 24), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.09, .03, .075), (0, -1, 0), euler(0, 0, -8), rest_bend=(0, -1, 0))
-        p.reach(ARM['L'], (.335, -.20, .985), (.6, .6, -.8), p.paw('L', (-.1, -1, .1), (-1, .2, 0)))
-        p.reach(ARM['R'], (-.170, -.02, .70), (-1, .5, 0), p.paw('R', (.6, -.5, -.6), (1, .3, 0)))
+        p.reach(ARM['L'], (.335, -.20, .895), (.6, .6, -.8), p.paw('L', (-.1, -1, .1), (-1, .2, 0)))
+        p.reach(ARM['R'], (-.170, -.02, .61), (-1, .5, 0), p.paw('R', (.6, -.5, -.6), (1, .3, 0)))
         p.chain(TAIL, TAIL_REST)
         return make('sly', curl=(.85, .5), hold=candlestick('L'), face_extra=dict(look=(.30, -.05))), p, -12, []
     if name == 'sneak':
-        p = P('sly', at=(0, .02, -.185), hips=(30, 0, 0), chest=(14, 0, -8), head=(-42, 0, 8))
+        p = P('sly', at=(0, .02, -.105), hips=(30, 0, 0), chest=(14, 0, -8), head=(-42, 0, 8))
         p.reach(LEG['L'], (.10, -.30, .075), (.35, -1, 0), euler(0, 0, 8), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.10, .30, .115), (-.35, -1, 0), euler(38, 0, -8), rest_bend=(0, -1, 0))
         p.reach(ARM['L'], (.21, -.42, .50), (.7, .6, .2), p.paw('L', (.2, -1, -.1), (0, 0, -1)))
@@ -366,7 +375,7 @@ def pose(name):
         p.chain(TAIL, [(0, .1, .5), (0, .28, .36), (.03, .52, .20), (.05, .80, .17), (.03, 1.05, .24)])
         return make('sly', curl=(.12, .12), scarf_up=True), p, -62, []
     if name == 'run':
-        p = P('neutral', at=(0, 0, .05), hips=(34, 0, 0), chest=(10, 0, 0), head=(-38, 0, 0), ear=(30, 8, 0))
+        p = P('neutral', at=(0, 0, .13), hips=(34, 0, 0), chest=(10, 0, 0), head=(-38, 0, 0), ear=(30, 8, 0))
         p.reach(LEG['L'], (.08, -.36, .36), (0, -1, .3), euler(-14, 0, 0), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.08, .40, .36), (0, -1, 0), euler(78, 0, 0), rest_bend=(0, -1, 0))
         p.reach(ARM['L'], (.24, .10, .76), (.5, 1, .3), None)
@@ -374,16 +383,16 @@ def pose(name):
         p.chain(TAIL, [(0, .10, .60), (0, .36, .66), (.0, .66, .78), (.0, .92, .76), (0, 1.12, .66)])
         return make('neutral', curl=(.6, .6), wind=(0, 26, 7), face_extra=dict(up=40, look=(0, .1))), p, -68, []
     if name == 'climb':
-        p = P('alert', at=(0, -.10, .28), hips=(0, 6, 0), chest=(2, -6, 0), head=(-14, 0, -48))
-        p.reach(ARM['L'], (.17, -.305, 1.62), (.8, .6, -.2), p.paw('L', (0, 0, 1), (0, -1, 0)))
-        p.reach(ARM['R'], (-.24, -.305, 1.24), (-.8, .6, -.4), p.paw('R', (-.1, 0, 1), (0, -1, 0)))
-        p.reach(LEG['L'], (.19, -.27, .62), (.9, -.4, .2), euler(-68, 0, 14), rest_bend=(0, -1, 0))
-        p.reach(LEG['R'], (-.14, -.27, .36), (-.9, -.4, 0), euler(-68, 0, -10), rest_bend=(0, -1, 0))
+        p = P('alert', at=(0, -.13, .37), hips=(0, 6, 0), chest=(2, -6, 0), head=(-14, 0, -48))
+        p.reach(ARM['L'], (.16, -.300, 1.60), (.8, .6, -.2), p.paw('L', (0, 0, 1), (0, -1, 0)))
+        p.reach(ARM['R'], (-.25, -.300, 1.30), (-.8, .6, -.4), p.paw('R', (-.1, 0, 1), (0, -1, 0)))
+        p.reach(LEG['L'], (.21, -.27, .76), (1, -.25, .3), euler(-68, 0, 14), rest_bend=(0, -1, 0))
+        p.reach(LEG['R'], (-.13, -.27, .44), (-.9, -.4, 0), euler(-68, 0, -10), rest_bend=(0, -1, 0))
         p.chain(TAIL, [(0, .10, .60), (-.03, .30, .44), (-.10, .42, .22), (-.24, .44, .04), (-.42, .40, .02)])
-        return make('neutral', curl=(.45, .45), face_extra=dict(look=(-.2, 0))), p, 140, [wall(-.37, 1.15, 2.05)]
+        return make('neutral', curl=(.45, .45), face_extra=dict(look=(-.2, 0))), p, 140, [wall(-.335, 1.15, 2.05)]
     if name == 'own':
         # folds itself into its own tail and waits
-        p = P('sly', at=(0, .06, -.365), hips=(20, 0, 0), chest=(16, 0, 0), head=(-24, 9, 0))
+        p = P('sly', at=(0, .06, -.275), hips=(20, 0, 0), chest=(16, 0, 0), head=(-24, 9, 0))
         p.reach(LEG['L'], (.13, -.10, .075), (.5, -1, .4), euler(0, 0, 16), rest_bend=(0, -1, 0))
         p.reach(LEG['R'], (-.13, -.10, .075), (-.5, -1, .4), euler(0, 0, -16), rest_bend=(0, -1, 0))
         p.reach(ARM['L'], (.17, -.30, .52), (.8, .4, -.3), p.paw('L', (-.6, -.7, -.2), (0, 0, -1)))
