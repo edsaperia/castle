@@ -13,7 +13,7 @@ import { openMeshLevel } from '../src/player/meshLevel';
 import { placePlayer } from '../src/player/movement';
 import { walkTo, type Waypoint } from './helpers/walkRoutes';
 
-describe.each([['below the ground, with a loose wall', 7, true], ['below the ground, on a river', 19, true], ['high up, for want of anything below', 14, false]] as const)('a dungeon %s, of seed %i', (_, seed, isBelow) => {
+describe.each([['below the ground, with a loose wall', 7, true], ['below the ground, on a river', 19, true], ['high up, for want of anything below', 68, false]] as const)('a dungeon %s, of seed %i', (_, seed, isBelow) => {
   const recipe = settle({}, seed);
   let planned: Planned;
   let stone: Stone;
@@ -124,7 +124,7 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
 
 describe('the dungeons of heist castles', () => {
   const plans: FloorPlan[] = [];
-  for (const seeds of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]) beforeAll(() => { for (const seed of seeds) plans.push(planFor(settle({}, seed), seed, true).plan); });
+  for (let seed = 1; seed <= 16; seed++) beforeAll(() => { plans.push(planFor(settle({}, seed), seed, true).plan); });
 
   it('are in every one of them', () => { for (const plan of plans) expect(plan.dungeon, `${plan.seed}`).toBeDefined(); });
 
