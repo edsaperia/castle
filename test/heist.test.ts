@@ -9,7 +9,7 @@ import { makePlan } from '../src/heist/makePlan';
 import { FEATURES } from '../src/castle/features';
 import { bearing, exitsOf, guideOn, linesAlong, segmentsOf, type Guiding, type Spot } from '../src/heist/guide';
 import { kindOf } from '../src/heist/beats';
-import { floorName, nameRooms } from '../src/heist/places';
+import { floorName, marksOf, nameRooms } from '../src/heist/places';
 import { roomsOf } from '../src/heist/stages';
 import { HEIST } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
@@ -383,17 +383,20 @@ describe('the words of a plan', () => {
   // An instrument, as the coordinator asked: how often a walker who knows only the words has to guess. Following the
   // lines, coming into each room the way it walks, a walker guesses wherever a line does not pick out one way out.
   it('let a walker who follows the lines never guess', () => {
-    let [beats, rooms, guesses] = [0, 0, 0];
+    let [beats, rooms, guesses, byMarks] = [0, 0, 0, 0];
     each(({ dressed, graph, plan }) => {
       const names = nameRooms(dressed);
       for (const beat of plan.beats) {
-        const lines = linesAlong({ graph, storeys: dressed.storeys, names }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
+        const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
+        byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }
     });
-    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines`);
+    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it`);
+    // Something to see beside a way out is used where ways out of a kind are on the same side.
+    expect(byMarks).toBeGreaterThan(0);
     expect(beats).toBeGreaterThan(20);
     expect(guesses).toBe(0);
   });

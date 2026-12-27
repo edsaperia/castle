@@ -8,7 +8,7 @@ import { dressCastle } from './castle/dressCastle';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { makePlan } from './heist/makePlan';
-import { called, nameRooms } from './heist/places';
+import { called, marksOf, nameRooms } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
@@ -35,6 +35,7 @@ function show(seed: number) {
     while (!clearJoins(graph, level)(1000));
     const plan = makePlan(dressed, graph, level);
     const names = nameRooms(dressed);
+    const marks = marksOf(dressed);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(location.search);
@@ -62,7 +63,7 @@ function show(seed: number) {
       const stages = document.createElement('div');
       stages.className = 'stages';
       // As a player who follows the lines is told them, room by room, coming into each the way they walk.
-      const guesses = linesAlong({ graph, storeys: dressed.storeys, names }, beat.route, kindOf(beat.kind).act(place, beat.item)).filter(({ isOne }) => !isOne).length;
+      const guesses = linesAlong({ graph, storeys: dressed.storeys, names, marks }, beat.route, kindOf(beat.kind).act(place, beat.item)).filter(({ isOne }) => !isOne).length;
       guessed += guesses;
       stages.textContent = `As it is told: ${beat.stages.map(({ words: own }) => own).join(' → ')}${guesses ? ` · a walker who knows only these words guesses ${guesses} time${guesses === 1 ? '' : 's'}` : ' · a walker who knows only these words never guesses'}`;
       item.append(words, stages, facts);

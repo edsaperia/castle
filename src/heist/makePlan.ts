@@ -8,7 +8,7 @@ import { createRng } from '../rng';
 import { BEAT_KINDS, kindOf } from './beats';
 import { HEIST } from './measures';
 import type { Beat, Plan, PlanItem } from './plan';
-import { nameRooms, type NamedRoom } from './places';
+import { marksOf, nameRooms, type NamedRoom } from './places';
 import { placesIn, routeTo } from './route';
 import { roomsOf } from './stages';
 import { wordsFor } from './words';
@@ -55,6 +55,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const { plan } = dressed;
   const rng = createRng((seed * 7919) ^ 0x4e157);
   const names = nameRooms(dressed);
+  const marks = marksOf(dressed);
   const gate = graph.cell.findIndex((cell, id) => cell === plan.gate.cell && graph.floor[id] === plan.gate.floor && graph.kind[id] === 'cell');
   if (gate < 0) return { seed, crew: ['fox'], beats: [] };
   const inside = reachable(graph, gate);
@@ -101,7 +102,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
     if (fit.item && way) fit.item = { ...fit.item, stand: way.stand };
     const act = kind.act(place, fit.item);
     const { words, named } = wordsFor(graph, route, place, act, names);
-    const stages = linesAlong({ graph, storeys: dressed.storeys, names }, route, act).map(({ room, words }) => ({ room, words }));
+    const stages = linesAlong({ graph, storeys: dressed.storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
     const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName]);
     beats.push({
       kind: kindName, who: 'fox', where: { room: place.room, floor: place.floor }, hour, ...(fit.item ? { item: fit.item } : {}),

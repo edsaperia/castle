@@ -13,7 +13,7 @@ import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { makePlan } from './makePlan';
 import { HEIST } from './measures';
-import { called, nameRooms, type NamedRoom } from './places';
+import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { guideOn, type Cue, type Guiding } from './guide';
 import type { Plan } from './plan';
 
@@ -73,6 +73,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let clearing: ((ms: number) => boolean) | undefined;
   let plan: Plan | undefined;
   let names: ReadonlyMap<string, NamedRoom> | undefined;
+  let marks: ReadonlyMap<string, readonly Mark[]> | undefined;
   let clock = startClock();
   let things: ThingToTake[] = [];
   let guiding: Guiding | undefined;
@@ -130,6 +131,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           clearing = undefined;
           plan = makePlan(castle.dressed, graph, castle.level);
           names = nameRooms(castle.dressed);
+          marks = marksOf(castle.dressed);
           reset();
         }
         hud.show(undefined, clock, []);
@@ -160,7 +162,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
         // Nearly at a floor's own height: on a stair, the floor is said reached only at its landing.
         const floor = Math.floor(player.y / 2 + 0.08) + 1;
-        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names! }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw }, seconds);
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw }, seconds);
         guiding = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.
         for (const one of told.cues) if (one !== 'arrived') cue(one);

@@ -7,7 +7,7 @@ import type { Storeys } from '../castle/storeys';
 import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { PlanRoute } from './plan';
-import { called, floorName, type NamedRoom } from './places';
+import { called, floorName, type Mark, type NamedRoom } from './places';
 import { routeTo } from './route';
 
 /** One room of a way: the floor it is entered and left on, and the door it is left by, in plan. */
@@ -21,6 +21,8 @@ export interface Guide {
   graph: NavGraph;
   storeys: Storeys;
   names: ReadonlyMap<string, NamedRoom>;
+  /** What can be seen in each room, to tell a way out by (places.ts). */
+  marks?: ReadonlyMap<string, readonly Mark[]>;
 }
 
 /** Where the player is: their room (undefined outside or in a doorway), their floor, plan x and y, and the way they look. */
@@ -62,6 +64,8 @@ const isStair = (names: ReadonlyMap<string, NamedRoom>, room: string) => STAIRS.
 const TICKED = 2.5;
 /** Seconds stood still before the line says more, and more again. */
 const HESITANT = [4, 10];
+/** Within this, in grid units, a thing stands beside a way out. */
+const BESIDE = 2;
 /** Nearer than this, in grid units, a way out is just here. */
 const CLOSE = 1.6;
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
@@ -182,8 +186,12 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const alike = exits.filter((one) => nounOf(one) === kind && (kind !== 'stair' || names.get(one.to)?.short === beyond?.short) && sideOf(bearing(spot, facing, one)) === side).sort((a, b) => distance(a) - distance(b));
   const sameName = alike.filter((one) => one === exit || (names.get(one.to) && beyond && called(names.get(one.to)!, true) === called(beyond, true)));
   const nth = sameName.indexOf(exit);
-  const which = sameName.length === 1 ? '' : sameName.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : nth === sameName.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `;
-  const lead = side === 'behind' ? `Turn round: the ${which}${what} behind you` : `The ${which}${what} ${where}`;
+  // Better than how near: something to see beside it that is beside none of the others.
+  const markBy = (one: Exit) => (guide.marks?.get(here.room) ?? []).filter((mark) => Math.hypot(mark.x - one.x, mark.y - one.y) < BESIDE).sort((a, b) => Math.hypot(a.x - one.x, a.y - one.y) - Math.hypot(b.x - one.x, b.y - one.y));
+  const mark = sameName.length > 1 ? markBy(exit).find(({ words }) => sameName.every((one) => one === exit || !markBy(one).some((other) => other.words === words))) : undefined;
+  const which = mark || sameName.length === 1 ? '' : sameName.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : nth === sameName.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `;
+  const by = mark ? ` by ${mark.words},` : '';
+  const lead = side === 'behind' ? `Turn round: the ${which}${what}${by} behind you` : `The ${which}${what}${by} ${where}`;
   return { words: kind === 'stair' ? `${lead}.` : `${lead}, ${into(beyond, next)}.`, isOne: true };
 }
 
