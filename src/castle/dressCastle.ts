@@ -22,7 +22,7 @@ import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, INNER_LEDGE, LEDGE, OVER_ROOM, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
 import { dungeonGrilles } from './dungeon';
 import { chooseGrilles, openShare } from './grilles';
-import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshData';
+import { MeshMaker, placed, type MeshData } from './meshData';
 import { isPaved } from './paving';
 import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
@@ -38,7 +38,8 @@ import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
 import { isWideHall, shapeOfHall } from './vaultBays';
 import { chooseWorkRooms, type WorkRooms } from './workRooms';
-import { floorOf } from './floorOf';
+import { floorOf, type FloorMaterial } from './floorOf';
+import { laySlabs } from './slabs';
 
 /** A window in an outside wall. */
 export interface CastleWindow {
@@ -260,7 +261,7 @@ class Dresser {
     return room.kind !== 'chamber' || this.chance(`ceiling ${room.id}`) < 0.4;
   }
 
-  private floorOf(room: Room): CastleMaterial {
+  private floorOf(room: Room): FloorMaterial {
     return floorOf(room, this.castle.workRooms, this.chance);
   }
 
@@ -707,7 +708,11 @@ class Dresser {
       }
       const sunk = room.floor === 1 ? this.storeys.sunken.get(id) : undefined;
       // Steps into a sunken hall are the stairs' feature's.
-      if (!sunk?.steps) maker.level(this.floorOf(room), centre, cell.outline, base + (room.openToSky ? 0.01 : 0) - (sunk?.depth ?? 0));
+      if (!sunk?.steps) {
+        const [made, height] = [this.floorOf(room), base + (room.openToSky ? 0.01 : 0) - (sunk?.depth ?? 0)];
+        if (made === 'Slab floor') laySlabs(maker, centre, cell.outline, height);
+        else maker.level(made, centre, cell.outline, height);
+      }
     }
     if (room.openToSky || !isTopStorey) return;
     const over = this.vaultOver(room, floor, cell.id);

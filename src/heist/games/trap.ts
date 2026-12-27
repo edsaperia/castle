@@ -1,4 +1,5 @@
-// The trap floor in a heist: Mouse's, on any floor of a room with 6 by 4 m of it clear.
+// The trap floor in a heist: Mouse's, in a chamber or a destination room whose floor is of the castle's large square
+// flagstones, with enough of them clear.
 import { layFloor } from '../../minigames/trap/floor';
 import { TRAP } from '../../minigames/trap/measures';
 import { trapPlaceIn } from '../../minigames/trap/place';

@@ -23,6 +23,7 @@ import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
+import { floorOf } from './floorOf';
 import type { WorkRooms } from './workRooms';
 
 export type FurnishingKind =
@@ -211,6 +212,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const CELL = Math.SQRT2 * 1.2071;
 
   function layRug(room: Room, cells: readonly string[], way: number, kind: 'Large rug' | 'Runner') {
+    // The great square stones are shown, and trodden on with care.
+    if (floorOf(room, workRooms, chance) === 'Slab floor') return;
     const fit = fitCarpet(kind === 'Runner'
       ? { width: 0.7, length: cells.length * CELL - 0.5 }
       : { width: CELL - (HALF_WALL + ROUND_CARPET) * 2, length: Math.min(2, cells.length) * CELL - (HALF_WALL + ROUND_CARPET) * 2 }, kind);
@@ -639,7 +642,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (isOctagon(room)) {
       // One octagon: a square carpet in the middle of it, and pictures.
       const fit = fitCarpet({ width: 1.55, length: 1.55 });
-      if (fit && chance(`rug ${room.id}`) < 0.55) add({ kind: 'Large rug', width: fit.width, length: fit.length, version: version(`rug ${room.id}`, 2) }, room, [...storeys.cells.get(room.cells[0])!.centre, baseOf(room.floor)], 0);
+      if (fit && floorOf(room, workRooms, chance) !== 'Slab floor' && chance(`rug ${room.id}`) < 0.55) add({ kind: 'Large rug', width: fit.width, length: fit.length, version: version(`rug ${room.id}`, 2) }, room, [...storeys.cells.get(room.cells[0])!.centre, baseOf(room.floor)], 0);
       dressWalls(room, [[hangPainting, 0.25], [hangBanner, 0.08]]);
       continue;
     }
