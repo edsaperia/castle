@@ -11,6 +11,7 @@ import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
 import { shot } from './shot/onPage';
 import { trap } from './trap/onPage';
+import { tray } from './tray/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -24,6 +25,7 @@ export const MINIGAMES: readonly Minigame[] = [
   bonk,
   drop,
   trap,
+  tray,
   swoop,
   bank,
 ];
