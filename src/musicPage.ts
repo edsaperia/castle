@@ -2,7 +2,7 @@
 // in the heist, with a slider from ahead of the plan to behind it and the crew's own tunes; and each player alone. Opening `music.html#nimble-fingers` shows that theme; nothing plays before a tap.
 import { BAND } from './music/band';
 import { perform } from './music/perform';
-import { performGame } from './music/game/atLevel';
+import { crewOf, performGame } from './music/game/atLevel';
 import { gameProgramme, type GameProgramme } from './music/game/programme';
 import { TENSIONS } from './music/game/tension';
 import { CREW, GAME_MUSIC, type Crew } from './music/game/tunes';
@@ -55,14 +55,16 @@ function inTheHeist(theme: Theme): HTMLElement {
   Object.assign(slider, { type: 'range', min: '-25', max: '35', step: '1', value: '0', ariaLabel: 'How far behind the plan' });
   label.append(make('span', '', 'Ahead'), slider, make('span', '', 'Behind'));
   const who = make('div', 'who');
+  const crew = crewOf(music);
   let chosen: readonly Crew[] = ['fox', 'mouse'];
   let programme: GameProgramme | undefined;
-  const heard = (name: InstrumentName) => (Object.keys(CREW) as Crew[]).every((own) => CREW[own].plays !== name || chosen.includes(own));
-  for (const [text, crew] of [['The fox', ['fox']], ['The mouse', ['mouse']], ['Both', ['fox', 'mouse']]] as [string, Crew[]][]) {
+  const heard = (name: InstrumentName) => crew.every((own) => CREW[own].plays !== name || chosen.includes(own));
+  const choices: [string, readonly Crew[]][] = [...crew.map((own): [string, Crew[]] => [CREW[own].name, [own]]), ['Fox and mouse', ['fox', 'mouse']], ...(crew.length > 2 ? [['All four', crew] as [string, Crew[]]] : [])];
+  for (const [text, tunes] of choices) {
     const button = make('button', '', text);
-    button.ariaPressed = String(crew.length === 2);
+    button.ariaPressed = String(text === 'Fox and mouse');
     button.addEventListener('click', () => {
-      chosen = crew;
+      chosen = tunes;
       for (const other of who.children) other.ariaPressed = String(other === button);
       if (programme) for (const { plays } of Object.values(CREW)) player.setPart(plays, heard(plays), true);
     });

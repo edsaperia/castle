@@ -1,0 +1,276 @@
+import { describe, expect, it } from 'vitest';
+import type { Clock } from '../src/heist/clock';
+import type { Beat, Plan } from '../src/heist/plan';
+import { BAND } from '../src/music/band';
+import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
+import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
+import { scoreFor } from '../src/music/game/score';
+import { CREW, type Crew } from '../src/music/game/tunes';
+import { CASTLE_MUSIC, createHeistMusic, momentOf, readMusic, saveMusic, wakeOnTouch, type HeistToHear } from '../src/music/heistMusic';
+import { loudness, peakOf } from '../src/music/measure';
+import { mix } from '../src/music/mix';
+import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
+import { pitch } from '../src/music/pitch';
+import type { Bar, MusicPlayer, Programme } from '../src/music/player';
+import { barsIn, stepsPerBar } from '../src/music/theme';
+
+const ALL = Object.keys(CREW) as Crew[];
+const scenes = performHeist(CASTLE_MUSIC, 1, 'fox');
+const store = (kept?: string) => {
+  let value = kept ?? null;
+  return { getItem: () => value, setItem: (_: string, next: string) => { value = next; } };
+};
+/** A plan of three beats: walk, pick up, and the crown. */
+const PLAN: Plan = {
+  seed: 0, crew: ['fox'],
+  beats: ['hall', 'study', 'crown room'].map((room, i): Beat => ({
+    kind: i ? 'pick up' : 'walk', who: 'fox', where: { room, floor: 1 }, hour: 23, route: { path: [], length: 0, through: [] },
+    target: 60, needs: [], leaves: [], slower: {}, words: '', stages: [], named: { rooms: [], landmark: '' },
+    ...(i ? { item: { kind: 'Book', at: { x: 0, y: 0, z: 0 }, on: 'desk', stand: { x: 0, y: 0 } } as unknown as Beat['item'] } : {}),
+  })),
+};
+const at = (clock: Partial<Clock>, room?: string): HeistToHear => ({ isOn: true, plan: PLAN, clock: { state: 'running', beat: 0, elapsed: 0, took: [], ...clock }, room });
+
+describe('the scenes of the heist', () => {
+  it('has every one of the crew’s tunes, and each animal of the game has one', async () => {
+    const { CREW: animals } = await import('../src/crew/crew');
+    expect(animals.map(({ name }) => name).sort()).toEqual([...ALL].sort());
+    for (const who of ALL) expect(CASTLE_MUSIC.tunes[who], who).toBeDefined();
+  });
+
+  it('keeps every scene in the mode, within reach, and in eight bars, so that any can follow any', () => {
+    const { theme: base } = CASTLE_MUSIC;
+    for (const who of ALL) {
+      const performances = performHeist(CASTLE_MUSIC, 1, who);
+      expect(performances).toHaveLength(9);
+      performances.forEach(({ theme, bars }, which) => {
+        expect(bars, theme.sections[0].name).toBe(which === SCENES.collapse ? 2 : 8);
+        for (const player of BAND) {
+          if (player.strokes) {
+            for (const { stroke } of writtenStrokes(theme, player.name)) expect(Object.keys(player.strokes)).toContain(stroke);
+            continue;
+          }
+          for (const { pitches } of writtenNotes(theme, player.name)) for (const { name, key } of pitches) {
+            expect([...base.notes, ...Object.keys(base.added)]).toContain(name);
+            expect(key, `${player.name} ${name}`).toBeGreaterThanOrEqual(player.range![0]);
+            expect(key, `${player.name} ${name}`).toBeLessThanOrEqual(player.range![1]);
+          }
+        }
+      });
+    }
+  });
+
+  it('gives each of the crew their own instrument, and the others keep quiet until the end', () => {
+    const plays = (performance: Performance) => ALL.filter((who) => performance.played.some(({ instrument }) => instrument === CREW[who].plays));
+    for (const who of ALL) {
+      const performances = performHeist(CASTLE_MUSIC, 1, who);
+      for (const which of [0, 1, 2, 3, 4, SCENES.road]) expect(plays(performances[which]), `${who}, scene ${which}`).toEqual([who]);
+      expect(plays(performances[SCENES.crown])).toEqual([]);
+      expect(plays(performances[SCENES.finale]).sort()).toEqual([...ALL].sort());
+    }
+  });
+
+  it('has only a drone and one player on the road, who plays about half the time', () => {
+    const theme = road(CASTLE_MUSIC, 'fox');
+    expect(Object.keys(theme.sections[0].parts).sort()).toEqual(['hurdy-gurdy', 'lute']);
+    const bars = new Set(writtenNotes(theme, 'lute').map((note) => Math.floor(note.at / stepsPerBar(theme))));
+    expect([...bars]).toEqual([0, 1, 4, 5]);
+  });
+
+  it('stops dead at the end', () => {
+    const theme = finale(CASTLE_MUSIC);
+    const last = Math.max(...ALL.flatMap((who) => writtenNotes(theme, CREW[who].plays)).map(({ at: from, steps }) => from + steps));
+    expect(barsIn(theme) * stepsPerBar(theme) - last).toBeGreaterThanOrEqual(2);
+  });
+
+  // One mix to a test: each is quick even on a slow machine.
+  const mixes = [...ALL.map((who) => [`on plan, as the ${who}`, () => performHeist(CASTLE_MUSIC, 1, who)[1], -20.5, -15.5] as const),
+    ...ALL.map((who) => [`blown, as the ${who}`, () => performHeist(CASTLE_MUSIC, 1, who)[4], -20.5, -14.5] as const),
+    ['on the road', () => scenes[SCENES.road], -31, -21] as const, ['in the crown room', () => scenes[SCENES.crown], -31, -21] as const, ['when it is done', () => scenes[SCENES.finale], -18, -14] as const];
+  it.each(mixes)('is as loud as it should be %s, with room above', (_, performance, least, most) => {
+    const whole = mix(performance(), { rate: 22050 });
+    expect(peakOf(whole)).toBeLessThan(-1);
+    expect(loudness(whole, 22050)).toBeGreaterThan(least);
+    expect(loudness(whole, 22050)).toBeLessThan(most);
+  });
+});
+
+describe('the score', () => {
+  const NAMES = ['swagger', 'on plan', 'slipping', 'nearly', 'chase', 'collapse', 'road', 'crown', 'finale'];
+  type Asked = readonly [Parameters<ReturnType<typeof scoreFor>['now']>[0], number];
+  const run = (asked: readonly Asked[], ready: (which: number) => boolean = () => true): string[] => {
+    const score = scoreFor(scenes, ...asked[0]);
+    let last: Bar | undefined;
+    return asked.map((one) => {
+      score.now(...one);
+      last = score.next(last, ready);
+      return last ? `${NAMES[last.which]} ${last.bar}` : 'over';
+    });
+  };
+  const times = (one: Asked, count: number): Asked[] => Array.from({ length: count }, () => one);
+
+  it('goes from the road through the gate without starting the tune again', () => {
+    expect(run([['road', 0], ['road', 0], ['in play', 0], ['in play', 8], ['in play', -20]])).toEqual(['road 0', 'road 1', 'on plan 2', 'slipping 3', 'swagger 4']);
+  });
+
+  it('holds its breath in the crown room, unless it is nearly blown', () => {
+    expect(run([['in play', 0], ['crown room', 0], ['crown room', 6]])).toEqual(['on plan 0', 'crown 1', 'crown 2']);
+    expect(run([['in play', 20], ['crown room', 20]])).toEqual(['nearly 0', 'nearly 1']);
+  });
+
+  it('falls apart when blown, gives chase twice round, and is over', () => {
+    const played = run([['in play', 20], ...times(['in play', 31], 19)]);
+    expect(played.slice(0, 5)).toEqual(['nearly 0', 'collapse 0', 'collapse 1', 'chase 0', 'chase 1']);
+    expect(played.slice(9, 13)).toEqual(['chase 6', 'chase 7', 'chase 0', 'chase 1']);
+    expect(played.at(-1)).toBe('over');
+    expect(played.filter((one) => one.startsWith('chase'))).toHaveLength(16);
+  });
+
+  it('plays everyone’s tune from the top when it is done, twice, and is over', () => {
+    const played = run([['crown room', 0], ['crown room', 0], ...times(['done', -5], 17)]);
+    expect(played.slice(0, 4)).toEqual(['crown 0', 'crown 1', 'finale 0', 'finale 1']);
+    expect(played.filter((one) => one.startsWith('finale'))).toHaveLength(16);
+    expect(played.at(-1)).toBe('over');
+  });
+
+  it('goes back to the road when the heist is started again, even out of the collapse', () => {
+    expect(run([['in play', 31], ['road', 0], ['in play', 0]])).toEqual(['chase 0', 'road 1', 'on plan 2']);
+    expect(run([['in play', 0], ['in play', 31], ['road', 0]])).toEqual(['on plan 0', 'collapse 0', 'road 0']);
+  });
+
+  it('waits for what is not made yet, and goes round meanwhile', () => {
+    expect(run(times(['in play', 0], 1).concat(times(['done', 0], 2)), (which) => which !== SCENES.finale)).toEqual(['on plan 0', 'on plan 1', 'on plan 2']);
+  });
+});
+
+describe('the cues', () => {
+  const cues = cuesFor(CASTLE_MUSIC, 1);
+  const bass = writtenNotes({ ...CASTLE_MUSIC.theme, sections: [{ name: '', bars: 8, parts: { 'plucked bass': CASTLE_MUSIC.bass } }] }, 'plucked bass');
+
+  it('are in tune with the bass wherever they fall: never a semitone from it', () => {
+    for (const cue of Object.keys(CUES) as CueName[]) for (let step = 0; step < 64; step++) {
+      const own = cues.at(cue, step);
+      expect(own.played.length, cue).toBeGreaterThan(0);
+      const under = bass.filter((note) => note.at <= step).at(-1)!.pitches[0].key;
+      for (const { sound } of own.played) for (const { hertz } of sound.notes) {
+        const key = Math.round(69 + 12 * Math.log2(hertz[0] / pitch('a4').hertz));
+        expect([1, 11], `${cue} at step ${step}: ${key} over ${under}`).not.toContain(Math.abs(key - under) % 12);
+      }
+    }
+  });
+
+  it('are short, and come round with the eight bars', () => {
+    for (const { played } of cues.all) expect(Math.max(...played.map((one) => one.at))).toBeLessThan(0.7);
+    expect(cues.at('taken', 64 + 3)).toBe(cues.at('taken', 3));
+  });
+});
+
+describe('the music follows the heist', () => {
+  it('knows where the heist has got to', () => {
+    expect(momentOf(at({ state: 'waiting' }))).toEqual({ moment: 'road', behind: 0 });
+    expect(momentOf(at({ elapsed: 70 }, 'hall'))).toEqual({ moment: 'in play', behind: 10 });
+    expect(momentOf(at({ beat: 1, took: [40] }, 'study'))).toEqual({ moment: 'in play', behind: -20 });
+    expect(momentOf(at({ beat: 2, took: [60, 60] }, 'crown room'))).toEqual({ moment: 'crown room', behind: 0 });
+    expect(momentOf(at({ beat: 1, took: [60] }, 'crown room'))?.moment).toBe('in play');
+    expect(momentOf(at({ state: 'blown', elapsed: 95 }, 'crown room'))).toEqual({ moment: 'in play', behind: 35 });
+    expect(momentOf(at({ state: 'done', beat: 3, took: [60, 60, 50] }))).toEqual({ moment: 'done', behind: -10 });
+    expect(momentOf({ ...at({}), isOn: false })).toBeUndefined();
+    expect(momentOf({ ...at({}), plan: undefined })).toBeUndefined();
+  });
+
+  /** Writes down what a player is asked, in place of the browser's sound, which there is none of here. */
+  function listen(kept?: string) {
+    const asked: string[] = [];
+    let programme: Programme | undefined;
+    let [isAwake, isPlaying] = [false, false];
+    const player: MusicPlayer = {
+      play(next) { programme = next; isPlaying = true; asked.push('play'); },
+      stop() { isPlaying = false; asked.push('stop'); player.onChange?.('stopped'); },
+      wake() { isAwake = true; },
+      get isAwake() { return isAwake; },
+      get isPlaying() { return isPlaying; },
+      turnTo() { asked.push('turn'); },
+      cue(choose) { asked.push(choose(0).theme.sections[0].name); },
+      setPart() {}, setVolume(volume) { asked.push(`volume ${volume}`); }, position: () => undefined,
+    };
+    const music = createHeistMusic(store(kept), player);
+    asked.length = 0;
+    return { asked, player, music, first: () => programme!.next(undefined, () => true)!.which };
+  }
+
+  it('starts after a tap, on the road, and not before', () => {
+    const { asked, player, music, first } = listen();
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked).toEqual([]);
+    player.wake();
+    music.follow(at({ state: 'waiting' }), 'fox');
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked).toEqual(['play']);
+    expect(first()).toBe(SCENES.road);
+  });
+
+  it('marks a beat done and a thing taken, once each, and leaves the end to the finale', () => {
+    const { asked, player, music } = listen();
+    player.wake();
+    music.follow(at({}), 'fox');
+    for (const clock of [{ beat: 1, took: [50] }, { beat: 1, took: [50] }, { beat: 2, took: [50, 50] }, { state: 'done' as const, beat: 3, took: [50, 50, 50] }]) music.follow(at(clock), 'fox');
+    expect(asked).toEqual(['play', 'beat done', 'taken']);
+  });
+
+  it('hands the tune over when another of the crew is played, without stopping', () => {
+    const { asked, player, music } = listen();
+    player.wake();
+    for (const who of ['fox', 'mouse', 'mouse', 'nobody']) music.follow(at({}), who);
+    expect(asked).toEqual(['play', 'turn', 'turn']);
+  });
+
+  it('is quiet once the finale is over, and plays again when the heist is started again', () => {
+    const { asked, player, music } = listen();
+    player.wake();
+    const done = at({ state: 'done', beat: 3, took: [50, 50, 50] });
+    music.follow(done, 'fox');
+    player.stop();
+    music.follow(done, 'fox');
+    music.follow(done, 'fox');
+    expect(asked).toEqual(['play', 'stop']);
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked).toEqual(['play', 'stop', 'play']);
+  });
+
+  it('stops when it is turned off, or the heist is, and keeps the choice on the device', () => {
+    const { asked, player, music } = listen();
+    player.wake();
+    music.follow(at({}), 'fox');
+    music.set({ isOn: false });
+    music.follow(at({}), 'fox');
+    expect(asked).toEqual(['play', 'volume 0.7', 'stop']);
+    music.set({ isOn: true });
+    music.follow(at({}), 'fox');
+    music.follow({ ...at({}), isOn: false }, 'fox');
+    expect(asked.slice(3)).toEqual(['volume 0.7', 'play', 'stop']);
+    // Nothing is asked of a player that was turned off before.
+    const off = listen('{"isOn":false}');
+    off.player.wake();
+    off.music.follow(at({}), 'fox');
+    expect(off.asked).toEqual([]);
+  });
+
+  it('gives settings that work, whatever is kept', () => {
+    for (const kept of [undefined, 'nonsense', 'null', '7', '{"volume":9}', '{"volume":"loud"}']) expect(readMusic(store(kept))).toEqual({ isOn: true, volume: 0.7 });
+    const own = store();
+    saveMusic(own, { isOn: false, volume: 0 });
+    expect(readMusic(own)).toEqual({ isOn: false, volume: 0 });
+    expect(readMusic({ getItem: () => { throw new Error('refused'); }, setItem: () => {} })).toEqual({ isOn: true, volume: 0.7 });
+  });
+
+  it('is woken by a lift, a click or a key, only while it is wanted', () => {
+    const page = new EventTarget();
+    let [wakes, isWanted] = [0, false];
+    wakeOnTouch({ wake: () => { wakes++; } } as MusicPlayer, () => isWanted, page);
+    page.dispatchEvent(new Event('click'));
+    expect(wakes).toBe(0);
+    isWanted = true;
+    for (const kind of ['pointerup', 'touchend', 'click', 'keydown', 'pointerdown', 'touchstart']) page.dispatchEvent(new Event(kind));
+    expect(wakes).toBe(4);
+  });
+});

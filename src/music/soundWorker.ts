@@ -1,4 +1,5 @@
 // Makes a performance's sounds on another thread, in the order they are needed, so that the picture never waits.
+import { playerOf } from './band';
 import type { Sound } from './perform';
 import { soundKey } from './perform';
 import { makeSound } from './sound/makeSound';
@@ -12,7 +13,7 @@ export interface SoundsWanted {
   readonly room: boolean;
 }
 export type SoundsMade =
-  | { readonly request: number; readonly key: string; readonly samples: Float32Array<ArrayBuffer> }
+  | { readonly request: number; readonly key: string; readonly samples: Float32Array<ArrayBuffer>; readonly rate: number }
   | { readonly request: number; readonly echo: readonly [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] }
   | { readonly request: number; readonly done: true };
 
@@ -27,8 +28,9 @@ self.onmessage = async ({ data: { request, rate, sounds, room } }: MessageEvent<
   }
   let since = performance.now();
   for (const sound of sounds) {
-    const samples = makeSound(sound, rate) as Float32Array<ArrayBuffer>;
-    post({ request, key: soundKey(sound), samples }, [samples.buffer]);
+    const own = playerOf(sound.instrument).isDark ? rate / 2 : rate;
+    const samples = makeSound(sound, own) as Float32Array<ArrayBuffer>;
+    post({ request, key: soundKey(sound), samples, rate: own }, [samples.buffer]);
     if (performance.now() - since > 30) {
       // Lets a newer request in.
       await new Promise((next) => setTimeout(next));
