@@ -6,13 +6,15 @@ import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
 import { CREW, type Crew } from '../src/music/game/tunes';
-import { CASTLE_MUSIC, createHeistMusic, momentOf, readMusic, saveMusic, wakeOnTouch, type HeistToHear } from '../src/music/heistMusic';
+import { CASTLE_MUSIC, createHeistMusic, momentOf, readMusic, saveMusic, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
 import { pitch } from '../src/music/pitch';
 import { leadAfter, type Bar, type MusicPlayer, type Programme } from '../src/music/player';
 import { barsIn, stepsPerBar } from '../src/music/theme';
+import { wakeOnTouch } from '../src/sounds/speaker';
+import type { TavernAir } from '../src/sounds/tavernAir';
 
 const ALL = Object.keys(CREW) as Crew[];
 const scenes = performHeist(CASTLE_MUSIC, 1, 'fox');
@@ -205,16 +207,19 @@ describe('the music follows the heist', () => {
     const player: MusicPlayer = {
       play(next) { programme = next; isPlaying = true; asked.push('play'); },
       stop() { isPlaying = false; asked.push('stop'); player.onChange?.('stopped'); },
-      wake() { isAwake = true; },
+      wake() { isAwake = true; player.onAwake?.(); },
       get isAwake() { return isAwake; },
       get isPlaying() { return isPlaying; },
       turnTo() { asked.push('turn'); },
       cue(choose) { asked.push(choose(0).theme.sections[0].name); },
+      prepare() { asked.push('prepare'); }, setPlace(place, seconds = 0) { asked.push(seconds ? `${place} in ${seconds} s` : place); },
       setPart() {}, setVolume(volume) { asked.push(`volume ${volume}`); }, position: () => undefined,
     };
-    const music = createHeistMusic(store(kept), player);
+    const air: TavernAir = { prepare() {}, begin() { asked.push('fire'); }, puff() { asked.push('puff'); }, end() { asked.push('fire out'); }, setVolume() {} };
+    let time = 0;
+    const music = createHeistMusic(store(kept), player, air, () => time);
     asked.length = 0;
-    return { asked, player, music, first: () => programme!.next(undefined, () => true)!.which };
+    return { asked, player, music, pass: (seconds: number) => { time += seconds; }, first: () => programme!.next(undefined, () => true)!.which };
   }
 
   it('starts after a tap, on the road, and not before', () => {
@@ -262,16 +267,84 @@ describe('the music follows the heist', () => {
     music.follow(at({}), 'fox');
     music.set({ isOn: false });
     music.follow(at({}), 'fox');
-    expect(asked).toEqual(['play', 'volume 0.7', 'stop']);
+    expect(asked).toEqual(['play', 'volume 0.7', 'fire out', 'stop']);
     music.set({ isOn: true });
     music.follow(at({}), 'fox');
     music.follow({ ...at({}), isOn: false }, 'fox');
-    expect(asked.slice(3)).toEqual(['volume 0.7', 'play', 'stop']);
+    expect(asked.slice(4)).toEqual(['volume 0.7', 'play', 'stop']);
     // Nothing is asked of a player that was turned off before.
     const off = listen('{"isOn":false}');
     off.player.wake();
     off.music.follow(at({}), 'fox');
     expect(off.asked).toEqual([]);
+  });
+
+  it('plays in the corner of the tavern from the first tap, and stops dead with the candle', () => {
+    const { asked, player, music, first } = listen();
+    music.opening.tavern();
+    expect(asked).toEqual(['fire', 'corner', 'prepare']);
+    player.wake();
+    expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
+    // The castle is behind the table already, with no heist yet, or with one that waits to begin: the band goes on.
+    music.follow({ ...at({}), isOn: false }, 'fox');
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
+    expect(first()).toBe(0);
+    asked.length = 0;
+    music.opening.candleOut();
+    expect(asked).toEqual(['stop', 'puff']);
+  });
+
+  it('comes out of its corner for the flight, and hands over to the heist without a gap', () => {
+    const { asked, player, music, first, pass } = listen();
+    player.wake();
+    music.opening.tavern({ flight: 9 });
+    music.opening.candleOut();
+    asked.length = 0;
+    music.opening.flight(9);
+    expect(asked).toEqual(['fire out', 'corner', 'play', 'here in 1.6 s']);
+    expect(first()).toBe(4);
+    pass(9);
+    music.opening.landed();
+    // The heist is not ready for a moment, and then it is.
+    music.follow({ ...at({ state: 'waiting' }), plan: undefined }, 'fox');
+    music.follow(at({ state: 'waiting' }), 'fox');
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked.slice(4)).toEqual(['fire out', 'here in 0.1 s', 'turn']);
+  });
+
+  it('goes straight to the hit when the flight is cut short', () => {
+    const { asked, player, music, first, pass } = listen();
+    player.wake();
+    music.opening.tavern();
+    music.opening.flight();
+    pass(3);
+    asked.length = 0;
+    music.opening.landed();
+    expect(asked).toEqual(['fire out', 'here', 'play']);
+    expect(first()).toBe(5);
+  });
+
+  it('leaves the tavern quietly, and says nothing in it when turned off', () => {
+    const { asked, player, music } = listen();
+    player.wake();
+    music.opening.tavern();
+    asked.length = 0;
+    music.opening.end();
+    expect(asked).toEqual(['fire out', 'stop', 'here']);
+    expect(music.opening.isOn).toBe(false);
+    const off = listen('{"isOn":false}');
+    off.player.wake();
+    off.music.opening.tavern();
+    off.music.opening.candleOut();
+    off.music.opening.flight();
+    off.music.opening.landed();
+    expect(off.asked.filter((one) => ['play', 'prepare', 'fire', 'puff'].includes(one))).toEqual([]);
+    // Turned on in the tavern, it begins.
+    off.music.opening.tavern();
+    off.asked.length = 0;
+    off.music.set({ isOn: true });
+    expect(off.asked).toContain('play');
   });
 
   it('gives settings that work, whatever is kept', () => {
@@ -285,7 +358,7 @@ describe('the music follows the heist', () => {
   it('is woken by a lift, a click or a key, only while it is wanted', () => {
     const page = new EventTarget();
     let [wakes, isWanted] = [0, false];
-    wakeOnTouch({ wake: () => { wakes++; } } as MusicPlayer, () => isWanted, page);
+    wakeOnTouch({ wake: () => { wakes++; } }, () => isWanted, page);
     page.dispatchEvent(new Event('click'));
     expect(wakes).toBe(0);
     isWanted = true;
