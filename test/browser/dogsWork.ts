@@ -25,7 +25,7 @@ const step = (text: string) => console.log(`ok  ${text}`);
 
 process.env.SITE = 'heist';
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4391, strictPort: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4395, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
@@ -64,7 +64,7 @@ async function doBeat(i: number) {
   assert.fail(`beat ${i} is never over`);
 }
 
-await page.goto('http://localhost:4391/heist/?castle=goosemere&seed=12');
+await page.goto('http://localhost:4395/heist/?castle=goosemere&seed=12');
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 300_000 });
 assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), 12);
 await page.waitForTimeout(1500);

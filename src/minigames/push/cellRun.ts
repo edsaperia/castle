@@ -4,11 +4,11 @@
 // pushed. Undo goes back a move of a thing at a time, as far as one likes; Again goes back to the start. Once the things
 // stand where it can no longer be done, paw prints show the thing moved last, and where it was.
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
-import { bestStep, distancesToDone, isDone, keyOf, stepCells, type CellBoard, type CellState, type CellStep } from './cells';
+import { bestStep, distancesToDone, isDone, keyOf, SIZE, stepCells, type CellBoard, type CellState, type CellStep } from './cells';
 import { STEP } from './measures';
 import { PROUD } from './run';
 
-export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'hold' | 'let go' | 'nothing to hold' | 'crate' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
+export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'wall' | 'narrow' | 'hold' | 'let go' | 'nothing to hold' | 'crate' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
 
 /** Level unit ways in the drawing, along which the stick's right and up point on the picture. */
 export interface StickWays { readonly right: { readonly x: number; readonly z: number }; readonly away: { readonly x: number; readonly z: number } }
@@ -50,6 +50,8 @@ export interface CellRun {
 /** A push of the stick less than this is no push; and a cell further from the way it points than this turn is not taken. */
 const DEAD = 0.45;
 const WIDEST = Math.cos((55 * Math.PI) / 180);
+/** The stick within so much of the way it pointed for the last step is held the same way: within about 25°. */
+const SAME_WAY = Math.cos((25 * Math.PI) / 180);
 /** Held on the same way, the dog goes on only after so long, in seconds: a short push is one cell. */
 const REPEAT = { walk: 0.12, thing: 0.3 };
 /** A step between cells, which are farther apart than squares, takes so much longer than one between squares. */
@@ -82,7 +84,8 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
   let solvedAt: number | undefined;
   let result: MinigameResult | undefined;
   let tapped = false;
-  let [heldTo, goesOn] = [undefined as number | undefined, 0];
+  /** The way the stick pointed for the step just done, held since, and when the stick held that way may go on. */
+  let [heldWay, goesOn] = [undefined as { x: number; y: number } | undefined, 0];
   const happenings: Happening<CellKind>[] = [];
   let number = 0;
   const tell = (kind: CellKind) => {
@@ -181,12 +184,25 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
           tell(state.crates.some((crate) => board.walks[state.dog].includes(crate)) ? 'crate' : 'nothing to hold');
         }
       }
+      // Held the same way as for the step just done, the next goes only after a moment: a short push is one cell, whatever
+      // cell is next that way.
+      const length = Math.hypot(asked.right, asked.up);
+      const way = length < DEAD ? undefined : { x: asked.right / length, y: asked.up / length };
+      if (!way || !heldWay || way.x * heldWay.x + way.y * heldWay.y < SAME_WAY) heldWay = undefined;
+      if (!way || (heldWay && time < goesOn)) return;
+      const told = (kind: CellKind) => { if (happenings.at(-1)?.kind !== kind || time - happenings.at(-1)!.at > 0.6) tell(kind); };
       const to = pointedAt(asked, board.walks[state.dog].filter((cell) => cell !== holding));
-      if (to !== heldTo) heldTo = undefined;
-      if (to === undefined || (to === heldTo && time < goesOn)) return;
+      if (to === undefined) {
+        told('wall');
+        return;
+      }
       const done = stepCells(board, state, to, holding);
       if (done.what === 'blocked') {
-        if (happenings.at(-1)?.kind !== 'blocked' || time - happenings.at(-1)!.at > 0.6) tell('blocked');
+        // A thing that would go through a way only the dog goes through.
+        const through = state.crates.includes(to) ? board.beyond.get(state.dog * SIZE + to) ?? -1 : -1;
+        const isNarrow = (through >= 0 && board.walks[to].includes(through) && !board.next[to].includes(through))
+          || (holding !== undefined && !board.next[state.dog].includes(holding));
+        told(isNarrow ? 'narrow' : 'blocked');
         return;
       }
       // Dragging a sack, the dog walks backwards, facing it.
@@ -195,7 +211,7 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
         undos = [...undos, state];
         moves++;
       }
-      heldTo = to;
+      heldWay = way;
       tell(done.what);
       moving = { from: state, to: done.state, what: done.what, done: 0 };
     },

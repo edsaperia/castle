@@ -113,3 +113,30 @@ describe('Dog’s push on cells, a sack held', () => {
     expect(run.state).toEqual(at(4, [], [3]));
   });
 });
+
+describe('Dog’s push on cells, the stick', () => {
+  it('goes one cell for a short push, though the next cell that way is another', () => {
+    // A step takes 0.24 × 1.6 = 0.384 s; held on the same way, the next goes only 0.12 s after, at 0.504 s.
+    // A sack far off, at 6, that is to be cleared, so that it is not done meanwhile.
+    const run = startCellRun(row(7, { clear: [6] }), at(0, [], [6]), WAYS, 1);
+    hold(run, stick(1, 0), 0.45);
+    expect(run.state.dog).toBe(1);
+    // Let go, and pushed again for longer: a step at once, and the next once the first is over and 0.12 s more.
+    hold(run, still, 0.05);
+    hold(run, stick(1, 0), 0.6);
+    expect(run.state.dog).toBe(3);
+  });
+
+  it('says so when the dog is pointed at a wall, or a thing at a way too narrow for it', () => {
+    const run = startCellRun(row(4), at(0), WAYS, 1);
+    hold(run, stick(-1, 0), 0.05);
+    expect(run.happenings.at(-1)?.kind).toBe('wall');
+    // The crate at 2 would go on into the cell beyond 2 through a way only the dog goes through: cell 4, away from 2.
+    const board = row(4, { round: [2, 2] });
+    (board.beyond as Map<number, number>).set(1 * 64 + 2, 4);
+    const pushed = startCellRun(board, at(1, [2]), WAYS, 1);
+    hold(pushed, stick(1, 0), 0.05);
+    expect(pushed.state).toEqual(at(1, [2]));
+    expect(pushed.happenings.at(-1)?.kind).toBe('narrow');
+  });
+});

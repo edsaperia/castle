@@ -199,6 +199,12 @@ export const CELL_THING = 1.1;
 const CELL_MARK = 0.55;
 /** A cell's outline is a band from its rim in to so much of the way to its middle. */
 const CELL_BAND = 0.9;
+/** A side of a cell as it is outlined: how far in its band reaches, as a share of the way to the middle, its colour and how solid. */
+const EDGES = {
+  wide: { inner: CELL_BAND, tint: 0xf3d27a, alpha: 0.45 },
+  narrow: { inner: 0.94, tint: 0xe0873a, alpha: 0.8 },
+  wall: { inner: 0.86, tint: 0x24160b, alpha: 0.85 },
+} as const;
 /** The cells beside the board are darkened so much, from a little over the floor: over what is left of their walls too. */
 const BESIDE_DARK = 0.82;
 const BESIDE_UP = metres(0.05);
@@ -224,8 +230,8 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const sacks = new THREE.InstancedMesh(sackShape(CELL_THING), material, Math.max(1, run.start.sacks.length));
   for (const mesh of [crates, sacks]) mesh.frustumCulled = false;
   const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  const here = new THREE.Mesh(squareShape(CELL_MARK * 2), glow(0.32));
-  here.geometry.rotateY(Math.PI / 4);
+  // A ring round the dog's cell: nothing like a plate.
+  const here = new THREE.Mesh(new THREE.RingGeometry(CELL_MARK * 0.8, CELL_MARK, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   const held = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.9));
   const aim = new THREE.Mesh(frameShape(CELL_THING * 1.05), glow(0.45));
   const paws = new THREE.Mesh(pawsShape(CELL_THING), glow(0.85));
@@ -243,18 +249,29 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   }
   group.add(onGrille);
   // Each cell of the board outlined, a band just inside its rim, so that it is plain where a thing can stand.
+  // Each cell outlined, a band just inside its rim, coloured side by side: gold where a thing goes through, orange where only
+  // the dog does, and dark where there is a wall; inside that, the plate's cell ringed in gold and Mouse's way in blue.
   const band: number[] = [];
-  board.cells.forEach(({ x, z, rim = [] }, i) => {
+  const tints: number[] = [];
+  const colour = new THREE.Color();
+  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number) => {
+    const { x, z, rim = [] } = board.cells[i];
     const y = floor.floors[i] + LIFT * 1.5;
-    const inner = rim.map(([rx, rz]) => [x + (rx - x) * CELL_BAND, z + (rz - z) * CELL_BAND] as const);
-    rim.forEach(([ax, az], k) => {
-      const [bx, bz] = rim[(k + 1) % rim.length];
-      const [[cx, cz], [dx, dz]] = [inner[(k + 1) % rim.length], inner[k]];
-      band.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz);
+    const at = (corner: number, share: number) => { const [rx, rz] = rim[corner % rim.length]; return [x + (rx - x) * share, y, z + (rz - z) * share]; };
+    band.push(...at(k, outer), ...at(k + 1, outer), ...at(k + 1, inner), ...at(k, outer), ...at(k + 1, inner), ...at(k, inner));
+    colour.set(tint);
+    for (let n = 0; n < 6; n++) tints.push(colour.r, colour.g, colour.b, alpha);
+  };
+  board.cells.forEach(({ rim = [], edges = [] }, i) => {
+    rim.forEach((_, k) => {
+      const edge = edges[k] ?? 'wide';
+      strip(i, k, 1, EDGES[edge].inner, EDGES[edge].tint, EDGES[edge].alpha);
+      if (board.plates.includes(i)) strip(i, k, 0.86, 0.64, 0xffc640, 0.95);
+      else if (board.clear.includes(i)) strip(i, k, 0.86, 0.7, 0x8fd0ff, 0.7);
     });
   });
-  const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)),
-    new THREE.MeshBasicMaterial({ color: 0xf3d27a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
   outlines.frustumCulled = false;
   // The cells round the board that are not in its rooms, darkened, so that the rooms the board is in stand out, whole.
   const shade: number[] = [];

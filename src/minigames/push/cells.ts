@@ -14,7 +14,9 @@ export interface CellBoard {
   /** Each cell's id in the castle, and its middle in the drawing's coordinates. */
   readonly cells: readonly { readonly id: string; readonly x: number; readonly y: number; readonly z: number;
     /** Its outline, corner by corner, in the drawing's x and z, for its drawing. */
-    readonly rim?: readonly (readonly [x: number, z: number])[] }[];
+    readonly rim?: readonly (readonly [x: number, z: number])[];
+    /** For each side of the outline, from its corner of the same number: a way a thing goes through, one only the dog goes through, or a wall. */
+    readonly edges?: readonly ('wide' | 'narrow' | 'wall')[] }[];
   readonly walks: readonly (readonly number[])[];
   readonly next: readonly (readonly number[])[];
   /** From a cell through a cell it walks to, the cell straight on beyond that one walks to, or -1: keyed `from * SIZE + through`. */

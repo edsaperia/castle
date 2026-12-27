@@ -146,14 +146,16 @@ const between = (from: View, to: View, k: number, floorY: number): View => {
 function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
   const sacks = run.board.clear.length > 0;
   const plate = run.board.plates.length > 0;
-  const task = [sacks && `Drag the sacks out of ${forWho}’s way`, plate && (floor.grille ? 'push the crate on to the plate to lift the grille' : 'push the crate on to the plate')].filter(Boolean).join(', and ');
+  const task = [sacks && `Drag the sacks off ${forWho}’s way, edged in blue`, plate && `push the crate on to the plate, ringed in gold${floor.grille ? ', to lift the grille' : ''}`].filter(Boolean).join(', and ');
   const last = run.happenings.at(-1);
   const recent = last && run.time - last.at < 2.5 ? last.kind : undefined;
   const now = run.took < run.time ? `Done. ${forWho} can come through.`
     : run.isStuck ? 'That can’t be done from here now. Undo, and put it back.'
     : recent === 'crate' ? 'Crates only go by pushing.'
     : recent === 'nothing to hold' ? 'Nothing here to take hold of.'
-    : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Won’t go that way.')
+    : recent === 'wall' ? 'A wall that way.'
+    : recent === 'narrow' ? 'Too narrow for that: only Dog goes through there.'
+    : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
     : run.holding !== undefined ? 'Walk away from it to drag it after you.' : undefined;
   return { task: `${task[0].toUpperCase()}${task.slice(1)}.`, ...(now && { now }) };
 }

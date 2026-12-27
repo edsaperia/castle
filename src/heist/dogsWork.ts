@@ -124,12 +124,20 @@ function layWork(
 ): DogsWork | undefined {
   if (places.length < 6 || places.length > SIZE) return undefined;
   const index = new Map(places.map(({ cell }, i) => [cell, i]));
-  const cells = places.map(({ cell }) => {
+  const cells: CellBoard['cells'][number][] = places.map(({ cell }) => {
     const { centre: [x, py], sides } = storeys.cells.get(cell)!;
     return { id: cell, x, y: heightOf(floor), z: -py, rim: sides.map(({ from: [rx, ry] }) => [rx, -ry] as const) };
   });
   const walks = places.map(({ cell }) => neighbours(cell).filter((n) => index.has(n) && widthBetween(floor, cell, n) > 0).map((n) => index.get(n)!));
   const next = places.map(({ cell }) => neighbours(cell).filter((n) => index.has(n) && widthBetween(floor, cell, n) >= wide).map((n) => index.get(n)!));
+  // Each side of each cell, for the drawing: a way a thing goes through, one only the dog goes through, or a wall.
+  places.forEach(({ cell }, i) => {
+    const edges = storeys.cells.get(cell)!.sides.map(({ beyond }) => {
+      const other = beyond === undefined ? undefined : index.get(beyond);
+      return other === undefined ? 'wall' as const : next[i].includes(other) ? 'wide' as const : walks[i].includes(other) ? 'narrow' as const : 'wall' as const;
+    });
+    cells[i] = { ...cells[i], edges };
+  });
   const beyond = new Map<number, number>();
   places.forEach(({ cell: b }, bi) => {
     const [bx, by] = storeys.cells.get(b)!.centre;
