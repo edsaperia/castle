@@ -15,6 +15,12 @@ const hashOf = (...parts: (string | Buffer)[]) => {
   return hash.digest('hex');
 };
 
+/**
+ * What is fetched and kept only once it is wanted, by where it is in the sources: the taverns but the one that every castle has,
+ * and the crew's outfits but the one in their own files.
+ */
+const LATER = [/^src\/tavern\/pictures\/(?!corner\/)/, /^src\/crew\/storybook\/outfits\//];
+
 const manifest = (base: string, name: string) => ({
   name,
   short_name: name,
@@ -41,6 +47,8 @@ const manifest = (base: string, name: string) => ({
 export function offlineSite(site: Site = SITES.castle, commit = 'not deployed'): Plugin[] {
   let base = '/';
   let folder = '';
+  /** The built names of those. */
+  const later = new Set<string>();
   return [
     {
       name: 'offline-site-script',
@@ -79,7 +87,11 @@ export function offlineSite(site: Site = SITES.castle, commit = 'not deployed'):
           }).map(([name, content]) => ({ tag: 'meta', attrs: { name, content } })),
         ].map((tag) => ({ ...tag, injectTo: 'head' as const })),
       },
-      generateBundle() {
+      generateBundle(_, bundle) {
+        later.clear();
+        for (const one of Object.values(bundle)) {
+          if (one.type === 'asset' && one.originalFileNames.length && one.originalFileNames.every((name) => LATER.some((where) => where.test(name)))) later.add(one.fileName);
+        }
         this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(manifest(base, site.name)) });
         if (site.isHeist) this.emitFile({ type: 'asset', fileName: 'commit.txt', source: `${commit}\n` });
         for (const size of iconSizes) this.emitFile({ type: 'asset', fileName: iconName(size), source: drawHomeScreenIcon(size, site.isHeist ? 'crown' : 'castle') });
@@ -88,16 +100,17 @@ export function offlineSite(site: Site = SITES.castle, commit = 'not deployed'):
         order: 'post',
         // The folder itself is read, not the list of what was built, so that nothing served can be left out.
         async handler() {
-          const files = Object.fromEntries(readdirSync(folder, { recursive: true, withFileTypes: true })
+          const all = readdirSync(folder, { recursive: true, withFileTypes: true })
             .filter((entry) => entry.isFile())
             .map((entry) => join(entry.parentPath, entry.name))
             .map((path) => [relative(folder, path).replaceAll(sep, '/'), hashOf(readFileSync(path))])
             .filter(([file]) => file !== 'service-worker.js')
-            .sort(([a], [b]) => (a < b ? -1 : 1)));
+            .sort(([a], [b]) => (a < b ? -1 : 1));
+          const [files, kept] = [false, true].map((isLater) => Object.fromEntries(all.filter(([file]) => later.has(file) === isLater)));
           const source = join(import.meta.dirname, 'serviceWorker.ts');
           const { code } = await transformWithOxc(readFileSync(source, 'utf8'), source, { sourcemap: false });
-          const version = hashOf(JSON.stringify(files), code).slice(0, 12);
-          writeFileSync(join(folder, 'service-worker.js'), `const SITE = ${JSON.stringify({ version, cachePrefix: site.cachePrefix, files })};\n${code}`);
+          const version = hashOf(JSON.stringify([files, kept]), code).slice(0, 12);
+          writeFileSync(join(folder, 'service-worker.js'), `const SITE = ${JSON.stringify({ version, cachePrefix: site.cachePrefix, files, later: kept })};\n${code}`);
         },
       },
     },

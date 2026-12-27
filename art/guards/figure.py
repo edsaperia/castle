@@ -29,7 +29,7 @@ def join(M, prop, bone, at, R=np.eye(3)):
 def shape(key):
     hs = HOUSES[key]; B = Body(hs['body'][0], **hs['body'][1]); F = types.ModuleType(f'{key}_shape'); F.B, F.HS, F.KEY = B, hs, key
     F.SCALE, F.NEAR, F.STILL, F.FLOP, F.ELBOW = 1.0, .006, 2e-4, 0, .06
-    F.RIG, F.HANGS = B.rig, ('lantern', 'halberd', *(() if 'treat' in B.b else ('treat',)))      # turned as the world has it, and not as his hand does
+    F.RIG, F.HANGS = B.rig, ('lantern', 'halberd', 'keys', *(() if 'treat' in B.b else ('treat',)))      # turned as the world has it, and not as his hand does
     F.SOLE = tuple(A(p[0], p[1] * B.b['foot'], p[2]) for p in SOLE)
     F.ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}; F.LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}; F.TAIL = [f'tail{i}' for i in range(5)]
     F.TRAILS = {**{b: (f'tail{i // 2}', .3, .3) for i, b in enumerate(F.TAIL)}, **{f'cape{s}1': ('cape', .5, .3) for s in 'LMR'}, **{f'cape{s}2': ('cape', .4, .3) for s in 'LMR'}}
@@ -40,6 +40,7 @@ def shape(key):
     def make(face, folds=None):
         M, *_ = houses.make(key, F.FACES[face] if isinstance(face, str) else face, folds=folds); M.cape = None
         join(M, halberd(hs), 'halberd', B.rig.at('halberd') - A(0, 0, F.HOLD - BUTT), rz(180)); join(M, lantern(hs), 'lantern', B.rig.at('lantern') + A(0, 0, -.01)); join(M, treat(hs), 'treat', B.rig.at('treat'))
+        keyring(M, B)
         if key == 'preen': heads.peacock_behind(M, B, hs, fan='treat')
         M.rig = B.rig
         return M
@@ -55,6 +56,7 @@ def as_played(c):
         p = own(t); o = dict(getattr(p, 'p', p).solve()); now = t * c['seconds']
         for b, (t0, t1, at, R) in (c['puts'] or {}).items():
             if t0 <= now <= t1: o[b] = (np.asarray(R), A(*at))
+        if not c.get('jail'): o['keys'] = (np.zeros((3, 3)), A(0, 0, .3))
         if c['shows'] is None or now < c['shows']: o['treat'] = (np.zeros((3, 3)), A(0, 0, .3))
         return types.SimpleNamespace(solve=lambda: o)
     return pose
@@ -74,6 +76,8 @@ def main():
     if out == '--strip':
         import strip
         for c in strip.CLIPS.values(): c['pose'] = as_played(c)
+        at = moves.STOOL; seated = [strip.slab((at[0] - .17, at[1] - .17, .40), (at[0] + .17, at[1] + .17, moves.SEAT), '#8d6a44'), strip.slab((-.75, moves.EDGE - .68, moves.TABLE - .05), (.75, moves.EDGE, moves.TABLE), '#a07c52')]
+        sets = strip.sets; strip.sets = lambda n: seated if strip.CLIPS[n].get('jail') else sets(n)
         o = {}
         while more[1:] and more[1].startswith('--'): o[more[1][2:]] = int(more[2]); del more[1:3]
         strip.strip(more[1:] or list(strip.CLIPS), **o).save(more[0])

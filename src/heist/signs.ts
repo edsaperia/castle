@@ -44,6 +44,8 @@ const APART = 0.6;
 /** It hangs this far clear of what else is on the walls, and further from the castle's own arms, which have shields too. */
 const CLEAR = 0.36;
 const FROM_ARMS = 0.9;
+/** And this far from the middle of what stands loose before a wall. */
+const BEHIND_LOOSE = 0.5;
 const WITH_SHIELDS: ReadonlySet<string> = new Set(['Shield', 'Trophy', 'Crossed weapons']);
 /** Places along a wall are tried this far apart, and so many more once there is one, for one that can be seen on coming in. */
 const STEP = 0.06;
@@ -151,6 +153,8 @@ export function signsFor(dressed: DressedCastle, guide: Guide, level: Partial<Ra
   const signs: Sign[] = [];
   const hung: Hung[] = [
     ...propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ model }) => AGAINST_WALLS.has(models[model].kind)).map(({ at: [x, y, z], model }) => ({ x, y: z + models[model].length / 2, z: -y, clear: WITH_SHIELDS.has(models[model].kind) ? FROM_ARMS : Math.max(CLEAR, (models[model].width + SIGN.width) / 2 + 0.05) }))),
+    // A suit of armour that can be knocked over is not in the stone, and would hide what hangs behind it: its breast and its helm.
+    ...propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).flatMap(({ at: [x, y, z] }) => [0.45, 0.85].map((up) => ({ x, y: z + up, z: -y, clear: BEHIND_LOOSE })))),
     ...dressed.lamps.filter(({ kind }) => kind === 'Wall torch').map(({ at: [x, y, z] }) => ({ x, y: z, z: -y, clear: CLEAR })),
   ];
   const forks = routes.flatMap((route) => turningsOf(guide, route)).filter(({ room, isPlain }) => !isPlain && isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));

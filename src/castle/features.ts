@@ -7,6 +7,7 @@ import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
 import { chapel } from './features/chapel';
+import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
@@ -14,6 +15,7 @@ import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { dungeon } from './features/dungeon';
+import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
@@ -63,6 +65,7 @@ export const FEATURES: readonly AnyFeature[] = [
   crypts,
   furnishings,
   dungeon,
+  gaoler,
   garden,
   cloths,
   mouldings,
@@ -70,6 +73,7 @@ export const FEATURES: readonly AnyFeature[] = [
   wallParts,
   guards,
   heist,
+  clatter,
   minigames,
 ];
 

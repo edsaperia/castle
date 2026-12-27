@@ -4,6 +4,7 @@ import { BAT } from './bat';
 import { DACHSHUND } from './dachshund';
 import { FOX } from './fox';
 import { MOUSE } from './mouse';
+import type { Outfit } from './storybook/outfits';
 import { STORYBOOK_BAT, STORYBOOK_DACHSHUND, STORYBOOK_FOX, STORYBOOK_MOUSE } from './storybook/storybook';
 
 /** The plain animals, made of parts in code: what is drawn until a model file comes, and wherever one can't be waited for. */
@@ -19,6 +20,9 @@ export const CREW: readonly Animal[] = [
 
 /** Fetches every model file that is not here yet, for a page that changes from one of the crew to another as it goes. */
 export const fetchCrew = (): void => { for (const { model } of CREW) void model?.load(); };
+
+/** What all of the crew wear, wherever they are drawn from now on. */
+export const wearOutfit = (outfit: Outfit): void => { for (const { model } of CREW) model?.wear(outfit); };
 
 /** The animal of that name, or the fox. */
 export const animalNamed = (name: string): Animal => CREW.find((animal) => animal.name === name) ?? CREW[0];

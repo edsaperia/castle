@@ -8,6 +8,7 @@ A clip that covers ground says how much in `goes` (metres in one time through), 
 ground, so that the feet stay where they are put. `loops` goes round.
 """
 import math
+import friends
 import numpy as np
 import bat_shape as F
 from acting import Actor, Taking, through, ease, hold, keys, lifted, repertoire, step, wave
@@ -775,3 +776,95 @@ def gliding(t, bank=0.):
 clip('glide', 3.2, 32, loops=True)(gliding)
 clip('bank left', 3.2, 32, loops=True)(lambda t: gliding(t, 1))
 clip('bank right', 3.2, 32, loops=True)(lambda t: gliding(t, -1))
+
+
+# ---------------------------------------------------------------- with another of them
+
+def _dress(a, t, glad, wag, bars=False):
+    # Its ears say what others say with a tail.
+    q = wag * .2 * wave(t, 0, 4)
+    a.swivel((4 - 8 * glad, 4 + q), (4 - 8 * glad, 4 - q), -4 * glad)
+    if bars:
+        # The wings hang back from its arms, on its own side of them, and edge on to a gap that a paw is out through.
+        a.cloak(.9)
+        for s in 'LR':
+            a.fan(s, (.05, .45, -1), (.12, .60, -1), (.06, .85, -1), (.02, .95, -.9), (.01, 1, -.7), of='root')
+        return a.off_floor()
+    return a.cloak(.55, sway=(0, .02, 0))
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.28, .93), near=-.12, girth=.14, arm=.401, yaw=-6, squat=.10), stand)
+
+
+# ---------------------------------------------------------------- with something in its feet
+
+def holds(a, swing=0., aside=0., open_=0., draw=0.):
+    """Its legs straight down under it, and both feet round the one thing. swing: how far they go behind, and aside: to its left;
+    open_: the feet let go; draw: 0 to 1, how much the weight pulls them out."""
+    o = a.p.solved['hips'][1]
+    for s, sg in (('L', 1), ('R', -1)):
+        a.leg(s, o + A(sg * (.040 + .055 * open_) + aside, .015 + swing, -.215 - .030 * draw), (sg * .5, -1, 0), euler(18 - 40 * open_, sg * (14 - 40 * open_), 0))
+    return a
+
+
+@clip('fly laden', .62, 24, loops=True, near=3)
+def fly_laden(t):
+    """It is heavier than it looks, and so is every beat: deeper, slower, and the thing drags its feet down after each."""
+    beat, late = wave(t, 0), wave(t, .13)
+    down = max(0, -wave(t, .25))
+    a = aloft(t, beat, late, 44 - 8 * cos(t), .060 * wave(t, -.10))
+    holds(a, .035 * wave(t, .30), 0, 0, .5 + .5 * wave(t, .05))
+    for s in 'LR':
+        a.hand(s, (.390 - .05 * down, -.05 + .235 * beat, .660), (.3, .8 - 1.2 * beat, -.4), (.85, -.10 + .70 * beat, .10), (0, -.4, -1))
+        a.fan(s, (.10, .52, -1), (.48, .40 + .30 * late, -.86), (.80, .16 + .70 * late, -.45), (.95, .04 + .98 * late, .02), (.86, .98 * late, .46), bend=(-.10 * down, .05 - .48 * wave(t, .02), 0))
+    a.level_head((8 + 3 * late, 0, 0), .95)
+    a.swivel((26, -4), (26, -4), 12 + 8 * late)
+    return a
+
+
+def gliding_laden(t, bank=0.):
+    """As it glides, but lower behind, and with what it holds swinging under it."""
+    a = gliding(t, bank)
+    return holds(a, .020 * wave(t, .1, 2), -.050 * bank + .012 * wave(t, 0, 1), 0, .6)
+
+
+clip('glide laden', 3.2, 32, loops=True, near=3)(gliding_laden)
+clip('bank left laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, 1))
+clip('bank right laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, -1))
+
+
+@clip('let go', .70, 24, marks={'gone': .22}, near=3)
+def let_go(t):
+    """A look down; the feet open; and up it goes without the weight, its legs coming in behind it."""
+    def loosed(rise, legs, look, lift):
+        def make(u):
+            a = body(at=(0, .10, .12 + rise), hips=(62 - 90 * rise, 0, 0), spine=(-8, 0, 0), chest=(-14, 0, 0), neck=(-16, 0, 0))
+            holds(a, 0, 0, legs, 0)
+            for s in 'LR':
+                a.hand(s, (.400, -.05 + .10 * lift, .660), (.3, .8, -.4), (.95, -.15 + .30 * lift, .15), (0, -.4, -1))
+                a.fan(s, (.10, .46, -1), (.52, .38 + .1 * lift, -.90), (.86, .22 + .25 * lift, -.52), (1, .04 + .40 * lift, .02), (.90, .02 + .42 * lift, .50), bend=(0, .10 - .1 * lift, 0))
+            a.level_head((look, 0, 0), .95).curl(.05)
+            return a.swivel((26, -4), (26, -4), 10)
+        return make
+    return through(t, F.RIG, (0, gliding_laden(0)), (.20, loosed(-.02, 0, 26, .2)), (.32, loosed(.02, 1, 26, -.5)), (.62, loosed(.09, .6, 4, -.2)), (1, gliding(0)))
+
+
+@clip('bow', 1.8, 48, near=3)
+def bow(t):
+    """For whoever it is too grand to hug, though not to have fetched: one wing swept right out, the other across its middle, down
+    it goes, and one eye up to see how that was taken."""
+    k = float(keys(t, (0, 0), (.14, -.10), (.38, 1), (.70, 1), (.92, 0), (1, 0)))
+    up = float(keys(t, (0, 0), (.24, 1), (.72, 1), (.92, 0), (1, 0)))
+    peek = float(keys(t, (0, 0), (.44, 0), (.52, 1), (.64, 1), (.72, 0), (1, 0)))
+    d, u = max(0, k), max(0, min(1, up))
+    a = body(at=(.006, .006 + .075 * d, -.008 - .045 * d), hips=(-3 + 36 * k, 4 * (1 - d), 4), spine=(-1 + 8 * k, -3 * (1 - d), 0), chest=(-6 + 14 * k, -2 * (1 - d), -1 - 6 * d), neck=(2, 0, 0))
+    a.foot('L', .100, -.050 - .070 * d, 0, 0, 14, 4).foot('R', .070, .020 + .050 * d, 0, 18 * d, 14, 22 * d)
+    a.level_head((-5 + 34 * k - 26 * peek, 7 - 5 * d + 8 * peek, -12 + 12 * d), .9)
+    a.hand('L', lerp(A(.270, -.120, .500), A(.400, -.020, .660), u), (.5, .7, -.6), lerp(A(.65, -.6, .30), A(.92, .1, .25), u), lerp(A(0, -.4, 1), A(0, -.6, .8), u))
+    a.hand('R', lerp(A(*CLASP['R']), A(-.030, -.200, .430), u), (1, .15, -.6), lerp(A(-.65, -.45, .35), A(-1, -.15, 0), u), (-.3, .8, .1))
+    a.curl(.15 - .1 * u, .5)
+    a.swivel((2 + 16 * d, 4), (4 + 16 * d, -2 + 26 * peek), 8 * d)
+    a.cloak(.80, .10, sway=(.030, .02 + .03 * d, 0))
+    if u > 0:
+        blend(a, 'L', u, *SPREAD)
+    return a.off_floor()

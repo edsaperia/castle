@@ -1,13 +1,20 @@
 // The page that shows the crew side by side, turning, in any pose. What is chosen is kept in its address, so that a link
 // opens the same: `#pose=Climbing&who=bat&turn=3.14&dark&still=1.5` (`turn` in radians, `still` stops the time there).
+// `outfit=1` when the page is opened has them in that outfit.
 import * as THREE from 'three';
 import { hookShape, ropeShape, thingShape } from '../props/playThings';
 import { metres } from '../scale';
 import type { Animal } from './animal';
-import { CREW } from './crew';
+import { CREW, wearOutfit } from './crew';
 import { createFigure, type Figure } from './figure';
 import { createMotion } from './motion';
+import { OWN_OUTFIT, type Outfit } from './storybook/outfits';
+import { BARS_AHEAD, HUG_APART, tallerBy } from './storybook/together';
 import { SHOWINGS, SHOWN_TABLE, type Showing } from './showing';
+
+/** What they wear, for as long as the page is open. */
+const outfit = Math.min(5, Math.max(1, Math.round(Number(new URLSearchParams(location.hash.slice(1)).get('outfit')) || OWN_OUTFIT))) as Outfit;
+wearOutfit(outfit);
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = find<HTMLCanvasElement>('#view');
@@ -31,17 +38,21 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
 
 const stone = new THREE.MeshLambertMaterial({ color: 0xd8d2c6 });
+const iron = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
 const shape = new THREE.MeshBasicMaterial({ color: 0x17141a });
 const things = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** How far apart they stand, and how far off the floor a ceiling is over the feet, and a wall before the body's middle. */
 const APART = metres(1.15);
+/** How far apart pairs of them stand. */
+const PAIRS_APART = metres(1.7);
 const CEILING = metres(1.85);
 const WALL = metres(0.25);
 /** The step a motion is made in, whatever the pictures' pace. */
 const STEP = 1 / 60;
 
-interface Shown { readonly animal: Animal; readonly stand: THREE.Group; readonly figure: Figure; motion: ReturnType<typeof createMotion>; readonly set: THREE.Group; readonly thing: THREE.Object3D }
+interface Shown { readonly animal: Animal; readonly stand: THREE.Group; readonly figure: Figure; motion: ReturnType<typeof createMotion>; readonly set: THREE.Group; readonly thing: THREE.Object3D; /** Another of them, facing it, for what they do together. */ readonly friend?: Friend }
+interface Friend { readonly animal: Animal; readonly figure: Figure; readonly motion: ReturnType<typeof createMotion> }
 let shown: Shown[] = [];
 let [time, turn] = [0, 0];
 let still: number | undefined;
@@ -56,6 +67,9 @@ function setFor(kind: Showing['set'], up: number): THREE.Group {
   // As far from it as the fox's clips are made for (docs/CREW.md).
   if (kind === 'sill ahead') block(0.95, 1.8, [-0.7, -0.35], up + metres(0.9));
   if (kind === 'sill under') block(0.95, 1.4, [-0.1, 0.25], up);
+  if (kind === 'crate') block(0.82, 0.82, [-1.41, -0.59], metres(0.82));
+  if (kind === 'lock') { block(0.9, 1.9, [-0.48, -0.42], metres(1.9)); block(0.3, 0.3, [-0.42, -0.39], metres(1.17)); }
+  if (kind === 'bars') for (let i = -3; i < 3; i++) group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.036), metres(1.9), metres(0.036)).rotateY(Math.PI / 4).translate(metres((i + 0.5) * 0.1286), metres(0.95), metres(-BARS_AHEAD)), iron));
   if (kind === 'ceiling') group.add(new THREE.Mesh(new THREE.BoxGeometry(metres(0.95), metres(0.06), metres(0.95)).translate(0, up + CEILING + metres(0.03), 0), stone));
   if (kind === 'rope') {
     // It is drawn from the paws up, as the castle does.
@@ -71,15 +85,16 @@ function setFor(kind: Showing['set'], up: number): THREE.Group {
 }
 
 function setUp() {
-  for (const { figure, stand } of shown) {
+  for (const { figure, stand, friend } of shown) {
     figure.dispose();
+    friend?.figure.dispose();
     scene.remove(stand);
   }
   const animals = CREW.filter(({ name }) => !whoMenu.value || name === whoMenu.value);
   const pose = showing();
   shown = animals.map((animal, i) => {
     const stand = new THREE.Group();
-    stand.position.x = (i - (animals.length - 1) / 2) * APART;
+    stand.position.x = (i - (animals.length - 1) / 2) * (pose.set === 'friend' ? PAIRS_APART : APART);
     const figure = createFigure(animal);
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(metres(0.5), metres(0.52), metres(0.06), 40).translate(0, metres(-0.03), 0), stone);
     const set = setFor(pose.set, pose.at(0).up ?? 0);
@@ -87,6 +102,14 @@ function setUp() {
     thing.visible = pose.set === 'thing';
     stand.add(figure.object, floor, set, thing);
     scene.add(stand);
+    if (pose.set === 'friend') {
+      const other = CREW[(CREW.indexOf(animal) + 1) % CREW.length];
+      const friend: Friend = { animal: other, figure: createFigure(other), motion: createMotion(Math.PI, other.habits, i + 11) };
+      figure.object.position.z = metres(HUG_APART / 2);
+      floor.scale.set(1.7, 1, 1.7);
+      stand.add(friend.figure.object);
+      return { animal, stand, figure, motion: createMotion(0, animal.habits, i + 1), set, thing, friend };
+    }
     return { animal, stand, figure, motion: createMotion(0, animal.habits, i + 1), set, thing };
   });
   time = 0;
@@ -99,7 +122,11 @@ function pass(seconds: number) {
   for (let left = seconds; left > 1e-6; left -= STEP) {
     time += STEP;
     const { player, doing } = pose.at(time);
-    for (const { motion } of shown) motion.advance(player, STEP, undefined, doing);
+    for (const { animal, motion, friend } of shown) {
+      const beside = friend && { beside: tallerBy(animal.name, friend.animal.name) };
+      motion.advance(player, STEP, undefined, { ...doing, ...beside });
+      friend?.motion.advance({ ...player, yaw: Math.PI }, STEP, undefined, { ...doing, beside: tallerBy(friend.animal.name, animal.name) });
+    }
   }
 }
 
@@ -108,16 +135,19 @@ function draw(size?: readonly [number, number], nearer = 1) {
   const up = pose.at(time).up ?? 0;
   const isDark = isOn(dark);
   scene.background = isDark ? SHAPES : DAY;
-  for (const { stand, figure, motion, thing } of shown) {
+  for (const { stand, figure, motion, thing, friend } of shown) {
     stand.rotation.y = turn;
     figure.place(0, up, 0, 0, 0);
     figure.apply(motion.pose());
-    figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) one.material = isDark ? shape : figure.material; });
+    friend?.figure.place(0, up, -metres(HUG_APART / 2), Math.PI, 0);
+    friend?.figure.apply(friend.motion.pose());
+    for (const one of friend ? [figure, friend.figure] : [figure]) one.object.traverse((part) => { if (part instanceof THREE.SkinnedMesh) part.material = isDark ? shape : one.material; });
     // What it has thrown is gone.
-    if (pose.set === 'thing' || pose.set === 'table') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }
+    if (pose.set === 'thing' || pose.set === 'table' || pose.set === 'underneath') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }
     if (thing.visible) {
-      const { x, y, z } = figure.pawsAt();
-      stand.worldToLocal(thing.position.set(x, y - metres(pose.set === 'table' ? 0.05 : 0.125), z));
+      const isUnder = pose.set === 'underneath';
+      const { x, y, z } = isUnder ? figure.feetAt() : figure.pawsAt();
+      stand.worldToLocal(thing.position.set(x, y - metres(isUnder ? 0.24 : pose.set === 'table' ? 0.05 : 0.125), z));
     }
   }
   const [width, height] = size ?? [canvas.clientWidth, canvas.clientHeight];
@@ -126,7 +156,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
   // As near as shows them all, with the menus under them; narrow, they stand further off.
   const isHigh = pose.set === 'rope';
   const isRaised = up > 0 || pose.set !== undefined || pose.name === 'Jumping';
-  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isHigh ? 3.7 : isRaised ? 3 : shown.length > 1 ? 2.25 : 2.2)];
+  const [across, tall] = [metres(1.1) + (pose.set === 'friend' ? PAIRS_APART : APART) * (shown.length - 1), metres(isHigh ? 3.7 : isRaised ? 3 : shown.length > 1 ? 2.25 : 2.2)];
   const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const away = Math.max(tall / 2 / half, across / 2 / (half * camera.aspect)) + metres(0.6);
   const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
@@ -146,7 +176,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
 
 /** Keeps the choices in the address. */
 const remember = () => {
-  const said = new URLSearchParams({ pose: poseMenu.value, ...(whoMenu.value && { who: whoMenu.value }), ...(isOn(dark) && { dark: '' }), ...(!isOn(turning) && { turn: turn.toFixed(2) }) });
+  const said = new URLSearchParams({ ...(outfit !== OWN_OUTFIT && { outfit: String(outfit) }), pose: poseMenu.value, ...(whoMenu.value && { who: whoMenu.value }), ...(isOn(dark) && { dark: '' }), ...(!isOn(turning) && { turn: turn.toFixed(2) }) });
   history.replaceState(null, '', `#${said}`);
 };
 function addressed() {
@@ -216,7 +246,7 @@ function frame(now: number) {
   if (still === undefined) pass(seconds);
   if (isOn(turning)) turn += seconds * 0.6;
   draw();
-  document.documentElement.dataset.models = shown.every(({ animal: { model } }) => !model || model.model) ? 'here' : 'coming';
+  document.documentElement.dataset.models = shown.every(({ animal: { model }, friend }) => [model, friend?.animal.model].every((one) => !one || one.model)) ? 'here' : 'coming';
   document.documentElement.dataset.shown = `${showing().name}, ${shown.map(({ animal }) => animal.name).join(' ')}`;
 }
 requestAnimationFrame(frame);

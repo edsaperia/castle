@@ -6,11 +6,12 @@ import { BAT } from '../bat';
 import { DACHSHUND } from '../dachshund';
 import { FOX } from '../fox';
 import { MOUSE } from '../mouse';
+import { outfitFile } from './outfits';
 import { GRAND, NERVOUS, VAIN, WEARY, type Temper } from './performer';
 import { modelSource } from './source';
 
 function storybook(plain: Animal, url: URL, temper: Temper): Animal {
-  const model = modelSource(url.href);
+  const model = modelSource(url.href, (outfit) => outfitFile(plain.name, outfit));
   return { ...plain, model, habits: { ...plain.habits, temper, clips: () => model.model?.clips } };
 }
 

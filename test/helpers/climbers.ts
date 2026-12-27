@@ -116,6 +116,11 @@ export const masher = (): Player => {
   let t = 0;
   return () => ({ right: 0, up: 1, press: t++ % 9 === 0, isHeld: true });
 };
+/** The same with no stick at all, and only the ring to say where. */
+export const hammerer = (): Player => {
+  let t = 0;
+  return () => ({ ...NOTHING_ASKED, press: t++ % 9 === 0, isHeld: true });
+};
 /** The stick anyhow, a new way each half second, and a press now and then. */
 export const random = (seed: number): Player => {
   const rng = createRng(seed + 99);
@@ -139,9 +144,9 @@ export function reacher(climb: Climb, seed: number): Player {
   };
 }
 
-export const NAMES = ['master', 'practised', 'careful', 'poor', 'reacher', 'masher', 'random'] as const;
+export const NAMES = ['master', 'practised', 'careful', 'poor', 'reacher', 'masher', 'hammerer', 'random'] as const;
 export const playerNamed = (name: (typeof NAMES)[number], climb: Climb, seed: number): Player =>
-  name === 'masher' ? masher() : name === 'random' ? random(seed) : name === 'reacher' ? reacher(climb, seed) : player(name, climb, seed);
+  name === 'masher' ? masher() : name === 'hammerer' ? hammerer() : name === 'random' ? random(seed) : name === 'reacher' ? reacher(climb, seed) : player(name, climb, seed);
 
 /** Plays a climb to its end, or gives up after five minutes. */
 export function play(climb: Climb, who: Player): ClimbRun {

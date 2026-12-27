@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards".
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards". Two are the others' own: **the lock** is Mouse's, and **the push** is Dog's.
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -14,7 +14,7 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 | `play.ts`, `hud.ts`, `minigames.css` | On the castle's page: it takes the stick, the button, the body and the camera while it lasts, and gives them back. `begin(name, round, seed, done)` is how a heist starts one |
 | `stage.ts`, `src/castle/features/minigames.ts` | Where it draws |
 
-- **The controls** are one stick and one button. On a phone the left thumb points, and **a tap anywhere on the right half** is the button: its round is only there to say what it does now. On a computer: W A S D or the arrow keys, and Space or a click.
+- **The controls** are one stick and one button, except where a minigame is played on the picture itself (`isByTouch`, the lock): then every finger there goes to it, as `touches`, and there is no stick, no button and no caught mouse. On a phone the left thumb points, and **a tap anywhere on the right half** is the button: its round is only there to say what it does now. On a computer: W A S D or the arrow keys, and Space or a click.
 - **It always ends.** A mistake costs time, noise or loot, and never stops the heist.
 - **The same castle, round and seed** give the same minigame.
 - **Grades:** on par is a quality of 0.75, half as long again 0.5; each noise takes 0.07 and each mistake 0.05 besides the time they cost. *Well* is 0.7 or more, *slowly* 0.35 or more. With help it is at best *badly*.
@@ -72,6 +72,22 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 **What helps whoever climbs for the first time:** every hold that a leap goes to from here has a light behind it, and more of them while a press would be a clean spring. In round 1 the ring is on the next hold of the way whenever the stick is let go, and a leap where nothing is in reach goes to what is, further round to a side. The words count the metres down, and say what a fall came of.
 
 **Fresh players** (five, in stopped steps from still pictures): three before those helps took 31, 44 and 73 s, with one to several falls, and marked the opening 3, 3 and 2.5 of 5; two after them took 28 and 32 s, with one fall between them, and marked it 3 and 3.5. All liked the lit window and going in at it. Nobody felt very high up, and the moment for a clean spring cannot be judged from stills.
+
+**Pressing wildly:** a leap pressed far too soon is a *fumble*, and each in a row costs more than the last, up to four times as much, in time (0.45 s) and in grip (9%). In the first round, over 38 castles' walls, a careful script takes 14 s and never falls; one that hammers the button takes 32 s and falls three times. **What comes after ivy** is laid in reach of where the ivy will have slid to, for 1.8 s of thinking in the first round and 0.6 s in the last.
+
+**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. Below five floors a castle seldom or never has a window to climb to:
+
+| | Floors | Open with the window | Planning, middle and worst |
+|---|---|---|---|
+| Mousehold | 3 | 0 of 20 | 0.1 s, 0.2 s |
+| Belfry Crag | 3 | 0 | 0.2 s, 0.3 s |
+| Houndsmoor | 3 | 0 | 1.2 s, 3.9 s |
+| Goosemere | 4 | 0 | 0.4 s, 0.8 s |
+| Peacock Bridge | 4 | 3 | 0.2 s, 0.5 s |
+| Owlscar | 5 | 20 | 0.7 s, 1.4 s |
+| Foxhall | 7 | 18 | 0.7 s, 2.5 s |
+
+The rest open with a climb over the battlements, which in these castles is 2 m. A window on the third floor (9 m) was tried for them. It gives none that can be climbed to: their high walls are nearly all behind the gatehouse, or rise from a roof on their own floor. What would give them one is a tower in the floor plan: a room on the top floor but one or two, three cells wide, flush with an outside wall away from the gate, with wall straight down to the ground under it, no wall-walk before it and no roof against it.
 
 **How many castles have one:** 38 of the seeds 1 to 40, with a walk of 48 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
@@ -137,8 +153,9 @@ The lantern's light goes to and fro across the way; whoever is in it is seen, wh
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
-made backwards from its solution; how hard is the number of moves in the best one. Everything about it is in
-[PUSH.md](PUSH.md).
+made backwards from its solution; how hard is the number of moves in the best one. It is seen from high above, with
+the room's lid off as off a doll's house (`src/castle/lid.ts`): a minigame's camera may say where what is in sight is
+worked out from (`View.sightFrom`) and how much narrower it sees (`View.zoom`). Everything about it is in [PUSH.md](PUSH.md).
 
 ## Past the guards (`src/minigames/evade/`)
 
@@ -172,6 +189,40 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 **Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has not been played by anybody new. Four of the six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
 
 `test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
+## The lock (`src/minigames/fit/`)
+
+Mouse, close up at a lock on a real door of the castle. "Mouse is about lockpicking and generally manipulating small objects. We can do 'fitting puzzle pieces together / into shapes'" (Ed, 2026-12-27). In its plate is a **hollow** of some shape, and beside it, on Mouse's leather, the pieces that fill it. When it is full the works run round, the bolt goes back and the door swings open.
+
+**The skill:** seeing which piece goes where. Drag a piece with a finger; it is held a little over the finger, so that it is never hidden; near a place with room for it, it is drawn in and clicks home. **A tap turns it a quarter**, from round 2 on; so does a tap anywhere with the other thumb while one is held. In round 1 a piece goes home from as far as a square and a half, for what glows is a promise. A piece that has no room slides back to where it lay, and one that is in can be taken out again. Two thumbs can hold a piece each. **Any way of filling the hollow counts.** With the mouse: drag, click, and the right button turns. With keys: W A S D move the paws, Space takes and lets go, R turns.
+
+A piece that will stay where it is, let go there, has a bright rim. One let go near a place is told which way it was: *Nearly. A little lower.* With a piece where it leaves no way to fill the rest, that is said after 5 s of nothing done.
+
+Nothing is lost but time. After one and a quarter times the par a piece finds its own place, and another after each further quarter of the par, until it is full; what is in the way is put out.
+
+| Round | Pieces | They turn | Squares cut across | Pairs easily mixed up | Par |
+|---|---|---|---|---|---|
+| 1 | 4 | no, and the hollow glows where a piece goes | up to 2 | 0 or 1 | 22 s |
+| 2 | 5 | yes | up to 3 | up to 2 | 36 s |
+| 3 | 6 | yes | up to 4 | 1 or more | 50 s |
+| 4 | 7 | yes | up to 5 | 2 or more | 66 s |
+| 5 | 8 | yes | up to 6 | 3 or more | 84 s |
+
+Every number is in `measures.ts`. None has been ruled on by Ed.
+
+- **It can always be filled**, for the pieces are cut from the hollow itself: squares join their neighbours until there are few enough parts, and then half a square here and there goes over to the part beside it, which gives the slanting sides. A cut is only taken if no two pieces are the same and there are one or two ways to fill the hollow, every way counted.
+- **The door** is one of the castle's own that stands open between two rooms. It is drawn shut, and swings to exactly where the castle has it, so what Mouse opens stays open with nothing to remember. `lockedDoors(dressed, level)` lists them, with the room each opens **into** and the one **before** it, where Mouse stands. Held (`play.hold`), it is drawn shut, nobody can walk through it, and it waits.
+- **A dungeon's cells** come first where a castle has one: `lockedCells(dungeon, level)`. That door is the dungeon's own (`cell.door`), and Mouse's lock opens it. `?minigame=fit&cell` asks for one.
+
+| File | |
+|---|---|
+| `hollows.ts` | The shapes, drawn as they are |
+| `cut.ts` | Cuts one by a seed, and finds every way to fill it |
+| `fit.ts` | The rules, tick by tick: fingers, taps, going home, the help |
+| `place.ts` | The door, shut and open, and where Mouse stands |
+| `view.ts`, `src/props/lockWorks.ts`, `src/materials/polishedMetal.ts` | The drawing. The metal takes its light from a painted ball (a "matcap"), so it shines by night as by day |
+| `onPage.ts`, `words.ts`, `sounds.ts` | The eye that comes in and goes back, what is said, and what is heard |
+
+Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
 
 ## The bonk (`src/minigames/bonk/`)
 
@@ -191,12 +242,17 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 
 `node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it.
 
+**The lock's playtests.** Three fresh players, given only pictures and words, with time standing still while they thought. All opened both their locks (rounds 1 and 2, 1 and 3, 2 and 5), knew at once what to do, and never put a piece in a wrong place for want of understanding; fun 3.5 of 5 each, and each wanted another. All nine wrong drags were dropped too high, for they took the piece to stay under the finger, which they could not see move. None was told that pieces turn: they guessed it, and gave rounds 2 and 3 only 2.5 for how clear they were. So turning is told of before anything else in every round that has it; a piece goes home where the lock glows and from further off in all rounds; a near miss is told from a wrong place; no piece needs three taps; a second tap in the same place turns the same piece; pieces stay on their own side; and the lock's help comes sooner. They thought the pars of rounds 2 to 5 short for a first try with a real thumb (a minute or more for round 2, several for round 5): nobody has timed that.
+
+Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 4, 5 and 4.5; fun 3, 4, 3, 4 and 3.5; all wanted another. Nobody missed that pieces turn. All their wrong drags but three were still of height, and all three asked to see where a held piece would land: so the rim, and the way of a near miss. The one at round 4 got stuck, emptied the lock and began it afresh, and nothing had told them that pieces come out: so that is said. In a small room the closing shot was from inside a wall: the eye now stays in the open. The full lock is shown for longer. The rim, the ways and the longer end have been played by nobody new.
+
 **The glide's playtests.** Six fresh players, given only pictures and words. The first three had two flights each: all got in, understood the goal at once, and gave it 4 of 5 for fun and 3 for how clear it was. They swung past rings after letting go, could not judge how far off a ring was, had the bat in the way, and were not told what most rings gave, which side a gust came from, or what *noticed* meant. So the spot was added, the bat levels at once, the camera went up, and each ring, gust and lantern has its words. The next three had one flight each, at rounds 1, 2 and 4: 8, 6 and 4 rings through the middle, against 1 to 3 in every flight before, with 0, 1 and 2 missed; clear 4, 4 and 3, fun 4 each. They took the spot for a firefly, lost it behind the bat, did not know what a flap was for, and overshot with small pushes. Since then the spot has a shape of its own and shows through the bat, the flap is told of once, and a small push does less; that has not been played by anybody new. *The plan says 24 s* was unclear to five of the six: a limit or a target? Those words are every minigame's.
 
 ## Checks
 
 - `test/climb.test.ts`: the rules of the climb on walls drawn by hand; that every way laid at every round can be climbed by plain leaps; that the players come out in the order of their skill, and wild pressing does badly; and on a real castle, that holds are on bare stone and clear of the banners, that it ends standing on the wall-walk, and that it begins in the open.
 - `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
+- `test/fit.test.ts`: the lock's cuts over 200 seeds in every round, its rules, its help, and players in the order of their skill. `test/fitCastle.test.ts`: the doors it is on, in three castles.
 - `test/glide.test.ts`: the rules of the glide on ways drawn by hand; that it always ends inside; that players come out in the order of their skill; how fast the picture may turn. `test/glideCastle.test.ts`: on a real castle on its land, that the way, the rings, the bat and the camera are clear of stone, however it is flown.
 - `test/bonk.test.ts`: the guard's walk and his looks back; that a patient player always does it, in every round, one who runs at him mostly doesn't, and one who does nothing never does. `test/watches1.test.ts` and `watches2.test.ts`: that every castle has a place for it.
 - `node test/browser/minigames.ts [folder]`: in the built page, by thumb, sideways and upright. CI does not run it.

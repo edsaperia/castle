@@ -14,13 +14,15 @@ import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
+import type { Gaoler } from './guards/gaoler';
+import { setGaolerInPlay } from './guards/live';
 import { nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed, fetchCrew } from './crew/crew';
+import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -47,9 +49,12 @@ import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import type { CrewName } from './heist/ask';
 import type { Body as MinigameBody, Spot } from './minigames/minigame';
+import { asksForCell } from './minigames/names';
+import { createClatterPlay } from './clatter/play';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -100,6 +105,9 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+/** The tavern near it, who is there and what the crew wear. */
+const table = tableAt(campaign?.castle.id);
+wearOutfit(table.outfit);
 const hardness = campaign?.hardness ?? createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
@@ -107,6 +115,14 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
+/** What can be knocked over on the ways of a heist (src/clatter/). */
+const clatter = createClatterPlay(document.body);
+clatter.onCrash(({ at, carries }) => {
+  heistPlay.noise();
+  // Whoever may be near enough to hear it, such as the guards of a scene.
+  window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at, carries } }));
+});
+heistPlay.tellAtHome(() => clatter.told);
 // On the heist's own site there is nothing to turn off.
 if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
@@ -274,7 +290,7 @@ let eye: View | undefined;
 const seedAsked = asked.seed ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
-nameHouse(seedAsked, asked.recipe.house);
+nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
 const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
@@ -321,6 +337,7 @@ const opening = createOpening({
     go() { minigames.isHeld = false; },
   },
   music: heistMusic.opening,
+  table: () => table,
   heist: heistPlay,
 });
 // In the air, what the first of them is to do, where there is a wall for it.
@@ -356,6 +373,7 @@ function untell(words: string) {
 function startWalk(start = castle?.start) {
   if (!castle || !start) return;
   walk = createWalk(castle.level, start);
+  clatter.meet(walk);
   motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
 }
@@ -365,6 +383,7 @@ async function build(seed: number) {
   // What is not asked for is left to the seed.
   const recipe = settle(wanted, seed);
   const isHeist = heistMode.isOn();
+  const isRoundHeist = isHeist || asksForCell(location.search);
   const own = ++latest;
   seedNow = seed;
   const began = performance.now();
@@ -383,7 +402,7 @@ async function build(seed: number) {
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    const planned = workshop.make('plan', { recipe, seed, isHeist }).then((plan) => {
+    const planned = workshop.make('plan', { recipe, seed, isHeist: isRoundHeist }).then((plan) => {
       // The plan may be of a seed after the one asked for.
       nameHouse(plan.seed, recipe.house);
       return plan;
@@ -398,7 +417,7 @@ async function build(seed: number) {
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
     const land = planned.then((plan) => workshop.make('land', { recipe, plan }));
     for (const work of [land, ...features.values()]) work.catch(() => {});
-    const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist });
+    const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist: isRoundHeist });
     if (own !== latest) return;
     // All that the stone decides, at once, each on a thread of its own.
     const level = workshop.make('level', solids, { isGiven: true });
@@ -425,6 +444,7 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
+    clatter.open(castle);
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
@@ -634,7 +654,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const guards = [...guardsPlay.bodies(), ...heistPlay.asleep];
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0, hasClatter: clatter.clatter !== undefined,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
@@ -672,6 +692,7 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     lookForEscapes();
     // Started again, or switched off, in the middle of a change.
     if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();
@@ -693,8 +714,8 @@ function walkAndDraw(now: number) {
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && !scenes.isPlaying && { took }) });
-    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true });
     // Into the bat's flight the picture goes from over the castle, where the change has left it, and not from the room before.
     const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : (heistPlay.cut && !heistPlay.cut.isPlaying && scenes.over) || minigames.view(ownView, seconds);
     seenFrom = seen;
@@ -708,7 +729,7 @@ function walkAndDraw(now: number) {
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
       minigames.draw(seconds, fox.pawsAt());
-    }
+    } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
@@ -869,6 +890,9 @@ Object.assign(window, {
     /** Turns the player to look along a yaw, so that a check can steer it. */
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
+    /** Has the gaoler do as a check says, by whatever has a guard's body. */
+    playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
+    clatter,
     heist: heistPlay,
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */

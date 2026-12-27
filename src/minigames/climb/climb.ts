@@ -10,7 +10,7 @@ import { judge, type Asked, type Happening, type MinigameResult } from '../frame
 import { effort, type Climb, type HoldKind } from './holds';
 import type { Top } from './wall';
 import {
-  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, IN_AT_WINDOW, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
+  CLIMB, FEEL_ABOUT, FUMBLE, FUMBLE_TIRES, FUMBLES_COUNTED, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, IN_AT_WINDOW, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
   LONGEST_FLIGHT, OVER, PAWS_UP, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
 } from './measures';
 
@@ -118,6 +118,8 @@ export function startClimb(climb: Climb): ClimbRun {
   let grip = 1;
   let [streak, falls, noises, clean, leaps] = [0, 0, 0, 0, 0];
   let lastLedge = 0;
+  /** How many leaps in a row were pressed far too soon. */
+  let fumbles = 0;
   let isHelped = false;
   /** A press in the air: in time for a clean spring, or a fumble, or kept from a slow reach. */
   let kept: 'clean' | 'leap' | undefined;
@@ -232,11 +234,15 @@ export function startClimb(climb: Climb): ClimbRun {
     if (isSoft(kind, hold)) touched.set(hold, time);
     tell('catch');
     if (fumbledUntil === Infinity) {
-      fumbledUntil = time + FUMBLE;
+      // One is soon over. Each more in a row costs more, in time and in grip, for it is no slip then.
+      fumbles = Math.min(FUMBLES_COUNTED, fumbles + 1);
+      fumbledUntil = time + FUMBLE * fumbles;
       streak = 0;
+      grip -= FUMBLE_TIRES * fumbles;
       tell('fumble');
-    } else if (kept) {
-      leap(push, kept === 'clean' && isFromAir);
+    } else {
+      if (isFromAir) fumbles = 0;
+      if (kept) leap(push, kept === 'clean' && isFromAir);
     }
     kept = undefined;
   }

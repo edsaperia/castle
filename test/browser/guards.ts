@@ -54,14 +54,14 @@ assert.ok(walked.filter((far) => far > 0.5).length >= 1, `walked ${walked.map((f
 assert.ok(later.every(({ state }) => state === 'patrolling'), later.map(({ state }) => state).join(', '));
 step(`they walk their rounds: ${walked.map((far) => far.toFixed(1)).join(', ')} units in 4 s`);
 
-/** Stands the player a few steps ahead of a guard, facing it, and says which guard. */
-async function standBefore(): Promise<number> {
+/** Stands the player a few steps ahead of a guard, facing it, and says which guard: one no further off than `within`, in units. */
+async function standBefore(within = Infinity): Promise<number> {
   // A guard has one only while it walks on along its round, in sight of the next places: some do at any moment.
-  for (let tries = 0; tries < 40; tries++) {
+  for (let tries = 0; tries < (within < Infinity ? 240 : 40); tries++) {
     const now = await bodies();
     for (let i = 0; i < now.length; i++) {
       const spot = await page.evaluate((i: number) => (window as any).castleChecks.guards.spotAhead(i), i);
-      if (!spot) continue;
+      if (!spot || Math.hypot(spot.x - now[i].x, spot.z - now[i].z) > within) continue;
       const yaw = Math.atan2(spot.x - now[i].x, spot.z - now[i].z);
       await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [spot.x, spot.y, spot.z, yaw]);
       return i;
@@ -112,7 +112,8 @@ step(`guard ${i} loses a player who gets away: ${lost.join(' → ')}`);
 let struck = -1;
 for (let tries = 0; tries < 6 && struck < 0; tries++) {
   await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
-  i = await standBefore();
+  // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
+  i = await standBefore(3);
   const target = (await bodies())[i];
   const [x, y, z] = await player();
   await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [x, y, z, Math.atan2(x - target.x, z - target.z)]);

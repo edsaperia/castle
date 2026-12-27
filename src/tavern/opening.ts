@@ -22,13 +22,15 @@ import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import { createWalk, type View, type Walk } from '../player/walk';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
-import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight';
+import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
+import { keepTable } from './files';
+import { ANY_TABLE, homeAt, wordsFor, type Table } from './tables';
 import { createWaiting, type Waiting } from './waiting';
 
 export interface OpeningPage {
@@ -55,8 +57,10 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
+  table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; toMap(): void; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -124,6 +128,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** The narrator's lines, while the briefing lasts, or how the heist went. */
   let briefing: ReturnType<typeof narrate> | undefined;
   let outcome: Narration | undefined;
+  /** Who is at the table now. */
+  let seated: Table['crew'] = [];
   /** Seconds since the heist was over, and since the last of the crew was away. */
   let [overFor, lookedFor] = [0, 0];
   /** The fox is over the wall, and the camera stays there until the change to somebody else has begun. */
@@ -226,21 +232,24 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     page.music.tavern({ flight: FLIES_FOR });
     whole = document.createElement('div');
     whole.id = 'tavern';
+    const table = page.table?.() ?? ANY_TABLE;
+    const crew = seated = home ? homeAt(table, page.campaign?.isWon() ?? page.heist.clock.state === 'done') : table.crew;
     const picture = document.createElement('canvas');
     picture.className = 'tavern-picture';
-    picture.setAttribute('aria-label', 'A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
+    picture.setAttribute('aria-label', wordsFor({ at: table.at, crew }));
     lines = document.createElement('canvas');
     lines.setAttribute('aria-hidden', 'true');
     lines.hidden = true;
     whole.append(picture, lines);
     body.append(whole);
     try {
-      const made = await createTavern(picture, 1);
+      const made = await createTavern(picture, 1, { at: table.at, crew });
       if (own !== opened) {
         made.dispose();
         return;
       }
       tavern = made;
+      keepTable(table);
       tavern.showPlan(blueprint, home);
       if (floors) tavern.showInWindow(floors);
       if (home) comeHome();
@@ -263,10 +272,17 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   function comeHome() {
     const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
-    tavern!.back(clock.state === 'done' ? taken : []);
+    const loot = clock.state === 'done' ? taken : [];
+    tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
       outcome?.remove();
       outcome = undefined;
+      // A friend who was freed is not there before they are, so the table is laid again without them.
+      if (seated.length !== (page.table?.() ?? ANY_TABLE).crew.length) {
+        void open();
+        page.another();
+        return;
+      }
       tavern!.sitDown();
       go('table');
       page.another();
@@ -330,7 +346,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (i < known.length) return known[i];
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
-      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand)[i - known.length];
+      // Only whoever is at the table is spoken to.
+      const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
       tavern?.address(said?.who);
@@ -355,10 +373,13 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
     const player = foothold?.player ?? at.start;
     const camera = begins ? begins.camera : foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
-    flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
+    const fox = { x: player.x, y: player.y + 0.6, z: player.z };
+    const { above } = begins ?? {};
+    const toAbove = above && (yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: above, fox }, at.level));
+    flight = toAbove ? thenLookDown(toAbove, camera) : yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox }, at.level);
     yield;
     waiting?.dispose();
-    waiting = flight && tavern && createWaiting(at, flight);
+    waiting = flight && tavern && createWaiting(at, flight, (page.table?.() ?? ANY_TABLE).crew);
     waiting?.advance(0);
     for (const { object, material } of waiting?.figures ?? []) page.addFigure(object, material);
   }
