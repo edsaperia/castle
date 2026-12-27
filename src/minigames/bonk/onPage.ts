@@ -13,6 +13,7 @@ import { createEars, type HeardAt } from '../../sounds/ears';
 import { createLanternLight, type LanternLight } from '../evade/lanternLight';
 import type { Asked } from '../frame';
 import type { Minigame, Playing } from '../minigame';
+import { clatterInPlay } from '../../clatter/live';
 import { heldAt, HELMETS } from '../../guards/storybook/holds';
 import { houseOf, type HouseName } from '../../houses';
 import { startBonk, type BonkRun, type Holds } from './bonk';
@@ -45,16 +46,17 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
   let light: LanternLight | undefined;
   let [walked, listened] = [0, 0];
   let shot: View | undefined;
+  const stands = () => (clatterInPlay(castle.dressed)?.things ?? []).map(({ at }) => at);
   /** They are seen from the side as it opens, both of them from the look's beginning to its end. */
   const first = (() => {
     const { guard, friend: held } = run;
     const [begins, ends] = [0, BONK.looksFor].map((at) => along(lead.way, guardAt(lead, at).gone));
     const ahead = { x: held.x - guard.x, z: held.z - guard.z };
-    return shotOf(level, [begins, ends].flatMap((at) => [at, { x: at.x + ahead.x, y: at.y, z: at.z + ahead.z }]), guard.yaw, true);
+    return shotOf(level, [begins, ends].flatMap((at) => [at, { x: at.x + ahead.x, y: at.y, z: at.z + ahead.z }]), guard.yaw, true, stands());
   })();
   /** As they swing at his helmet, and then whatever comes of itself. */
   const thanks = () => ((run.swungFor ?? 0) > THANKS && run.isFreed === undefined ? { play: 'wave on' } : {});
-  const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: HELMETS[house ?? 'preen'] ?? HELMETS.preen } : {});
+  const swings = () => (run.swungFor !== undefined && run.swungFor < BONK.swings ? { play: 'bonk', strikesAt: HELMETS[house ?? 'scratch'] ?? HELMETS.scratch } : {});
   /** Further to the side the nearer he is, where that head would hide more of him. */
   const beside = () => {
     const far = Math.hypot(run.guard.x - run.player.x, run.guard.z - run.player.z);
@@ -77,7 +79,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
       const { x, y, z, yaw, pitch, crouching } = run.player;
       if (run.isLooking && first) return first;
       // As it is swung, the picture cuts to where all three can be seen.
-      if (run.swungFor !== undefined) shot ??= shotOf(level, [run.player, run.guard, run.friend], run.player.yaw);
+      if (run.swungFor !== undefined) shot ??= shotOf(level, [run.player, run.guard, run.friend], run.player.yaw, false, stands());
       if (shot) return shot;
       const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + beside(), pitch }, seconds);
       return isFirstPerson ? { ...at, isFirstPerson } : at;

@@ -83,7 +83,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 | Belfry Crag | 3 | 0 | 0.2 s, 0.3 s |
 | Houndsmoor | 3 | 0 | 1.2 s, 3.9 s |
 | Goosemere | 4 | 0 | 0.4 s, 0.8 s |
-| Peacock Bridge | 4 | 3 | 0.2 s, 0.5 s |
+| Bearbridge | 4 | 3 | 0.2 s, 0.5 s |
 | Owlscar | 5 | 20 | 0.7 s, 1.4 s |
 | Foxhall | 7 | 18 | 0.7 s, 2.5 s |
 

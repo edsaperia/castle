@@ -1,4 +1,11 @@
-/* The campaign's map: a sheet of blue paper on a dark table by candlelight, drawn on in white pencil, as the plan is. */
+/* The campaign's map: an old parchment on a dark table by candlelight, drawn on in brown ink with a little wash. */
+@font-face {
+  font-family: Fell;
+  font-style: italic;
+  src: url('./fell-italic.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   --wide: 100dvw;
   --high: 100dvh;
@@ -38,9 +45,14 @@ h1 {
   clip-path: inset(50%);
 }
 
+/* As large as it goes, in the shape of its sheet, so that the parchment lies just under the ink. */
 #map {
-  width: calc(var(--wide) - 2 * var(--safe));
-  height: var(--high);
+  --ink: #3f2614;
+  --paper: #ead4a4;
+  aspect-ratio: 1600 / 740;
+  width: min(calc(var(--wide) - 2 * var(--safe)), calc(var(--high) * 1600 / 740));
+  background: url('./parchment.webp') center / 100% 100%;
+  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 65%));
 }
 
 #map svg {
@@ -49,65 +61,84 @@ h1 {
   height: 100%;
 }
 
-.sheet {
-  fill: #3f6277;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 60%));
-}
-
 path {
   fill: none;
-  stroke: #dbe9f5;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
-.margin {
-  opacity: 0.35;
+/* The pen's own strokes are outlines, filled. */
+.ink {
+  fill: var(--ink);
 }
 
-.country,
-.land {
-  stroke-width: 1.6;
-  opacity: 0.42;
+.ink.is-fine {
+  opacity: 0.62;
 }
 
-.land {
-  opacity: 0.6;
+.ink.is-water {
+  fill: #3d5a62;
+  opacity: 0.7;
 }
 
-.solid {
-  fill: #3f6277;
+/* What hides what is behind it, and the thin washes over that. */
+.paper {
+  fill: var(--paper);
+}
+
+.dark {
+  fill: #4a2d18;
+}
+
+.shade {
+  fill: rgb(84 48 20 / 24%);
+}
+
+.roof {
+  fill: var(--roof, #a8703c);
+  opacity: 0.72;
+}
+
+.rock {
+  fill: rgb(140 108 66 / 26%);
+}
+
+.snow {
+  fill: rgb(250 246 232 / 55%);
+}
+
+.grass {
+  fill: rgb(134 140 70 / 34%);
+}
+
+.wood {
+  fill: rgb(96 118 58 / 46%);
+}
+
+.sea {
+  fill: rgb(92 132 136 / 36%);
+}
+
+.guide {
   stroke: none;
 }
 
-.castle-lines {
-  opacity: 0.92;
-}
-
-/* What lies beyond is only guessed at. */
-.castle.is-far {
-  opacity: 0.2;
-}
-
 .road {
-  stroke: #ffd98a;
-  stroke-width: 3.4;
-  stroke-dasharray: 11 9;
-  opacity: 0.85;
+  stroke: #8c3a1c;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-dasharray: 10 8;
 }
 
 .road.is-lane {
   stroke-width: 2.4;
-  stroke-dasharray: 7 7;
-  opacity: 0.6;
+  stroke-dasharray: 6 7;
+  opacity: 0.75;
 }
 
 .road.is-far {
-  stroke: #dbe9f5;
-  stroke-width: 2.4;
-  stroke-dasharray: 2 13;
-  opacity: 0.3;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 1 15;
+  opacity: 0.35;
 }
 
 /* A press goes through the road to the castle it leads to. */
@@ -117,14 +148,13 @@ path {
 }
 
 .window {
-  fill: #ffd98a;
-  stroke: #fff1cf;
+  fill: #f6b93b;
+  stroke: var(--ink);
   stroke-width: 1.2;
-  filter: drop-shadow(0 0 5px #ffb84d);
 }
 
 .cell {
-  fill: #16283a;
+  fill: #2c1a0e;
 }
 
 .castle {
@@ -140,42 +170,103 @@ path {
 }
 
 .castle:focus-visible .press {
-  stroke: #ffd98a;
+  stroke: #8c3a1c;
 }
 
-.castle:hover .castle-lines,
-.castle:active .castle-lines,
-.castle:focus-visible .castle-lines {
-  opacity: 1;
-  stroke-width: 2.8;
+.castle:hover .name,
+.castle:active .name {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
 }
 
-.name {
-  fill: #fdf3d8;
-  font: italic 31px/1 Georgia, 'Times New Roman', serif;
+text {
+  fill: var(--ink);
+  font-family: Fell, Georgia, 'Times New Roman', serif;
+  font-style: italic;
   text-anchor: middle;
 }
 
-.shield {
+/* The land's lines go round the names, as the mapmaker left room for them. */
+.name,
+.rumour,
+.land-name,
+.sea-name {
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.name {
+  font-size: 36px;
+}
+
+/* The next to try is in red. */
+.is-next .name {
+  fill: #a12a16;
+}
+
+.rumour {
+  font-size: 23px;
+  opacity: 0.85;
+}
+
+.land-name {
+  font-size: 21px;
+  letter-spacing: 0.12em;
+}
+
+.sea-name {
+  fill: #35545c;
+  font-size: 20px;
+  letter-spacing: 0.14em;
+}
+
+.is-small {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+
+.title {
+  font-size: 24.94px;
+}
+
+.subtitle {
+  font-size: 17px;
+}
+
+.wind {
+  font-size: 17px;
+}
+
+.small {
+  font-size: 16px;
+}
+
+.arms .shield {
+  stroke: var(--ink);
   stroke-width: 2;
 }
 
-.beast {
-  stroke: none;
+/* The colours on the tallest tower. */
+.flag {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.stripe {
+  stroke-width: 2;
 }
 
 .star {
+  fill: rgb(234 212 164 / 70%);
+  stroke: var(--ink);
   stroke-width: 1.8;
+  stroke-linejoin: round;
 }
 
 .star.is-won {
-  fill: #ffd98a;
-  stroke: #ffe9b8;
-}
-
-/* The next to try is where the candle is. */
-.is-next .name {
-  fill: #ffd98a;
+  fill: #e0a526;
 }
 
 .pawns {
@@ -183,7 +274,7 @@ path {
 }
 
 .pawn-shade {
-  fill: rgb(6 20 34 / 45%);
+  fill: rgb(60 34 14 / 35%);
 }
 
 .pawn-body {
@@ -202,17 +293,21 @@ path {
   top: 24px;
   right: calc(var(--safe) + 24px);
   padding: 10px 16px;
-  border: 1.5px solid rgb(219 233 245 / 55%);
-  border-radius: 4px;
-  background: rgb(47 76 94 / 92%);
-  color: #fdf3d8;
+  color: #3f2614;
+  font-family: Fell, Georgia, serif;
   font-style: italic;
   text-decoration: none;
+  /* A slip of paper laid on the map, a little crooked, its short ends torn. */
+  border: 0;
+  background: linear-gradient(100deg, #f3e3ba, #e9d3a0 70%, #dcc089);
+  clip-path: polygon(1.5% 4%, 99% 0, 97.8% 18%, 99.6% 34%, 98% 52%, 99.4% 70%, 98.2% 86%, 99% 100%, 1% 96%, 2.4% 80%, 0.6% 62%, 2% 44%, 0.4% 26%);
+  transform: rotate(1.6deg);
 }
 
 #free:hover,
 #free:focus-visible {
-  border-color: #ffd98a;
+  color: #8c3a1c;
+  text-decoration: underline;
   outline: none;
 }
 
@@ -250,4 +345,14 @@ path {
     transform: rotate(90deg);
     transform-origin: 0 0;
   }
+}
+
+.stone {
+  fill: var(--ink, #3b2414);
+  font-size: 10px;
+  text-anchor: middle;
+}
+
+.walls .paper {
+  fill: var(--stone);
 }

@@ -9,7 +9,7 @@ import type { Season, TimeOfDay, Weather } from '../sky/settings';
 
 /** The animals of each house, as a player reads them. The house itself is in a castle's recipe: its guards, and the arms on its flags. */
 export const ANIMALS: Readonly<Record<HouseName, string>> = {
-  crumb: 'mice', dangle: 'bats', drool: 'hounds', honk: 'geese', preen: 'peacocks', hoot: 'owls', swank: 'foxes', nod: 'cats', fleece: 'sheep',
+  crumb: 'mice', dangle: 'bats', drool: 'hounds', honk: 'geese', scratch: 'bears', hoot: 'owls', swank: 'foxes', nod: 'cats', fleece: 'sheep',
 };
 
 export interface CampaignCastle {
@@ -56,8 +56,8 @@ export const CASTLES: readonly CampaignCastle[] = [
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {
-    id: 'peacock-bridge', name: 'Peacock Bridge', setting: 'across a river', hardness: 'usual',
-    recipe: { house: 'preen', watches: 2, ...PLAIN, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual',
+    recipe: { house: 'scratch', watches: 2, ...PLAIN, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {

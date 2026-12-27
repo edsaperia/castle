@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parOf, startBonk } from '../src/minigames/bonk/bonk';
 import { along, guardAt, lasts, leadOff, lengthOf } from '../src/minigames/bonk/lead';
 import { BONK, LEADING } from '../src/minigames/bonk/measures';
+import { shotOf } from '../src/minigames/bonk/shot';
+import { metres } from '../src/scale';
 import { saysNow } from '../src/minigames/bonk/words';
 import { ROUNDS } from '../src/minigames/frame';
 import type { Level } from '../src/player/level';
@@ -44,6 +46,25 @@ describe.each(ROUNDS)('the bonk, round %i', (round) => {
   it('is mostly lost by whoever runs at him, and always by whoever stands and watches', () => {
     expect(runs('runner').filter(({ isFreed }) => isFreed).length).toBeLessThanOrEqual(2);
     expect(runs('idle').every(({ isFreed }) => isFreed === false)).toBe(true);
+  });
+});
+
+describe('the shot of the three of them', () => {
+  const people = [{ x: 0, y: 0, z: 0 }, { x: 0.5, y: 0, z: 0 }];
+  it('is from where nothing that stands about fills the picture or hides one of them', () => {
+    const { x, z } = shotOf(OPEN, people, 0)!;
+    // A suit of armour just before where it would be from.
+    const armour = { x: x * 0.8, y: 0, z: z * 0.8 };
+    const seen = shotOf(OPEN, people, 0, false, [armour])!;
+    expect(Math.hypot(seen.x - armour.x, seen.z - armour.z)).toBeGreaterThan(metres(1.3));
+    // Nor halfway to them.
+    const half = { x: 0.25 + (x - 0.25) * 0.4, y: 0, z: z * 0.4 };
+    const past = shotOf(OPEN, people, 0, false, [half])!;
+    for (const one of people) {
+      // The nearest that the line from the camera to them comes to it.
+      const near = Math.min(...Array.from({ length: 101 }, (_, i) => Math.hypot(past.x + (one.x - past.x) * i / 100 - half.x, past.z + (one.z - past.z) * i / 100 - half.z)));
+      expect(near).toBeGreaterThan(metres(0.34));
+    }
   });
 });
 

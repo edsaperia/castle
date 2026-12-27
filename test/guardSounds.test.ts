@@ -97,7 +97,7 @@ describe('what is heard of a guard', () => {
 });
 
 describe('what is heard of the guards of a house', () => {
-  const HOUSES = ['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank'] as const;
+  const HOUSES = ['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank'] as const;
   /** Everything heard of one who does `clip`, a sixtieth at a time, with when. */
   const during = (house: HouseName, clip: string, seconds: number, change: Partial<GuardBody> = {}) => {
     const hear = createGuardEars(() => ({ surface: 'stone', room: 'hall', size: 4 }), 1, house);
@@ -140,7 +140,10 @@ describe('what is heard of the guards of a house', () => {
     expect(honks.length).toBe(6);
     expect(honks[2]).toBeLessThan(1.6);
     expect(honks[3] - honks[2]).toBeGreaterThan(2);
-    expect(names(during('preen', 'habit ends', 1))).toEqual(['quills rattle']);
+    // Up and down his pillar twice in 2.4 seconds, and a hum over it that leaves him breath.
+    const bliss = during('scratch', 'habit', 9.6);
+    expect(bliss.filter(({ name }) => name === 'back rubs').length).toBe(8);
+    expect(bliss.filter(({ name }) => name === 'scratch hums').length).toBe(2);
     // Round once in seven seconds, a tooth at a time, slowly at first and at last, and nothing while he stops to look.
     const clicks = during('hoot', 'habit', 7).map(({ when }) => when);
     expect(clicks.length).toBe(23);
