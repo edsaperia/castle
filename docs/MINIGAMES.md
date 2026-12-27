@@ -69,7 +69,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Its camera** is up to 7.4 m out and turned up to 35° along the wall, to whichever side shows the most beyond it (`seenFrom` in `wall.ts`). It begins over the climber, looking down past them, and comes level as the window nears; at the end it follows them in.
 
-**How many castles have one:** 38 of the seeds 1 to 40, with a walk of 53 m from the window to the fox's first room, against 118 m from the battlements before. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
+**How many castles have one:** 38 of the seeds 1 to 40, with a walk of 51 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 

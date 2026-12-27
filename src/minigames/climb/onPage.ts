@@ -14,7 +14,7 @@ import { GUARD, PAWS_UP } from './measures';
 import { createClimbEars } from './sounds';
 import { createClimbView, type ClimbView } from './view';
 import { cameraAt, clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
-import { resultWords, saysNow, TASK, TASK_TO_WINDOW } from './words';
+import { resultWords, saysNow, TASK, taskToWindow } from './words';
 
 /** How far out from the wall the body's middle is: holding on, standing on a ledge, in the air, and on the rope. */
 const OUT = { holds: metres(0.3), stands: metres(0.3), flies: metres(0.45), swings: metres(0.8) } as const;
@@ -247,13 +247,13 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     },
     get says() {
       const now = saysNow(run);
-      return { task: wall.goal === 'window' ? TASK_TO_WINDOW : TASK, ...(now && { now }) };
+      return { task: wall.goal === 'window' ? taskToWindow((climb.top.v - run.spot.v) / metres(1)) : TASK, ...(now && { now }) };
     },
     get button() {
       if (run.doing.kind === 'swings') return 'Let go';
       return run.aim && climb.holds[run.aim.hold].kind === 'beam' ? 'Hook' : 'Leap';
     },
-    get meter() { return run.grip; },
+    get meter() { return run.doing.kind === 'goes over' || run.doing.kind === 'done' ? undefined : run.grip; },
     meterName: 'Grip',
     get seconds() { return run.time; },
     par: run.par,

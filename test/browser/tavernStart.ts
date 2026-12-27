@@ -163,7 +163,7 @@ await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.
 await page.waitForTimeout(500);
 const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
 assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
-assert.match(onWall.words, /^Up the wall, to the open window\./);
+assert.match(onWall.words, /^Up the wall, to the open window: \d+ m to go\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 assert.equal(await page.isVisible('#heist'), false);
 assert.ok(!(await page.evaluate(() => (window as any).castleChecks.drawn()) as string[]).includes('fox'), 'there are two foxes');

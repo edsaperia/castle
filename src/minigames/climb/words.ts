@@ -4,14 +4,22 @@ import type { ClimbRun } from './climb';
 import { GUARD } from './measures';
 
 export const TASK = 'Up the wall, and over the top.';
-export const TASK_TO_WINDOW = 'Up the wall, to the open window.';
+/** `left` is how far up it still is, in metres. */
+export const taskToWindow = (left: number) => `Up the wall, to the open window${left >= 1.5 ? `: ${Math.round(left)} m to go` : ''}.`;
 
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.6;
 
-const THE_BUTTON = 'Point at a hold and press Leap.';
+const THE_BUTTON = 'Point at a lit hold and press Leap.';
 const THE_SPRING = 'Press Leap again as the ring closes and lights up.';
 const HAVE_SPRUNG = 'That’s it: a clean spring goes further.';
+
+/** What the last fall came of. */
+function whyFell(happenings: ClimbRun['happenings']): string {
+  const last = [...happenings].reverse().find(({ kind }) => ['slips', 'tears', 'crumbles', 'lets go'].includes(kind))?.kind;
+  if (last === 'slips') return happenings.at(-2)?.kind === 'crumbles' || happenings.at(-3)?.kind === 'crumbles' ? 'The stone came out. ' : 'The grip ran out. ';
+  return last === 'tears' ? 'The ivy tore. ' : last === 'lets go' ? 'Nothing there to catch. ' : 'Back on a ledge. ';
+}
 
 /** What matters at this moment, the most pressing first. */
 export function saysNow(run: ClimbRun): string | undefined {
@@ -22,7 +30,7 @@ export function saysNow(run: ClimbRun): string | undefined {
   if (guard?.isLooking) return '“Who’s there?” Don’t move.';
   if (guard && Math.abs(guard.u - run.spot.u) < GUARD.hears * 1.2) return 'His light’s on you. Hang still.';
   if (doing.kind === 'falls') return undefined;
-  if (doing.kind === 'lies') return 'Back on a ledge. Up you get.';
+  if (doing.kind === 'lies') return `${whyFell(happenings)}Up you get.`;
   if (doing.kind === 'swings') return 'Let go when the far hold lights up.';
   if (doing.kind === 'holds') {
     const { kind } = climb.holds[doing.hold];

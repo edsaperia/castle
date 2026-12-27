@@ -8,6 +8,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { standingUp } from '../src/castle/buttresses';
 import { Sightlines } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { startClimb } from '../src/minigames/climb/climb';
 import type { Climb } from '../src/minigames/climb/holds';
 import { IN_AT_WINDOW } from '../src/minigames/climb/measures';
@@ -30,7 +31,10 @@ describe('the open window of a heist’s castle', () => {
   let dressed: DressedCastle;
   let level: Level;
   let climb: Climb;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, SEED), SEED, true).plan); });
+  let plan: FloorPlan;
+  // Each step in a hook of its own, for CI's machines are slow.
+  beforeAll(() => { plan = planFor(settle({}, SEED), SEED, true).plan; });
+  beforeAll(() => { dressed = dressCastle(plan); });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
   beforeAll(() => { climb = climbToWindow({ dressed, level }, 1, SEED)!; });
 
@@ -115,7 +119,9 @@ describe('the open window of a heist’s castle', () => {
 describe('the wall under the open window', () => {
   // This castle would have three buttresses, three banners and two windows there.
   let dressed: DressedCastle;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, 4), 4, true).plan); });
+  let plan: FloorPlan;
+  beforeAll(() => { plan = planFor(settle({}, 4), 4, true).plan; });
+  beforeAll(() => { dressed = dressCastle(plan); });
 
   it('has nothing on the wall below it or in the air before it: no other window right under it, no buttress and no banner', () => {
     const { climbTo, windows, storeys, buttresses, cloths } = dressed;
@@ -128,8 +134,10 @@ describe('the wall under the open window', () => {
 });
 
 describe('a castle with no heist', () => {
+  let plan: FloorPlan;
+  beforeAll(() => { plan = planFor(settle({}, SEED), SEED).plan; });
   it('has no open window', () => {
-    const { climbTo, windows } = dressCastle(planFor(settle({}, SEED), SEED).plan);
+    const { climbTo, windows } = dressCastle(plan);
     expect(climbTo).toBeUndefined();
     expect(windows.some(({ isOpen }) => isOpen)).toBe(false);
   });

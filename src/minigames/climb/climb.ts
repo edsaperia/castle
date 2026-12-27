@@ -61,6 +61,8 @@ export interface ClimbRun {
    * and `isNow` is so for as long as a press is a clean spring. Undefined when there is none to come.
    */
   readonly moment: { closes: number; isNow: boolean } | undefined;
+  /** Whether a plain leap goes to a hold from where the paws are, or are about to land. */
+  inReach(hold: number): boolean;
   /** What has become of a hold: crumbling or tearing from 0 to 1, and whether its loose stone has gone. */
   wear(hold: number): number;
   isGone(hold: number): boolean;
@@ -135,10 +137,10 @@ export function startClimb(climb: Climb): ClimbRun {
   const isSoft = (kind: HoldKind, hold: number) => kind === 'ivy' || (kind === 'loose' && !gone.has(hold));
 
   /** The best hold that the stick points at within a reach (never a beam, unless it points at one): the way it points counts most, and then how far on it takes one. */
-  function pick(push: Spot, furthest: number, isLeap: boolean, from: Spot = spot, here = doing.kind === 'holds' ? doing.hold : -1): number | undefined {
+  function pick(push: Spot, furthest: number, isLeap: boolean, from: Spot = spot, here = doing.kind === 'holds' ? doing.hold : -1, aim = own.aim): number | undefined {
     const size = Math.hypot(push.u, push.v);
     const way = size > PUSH ? { u: push.u / size, v: push.v / size } : { u: 0, v: 1 };
-    const wide = own.aim * kindness();
+    const wide = aim * kindness();
     let [best, most] = [undefined as number | undefined, -Infinity];
     holds.forEach(({ kind, u, v }, i) => {
       if (i === here) return;
@@ -156,6 +158,16 @@ export function startClimb(climb: Climb): ClimbRun {
     return best;
   }
 
+  /** The hold that a leap goes to. In the first round, where nothing is in reach the way the stick points, it is one that is, further round to a side. */
+  const pickLeap = (push: Spot, furthest: number, from: Spot = spot, here = doing.kind === 'holds' ? doing.hold : -1): number | undefined =>
+    pick(push, furthest, true, from, here) ?? (own.finds ? pick(push, furthest, true, from, here, own.finds) : undefined);
+
+  function inReach(hold: number): boolean {
+    const here = doing.kind === 'holds' || doing.kind === 'lies' ? doing.hold : doing.kind === 'leaps' || doing.kind === 'reaches' ? doing.to : undefined;
+    if (here === undefined || hold === here || gone.has(hold) || holds[hold].kind === 'beam') return false;
+    return effort(holds[hold].u - holds[here].u, holds[hold].v - holds[here].v) <= LEAP;
+  }
+
   const furthestNow = (isClean: boolean) => LEAP * (isClean ? SPRING.further : 1);
 
   /** Before the first leap, with the stick let go: the first hold of the way, so that one who only presses begins well. */
@@ -168,7 +180,7 @@ export function startClimb(climb: Climb): ClimbRun {
   function leap(push: Spot, isClean: boolean) {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
-    const to = pick(push, furthestNow(isClean), true) ?? firstHold(push);
+    const to = pickLeap(push, furthestNow(isClean)) ?? firstHold(push);
     kept = undefined;
     if (to === undefined) {
       // Nothing there, or too far off: the paws feel about, and hold on.
@@ -466,7 +478,7 @@ export function startClimb(climb: Climb): ClimbRun {
     if (doing.kind === 'holds') {
       const isNow = time >= fumbledUntil && time - doing.since <= own.late * kindness();
       if (isNow) moment = { closes: 0, isNow };
-      const near = pick(push, furthestNow(isNow), true) ?? firstHold(push);
+      const near = pickLeap(push, furthestNow(isNow)) ?? firstHold(push);
       if (near !== undefined) aim = { hold: near, needsSpring: false };
       else if (Math.hypot(push.u, push.v) > PUSH) {
         const further = pick(push, furthestNow(true), true);
@@ -487,7 +499,7 @@ export function startClimb(climb: Climb): ClimbRun {
   look({ u: 0, v: 0 });
 
   return {
-    climb, par, happenings,
+    climb, par, happenings, inReach,
     get doing() { return doing; },
     get spot() { return spot; },
     get time() { return time; },

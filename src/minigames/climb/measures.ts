@@ -91,6 +91,8 @@ export interface ClimbRound {
   late: number;
   /** How far off the stick may point from a hold, in radians. */
   aim: number;
+  /** The same where nothing is in reach that way: then a leap goes to what is, further round. Only for the first round. */
+  finds?: number;
   /** How near a hold a flight off the rope has to pass. */
   catches: number;
 }
@@ -98,7 +100,7 @@ export interface ClimbRound {
 const degrees = (angle: number) => (angle * Math.PI) / 180;
 
 export const CLIMB: Readonly<Record<Round, ClimbRound>> = {
-  1: { length: metres(17), gaps: [0.55, 0.75], near: 0.5, ledgeEvery: 4, loose: 0, ivy: 0.12, swings: 0, others: 3, guardEvery: 0, grip: 16, looseHolds: 2, ivyHolds: 3, early: 0.14, late: 0.28, aim: degrees(55), catches: metres(0.6) },
+  1: { length: metres(17), gaps: [0.55, 0.75], near: 0.5, ledgeEvery: 4, loose: 0, ivy: 0.12, swings: 0, others: 3, guardEvery: 0, grip: 16, looseHolds: 2, ivyHolds: 3, early: 0.14, late: 0.28, aim: degrees(55), finds: degrees(100), catches: metres(0.6) },
   2: { length: metres(29), gaps: [0.6, 0.82], near: 0.3, ledgeEvery: 4, loose: 0.15, ivy: 0.15, swings: 1, others: 4, guardEvery: 0, grip: 13, looseHolds: 1.7, ivyHolds: 2.6, early: 0.12, late: 0.24, aim: degrees(50), catches: metres(0.55) },
   3: { length: metres(23), gaps: [0.65, 0.88], near: 0.15, ledgeEvery: 5, loose: 0.22, ivy: 0.18, swings: 1, others: 4, guardEvery: 13, grip: 11, looseHolds: 1.4, ivyHolds: 2.2, early: 0.11, late: 0.21, aim: degrees(45), catches: metres(0.5) },
   4: { length: metres(26), gaps: [0.72, 0.93], near: 0, ledgeEvery: 6, loose: 0.3, ivy: 0.2, swings: 1, others: 5, guardEvery: 11, grip: 9, looseHolds: 1.15, ivyHolds: 1.8, early: 0.1, late: 0.18, aim: degrees(40), catches: metres(0.45) },
