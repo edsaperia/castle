@@ -4,6 +4,8 @@ import type { FurnitureKind } from '../../src/furnitureFitting';
 export const WORK_KINDS: ReadonlySet<string> = new Set<FurnitureKind>([
   'Kitchen hearth', 'Bread oven', 'Work table', 'Pan rack', 'Water butt', 'Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood',
   'Tall bookcase', 'Bookcase and ladder', 'Reading table', 'Stalls', 'Tack rail', 'Hay heap', 'Water trough', 'Cart', 'Straw',
+  // A clock tower's, tested in clock.test.ts.
+  'Clock frame',
 ]);
 
 /** What only a dungeon has, which only a castle built round a heist has. */

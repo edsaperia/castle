@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { bellRope } from '../../props/bellRope';
 import { bell } from '../../props/shotTargets';
+import { CLOCK_BELLS } from '../../machines/clock';
+import { machinesInPlay } from '../../machines/live';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
@@ -20,6 +22,10 @@ declare module '../feature' {
 /** From the largest, lowest, to the smallest: how far down from the ceiling its beam is, as a share of the tower's height, and where it is on the floor. */
 const BELLS = [{ radius: metres(0.95), down: 0.5, aside: 0 }, { radius: metres(0.7), down: 0.34, aside: 0.5 }, { radius: metres(0.5), down: 0.2, aside: -0.5 }] as const;
 const BEAM = metres(0.3);
+/** The clock's names for them, from the largest. */
+const NAMES = [CLOCK_BELLS.hour, CLOCK_BELLS.quarters[1], CLOCK_BELLS.quarters[0]] as const;
+/** Struck, one swings so far, in radians, and is all but still after so many seconds; a larger one more slowly. */
+const SWINGS = { by: 0.2, for: 9, slow: 3.4 } as const;
 /** A rope ends within reach of whoever stands under it. */
 const ROPE_END = metres(1.5);
 
@@ -49,19 +55,36 @@ export const bells = feature({
     const [metal, wood] = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 })];
     const hemp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     const object = new THREE.Group();
-    for (const { at: [x, y, z], along, half, radius, rope } of hung) {
+    const swung: { own: THREE.Object3D; radius: number; name: string; isStill: boolean }[] = [];
+    hung.forEach(({ at: [x, y, z], along, half, radius, rope }, i) => {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(half * 2, BEAM, BEAM), wood);
       beam.position.set(x, z, -y);
       beam.rotation.y = Math.atan2(along[1], along[0]);
       const own = new THREE.Mesh(bell(radius), metal);
-      own.position.set(x, z - BEAM / 2 - radius * 0.95, -y);
+      const hangs = new THREE.Group();
+      hangs.position.set(x, z - BEAM / 2, -y);
+      hangs.rotation.set(0, beam.rotation.y, 0, 'YXZ');
+      own.position.y = -radius * 0.95;
+      hangs.add(own);
+      swung.push({ own: hangs, radius, name: NAMES[i], isStill: true });
       const top = z - BEAM / 2 - radius;
       const line = new THREE.Mesh(bellRope(top - rope), hemp);
       line.position.set(x + along[0] * radius * 0.5, top, -y - along[1] * radius * 0.5);
-      object.add(beam, own, line);
-    }
+      object.add(beam, hangs, line);
+    });
     lightInRoom(object, light, dressed.roomNumbers.get(room)!, 0.35);
     rooms.get(room)!.add(object);
-    return { dispose: () => object.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); }) };
+    return { move() {
+      const clock = machinesInPlay(dressed).find(({ machine }) => machine.parts.some(({ id }) => id === NAMES[0]));
+      for (const one of swung) {
+        const ago = clock?.rungAgo(one.name) ?? Infinity;
+        if (ago > SWINGS.for && one.isStill) continue;
+        one.isStill = ago > SWINGS.for;
+        // About its beam.
+        one.own.rotation.x = one.isStill ? 0 : SWINGS.by * Math.exp(-ago / (SWINGS.for / 4)) * Math.sin((ago * SWINGS.slow) / Math.sqrt(one.radius / metres(0.95)));
+        one.own.updateMatrix();
+        one.own.updateMatrixWorld(true);
+      }
+    }, dispose: () => object.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); }) };
   },
 });

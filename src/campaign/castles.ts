@@ -44,7 +44,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy', isGaolerLight: true,
-    recipe: { house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', towerRise: 4, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
+    recipe: { house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
