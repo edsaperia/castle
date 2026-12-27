@@ -8,7 +8,7 @@ import type { Pose } from '../crew/motion';
 import type { Level } from '../player/level';
 import { EARTH, handcart, tinted } from '../props/cart';
 import { metres } from '../scale';
-import { sitting } from './crewAtTable';
+import { sitting, SITTERS, type Sitter } from './crewAtTable';
 import type { Flight, Spot } from './flight';
 
 export interface Waiting {
@@ -63,7 +63,8 @@ function lantern(): THREE.Object3D {
   return new THREE.Group().add(glow, flame);
 }
 
-export function createWaiting(castle: OpenCastle, flight: Flight): Waiting {
+/** `crew`: whose heist it is. Whoever is not in it is not there. */
+export function createWaiting(castle: OpenCastle, flight: Flight, crew: readonly Sitter[] = SITTERS): Waiting {
   const figures: { object: THREE.Object3D; material: THREE.MeshLambertMaterial }[] = [];
   const moves: ((time: number) => void)[] = [];
   /** Things made in metres, put in the castle. */
@@ -98,7 +99,7 @@ export function createWaiting(castle: OpenCastle, flight: Flight): Waiting {
   const out = { x: middle.x / far, z: middle.z / far };
   const by = { x: middle.x + out.x * 4 - out.z * 1.1, z: middle.z + out.z * 4 + out.x * 1.1 };
   const ground = castle.level.surfaceBelow(by.x, by.z, 6, -20);
-  if (ground !== undefined) {
+  if (ground !== undefined && crew.includes('mouse')) {
     const yaw = Math.atan2(out.x, out.z);
     put({ ...by, y: ground }, yaw, handcart(), lit(0.75, 1.0, 0.7));
     const back = metres(0.2);
@@ -111,13 +112,13 @@ export function createWaiting(castle: OpenCastle, flight: Flight): Waiting {
   const towards = (one: Spot, other: { x: number; z: number }) => Math.atan2(one.x - other.x, one.z - other.z);
   const isFree = (at: Spot, high: number, wide: number) => !level.nearest(at.x, at.z, at.y + 0.1, at.y + high, wide);
   // The bat, on the battlements or a roof, wrapped in its wings.
-  const perch = placeSeen(level, flight, seconds * 0.36, seconds * 0.6, (at) => at.y > 3 && isFree(at, 0.7, 0.12));
+  const perch = crew.includes('bat') && placeSeen(level, flight, seconds * 0.36, seconds * 0.6, (at) => at.y > 3 && isFree(at, 0.7, 0.12));
   if (perch) {
     animal('bat', perch, towards(perch, flight.at(seconds * 0.48)), (time) => ({ ...sitting('mouse', animalNamed('bat'), time), lean: 0.1, bob: 0, legs: [{ swing: 0.1, spread: 0.1, bend: 0.2 }, { swing: 0.1, spread: 0.1, bend: 0.2 }], cloak: 0.1 + 0.1 * Math.sin(time * 2) }));
     put(perch, 0, undefined, lit(0.45, 0.45, 0));
   }
   // The dachshund, digging at the foot of the wall.
-  const dug = placeSeen(level, flight, seconds * 0.4, seconds * 0.72, (at) => at.y < 2 && at.y > -0.6 && isFree(at, 0.7, 0.4) && !isFree(at, 0.7, 2.2));
+  const dug = crew.includes('dachshund') && placeSeen(level, flight, seconds * 0.4, seconds * 0.72, (at) => at.y < 2 && at.y > -0.6 && isFree(at, 0.7, 0.4) && !isFree(at, 0.7, 2.2));
   if (dug) {
     const wall = level.nearest(dug.x, dug.z, dug.y + 0.1, dug.y + 0.8, 2.4);
     const facing = wall ? Math.atan2(-wall.dx, -wall.dz) : 0;

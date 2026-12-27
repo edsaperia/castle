@@ -45,6 +45,7 @@ Ed, 2026-12-27, on #94, after playing it: "Transitions between characters are to
   - `rope`: a string let down from the window at `at`, out over the wall, with the last of its coil at the foot.
   - `door`: a leaf standing open, with the arc it has swung, along the wall it is in.
   - `dark`: the room shaded over in pencil.
+  - A pawn that stands before what is told goes faint meanwhile, and a rope on the castle's left keeps clear of the column of scenes.
   - The last three stay on the plan for good. The heists do not write any links yet; until then this is only seen with a plan made up for it.
 - **Who comes and goes.** After a beat with `friend: { who, cell, by }`, the friend's pawn is set down on the plan for the first time, and ringed by whoever sprung them: *"Mouse is out, and one of us."* Whoever is led off (`caught` in `progressOf`: who, from where, and to which cell) is fetched by a **guard's pawn**, and stands in the cell behind bars drawn in pencil, for 2.6 s more. Nothing in the game leads anybody off yet.
 - **The offer** between rounds is made on the plan: the paw draws the way out whole, and only the beginning of the way further in, over 5.5 s, both in the one pencil and over the pawns, of which the others go faint. The player still answers by walking. If the next round is somebody else's, the plan comes again without the closing shot, which has been seen.
@@ -107,6 +108,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 | `clock.ts`, `countdown.ts` | The clock: it waits for the fox to set out, and keeps each beat's time, for the results. The countdown: the time in hand, each scene's time added as it starts, and the plan blown at zero |
 | `measures.ts` | Every number: the walking pace targets are worked out at (1.4 m/s), each kind's allowance (12 s to walk, 18 s to pick up, 6 s to find the way out), the time in hand to begin with (30 s), the reach, how many beats, the rounds,  |
 | `play.ts`, `hud.ts`, `live.ts`, `heist.css` | On the page: the switch, the plan made once the castle can be walked in (its graph cleared of furniture a few milliseconds a picture, as the guards' is), the clock, things taken by walking up to them, the one line at a time |
+| `spoken.ts` | What Fox says of it aloud: which step a line is about, and the brief line for one who walks ([NARRATOR.md](NARRATOR.md)) |
 | `src/castle/features/heist.ts` | Draws the things to pick up where the plan says, and takes them away once taken. The crown is the castle's own |
 
 **Target times** come from the castle: the length of the way on the graph at the walking pace, plus the beat's allowance. A player who runs has time in hand.

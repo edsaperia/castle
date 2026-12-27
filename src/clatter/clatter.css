@@ -1,0 +1,21 @@
+/* What is said of something that rocks or falls: under the heist's own words, over the player's head, for a moment. */
+#clatter-notice {
+  position: fixed;
+  z-index: 2;
+  top: max(112px, calc(0.28 * var(--drawn-high)));
+  left: 50%;
+  max-width: calc(0.6 * var(--drawn-wide));
+  margin: 0;
+  padding: 7px 14px 8px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgb(36 32 28 / 78%);
+  color: #ffe2b8;
+  font: bold 17px/1.3 Georgia, 'Times New Roman', serif;
+  pointer-events: none;
+}
+
+#clatter-notice[hidden],
+.making #clatter-notice {
+  display: none;
+}

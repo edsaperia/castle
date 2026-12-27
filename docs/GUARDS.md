@@ -49,6 +49,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 
 - **`head`** in the body turns his head from the way he faces, and **`isBareheaded`** leaves his helmet off, as a gaoler's. **`hasKeys`** hangs a ring of keys on his belt, and **`isByCandle`** lights him as his lantern would.
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
+- **Where his fist is**, and how high his helmet: `src/guards/storybook/holds.ts`, for whoever he has by the scruff and whoever bonks him ([CREW.md](CREW.md), *Movements for the scenes*).
 - **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 

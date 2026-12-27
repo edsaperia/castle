@@ -57,6 +57,8 @@ export interface Playing {
   readonly meterName: string;
   readonly seconds: number;
   readonly par: number;
+  /** Nothing hangs on how long it takes, so it is not said to be late: a heist's opening climb. */
+  readonly isUnhurried?: boolean;
   /** What aims, if anything does, in the middle of the picture: how steady it is, whether it is on its mark, and how nearly ready, each from 0 to 1. */
   readonly aim?: { readonly steady: number; readonly isOn: boolean; readonly ready: number };
   /** What to call the same minigame somewhere else in the castle: "Another wall". */

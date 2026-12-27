@@ -2,7 +2,7 @@
 //   node test/browser/weather.ts
 // In a storm by a river: the rain and the river are heard, duller and quieter indoors; only what the castle needs is made,
 // and it says how long that took and how much memory it holds. Then on a dry day with the prototypes on: a guard's boots
-// near by, and his shout as he gives chase. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// near by, and his shout as he gives chase; and the gaoler's snoring. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -129,6 +129,15 @@ try {
     return false;
   }, null, { timeout: 60_000, polling: 200 });
   step(`he gives chase with a shout: ${(await checks<string[]>('checks.guards.changes()')).join(', ')}`);
+  await cost();
+
+  // Drool's gaoler, asleep at the dungeon's table: a snore for each breath, and none from far off.
+  await open('heist&tavern=no&seed=3&house=drool&time=night&season=summer&weather=clear');
+  const table = await page.evaluate(() => { const { x, y, z, yaw } = (window as any).castleChecks.castle().dungeon.gaoler; return [x + Math.sin(yaw) * 0.6, -(z + Math.cos(yaw) * 0.6), y]; }) as [number, number, number];
+  assert.equal((await checks<string[]>('checks.sounds.heard')).includes('drool snores'), false, 'he is heard from the wall');
+  await stand(...table);
+  await page.waitForFunction(() => (window as any).castleChecks.sounds.heard.filter((name: string) => name === 'drool snores').length >= 2, null, { timeout: 90_000 });
+  step('the gaoler is heard snoring by his table, and not from the wall');
   await cost();
   assert.deepEqual(errors, []);
   step('no errors');

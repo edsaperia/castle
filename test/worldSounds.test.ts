@@ -1,3 +1,4 @@
+import { HOUSE_NAMES } from '../src/houses';
 import { describe, expect, it } from 'vitest';
 import { CREW } from '../src/crew/crew';
 import { spectrum } from '../src/music/measure';
@@ -56,13 +57,15 @@ describe('what a phone has to hold', () => {
   const megabytes = (names: readonly EffectName[]) => names.reduce((sum, name) => sum + Array.from({ length: VERSIONS[name] }, (_, k) => effect(name, k).length * 4).reduce((a, b) => a + b, 0), 0) / 1e6;
 
   it('is each sound in one group, and under 5 MB of those that every castle has', () => {
-    const groups = (['always', 'minigames', 'guards', 'storm'] as const).map(effectsIn);
-    expect(groups.flat().sort()).toEqual([...NAMES].sort());
-    const [always, minigames, guards, storm] = groups.map(megabytes);
+    const groups = (['always', 'minigames', 'guards', 'storm', 'clatter'] as const).map(effectsIn);
+    const houses = HOUSE_NAMES.flatMap((house) => effectsIn(`guards of ${house}`));
+    expect([...groups.flat(), ...houses].sort()).toEqual([...NAMES].sort());
+    const [always, minigames, guards, storm, clatter] = groups.map(megabytes);
     expect(always).toBeLessThan(5);
     expect(minigames).toBeLessThan(3);
     expect(guards).toBeLessThan(1.5);
     expect(storm).toBeLessThan(1);
+    expect(clatter).toBeLessThan(1.5);
   });
 
   it('is only the loops that a castle has something for', () => {
