@@ -57,9 +57,11 @@ const OPENING = { from: 1.09, seconds: 14 };
 export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise<Tavern> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.info.autoReset = false;
+  // A phone makes a castle beside this, and has little memory; under the brush nobody sees the difference.
+  const isPhone = matchMedia('(pointer: coarse)').matches;
   const sheet = createPlanSheet();
   const room = await openRoom(sheet.texture);
-  const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(), createSkyline()];
+  const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(isPhone ? 2 : 4), createSkyline()];
   const scene = new THREE.Scene();
   scene.add(room.object, crew.object, air.object, skyline.object);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
@@ -150,7 +152,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     pass,
     draw(seconds) {
       pass(seconds);
-      const wanted = [canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 1.75)] as const;
+      const wanted = [canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, isPhone ? 1.5 : 1.75)] as const;
       if (size !== wanted.join()) {
         size = wanted.join();
         renderer.setPixelRatio(wanted[2]);

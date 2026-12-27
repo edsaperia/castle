@@ -60,6 +60,13 @@ body.at-table #look-hint {
   visibility: hidden;
 }
 
+/* What the table has itself. */
+body.at-table #start-again,
+body.at-table #new-castle,
+body.at-table #choose {
+  display: none;
+}
+
 .tavern-menu {
   position: absolute;
   z-index: 1;

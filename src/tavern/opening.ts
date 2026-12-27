@@ -429,7 +429,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     },
 
     again() {
-      if (page.mode.isOn() && isWanted && landing) leave();
+      if (page.mode.isOn() && isWanted && landing && (stage === 'wall' || stage === 'over')) leave();
     },
   };
 

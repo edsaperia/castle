@@ -6,6 +6,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 
 ## What the player sees
 
+- It opens at the tavern's table and begins on the castle's wall ([TAVERN.md](TAVERN.md)), and how hard it is, is chosen there. What follows of the road is with `?tavern=no`.
 - On the road: *"Walk up to the castle. The clock starts at the gate."* for five seconds, and then the words fade, leaving the walk up to the castle (Ed's favourite part). The walk up is not timed.
 - At the gate (the first step into any of the castle's rooms) the clock starts, and the first line shows, with *"Beat 1 of 6 · on time"* under it.
 - The way is told **in short stages as the player goes**, never a turn, an arrow, a marker, a distance or a map (Ed dislikes minimaps and waypoints): *"Through a corridor with tapestries."* Then, on reaching it, *"Up a stair."* Then *"The chapel: take the candlestick from the altar."* A stage is given where the way forks, and names what tells the player which way to take there: the next room, or the named room a corridor leads to. Where there is only one way on, nothing is said. The target time stays one for the beat.
