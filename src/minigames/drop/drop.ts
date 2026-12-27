@@ -4,7 +4,7 @@
 import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { createRng } from '../../rng';
-import { ENDS, FALLING, FLYING, HELP, MEASURES, SLOWS } from './measures';
+import { ENDS, FALLING, FLYING, GRACE, HELP, MEASURES, SLOWS } from './measures';
 import { STEPS, type Drop, type GuardPost, type Vec } from './lay';
 import { landingOf, onOval } from './space';
 import type { Thing } from './things';
@@ -86,7 +86,9 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   let held: Thing | undefined = things[0];
   /** When the next is in its feet, and when it is all over. */
   let [nextAt, endsAt]: [number | undefined, number | undefined] = [undefined, undefined];
-  let falling: { thing: Thing; began: number; from: number; right: number; across: number; floor: number } | undefined;
+  let falling: { thing: Thing; began: number; from: number; right: number; across: number; floor: number; /** It counts so much further off than it would. */ spare: number } | undefined;
+  /** When the mark was last green, in the seconds that have really gone by. */
+  let greenAt = -1;
   let loose: Loose[] = [];
   let isHelped = false;
   let [spent, pace] = [0, 1];
@@ -110,12 +112,12 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   const wouldLand = (thing: Thing) => landingOf(oval, s, right, across, own.speed, thing.drag, floorNow(thing), level);
 
   /** Whether something that comes down there, so many seconds from now, is a hit, and on whom. */
-  function hitAt(thing: Thing, x: number, z: number, after = 0): { guard?: number; isFriend?: boolean } | undefined {
+  function hitAt(thing: Thing, x: number, z: number, after = 0, spare = 0): { guard?: number; isFriend?: boolean } | undefined {
     if (thing.for === 'friend') {
       const at = drop.friend!;
-      return Math.hypot(at.x - x, at.z - z) < own.paws * wider() ? { isFriend: true } : undefined;
+      return Math.hypot(at.x - x, at.z - z) < own.paws * wider() + spare ? { isFriend: true } : undefined;
     }
-    let [best, least]: [number | undefined, number] = [undefined, own.head * wider()];
+    let [best, least]: [number | undefined, number] = [undefined, own.head * wider() + spare];
     guards.forEach((guard, i) => {
       const { downAt } = guard;
       const at = willBe(guard, after);
@@ -148,12 +150,12 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   }
 
   function lands() {
-    const { thing, from, right: aside, across: went, floor } = falling!;
+    const { thing, from, right: aside, across: went, floor, spare } = falling!;
     const { x, z } = landingOf(oval, from, aside, went, own.speed, thing.drag, floor, level);
     falling = undefined;
     const where = { x, y: floor, z };
     const lying = (isCaught: boolean): Loose => ({ x, y: floor + thing.lies, z, thing, turn: from * 7, isFalling: false, isCaught });
-    const hit = hitAt(thing, x, z);
+    const hit = hitAt(thing, x, z, 0, spare);
     const isBeside = !hit && thing.for === 'friend' && Math.hypot(drop.friend!.x - x, drop.friend!.z - z) < FALLING.beside;
     if (hit) clean++;
     if (hit?.guard !== undefined) {
@@ -266,9 +268,14 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
         guard.yaw += turnBy(guard.yaw, ahead) * (1 - Math.exp(-6 * seconds));
       }
 
+      if (held) {
+        const { x, z, seconds: after } = wouldLand(held);
+        if (hitAt(held, x, z, after)) greenAt = spent;
+      }
       if (asked.press) {
         if (held) {
-          falling = { thing: held, began: time, from: s, right, across, floor: floorNow(held) };
+          falling = { thing: held, began: time, from: s, right, across, floor: floorNow(held), spare: spent > greenAt && spent - greenAt <= GRACE + 1e-6 ? own.speed * GRACE : 0 };
+          greenAt = -1;
           tell('lets go', { thing: held });
           held = undefined;
         } else if (!falling) tell('nothing to drop');

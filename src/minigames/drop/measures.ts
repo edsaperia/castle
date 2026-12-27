@@ -77,6 +77,9 @@ export const FALLING = {
   fetched: 2.2,
 } as const;
 
+/** Let go so many seconds after the mark was last green, it is as good as on it: a thumb is a little late, and so is a phone. */
+export const GRACE = 0.1;
+
 /** The mark on the floor is a circle so wide, to its edge. */
 export const MARK = metres(0.42);
 /**

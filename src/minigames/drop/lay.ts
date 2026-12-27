@@ -213,13 +213,13 @@ export function* dropsIn(castle: { dressed: Pick<DressedCastle, 'storeys' | 'lam
   }
   return undefined;
 }
-/** So many rooms are found before one is chosen from the seed. */
-const CHOSEN_FROM = 3;
+/** The largest rooms, so many, are looked in first, in an order from the seed. */
+const LARGEST = 6;
+/** One of them, for the seed: the first that will do, so that a page that waits for it does not wait for the rest. */
 export function dropIn(castle: Parameters<typeof dropsIn>[0], round: Round, seed: number, wanted?: string): Drop | undefined {
-  const found: Drop[] = [];
-  for (const drop of dropsIn(castle, round, seed, wanted)) {
-    if (drop) found.push(drop);
-    if (found.length >= CHOSEN_FROM) break;
-  }
-  return found[Math.floor(createRng(seed * 7 + 3)() * found.length)];
+  const rng = createRng(seed * 7 + 3);
+  const all = tallRooms(castle.dressed).filter(({ id }) => wanted === undefined || id === wanted);
+  const order = [...all.slice(0, LARGEST).map((room) => ({ room, at: rng() })).sort((a, b) => a.at - b.at).map(({ room }) => room), ...all.slice(LARGEST)];
+  for (const { id } of order) for (const drop of dropsIn(castle, round, seed, id)) if (drop) return drop;
+  return undefined;
 }

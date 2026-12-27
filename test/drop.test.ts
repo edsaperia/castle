@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
-import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
+import type { Drop } from '../src/minigames/drop/lay';
+import { FALLING, GRACE, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
 import { hungIn, inPicture, isBehind, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
 import { INTRO, resultWords, saysNow, taskOf, theStick } from '../src/minigames/drop/words';
@@ -257,7 +258,42 @@ describe('the moment to let go', () => {
   });
 });
 
+/** Whether the mark was green a moment before. */
+function lateBy(drop: Drop, ticks: number): boolean {
+  const run = startDrop(drop);
+  let [greenAt] = [-1];
+  for (let i = 0; i < ticks; i++) {
+    run.tick(TICK, stick());
+    if (run.mark!.isOn) greenAt = run.spent;
+  }
+  return greenAt >= 0 && run.spent - greenAt < GRACE + 2 * TICK;
+}
+
 describe('a guard who walks', () => {
+  it('forgives a thumb that is a moment late, but not one that is early, nor later than that', () => {
+    const dropped = (after: number) => {
+      const run = startDrop(dropOf());
+      let was = false;
+      // To the last tick that is green, or the last before the first.
+      while (after > 0 ? !(was && !run.mark!.isOn) : !run.mark!.isOn) {
+        was = run.mark!.isOn;
+        run.tick(TICK, stick());
+      }
+      if (after < 0) {
+        const again = startDrop(dropOf());
+        while (again.spent < run.spent + after) again.tick(TICK, stick());
+        again.tick(TICK, stick(0, true));
+        wait(again, 1.5);
+        return kinds(again).includes('caught');
+      }
+      for (let i = 0; i < Math.round(after / TICK) - 1; i++) run.tick(TICK, stick());
+      run.tick(TICK, stick(0, true));
+      wait(run, 1.5);
+      return kinds(run).includes('caught');
+    };
+    expect([dropped(GRACE * 0.5), dropped(GRACE * 2.5), dropped(-GRACE * 0.8)]).toEqual([true, false, false]);
+  });
+
   it('has the mark green just when letting go would hit him, wherever on his round he is', () => {
     const middle = under(10, 'ham', 3);
     const drop = dropOf({ round: 3, things: [thing('ham')], friend: undefined, guards: [{ from: { ...middle, x: middle.x - 0.9 }, to: { ...middle, x: middle.x + 0.9 }, phase: 0.3 }] });
@@ -269,6 +305,8 @@ describe('a guard who walks', () => {
       // Just as it changes, a tick decides.
       const { mark, guards: [{ will }], reach } = run;
       if (Math.abs(Math.hypot(mark!.x - will.x, mark!.z - will.z) - reach.guard) < 0.06) continue;
+      // Nor is it told of a moment late, which is forgiven.
+      if (!isOn && lateBy(drop, ticks)) continue;
       run.tick(TICK, stick(0, true));
       wait(run, 1.4);
       const isHit = kinds(run).includes('knocked');
