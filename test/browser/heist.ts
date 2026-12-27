@@ -294,6 +294,12 @@ for (let i = 0; i < count; i++) {
   }
   // Further in, the one played is left where the walk took them.
   last.set(whose[i], further ?? end);
+  if (!further && i < count - 1 && whose[i + 1] !== whose[i]) {
+    // They have stepped up to what they took, a metre or so at most.
+    const left = await heist<{ x: number; y: number; z: number }>(`heist.others().find(({ who }) => who === '${whose[i]}').at`);
+    assert.ok(Math.hypot(left.x - end.x, left.z - end.z) < 0.7, `the ${whose[i]} left at ${JSON.stringify(left)}, and not by ${JSON.stringify(end)}`);
+    last.set(whose[i], left);
+  }
   if (i < count - 1) {
     if (await letBatIn(page)) step('the bat flies in, and its beat goes on from the window');
     // The picture is of whoever is next, where they were, and the next beat's line.
