@@ -30,6 +30,7 @@ parser.add_argument('--samples', type=int, default=96)
 parser.add_argument('--crew')
 parser.add_argument('--only', default='room,front')
 parser.add_argument('--lights', default='candle,fire,moon')
+parser.add_argument('--above', action='store_true', help='only the table from straight over the plan, for the plan between the scenes')
 args = parser.parse_args(argv)
 os.makedirs(args.folder, exist_ok=True)
 
@@ -736,6 +737,35 @@ def front_box():
     xs, ys = [place.x for place in seen], [place.y for place in seen]
     return [max(0, min(xs) - 0.008), max(0, min(ys) - 0.012), min(1, max(xs) + 0.008), min(1, max(ys) + 0.012)]
 
+
+if args.above:
+    # The same way up as the sheet lies, for the page to draw on it: `tall` metres of the table from the picture's foot to its top.
+    above = PLACES['above']
+    blue = bpy.data.materials.new('blueprint')
+    blue.use_nodes = True
+    blue.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.032, 0.13, 0.35, 1)
+    blue.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.85
+    for thing in collections['front'].objects:
+        if thing.get('part') == 'plan':
+            thing.data.materials.clear()
+            thing.data.materials.append(blue)
+    camera.location = Vector((*PLAN['at'], TABLE['top'] + above['over']))
+    camera.rotation_euler = (0, 0, PLAN['turn'])
+    lens.sensor_fit = 'VERTICAL'
+    lens.angle = 2 * math.atan(above['tall'] / 2 / above['over'])
+    render = scene.render
+    render.resolution_x, render.resolution_y = args.wide, round(args.wide / above['aspect'])
+    for layer in ('room', 'front'):
+        for thing in collections[layer].objects:
+            thing.visible_camera = True
+    for name in args.lights.split(','):
+        for other, group in lamps.items():
+            for lamp in group:
+                lamp.hide_render = other != name
+        render.filepath = os.path.join(args.folder, f'above-{name}.exr')
+        bpy.ops.render.render(write_still=True)
+        print('made above', name, flush=True)
+    sys.exit()
 
 FRONT = front_box()
 with open(os.path.join(args.folder, 'shapes.json'), 'w') as file:

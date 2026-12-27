@@ -57,6 +57,7 @@ export const heist = feature({
       }
     };
     const place = new THREE.Matrix4();
+    const grown = new THREE.Vector3();
     return {
       object,
       move() {
@@ -64,10 +65,12 @@ export const heist = feature({
         const play = heistInPlay(dressed);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
-        for (const { kind, at, turn = 0, isTaken } of play?.things ?? []) {
+        for (const { kind, at, turn = 0, isTaken, carried } of play?.things ?? []) {
           const mesh = kind === 'Crown' ? undefined : meshes.get(kind);
-          if (!mesh || isTaken || mesh.count >= MOST) continue;
-          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turn).setPosition(at.x, at.y, at.z));
+          if (!mesh || (isTaken && !carried) || mesh.count >= MOST) continue;
+          // Taken, but still to be seen in the paws that take it.
+          const { x, y, z, turn: turned = turn, size = 1 }: { x: number; y: number; z: number; turn?: number; size?: number } = carried ?? at;
+          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turned).scale(grown.setScalar(size)).setPosition(x, y, z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
         // The crown is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after

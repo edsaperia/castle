@@ -1,5 +1,5 @@
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
-import { blueprintOf } from './castle/blueprint';
+import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
@@ -21,6 +21,7 @@ import { createFollowCamera, type FollowCamera, type FollowView } from './player
 import { animalNamed, fetchCrew } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
+import { createScenes } from './heist/scenes/scenes';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
@@ -129,6 +130,15 @@ let follow: FollowCamera | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
+/** The change from one scene of the heist to the next (src/heist/scenes/). */
+const scenes = createScenes({
+  level: () => castle?.level,
+  blueprint: () => blueprint,
+  paws: () => fox.pawsAt(),
+  goOn: () => heistPlay.goOn(),
+  over: () => heistPlay.changed(),
+}, canvas);
+let blueprint: Blueprint | undefined;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
@@ -291,7 +301,11 @@ async function build(seed: number) {
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed, isHeist });
-    planned.then((plan) => { if (own === latest) { sheet.draw(blueprintOf(plan)); opening.planned(plan); } }, () => {});
+    planned.then((plan) => {
+      if (own !== latest) return;
+      sheet.draw(blueprint = blueprintOf(plan));
+      opening.planned(plan);
+    }, () => {});
     void workshop.make('terrain', { recipe, seed }).catch(() => {});
     // The flags first, which are soon painted, for the land takes until the stone is ready.
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
@@ -553,6 +567,7 @@ function walkAndDraw(now: number) {
     const isClimbing = opening.climb(walk, seconds, wish);
     const isInMinigame = !isClimbing && minigames.isPlaying;
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
+    else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
@@ -560,10 +575,15 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    // One scene is done and the next is somebody else's. The one who took the thing is seen to: no sooner is it said to be taken.
+    if (heistPlay.isChanging && !scenes.isPlaying && blueprint && seenFrom) {
+      const change = heistPlay.changeWith(blueprint.extent);
+      if (change) scenes.begin(change, seenFrom, walk.player, motion!.facing);
+    }
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
-    const isThird = settings.view === 'third' || isInMinigame || isClimbing;
+    const isThird = settings.view === 'third' || isInMinigame || isClimbing || scenes.isPlaying;
     // Aiming down the sights: where the crosshair is, as the fox's own eye sees it.
     const isAiming = abilities.isOn && abilities.isAiming && !isInMinigame;
     const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
@@ -572,10 +592,10 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    const doing = (isClimbing ? opening.doing : undefined) ?? acts.doing;
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && { took }) });
+    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && !scenes.isPlaying && { took }) });
     const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
-    const seen = isClimbing ? ownView : minigames.view(ownView, seconds);
+    const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : minigames.view(ownView, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
@@ -594,12 +614,17 @@ function walkAndDraw(now: number) {
     drawOthers(shown, isClimbing);
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
-    if (cut && !cut.isPlaying) view.redrawNext();
+    const isLeaving = cut !== undefined && !cut.isPlaying;
+    const sceneCut = scenes.takeCut();
+    if (isLeaving || sceneCut) view.redrawNext();
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
       heistPlay.beginCut();
       cutView.play(cut.kind, `The ${cut.to}`, cut.side);
+    } else if (sceneCut) {
+      cutCopied = cutView.capture(canvas);
+      cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);
     } else if (cutView.isPlaying) {
       // By the walk's time, which only a playtest or a check holds still, to look at a transition half way.
       const phase = cutView.advance(seconds);
@@ -742,6 +767,7 @@ Object.assign(window, {
     /** Puts the cut playing part of its way, to look at it: with the castle held, it stays there. */
     seekCut(t: number) { cutView.seek(t); },
     minigames,
+    scenes,
     music: heistMusic,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
     hold(on: boolean) { isHeld = on; },

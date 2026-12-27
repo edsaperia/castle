@@ -1,0 +1,57 @@
+// How far a heist has got, for the plan on the tavern's table between two scenes: the ways walked, what was taken and
+// where, who is next and where they are, and every scene there is, done or to come. Plain data, on the blueprint's sheet.
+import type { Blueprint } from '../../castle/blueprint';
+import type { NavGraph } from '../../guards/navigation';
+import type { ThingKind } from '../../play/carry';
+import type { CrewName } from '../ask';
+import type { Plan } from '../plan';
+
+/** A place on a blueprint's sheet, whose gate is at its foot: the plan's x and y turned by an eighth. */
+export type OnSheet = readonly [u: number, v: number];
+export const onSheet = (x: number, y: number): OnSheet => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
+
+/** The way of one scene, with what was taken at its end. */
+export interface Way { readonly who: CrewName; readonly line: readonly OnSheet[]; readonly thing?: ThingKind; readonly isCrown: boolean }
+/** One scene in the row of them all. */
+export interface Mark { readonly who: CrewName; readonly round: number; readonly state: 'done' | 'now' | 'next' | 'to come'; readonly isCrown: boolean }
+
+export interface Progress {
+  /** The scenes done, in order; the last is the one just played. */
+  readonly ways: readonly Way[];
+  readonly marks: readonly Mark[];
+  /** Who is next, where they are on the sheet, and the first of their way. */
+  readonly next?: { readonly who: CrewName; readonly at: OnSheet; readonly floor: number };
+  /** How far across the castle is, to draw things by. */
+  readonly extent: Blueprint['extent'];
+}
+
+/** `done` is the number of beats done. `spots` is where each of the crew stands, in the drawing's coordinates. */
+export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' | 'y'>, spotOf: (who: CrewName) => { x: number; y: number; z: number } | undefined, extent: Blueprint['extent']): Progress {
+  const ways = plan.beats.slice(0, done).map(({ who, route, item }): Way => ({
+    who,
+    line: [...route.path.map((id) => onSheet(graph.x[id], graph.y[id])), ...(item ? [onSheet(item.at.x, -item.at.z)] : [])],
+    ...(item ? { thing: item.kind } : {}),
+    isCrown: item?.kind === 'Crown',
+  }));
+  const next = plan.beats[done];
+  const at = next && spotOf(next.who);
+  return {
+    ways, extent,
+    marks: plan.beats.map(({ who, round = 1, item }, i) => ({ who, round, isCrown: item?.kind === 'Crown', state: i < done - 1 ? 'done' : i === done - 1 ? 'now' : i === done ? 'next' : 'to come' })),
+    ...(at ? { next: { who: next.who, at: onSheet(at.x, -at.z), floor: Math.floor(at.y / 2 + 0.2) + 1 } } : {}),
+  };
+}
+
+/** The first part of a line, `share` of its length. */
+export function partOf(line: readonly OnSheet[], share: number): OnSheet[] {
+  if (line.length < 2 || share >= 1) return [...line];
+  const lengths = line.slice(1).map(([u, v], i) => Math.hypot(u - line[i][0], v - line[i][1]));
+  let left = lengths.reduce((sum, one) => sum + one, 0) * Math.max(0, share);
+  const part: OnSheet[] = [line[0]];
+  for (let i = 0; i < lengths.length && left > 0; i++) {
+    const k = lengths[i] ? Math.min(1, left / lengths[i]) : 1;
+    part.push([line[i][0] + (line[i + 1][0] - line[i][0]) * k, line[i][1] + (line[i + 1][1] - line[i][1]) * k]);
+    left -= lengths[i];
+  }
+  return part;
+}

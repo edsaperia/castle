@@ -100,6 +100,18 @@ def strokes(pictures, guide, radius):
     return out / mass[..., None]
 
 
+if os.path.exists(os.path.join(args.folder, 'above-candle.exr')):
+    # The table from straight over the plan (room.py --above): one picture, lit as the page lights the room, for nothing moves in it.
+    burns = {'candle': 2.3, 'fire': 0.5, 'moon': 1.2}
+    lit = sum(read(f'above-{light}')[..., :3] * burns[light] for light in LIGHTS)
+    root = np.cbrt(np.maximum(lit, 0))
+    painted = strokes(root, np.sqrt(np.clip(lit @ np.array([0.3, 0.55, 0.15], np.float32), 0, 1.5)), args.strokes * lit.shape[1] / 2048 * 0.55) ** 3
+    # Bright wax rolls off, and does not burn out.
+    painted = np.where(painted > 0.6, 0.6 + 0.4 * (1 - np.exp(-(painted - 0.6) / 0.4)), painted)
+    eye = np.where(painted <= 0.0031308, painted * 12.92, 1.055 * np.power(np.maximum(painted, 1e-6), 1 / 2.4) - 0.055)
+    Image.fromarray(np.clip(eye * 255 + np.random.default_rng(3).normal(0, 0.5, eye.shape[:2])[..., None] + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(args.out, 'above.webp'), quality=min(args.quality, 84), method=6)
+    raise SystemExit(f"above.webp: {os.path.getsize(os.path.join(args.out, 'above.webp')) / 1024:.1f} kB")
+
 meta = {'pictures': {}}
 with open(os.path.join(args.folder, 'shapes.json')) as file:
     shapes = json.load(file)

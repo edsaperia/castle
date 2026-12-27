@@ -4,7 +4,7 @@
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, type NavGraph } from '../guards/navigation';
-import type { Player } from '../player/movement';
+import { placePlayer, type Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
@@ -24,6 +24,11 @@ import type { CutPhase } from './cutView';
 import type { CrewName } from './ask';
 import type { Beat, Plan, Start } from './plan';
 import type { ThingKind } from '../play/carry';
+import type { Change } from './scenes/scenes';
+import { progressOf } from './scenes/progress';
+import { doneWords, nextWords } from './scenes/words';
+import { LATE } from './cuts';
+import type { Blueprint } from '../castle/blueprint';
 
 export interface HeistPlay {
   readonly isOn: boolean;
@@ -59,6 +64,13 @@ export interface HeistPlay {
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
+  /** A scene is done and the next is somebody else's: the change to it, for the page to play (scenes/scenes.ts), and until then the clock waits. `extent` is the blueprint's. */
+  changeWith(extent: Blueprint['extent']): Change | undefined;
+  /** A change waits to be played, or is. */
+  readonly isChanging: boolean;
+  /** The player becomes the next of the crew, facing the way they are to go; and the change is over. */
+  goOn(): void;
+  changed(): void;
   /** Once the heist is over, whether the others are still being looked at, one after another. */
   readonly isLastLooking: boolean;
   /** While a cut waits or plays, the controls are let go and the clock waits. */
@@ -176,6 +188,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let game: { beat: number; isOver: boolean } | undefined;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   let cut: Cut | undefined;
+  /** The scene done, by its beat, and whether the next of the crew is played already. */
+  let changing: { beat: number; player: Player; isOn: boolean } | undefined;
   let met = new Set<CrewName>();
   let lastLooks: CrewName[] = [];
   let looking = 0;
@@ -191,7 +205,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     plan = made && paced(made, HARDNESS[hardness.now].times);
     guiding = undefined;
     arrived = undefined;
-    [cut, lastLooks, looking] = [undefined, [], 0];
+    [cut, changing, lastLooks, looking] = [undefined, undefined, [], 0];
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
     toTheStart(isAgain);
@@ -240,6 +254,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     playAs(who, spots.get(who));
   }
 
+  /** The way one of the crew is to go from where they are, as a yaw: along the first few steps of a beat's way. */
+  function wayFrom(who: CrewName, beat: number): number {
+    const at = spots.get(who);
+    const path = plan?.beats[beat]?.route.path;
+    if (!at || !path || !graph) return at?.yaw ?? 0;
+    const step = path.find((id) => Math.hypot(graph!.x[id] - at.x, graph!.y[id] + at.z) > 0.6) ?? path.at(-1)!;
+    return Math.atan2(at.x - graph.x[step], at.z + graph.y[step]);
+  }
+
   /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
   function placeMore() {
     if (!placing || !plan) return;
@@ -273,7 +296,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     game = undefined;
     if (playing) playAs();
     [seeking, openingClimb] = [undefined, undefined];
-    [cut, lastLooks, looking] = [undefined, [], 0];
+    [cut, changing, lastLooks, looking] = [undefined, undefined, [], 0];
     [graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
     hud.hide();
@@ -313,7 +336,35 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     get cut() { return cut; },
-    get isCutting() { return cut !== undefined; },
+    get isCutting() { return cut !== undefined || changing !== undefined; },
+    get isChanging() { return changing !== undefined; },
+    changeWith(extent) {
+      if (!changing || changing.isOn || !plan || !playing || !graph || !names || !changing.player.standing) return undefined;
+      const { beat } = changing;
+      const to = plan.beats[beat + 1].who;
+      const late = behind(plan, clock);
+      const item = plan.beats[beat].item;
+      const at = spots.get(to);
+      const room = at && castle ? roomOf(placePlayer(at.x, at.y, at.z, at.yaw)) : undefined;
+      return {
+        from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE,
+        kind: choice !== 'moment' ? choice : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
+        thing: item && things.find((one) => one.at === item.at),
+        progress: progressOf(plan, beat + 1, graph, (who) => spots.get(who), extent),
+        words: [doneWords(plan, beat, names), nextWords(plan, beat + 1, room, names)],
+      };
+    },
+    goOn() {
+      if (!changing || changing.isOn || !plan || !seen) return;
+      changing.isOn = true;
+      const { who } = plan.beats[changing.beat + 1];
+      const at = spots.get(who);
+      if (at) spots.set(who, { ...at, yaw: wayFrom(who, changing.beat + 1) });
+      goOnAs(who, seen);
+      met.add(who);
+      guiding = undefined;
+    },
+    changed() { changing = undefined; },
     get isLastLooking() { return clock.state === 'done' && (cut !== undefined || lastLooks.length > 0); },
     beginCut() {
       if (!cut || cut.isPlaying) return;
@@ -378,6 +429,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan) return;
       placeMore();
       if (game && !game.isOver) return;
+      // Between two scenes: the clock and the guide wait for the change.
+      if (changing) {
+        if (!changing.isOn) changing.player = player;
+        hud.show(plan, clock, [], undefined, '');
+        return;
+      }
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
         hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, the ${cut.to}…` : before);
@@ -424,8 +481,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // The next beat is somebody else's: the player goes on as them, the place just reached still said.
       const next = plan.beats[clock.beat]?.who;
       if (playing && next && next !== playing && clock.state === 'running') {
-        cutTo(next, player);
-        hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), { words: `Meanwhile, the ${next}…`, mood: 'go', arrived: arrived?.words });
+        changing = { beat: beatBefore, player, isOn: false };
+        arrived = undefined;
         return;
       }
       // Before they set out, the first line, as the player stands and faces there: told anew each picture, for nothing is done yet.
