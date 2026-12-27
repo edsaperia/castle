@@ -2,6 +2,7 @@
 import type { CrewName } from '../ask';
 import { CROWNED, NAMES } from '../crewNames';
 import { called, type NamedRoom } from '../places';
+import { SLEEPER_SAYS } from '../lightSleeper';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
 import { justDone } from './progress';
@@ -39,7 +40,7 @@ const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
 /** Of the crown, by whoever passes it before its time. */
 export const LATER = 'The crown. That one is for last.';
 /** And when the wall is climbed, and the first beat is somebody else's. */

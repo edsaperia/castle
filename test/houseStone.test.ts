@@ -37,9 +37,13 @@ describe('a castle that is nobody’s', () => {
   it('is what a house without a stone of its own has', () => { for (const house of [undefined, 'none', 'nod', 'fleece']) expect(stoneOf(house)).toBe(USUAL_STONE); });
 });
 
+/** The pictures of each castle's stone, painted once for all the tests here: painting is what takes the time. */
+const painted = new Map<HouseStone, Map<MaterialName, SurfacePicture>>();
+const pictureOf = (stone: HouseStone, name: MaterialName) => painted.get(stone)?.get(name) ?? surfacePicture(tilingSurface(name, 1, stone));
+
 describe.each(CASTLES.map(({ name, recipe }) => [name, stoneOf(recipe.house)] as [string, HouseStone]))('%s', (_, stone) => {
   const pictures = new Map<MaterialName, SurfacePicture>();
-  beforeAll(() => { for (const name of BUILT_OF) pictures.set(name, surfacePicture(tilingSurface(name, 1, stone))); });
+  beforeAll(() => { for (const name of BUILT_OF) pictures.set(name, surfacePicture(tilingSurface(name, 1, stone))); painted.set(stone, pictures); });
 
   it('has stone, floors and roofs of its own, as large as the usual ones and covering as much', () => {
     expect(stone).not.toBe(USUAL_STONE);
@@ -67,7 +71,7 @@ describe('the seven castles', () => {
   it('can be told apart by their walls, and by their roofs', () => {
     const kinds = CASTLES.map(({ recipe }) => stoneOf(recipe.house));
     for (const name of ['Ashlar wall', 'Roof slates'] as const) {
-      const colours = kinds.map((stone) => averageOf(tilingSurface(name, 1, stone)));
+      const colours = kinds.map((stone) => averageOf(pictureOf(stone, name)));
       colours.forEach((one, i) => colours.slice(i + 1).forEach((other) => expect(apart(one, other)).toBeGreaterThan(8)));
     }
     // By the size of their stones too: no two have as many to a wall.

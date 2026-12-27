@@ -8,7 +8,7 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `gateHall`: the hall behind the front gate, where every route starts.
  * - `topRoom`: the special destination room on the top floor, where every route ends.
  * - `destinationRoom`: any other room the topology asks for.
- * - `greatHall`, `chamber`: rooms of the castle's own, on no route. A great hall is two floors high, or up to four in a
+ * - `greatHall`, `chamber`: rooms of the castle's own, on no route, but for a hall that a heist asked for as the castle's grand feature. A great hall is two floors high, or up to four in a
  *   castle of large or grand rooms. There a chamber may also be one that a route goes through (`isWayThrough`).
  * - `towerRoom`: a chamber that is one octagon.
  * - `corridor`: a way between rooms, one cell wide. A junction or waypoint of the topology is one cell of it.
@@ -41,6 +41,8 @@ export interface Room {
   connection: { from: string; to: string } | null;
   /** Only for a stop of a critical route, or its dungeon: what it is to be furnished for. */
   purpose?: RoomPurpose;
+  /** Only for a tower that is a castle's grand feature: how many storeys it goes on over the plan's floors, open all the way up. */
+  rises?: number;
 }
 
 /** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
@@ -287,8 +289,9 @@ export interface Dungeon {
  * else of the castle does so.
  */
 export interface ClimbingTower {
-  /** Its chambers, from the one with the door to the wall-walk to the one whose window is climbed to, and its stair. */
+  /** Its chambers, from the one with the door to the wall-walk to the highest, the one of them whose window is climbed to, and its stair. */
   rooms: string[];
+  window: string;
   stair: string;
   /** Three along the wall, or two, and then as many more before them. On the floors below `entry` they are solid. */
   cells: string[];

@@ -20,7 +20,7 @@ export const COUNT_NAMES = [
 ] as const;
 /** What only an address names, and the form does not. */
 const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches'], ['crossings', 'crossings']] as const;
-const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower']] as const;
+const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower'], ['feature', 'grandFeature']] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 
 export function readAddress(search: string): Address {

@@ -31,7 +31,7 @@ export function opening(place: BoxPlace, lid: Lid, round: Round, seed: number): 
     const back = run.since === undefined ? 0 : ease((run.since - (OPENS.over - GOES_BACK)) / GOES_BACK);
     const k = Math.min(ease((waited - WAITS) / COMES_IN), 1 - back);
     // From part of the way in, the eye is where Mouse's own head is.
-    return { ...evenly(behind, over, k), ...(k > 0.2 && { distance: 0 }) };
+    return { ...evenly(behind, over, k, { x: at.x, y: at.y + TOP, z: at.z }), ...(k > 0.2 && { distance: 0 }) };
   }
   return {
     round,

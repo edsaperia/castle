@@ -9,6 +9,7 @@ import { buttresses } from './features/buttresses';
 import { chapel } from './features/chapel';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
+import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
 import { crypts } from './features/crypts';
@@ -47,6 +48,7 @@ export const FEATURES: readonly AnyFeature[] = [
   stairs,
   bridgePiers,
   greatArches,
+  bells,
   corbelledTowers,
   overChannel,
   wideHalls,

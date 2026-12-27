@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightByCarried } from '../../castle/carriedLight';
 import { metres as m } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { along, type ThingKind } from './course';
+import { along } from '../way';
+import type { ThingKind } from './course';
 import { BODY } from './measures';
 import type { SwingRun } from './swing';
 
@@ -106,9 +107,9 @@ export function createSwingView({ group, carried }: MinigameStage, { course }: S
         halo.position.copy(ring.position);
         const isNow = run.isNear || ahead?.isGood === true;
         const material = ring.material as THREE.MeshBasicMaterial;
-        material.color.copy(isNow ? GOOD : COOL);
+        material.color.copy(run.isLate ? WARM : isNow ? GOOD : COOL);
         material.opacity = isNow ? 1 : 0.65;
-        ring.scale.setScalar(m(0.55 + (run.isNear ? 0.12 * Math.sin(time * 22) : 0.03 * Math.sin(time * 4))));
+        ring.scale.setScalar(m(0.55 + (run.isNear ? 0.12 * Math.sin(time * (run.isLate ? 40 : 22)) : 0.03 * Math.sin(time * 4))));
         halo.scale.setScalar(m(2.2));
         (halo.material as THREE.SpriteMaterial).opacity = 0.5;
       }

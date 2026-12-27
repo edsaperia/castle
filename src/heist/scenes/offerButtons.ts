@@ -48,7 +48,7 @@ export function createOfferButtons(box: HTMLElement, answer: (way: Answer) => vo
         said = asks;
         own[0].replaceChildren(line('Leave', 'offer-title'), line(asks.held, 'offer-what'));
         own[1].replaceChildren(line('Go deeper', 'offer-title'), line(asks.next, 'offer-what'), line(asks.risk, 'offer-risk'));
-        time.textContent = asks.time;
+        time.replaceChildren(line(asks.time, 'offer-left'), line('The clock waits for you', 'offer-stands'));
       }
       row.hidden = false;
       document.body.classList.add('offer-asked');

@@ -33,6 +33,12 @@ export function createCogsEars(run: CogsRun, at: Vec): () => HeardAt[] {
         back: () => add('put down', 0.5, 1.5 * size),
         helped: () => add('bow is ready', 1, 0.9 * size),
         runs: () => add('bow winds', 1, 1.4),
+        // The chain comes up over its wheel, a link at a time, and the bars knock home.
+        lifts: () => { for (let i = 0; i < 9; i++) add('bow is ready', 0.9, 0.6 + 0.02 * i, 0.18 * i); add('board creaks', 0.6, 0.6); },
+        up() {
+          add('hook bites', 1.4, 0.45);
+          add('sack lands', 0.9, 0.7);
+        },
         strikes: () => add('clean spring', 1.2, 1),
       };
       SOUNDS[kind]();
