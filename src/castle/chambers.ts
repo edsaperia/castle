@@ -96,8 +96,9 @@ export class RoomFloor {
   private readonly beyond: { door: number; gap: number }[] = [];
   /** For each stretch of floor in `used`, the places on it. */
   private readonly uses: number[][] = [];
-  /** Round each of its cells. */
+  /** Round each of its cells, and round those a route goes through in a chamber that is on the way. */
   private readonly outlines: Point[][];
+  private readonly walked: Point[][] = [];
   private taken = 0;
 
   constructor({ storeys, room, hasWindow, lamps, leaves }: FloorOptions) {
@@ -149,6 +150,7 @@ export class RoomFloor {
         for (const [one, other] of [[spot.cell, next.cell], [next.cell, spot.cell]]) {
           if (!cells.has(one)) continue;
           const cell = storeys.cells.get(one)!;
+          if (isWayThrough(room)) this.walked.push(cell.sides.map(({ from }) => from));
           // Beside an octagon several of its sides can be to the same cell. The way is through the longest.
           const [side] = cell.sides.filter(({ beyond }) => beyond === other).sort((a, b) => b.length - a.length);
           if (side) this.kept.push(strip([...cell.centre], [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2], ROUTE));
@@ -219,10 +221,10 @@ export class RoomFloor {
   }
 
   /** Asked of every place on the floor, so it makes no lists. */
-  private isInside(at: Point): boolean {
+  private isInside(at: Point, outlines = this.outlines): boolean {
     const x = at[0];
     const y = at[1];
-    for (const outline of this.outlines) {
+    for (const outline of outlines) {
       let is = false;
       for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
         const a = outline[i];
@@ -325,11 +327,14 @@ export class RoomFloor {
     return undefined;
   }
 
-  /** Stands a piece out on the floor, as near the room's middle as it goes, with room to walk all round. */
+  /**
+   * Stands a piece out on the floor, as near the room's middle as it goes, with room to walk all round. In a chamber that
+   * is on the way, not in a cell that a route goes through.
+   */
   amid(size: { width: number; depth: number; height: number; front: number }, ways: readonly number[]): { at: Point; facing: number } | undefined {
     const all = [...this.free.keys()].filter((i) => this.free[i]).map((i) => this.placeOf(i));
     const middle = all.reduce<Point>(([x, y], at) => [x + at[0] / all.length, y + at[1] / all.length], [0, 0]);
-    const from = all.filter((_, i) => i % 4 === 0).map((at) => ({ at, far: Math.hypot(at[0] - middle[0], at[1] - middle[1]) })).sort((a, b) => a.far - b.far);
+    const from = all.filter((at, i) => i % 4 === 0 && !this.isInside(at, this.walked)).map((at) => ({ at, far: Math.hypot(at[0] - middle[0], at[1] - middle[1]) })).sort((a, b) => a.far - b.far);
     for (const { at: [x, y] } of from.slice(0, 120)) {
       for (const facing of ways) {
         const back: Point = [x - (Math.cos(facing) * size.depth) / 2, y - (Math.sin(facing) * size.depth) / 2];

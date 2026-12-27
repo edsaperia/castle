@@ -55,6 +55,7 @@ export function layRouteRooms({ building, floor, sizes, isHalf, isFree, isOurs }
     if (on !== floor) continue;
     for (const [from, to] of [[one, other], [other, one]]) ways.set(from, [...(ways.get(from) ?? []), to]);
   }
+  const isOpen = (one: number, other: number) => ways.get(one)?.includes(other) ?? false;
   /** The corridors' cells that can still be made rooms. */
   const left = new Set<number>();
   const corridors = rooms.flatMap(({ kind, floor: on, cells }, index) => (kind === 'corridor' && on === floor && cells.length > 0 ? [index] : []));
@@ -124,7 +125,7 @@ export function layRouteRooms({ building, floor, sizes, isHalf, isFree, isOurs }
     if (building.keptBy(part) === null || (part.some(isOnLine) && !part.every(isOnLine))) return false;
     const group = grown(part, Math.max(FEWEST.cells, part.length + FEWEST.new, wantedAt(part)));
     if (group.length < FEWEST.cells || group.length < part.length + FEWEST.new) return false;
-    made.push(...building.partRoom(floor, group, 'chamber'));
+    made.push(...building.partRoom(floor, group, 'chamber', isOpen));
     for (const cell of building.withImages(part)) left.delete(cell);
     return true;
   }
@@ -136,7 +137,7 @@ export function layRouteRooms({ building, floor, sizes, isHalf, isFree, isOurs }
     if (kind !== 'destinationRoom' || on !== floor || floorsHigh > 1 || cells.length === 0 || cells.length > CLOSET) return;
     if (rooms[index].cells.length === 0 || cells.some((cell) => kept.has(cell) || !isOurs(cell))) return;
     const group = grown(cells, FEWEST.cells);
-    if (group.length > cells.length) made.push(...building.partRoom(floor, group, kind));
+    if (group.length > cells.length) made.push(...building.partRoom(floor, group, kind, isOpen));
   });
 
   // Then where ways meet, with a cell of each way.
@@ -193,7 +194,7 @@ export function layRouteRooms({ building, floor, sizes, isHalf, isFree, isOurs }
       }
       return [stretch];
     });
-    for (const stretch of stretches.slice(1)) if (owners[stretch[0]] === index) made.push(...building.partRoom(floor, stretch, 'corridor'));
+    for (const stretch of stretches.slice(1)) if (owners[stretch[0]] === index) made.push(...building.partRoom(floor, stretch, 'corridor', isOpen));
   }
   return made;
 }

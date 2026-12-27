@@ -101,6 +101,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **pinnacle**: a small spired pier on a tower's corner.
 - **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
 - **high bridge**: a walkway on one arch between two towers.
+- **rooms in sequence**: rooms that a route walks through one after another, made of its corridor and the free cells beside it, in castles with large or grand rooms. One is a **way through** (`isWayThrough`).
 - **junction** / **waypoint**: in a topology, a place where paths meet or split / where a path just goes on, such as the foot or head of a stair.
 - **top room**: the special destination room on the top floor.
 - **material**: a surface made by code from a seed, such as *ashlar wall*; most repeat without a seam. **brushwork**: the short strokes every texture is painted over with.

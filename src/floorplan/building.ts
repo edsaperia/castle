@@ -328,10 +328,10 @@ export class Building {
   /**
    * Takes cells from the rooms of one floor that have them, and any free ones, and makes them a room of their own: and
    * the same for their images. It stands for the one place that was among them, or else for the first cell's connection.
-   * The ways that its cells had stay as they are, and every two cells of it side by side are open to each other. Which
-   * rooms were made.
+   * The ways that its cells had stay as they are, `isOpen` says which, and every two cells of it side by side are open to
+   * each other. Which rooms were made.
    */
-  partRoom(floor: number, cells: readonly number[], kind: RoomKind): number[] {
+  partRoom(floor: number, cells: readonly number[], kind: RoomKind, isOpen: (one: number, other: number) => boolean): number[] {
     const { rooms, lattice } = this;
     const owners = this.owner[floor];
     const made: number[] = [];
@@ -345,14 +345,12 @@ export class Building {
       for (const cell of own) owners[cell] = index;
       made.push(index);
     });
-    const isMade = new Set(made);
-    const open = new Set(this.openings.flatMap(({ floor: on, one, other }) => (on === floor && isMade.has(owners[one]) ? [`${one} ${other}`, `${other} ${one}`] : [])));
     for (const index of made) {
       for (const one of rooms[index].cells) {
         const [a, b] = [lattice.a(one), lattice.b(one)];
         const across = this.octagons.has(one) ? [lattice.at(a + 1, b + 1), lattice.at(a + 1, b - 1)].filter((n) => this.octagons.has(n)) : [];
         for (const other of [lattice.neighbours[one][0], lattice.neighbours[one][1], ...across]) {
-          if (other >= 0 && owners[other] === index && !open.has(`${one} ${other}`)) this.openings.push({ floor, one, other });
+          if (other >= 0 && owners[other] === index && !isOpen(one, other)) this.openings.push({ floor, one, other });
         }
       }
     }

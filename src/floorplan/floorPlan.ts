@@ -37,7 +37,7 @@ export interface Room {
 }
 
 /** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */
-export const isWayThrough = ({ kind, place, connection }: Pick<Room, 'kind' | 'place' | 'connection'>): boolean => kind === 'chamber' && (place !== null || connection !== null);
+export const isWayThrough = ({ kind, place, connection }: Pick<Room, 'kind' | 'place' | 'connection'>): boolean => kind === 'chamber' && Boolean(place || connection);
 
 /** One cell on one floor. */
 export interface Spot {
