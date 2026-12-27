@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
+import { settle } from '../src/castle/wish';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { buildNavGraph, clearJoins, reachable, type NavGraph } from '../src/guards/navigation';
@@ -83,9 +84,26 @@ describe('a heist written before its castle', () => {
     }
     expect(heistRecipe(DEMO_RECIPE, 3)).toEqual({ ...DEMO_RECIPE, criticalRoute: writeAsk(3) });
   });
+
+  it('gives up great towers inside two rings of walls, and great arches too over a river, but no more', () => {
+    const grand = (recipe: RecipeRequest) => { const { greatTowers, greatArches, magic } = heistRecipe({ ...DEMO_RECIPE, magic: 2, ...recipe }, 3); return [greatTowers, greatArches, magic]; };
+    expect(grand({ curtainWall: 'concentric' })).toEqual([0, 2, 2]);
+    expect(grand({ siteKind: 'river' })).toEqual([0, 0, 2]);
+    // Magic has nothing left to hold up without the stairwell.
+    expect(grand({ siteKind: 'river', stairwells: 0 })).toEqual([0, 0, 0]);
+    expect(grand({ curtainWall: 'octagonal' })).toEqual([2, 2, 2]);
+  });
 });
 
 describe('a castle for a heist', () => {
+  // Each of these gave one beat of seven or eight while its great towers, or its great arches, had the space.
+  it.each([1, 32, 34])('has most of its beats, whatever the page rolls: castle %i', (seed) => {
+    const plan = planFor(settle({}, seed), seed, true).plan;
+    expect(plan.seed).toBe(seed);
+    const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
+    expect(beats.filter(({ given }) => given).length).toBeGreaterThan(beats.length / 2);
+  });
+
   // The smallest there is; and one whose bat comes in to a room that cannot be walked to.
   it.each([[12, { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 1 }], [88, { floors: 2, pathsToTopRoom: 3, otherDestinationRooms: 5 }]] as [number, RecipeRequest][])('has somewhere for each of the crew to start and something to take, however small: castle %i', (seed, recipe) => {
     const dressed = dressCastle(firstHeistPlan(recipe, seed));

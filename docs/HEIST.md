@@ -59,6 +59,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
    - No room is asked for twice, and most of the rooms that have something to pick up are asked for it.
    - `ROUNDS` in `measures.ts` is the table to tune: how many beats, how high, which rooms, and how much of each beat's allowance is left (all of it, then 80%, then 60%). The walk itself is always given its whole time.
 2. **`heistRecipe(recipe, seed)`** puts that in the castle's recipe as its `criticalRoute` ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md)). The crew are as many as the castle has paths to its top room, four at most. A castle the same all round its middle has no path for one of the crew alone, so in a heist **a symmetry holds for the outline only**.
+   In two kinds of castle something grand gives way to the heist's rooms, whatever was asked for: **great towers inside two rings of walls**, and **great arches as well over a river**. With them, a castle with two rings gave about 35% of its beats, and without, 97%; one over a river 24%, and 95%.
 3. **`firstHeistPlan`** (`src/castle/createCastle.ts`) makes the castle. One that has fewer than half of its beats is passed over for the next seed's, up to three.
 4. **The dressing** keeps every way that was given clear of furniture, and the ways out (`walksOf`, `src/castle/askedRooms.ts`).
 5. **`planFromAnswer(castle, graph, level)`** (`src/heist/fromAnswer.ts`) tells the plan from `plan.critical`, without searching: a beat in each room given, by the way given, kept to its rooms, and else by the shortest way round the crown room. It gives back the plan, the stops `dropped`, and what else is not as asked (`unkept`). In the plan:
@@ -70,4 +71,4 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 
 `makePlan` still makes a plan for a castle that was built round none. Only the tests use it now.
 
-**What castles give** (56 castles of the demo's recipe, seven of each symmetry): 97% of the beats asked for, the crown last in every one, and every one of the crew a place to start. A walker who knows only the words guessed 427 times in 401 beats, at one in eight of the rooms they passed, between 2.3 ways on average. Signs at the forks come next.
+**What castles give** (108 castles as the page rolls them, of every symmetry, wall and site): 94% of the beats asked for, four at least and mostly seven or eight, the crown last in every one, and everyone a place to start. A walker who knows only the words guessed 756 times in 770 beats, at one in nine of the rooms they passed, between 2.4 ways on average. Signs at the forks come next.

@@ -87,11 +87,23 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length): He
 }
 
 /**
+ * What takes the space that a heist's rooms need, where there is little: great towers inside two rings of walls, and
+ * great arches as well over a river, which leaves the castle no ground floor in its middle. The figures are in docs/HEIST.md.
+ */
+function madeRoomIn(recipe: RecipeRequest): RecipeRequest {
+  if (recipe.siteKind === 'river') return { ...recipe, greatTowers: 0, greatArches: 0, ...(recipe.stairwells ? {} : { magic: 0 }) };
+  if (recipe.curtainWall === 'concentric') return { ...recipe, greatTowers: 0, ...(recipe.stairwells || recipe.greatArches ? {} : { magic: 0 }) };
+  return recipe;
+}
+
+/**
  * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
  * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
  */
 export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest {
   const paths = recipe.pathsToTopRoom ?? DEFAULT_RECIPE.pathsToTopRoom;
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
-  return { ...(readRecipe(free).ok ? free : recipe), criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths)) };
+  // What can't be had together stays as it was asked for.
+  const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths)) };
 }
