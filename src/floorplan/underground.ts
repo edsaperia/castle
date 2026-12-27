@@ -27,6 +27,8 @@ const TRIED = 40;
 const CELLS = { crypt: [4, 10], cellar: [4, 7], storeRoom: [2, 3], passage: [3, 7], dip: [3, 13], sunkenFloor: 4 } as const;
 /** What is left of a chamber that gives up a corner for a stair. With `usual` rooms there are smaller ones. */
 const LEFT_OF_CHAMBER = 3;
+/** How many cells a room that a route walks through keeps. */
+const LEFT_OF_WAY_ROOM = 4;
 /** And of a court that has a house for one: 100 m². */
 const LEFT_OF_COURT = 9;
 /** A sunken hall has at least so many walls to the open, for its high windows. */
@@ -264,7 +266,7 @@ class Digger {
     if (this.sunken.some(({ room }) => room === from.id || room === own.id)) return false;
     const left = own.cells.filter((cell) => cell !== head && cell !== foot);
     if (left.length === 0) return ways.length === 1 && ways[0].between.includes(before) && ways[0].between.includes(head);
-    return ways.length === 0 && this.isConnected(left) && left.length >= (this.plan.recipe.roomSizes === 'usual' ? 1 : LEFT_OF_CHAMBER);
+    return ways.length === 0 && this.isConnected(left) && left.length >= (this.plan.recipe.roomSizes === 'usual' ? 1 : isWayThrough(own) ? LEFT_OF_WAY_ROOM : LEFT_OF_CHAMBER);
   }
 
   /** Whether a small house for a stair can stand on two cells of a court, under no balcony, with room left to go all round the rest. */

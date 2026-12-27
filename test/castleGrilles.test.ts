@@ -19,7 +19,7 @@ beforeAll(() => {
   castles = [firstPlan(DEMO_RECIPE, 1), firstPlan(DEMO_RECIPE, 12), firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' }, 7)].map((plan) => {
     const dressed = dressCastle(plan);
     // The courts' ground is the land's, which is level there.
-    return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), ...facesOf(dressed), sightlines: new Sightlines(dressed.storeys) };
+    return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), ...facesOf(dressed, true), sightlines: new Sightlines(dressed.storeys) };
   });
 }, 30_000);
 
