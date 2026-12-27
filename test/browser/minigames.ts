@@ -213,7 +213,8 @@ for (const [wide, high] of [[844, 390], [390, 844]]) {
     // Left to itself, it opens in the end, and nothing is shut then.
     await own.evaluate(() => {
       const { playing } = (window as any).castleChecks.minigames;
-      for (let i = 0; i < 60 * 120 && !playing.result; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
+      // Not to the very end, which the page has to see.
+      for (let i = 0; i < 60 * 120 && playing.run.door < 0.5; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
     });
     await own.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
     assert.match((await own.textContent('#minigame-card'))!, /^Open/);
