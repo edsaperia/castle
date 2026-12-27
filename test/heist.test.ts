@@ -214,9 +214,11 @@ describe('a plan', () => {
           [player, ticks] = [walked.player, ticks + walked.ticks];
         }
         if (beat.item) {
-          // The last few steps, straight to where the thing is within reach.
-          const walked = walkTo(level, player, beat.item.stand!.x, -beat.item.stand!.y, 0.06, `the ${beat.item.kind}`);
-          [player, ticks] = [walked.player, ticks + walked.ticks];
+          // The last few steps, to where the thing is within reach.
+          for (const spot of [...beat.item.bends ?? [], beat.item.stand!]) {
+            const walked = walkTo(level, player, spot.x, -spot.y, 0.06, `the ${beat.item.kind}`);
+            [player, ticks] = [walked.player, ticks + walked.ticks];
+          }
           expect(Math.hypot(beat.item.at.x - player.x, beat.item.at.z - player.z)).toBeLessThanOrEqual(HEIST.reach);
         }
         const seconds = ticks / TICKS_PER_SECOND;

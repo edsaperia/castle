@@ -208,7 +208,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   });
 
   /** Walks along a way of the graph as the player does, and says how many seconds it took. */
-  function follow({ path }: PlanRoute, name: string, stand?: { x: number; y: number }): number {
+  function follow({ path }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
     const [first] = path;
     const high = Number.isNaN(graph.height[first]) ? (graph.floor[first] - 1) * 2 : graph.height[first];
     let player = placePlayer(graph.x[first], high + 0.05, -graph.y[first], 0);
@@ -219,12 +219,13 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
       ticks += done.ticks;
     };
     for (const id of path) go(graph.x[id], -graph.y[id], 0.15);
-    if (stand) go(stand.x, -stand.y, 0.1);
+    // Round a table if need be, to where the thing is in reach.
+    for (const { x, y } of last) go(x, -y, 0.06);
     return ticks / TICKS_PER_SECOND;
   }
 
   it('can be played by one who never runs, each beat within its target', () => {
-    for (const { route, target, item, who, where } of told.plan.beats) expect(follow(route, `${who} to ${where.room}`, item?.stand), `${who} to ${where.room}`).toBeLessThanOrEqual(target);
+    for (const { route, target, item, who, where } of told.plan.beats) expect(follow(route, `${who} to ${where.room}`, item?.stand && [...item.bends ?? [], item.stand]), `${who} to ${where.room}`).toBeLessThanOrEqual(target);
   });
 
   it('can be left after every round, by each of the crew', () => {

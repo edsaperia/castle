@@ -6,9 +6,10 @@ import { propsOf } from '../castle/features';
 import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
+import { spotOn } from './loot';
 
 /** Something to be picked up that a room has, on what, and where its foot is in the drawing's coordinates. */
-export interface Source { kind: ThingKind; on: string; at: { x: number; y: number; z: number } }
+export interface Source { kind: ThingKind; on: string; at: { x: number; y: number; z: number }; /** How far round it is turned, to face as its table does. */ turn?: number }
 
 export interface NamedRoom {
   room: string;
@@ -45,18 +46,18 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c, room) => isCorridor(room) && (has(c, 'Landscape painting') || has(c, 'Portrait painting')), reading: { name: 'corridor with paintings', landmark: 'the paintings' } },
   { fits: (_, room) => isCorridor(room), reading: { name: 'corridor', landmark: '' } },
   { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: 'the crown on its stand' } },
-  { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Candlestick', from: ['Altar'], on: 'the altar' } } },
-  { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Goblet', from: ['Work table'], on: 'the work table' } } },
+  { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
+  { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
-  { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath' } },
-  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Goblet', from: ['Trestle table'], on: 'the long table' } } },
-  { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
-  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed' } },
+  { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath', take: { kind: 'Scent bottle', from: ['Washstand', 'Vanity', 'Console table', 'Chest'], on: 'the washstand' } } },
+  { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Salt cellar', from: ['Trestle table'], on: 'the long table' } } },
+  { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Jewelled book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
+  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
   { fits: (c) => has(c, 'Canopy bed'), reading: { name: 'canopied bedchamber', landmark: 'the canopy bed' } },
   { fits: (c) => has(c, 'Weapon rack', 2), reading: { name: 'guard room', landmark: 'the weapon racks' } },
-  { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Chess king', from: ['Chess table'], on: 'the chess table' } } },
+  { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Golden king', from: ['Chess table'], on: 'the chess table' } } },
   { fits: (c) => has(c, 'Portrait painting', 5), reading: { name: 'portrait gallery', landmark: 'the rows of portraits' } },
-  { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Book', from: ['Desk'], on: 'the desk' } } },
+  { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Astrolabe', from: ['Desk'], on: 'the desk' } } },
   { fits: (c) => has(c, 'Barrels') || has(c, 'Crates'), reading: { name: 'store room', landmark: 'the barrels and crates' } },
 ];
 
@@ -76,13 +77,12 @@ const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'corridor']);
 const FLOORS = ['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor', 'sixth floor', 'seventh floor', 'eighth floor', 'ninth floor', 'tenth floor', 'eleventh floor'];
 export const floorName = (floor: number): string => FLOORS[floor - 1] ?? `floor ${floor}`;
 
-/** Where the top of a piece is, in the drawing's coordinates: the middle of its block, at its height. */
-function topOf({ at: [x, y, z], facing, block }: Furnishing): { x: number; y: number; z: number } | undefined {
-  if (!block) return undefined;
-  const along = (block.from + block.to) / 2;
-  const aside = block.aside ?? 0;
-  const [px, py] = [x + Math.cos(facing) * along - Math.sin(facing) * aside, y + Math.sin(facing) * along + Math.cos(facing) * aside];
-  return { x: px, y: z + block.height, z: -py };
+/** Where a thing can stand on a piece, in the drawing's coordinates. */
+function placeOn({ piece: { at: [x, y, z], facing }, model }: { piece: Furnishing; model: Model }): { x: number; y: number; z: number } | undefined {
+  const spot = spotOn(model);
+  if (!spot) return undefined;
+  const [px, py] = [x + Math.cos(facing) * spot.out - Math.sin(facing) * spot.left, y + Math.sin(facing) * spot.out + Math.cos(facing) * spot.left];
+  return { x: px, y: z + spot.height, z: -py };
 }
 
 /** Every room of the castle, named, by its id. */
@@ -106,9 +106,9 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
       source = { kind: 'Crown', on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
     } else if (reading?.take) {
       const { kind, from, on } = reading.take;
-      const piece = own.find(({ model }) => from.includes(model.kind));
-      const at = piece && topOf(piece.piece);
-      if (at) source = { kind, on, at };
+      // The likeliest kind of piece first, and one of it with somewhere to stand.
+      const [found] = from.flatMap((one) => own.filter(({ model }) => model.kind === one)).flatMap((piece) => { const at = placeOn(piece); return at ? [{ at, kind: piece.model.kind, facing: piece.piece.facing }] : []; });
+      if (found) source = { kind, on: found.kind === from[0] ? on : `the ${found.kind.toLowerCase()}`, at: found.at, turn: found.facing + Math.PI / 2 };
     }
     return { room, reading, source };
   });
