@@ -1,4 +1,5 @@
 import { HOUSE_NAMES, type HouseChoice } from '../houses';
+import { MACHINE_NAMES, type MachineChoice } from '../machines/names';
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
 import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
@@ -127,6 +128,8 @@ export interface CastleRecipe {
   climbingTower: ClimbingTowerChoice;
   /** What the castle is to be remembered by (#213). A heist has a stop in it, and its room is laid out for that. Without a heist it makes no difference. */
   grandFeature: GrandFeature;
+  /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
+  machine: MachineChoice;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -172,6 +175,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   loot: 'chance',
   climbingTower: 'none',
   grandFeature: 'none',
+  machine: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -230,6 +234,7 @@ const CHOICES = {
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell'] },
+  machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },

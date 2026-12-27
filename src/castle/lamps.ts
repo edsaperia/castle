@@ -66,6 +66,14 @@ const TORCH_HEIGHT = 0.9;
 const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bath room']);
 /** Two torches of one room are at least so far apart: 5 m. */
 const TORCHES_APART = 2.5;
+/** A doorway with no lamp nearer than this, 5 m, is hard to make out at night, and so is one further than this from the torch that is hung for it. */
+const NEAR_DOOR = 2.5;
+/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. */
+const ON_SPIRAL = { near: 1.1, up: 0.25 } as const;
+/** By the doorway at the foot of a straight flight, whose first cell rises by 2 m, it is over the middle steps. */
+const UP_FLIGHT = 0.5;
+/** Rooms with sky or water over or under them, and the cells of the dungeon, stay as dark as they are. */
+const LEFT_DARK: ReadonlySet<Room['kind']> = new Set(['bridge', 'wallWalk']);
 /** From a corner's two walls to the middle of a candelabrum. */
 const FROM_WALLS = 0.24;
 /** Candelabra on a stand are met as a post this thick. */
@@ -204,6 +212,37 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     ];
   }
 
+  /** Where the ways that are walked leave a room by a doorway or an arch. */
+  const waysOut = (room: Room): { at: Point; floor: number; cell: string }[] => plan.openings.flatMap(({ floor, between, edge: [p, q] }) => {
+    const [own, others] = [0, 1].map((k) => between.filter((cell) => (storeys.at(floor, cell) === room) === (k === 0)));
+    return own.length === 1 && [...own, ...others].every((cell) => routes.has(`${floor} ${cell}`)) ? [{ at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], floor, cell: own[0] }] : [];
+  });
+
+  /**
+   * With a torch by each doorway that a way goes through and no lamp is near, for nobody is to look for the way on in the
+   * dark. The rest of the room keeps its dark corners.
+   */
+  function withWaysLit(room: Room, own: readonly Lamp[]): readonly Lamp[] {
+    if (room.openToSky || LEFT_DARK.has(room.kind) || room.purpose === 'dungeon cell') return own;
+    // A room that was asked for, a kitchen and a stable want their walls for what they are.
+    if (own.length && (room.purpose || workRooms.get(room.id))) return own;
+    const ways = waysOut(room);
+    if (!ways.length) return own;
+    const lamps = [...own];
+    const isSpiral = room.kind === 'stairTower';
+    for (const { at: [x, y], floor, cell } of ways) {
+      const isFoot = plan.stairs.some(({ kind, bottom }) => kind === 'straight' && bottom.floor === floor && bottom.cell === cell);
+      const height = (floor - 1) * FLOOR + TORCH_HEIGHT + (isSpiral ? ON_SPIRAL.up : isFoot ? UP_FLIGHT : 0);
+      if (lamps.length >= MOST_LAMPS || lamps.some(({ light }) => Math.hypot(light[0] - x, light[1] - y, light[2] - height) < NEAR_DOOR)) continue;
+      const [nearest] = room.cells.flatMap((id) => plainWalls(floor, storeys.cells.get(id)!))
+        .map((side) => ({ side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) }))
+        .filter(({ far }) => far < (isSpiral ? ON_SPIRAL.near : NEAR_DOOR)).sort((a, b) => a.far - b.far);
+      if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height));
+    }
+    if (lamps.length || room.kind === 'straightStair') return lamps;
+    return isSpiral ? torches(room, room.cells.length, room.floor + 1) : byTheWay(room, []).slice(0, 1);
+  }
+
   const lampsOf = (room: Room): Lamp[] => {
     const isLit = (share: number) => chance(`lit ${room.id}`) < share;
     // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
@@ -332,5 +371,5 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return drop === 0 || one.kind === 'Chandelier' ? one : { ...one, at: down(one.at), light: down(one.light) };
   };
 
-  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
+  return [...plan.rooms.flatMap((room) => withWaysLit(room, lampsOf(room).slice(0, MOST_LAMPS)).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
 }

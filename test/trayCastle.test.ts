@@ -63,7 +63,8 @@ for (const seed of [1, 2, 3, 9]) {
           for (let k = 0; k < 60 * 150 && !run.result; k++) { run.tick(1 / 60, { ...NOTHING_ASKED, ...asks() }); fastest = Math.max(fastest, run.pace); }
           expect(run.result, name).toBeDefined();
           if (process.env.STATS) console.log(`${name} round ${round}: ${(course.length * 2).toFixed(0)} m down ${(course.drops * 2).toFixed(0)} m, ${run.took.toFixed(0)} s of ${run.par}, loot ${run.loot}, jars ${run.smashed.size} of ${run.things.filter(({ kind }) => kind === 'jar').length}, barrels ${run.things.filter(({ kind }) => kind === 'barrels').length}, hits ${run.hits}, fastest ${(fastest * 2).toFixed(1)} m/s, ${run.result?.grade}`);
-          expect(run.loot, name).toBeGreaterThanOrEqual(3);
+          expect(run.hits, `${name}, round ${round}`).toBe(0);
+          if (round > 1) expect(run.things.some(({ kind }) => kind === 'barrels'), `${name}, round ${round}`).toBe(true);
         }
       }
     });

@@ -25,6 +25,8 @@ export const POLISHES = {
   iron: { dark: [0.04, 0.045, 0.055], middle: [0.17, 0.18, 0.2], light: [0.38, 0.39, 0.41], glint: [0.85, 0.85, 0.82], shine: 0.4, tight: 12, mirror: 0.2 },
   leather: { dark: [0.07, 0.035, 0.02], middle: [0.29, 0.165, 0.095], light: [0.45, 0.28, 0.17], glint: [0.75, 0.6, 0.45], shine: 0.12, tight: 7, mirror: 0 },
   ruby: { dark: [0.2, 0, 0.03], middle: [0.62, 0.03, 0.1], light: [0.98, 0.25, 0.28], glint: [1, 0.95, 0.95], shine: 1, tight: 40, mirror: 0.2 },
+  /** Glass with something in it, to be laid over with its colour. */
+  glass: { dark: [0.38, 0.38, 0.42], middle: [0.86, 0.86, 0.88], light: [1, 1, 1], glint: [1, 1, 1], shine: 1, tight: 30, mirror: 0.25 },
   paw: { dark: [0.42, 0.22, 0.2], middle: [0.86, 0.6, 0.55], light: [1, 0.83, 0.78], glint: [1, 0.95, 0.9], shine: 0.2, tight: 9, mirror: 0 },
   fur: { dark: [0.2, 0.17, 0.15], middle: [0.55, 0.48, 0.43], light: [0.79, 0.73, 0.67], glint: [1, 1, 1], shine: 0, tight: 5, mirror: 0 },
   /** Mouse's tunic, dark blue, and the gold of its cape. */

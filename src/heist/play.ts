@@ -14,7 +14,7 @@ import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
-import { RIDE_NAME, RIDER, rideFrom, seekRide, type RideSought } from './ride';
+import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
 import { evading } from '../minigames/evade/onPage';
 import { bonking } from '../minigames/bonk/onPage';
@@ -474,11 +474,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** The things picked up so far. */
-  const held = (): ThingKind[] => things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind);
+  const held = (): ThingKind[] => things.filter(({ isTaken, isLost }) => isTaken && !isLost).map(({ kind }) => kind);
 
   /** The best of what one of the crew has taken. */
   function loadOf(who: CrewName): ThingToTake | undefined {
-    const own = (plan?.beats ?? []).flatMap((beat) => (beat.who === who && beat.item ? things.filter((one) => one.isTaken && one.at === beat.item!.at) : []));
+    const own = (plan?.beats ?? []).flatMap((beat) => (beat.who === who && beat.item ? things.filter((one) => one.isTaken && !one.isLost && one.at === beat.item!.at) : []));
     return own.sort((a, b) => worth([b.kind]) - worth([a.kind]))[0];
   }
 
@@ -616,7 +616,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const warning = warningBetween(was, countdown.left);
     if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: countdown.left } }));
     if (countdown.left > 0) return;
-    if (game && !game.isOver) {
+    // Dog's ride down is her run for it, and goes on.
+    if (game && !game.isOver && !isRiding()) {
       minigames.stop();
       game = undefined;
     }
@@ -709,6 +710,24 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (scene !== undefined) countdown = { ...countdown, left: countdown.left + sceneSeconds(plan, scene) - given };
   }
 
+  /** Whether Dog is on her shield, or winding up to it. */
+  const isRiding = () => game !== undefined && !game.isOver && leaving !== undefined && plan?.beats[game.beat]?.game?.name === RIDE_NAME;
+
+  /** A picture of the scramble. `isRidden`: she has come down on her shield, and that was her run. Whether it is over, and the film has them out. */
+  function scrambleOn(seconds: number, player: Player, isRidden = false): boolean {
+    const now = scramble.tick(seconds, minigames.playing?.isUnstoppable);
+    tolls = now.tolls;
+    // Wherever they have got to: once they are down, if they are in the air.
+    if (!(scramble.left === 0 || isRidden) || !player.standing) return false;
+    if (game && !game.isOver) {
+      minigames.stop();
+      game = { ...game, isOver: true };
+    }
+    clock = { ...clock, state: 'done', took: [...clock.took, clock.elapsed] };
+    getAway(clock.beat, player);
+    return true;
+  }
+
   /** Dog's ride down, once it is found: in her beat out, if that has not been gone too far with. */
   function placeRide(share: number) {
     if (!seekingRide || !plan) return;
@@ -720,7 +739,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // One who has walked on meanwhile takes it from where they are.
     const found = now.value && i === clock.beat && playing === RIDER && seen ? rideFrom(now.value, seen, roomOf(seen)) : now.value;
     seekingRide = undefined;
-    if (found && i >= clock.beat) plan = { ...plan, beats: plan.beats.map((beat, k) => (k === i ? { ...beat, game: found } : beat)) };
+    if (found && i >= clock.beat) plan = { ...plan, beats: plan.beats.map((beat, k) => (k === i ? { ...beat, game: laden(found, held()) } : beat)) };
     else if (tried.wants === RIDE_NAME) gone = tried.another() ? 'no place' : 'nowhere';
   }
 
@@ -731,11 +750,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     asleep = [];
     const who = playing;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
-    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, lost: slipped = 0, isTaken, isMissed = false }) => {
+    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
       if (isMissed) missed.add(own.beat);
       // One that is being tried costs its time, and nothing else.
       const [noises, lost] = asked.isRough ? [0, 0] : [heard, slipped];
+      // What fell off the shield is lost: the least of it first, as it lay there.
+      if (asked.name === RIDE_NAME) for (const kind of fallen(asked, mistakes)) { const thing = things.find((one) => one.kind === kind && one.isTaken && !one.isLost); if (thing) thing.isLost = true; }
       clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
       // The countdown ran while it was played: only the noises, and what was lost at one go, are taken off it now.
       countdown = runDown(countdown, noises * HEIST.hush + lost);
@@ -1002,7 +1023,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get left() { return countdown.left; },
     get given() { return countdown.added?.seconds ?? 0; },
     get names() { return names; },
-    get taken() { return things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind); },
+    get taken() { return held(); },
     get room() { return here; },
     get stage() { return guiding?.words; },
     get toSay() { return toSay; },
@@ -1265,7 +1286,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (sought.done) [seekingRescue, rescue] = [undefined, sought.value];
         }
         // While the picture cuts to whoever comes, it waits.
+        // The scramble begins with the picture after the one it is blown in.
+        const wasBlown = leaving?.isBlown;
         if (!cut) count(seconds);
+        if (wasBlown && clock.state === 'running') scrambleOn(seconds, player);
         showCountdown();
         return;
       }
@@ -1331,15 +1355,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         passTheCrown(player);
         pastTheGaoler(player, room, seconds);
       }
-      if (leaving?.isBlown && clock.state === 'running') {
-        const now = scramble.tick(seconds);
-        tolls = now.tolls;
-        // Wherever they have got to, the film has them out: once they are down, if they are in the air.
-        if (scramble.left === 0 && player.standing) {
-          clock = { ...clock, state: 'done', took: [...clock.took, clock.elapsed] };
-          return getAway(clock.beat, player);
-        }
-      }
+      const isRidden = game?.beat === clock.beat && plan.beats[clock.beat]?.game?.name === RIDE_NAME;
+      if (leaving?.isBlown && clock.state === 'running' && scrambleOn(seconds, player, isRidden)) return;
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];

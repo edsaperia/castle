@@ -32,8 +32,8 @@ export const SPIRAL = 1;
 export const DIGS = { costs: metres(3.2), winds: 0.9, gives: metres(4.2), bend: 0.22 } as const;
 /** Half of what she and the shield are across. */
 export const HALF = metres(0.3);
-/** Coming at a wall sideways faster than this knocks a piece off, and costs this share of her pace. */
-export const KNOCK = { from: metres(2.6), costs: 0.22, spares: 0.9 } as const;
+/** Coming at a wall sideways faster than this, as only a bend or her paws dug in can throw her, knocks a piece off, and costs this share of her pace. */
+export const KNOCK = { from: metres(3.2), costs: 0.22, spares: 0.9 } as const;
 /** Barrels stop her nearly dead, and she is not hit again for so long. */
 export const BARRELS = { keeps: 0.4, half: metres(0.38) } as const;
 export const JAR = { half: metres(0.26), keeps: 0.985 } as const;

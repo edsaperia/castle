@@ -81,7 +81,7 @@ export function echoing(course: Course, level: Pick<Level, 'cast'>): Playing & {
       return { task: taskOf(run), left: `${left > 0 ? `${left} ahead` : 'all past'}${run.style > 0 ? ` · style ${run.style}` : ''}`, ...(now && { now }) };
     },
     intro: INTRO,
-    get button() { return run.isLow ? 'Let go' : 'Dip'; },
+    get button() { return 'Dip'; },
     get actions() { return [{ name: 'cry', label: 'Cry again', key: 'KeyC', isOff: !run.canCry }]; },
     act(name) { if (name === 'cry') run.cry(); },
     meter: undefined,
