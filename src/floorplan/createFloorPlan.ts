@@ -82,6 +82,8 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
 /** So many tries with everything that is asked for, and then after each one that fails so many stops are given up: more and more, for the time it takes. */
 const TRIES = 2;
 const GIVEN_UP = [1, 2, 4];
+/** And so many with nothing left but what the plan can't do without. */
+const TRIES_OF_MUSTS = 4;
 /** Stops with rooms on the ground floor, those two storeys high counting for more. */
 const MOST_ON_GROUND = 4;
 
@@ -121,8 +123,8 @@ function roundCriticalRoute(recipe: CastleRecipe, asked: CriticalRoute, seed: nu
     const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
     const topology = createTopology(own, seed);
     try {
-      for (let attempt = 0; attempt < (round === 0 ? TRIES : 1) && effort.left > 0; attempt++) {
-        const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES, effort);
+      for (let attempt = 0; attempt < (round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
+        const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS, effort);
         if (plan && (!canCross(recipe) || findCrossings(plan).length > 0)) return withAnswer(plan, topology);
       }
     } catch (error) {

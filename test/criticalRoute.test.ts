@@ -133,7 +133,7 @@ describe('castles for many asks', () => {
   let made: { ask: CriticalRoute; critical: CriticalAnswer; plan: FloorPlan }[];
   beforeAll(() => {
     made = SEEDS.map((seed) => {
-      const ask = randomAsk(seed);
+      const ask = randomAsk(seed, 1 + (seed % 4));
       const plan = createFloorPlan({ ...DEMO_RECIPE, walkways: 'none', criticalRoute: ask }, seed);
       return { ask, plan, critical: plan.critical! };
     });
