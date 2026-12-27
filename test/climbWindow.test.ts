@@ -136,8 +136,10 @@ describe('the wall under the open window', () => {
 describe('a castle with no heist', () => {
   let plan: FloorPlan;
   beforeAll(() => { plan = planFor(settle({}, SEED), SEED).plan; });
+  let dressed: DressedCastle;
+  beforeAll(() => { dressed = dressCastle(plan); });
   it('has no open window', () => {
-    const { climbTo, windows } = dressCastle(plan);
+    const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();
     expect(windows.some(({ isOpen }) => isOpen)).toBe(false);
   });

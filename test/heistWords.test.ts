@@ -16,7 +16,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
-describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
+describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) => {
   let [dressed, graph, level, plan, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide];
   beforeAll(() => {
     dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
@@ -146,7 +146,7 @@ describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
         const inSight = sights.filter(({ at }) => at.some((one) => door && Math.hypot(one.x - door.x, one.y - door.y) < 4.5 && canSee(dressed.storeys, next.room, out, door, one)));
         if (!inSight.length || words.startsWith('Back ')) return;
         chosen++;
-        const said = sights.find((one) => words.includes(`into ${one.words}.`));
+        const said = sights.find((one) => words.replace('into another ', 'into a ').includes(`into ${one.words}.`));
         expect(said && said.at.some((one) => canSee(dressed.storeys, next.room, out, door!, one)), `${next.room}: ${words}`).toBe(true);
       });
     }
@@ -168,6 +168,21 @@ describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
       if (!isSeen) { more++; expect(words, `${floor} ${room}`).toMatch(/, then (left|right) and round the next corner: /); }
     }
     if (seed === 109) expect(more).toBeGreaterThan(0);
+  });
+
+  it('say “another” of a room like the one the player is in, for two of a sort can be side by side', () => {
+    let alike = 0;
+    for (const { route } of plan.beats) {
+      const segments = segmentsOf(graph, route);
+      const lines = linesAlong(guide, route, 'look');
+      segments.slice(0, -1).forEach(({ room }, i) => {
+        const [here, next] = [room, segments[i + 1].room].map((id) => guide.names.get(id)!);
+        if (here === next || here.name !== next.name || here.sights.length || next.sights.length || here.isOnly || here.kind !== 'chamber') return;
+        alike++;
+        expect(lines[i].words).toContain(`into another ${next.short}`);
+      });
+    }
+    if (seed === 5) expect(alike).toBeGreaterThan(0);
   });
 
   it('never say “Go right to the end”, which was read as all the way on', () => {
