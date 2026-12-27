@@ -1,0 +1,40 @@
+"""Measures the clips: how far into the floor, the wall or the ceiling anything goes, whether the paws are on it, and whether
+a foot on the ground stays where it is put. Metres throughout. It asserts nothing; the game's own tests do (test/storybookFox.test.ts)."""
+import numpy as np
+from acting import SCALE, m
+from fox_moves import CEILING, CLIPS, F, ROPE_END, WALL
+from strip import BASE, BONES, WT, bent
+
+HIDE = np.array([w.get('bow', 0) > 0 for w in BASE.W])
+on = lambda *names: (WT[:, [BONES.index(n) for n in names]].sum(1) > .5) & ~HIDE
+HANDS, FEET = on('handL', 'handR', 'fingL', 'fingR'), on('footL', 'footR')
+L = on('footL')
+for n, c in CLIPS.items():
+    P = np.array([bent(c['pose'](i / 24 if c['loops'] else i / 23)) for i in range(24)]) * SCALE
+    Q = P[:, ~HIDE]
+    s = f"{n:14s} low {Q[..., 2].min():+.3f}"
+    if n.startswith('cl'):
+        w = WALL * SCALE
+        i = Q[..., 1].min(1).argmin()
+        k = np.where(~HIDE)[0][Q[i][:, 1].argmin()]
+        s += f"  into the wall {w - Q[..., 1].min():+.3f} ({max(BASE.W[k], key=BASE.W[k].get)}), paws short of it {P[:, HANDS][..., 1].min(1).max() - w:+.3f}, feet {P[:, FEET][..., 1].min(1).max() - w:+.3f}"
+    if n.startswith('hang'):
+        w = CEILING * SCALE
+        s += f"  into the ceiling {Q[..., 2].max() - w:+.3f}, paws {P[:, HANDS][..., 2].max(1).min() - w:+.3f}, feet {P[:, FEET][..., 2].max(1).min() - w:+.3f}"
+    if n.startswith('rope'):
+        r = np.hypot(P[..., 0], P[..., 1])
+        head = on('head', 'neck', 'chest', 'spine', 'hips')
+        up = P[..., 2] > ROPE_END * SCALE
+        s += f"  paws from the rope {[round(float(r[i][HANDS].min()), 3) for i in (0, 8, 16)]}, highest {P[:, HANDS][..., 2].max():.2f}, head from it {min(r[i][head & up[i]].min() for i in range(24) if (head & up[i]).any()):.3f}"
+    if n in ('walk', 'run', 'creep'):
+        g = c['goes'] / 24
+        # Whatever of the left foot is on the floor in two pictures running has gone back by just the ground's pace.
+        slips = []
+        for i in range(24):
+            a, b = P[i][L], P[(i + 1) % 24][L]
+            d = (a[:, 2] < .006) & (b[:, 2] < .006)
+            if d.any():
+                slips.append(np.abs((b - a)[d][:, 1] - g).max())
+        s += f"  slips {max(slips) * 1000:.1f} mm a picture of {g * 1000:.0f}; on the floor {len(slips)} of 24; soles from {P[:, FEET][..., 2].min(1).min():+.3f} to {P[:, FEET][..., 2].min(1).max():+.3f}"
+    s += f"  high {Q[..., 2].max():.2f}"
+    print(s)
