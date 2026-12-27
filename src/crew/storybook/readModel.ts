@@ -57,13 +57,14 @@ interface Json {
   nodes: { name: string; translation?: [number, number, number]; children?: number[] }[];
   skins: { joints: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
-  animations: { name: string; samplers: { input: number; output: number }[]; channels: { sampler: number; target: { node: number; path: string } }[] }[];
   images: { bufferView: number }[];
-  extras: { clips: Record<string, { seconds: number; loops: boolean; goes?: number; lands?: number[] }>; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
+  extras: { clips: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[] }>; tracks: number; turns: number; moves: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 const MAGIC = 0x46546c67;
+/** Added to a bone's number for a track of its moves. */
+const MOVES = 32768;
 
 export function readModel(file: ArrayBuffer): Model {
   const head = new DataView(file);
@@ -99,17 +100,24 @@ export function readModel(file: ArrayBuffer): Model {
     return { name: targetNames[i], corners: new Uint16Array(bytesOf(sparse.indices.bufferView).buffer, 0, sparse.count), by: new Float32Array(bytesOf(sparse.values.bufferView).buffer, 0, sparse.count * 3) };
   });
 
-  // Many tracks share their times.
-  const times = new Map<number, Float32Array>();
+  // The clips, as `art/storybook/export.py` writes them: for each track its bone (and MOVES if it is that bone's moves), how
+  // many keys it has, evenly spread over the clip, and where among all the turns or all the moves they begin.
+  const { tracks: listed, turns, moves } = json.extras;
+  const [list, turned, moved] = [new Uint16Array(bytesOf(listed).buffer), new Int16Array(bytesOf(turns).buffer), new Float32Array(bytesOf(moves).buffer)];
   const clips: Record<string, Clip> = {};
-  for (const { name, samplers, channels } of json.animations) {
-    const { seconds, loops, goes = 0, lands = [] } = json.extras.clips[name];
-    const tracks = channels.map(({ sampler, target }) => {
-      const { input, output } = samplers[sampler];
-      if (!times.has(input)) times.set(input, read(input) as Float32Array);
-      const written = read(output);
-      const values = written instanceof Int16Array ? Float32Array.from(written, (value) => value / 32767) : (written as Float32Array);
-      return { bone: joints.indexOf(target.node), isMove: target.path === 'translation', times: times.get(input)!, values };
+  let next = 0;
+  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [] }] of Object.entries(json.extras.clips)) {
+    // Many tracks share their times.
+    const spread = new Map<number, Float32Array>();
+    const timesOf = (keys: number) => {
+      if (!spread.has(keys)) spread.set(keys, Float32Array.from({ length: keys }, (_, i) => (keys === 1 ? 0 : (seconds * i) / (keys - 1))));
+      return spread.get(keys)!;
+    };
+    const tracks = Array.from({ length: many }, () => {
+      const [on, keys, from] = list.subarray(next * 3, ++next * 3);
+      const isMove = on >= MOVES;
+      const values = isMove ? moved.slice(from * 3, (from + keys) * 3) : Float32Array.from(turned.subarray(from * 4, (from + keys) * 4), (value) => value / 32767);
+      return { bone: isMove ? on - MOVES : on, isMove, times: timesOf(keys), values };
     });
     clips[name] = { name, seconds, loops, goes, lands, tracks };
   }
