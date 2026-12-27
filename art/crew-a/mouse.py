@@ -4,7 +4,7 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-NAME, TITLE, TALL = 'mouse', 'The Mouse', .98
+NAME, TITLE, TALL = 'mouse', 'The Mouse', .95
 HEAD, HEADW, ZOOM = .74, .86, 1.45
 GREY, GREY_D, GREY_L, CREAMF, PINK, PINK_D = '#a98f80', '#8a7063', '#bfa794', '#f8ead6', '#f0a59b', '#d97f78'
 
@@ -26,12 +26,12 @@ LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}
 TAIL = [f'tail{i}' for i in range(9)]
 
 FACES = {
-    'neutral': dict(up=46, low=-54, tilt=-8, brow=0, browtilt=12, smile=.25, ear=(0, 0, 0)),
+    'neutral': dict(up=46, low=-54, tilt=-8, brow=0, browtilt=12, smile=.55, ear=(0, 0, 0)),
     'alert': dict(up=84, low=-76, iris=.74, pupil=.9, brow=22, browtilt=6, browbend=8, jaw=12, smile=-.1, ear=(-14, -8, 0), flop=12, look=(.12, .1)),
-    'sly': dict(upL=20, upR=30, low=-26, tilt=8, look=(-.4, .06), browL=-8, browR=16, browtilt=-10, smile=1.0, ear=(4, 6, 0)),
+    'sly': dict(upL=20, upR=30, low=-26, tilt=8, look=(-.4, .06), browL=-8, browR=16, browtilt=-2, smile=.9, skew=.7, ear=(4, 6, 0)),
     'afraid': dict(up=80, low=-74, iris=.66, pupil=.8, tilt=-12, brow=16, browtilt=26, jaw=13, smile=-.8, ear=(50, 26, 0), flop=110),
     'delighted': dict(up=80, low=-34, iris=1.12, pupil=1.1, brow=18, browbend=8, browtilt=6, jaw=34, smile=1.0, ear=(-12, -10, 0), flop=12, puff=1),
-    'straining': dict(upL=20, upR=-2, lowL=-14, lowR=-4, tilt=16, brow=-34, browtilt=-24, jaw=8, smile=-.1, ear=(30, 14, 0), puff=2.0, tonguetip=1),
+    'straining': dict(upL=20, upR=-2, lowL=-14, lowR=-4, tilt=16, brow=-34, browtilt=-24, jaw=8, smile=-.1, ear=(30, 14, 0), puff=2.0, teeth=1),
 }
 
 
@@ -69,10 +69,12 @@ def head(M, face):
     M.cap(s.row(-1), H + A(0, .20, .04), 'head', GREY_D, FUR, flip=True)
     M.ball(H + A(0, -.268, -.022 + f['nose'] * .01), (.026, .022, .020), 'head', PINK_D, n=7, rows=4, soft=.9)
     jaw(M, H + A(0, -.09, -.105), [(-.01, .062, .012, 0), (.05, .054, .020, .004), (.10, .040, .016, .010), (.125, .022, .008, .014)], f['jaw'] - 3, CREAMF, MOUTH, TONGUE, .008, cols=5)
+    if f['teeth']:
+        gritted(M, skull, H, bend, -.12, -.086, 62, .024, 1.0, 7)
     if f['tonguetip']:
         o = mouth_point(skull, H, bend, -.12, -.090, 34)
         M.ball(o + A(.002, -.008, -.004), (.015, .022, .009), 'head', TONGUE, n=6, rows=3, R=rz(30), soft=.8)
-    lips(M, skull, H, bend, -.12, -.086, .034 * sm, .034 * sm, 72, '#6b3a35', .0034, dip=-.004)
+    lips(M, skull, H, bend, -.12, -.086, .034 * (sm + f.get('skew', 0)), .034 * (sm - f.get('skew', 0)), 72, '#6b3a35', .0034, dip=-.004)
     # the two front teeth, always out
     for sd in (1, -1):
         M.box(H + A(sd * .0095, -.238, -.102 + .012), (.017, .012, .036), 'head', TOOTH, mat=EYE, taper=1.0)
@@ -109,10 +111,10 @@ def hood(M, f):
         P.append(q + H)
     P = np.array(P)
     s = M.grid(P, 'head', lambda r, c: GOLD_D if r == 0 else (GOLD_L if r == 1 else GOLD), True, CLOTH, flip=True, soft=.5)
-    # the end of it hangs down behind, as there was nobody's head to fill it
-    M.tube([H + A(0, .200, .0), H + A(.018, .262, -.030), H + A(.058, .300, -.075), H + A(.115, .305, -.092), H + A(.165, .290, -.070)],
-           [0, (.108, .096), (.066, .064), (.044, .042), (.024, .024)], [{}, {'head': .5, 'hoodtip': .5}, 'hoodtip', 'hoodtip', 'hoodtip'],
-           [GOLD, GOLD, GOLD, GOLD_D], first=s.row(-1), tip=.035, mat=CLOTH, soft=.5)
+    # what is left over at the back is gathered up and tied with a cord
+    M.tube([H + A(0, .200, .0), H + A(0, .262, -.028), H + A(0, .284, -.046), H + A(0, .300, -.060), H + A(0, .338, -.096), H + A(0, .350, -.110)],
+           [0, (.088, .080), (.040, .038), (.038, .036), (.078, .070), (.050, .046)], [{}, {'head': .6, 'hoodtip': .4}, 'hoodtip', 'hoodtip', 'hoodtip', 'hoodtip'],
+           [GOLD, GOLD, LEATHER_D, GOLD_L, GOLD_D], first=s.row(-1), tip=-.02, mat=CLOTH, soft=.35)
     # and a roll of it round the neck
     th = np.arange(8) * 2 * math.pi / 8
     P = [np.stack([np.sin(th) * k * 1.05, -np.cos(th) * k * .95, np.full(8, z) - .012 * np.cos(th)], 1) for k, z in ((.075, .540), (.135, .538), (.155, .505), (.125, .468), (.07, .455))]
@@ -207,7 +209,7 @@ def cape(M, wind):
         pin = np.zeros((R, C), bool)
         pin[0] = True
         return hang(q, P, pin, balls(pose), wind, steps=110, stiff=.9, bend=.25)
-    g = strip(M, P, 'chest', lambda r, c: GOLD_D if r == 0 else GOLD, GOLD_D, post)
+    g = strip(M, P, 'chest', lambda r, c: GOLD_D if r == 0 else (INK if r == R - 2 else GOLD), GOLD_D, post)
     M.stitches(g, (.3, 4.7), (11.7, 4.7), 22, THREAD, .075, aspect=1.3)
     M.keyhole(g, (6, 2.75), 2.5, CREAM, aspect=1.3)
     M.patch(g, (9.3, 3.5), 1.2, PLUM, 14, aspect=1.3)
@@ -274,13 +276,13 @@ def pose(name):
         finish_pose(p, None, [(0, .10, .19), (0, .28, .24), (.02, .46, .36), (.0, .66, .38), (.0, .86, .46)], euler(62, 0, 14))
         return make('afraid', curl=(.05, .05), wind=(0, 26, 8)), p, -62, []
     if name == 'climb':
-        p = P('straining', at=(0, .0, .46), hips=(4, 0, 0), chest=(-2, 0, 0), head=(-20, 10, 8), fl=70)
-        p.reach(ARM['L'], (.018, -.225, 1.02), (1, .2, -.2), p.paw('L', (-.9, -.25, .3), (-.2, 1, 0)))
-        p.reach(ARM['R'], (-.018, -.225, .90), (-1, .2, -.4), p.paw('R', (.9, -.25, .3), (.2, 1, 0)))
-        p.reach(LEG['L'], (.035, -.205, .52), (1, -.4, .3), euler(-20, 0, -46), rest_bend=(0, -1, 0))
-        p.reach(LEG['R'], (-.035, -.205, .44), (-1, -.4, .3), euler(-20, 0, 46), rest_bend=(0, -1, 0))
+        p = P('straining', at=(0, .075, .46), hips=(8, 0, 0), chest=(10, 0, 0), neck=(-34, 0, 0), head=(10, 10, 62), fl=70)
+        p.reach(ARM['L'], (.064, -.225, .97), (1, .2, -.2), p.paw('L', (-.9, -.25, .3), (-.2, 1, 0)))
+        p.reach(ARM['R'], (-.064, -.225, .87), (-1, .2, -.4), p.paw('R', (.9, -.25, .3), (.2, 1, 0)))
+        p.reach(LEG['L'], (.035, -.150, .52), (1, -.4, .3), euler(-20, 0, -46), rest_bend=(0, -1, 0))
+        p.reach(LEG['R'], (-.035, -.150, .44), (-1, -.4, .3), euler(-20, 0, 46), rest_bend=(0, -1, 0))
         finish_pose(p, None, [(0, .10, .19), (.05, .24, .08), (.14, .28, -.02), (.26, .24, -.04), (.34, .16, .10), (.30, .12, .26)])
-        return make('straining', curl=(.95, .95)), p, -38, [rope((0, -.27, 1.75), (0, -.27, .02), .017)]
+        return make('straining', curl=(.95, .95)), p, -62, [rope((0, -.200, 1.75), (0, -.200, .02), .017)]
     if name == 'own':
         # brave when it counts: listening to a lock as big as itself, tongue out
         p = P('straining', at=(.0, .08, -.095), hips=(6, 0, 0), chest=(10, 0, 0), head=(2, 15, -14), ear=(-14, -6, 0), fl=24)
@@ -289,4 +291,4 @@ def pose(name):
         p.reach(ARM['L'], (.135, -.245, .245), (1, .3, .3), p.paw('L', (-.62, -.8, -.1), (-.6, .6, 0)))
         p.reach(ARM['R'], (-.135, -.22, .30), (-1, .3, .3), p.paw('R', (.55, -.5, .2), (.3, .6, -.6)))
         finish_pose(p, None, [(0, .10, .19), (.04, .26, .10), (.18, .32, .10), (.30, .26, .26), (.34, .20, .46), (.26, .18, .56)])
-        return make('straining', curl=(.55, .3), hold=pick, face_extra=dict(upL=46, upR=6, low=-40, iris=.95, look=(.25, -.45), browL=14, browR=-8, tonguetip=1, jaw=6)), p, -34, [padlock((0, -.235, .15))]
+        return make('straining', curl=(.55, .3), hold=pick, face_extra=dict(upL=46, upR=6, low=-40, iris=.95, look=(.25, -.45), browL=14, browR=-8, tonguetip=1, teeth=0, smile=.4, jaw=4)), p, -34, [padlock((0, -.235, .15))]

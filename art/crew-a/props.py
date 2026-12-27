@@ -91,9 +91,9 @@ def dirt(seed=5):
     # the hole's rim, and a heap behind
     for i in range(9):
         a = i / 9 * 2 * math.pi
-        M.ball((math.cos(a) * .23, -.52 + math.sin(a) * .16, .0), (.085, .07, .045 + r.uniform(0, .03)), 'o', E if i % 2 else E2, n=6, rows=3, soft=.1)
+        M.ball((math.cos(a) * .22, -.80 + math.sin(a) * .20, .0), (.080, .07, .045 + r.uniform(0, .03)), 'o', E if i % 2 else E2, n=6, rows=3, soft=.1)
     t = np.arange(9) * 2 * math.pi / 9
-    M.cap([M.vert((math.cos(a) * .20, -.52 + math.sin(a) * .14, .012), 'o') for a in t], (0, -.52, .010), 'o', '#33241c')
+    M.cap([M.vert((math.cos(a) * .20, -.80 + math.sin(a) * .18, .012), 'o') for a in t], (0, -.80, .010), 'o', '#33241c')
     M.ball((.02, .66, .0), (.22, .16, .13), 'o', E, n=8, rows=4, soft=.1)
     M.ball((-.16, .60, .0), (.13, .11, .08), 'o', E2, n=7, rows=4, soft=.1)
     for i in range(14):

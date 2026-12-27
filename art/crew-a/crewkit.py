@@ -692,7 +692,7 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     e1 = unit(np.cross(A(0, 1, 0), g))
     e2 = np.cross(g, e1)
 
-    def disc(rr, k, col, mat, m=12, centre=None, ring2=None):
+    def disc(rr, k, col, mat, m=10, centre=None, ring2=None):
         gg = g if centre is None else centre
         a1 = unit(np.cross(A(0, 1, 0), gg))
         a2 = np.cross(gg, a1)
@@ -722,8 +722,8 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     bl = loA + tl2 * np.sin(np.radians(al))
     bl = np.minimum(bl, bu)
     if (bu - bl).max() > 15:
-        disc(iris_r * face['iris'], 1.012, iris if isinstance(iris, str) else iris[0], EYE, 12, ring2=None if isinstance(iris, str) else iris[1])
-        disc(pupil_r * face['iris'] * face['pupil'], 1.024, pupil, EYE, 10)
+        disc(iris_r * face['iris'], 1.012, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
+        disc(pupil_r * face['iris'] * face['pupil'], 1.024, pupil, EYE, 8)
         lit = (bu - bl).max() > 26
         if lit:
             disc(9.5, 1.04, '#ffffff', GLOW, 6, unit(g + A(shine[0] * side, shine[1], 0)))
@@ -910,7 +910,7 @@ def _mouth(skull, H, bend, oy, z, a, k=1.0):
     return bend(o + (p - o) * k + H)
 
 
-def lips(M, skull, H, bend, oy, z0, left, right, reach=104, col='#4a2323', w=.0038, dip=0., bone='head', n=17, out=.003):
+def lips(M, skull, H, bend, oy, z0, left, right, reach=104, col='#4a2323', w=.0038, dip=0., bone='head', n=11, out=.003):
     """The line of a shut mouth: one clean curve. left, right: how far each corner lifts (metres)."""
     a = np.linspace(-reach, reach, n)
     t = np.abs(np.sin(np.radians(a))) / math.sin(rad(min(reach, 90)))

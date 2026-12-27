@@ -4,7 +4,7 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-NAME, TITLE, TALL = 'dachshund', 'The Dachshund', 1.36
+NAME, TITLE, TALL = 'dachshund', 'The Dachshund', 1.45
 HEAD, HEADW, ZOOM = 1.16, 1.08, 1.05
 BIG = 1.34
 BIND = '#2f3654'
@@ -28,8 +28,8 @@ TAIL = [f'tail{i}' for i in range(5)]
 
 FACES = {
     'neutral': dict(up=42, low=-42, tilt=-10, brow=2, browtilt=8, smile=.75, ear=(0, 0, 0)),
-    'alert': dict(up=64, low=-56, iris=.88, tilt=-4, brow=20, browtilt=4, jaw=3, smile=.1, ear=(-4, -16, 0)),
-    'sly': dict(upL=62, upR=18, low=-26, tilt=8, look=(-.42, .02), browL=34, browR=-14, browtilt=-8, smile=1.2, ear=(2, -4, 0)),
+    'alert': dict(up=84, low=-70, iris=.72, pupil=.9, tilt=-4, brow=34, browtilt=4, browbend=8, jaw=0, smile=-.2, ear=(-6, -34, 0)),
+    'sly': dict(upL=62, upR=18, low=-26, tilt=8, look=(-.42, .02), browL=34, browR=-14, browtilt=-8, smile=.9, skew=.7, ear=(2, -4, 0)),
     'afraid': dict(up=74, low=-62, iris=.6, pupil=.7, tilt=-16, brow=18, browtilt=26, jaw=17, smile=-.6, ear=(26, 6, 0)),
     'delighted': dict(up=22, low=21, brow=20, browbend=8, jaw=24, smile=1.0, ear=(-6, -24, 0), puff=1),
     'straining': dict(up=0, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(20, -14, 0), puff=2),
@@ -79,9 +79,10 @@ def head(M, face):
     jaw(M, H + A(0, -.10, -.096), [(-.02, .066, .020, 0), (.06, .056, .026, .000), (.13, .046, .024, .004), (.20, .036, .018, .010), (.235, .020, .010, .016)], f['jaw'] - 2, GRIZ, MOUTH, TONGUE, .010, cols=5)
     if f['teeth']:
         gritted(M, skull, H, bend, -.20, -.092, 74, .040, 1.0)
-    lips(M, skull, H, bend, -.17, -.094, .034 * sm, .034 * sm, 76, '#3a1f1a', .0042)
+    lips(M, skull, H, bend, -.17, -.094, .034 * (sm + f.get('skew', 0)), .034 * (sm - f.get('skew', 0)), 76, '#3a1f1a', .0042)
     for sd in (1, -1):
         # a moustache that has seen a good many winters
+        sm = f['smile'] + f.get('skew', 0) * sd
         o = [bend(H + A(sd * x, y, z)) for x, y, z in ((.016, -.388, -.044), (.050, -.372, -.048), (.088, -.335, -.066 + .010 * sm), (.128 + .010 * puff, -.300, -.084 + .034 * sm))]
         g = M.tube(o, [(.012, .012), (.022, .020), (.022, .018), (.010, .010)], 'head', GRIZ, n=5, tip=.010, base=True, soft=.3)
         eye(M, sd, H + A(sd * .080, -.112, .052), (sd * .46, -1, .14), (.064, .070, .038), f, CHOC_L, ('#7a4a26', '#a8682f'), brow=TAN_L, slant=-6,
@@ -301,13 +302,13 @@ def pose(name):
         p.chain(TAIL, [(0, .16, .30), (0, .28, .36), (0, .42, .44), (0, .54, .46)])
         return make('delighted', curl=(.15, .15), face_extra=dict(up=58, low=-30, iris=1.05)), p, -66, []
     if name == 'climb':
-        p = P('straining', at=(0, .06, .40), hips=(-4, 0, 0), chest=(2, 0, 0), head=(-8, 0, 40), ear=(-4, -8, 0))
-        p.reach(ARM['L'], (.022, -.30, 1.40), (1, .2, -.3), p.paw('L', (-.9, -.25, .3), (-.2, 1, 0)))
-        p.reach(ARM['R'], (-.022, -.30, 1.14), (-1, .2, -.4), p.paw('R', (.9, -.25, .3), (.2, 1, 0)))
-        p.reach(LEG['L'], (.045, -.24, .56), (1, -.4, .3), euler(-20, 0, -40), rest_bend=(0, -1, 0))
-        p.reach(LEG['R'], (-.045, -.24, .44), (-1, -.4, .3), euler(-20, 0, 40), rest_bend=(0, -1, 0))
+        p = P('straining', at=(0, .02, .40), hips=(2, 0, 0), chest=(8, 0, 0), head=(-18, 0, 44), ear=(-4, -8, 0))
+        p.reach(ARM['L'], (.095, -.325, 1.33), (1, .2, -.3), p.paw('L', (-.9, -.25, .3), (-.2, 1, 0)))
+        p.reach(ARM['R'], (-.095, -.325, 1.10), (-1, .2, -.4), p.paw('R', (.9, -.25, .3), (.2, 1, 0)))
+        p.reach(LEG['L'], (.045, -.27, .56), (1, -.4, .3), euler(-20, 0, -40), rest_bend=(0, -1, 0))
+        p.reach(LEG['R'], (-.045, -.27, .44), (-1, -.4, .3), euler(-20, 0, 40), rest_bend=(0, -1, 0))
         p.chain(TAIL, [(0, .16, .30), (0, .24, .18), (.02, .30, .04), (.03, .40, -.02)])
-        return make('straining', curl=(.95, .95)), p, -46, [rope((0, -.36, 2.2), (0, -.36, .02), .021)]
+        return make('straining', curl=(.95, .95)), p, -46, [rope((0, -.31, 2.2), (0, -.31, .02), .021)]
     if name == 'own':
         # digs; the rest of the plan can wait
         p = P('straining', at=(0, .26, .03), hips=(98, 0, 0), belly=(8, 0, 0), spine=(4, 0, 0), chest=(-6, 0, 0), head=(-66, 0, -10), ear=(16, 6, 0))

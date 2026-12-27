@@ -30,7 +30,7 @@ FACES = {
     'sly': dict(upL=30, upR=8, low=-24, tilt=14, look=(-.4, .0), browL=20, browR=-12, browtilt=-10, smile=1.0, ear=(6, 10, 0), tip=10),
     'afraid': dict(up=82, low=-74, iris=.6, pupil=.7, tilt=-12, brow=18, browtilt=24, jaw=15, smile=-.8, ear=(44, 30, 0), tip=40),
     'delighted': dict(up=25, low=24, brow=20, browbend=8, jaw=36, smile=1.0, ear=(-10, -12, 0), tip=-8, puff=1),
-    'straining': dict(up=4, low=-4, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=17, teeth=1, smile=-.1, ear=(30, 16, 0), tip=24, puff=1.8),
+    'straining': dict(up=4, low=-4, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=17, teeth=1, smile=-1.0, ear=(30, 16, 0), tip=24, puff=1.8),
 }
 
 

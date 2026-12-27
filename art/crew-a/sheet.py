@@ -141,7 +141,8 @@ def page(who):
     job, say, poses = SAY[who]
     g.text((40, 14), c.TITLE, font=fell(116), fill=ink)
     x = 40 + g.textlength(c.TITLE, font=fell(116)) + 36
-    g.text((x, 72), f'{job}.  {c.TALL:.2f} m to the top of its head'.replace('its head', 'the cap' if who == 'dachshund' else 'the hood' if who == 'mouse' else 'its head'), font=ale(42, 500), fill=soft)
+    top = dict(fox=(1.45, 'its head', 1.62, 'its ears'), mouse=(.95, 'the hood', 1.03, 'its ears'), bat=(1.12, 'its head', 1.32, 'its ears'), dachshund=(1.45, 'the cap', 1.58, 'flame'))[who]
+    g.text((x, 72), f'{job}.  {top[0]:.2f} m to the top of {top[1]}, {top[2]:.2f} with {top[3]}', font=ale(42, 500), fill=soft)
     f = ale(38)
     words, line, y = say.split(), '', 148
     for w in words + [None]:

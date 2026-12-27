@@ -4,7 +4,7 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-NAME, TITLE, TALL = 'fox', 'The Fox', 1.46
+NAME, TITLE, TALL = 'fox', 'The Fox', 1.45
 HEAD, HEADW, ZOOM = 1.29, .96, 1.0
 ORANGE, ORANGE_D, ORANGE_L, WHITE, SOCKS = '#e2712b', '#c4551f', '#ee8c42', '#fbeed6', '#46302f'
 
@@ -42,7 +42,7 @@ FACES = {
     'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=.85, skew=.55, ear=(-4, 6, 0)),
     'afraid': dict(up=72, low=-64, iris=.62, pupil=.7, tilt=-14, brow=18, browtilt=20, jaw=15, smile=-.5, ear=(62, 24, 0)),
     'delighted': dict(up=22, low=21, brow=16, browbend=8, jaw=26, smile=1.0, ear=(-10, -6, 0), puff=1),
-    'straining': dict(up=4, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-.1, ear=(46, 14, 0), puff=1.6),
+    'straining': dict(up=4, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-1.0, ear=(46, 14, 0), puff=1.6),
 }
 
 
