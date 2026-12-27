@@ -25,7 +25,7 @@ import { isPaved } from './paving';
 import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
 import { shadeOutside } from './skyShade';
-import { entrancesOf, isUnderEntrance, wallCoveredTo } from './entrances';
+import { CELL_REACH, entrancesOf, groundFall, isUnderEntrance, moatDepth, moatOf, outerStone, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
 import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { alongWalkways, hasBalustrade } from './walkways';
@@ -525,6 +525,15 @@ class Dresser {
     }
   }
 
+  /** How far the ground outside is below the castle's own level at a place, for a porch's steps or in a moat. */
+  private fallAt([x, y]: Point): number {
+    const moat = moatOf(this.plan);
+    if (!moat) return groundFall(this.plan, x, y);
+    const cells = [...this.storeys.cells.values()].filter(({ id }) => this.storeys.isInside(id)).map(({ centre }): [Point, number] => [centre, CELL_REACH]);
+    const away = Math.min(...[...cells, ...outerStone(this.plan)].map(([[sx, sy], radius]) => Math.hypot(x - sx, y - sy) - radius));
+    return Math.max(groundFall(this.plan, x, y), moatDepth(this.plan, moat, away, x, y));
+  }
+
   /** On a tower without its spire: rubble, and what has grown in it since. Some of its stones lie on the ground outside. */
   private brokenTop(maker: MeshMaker, id: string, [x, y]: Point, base: number) {
     const roll = (what: string) => this.chance(`${what} ${id}`);
@@ -544,6 +553,8 @@ class Dresser {
         if (entrancesOf(this.plan).some(({ kind, at: [gx, gy] }) => Math.hypot(fx - gx, fy - gy) < (kind === 'plain' ? 3 : 6))) continue;
         // What fell over a river or a gorge is gone.
         if (this.storeys.isOverChannel(this.storeys.cellAt(fx, fy))) continue;
+        // Nor would it lie on ground that is not there: before a porch, and in a moat or a ditch.
+        if (this.fallAt([fx, fy]) > 0.02) continue;
         fallenStone(this.outsideMaker([fx, fy]), [fx, fy], -0.05, 0.22 + 0.3 * own('size'), own('turn') * Math.PI, (own('tip') - 0.5) * 0.9);
       }
     }

@@ -155,11 +155,15 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
 
   const lanes = new Map<string, Lanes>();
+  /** What something solid takes up of a floor. */
+  function blockAt([x, y]: readonly [number, number], facing: number, { width, from, to }: Pick<Block, 'width' | 'from' | 'to'>): Footprint {
+    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
+    return { at: [x + (fx * (from + to)) / 2, y + (fy * (from + to)) / 2], run: [-fy, fx], long: width / 2, wide: (to - from) / 2 };
+  }
   /** Whether something solid can stand somewhere on a room's floor and leave its doorways and its necks clear, and the lanes between its doorways too, unless it is walked round. */
   function isOffLanes(room: Room, [x, y]: readonly [number, number], facing: number, { width, from, to }: Block, isWalkedRound = false): boolean {
     if (!lanes.has(room.id)) lanes.set(room.id, lanesOf(storeys, room));
-    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
-    const own: Footprint = { at: [x + (fx * (from + to)) / 2, y + (fy * (from + to)) / 2], run: [-fy, fx], long: width / 2, wide: (to - from) / 2 };
+    const own = blockAt([x, y], facing, { width, from, to });
     const { doorways, necks, between } = lanes.get(room.id)!;
     return ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
   }
@@ -384,12 +388,21 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const armed = new Set<string>();
   /** Walls with something low before them, over which a picture may hang. */
   const lowBefore = new Set<string>();
+  /** Where the suits of armour stand so far. */
+  const suits: { room: string; floor: number; own: Footprint }[] = [];
   /** Suits of armour against the walls of cells that nobody walks through. */
   function standArmour(room: Room, most: number, taken: ReadonlySet<string> = new Set()) {
     const stand: Block = { width: ARMOUR.width, from: 0, to: ARMOUR.depth, height: ARMOUR.height };
     const walls = plainWalls(room).filter(({ cell, floor, length, hasStand, isBroad, name, middle, facing }) => floor === room.floor && !hasStand && isBroad && length >= ARMOUR.width + 0.1 && !armed.has(name)
       && !taken.has(cell) && !onRoute.has(`${floor} ${cell}`) && !waysAt.has(`${floor} ${cell}`) && !nearFire(room, cell) && isOffLanes(room, middle, facing, stand));
-    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`)).slice(0, most)) {
+    let stood = 0;
+    for (const { middle, facing, floor, name } of walls.sort((a, b) => chance(`armour ${a.name}`) - chance(`armour ${b.name}`))) {
+      if (stood >= most) break;
+      const own = blockAt(middle, facing, stand);
+      // Not in another by the same corner.
+      if (suits.some((other) => other.room === room.id && other.floor === floor && overlaps(other.own, own))) continue;
+      suits.push({ room: room.id, floor, own });
+      stood++;
       add({ kind: 'Suit of armour', width: ARMOUR.width, length: ARMOUR.height, version: 0, arms: { seed, house: 0 } }, room, [...middle, baseOf(floor)], facing, stand);
       armed.add(name);
     }
