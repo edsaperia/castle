@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
 import { DONE, FINGER, HELP, POT, POURS, RACK, BREW, ROW, SLATE } from '../src/minigames/brew/measures';
 import { answerFor, inRack, inRow, smokeOf, startBrew, together, type BrewRun, type Smoke } from '../src/minigames/brew/brew';
-import { resultWords, saysNow, taskOf } from '../src/minigames/brew/words';
+import { resultWords, saysNow, smokeSays, taskOf } from '../src/minigames/brew/words';
 import { POTIONS } from '../src/props/potions';
 
 const TICK = 1 / 60;
@@ -32,6 +32,17 @@ describe('the smoke', () => {
 
   it('says nothing of whose is whose where it all comes up together', () => {
     expect(together(['none', 'blue', 'gold', 'blue'])).toEqual(['gold', 'blue', 'blue', 'none']);
+  });
+});
+
+describe('what is said of the smoke, where it comes up together', () => {
+  it('is of this very try', () => {
+    expect(smokeSays(['none', 'none', 'none'])).toBe('No smoke at all: none of those is in it.');
+    expect(smokeSays(['blue', 'none', 'none'])).toBe('One blue: in it, but elsewhere.');
+    expect(smokeSays(['gold', 'blue', 'gold', 'blue'])).toBe('Two gold: in their places. Two blue: in it, but elsewhere.');
+    const run = start(3, [2, 1, 3]);
+    pour(run, [0, 1, 4]);
+    expect(saysNow(run)).toBe('One gold: in its place.');
   });
 });
 
@@ -114,7 +125,7 @@ describe('a run at the recipe', () => {
     expect(run.since).toBeGreaterThanOrEqual(0);
     tick(run, DONE.over + 0.1);
     expect(run.result).toMatchObject({ grade: 'well', mistakes: 0, clean: 2 });
-    expect(resultWords(run.result!)).toBe('Brewed in 2 tries. A born cook.');
+    expect(resultWords(run.result!)).toBe('Brewed in 2 tries. What a nose!');
   });
 
   it('heeds nothing while it pours, and leaves no bottle held by a finger that is gone', () => {

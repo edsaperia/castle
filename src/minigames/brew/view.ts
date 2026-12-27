@@ -63,7 +63,7 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
 
   const iron = polish('iron', 0xe0d6cc);
   mesh(pot(POT.size, DEEP), keep(Object.assign(iron.clone(), { side: THREE.DoubleSide })), flat, POT.x, POT.y);
-  for (const side of [-1, 1]) mesh(new THREE.TorusGeometry(0.24, 0.07, 8, 18), iron, flat, POT.x, POT.y + side * (POT.size + 0.12), DEEP * 0.95);
+  mesh(new THREE.TorusGeometry(0.24, 0.07, 8, 18), iron, flat, POT.x, POT.y + POT.size + 0.12, DEEP * 0.95);
   const brew = keep(new THREE.MeshBasicMaterial({ color: 0x3f6b4a, fog: false }));
   const plain = new THREE.Color(0x3f6b4a);
   mesh(new THREE.CircleGeometry(POT.size * 0.84, 32), brew, flat, POT.x, POT.y, DEEP * 0.78);
@@ -95,7 +95,7 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
   mesh(cutMetal([boxLine(SLATE.from, SLATE.low, SLATE.to, SLATE.high, 0.2)], 0.12, 0.05), wood, flat);
   mesh(cutMetal([boxLine(SLATE.from + 0.16, SLATE.low + 0.16, SLATE.to - 0.16, SLATE.high - 0.16, 0.12)], 0.02, 0.01), keep(new THREE.MeshBasicMaterial({ color: 0x23282c, fog: false })), flat, 0, 0, 0.115);
   const each = (SLATE.high - SLATE.low - 0.5) / SLATE.rows;
-  const chalk = { gold: light(COLOURS.gold), blue: light(COLOURS.blue), none: light(0x59636a) } as const;
+  const chalk = { gold: light(COLOURS.gold), blue: light(COLOURS.blue), none: light(0x9aa6ad) } as const;
   const [dot, hollow] = [keep(new THREE.CircleGeometry(0.14, 16)), keep(new THREE.RingGeometry(0.09, 0.14, 16))];
   let lines: THREE.Group[] = [];
   function write(index: number) {
@@ -105,8 +105,9 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
     const step = isEachSeen ? 1.32 : 0.74;
     order.forEach((which, k) => {
       const small = bottleOf(which, line);
-      small.scale.setScalar(0.4);
-      small.position.set(0.46 + step * k, 0, 0.2);
+      // Flat on the slate, so that it stands before no mark.
+      small.scale.set(0.38, 0.38, 0.08);
+      small.position.set(0.46 + step * k, 0, 0.05);
     });
     (isEachSeen ? smoke : together(smoke)).forEach((one, k) => {
       const mark = new THREE.Mesh(one === 'none' ? hollow : dot, chalk[one]);
@@ -187,8 +188,8 @@ export function createBrewView({ group, library }: MinigameStage, { at, away }: 
         for (const { made, x, y, size, late } of balls) {
           const up = Math.max(0, through - late * 0.3);
           made.visible = isSeen;
-          made.position.set(own.x + x * (0.5 + up), own.y + y * (0.5 + up) + up * 0.9, 1.1 + up * 1.2);
-          made.scale.setScalar(size * (0.7 + 1.1 * up) + (since !== undefined && since > DONE.gold ? 0.06 : 0));
+          made.position.set(own.x + x * (0.6 + 0.5 * up), own.y + y * (0.5 + up) + 0.45 + up * 0.75, 0.95);
+          made.scale.setScalar(size * (0.7 + 0.7 * up) + (since !== undefined && since > DONE.gold ? 0.06 : 0));
         }
       });
     },

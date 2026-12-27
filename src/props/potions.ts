@@ -10,7 +10,7 @@ export const POTIONS: readonly { readonly name: string; readonly colour: number;
   { name: 'violet', colour: 0x8a3fc4, glass: [[0, -0.85], [0.56, -0.85], [0.58, -0.78], [0.13, 0.3], [0.13, 0.58]] },
   { name: 'amber', colour: 0xf08a1d, glass: [[0, -0.85], [0.2, -0.85], [0.3, -0.72], [0.46, -0.05], [0.48, 0.12], [0.36, 0.3], [0.16, 0.36], [0.16, 0.58]] },
   { name: 'milk', colour: 0xf4efe2, glass: [[0, -0.85], [0.36, -0.85], [0.42, -0.68], [0.36, -0.48], [0.24, -0.38], [0.4, -0.18], [0.42, 0], [0.32, 0.2], [0.14, 0.3], [0.14, 0.58]] },
-  { name: 'ink', colour: 0x45435a, glass: [[0, -0.85], [0.22, -0.85], [0.24, -0.8], [0.24, 0.3], [0.15, 0.4], [0.15, 0.58]] },
+  { name: 'ink', colour: 0x5d6b9e, glass: [[0, -0.85], [0.22, -0.85], [0.24, -0.8], [0.24, 0.3], [0.15, 0.4], [0.15, 0.58]] },
 ];
 
 export const potion = ({ glass }: { readonly glass: Profile }): THREE.BufferGeometry => new THREE.LatheGeometry(glass.map(([x, y]) => new THREE.Vector2(x, y)), 22);

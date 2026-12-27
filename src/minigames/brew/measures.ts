@@ -39,7 +39,7 @@ export const POURS = { tips: 0.55, smokes: 0.75, over: 1.35 } as const;
 /** After so much of the par, and so many quiet seconds, one bottle goes to its own place and stays, and another after each such quiet. */
 export const HELP = { after: 1.25, quiet: 8 } as const;
 /** Once it is right: it turns to gold, and it is over. */
-export const DONE = { gold: 0.5, over: 3 } as const;
+export const DONE = { gold: 0.5, over: 3.9 } as const;
 
 export const UNIT = metres(0.07);
 export const HIGH = metres(0.7);
