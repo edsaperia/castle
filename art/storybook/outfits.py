@@ -341,6 +341,8 @@ def dachshund(d):
         d.drop(lambda t: t[3] in (tone('#a9824f', k), tone('#86643b', k)))
         d.drop(lambda t: all('head' in M.W[i] for i in t[:3]) and t[3] in (METALS[k], '#fbf0d2', '#ffb63d'))
         M.D = [q for q in M.D if q[0] is not d.cap]
+        # The top hat has a bone of its own, by which the game takes it off where there is no room for it.
+        hatted = 'hat' if k == 5 else 'head'
         R = rx(-8)
         c = A(0, .01, .06)
         n = 14
@@ -348,23 +350,23 @@ def dachshund(d):
         rows = ((.094, .118), (.104, .196), (.113, .200), (.118, .128), (.140, .124), (.170, .116), (.196, .078)) if k == 4 else \
                ((.094, .112), (.104, .200), (.113, .204), (.118, .120), (.142, .118), (.250, .126), (.292, .136))
         ring = lambda z, w: np.array([on(c + R @ A(math.sin(t) * w, -math.cos(t) * w * 1.03, z + (.018 * abs(math.sin(t)) ** 3 if w > .19 else 0))) for t in a])
-        s = M.grid(np.array([ring(*q) for q in rows]), 'head', lambda r, j: (d.brass if k == 4 else RUBY) if r == 3 else hat, True, CLOTH, soft=.45)
+        s = M.grid(np.array([ring(*q) for q in rows]), hatted, lambda r, j: (d.brass if k == 4 else RUBY) if r == 3 else hat, True, CLOTH, soft=.45)
         top = rows[-1][0] + (.014 if k == 4 else .002)
-        M.cap(s.row(-1), on(c + R @ A(0, 0, top)), 'head', hat, CLOTH, soft=.45)
-        M.cap(s.row(0), on(c + R @ A(0, 0, .096)), 'head', hat, CLOTH, flip=True)
+        M.cap(s.row(-1), on(c + R @ A(0, 0, top)), hatted, hat, CLOTH, soft=.45)
+        M.cap(s.row(0), on(c + R @ A(0, 0, .096)), hatted, hat, CLOTH, flip=True)
 
         def light(o, r=.0165, high=.056):
             up = R @ A(0, 0, 1)
-            M.tube([on(o), on(o + up * .010), on(o + up * .020)], [r * 1.5, r * 2.0, r * 2.1], 'head', GOLDEN, n=6, base=True, mat=METAL, soft=.2)
-            M.tube([on(o + up * .012), on(o + up * high)], [r * 1.25, r * 1.1], 'head', '#fbf0d2', n=6, tip=0, soft=.4)
-            M.tube([on(o + up * (high + .003)), on(o + up * (high + .016)), on(o + up * (high + .040))], [.006, .017, .009], 'head', '#ffb63d', n=6, tip=.026, base=True, mat=GLOW, soft=1)
+            M.tube([on(o), on(o + up * .010), on(o + up * .020)], [r * 1.5, r * 2.0, r * 2.1], hatted, GOLDEN, n=6, base=True, mat=METAL, soft=.2)
+            M.tube([on(o + up * .012), on(o + up * high)], [r * 1.25, r * 1.1], hatted, '#fbf0d2', n=6, tip=0, soft=.4)
+            M.tube([on(o + up * (high + .003)), on(o + up * (high + .016)), on(o + up * (high + .040))], [.006, .017, .009], hatted, '#ffb63d', n=6, tip=.026, base=True, mat=GLOW, soft=1)
         if k == 4:
             light(c + R @ A(0, -.172, .116))
         else:
             # a branch of three, on the crown of the hat
             o = c + R @ A(0, 0, .292)
-            M.tube([on(o), on(o + R @ A(0, 0, .03))], [.045, .018], 'head', GOLDEN, n=8, base=True, mat=METAL, soft=.2)
-            M.tube([on(o + R @ A(x, 0, z)) for x, z in ((-.105, .046), (-.095, .024), (-.05, .014), (0, .034), (.05, .014), (.095, .024), (.105, .046))], [.0125] * 7, 'head', GOLDEN, n=5, mat=METAL, soft=.2)
+            M.tube([on(o), on(o + R @ A(0, 0, .03))], [.045, .018], hatted, GOLDEN, n=8, base=True, mat=METAL, soft=.2)
+            M.tube([on(o + R @ A(x, 0, z)) for x, z in ((-.105, .046), (-.095, .024), (-.05, .014), (0, .034), (.05, .014), (.095, .024), (.105, .046))], [.0125] * 7, hatted, GOLDEN, n=5, mat=METAL, soft=.2)
             for x, z in ((-.105, .046), (0, .040), (.105, .046)):
                 light(o + R @ A(x, 0, z))
     if k == 5:
@@ -391,6 +393,9 @@ def dressed(F, step):
     if step == 2:
         return
     who = F.__name__.split('_')[0]
+    if who == 'dachshund' and step == 5:
+        # The last of its bones, so that the others keep their numbers, by which the clips know them.
+        F.RIG.bones['hat'] = ('head', A(0, -.01, F.tall(1.095) + .15))
     plain, patch, stitches = F.make, crewkit.Model.patch, crewkit.Model.stitches
 
     def make(*a, **o):
