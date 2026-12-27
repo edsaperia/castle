@@ -31,7 +31,7 @@ const bodyLift = ({ body, bodyTop }: PluckedInstrument, hertz: number): number =
 
 export function pluck(make: PluckedInstrument, hertz: number, seconds: number, force: number, rate: number, rng: Rng): Float32Array {
   const [always, byPitch, bySquare] = make.dies;
-  const length = Math.ceil((seconds + 6 * make.stops) * rate);
+  const length = Math.ceil((seconds + 4.5 * make.stops) * rate);
   const out = new Float32Array(length);
   // Nobody plucks in quite the same place twice.
   const place = make.pluckedAt * (1 + 0.16 * noise(rng));

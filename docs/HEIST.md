@@ -17,6 +17,8 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 - Too far behind in all (30 s), and *"The plan is blown: 30 s behind."*, with each beat's time and *Start again*.
 - After the last beat (taking the crown): *"Done, 12 s ahead."*, each beat's time against its target, and *Start again*.
 
+The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
+
 ## The plan, as data (`src/heist/`)
 
 | File | What it is |
