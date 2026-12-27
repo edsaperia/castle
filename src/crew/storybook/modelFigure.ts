@@ -160,7 +160,17 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     const at = rest[number[`hand${s}`]].clone().addScaledVector(from(`fore${s}`, `hand${s}`), 0.075);
     return hung(`hand${s}`, at.x, at.y, at.z);
   };
-  const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
+  const gripped = () => {
+    const place = palm('R');
+    // Across the palm, which faces in and a little down at rest, as the paws are made (`paw` in art/storybook/crewkit.py).
+    const fingers = from('foreR', 'handR');
+    const faces = new THREE.Vector3(-0.8, -0.4, 0).projectOnPlane(fingers).normalize();
+    place.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(faces, fingers.clone().cross(faces), fingers));
+    // What hangs there is of the size it is in the scene: the bones are in metres.
+    place.scale.setScalar(METRES_PER_UNIT);
+    return place;
+  };
+  const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), grip: gripped(), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
 
   /** Under the ball of each foot. */
   const soles = (['L', 'R'] as const).map((s) => { const [x, , z] = rest[number[`foot${s}`]].toArray(); return hung(`foot${s}`, x, 0, z - 0.03); });
