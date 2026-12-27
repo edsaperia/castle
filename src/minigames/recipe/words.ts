@@ -20,7 +20,7 @@ export function saysNow({ round, happenings, time, tries, rack, pouring, since, 
     return cursor ? 'Arrows choose, Space puts a bottle in the rack.' : held === undefined ? 'Put bottles in the rack: tap one, or drag it.' : undefined;
   }
   // What the smoke means stays there until it has been read a few times.
-  if (tries.length <= 3) return RECIPE[round].isEachSeen ? 'Gold: right there. Blue: in another place. None: not in it.' : 'Gold puff: one is in its place. Blue: one belongs elsewhere.';
+  if (tries.length <= 3) return RECIPE[round].isEachSeen ? 'Gold: right. Blue: in another place. None: not in it.' : 'Gold puff: one is in its place. Blue: one belongs elsewhere.';
   return undefined;
 }
 
