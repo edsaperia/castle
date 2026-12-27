@@ -37,7 +37,7 @@ export const SWINGS_IN = 2.5;
 /** A hit nearer the middle than this share of the size is dead centre. */
 export const CENTRE = 0.3;
 /** After the last hit, or the last bolt, it is over in this long. */
-export const LINGERS = 1.1;
+export const LINGERS = 1.9;
 
 export type TargetKind = 'lantern' | 'bell' | 'rope';
 

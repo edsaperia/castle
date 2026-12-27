@@ -45,7 +45,8 @@ describe('the shot', () => {
     pass(run, 0.5);
     expect(run.hitAt[0]).toBeDefined();
     expect(run.misses).toBe(0);
-    pass(run, 1.5);
+    // The last hit is seen for 1.9 s before it is over.
+    pass(run, 2);
     expect(run.result?.grade).toBe('well');
   });
 
@@ -149,9 +150,26 @@ describe('the shot', () => {
     pass(good, 0.5);
     expect(saysNow(good)).toMatch(/Out it goes\.$/);
     expect(taskOf(ahead(7), good.hitAt)).toBe('All done.');
+    // From the fourth round there is no gold ring, and that is said.
+    expect(saysNow(startShot(ahead(9, 4), hall))).toBe('No gold ring now. Trust your eye.');
     const took = good.took;
     pass(good, 0.4);
     expect(good.took).toBe(took);
+  });
+
+  it('says to aim higher, before a bolt is wasted, when it is steady on a mark and would fall short', () => {
+    // At 12 m, 55 m/s: a bolt falls 23 cm, just past the edge of the lantern.
+    const run = startShot(ahead(12, 3), hall);
+    const said: (string | undefined)[] = [];
+    for (let i = 0; i < 120; i++) {
+      const [at, from] = [run.middle(0), run.camera];
+      const to = { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z };
+      const [side, up] = [turnTo(run.yaw, Math.atan2(-to.x, -to.z)), Math.atan2(to.y, Math.hypot(to.x, to.z)) - run.pitch];
+      run.tick(TICK, { right: Math.max(-1, Math.min(1, -side / 0.03)), up: Math.max(-1, Math.min(1, up / 0.03)), press: false, isHeld: i > 60 });
+      said.push(saysNow(run));
+    }
+    expect(run.isOn).toBe(false);
+    expect(said.at(-1)).toBe('A bolt falls as it flies. Aim a little higher.');
   });
 
   it('ends when the bolts are spent, at best badly', () => {

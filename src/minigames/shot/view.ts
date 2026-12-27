@@ -41,7 +41,7 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
   group.add(own);
   const lit = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a2118 }), carried);
   // What is not a light itself is a little brighter than the room, or it would be lost across it at night.
-  const seen = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x5c4a2c }), carried);
+  const seen = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a6238 }), carried);
   const map = glowPicture();
   const add = <T extends THREE.Object3D>(one: T, to: THREE.Object3D = own) => {
     one.frustumCulled = false;
@@ -56,19 +56,24 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
     const line = add(new THREE.Mesh(kind === 'rope' ? cord() : chain(), kind === 'rope' ? seen : lit));
     const thing = add(new THREE.Group());
     let glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
-    let glow: THREE.Sprite | undefined;
+    let [glow, glint]: (THREE.Sprite | undefined)[] = [];
     if (kind === 'lantern') {
       add(new THREE.Mesh(lanternFrame(SIZES.lantern), lit), thing);
       glass = add(new THREE.Mesh(lanternGlass(SIZES.lantern), new THREE.MeshBasicMaterial({ color: 0xffd98a })), thing);
       glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffa640, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), thing);
       glow.scale.setScalar(metres(2));
     } else add(new THREE.Mesh(kind === 'bell' ? bell(SIZES.bell) : sack(), seen), thing);
+    // A glint on the bell, for it is the furthest off.
+    if (kind === 'bell') {
+      glint = add(new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffe9b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), thing);
+      glint.position.set(-SIZES.bell * 0.35, SIZES.bell * 0.15, SIZES.bell * 0.7);
+    }
     // What is on the wall behind, so that a thing far off can be found.
-    const pool = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: kind === 'lantern' ? 0xff9b3a : 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: kind === 'lantern' ? 0.55 : 0.42, polygonOffset: true, polygonOffsetFactor: -2 })));
+    const pool = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: kind === 'lantern' ? 0xff9b3a : 0xffe2b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: kind === 'lantern' ? 0.55 : 0.6, polygonOffset: true, polygonOffsetFactor: -2 })));
     pool.position.set(hook.x - out.x * (BRACKET - metres(0.03)), hook.y - metres(0.5), hook.z - out.z * (BRACKET - metres(0.03)));
     pool.rotation.y = arm.rotation.y;
     pool.scale.setScalar(metres(kind === 'lantern' ? 3.4 : 2.2));
-    return { line, thing, glass, glow, pool, spin: arm.rotation.y };
+    return { line, thing, glass, glow, glint, pool, spin: arm.rotation.y };
   });
 
   const bolts = add(new THREE.InstancedMesh(boltShape().scale(2, 2, 1.6), lit, 16));
@@ -101,7 +106,7 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
         if (one.kind === 'missed' && bolt) scatter(bolt.at, 16, 0xf0e2c0, 1.4);
       }
       marks.forEach((mark, i) => {
-        const { line, thing, glass, glow, pool, spin } = drawn[i];
+        const { line, thing, glass, glow, glint, pool, spin } = drawn[i];
         const middle = now.middle(i);
         const hit = now.hitAt[i];
         const since = hit === undefined ? -1 : now.time - hit;
@@ -134,6 +139,10 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
           glow.visible = since < 0;
           glow.material.opacity = 0.85 * flicker;
           (pool.material as THREE.MeshBasicMaterial).opacity = 0.55 * flicker;
+        }
+        if (glint) {
+          glint.visible = since < 0;
+          glint.scale.setScalar(SIZES.bell * (1.5 + 0.9 * Math.max(0, Math.sin(time * 2.6)) ** 6));
         }
         // The light goes out of the wall as the lantern does, and off a mark that is done with.
         pool.visible = since < 0;

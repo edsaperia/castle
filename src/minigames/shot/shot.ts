@@ -35,6 +35,8 @@ export interface ShotRun {
   readonly steady: number;
   /** Whether a bolt loosed now would hit, in the rounds that show it. */
   readonly isOn: boolean;
+  /** Whether it would only fall short of its mark, in the same rounds. */
+  readonly isShort: boolean;
   /** When each mark was hit, if it has been. */
   readonly hitAt: readonly (number | undefined)[];
   /** Where a mark is now. */
@@ -80,7 +82,7 @@ export function startShot(range: Range, level: Level): ShotRun {
   /** How long the stick has been pushed all the way. */
   let pushed = 0;
   let isGasping = false;
-  let isOn = false;
+  let [isOn, isShort] = [false, false];
   let lastMiss: ShotRun['lastMiss'];
   let overAt: number | undefined;
   let result: MinigameResult | undefined;
@@ -161,18 +163,21 @@ export function startShot(range: Range, level: Level): ShotRun {
       return Math.acos(clamp(dot(to, way) / length(to), -1, 1));
     }));
   }
-  /** Whether a bolt loosed now would hit: flown ahead in thought, with what swings where it will be by then. */
-  function wouldHit(): boolean {
+  /** What a bolt loosed now would do: flown ahead in thought, with what swings where it will be by then. It may hit, or only fall short of what it is pointed at. */
+  function wouldDo(): 'hit' | 'fall short' | 'miss' {
     const way = aimed();
-    return marks.some(({ kind }, i) => {
-      if (hitAt[i] !== undefined) return false;
+    const does = marks.map(({ kind }, i) => {
+      if (hitAt[i] !== undefined) return 'miss';
       const far = length(sub(middle(i), eye));
       const flight = far / BOLT_SPEED;
       const at = middleOf(marks[i], time + flight, SWINGS_IN);
       const [level2d, up] = [Math.hypot(way.x, way.z), way.y];
       const bolt = vec(eye.x + way.x * far, eye.y + up * far - (GRAVITY * flight * flight) / 2, eye.z + way.z * far);
-      return level2d > 0 && balls(i, at).some((ball) => length(sub(ball, bolt)) < SIZES[kind] * 0.85);
+      if (level2d > 0 && balls(i, at).some((ball) => length(sub(ball, bolt)) < SIZES[kind] * 0.85)) return 'hit';
+      const under = at.y - bolt.y;
+      return Math.hypot(at.x - bolt.x, at.z - bolt.z) < SIZES[kind] && under > 0 && under < SIZES[kind] + metres(0.4) ? 'fall short' : 'miss';
     });
+    return does.find((one) => one === 'hit') ?? does.find((one) => one === 'fall short') ?? 'miss';
   }
 
   function step(seconds: number, asked: Asked) {
@@ -219,7 +224,8 @@ export function startShot(range: Range, level: Level): ShotRun {
     }
     wasHeld = asked.isHeld;
     flyBolts(quarrels, seconds, cast, hits);
-    isOn = own.shows && winding === 0 && bolts > 0 && wouldHit();
+    const does = own.shows && winding === 0 && bolts > 0 ? wouldDo() : 'miss';
+    [isOn, isShort] = [does === 'hit', does === 'fall short'];
 
     const isFlying = quarrels.bolts.some(({ state }) => state === 'flying');
     if (overAt === undefined && (hitAt.every((one) => one !== undefined) || (bolts === 0 && !isFlying) || time > par * 3)) {
@@ -243,6 +249,7 @@ export function startShot(range: Range, level: Level): ShotRun {
     get breath() { return breath; },
     get steady() { return steady; },
     get isOn() { return isOn; },
+    get isShort() { return isShort; },
     get misses() { return misses; },
     get lastMiss() { return lastMiss; },
     get result() { return result; },
