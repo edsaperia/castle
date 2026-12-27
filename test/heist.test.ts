@@ -6,6 +6,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
+import { FEATURES } from '../src/castle/features';
 import { followWay } from '../src/heist/following';
 import { floorName, nameRooms } from '../src/heist/places';
 import { guessesOf, roomMap, roomsOf } from '../src/heist/stages';
@@ -122,6 +123,25 @@ describe('a plan for a castle', () => {
     });
   });
 
+  it('leads no way through the crown room before the crown’s own beat', () => {
+    each(({ dressed, graph, plan }) => {
+      const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
+      for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route), beat.words).not.toContain(crownRoom);
+    });
+  });
+
+  it('is made for a castle with no crown room, without the crown', () => {
+    const [{ dressed, graph, level }] = heists;
+    // The same castle, its top room taken for a plain chamber.
+    const { plan } = dressed.storeys;
+    const storeys = Object.create(dressed.storeys, { plan: { value: { ...plan, rooms: plan.rooms.map((room) => (room.kind === 'topRoom' ? { ...room, kind: 'chamber' } : room)) } } });
+    const crownless = { ...dressed, storeys };
+    const made = makePlan(crownless, graph, level);
+    expect(made.beats.length).toBeGreaterThanOrEqual(3);
+    expect(made.beats.some(({ item }) => item?.kind === 'Crown')).toBe(false);
+    expect(checkPlan(made, crownless, graph, level)).toEqual([]);
+  });
+
   it('is the same for the same castle, and another for another', () => {
     each(({ dressed, graph, level, plan }) => expect(makePlan(dressed, graph, level)).toEqual(plan));
     expect(heists[0].plan.beats.map(({ where }) => where.room)).not.toEqual(heists[1].plan.beats.map(({ where }) => where.room));
@@ -199,6 +219,14 @@ describe('a plan', () => {
         expect(seconds, `beat ${i + 1}: ${beat.words}`).toBeLessThanOrEqual(beat.target);
       });
     });
+  });
+});
+
+describe('the crown, once taken', () => {
+  it('is hidden by the heist after the prototypes have put it back, picture by picture: their order in the list', () => {
+    const names = FEATURES.map(({ name }) => name);
+    expect(names).toContain('prototypes');
+    expect(names.indexOf('heist')).toBeGreaterThan(names.indexOf('prototypes'));
   });
 });
 
