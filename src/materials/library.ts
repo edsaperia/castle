@@ -8,7 +8,7 @@ import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates
 import { normalMap, type Surface } from './surface';
 import { gilding, plankFloor, roughTimber, tapestry, wroughtIron } from './timberMetalCloth';
 import { brushworkWithTones } from './tones';
-import { lessRepeated } from './variedMaterial';
+import { lessRepeated, repaintTones, varietyOf } from './variedMaterial';
 
 /** Every material that repeats, by name. Each is a function from a seed to its surface. */
 export const TILING_MATERIALS = {
@@ -29,6 +29,8 @@ export const TILING_MATERIALS = {
 } satisfies Record<string, (seed: number, stone: HouseStone) => Surface>;
 
 export type MaterialName = keyof typeof TILING_MATERIALS;
+/** What a castle is built of, which each house has its own of (`houseStone.ts`). */
+export const BUILT_OF = ['Ashlar wall', 'Carved stone', 'Flagstone floor', 'Chequered tile floor', 'Plank floor', 'Roof slates'] as const satisfies readonly MaterialName[];
 export const MATERIAL_NAMES = Object.keys(TILING_MATERIALS) as MaterialName[];
 
 /** How each material takes the brush. The white stone is painted lightly, so that it still looks smooth. */
@@ -125,6 +127,8 @@ export interface MaterialLibrary {
   get(name: MaterialName): THREE.MeshStandardMaterial;
   /** The length one repeat of the material covers, in grid units. */
   span(name: MaterialName): number;
+  /** Paints another picture over a material's own, of the same size and span, for whatever shows it. */
+  repaint(name: MaterialName, picture: SurfacePicture): void;
   dispose(): void;
 }
 
@@ -145,6 +149,17 @@ export function createMaterialLibrary(seed: number, ready: ReadonlyMap<MaterialN
     seed,
     get: (name) => make(name).material,
     span: (name) => make(name).span,
+    repaint(name, { colour, facing, tones, width, height, span }) {
+      const { material, span: before } = make(name);
+      const [map, bumps] = [material.map, material.normalMap] as THREE.DataTexture[];
+      const own = varietyOf(material).tones;
+      if (map.image.width !== width || map.image.height !== height || span !== before || !own || !tones) throw new Error(`Another ${name} can only take its place if it is as large`);
+      for (const [shown, pixels] of [[map, colour], [bumps, facing]] as const) {
+        (shown.image.data as Uint8Array).set(pixels);
+        shown.needsUpdate = true;
+      }
+      repaintTones(own, tones);
+    },
     dispose() {
       for (const { material } of made.values()) disposeMaterial(material);
       made.clear();

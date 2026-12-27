@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
+import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { dentilRelief } from '../src/materials/dentils';
 import { HOUSE_STONE, stoneOf, USUAL_STONE, type HouseStone } from '../src/materials/houseStone';
-import { surfacePicture, tilingSurface, type MaterialName, type SurfacePicture } from '../src/materials/library';
+import { BUILT_OF, createMaterialLibrary, surfacePicture, tilingSurface, type MaterialName, type SurfacePicture } from '../src/materials/library';
 import type { Colour } from '../src/materials/surface';
+import { varietyOf } from '../src/materials/variedMaterial';
 import { seam, stepsAcross, turned } from './helpers/seams';
 
-/** What a castle is built of. The rest is the same for all. */
-const BUILT_OF: readonly MaterialName[] = ['Ashlar wall', 'Carved stone', 'Flagstone floor', 'Chequered tile floor', 'Plank floor', 'Roof slates'];
 const print = (...parts: readonly ArrayBufferView[]) => {
   const hash = createHash('sha256');
   for (const { buffer, byteOffset, byteLength } of parts) hash.update(new Uint8Array(buffer, byteOffset, byteLength));
@@ -49,7 +50,7 @@ describe.each(CASTLES.map(({ name, recipe }) => [name, stoneOf(recipe.house)] as
     }
   });
 
-  it.each(BUILT_OF)('has no seam where its %s repeats', (name) => {
+  it.each([...BUILT_OF])('has no seam where its %s repeats', (name) => {
     const { colour, width, height } = pictures.get(name)!;
     expect(seam(stepsAcross(colour, width, height))).toBeLessThan(1.5);
     expect(seam(stepsAcross(turned(colour, width, height), height, width))).toBeLessThan(1.5);
@@ -80,5 +81,51 @@ describe('the seven castles', () => {
       expect(light(other)).toBeGreaterThan(light(swank!) + 15);
       expect(other.ashlar.across * other.ashlar.courses).toBeGreaterThan(swank!.ashlar.across * swank!.ashlar.courses);
     }
+  });
+});
+
+describe('a castle of another house on the same page', () => {
+  const picturesOf = (house: string) => new Map<MaterialName, SurfacePicture>(BUILT_OF.map((name) => [name, surfacePicture(tilingSurface(name, 1, stoneOf(house)))]));
+  let [usual, first, next] = [] as unknown as [ReturnType<typeof picturesOf>, ReturnType<typeof picturesOf>, ReturnType<typeof picturesOf>];
+  beforeAll(() => { [usual, first, next] = ['none', 'swank', 'crumb'].map(picturesOf); });
+  const nothing = () => new Uint8Array(4);
+
+  /** All that a material's own shader is given of its stone. */
+  const shownBy = (material: THREE.Material) => {
+    const { map, normalMap } = material as THREE.MeshLambertMaterial;
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '' };
+    material.onBeforeCompile(shader as never, undefined as never);
+    const { toneMap, toneLightness, toneHue } = shader.uniforms;
+    const bytes = (texture: unknown) => print((texture as THREE.DataTexture).image.data as Uint8Array);
+    return [bytes(map), bytes(normalMap), bytes(toneMap.value), (toneLightness.value as THREE.Vector3).toArray(), (toneHue.value as THREE.Vector3).toArray(), map!.repeat.x];
+  };
+
+  it('has its own stone, in the same pictures, and then the usual one again', () => {
+    const copyOf = (pictures: ReturnType<typeof picturesOf>) => createMaterialLibrary(1, structuredClone(pictures));
+    const library = copyOf(first);
+    const materials = createCastleMaterials(library, nothing(), nothing(), nothing());
+    // Some are asked for only later, as when the last castle had no boarded floor.
+    const early = BUILT_OF.filter((name) => name !== 'Plank floor');
+    for (const name of early) materials.get(name);
+    for (const pictures of [next, usual]) {
+      const fresh = createCastleMaterials(copyOf(pictures), nothing(), nothing(), nothing());
+      const before = early.map((name) => materials.get(name) as THREE.MeshLambertMaterial).map(({ map, normalMap }) => ({ map, image: map!.image, versions: [map!.version, normalMap!.version, map!.source.version] }));
+      materials.rebuild(structuredClone(pictures));
+      early.forEach((name, i) => {
+        const { map, normalMap } = materials.get(name) as THREE.MeshLambertMaterial;
+        // No more pictures than before, and the graphics chip is told of every one of them.
+        expect(map).toBe(before[i].map);
+        expect(map!.image).toBe(before[i].image);
+        [map!.version, normalMap!.version, map!.source.version].forEach((version, k) => expect(version, name).toBeGreaterThan(before[i].versions[k]));
+      });
+      for (const name of BUILT_OF) {
+        expect(shownBy(materials.get(name)), name).toEqual(shownBy(fresh.get(name)));
+        expect(varietyOf(materials.get(name)).tones).toBe(varietyOf(library.get(name)).tones);
+      }
+    }
+  });
+  it('refuses a picture of another size', () => {
+    const picture = first.get('Ashlar wall')!;
+    expect(() => createMaterialLibrary(1, new Map([['Ashlar wall', picture]])).repaint('Ashlar wall', { ...picture, span: picture.span * 2 })).toThrow('as large');
   });
 });
