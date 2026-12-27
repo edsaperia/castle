@@ -57,6 +57,8 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Chess king', from: ['Chess table'], on: 'the chess table' } } },
   { fits: (c) => has(c, 'Portrait painting', 5), reading: { name: 'portrait gallery', landmark: 'the rows of portraits' } },
   { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Book', from: ['Desk'], on: 'the desk' } } },
+  { fits: (c, { kind }) => kind === 'crypt' && has(c, 'Tomb'), reading: { name: 'crypt', landmark: 'the tombs' } },
+  { fits: (c, { kind }) => kind === 'cellar' && (has(c, 'Barrels') || has(c, 'Crates')), reading: { name: 'cellar', landmark: 'the barrels and crates' } },
   { fits: (c) => has(c, 'Barrels') || has(c, 'Crates'), reading: { name: 'store room', landmark: 'the barrels and crates' } },
 ];
 
@@ -71,10 +73,10 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
 /** What is worth naming on the way. */
-const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'corridor']);
+const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corridor']);
 
 const FLOORS = ['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor', 'sixth floor', 'seventh floor', 'eighth floor', 'ninth floor', 'tenth floor', 'eleventh floor'];
-export const floorName = (floor: number): string => FLOORS[floor - 1] ?? `floor ${floor}`;
+export const floorName = (floor: number): string => (floor === 0 ? 'floor below ground' : floor === -1 ? 'second floor below ground' : undefined) ?? FLOORS[floor - 1] ?? `floor ${floor}`;
 
 /** Where the top of a piece is, in the drawing's coordinates: the middle of its block, at its height. */
 function topOf({ at: [x, y, z], facing, block }: Furnishing): { x: number; y: number; z: number } | undefined {
