@@ -1,8 +1,9 @@
-// The light of each guard's lantern on the floor, in past the guards and in the bonk: it reaches just as far as he sees, and
-// is stopped by what stops his sight. The guards themselves are drawn by the guards' own view (src/guards/view.ts).
+// The light of each guard's lantern on the floor, in past the guards and in the bonk: it reaches just as far as he sees, ends
+// there in a bright rim, and is stopped by what stops his sight (`src/guards/sightShape.ts` says where it is). The guards themselves are drawn by the guards' own view (src/guards/view.ts).
 import * as THREE from 'three';
 import type { GuardBody } from '../../guards/guards';
 import { facing } from '../../guards/senses';
+import { sightShapeOf } from '../../guards/sightShape';
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
@@ -13,14 +14,32 @@ export interface LanternLight {
   dispose(): void;
 }
 
-/** Rays across the light, and rings along it. The pool round his feet, where he hears a step, has rays of its own all round. */
-const [ACROSS, RINGS] = [44, 7];
+/** Rays across the light. */
+const ACROSS = 44;
+/**
+ * Its rings, as shares of how far he sees: evenly over most of it, then close together at the end, where a bright rim says
+ * just where his sight ends (#230's players could not see it), and a last one a little past, where it is gone.
+ */
+const RINGS = [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 0.94, 0.985, 1, 1.015];
+/** How bright, warm with his lantern, it is along it: through the middle, and at the rim. */
+const LIT = { near: 0.2, far: 0.14, rim: 0.36 };
+/** As he notices whoever plays, it is brighter by up to this much again. */
+const NOTICING = 0.6;
 /** As high over the floor as clears a rug, and the height at which the stone is asked how far the light goes. */
 const OVER = metres(0.035);
 const ASKED_AT = metres(1.05);
 const CALM = new THREE.Color(1, 0.6, 0.22);
 const UNSURE = new THREE.Color(1.25, 0.95, 0.08);
 const SURE = new THREE.Color(1.3, 0.2, 0.08);
+/** The faint pool round his feet is how near he hears a walk, not his sight: grey, and with no rim. */
+const HEARD = new THREE.Color(0.55, 0.56, 0.62);
+
+/** How bright the sight is at a share of its reach, not counting its sides, his noticing or the flicker. */
+export function sightBrightness(share: number): number {
+  if (share > 1) return 0;
+  if (share > RINGS[6]) return LIT.rim;
+  return LIT.near + (LIT.far - LIT.near) * (share / RINGS[6]);
+}
 
 /** `heard` is as near as a walk is heard, which is the faint pool round his feet. */
 export function createLanternLight({ group }: MinigameStage, level: Level, count: number, { reach, halfAngle, heard }: { reach: number; halfAngle: number; heard: number }): LanternLight {
@@ -29,11 +48,11 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Two fans for each guard: ahead of him, and round his feet. */
   const fans = Array.from({ length: count }).flatMap(() => [{ from: -halfAngle, to: halfAngle, reach, edge: true }, { from: -Math.PI, to: Math.PI, reach: heard, edge: false }]).map((shape) => {
-    const corners = (ACROSS + 1) * (RINGS + 1);
+    const corners = (ACROSS + 1) * RINGS.length;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners * 3), 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(corners * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    geometry.setIndex(Array.from({ length: ACROSS * RINGS }, (_, k) => {
+    geometry.setIndex(Array.from({ length: ACROSS * (RINGS.length - 1) }, (_, k) => {
       const [i, j] = [k % ACROSS, Math.floor(k / ACROSS)];
       const [a, b, c, d] = [j * (ACROSS + 1) + i, j * (ACROSS + 1) + i + 1, (j + 1) * (ACROSS + 1) + i, (j + 1) * (ACROSS + 1) + i + 1];
       return [a, b, c, b, d, c];
@@ -49,27 +68,31 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
 
   function lay(fan: (typeof fans)[number], body: GuardBody) {
     const [position, tint] = [fan.geometry.getAttribute('position'), fan.geometry.getAttribute('color')] as THREE.BufferAttribute[];
-    const look = body.yaw + (body.head ?? 0);
-    if (body.state === 'chasing') colour.copy(SURE);
-    // It begins to turn as soon as he has any sight of them, before he knows it himself.
-    else if (body.state === 'patrolling') colour.copy(CALM).lerp(UNSURE, Math.min(1, body.awareness * 3));
-    else colour.copy(UNSURE).lerp(SURE, Math.max(0, body.awareness - 0.5) * 1.4);
+    const sight = sightShapeOf(body, fan.reach, halfAngle);
+    // It begins to turn as soon as he has any sight of them, before he knows it himself, and grows brighter.
+    if (!fan.edge) colour.copy(HEARD);
+    else if (sight.noticed <= 0.5) colour.copy(CALM).lerp(UNSURE, sight.noticed * 2);
+    else colour.copy(UNSURE).lerp(SURE, (sight.noticed - 0.5) * 2);
+    const louder = fan.edge ? 1 + NOTICING * sight.noticed : 1;
     // Down, his lantern lies beside him, and lights only what is round it.
     const up = fan.edge ? 1 - body.down : 1;
     for (let i = 0; i <= ACROSS; i++) {
       const across = i / ACROSS;
-      const { x, z } = facing(look + fan.from + (fan.to - fan.from) * across);
-      const far = level.cast?.(body.x, body.y + ASKED_AT, body.z, x, 0, z, fan.reach)?.distance ?? fan.reach;
-      // Even to its sides, where it still sees as well, with a soft edge there; and it ends at the end of his sight.
-      const side = fan.edge ? Math.min(1, Math.min(across, 1 - across) * 9) : 1;
-      for (let j = 0; j <= RINGS; j++) {
+      const { x, z } = facing(sight.yaw + fan.from + (fan.to - fan.from) * across);
+      const far = level.cast?.(body.x, body.y + ASKED_AT, body.z, x, 0, z, fan.reach * RINGS.at(-1)!)?.distance ?? Infinity;
+      // Even to its sides, where it still sees as well, with a clear edge there too.
+      const side = fan.edge ? Math.min(1, Math.min(across, 1 - across) * 24) : 1;
+      RINGS.forEach((share, j) => {
         const k = i + j * (ACROSS + 1);
-        const out = (j / RINGS) * fan.reach;
+        const out = share * fan.reach;
         const at = Math.min(out, far);
         position.setXYZ(k, body.x + x * at, body.y + OVER, body.z + z * at);
-        const bright = (fan.edge ? 0.26 - 0.15 * (at / fan.reach) : 0.1 * (1 - at / fan.reach)) * side * up * flicker * (j === RINGS && far >= fan.reach ? 0 : 1);
+        // Stopped by stone short of its end, it lights the foot of what stops it, and has no rim.
+        const isStopped = far < fan.reach;
+        const lit = fan.edge ? (isStopped ? sightBrightness(Math.min(at / fan.reach, RINGS[6])) : sightBrightness(share)) : 0.07 * Math.max(0, 1 - share);
+        const bright = lit * side * up * louder * flicker;
         tint.setXYZ(k, colour.r * bright, colour.g * bright, colour.b * bright);
-      }
+      });
     }
     position.needsUpdate = tint.needsUpdate = true;
   }
