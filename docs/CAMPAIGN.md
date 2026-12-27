@@ -57,7 +57,6 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 
 ## Not there yet
 
-- The jail: the friend joins on the map, and is not seen to be freed in the castle.
 - The table seats all four, whoever plays.
 - The houses' own guards, flags and portraits; a tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
 
