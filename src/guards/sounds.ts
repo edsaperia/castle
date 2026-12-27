@@ -17,6 +17,8 @@ const VOICE = { near: 2.2, far: FAR, height: 0.8 } as const;
 /** Seconds between what one mutters on his round, and between shouts in a chase. */
 const MUTTERS = [9, 26] as const;
 const SHOUTS = [2.6, 4.6] as const;
+/** Asleep, he snores with every breath. */
+const BREATHS = [3.1, 3.7] as const;
 
 /** What one says as he comes to a state of mind, by the one before. */
 function says(was: GuardState, now: GuardState): HeardAt['name'] | undefined {
@@ -50,8 +52,10 @@ export function createGuardEars(underfoot: (x: number, y: number, z: number) => 
       [own.state, own.steps] = [body.state, steps];
       if (was !== body.state) own.next = between(body.state === 'chasing' ? SHOUTS : MUTTERS);
       else own.next -= seconds;
+      const isAsleep = body.act?.clip === 'asleep';
+      if (isAsleep) own.next = Math.min(own.next, BREATHS[1]);
       const wants = own.next <= 0;
-      if (wants) own.next = between(body.state === 'chasing' ? SHOUTS : MUTTERS);
+      if (wants) own.next = between(isAsleep ? BREATHS : body.state === 'chasing' ? SHOUTS : MUTTERS);
       const due = house ? dueOf(house, before, own.doing) : [];
       const away = Math.hypot(body.x - player.x, body.y - player.y, body.z - player.z);
       if (away > FAR && !due.some(({ far }) => away < far)) return [];
@@ -62,7 +66,10 @@ export function createGuardEars(underfoot: (x: number, y: number, z: number) => 
         const isRunning = body.speed > WALK_SPEED * 1.3;
         heard.push({ name: `step on ${surface}`, loud: BOOTS.loud * (isRunning ? BOOTS.runs : 1) * (0.9 + 0.2 * rng()), pitch: BOOTS.pitch * (0.96 + 0.08 * rng()), at: { x: body.x, y: body.y, z: body.z }, near: BOOTS.near, far: BOOTS.far, room });
       }
-      const word = was !== body.state ? says(was, body.state) : !wants ? undefined : body.state === 'chasing' ? 'guard shouts' : body.state === 'patrolling' && !own.doing.isBusy ? 'guard mutters' : undefined;
+      // Bonked, he says nothing at all.
+      const isBonked = body.state === 'stunned' && body.act?.clip === 'fall';
+      // A house's guard has a snore of his own (`dueOf`).
+      const word = was !== body.state ? (isBonked ? 'bonk' : says(was, body.state)) : !wants ? undefined : isAsleep ? (house ? undefined : 'guard snores') : body.state === 'chasing' ? 'guard shouts' : body.state === 'patrolling' && !own.doing.isBusy ? 'guard mutters' : undefined;
       // Each has a voice of his own.
       if (word) heard.push({ name: word, loud: 0.9 + 0.2 * rng(), pitch: own.pitch * (0.97 + 0.06 * rng()), at: { x: body.x, y: body.y + VOICE.height, z: body.z }, near: VOICE.near, far: VOICE.far, room });
       // A snore is the same man's voice, and his feet and his biscuit are not a voice at all.

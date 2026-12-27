@@ -22,8 +22,8 @@ const CASEMENT = { thick: metres(0.05), frame: metres(0.07), open: 2.35, lattice
 /** The curtain: its rows and columns, and how far out of the window it is drawn. */
 const CURTAIN = { across: 16, down: 14, out: metres(0.75), share: 0.42 } as const;
 const FOLDS = 19;
-/** How far the light round it is seen on the wall, and how strong it is by night and at noon. */
-const GLOW = { reach: metres(4.6), night: 0.75, day: 0.2 } as const;
+/** How far the light round it is seen on the wall, and how strong it is by night and at noon: no stronger, for the lantern beside it to show the stone. */
+const GLOW = { reach: metres(4.6), night: 0.4, day: 0.2 } as const;
 const WARM = 0xffb45e;
 
 /** Turned and put so that x goes along the wall to the right as seen from outside, y up from the ground, and z out of the wall's middle. */

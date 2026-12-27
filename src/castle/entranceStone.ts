@@ -3,7 +3,7 @@
 import { archHeight, archStops } from '../architecture/arches';
 import { crenels } from '../architecture/battlements';
 import type { Approach } from './approach';
-import { BACK_FACE, CHEEK, COURT_PAVING, outOfFrame, PATH, type ArchLine, type Barbican, type Entrance, type Gatehouse, type MoatBridge, type Porch } from './entrances';
+import { BACK_FACE, CHEEK, COURT_PAVING, outOfFrame, PATH, PORCH_BUTTRESS, type ArchLine, type Barbican, type Entrance, type Gatehouse, type MoatBridge, type Porch } from './entrances';
 import { frameOf, lowWall } from './halfWall';
 import type { CastleMaterial, MeshMaker, Place } from './meshData';
 import { finial } from './roofs';
@@ -419,8 +419,8 @@ function porch(mason: Mason, whole: Porch, back: number) {
 
   // A stepped buttress on each front corner, with a spirelet.
   for (const side of [-1, 1]) {
-    const u = side * (half + 0.08);
-    const at = depth - 0.06;
+    const u = side * (half + PORCH_BUTTRESS.aside);
+    const at = depth + PORCH_BUTTRESS.out - 0.22;
     mason.block('Ashlar wall', [u - 0.24, u + 0.24], [at - 0.24, at + 0.3], [-0.05, 1.3], { bands: [0.35] });
     mason.block('Carved stone', [u - 0.27, u + 0.27], [at - 0.27, at + 0.33], [-0.05, 0.16]);
     mason.block('Ashlar wall', [u - 0.2, u + 0.2], [at - 0.2, at + 0.22], [1.3, eaves + 0.15]);

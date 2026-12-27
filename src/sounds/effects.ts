@@ -20,7 +20,7 @@ export type EffectName =
   | 'paws catch' | 'clean spring' | 'leap' | 'paws scrabble' | 'leaves' | 'ivy tears' | 'stone breaks' | 'stone lands' | 'rope falls' | 'who is there'
   | 'breath in' | 'breath out' | 'gasps' | 'heart beats' | 'bow is ready' | 'glass breaks' | 'flame goes out' | 'rope is cut' | 'sack lands' | 'bell rings'
   | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
-  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'thunder'
+  | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
   | HouseSound
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
@@ -36,7 +36,7 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'paws catch': 5, 'clean spring': 3, leap: 3, 'paws scrabble': 3, leaves: 3, 'ivy tears': 2, 'stone breaks': 3, 'stone lands': 3, 'rope falls': 1, 'who is there': 4,
   'breath in': 2, 'breath out': 2, gasps: 2, 'heart beats': 2, 'bow is ready': 2, 'glass breaks': 3, 'flame goes out': 2, 'rope is cut': 2, 'sack lands': 2, 'bell rings': 2,
   'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
-  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, thunder: 2,
+  'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, bonk: 2, 'guard snores': 3, thunder: 2,
   ...mapped(({ versions }) => versions),
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
@@ -47,14 +47,14 @@ export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readon
   rain: { seconds: 9, rate: 24000 }, river: { seconds: 13, rate: 16000 }, lapping: { seconds: 19, rate: 8000 }, sea: { seconds: 34, rate: 12000 }, fountain: { seconds: 8, rate: 24000 },
 };
 /** Those with nothing high in them are made at a lower rate, for a phone's memory. */
-const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
+const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
 export const rateOf = (name: EffectName): number => (isHouseSound(name) ? HOUSE_SOUNDS[name].rate : LOWER[name]) ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
 export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter';
 const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter', readonly EffectName[]>> = {
   minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
-  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans'],
+  guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
   clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
 };
@@ -441,6 +441,24 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       return own;
     }
     case 'guard groans': return grunts(rate, rng, about(120, 0.05), [[0.08, 1.5, 1.3, AH, 1, 0.03], [about(0.7), 1.1, 0.62, OH, 0.7, 0]], 0.16);
+    // By hand, and as in a cartoon: something hollow, whose note drops as it lands, on a tin hat that rings after it.
+    case 'bonk': {
+      const out = blank(0.7, rate);
+      const note = about(560, 0.04);
+      whistle(out, rate, 0, [[0, note, 1], [0.045, note * 0.74, 0.8], [0.3, note * 0.7, 0]]);
+      ring(out, rate, 0, [[note * 0.5, 24, 0.5], [note * 2.3, 40, 0.25]]);
+      ring(out, rate, 0.012, [[about(1870), 9, 0.12], [about(2930), 13, 0.07]]);
+      burst(out, rate, rng, { size: 1, dies: 0.008, filter: lowPass(rate, 1400) });
+      return out;
+    }
+    // In, rattling, and out again with a small whistle.
+    case 'guard snores': {
+      const out = blank(2.6, rate);
+      out.set(grunts(rate, rng, about(62, 0.06), [[about(0.95), 0.85, 1.15, EH, 1, 0]], 0.5));
+      sigh(out, rate, rng, 1.2, 1.1, [900, 520], 0.3);
+      whistle(out, rate, 1.4, [[0, about(1150), 0], [0.3, about(1050), 0.05], [0.75, about(820), 0]]);
+      return out;
+    }
     // It cracks, if it is near, and rolls on round the hills.
     case 'thunder': {
       const seconds = 6.5;

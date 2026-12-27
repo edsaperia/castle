@@ -1,17 +1,19 @@
 // Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
 // large the castle, what lights a stone is always a short list.
 import { walksOf } from './askedRooms';
-import { direction, leftOf } from '../architecture/plan';
+import { direction, distance, leftOf } from '../architecture/plan';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
 import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
 import type { Place } from './meshData';
-import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
+import { BACK_FACE, entrancesOf, outOfFrame, PORCH_BUTTRESS } from './entrances';
+import type { ClimbWindow } from './climbWindow';
+import type { CastleWindow } from './dressCastle';
 import type { PlanCell, Side, Storeys } from './storeys';
 import type { WorkRooms } from './workRooms';
 
-export type LampKind = 'Chandelier' | 'Floor candelabrum' | 'Wall torch' | 'Fireplace';
+export type LampKind = 'Chandelier' | 'Floor candelabrum' | 'Wall torch' | 'Lantern' | 'Fireplace';
 
 export interface Lamp {
   kind: LampKind;
@@ -32,14 +34,27 @@ export interface Lamp {
 
 /** The most lamps that light any one room. */
 export const MOST_LAMPS = 6;
-/** The most in the open: two torches at each of a castle's four gates. */
+/** The most in the open: every stone out there is lit by each of them, so they are few. */
 export const MOST_LAMPS_OUTSIDE = 8;
+
+/** An iron lantern on its bracket: how far out from the wall it hangs, how high its flame is over the bracket's foot, and how high the whole is. */
+export const LANTERN = { out: 0.3, light: 0.13, high: 0.36 } as const;
+/** How high the feet of the brackets are by the front gate: over the head of whoever goes in. */
+const LANTERN_HEIGHT = { gatehouse: 1.5, porch: 1.6 } as const;
+/** A plain gate's are over its great doors, which stand open against the wall, and under the banners. */
+const OVER_DOORS = 1.78;
+/** Round the front of a gatehouse's towers, from straight out towards the gate between them, in radians. */
+const ON_DRUM = 0.35;
+/** Beside an open window, clear of its casement, which is folded back; and its flame is so high over the sill. */
+const BY_WINDOW = { aside: 0.95, up: 0.75 } as const;
 
 /** How high its light is over the foot of each kind (below its hook, for a chandelier), and how far out it stands. */
 const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach: number }> = {
   Chandelier: { up: -0.5, out: 0, strength: 1.15, reach: 5.5 },
   'Floor candelabrum': { up: 0.85, out: 0.05, strength: 0.8, reach: 4.5 },
   'Wall torch': { up: 0.34, out: 0.3, strength: 0.75, reach: 5 },
+  // Its light is close to the wall, so that it falls along the stone, and shows its colour and its courses, for some metres round.
+  Lantern: { up: LANTERN.light, out: LANTERN.out, strength: 2, reach: 7 },
   Fireplace: { up: 0.3, out: 0.45, strength: 1.3, reach: 6 },
 };
 
@@ -70,9 +85,12 @@ export interface LampOptions {
   /** Whether a wall has a window in it on a floor. */
   hasWindow(floor: number, cell: string, side: number): boolean;
   workRooms: WorkRooms;
+  windows: readonly CastleWindow[];
+  /** The window that a heist's climber comes in by. */
+  climbTo?: ClimbWindow;
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -237,20 +255,58 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     }
   };
 
-  /** A torch either side of each gate. */
-  function gateLamps(): Lamp[] {
-    return plan.gates.flatMap(({ edge: [p, q], inward }, i) => {
-      const entrance = entrancesOf(plan)[i];
-      const { gatehouse, porch, along: [ax, ay], out } = entrance;
-      // In a gatehouse they light its passage, between the doors and the front arch; in a porch they are beside the door.
-      if (gatehouse) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * gatehouse.passage.halfWidth, gatehouse.passage.length / 2), TORCH_HEIGHT], Math.atan2(-side * ay, -side * ax)));
-      if (porch) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * 1.08, BACK_FACE), TORCH_HEIGHT], Math.atan2(out[1], out[0])));
-      const along = direction(p, q);
-      const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      return [-1, 1].map((side) => lamp('Wall torch', null,
-        [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
-        Math.atan2(-inward[1], -inward[0])));
-    });
+  /** A torch either side of a gate. */
+  function gateTorches(i: number): Lamp[] {
+    const { edge: [p, q], inward } = plan.gates[i];
+    const entrance = entrancesOf(plan)[i];
+    const { gatehouse, porch, along: [ax, ay], out } = entrance;
+    // In a gatehouse they light its passage, between the doors and the front arch; in a porch they are beside the door.
+    if (gatehouse) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * gatehouse.passage.halfWidth, gatehouse.passage.length / 2), TORCH_HEIGHT], Math.atan2(-side * ay, -side * ax)));
+    if (porch) return [-1, 1].map((side) => lamp('Wall torch', null, [...outOfFrame(entrance, side * 1.08, BACK_FACE), TORCH_HEIGHT], Math.atan2(out[1], out[0])));
+    const along = direction(p, q);
+    const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    return [-1, 1].map((side) => lamp('Wall torch', null,
+      [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
+      Math.atan2(-inward[1], -inward[0])));
+  }
+
+  /** A lantern either side of the front gate, on the stone that one comes up to: the towers of its gatehouse, or the buttresses on its porch's corners. */
+  function gateLanterns(): Lamp[] {
+    const entrance = entrancesOf(plan)[0];
+    const { gatehouse, porch, out } = entrance;
+    const straight = Math.atan2(out[1], out[0]);
+    if (gatehouse) {
+      const { aside, out: far, radius } = gatehouse.drums;
+      return [-1, 1].map((side) => {
+        const turned = straight + side * ON_DRUM;
+        const [x, y] = outOfFrame(entrance, side * aside, far);
+        return lamp('Lantern', null, [x + Math.cos(turned) * radius, y + Math.sin(turned) * radius, LANTERN_HEIGHT.gatehouse], turned);
+      });
+    }
+    if (porch) return [-1, 1].map((side) => lamp('Lantern', null, [...outOfFrame(entrance, side * (porch.halfWidth + PORCH_BUTTRESS.aside), porch.depth + PORCH_BUTTRESS.out), LANTERN_HEIGHT.porch], straight));
+    // On the wall itself they are instead of the torches.
+    return [-1, 1].map((side) => lamp('Lantern', null, [...outOfFrame(entrance, side * 0.8, HALF_WALL), OVER_DOORS], straight));
+  }
+
+  /** A lantern beside the window that a heist's climber comes in by, where there is more wall. */
+  function windowLantern(): Lamp[] {
+    const window = windows.find(({ isOpen }) => isOpen);
+    if (!climbTo || !window) return [];
+    const { from, to } = storeys.cells.get(climbTo.cell)!.sides[climbTo.side];
+    const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const along = direction(from, to);
+    const inwards = leftOf(along);
+    const aside = distance(middle, climbTo.wall.to) > distance(middle, climbTo.wall.from) ? BY_WINDOW.aside : -BY_WINDOW.aside;
+    return [lamp('Lantern', null, [middle[0] + along[0] * aside - inwards[0] * HALF_WALL, middle[1] + along[1] * aside - inwards[1] * HALF_WALL, window.foot + BY_WINDOW.up - LANTERN.light], Math.atan2(-inwards[1], -inwards[0]))];
+  }
+
+  /** The lamps in the open. Where the lanterns leave too few for two torches at every other gate, each has one. */
+  function outdoorLamps(): Lamp[] {
+    if (!plan.gates.length) return windowLantern();
+    const front = [...gateLanterns(), ...(entrancesOf(plan)[0].kind === 'plain' ? [] : gateTorches(0)), ...windowLantern()];
+    const others = plan.gates.slice(1).map((_, i) => gateTorches(i + 1));
+    const each = front.length + 2 * others.length > MOST_LAMPS_OUTSIDE ? 1 : 2;
+    return [...front, ...others.flatMap((torches) => torches.slice(0, each))];
   }
 
   /** What stands on the floor of a sunken hall, or is fixed to its walls, goes down with the floor. */
@@ -259,5 +315,5 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return drop === 0 || one.kind === 'Chandelier' ? one : { ...one, at: down(one.at), light: down(one.light) };
   };
 
-  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS).map((one) => sunk(one, storeys.dropOf(room)))), ...gateLamps()];
+  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
 }

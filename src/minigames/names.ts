@@ -8,7 +8,9 @@ export const NAMED = [
   { name: 'fit', label: 'The lock', words: 'Mouse, with a lock and a handful of pieces to fit into it.' },
   { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
+  { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },
+  { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
