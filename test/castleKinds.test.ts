@@ -4,6 +4,7 @@ import { placeCloths } from '../src/castle/cloths';
 import { createCastle, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
+import { settle } from '../src/castle/wish';
 import { siteEdge } from '../src/floorplan/siteEdge';
 import { each, look } from './helpers/castleChecks';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
@@ -145,10 +146,10 @@ describe('banners on the outside walls', () => {
 
 describe('the address', () => {
   it('sets how much the symmetry holds for, and the curtain wall', () => {
-    expect(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe).toEqual({
-      ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal',
-      // The demo's grand things, but no route goes down: with a quarter turn all of them climb by a stairwell.
-      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1, buttresses: 'some',
+    expect(settle(readAddress('?symmetry=quarterTurn&degree=core&wall=octagonal').recipe, 1)).toEqual({
+      ...USUAL_RECIPE, symmetry: 'quarterTurn', symmetryDegree: 'core', curtainWall: 'octagonal', siteKind: 'valley',
+      // The page's grand things, but for open stairwells and routes that go down, which leave no space with a quarter turn.
+      roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 0, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'some',
     });
   });
 });
