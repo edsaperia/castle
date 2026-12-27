@@ -1,0 +1,197 @@
+// Draws a house's guards from their model file, as the crew are drawn: one skinned mesh and a shadow each. His helmet, his
+// halberd and his lantern are on bones of their own in that mesh, so he can put them down, and a gaoler goes without the
+// first. Until the file is here, or if it never comes, the plain guards are drawn.
+import * as THREE from 'three';
+import type { Animal } from '../../crew/animal';
+import { shadowDisc } from '../../crew/figure';
+import type { Pose } from '../../crew/motion';
+import { createModelFigure } from '../../crew/storybook/modelFigure';
+import type { Model } from '../../crew/storybook/readModel';
+import type { HouseName } from '../../houses';
+import type { Surface } from '../../materials/surface';
+import { METRES_PER_UNIT, metres } from '../../scale';
+import type { GuardBody } from '../guards';
+import { createGuardsView, glowTexture, MARKS, markTexture, type GuardsView } from '../view';
+import { createGuardActing, THINGS, type GuardActing, type Thing } from './acting';
+import { GUARD_MODELS } from './houses';
+
+/** How long a thing takes from his hand to where he puts it, and back. */
+const HANDS_OVER = 0.16;
+/** What his lantern lights of him, in the dark. */
+const LANTERN_LIGHTS = 0.85;
+/** The middle of the flame, under the bone that his hand has the ring by, in metres. */
+const FLAME = -0.2;
+const GONE = 1e-4;
+
+/** Which corners are of his lantern's glass, whose colour nothing else of the lantern comes near. */
+function glassOf({ bones, triangles, joints, faces }: Model): Float32Array {
+  const lantern = bones.findIndex(({ name }) => name === 'lantern');
+  return Float32Array.from(triangles, (corner, i) => {
+    const face = Math.floor(i / 3) * 4;
+    return joints[corner * 4] === lantern && faces[face] > 235 && faces[face + 1] > 180 ? 1 : 0;
+  });
+}
+
+/** One of them: his figure, and what he is doing. */
+export interface HouseGuard {
+  readonly object: THREE.Object3D;
+  readonly acting: GuardActing;
+  /** Lets time pass, and, if he can be seen, puts him where his body is, as lit as that place, from 0 to 1. */
+  show(body: GuardBody, seconds: number, light: number, isSeen: boolean): void;
+  /** Where a thing of his is now, in the drawing's coordinates, or his head. */
+  at(bone: Thing | 'head', into: THREE.Vector3): THREE.Vector3;
+  dispose(): void;
+}
+
+export function createHouseGuard(model: Model, nth = 0): HouseGuard {
+  const byLantern = { value: 0 };
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.byLantern = byLantern;
+    shader.vertexShader = `attribute float shines;\nvarying float vShines;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vShines = shines;');
+    shader.fragmentShader = `uniform float byLantern;\nvarying float vShines;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * byLantern + vec3(1.0, 0.62, 0.2) * vShines;');
+  };
+  material.customProgramCacheKey = () => 'guard by his lantern';
+  // He is moved by his clips alone, so nothing else of an animal is asked of him.
+  const figure = createModelFigure({ name: 'guard', tailDroop: 0 } as Animal, model, material, shadowDisc(metres(0.95)));
+  const { bones } = figure;
+  figure.mesh.geometry.setAttribute('shines', new THREE.BufferAttribute(glassOf(model), 1));
+  const acting = createGuardActing(model, nth);
+
+  const rest = Object.fromEntries(model.bones.map(({ name, at }) => [name, at]));
+  const things = THINGS.map((name) => ({ name, bone: bones[name], key: '', way: 1, from: new THREE.Matrix4(), now: new THREE.Matrix4() }));
+  const [held, wanted, toHand] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+  const [p, q, s, p1, q1] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Quaternion()];
+  const one = new THREE.Vector3(1, 1, 1);
+
+  /** Where a bone is from his feet, as his pose has it. */
+  function placeOf(bone: THREE.Object3D, into: THREE.Matrix4) {
+    into.identity();
+    for (let on: THREE.Object3D | null = bone; on instanceof THREE.Bone; on = on.parent) {
+      on.updateMatrix();
+      into.premultiply(on.matrix);
+    }
+    return into;
+  }
+
+  /** What he has put down stays where it is, whatever he does; between that and his hand it goes over quickly. */
+  function carry(seconds: number) {
+    for (const thing of things) {
+      const { name, bone } = thing;
+      bone.position.fromArray(rest[name]);
+      bone.scale.setScalar(1);
+      const put = acting.put(name);
+      const key = put?.join() ?? '';
+      if (key !== thing.key) {
+        thing.from.copy(thing.now);
+        [thing.key, thing.way] = [key, 0];
+      }
+      thing.way = Math.min(1, thing.way + seconds / HANDS_OVER);
+      placeOf(bone.parent!, toHand);
+      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one);
+      else wanted.multiplyMatrices(toHand, held.compose(bone.position, bone.quaternion, one));
+      if (thing.way < 1) {
+        const k = thing.way * thing.way * (3 - 2 * thing.way);
+        thing.from.decompose(p, q, s);
+        wanted.decompose(p1, q1, s);
+        wanted.compose(p.lerp(p1, k), q.slerp(q1, k), one);
+      }
+      thing.now.copy(wanted);
+      if (put || thing.way < 1) held.multiplyMatrices(toHand.invert(), wanted).decompose(bone.position, bone.quaternion, s);
+    }
+  }
+
+  return {
+    object: figure.object,
+    acting,
+    show(body, seconds, light, isSeen) {
+      acting.tick(seconds, body);
+      figure.object.visible = isSeen;
+      if (!isSeen) return;
+      figure.place(body.x, body.y, body.z, body.yaw);
+      figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
+      carry(seconds);
+      if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
+      if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
+      bones.treat.scale.setScalar(acting.showsTreat ? 1 : GONE);
+      material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
+      byLantern.value = body.hasLantern ? LANTERN_LIGHTS * (1 - Math.min(1, light) ** 2) : 0;
+      figure.object.updateMatrixWorld(true);
+    },
+    at: (bone, into) => bones[bone].getWorldPosition(into),
+    dispose() {
+      figure.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** The guards of a castle: its house's, or plain ones where it is nobody's, or its house has none yet. */
+export function createHouseGuardsView(count: number, tabard: Surface, house: HouseName | undefined): GuardsView {
+  const plain = createGuardsView(count, tabard);
+  const source = house && GUARD_MODELS[house];
+  if (!source) return plain;
+
+  const object = new THREE.Group();
+  object.name = `Guards of House ${house}`;
+  object.add(plain.object);
+  const glowing = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb54f, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const signs = MARKS.map(({ glyph, colour }) => new THREE.SpriteMaterial({ map: markTexture(glyph, colour), depthWrite: false, fog: false }));
+  const made: { guard: HouseGuard; mark: THREE.Sprite; glow: THREE.Sprite }[] = [];
+  const at = new THREE.Vector3();
+  let isGone = false;
+  let last: number | undefined;
+  if (!source.model) void source.load();
+
+  const hideFrom = (first: number) => {
+    for (const { guard, mark, glow } of made.slice(first)) guard.object.visible = mark.visible = glow.visible = false;
+  };
+  return {
+    object,
+    show(bodies, isSeen, lightOf, camera, time) {
+      const { model } = source;
+      if (!model || isGone) return plain.show(bodies, isSeen, lightOf, camera, time);
+      plain.hide();
+      // After a wait, as in another tab, he goes on from where he was.
+      const seconds = last === undefined ? 0 : Math.min(0.1, Math.max(0, time - last));
+      last = time;
+      bodies.forEach((body, i) => {
+        if (!made[i]) {
+          made[i] = { guard: createHouseGuard(model, i), mark: new THREE.Sprite(signs[0]), glow: new THREE.Sprite(glowing) };
+          object.add(made[i].guard.object, made[i].mark, made[i].glow);
+        }
+        const { guard, mark, glow } = made[i];
+        const seen = isSeen(body);
+        guard.show(body, seconds, lightOf(body), seen);
+        const sign = MARKS.findIndex(({ states }) => states.includes(body.state));
+        mark.visible = seen && sign >= 0;
+        glow.visible = seen && body.hasLantern;
+        if (mark.visible) {
+          mark.material = signs[sign];
+          guard.at('head', mark.position).y += metres(body.down > 0.5 ? 0.55 : 0.85);
+          mark.scale.setScalar(0.16 * (body.state === 'chasing' ? 1 + 0.12 * Math.sin(time * 9) : 1));
+        }
+        if (glow.visible) {
+          guard.at('lantern', at);
+          glow.position.set(at.x, at.y + FLAME / METRES_PER_UNIT, at.z);
+          glow.scale.setScalar(0.4 * (0.92 + 0.06 * Math.sin(time * 11 + i * 2) + 0.03 * Math.sin(time * 23)));
+        }
+      });
+      hideFrom(bodies.length);
+    },
+    hide() {
+      plain.hide();
+      hideFrom(0);
+      last = undefined;
+    },
+    dispose() {
+      isGone = true;
+      plain.dispose();
+      for (const { guard } of made) guard.dispose();
+      for (const material of [glowing, ...signs]) {
+        material.map?.dispose();
+        material.dispose();
+      }
+    },
+  };
+}

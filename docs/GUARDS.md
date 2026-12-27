@@ -8,6 +8,47 @@ Ed's words: "guards that patrol the castle and can spot you / chase / catch / lo
 - **What a guard has in mind** shows over its head: a yellow **?** when it is unsure or searching, a red **!** when it gives chase, and stars when it is down. There is no sound: the castle has no audio yet.
 - **Caught!** When a chasing guard is within 1 m of the player on the same level, with nothing between, "Caught!" shows over the view for 1.8 s, the player is put back at the start on the road, and every guard goes back to its round calm.
 
+## The houses' guards
+
+A castle can be somebody's (Ed, 2026-12-27: "How about each castle has a different animal, and that's also the livery?"). Its house's animal then walks its rounds in the full dress of the Pope's Swiss Guard, in the house's two colours, and the house's arms are on the flags, banners, shields, windows and portraits. **One plain colour for the crew, two stripes for a guard**: that is how a mouse on guard is never taken for Mouse.
+
+**Whose castle it is** is `house` in the castle recipe, or `?house=crumb` in the address: `crumb` (mice), `dangle` (bats), `drool` (hounds), `honk` (geese), `preen` (peacocks), `hoot` (owls), `swank` (foxes), `nod` (cats), `fleece` (sheep), or `none`, which is what it is if nothing is said: arms rolled from the seed and the plain guards, as before. All nine have their arms; **Crumb, Dangle and Drool have their guards**, and the others' castles have the plain ones until theirs are made. The plan of a castle is the same whoever's it is.
+
+`src/houses.ts` keeps whose the castle of a seed is. Everything with arms on it asks `housesOf(seed)` (`src/materials/flags.ts`), and every order to another thread takes the names along. The colours and beasts are in `src/materials/houseArms.ts`, which `art/guards/livery.py` writes from the guards' own.
+
+**To change a colour, a name or a hat:** colours are in `HOUSES` in `art/guards/houses.py` and hats in `morion` in `guard.py`; then make the file and the arms again (that folder's README). What a player would read as a house's name is written nowhere in the game yet.
+
+### Their files
+
+`src/guards/storybook/<house>.glb`, some 200 KB each, made by [art/guards](../art/guards/README.md): one skinned mesh of about 3,600 triangles with the helmet, the halberd and the lantern in it, on bones of their own, so a guard is one draw and his shadow another. A castle fetches only its own house's, and draws the plain guards until it is there, or if it never comes.
+
+| File in `src/guards/storybook/` | What it is |
+|---|---|
+| `houses.ts` | Which houses have a file. |
+| `acting.ts` | Which movements play, the face, and what is put down: plain numbers. |
+| `view.ts` | Draws them, with the crew's own `createModelFigure`, a mark over the head and the lantern's glow. |
+
+### Their movements
+
+They walk, run, turn, wonder, search, fall and get up by themselves, as their bodies go (`GuardBody`). A scene asks for the rest with `act: { clip }` in the body, once; what follows of itself follows. With `at`, from 0 to 1, the scene keeps the time.
+
+| `clip` | Seconds | What he does |
+|---|---|---|
+| `stand`, `walk`, `run`, `turn` | round | Paces go with the ground, so his feet stay where he puts them. |
+| `wonder` | round | Leans out, lantern to his face, head on one side. |
+| `alarm` | 0.6 | A jump, and the halberd levelled. |
+| `hold up`, then `holding` | 0.45 | Somebody held out by the scruff at arm's length; the halberd stands by itself. |
+| `lead` | round | Walking with them so, the halberd on his back. |
+| `fall`, then `asleep` | 1.3 | Round and round, and down: Crumb and Dangle on their backs with their helmets beyond them, Drool on his nose like a tree. |
+| `get up` | 1.2 | And everything picked up again. |
+| `habit begins`, then `habit` | 0.7, 0.9, 0.5 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. |
+| `habit ends` | the same | Back to his post. |
+| `asleep hanging` (Dangle) | round | Knocked out where he hangs: he holds on by one foot. |
+
+- **`head`** in the body turns his head from the way he faces, and **`isBareheaded`** leaves his helmet off, as a gaoler's.
+- **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
+- **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158). Dangle's bar is not made.
+
 ## How a guard behaves
 
 | State | What it does | What changes it |
@@ -42,6 +83,8 @@ Ed's words: "guards that patrol the castle and can spot you / chase / catch / lo
 
 ## Checks
 
+- `test/houseGuards.test.ts`: every movement in every file, rounds that close, feet on the floor and nobody under it, falling and getting up, what is put down, and whose arms a castle has.
+- `node test/browser/houseGuards.ts crumb <folder> night`: pictures of a house's guards on their rounds and doing their movements in a real castle, and of its flags. CI does not run it.
 - `test/guardsNavigation.test.ts`: the graph reaches the top room up every route, crosses no grille, and has nothing solid on any level join once cleared; the paths finder on a graph drawn by hand; the patrols.
 - `test/guardsSenses.test.ts`: sight, light, hearing, bolts and every change of mind, with values worked out by hand.
 - `test/guards.test.ts`: guards in a real castle walk their rounds standing on the floors, spot and catch a player who stands before one, lose one who gets away, and fall to a bolt.

@@ -1,3 +1,4 @@
+import { HOUSE_NAMES, type HouseChoice } from '../houses';
 import { MOTIONS, sectorPaths, SYMMETRIES, type Symmetry } from '../symmetry/symmetry';
 import { criticalRefusals, type CriticalRoute } from './criticalRoute';
 
@@ -94,6 +95,8 @@ export interface CastleRecipe {
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
+  /** Whose castle it is: whose guards walk it, and whose arms are on its cloths, shields and windows. `none`: arms rolled from its seed. The plan is the same whatever it is. */
+  house: HouseChoice;
   /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
   criticalRoute: CriticalRoute | null;
 }
@@ -126,6 +129,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   floorsBelow: 0,
   siteKind: 'valley',
   entrance: 'plain',
+  house: 'none',
   criticalRoute: null,
 };
 
@@ -183,6 +187,7 @@ const CHOICES = {
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
+  house: { name: 'house', values: [...HOUSE_NAMES, 'none'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;
 
 function choiceRefusal(property: keyof typeof CHOICES, value: unknown): string | null {

@@ -37,7 +37,7 @@ function shieldColour(picture: ShieldPicture, { field, second, metal, figure, di
     // One in each quarter, round the boss.
     : figure((Math.abs(x) - 0.42) / 0.3, (Math.abs(1 - down) - 0.42) / 0.3);
   if (isOn) return metal;
-  return (division === 'halves' && x > 0) || (division === 'stripe' && Math.abs(x) < 0.34) ? second : field;
+  return (division === 'sides' && Math.abs(x) > 0.66) || (division === 'halves' && x > 0) || (division === 'stripe' && Math.abs(x) < 0.34) ? second : field;
 }
 
 /**

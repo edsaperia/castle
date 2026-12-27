@@ -36,7 +36,7 @@ class Full(Exception):
 
 def told_of(c):
     """What else a clip says of itself: the face it is played with, what is seen only in it, and what is put down meanwhile, from when to when, and where."""
-    return {k: c[k] for k in ('face', 'shows') if c.get(k)} | ({'puts': {b: [round(t0, 3), round(t1, 3), *(round(float(v), 4) for v in (*place(at), *quat(Q @ R @ Q.T)))] for b, (t0, t1, at, R) in c['puts'].items()}} if c.get('puts') else {})
+    return {k: c[k] for k in ('face', 'shows') if c.get(k) is not None} | ({'puts': {b: [round(t0, 3), round(t1, 3), *(round(float(v), 4) for v in (*place(at), *quat(Q @ R @ Q.T)))] for b, (t0, t1, at, R) in c['puts'].items()}} if c.get('puts') else {})
 
 
 def landings(pose, pictures=96):
