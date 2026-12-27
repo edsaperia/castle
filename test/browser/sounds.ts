@@ -39,19 +39,18 @@ await page.addInitScript(() => {
   } as typeof AudioNode.prototype.connect;
 });
 const checks = <T>(read: string) => page.evaluate((read: string) => new Function('checks', `return ${read}`)((window as any).castleChecks), read) as Promise<T>;
-/** How loud it is over the next seconds, in decibels: longer than any rest in the music. */
-const level = (seconds = 4) => page.evaluate(async (seconds: number) => {
-  let [sum, count] = [0, 0];
+/** What goes to the speaker over the next seconds, in decibels: on average, and at its highest. */
+const level = (seconds = 3) => page.evaluate(async (seconds: number) => {
+  let [sum, count, peak] = [0, 0, 0];
   for (let k = 0; k < seconds / 0.4; k++) {
     await new Promise((next) => setTimeout(next, 400));
-    const meter = (window as any).sound.meters.at(-1) as AnalyserNode;
-    const samples = new Float32Array(meter.fftSize);
-    meter.getFloatTimeDomainData(samples);
-    sum += samples.reduce((total, v) => total + v * v, 0);
+    const samples = new Float32Array(32768);
+    (window as any).sound.meters.at(-1).getFloatTimeDomainData(samples);
+    for (const v of samples) [sum, peak] = [sum + v * v, Math.max(peak, Math.abs(v))];
     count += samples.length;
   }
-  return 10 * Math.log10(sum / count + 1e-12);
-}, seconds) as Promise<number>;
+  return { average: 10 * Math.log10(sum / count + 1e-12), peak: 20 * Math.log10(peak + 1e-6) };
+}, seconds) as Promise<{ average: number; peak: number }>;
 const wait = (seconds: number) => page.waitForTimeout(seconds * 1000);
 const names = () => checks<string[]>('[...checks.sounds.heard]');
 /** Puts the player somewhere, in the plan's coordinates, z up. */
@@ -97,16 +96,16 @@ try {
   const levels: Record<string, number> = {};
   for (const [name, keys] of [['creeping', ['KeyC']], ['walking', []], ['running', ['ShiftLeft']]] as const) {
     await stand(x, y, z, yaw);
-    await wait(0.5);
+    await wait(1);
     const listening = level(2.4);
     const steps = await walk(2.6, ...keys);
     // C crouches until it is pressed again.
     if (name === 'creeping') await page.keyboard.press('KeyC');
-    levels[name] = await listening;
+    levels[name] = (await listening).peak;
     assert.ok(steps.length >= 2, `${name}: ${steps.length} steps`);
   }
-  assert.ok(levels.running > levels.walking && levels.walking > levels.creeping, JSON.stringify(levels));
-  step(`in a ${hall.kind}: ${Object.entries(levels).map(([name, own]) => `${name} ${own.toFixed(1)} dB`).join(', ')}`);
+  assert.ok(levels.running > levels.walking + 3 && levels.walking > levels.creeping + 3, JSON.stringify(levels));
+  step(`in a ${hall.kind}, at the highest: ${Object.entries(levels).map(([name, own]) => `${name} ${own.toFixed(1)} dB`).join(', ')}`);
 
   const fire = await page.evaluate(() => {
     const { lamps } = (window as any).castleChecks.castle().dressed;
@@ -116,7 +115,7 @@ try {
   assert.ok(fire, 'no fireplace in this castle');
   await stand(fire.at[0] + 1.1 * Math.cos(fire.facing), fire.at[1] + 1.1 * Math.sin(fire.facing), fire.at[2]);
   await wait(2);
-  const byFire = await level();
+  const byFire = (await level()).average;
   assert.ok(await checks<number>('checks.sounds.lamps') >= 1);
   if (pictures) await page.screenshot({ path: join(pictures, 'by-the-fire.jpg'), type: 'jpeg', quality: 85 });
   step(`by one of ${fire.count} fires, ${byFire.toFixed(1)} dB`);
@@ -135,11 +134,11 @@ try {
   if (pictures) await page.screenshot({ path: join(pictures, 'sounds-in-the-cog.jpg'), type: 'jpeg', quality: 85 });
   await page.locator('#sounds-volume').fill('10');
   await wait(1.5);
-  const quiet = await level();
+  const quiet = (await level()).average;
   assert.ok(quiet < byFire - 8, `turned down from ${byFire.toFixed(1)} to ${quiet.toFixed(1)} dB`);
   await page.locator('#sounds-on').uncheck();
   await wait(1.5);
-  assert.ok(await level(1) < -90, 'heard when turned off');
+  assert.ok((await level(1)).average < -90, 'heard when turned off');
   assert.equal(await page.evaluate(() => localStorage.getItem('castle sounds')), '{"isOn":false,"volume":0.1}');
   assert.equal(await page.locator('#sounds-volume').isDisabled(), true);
   assert.equal(await page.locator('#music-volume').isDisabled(), false);
@@ -147,7 +146,7 @@ try {
   await page.locator('#sounds-volume').fill('70');
   await page.keyboard.press('Escape');
   await wait(2);
-  const again = await level();
+  const again = (await level()).average;
   assert.ok(again > byFire - 6, `on again at ${again.toFixed(1)} dB`);
   step(`the cog turns it down (${quiet.toFixed(1)} dB), off and on, and keeps the choice`);
 

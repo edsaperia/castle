@@ -52,21 +52,22 @@ describe('the sounds themselves', () => {
 });
 
 describe('what is heard of the player', () => {
-  const STILL: Moment = { seconds: 1 / 60, animal: 'fox', at: { x: 0, y: 0, z: 0 }, stride: 0, speed: 0, standing: true, crouching: false, vy: 0, surface: 'stone', doing: {} };
+  const STILL: Moment = { seconds: 1 / 60, animal: 'fox', at: { x: 0, y: 0, z: 0 }, steps: 0, speed: 0, standing: true, crouching: false, vy: 0, surface: 'stone', doing: {} };
   /** Listens to so many pictures, each made from its number. */
   const listen = (count: number, picture: (k: number) => Partial<Moment>, seed = 1) => {
     const ears = createEars(seed);
     return Array.from({ length: count }, (_, k) => ears({ ...STILL, ...picture(k) })).flat();
   };
-  const walk = (change: Partial<Moment> = {}, strides = 4) => listen(strides * 40 + 1, (k) => ({ stride: (k / 40) % 1, speed: 0.7, at: { x: k * 0.01, y: 0, z: 0 }, ...change }));
+  const walk = (change: Partial<Moment> = {}, strides = 4) => listen(strides * 40 + 1, (k) => ({ steps: Math.floor(k / 20), speed: 0.7, at: { x: k * 0.01, y: 0, z: 0 }, ...change }));
   const steps = (heard: readonly { name: string; loud: number }[]) => heard.filter(({ name }) => name.startsWith('step on'));
   const average = (all: readonly { loud: number }[]) => all.reduce((sum, { loud }) => sum + loud, 0) / all.length;
 
-  it('is two steps to a stride, whatever the pictures a second, and none standing still', () => {
+  it('is one for each foot that comes down, and none standing still or put back', () => {
     expect(steps(walk())).toHaveLength(8);
-    for (const share of [0.03, 0.11, 0.23, 0.4]) expect(steps(listen(Math.ceil(10 / share), (k) => ({ stride: (k * share) % 1, speed: 0.7 }))).length, `${share} of a stride a picture`).toBeCloseTo(20, -0.5);
     expect(listen(200, () => ({}))).toEqual([]);
-    expect(steps(listen(80, (k) => ({ stride: (k / 40) % 1 })))).toEqual([]);
+    expect(steps(listen(80, (k) => ({ steps: Math.floor(k / 20) })))).toEqual([]);
+    // A new castle counts from nothing.
+    expect(steps(listen(80, (k) => ({ steps: k < 40 ? 30 : 0, speed: 0.7 })))).toEqual([]);
   });
 
   it('is on what the paws come down on', () => {

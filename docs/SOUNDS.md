@@ -8,7 +8,7 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 
 | Sound | When | What changes it |
 |---|---|---|
-| A step | a foot comes down in the walk that is drawn (`stride` in `src/crew/motion.ts`) | **the floor**: stone, tile, wood, rug, grass or gravel. **The pace**: creeping is hardly heard and running carries, as for the guards ([GUARDS.md](GUARDS.md)). **The animal**: the mouse is light and high, the dachshund heavy with claws, the bat between, the fox soft |
+| A step | a foot comes down in the walk that is drawn (`steps` in `src/crew/motion.ts`) | **the floor**: stone, tile, wood, rug, grass or gravel. **The pace**: creeping is hardly heard and running carries, as for the guards ([GUARDS.md](GUARDS.md)). **The animal**: the mouse is light and high, the dachshund heavy with claws, the bat between, the fox soft |
 | A board creaks | about one step in 14 on wood | however softly one goes |
 | Landing, jumping | after 0.18 s off the ground | how hard the fall was, and the floor |
 | Climbing | every 0.6 m along a wall or a ceiling | |

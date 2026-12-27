@@ -31,8 +31,8 @@ export interface Moment {
   readonly animal: string;
   /** Where the feet are, in grid units, y up. */
   readonly at: { readonly x: number; readonly y: number; readonly z: number };
-  /** How far through a stride, 0 to 1, and how fast over the ground, in grid units a second. */
-  readonly stride: number;
+  /** How many times a foot has come down, as drawn (src/crew/motion.ts), and how fast they go, in grid units a second. */
+  readonly steps: number;
   readonly speed: number;
   readonly standing: boolean;
   readonly crouching: boolean;
@@ -78,9 +78,7 @@ export function createEars(seed = 1): (moment: Moment) => Heard[] {
         add('landing', 0.35 + 0.9 * hard, tread.pitch);
         add(`step on ${now.surface}`, 0.8 * hard, tread.pitch);
       } else if (now.speed > STANDS_STILL && last.standing) {
-        // A foot comes down as the stride goes past a quarter, and past three.
-        const foot = [0.25, 0.75].some((at) => (last.stride < at && now.stride >= at) || (now.stride < last.stride - 0.5 && (now.stride >= at || last.stride < at)));
-        if (foot) {
+        if (now.steps > last.steps) {
           const pace = PACES[now.crouching ? 'creeping' : now.speed > RUNS ? 'running' : 'walking'];
           add(`step on ${now.surface}`, pace * tread.loud, tread.pitch);
           if (HARD.has(now.surface)) add('claws', pace * tread.claws, tread.pitch);

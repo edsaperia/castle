@@ -430,7 +430,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   if (!underfoot) return;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    stride: motion!.stride, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken,
   });
 }
 function walkAndDraw(now: number) {

@@ -10,11 +10,11 @@ export interface WorldMade {
 
 /** How loud each is close by, in decibels: its highest point for one sound, its average for a loop. */
 export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
-  'step on stone': -17, 'step on tile': -16, 'step on wood': -15, 'step on rug': -20, 'step on grass': -21, 'step on gravel': -17, claws: -20, 'board creaks': -24,
-  landing: -12, jump: -20, climbing: -21,
+  'step on stone': -13, 'step on tile': -12, 'step on wood': -11, 'step on rug': -17, 'step on grass': -18, 'step on gravel': -14, claws: -18, 'board creaks': -22,
+  landing: -9, jump: -18, climbing: -19,
   'hook thrown': -19, 'hook bites': -16, 'rope creaks': -25,
   'bow looses': -12, 'bow winds': -22, 'bolt on stone': -10, 'bolt in a target': -10,
   taken: -18, 'put down': -18,
-  blackbird: -11, sparrows: -13, rook: -11, owl: -9, 'owl calls': -12,
+  blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
 };
 export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -30, torch: -40, wind: -30 };
