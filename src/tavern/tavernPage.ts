@@ -30,6 +30,7 @@ async function open() {
     const planned = await workshop.make('plan', { recipe: settle(asked.recipe, seed), seed });
     if (own !== castles) return;
     tavern.showPlan(blueprintOf(planned), address.has('drawn'));
+    tavern.showInWindow(planned);
     canvas.dataset.seed = String(planned.seed);
   }
   const planned = plan(asked.seed ?? Math.floor(Math.random() * 1_000_000));

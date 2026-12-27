@@ -8,6 +8,9 @@ import { again, barsOf, stepsPerBar, type InstrumentName, type Theme } from '../
 import { BLOWN, TENSIONS } from './tension';
 import { CREW, type Crew, type GameMusic } from './tunes';
 
+/** Those of the crew who have a tune in this music. */
+export const crewOf = (music: GameMusic): Crew[] => (Object.keys(CREW) as Crew[]).filter((who) => music.tunes[who] !== undefined);
+
 const shortened = (note: Note): Note => ({ ...note, short: true, slurred: false });
 
 /** Slipping: each phrase of two bars is broken off before its end, and nothing is held. The last comes home. */
@@ -38,6 +41,11 @@ export function doubled(notes: readonly Note[], perBar: number, bars: number): N
   });
 }
 
+/** A part of the eight bars, read. */
+const readPart = (music: GameMusic, name: InstrumentName, text: string): Note[] =>
+  writtenNotes({ ...music.theme, sections: [{ name: '', bars: barsOf(music.bass), parts: { [name]: text } }] }, name);
+export const tuneOf = (music: GameMusic, who: Crew): Note[] => readPart(music, CREW[who].plays, music.tunes[who]!);
+
 /** How loud each plays at each level, in decibels against their usual: the busier they are, the less each has to give. */
 const usual = Object.fromEntries(BAND.map(({ name }) => [name, 0])) as Record<InstrumentName, number>;
 const LOUD: readonly Readonly<Record<InstrumentName, number>>[] = [
@@ -48,17 +56,18 @@ const LOUD: readonly Readonly<Record<InstrumentName, number>>[] = [
   { ...usual, gittern: -4, 'plucked bass': -3.5, 'frame drum': -4, tabor: -4, 'hurdy-gurdy': 1 },
 ];
 
-/** A proposal at a level, as a theme of one section. */
-export function atLevel(music: GameMusic, level: number): Theme {
+/** One tune by itself has to carry over the band; the lute does already. */
+const ALONE: Partial<Record<InstrumentName, number>> = { recorder: 3, vielle: 1.5, bombard: 1.5 };
+
+/** A music at a level, as a theme of one section, with the tunes of some of the crew, or of all that have one. */
+export function atLevel(music: GameMusic, level: number, crew: readonly Crew[] = crewOf(music)): Theme {
   const perBar = stepsPerBar(music.theme);
   const bars = barsOf(music.bass);
-  const read = (name: InstrumentName, text: string): Note[] =>
-    writtenNotes({ ...music.theme, sections: [{ name: '', bars, parts: { [name]: text } }] }, name);
   const tune = (who: Crew): Note[] => {
-    const notes = read(CREW[who].plays, music.tunes[who]);
+    const notes = tuneOf(music, who);
     return level < 2 ? notes : level === 2 ? hurried(notes, perBar, bars) : level < BLOWN ? scraps(notes, perBar) : chase(notes);
   };
-  const bass = read('plucked bass', music.bass);
+  const bass = readPart(music, 'plucked bass', music.bass);
   const drums = Object.fromEntries(Object.entries(music.drums[level]).map(([name, two]) => [name, again(two, bars / 2)]));
   return {
     ...music.theme,
@@ -70,14 +79,13 @@ export function atLevel(music: GameMusic, level: number): Theme {
     sections: [{
       name: TENSIONS[level].name, bars,
       parts: {
-        lute: tune('fox'),
-        recorder: tune('mouse'),
+        ...Object.fromEntries(crew.map((who) => [CREW[who].plays, tune(who)])),
         'plucked bass': level < 2 ? bass : doubled(bass, perBar, bars),
         gittern: music.chords,
         ...(level === BLOWN - 1 || level === BLOWN ? { 'hurdy-gurdy': music.climb } : {}),
         ...drums,
       },
-      level: Object.fromEntries(Object.entries(LOUD[level]).map(([name, db]) => [name, db + (music.louder ?? 0)])),
+      level: Object.fromEntries(Object.entries(LOUD[level]).map(([name, db]) => [name, db + (music.louder ?? 0) + (crew.length === 1 ? ALONE[name as InstrumentName] ?? 0 : 0) + (crew.length === 1 && level === BLOWN ? 1.5 : 0)])),
     }],
   };
 }
@@ -113,9 +121,9 @@ export function collapse({ theme }: GameMusic): Theme {
   };
 }
 
-/** Everything a proposal needs in play: a performance for each level, and after them the collapse. */
-export const performGame = (music: GameMusic, seed: number): readonly Performance[] =>
-  [...TENSIONS.map((_, level) => atLevel(music, level)), collapse(music)].map((theme) => perform(theme, seed));
+/** The levels of a music: a performance for each level, and after them the collapse. */
+export const performGame = (music: GameMusic, seed: number, crew?: readonly Crew[]): readonly Performance[] =>
+  [...TENSIONS.map((_, level) => atLevel(music, level, crew)), collapse(music)].map((theme) => perform(theme, seed));
 
 /** Some bars of some performances one after another, as one performance: the way through the levels, for a file. */
 export function splice(performances: readonly Performance[], bars: readonly { readonly which: number; readonly bar: number; readonly without?: InstrumentName }[]): Performance {

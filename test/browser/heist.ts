@@ -1,6 +1,6 @@
 // The heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heist.ts [folder for pictures, or -]
-// With `?heist`, a plan is made and its first line asks the player to walk up to the castle; the clock starts at the gate;
+// With `?heist`, and no tavern before it (`tavern.ts` has that), a plan is made and its first line asks the player to walk up to the castle; the clock starts at the gate;
 // each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
 // its target; and a plan left too long is blown, and *Start again* puts the player back on the road. The box of words
 // keeps clear of the cog. CI does not run it; it needs a global Playwright, as `iphone.ts`.
@@ -40,7 +40,7 @@ await upright.waitForFunction(() => scrollY > 0 && document.querySelector('#beat
 await upright.close();
 step('the timeline page scrolls to its last beat on a phone');
 
-await page.goto('http://localhost:4398/castle/?heist&seed=3&time=noon&season=summer&weather=clear');
+await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=3&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);

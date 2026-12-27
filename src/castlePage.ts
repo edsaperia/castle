@@ -24,7 +24,7 @@ import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
-import { LIMITS, type ViewKind } from './player/settings';
+import { deviceStore, LIMITS, type ViewKind } from './player/settings';
 import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
@@ -33,6 +33,8 @@ import { createPrototypeMode } from './prototypes/mode';
 import { createHardness } from './heist/hardness';
 import { createHeistPlay } from './heist/play';
 import { createOpening } from './tavern/opening';
+import { createHeistMusic, setUpMusicControls, wakeOnTouch } from './music/heistMusic';
+import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -65,8 +67,12 @@ let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
 const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
-const hardness = createHardness((() => { try { return localStorage; } catch { return undefined; } })());
+const hardness = createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), hardness);
+/** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
+const band = createMusicPlayer({ onSilent: 'quiet' });
+const heistMusic = createHeistMusic(deviceStore, band);
+wakeOnTouch(band, () => heistMusic.settings.isOn && heistPlay.isOn);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -147,7 +153,9 @@ const opening = createOpening({
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
   draw: (from) => view?.draw(from, 0),
+  addFigure: (object, material) => view?.addFigure(object, material),
   place: (player) => startWalk(player),
+  cue: (name) => heistMusic.cue(name),
 });
 const isDrawing = () => document.body.classList.contains('drawing');
 
@@ -340,6 +348,8 @@ for (const name of ['look', 'move'] as const) {
   });
 }
 setUpTurnedSliders(element('#sensitivities'), page);
+setUpMusicControls(element('#music-kind'), heistMusic);
+setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
@@ -417,6 +427,7 @@ function walkAndDraw(now: number) {
   if (opening.advance(seconds)) {
     // The heist's plan is made while the crew talk.
     if (walk) heistPlay.advance(0, walk.player);
+    heistMusic.follow(heistPlay.plan ? heistPlay : opening.toHear, 'fox');
     return;
   }
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
@@ -429,6 +440,7 @@ function walkAndDraw(now: number) {
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     if (!opening.isFlying) heistPlay.advance(seconds, walk.player, isClimbing ? 'Push forward to climb over the wall. The clock starts at the top.' : undefined);
+    heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isClimbing;
@@ -583,5 +595,6 @@ Object.assign(window, {
     guards: guardsPlay,
     heist: heistPlay,
     opening,
+    music: heistMusic,
   },
 });

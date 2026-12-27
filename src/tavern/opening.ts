@@ -4,12 +4,17 @@
 //
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
+import type * as THREE from 'three';
 import { blueprintOf, type Blueprint } from '../castle/blueprint';
 import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
+import type { Beat } from '../heist/plan';
 import type { Grip } from '../play/climb';
+import { startClock } from '../heist/clock';
+import type { CueName } from '../music/game/cues';
+import type { HeistToHear } from '../music/heistMusic';
 import { createFollowCamera } from '../player/followCamera';
 import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import { createWalk, type View, type Walk } from '../player/walk';
@@ -20,6 +25,7 @@ import { climbOn, findLanding, type Landing } from './landing';
 import { createMenu, type Menu, type Setting } from './menu';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
+import { createWaiting, type Waiting } from './waiting';
 
 export interface OpeningPage {
   /** The heist's switch: the table is there only while it is on. */
@@ -33,8 +39,12 @@ export interface OpeningPage {
   controls(): void;
   /** Draws the castle from a place, to have it ready behind the table. */
   draw(view: View): void;
+  /** Has something stand in the castle's scene, lit as the player is. */
+  addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Puts the player somewhere. */
   place(player: Player): void;
+  /** A short sound that falls into the heist's music. */
+  cue(name: CueName): void;
 }
 
 export interface Opening {
@@ -55,6 +65,8 @@ export interface Opening {
   view<Own extends View>(own: Own): Own;
   /** Puts the player on the wall again, as at the start, if there is a heist and a wall to climb. */
   again(): void;
+  /** For the music, until the heist has a plan: the walk up's, as if a band played it in the corner. */
+  readonly toHear: HeistToHear;
   /** For the browser checks and the music: what it has got to. Each change is told to the window as `castle opening`. */
   readonly stage: Stage;
 }
@@ -79,6 +91,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let stage: Stage = 'over';
   let seed = 0;
   let blueprint: Blueprint | undefined;
+  let floors: FloorPlan | undefined;
   let castle: OpenCastle | undefined;
   let tavern: Tavern | undefined;
   let menu: Menu | undefined;
@@ -91,9 +104,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let search: Generator<void, void> | undefined;
   let landing: Landing | undefined;
   let flight: Flight | undefined;
+  /** The other three, for as long as the flight lasts. */
+  let waiting: Waiting | undefined;
   let grip: Grip | undefined;
   /** A castle made with no table over it: the fox goes on its wall as soon as that is found. */
   let isForWall = false;
+  let isOut = false;
   /** `?tavern=no` is for whoever wants the road, such as the browser checks. */
   const isWanted = new URLSearchParams(location.search).get('tavern') !== 'no';
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
@@ -136,7 +152,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return { label, note: `${pace}; blown at ${blownAfter} s behind`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
       }) }],
     },
-    { by: 'corner', name: 'Controls', now: () => 'View, look and move', open: () => page.controls() },
+    { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
   ];
 
   /** Sits everybody down. */
@@ -162,6 +178,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       }
       tavern = made;
       tavern.showPlan(blueprint);
+      if (floors) tavern.showInWindow(floors);
       tavern.draw(0);
       menu = createMenu(whole, settings, (thing) => tavern!.spot(thing), start);
       whole.classList.add('is-lit');
@@ -185,6 +202,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** Straight to the wall. */
   function leave() {
+    waiting?.dispose();
+    waiting = undefined;
     if (castle && landing) {
       page.place(landing.player);
       grip = { on: 'wall', out: { ...landing.out, y: 0 } };
@@ -205,6 +224,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const player = landing?.player ?? at.start;
     const camera = createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
     flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
+    yield;
+    waiting?.dispose();
+    waiting = flight && tavern && createWaiting(at, flight);
+    waiting?.advance(0);
+    for (const { object, material } of waiting?.figures ?? []) page.addFigure(object, material);
   }
 
   /** The plan's lines where the real walls are, glowing, as a view has them. */
@@ -265,22 +289,26 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   if (page.mode.isOn() && isWanted) void open();
 
   return {
+    toHear: { isOn: true, plan: { seed: 0, crew: ['fox'], beats: [{} as Beat] }, clock: startClock(), room: undefined },
     get stage() { return stage; },
     get isFlying() { return stage === 'air'; },
     get doing() { return stage === 'air' && landing || stage === 'wall' ? { hold: { on: 'wall' as const, out: [landing!.out.x, landing!.out.z] as const } } : undefined; },
 
     making(next) {
       [castle, search, landing, flight, warmed] = [undefined, undefined, undefined, undefined, 0];
+      waiting?.dispose();
+      waiting = undefined;
       menu?.tell('');
       if (next !== seed) {
-        [seed, blueprint] = [next, undefined];
+        [seed, blueprint, floors] = [next, undefined, undefined];
         tavern?.showPlan(undefined);
       }
       menu?.refresh();
     },
     planned(plan) {
       const isSame = blueprint?.seed === plan.seed;
-      seed = plan.seed;
+      [seed, floors] = [plan.seed, plan];
+      tavern?.showInWindow(plan);
       if (!isSame) {
         blueprint = blueprintOf(plan);
         tavern?.showPlan(blueprint);
@@ -322,12 +350,18 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return true;
       }
       if (stage === 'waiting') {
+        isOut = false;
         whole!.classList.add('is-diving');
+        page.cue('iris');
         tavern.look('over the plan');
         go('down');
       } else if (stage === 'down') {
         const share = since / DIVE.seconds;
-        if (share > BLOWN_AT) tavern.light(false);
+        if (share > BLOWN_AT && !isOut) {
+          isOut = true;
+          tavern.light(false);
+          page.cue('straight cut');
+        }
         drawLines(above(), Math.min(1, Math.max(0, (share - 0.9) / 0.1)));
         if (share < 1) return true;
         page.draw(above());
@@ -369,6 +403,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage !== 'air' || !flight) return own;
       const left = flight.seconds - since;
       const now = flight.at(since);
+      waiting?.advance(since);
       const fading = (since - LINES_FADE[0]) / (LINES_FADE[1] - LINES_FADE[0]);
       if (since < LINES_FADE[1]) drawLines(now, Math.min(1, 1 - fading));
       else if (tavern) {
@@ -380,6 +415,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       }
       if (left <= 0) {
         close();
+        waiting?.dispose();
+        waiting = undefined;
         go(landing ? 'wall' : 'over');
         return own;
       }

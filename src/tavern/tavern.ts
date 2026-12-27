@@ -2,6 +2,7 @@
 // a canvas and tells it what to show (docs/TAVERN.md).
 import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
+import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Sitter } from './crewAtTable';
 import { createTavernCrew } from './crew';
 import { createFinish } from './finish';
@@ -9,6 +10,7 @@ import { flicker, type Strengths } from './lights';
 import { BACK_WALL, CAMERA, CANDLE, LOOK_AT, PLAN, TABLE, WINDOW, type Place } from './places';
 import { createPlanSheet } from './planSheet';
 import { openRoom } from './room';
+import { createSkyline } from './skyline';
 import { createAir } from './smoke';
 
 /** What the camera is on. */
@@ -23,6 +25,8 @@ const THINGS: Readonly<Record<Thing, Place>> = { window: [WINDOW.x, WINDOW.y, BA
 export interface Tavern {
   /** Shows a castle's blueprint, drawn afresh, or a blank sheet. */
   showPlan(blueprint: Blueprint | undefined, isAtOnce?: boolean): void;
+  /** Has a castle stand on the hill in the window. */
+  showInWindow(plan: FloorPlan): void;
   /** Moves the camera, slowly, to somebody or something. */
   look(at: View): void;
   /** Where something is on the picture, from its left and its top, as shares of it, when the camera is on everybody. */
@@ -55,9 +59,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   renderer.info.autoReset = false;
   const sheet = createPlanSheet();
   const room = await openRoom(sheet.texture);
-  const [crew, air, finish] = [createTavernCrew(room, seed), createAir(seed), createFinish()];
+  const [crew, air, finish, skyline] = [createTavernCrew(room, seed), createAir(seed), createFinish(), createSkyline()];
   const scene = new THREE.Scene();
-  scene.add(room.object, crew.object, air.object);
+  scene.add(room.object, crew.object, air.object, skyline.object);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
   let [time, lit, size] = [0, 1, ''];
@@ -114,6 +118,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     camera.lookAt(target.x + sway[0] * 0.3, target.y + sway[1] * 0.3, target.z);
     sheet.advance(seconds);
     room.light(strengths);
+    skyline.light(strengths.moon);
     crew.advance(time, seconds, strengths, camera.position);
     air.advance(time, strengths, camera.position);
   }
@@ -125,6 +130,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   return {
     effort,
     get time() { return time; },
+    showInWindow: (plan) => skyline.show(plan),
     showPlan: (blueprint, isAtOnce) => sheet.draw(blueprint, isAtOnce),
     look(at) {
       if (at === 'over the plan' && !dive) dive = { began: time, eye: eye.clone(), target: target.clone() };
@@ -167,7 +173,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     },
     posed: () => crew.posed(),
     dispose() {
-      for (const one of [room, crew, air, finish, sheet]) one.dispose();
+      for (const one of [room, crew, air, finish, sheet, skyline]) one.dispose();
       renderer.dispose();
       // A phone gives the memory back only once the graphics are let go.
       renderer.forceContextLoss();
