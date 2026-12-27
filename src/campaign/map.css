@@ -156,6 +156,15 @@ path {
   text-anchor: middle;
 }
 
+/* The colours on the tallest tower. */
+.flag {
+  stroke-width: 1.4;
+}
+
+.stripe {
+  stroke-width: 2;
+}
+
 .shield {
   stroke-width: 2;
 }
