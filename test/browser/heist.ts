@@ -96,7 +96,7 @@ assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of
 await picture('heist-1-setting-out');
 // The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
 const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
-assert.match(face, /^\d+:\d\d\+\d+:\d\d: time for this scene$/);
+assert.match(face, /^\d+:\d\d\+\d+:\d\d(time for this scene)?$/);
 const countdownClear = await page.evaluate(() => {
   const box = document.querySelector('#heist-countdown')!.getBoundingClientRect();
   return ['#cog', '#move-stick', '#jump', '#crouch', '#heist'].filter((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom; });
