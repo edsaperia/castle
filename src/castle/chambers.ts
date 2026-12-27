@@ -5,7 +5,7 @@
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
 import { designsOf, isFreeStanding, sizesOf, type FurnitureKind } from '../furnitureFitting';
-import type { Room } from '../floorplan/floorPlan';
+import { isWayThrough, type Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { BODY_RADIUS } from '../player/measures';
 import type { Timber } from '../props/furnitureWork';
@@ -369,9 +369,15 @@ const LARGE = 5;
 /** The lowest floor with bedchambers, and the dressing rooms and bath rooms that go with them (Ed: "No bedrooms below the first floor"): the one over the ground, which is floor 1. */
 export const LOWEST_BEDCHAMBER = 2;
 
+/** What a room is for that people walk through on their way: nobody baths or keeps stores there. */
+const WALKED_THROUGH: readonly [Purpose, number][] = [['parlour', 0.36], ['study', 0.3], ['games room', 0.24], ['bedchamber', 0.1]];
+/** And if there is no space for that. */
+export const THROUGH_INSTEAD: readonly Purpose[] = ['study', 'parlour', 'games room'];
+
 /** A room's purpose, from its floor's area, its place in the castle, and its neighbours' purposes. */
 export function purposeOf(room: Room, area: number, neighbours: ReadonlySet<Purpose>, roll: number): Purpose {
-  const shares: [Purpose, number][] = area < 1.6 ? [['store room', 1]]
+  const shares: [Purpose, number][] = isWayThrough(room) ? WALKED_THROUGH.filter(([purpose]) => purpose !== 'bedchamber' || room.floor >= LOWEST_BEDCHAMBER)
+    : area < 1.6 ? [['store room', 1]]
     : room.floor < LOWEST_BEDCHAMBER ? room.kind === 'towerRoom' || area < SMALL ? [['store room', 0.4], ['study', 0.35], ['games room', 0.25]]
       : [['study', 0.34], ['games room', 0.28], ['parlour', 0.22], ['store room', 0.16]]
     : room.kind === 'towerRoom' ? [['study', 0.32], ['bedchamber', 0.26], ['games room', 0.16], ['bath room', 0.14], ['dressing room', 0.12]]

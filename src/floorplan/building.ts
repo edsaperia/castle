@@ -326,21 +326,35 @@ export class Building {
   }
 
   /**
-   * Makes some cells of a room, with free cells beside them, a room of their own, and the same for their images. Its ways
-   * on, to the rest of the room and to whatever else it led to, stay as they are.
+   * Takes cells from the rooms of one floor that have them, and any free ones, and makes them a room of their own: and
+   * the same for their images. It stands for the one place that was among them, or else for the first cell's connection.
+   * The ways that its cells had stay as they are, and every two cells of it side by side are open to each other. Which
+   * rooms were made.
    */
-  partRoom(index: number, cells: readonly number[], more: readonly number[], kind: RoomKind): number {
-    const { floor } = this.rooms[index];
+  partRoom(floor: number, cells: readonly number[], kind: RoomKind): number[] {
+    const { rooms, lattice } = this;
     const owners = this.owner[floor];
-    let made = -1;
-    // By way of the cells, since parts of the images may have been made rooms already.
-    for (const [cell, whole] of new Map(this.images.map((image) => [image[cells[0]], image] as const))) {
-      const own = cells.map((one) => whole[one]);
-      const from = this.rooms[owners[cell]];
-      const next = this.rooms.push({ ...from, kind, cells: [...own, ...more.map((one) => whole[one])] }) - 1;
-      from.cells = from.cells.filter((one) => !own.includes(one));
-      for (const one of this.rooms[next].cells) owners[one] = next;
-      if (made < 0) made = next;
+    const made: number[] = [];
+    this.forImages(cells, (image) => {
+      const own = cells.map(image);
+      const from = [...new Set(own.map((cell) => owners[cell]).filter((index) => index >= 0))].map((index) => rooms[index]);
+      const { place, connection } = from.find((room) => room.place !== null) ?? from[0];
+      const group = new Set(own);
+      for (const room of from) room.cells = room.cells.filter((cell) => !group.has(cell));
+      const index = rooms.push({ kind, floor, floorsHigh: 1, cells: own, place, connection }) - 1;
+      for (const cell of own) owners[cell] = index;
+      made.push(index);
+    });
+    const isMade = new Set(made);
+    const open = new Set(this.openings.flatMap(({ floor: on, one, other }) => (on === floor && isMade.has(owners[one]) ? [`${one} ${other}`, `${other} ${one}`] : [])));
+    for (const index of made) {
+      for (const one of rooms[index].cells) {
+        const [a, b] = [lattice.a(one), lattice.b(one)];
+        const across = this.octagons.has(one) ? [lattice.at(a + 1, b + 1), lattice.at(a + 1, b - 1)].filter((n) => this.octagons.has(n)) : [];
+        for (const other of [lattice.neighbours[one][0], lattice.neighbours[one][1], ...across]) {
+          if (other >= 0 && owners[other] === index && !open.has(`${one} ${other}`)) this.openings.push({ floor, one, other });
+        }
+      }
     }
     return made;
   }

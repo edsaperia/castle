@@ -4,11 +4,11 @@ import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
-import type { Room } from '../floorplan/floorPlan';
+import { isWayThrough, type Room } from '../floorplan/floorPlan';
 import { HOUSES } from '../materials/flags';
 import { choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
-import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
+import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
@@ -449,7 +449,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       case 'greatHall': return 'feast';
       case 'gateHall': return 'guard';
       case 'destinationRoom': return roll < 0.28 ? 'library' : roll < (isLow ? 0.65 : 0.52) ? 'feast' : roll < 0.78 && !isLow ? 'solar' : 'gallery';
-      case 'chamber': case 'towerRoom': return isOctagon(room) ? 'plain' : roll < 0.16 ? 'library' : roll < 0.5 ? (!isLow ? 'solar' : roll < 0.24 ? 'guard' : 'plain') : roll < 0.62 ? 'gallery' : roll < 0.74 ? 'guard' : 'plain';
+      case 'chamber': case 'towerRoom':
+        if (isWayThrough(room)) return roll < 0.14 ? 'library' : roll < 0.4 ? 'gallery' : roll < 0.5 ? 'guard' : 'plain';
+        return isOctagon(room) ? 'plain' : roll < 0.16 ? 'library' : roll < 0.5 ? (!isLow ? 'solar' : roll < 0.24 ? 'guard' : 'plain') : roll < 0.62 ? 'gallery' : roll < 0.74 ? 'guard' : 'plain';
       default: return 'hall';
     }
   }
@@ -492,7 +494,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const tallest = hasVault(room) ? 1.21 : 1.5;
     // A room too awkward for its first purpose has another.
     let [purpose, placed]: [Purpose, PlacedFurniture[]] = ['store room', []];
-    for (purpose of asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [asked ?? purposeOf(room, floor.area, neighbours, own('purpose')), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const) {
+    const suited = () => asked ?? purposeOf(room, floor.area, neighbours, own('purpose'));
+    for (purpose of isWayThrough(room) ? [suited(), ...THROUGH_INSTEAD] : asked && WORK.has(asked) ? [asked, 'store room'] as const : asked && room.kind === 'destinationRoom' ? [asked] : [suited(), ...(room.floor < LOWEST_BEDCHAMBER ? [] : ['bedchamber'] as const), 'study', 'store room'] as const) {
       placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: room.id, isLit: hasLamp, chance: own });
       if (placed.length) break;
     }
