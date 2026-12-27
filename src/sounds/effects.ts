@@ -1,0 +1,294 @@
+// The sounds of the world, made by code: paws on each kind of floor, landings, the hook and its rope, the crossbow, things
+// picked up and put down, birds and the owl, and the loops of a torch and the wind. Plain samples: `world.ts` puts them in
+// their places. Each has a few versions, so that no two steps are quite the same.
+import { createRng, type Rng } from '../rng';
+import { bandPass, chain, endSoftly, highPass, lowPass, noise, wander } from '../music/sound/filters';
+import { fire, goesRound } from './air';
+
+/** What a paw comes down on. */
+export type Surface = 'stone' | 'tile' | 'wood' | 'rug' | 'grass' | 'gravel';
+export const SURFACES: readonly Surface[] = ['stone', 'tile', 'wood', 'rug', 'grass', 'gravel'];
+
+export type EffectName =
+  | `step on ${Surface}` | 'claws' | 'board creaks' | 'landing' | 'jump'
+  | 'climbing' | 'hook thrown' | 'hook bites' | 'rope creaks'
+  | 'bow looses' | 'bow winds' | 'bolt on stone' | 'bolt in a target'
+  | 'taken' | 'put down'
+  | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
+export type LoopName = 'fire' | 'torch' | 'wind';
+
+/** How many versions of each there are. */
+export const VERSIONS: Readonly<Record<EffectName, number>> = {
+  'step on stone': 5, 'step on tile': 5, 'step on wood': 5, 'step on rug': 4, 'step on grass': 5, 'step on gravel': 5, claws: 4, 'board creaks': 3, landing: 2, jump: 2,
+  climbing: 4, 'hook thrown': 1, 'hook bites': 2, 'rope creaks': 3, 'bow looses': 2, 'bow winds': 1, 'bolt on stone': 3, 'bolt in a target': 1,
+  taken: 2, 'put down': 2, blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
+};
+/** The sampling rate they are made at: enough for all they have. */
+export const EFFECT_RATE = 24000;
+export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readonly rate: number }>> = {
+  fire: { seconds: 17, rate: 24000 }, torch: { seconds: 7, rate: 12000 }, wind: { seconds: 21, rate: 8000 },
+};
+
+const blank = (seconds: number, rate: number) => new Float32Array(Math.round(seconds * rate));
+
+/** Adds a burst of filtered noise that comes at once, or within `rises`, and dies by a factor of e in `dies` seconds. */
+function burst(out: Float32Array, rate: number, rng: Rng, { at = 0, size, dies, rises = 0.0008, filter }: { at?: number; size: number; dies: number; rises?: number; filter: (x: number) => number }): void {
+  const start = Math.round(at * rate);
+  for (let k = 0; start + k < out.length && k < (rises + dies * 8) * rate; k++) {
+    const t = k / rate;
+    out[start + k] += size * filter(noise(rng)) * (t < rises ? t / rises : Math.exp(-(t - rises) / dies));
+  }
+}
+
+/** Adds something that rings: each pitch in Hz, how fast it dies per second, and its size. */
+function ring(out: Float32Array, rate: number, at: number, modes: readonly (readonly [hertz: number, dies: number, size: number])[]): void {
+  const start = Math.round(at * rate);
+  for (const [hertz, dies, size] of modes) {
+    for (let k = 0; start + k < out.length && k < (8 / dies) * rate; k++) {
+      const t = k / rate;
+      out[start + k] += size * Math.min(1, t / 0.0007) * Math.exp(-dies * t) * Math.sin(2 * Math.PI * hertz * t);
+    }
+  }
+}
+
+/** Many small grains, as of gravel or grass, within `seconds`, thickest in the middle. */
+function grains(out: Float32Array, rate: number, rng: Rng, { count, seconds, low, high, dies, size }: { count: number; seconds: number; low: number; high: number; dies: number; size: number }): void {
+  for (let n = 0; n < count; n++) {
+    const at = seconds * (rng() + rng()) / 2;
+    burst(out, rate, rng, { at, size: size * (0.3 + 0.7 * rng() ** 2), dies: dies * (0.5 + rng()), filter: bandPass(rate, low * (high / low) ** rng(), 1.2) });
+  }
+}
+
+/** A whistle that glides through its pitches: `[seconds, Hz, size]`, as birds do. */
+function whistle(out: Float32Array, rate: number, at: number, points: readonly (readonly [seconds: number, hertz: number, size: number])[], rough = 0, rng?: Rng): number {
+  let phase = 0;
+  const end = points.at(-1)![0];
+  for (let k = 0, i = 0; k < end * rate; k++) {
+    const t = k / rate;
+    while (i < points.length - 2 && t >= points[i + 1][0]) i++;
+    const [[from, low, soft], [to, high, loud]] = [points[i], points[i + 1]];
+    const share = (t - from) / (to - from);
+    phase += (low * (high / low) ** share) / rate;
+    const own = Math.round(at * rate) + k;
+    if (own < out.length) out[own] += (soft + (loud - soft) * share) * (Math.sin(2 * Math.PI * phase) + rough * (rng ? noise(rng) : 0));
+  }
+  return at + end;
+}
+
+/** A creak: something that sticks and slips, faster and slower, through the wood or the rope that it shakes. */
+function creak(rate: number, rng: Rng, seconds: number, slips: readonly [from: number, to: number], body: readonly number[]): Float32Array {
+  const out = blank(seconds + 0.1, rate);
+  const wood = body.map((hertz) => bandPass(rate, hertz * (1 + 0.08 * noise(rng)), 9));
+  let phase = 0;
+  for (let k = 0; k < out.length; k++) {
+    const t = k / rate / seconds;
+    if (t < 1) phase += (slips[0] + (slips[1] - slips[0]) * t) * (1 + 0.25 * noise(rng)) / rate;
+    const slip = phase >= 1 && t < 1 ? 1 : 0;
+    if (slip) phase -= 1;
+    const x = slip * (0.5 + 0.5 * rng()) * Math.sin(Math.PI * Math.min(1, t)) * 14;
+    for (const one of wood) out[k] += one(x);
+  }
+  return out;
+}
+
+/** Makes one version of a sound. */
+export function effect(name: EffectName, version: number, rate = EFFECT_RATE): Float32Array {
+  const rng = createRng(name.length * 7919 + name.charCodeAt(name.length - 1) * 101 + name.charCodeAt(0) * 13 + version * 977 + 1);
+  return endSoftly(raw(name, rate, rng), rate);
+}
+
+function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
+  const about = (value: number, by = 0.12) => value * (1 + by * noise(rng));
+  switch (name) {
+    // A soft pad: a dull tap, and the leather or fur that brushes after it.
+    case 'step on stone': case 'step on tile': {
+      const out = blank(0.16, rate);
+      const isTile = name === 'step on tile';
+      burst(out, rate, rng, { size: 1.6, dies: about(0.011), rises: 0.002, filter: chain(lowPass(rate, about(isTile ? 720 : 520)), highPass(rate, 90)) });
+      burst(out, rate, rng, { at: 0.012, size: isTile ? 0.3 : 0.2, dies: about(0.02), rises: 0.008, filter: bandPass(rate, about(isTile ? 2900 : 2100), 0.9) });
+      if (isTile) ring(out, rate, 0.001, [[about(1180), 130, 0.05]]);
+      return out;
+    }
+    case 'step on wood': {
+      const out = blank(0.24, rate);
+      burst(out, rate, rng, { size: 1.1, dies: about(0.012), rises: 0.002, filter: lowPass(rate, 600) });
+      ring(out, rate, 0.001, [[about(118), 24, 0.42], [about(205), 32, 0.3], [about(338), 45, 0.18], [about(560), 70, 0.07]]);
+      burst(out, rate, rng, { at: 0.012, size: 0.13, dies: 0.018, rises: 0.006, filter: bandPass(rate, 1700, 1) });
+      return out;
+    }
+    case 'step on rug': {
+      const out = blank(0.16, rate);
+      burst(out, rate, rng, { size: 1.3, dies: about(0.018), rises: 0.005, filter: chain(lowPass(rate, 260), highPass(rate, 60)) });
+      burst(out, rate, rng, { at: 0.01, size: 0.05, dies: 0.03, rises: 0.012, filter: bandPass(rate, 1400, 0.8) });
+      return out;
+    }
+    case 'step on grass': {
+      const out = blank(0.24, rate);
+      burst(out, rate, rng, { size: 0.5, dies: 0.014, rises: 0.004, filter: lowPass(rate, 300) });
+      grains(out, rate, rng, { count: 16, seconds: about(0.15), low: 2200, high: 6500, dies: 0.008, size: 0.3 });
+      return out;
+    }
+    case 'step on gravel': {
+      const out = blank(0.24, rate);
+      burst(out, rate, rng, { size: 0.6, dies: 0.012, rises: 0.003, filter: lowPass(rate, 420) });
+      grains(out, rate, rng, { count: 26, seconds: about(0.13), low: 1300, high: 5200, dies: 0.0028, size: 0.9 });
+      return out;
+    }
+    case 'claws': {
+      const out = blank(0.08, rate);
+      for (let n = 0; n < 3; n++) ring(out, rate, 0.002 + n * about(0.007, 0.4), [[about(3300, 0.2), 420, 0.35], [about(5200, 0.15), 600, 0.18]]);
+      return out;
+    }
+    case 'board creaks': return creak(rate, rng, about(0.3, 0.3), [about(46), about(88)], [410, 760, 1240]);
+    case 'landing': {
+      const out = blank(0.35, rate);
+      burst(out, rate, rng, { size: 2.6, dies: 0.03, rises: 0.002, filter: chain(lowPass(rate, 330), highPass(rate, 50)) });
+      burst(out, rate, rng, { at: 0.015, size: 0.4, dies: 0.06, rises: 0.01, filter: bandPass(rate, 1500, 0.7) });
+      return out;
+    }
+    case 'jump': {
+      const out = blank(0.25, rate);
+      burst(out, rate, rng, { size: 0.3, dies: 0.05, rises: 0.05, filter: bandPass(rate, 900, 0.8) });
+      burst(out, rate, rng, { size: 0.7, dies: 0.012, filter: lowPass(rate, 420) });
+      return out;
+    }
+    case 'climbing': {
+      const out = blank(0.3, rate);
+      grains(out, rate, rng, { count: 22, seconds: 0.2, low: 1500, high: 4800, dies: 0.003, size: 0.35 });
+      burst(out, rate, rng, { at: 0.02, size: 0.7, dies: 0.02, rises: 0.01, filter: lowPass(rate, 420) });
+      return out;
+    }
+    case 'hook thrown': {
+      // Round goes the hook, twice, and off, with the rope running after it.
+      const out = blank(0.6, rate);
+      const air = bandPass(rate, 700, 1.1);
+      for (let k = 0; k < out.length; k++) {
+        const t = k / rate;
+        out[k] = air(noise(rng)) * 1.1 * (t < 0.24 ? Math.sin((Math.PI * t) / 0.12) ** 2 * 0.7 : Math.exp(-(t - 0.24) / 0.11));
+      }
+      burst(out, rate, rng, { at: 0.24, size: 0.16, dies: 0.12, rises: 0.02, filter: highPass(rate, 2600) });
+      return out;
+    }
+    case 'hook bites': {
+      const out = blank(0.7, rate);
+      ring(out, rate, 0, [[about(830), 14, 0.35], [about(1390), 18, 0.3], [about(2270), 24, 0.25], [about(3480), 34, 0.16], [about(5100), 50, 0.1]]);
+      burst(out, rate, rng, { size: 1, dies: 0.006, filter: bandPass(rate, 2400, 0.7) });
+      grains(out, rate, rng, { count: 10, seconds: 0.25, low: 1400, high: 4200, dies: 0.003, size: 0.3 });
+      return out;
+    }
+    case 'rope creaks': return creak(rate, rng, about(0.55, 0.3), [about(34), about(21)], [300, 520, 980]);
+    case 'bow looses': {
+      const out = blank(0.45, rate);
+      ring(out, rate, 0, [[about(74), 15, 0.7], [about(148), 20, 0.5], [about(226), 28, 0.3], [about(410), 40, 0.2]]);
+      burst(out, rate, rng, { size: 1.7, dies: 0.007, filter: bandPass(rate, 1500, 0.7) });
+      burst(out, rate, rng, { at: 0.006, size: 0.35, dies: 0.07, rises: 0.012, filter: bandPass(rate, 3000, 0.8) });
+      return out;
+    }
+    case 'bow winds': {
+      const out = blank(1.1, rate);
+      for (let n = 0; n < 8; n++) {
+        const at = 0.04 + n * 0.122 * (1 + 0.05 * noise(rng));
+        ring(out, rate, at, [[about(1650), 160, 0.28], [about(2700), 240, 0.2], [about(520), 90, 0.2]]);
+        burst(out, rate, rng, { at, size: 0.4, dies: 0.003, filter: bandPass(rate, 3000, 0.9) });
+      }
+      return out;
+    }
+    case 'bolt on stone': {
+      const out = blank(0.4, rate);
+      burst(out, rate, rng, { size: 2.4, dies: 0.005, filter: bandPass(rate, 2300, 0.6) });
+      ring(out, rate, 0, [[about(2900), 45, 0.4], [about(4300), 60, 0.25], [about(330), 60, 0.4]]);
+      grains(out, rate, rng, { count: 12, seconds: 0.3, low: 1800, high: 5200, dies: 0.0025, size: 0.35 });
+      return out;
+    }
+    case 'bolt in a target': {
+      const out = blank(0.35, rate);
+      burst(out, rate, rng, { size: 2.2, dies: 0.014, filter: chain(lowPass(rate, 700), highPass(rate, 70)) });
+      ring(out, rate, 0.004, [[about(62), 11, 0.35], [about(124), 14, 0.2]]);
+      return out;
+    }
+    case 'taken': {
+      const out = blank(0.5, rate);
+      burst(out, rate, rng, { size: 0.35, dies: 0.05, rises: 0.04, filter: bandPass(rate, 2300, 0.7) });
+      ring(out, rate, 0.07, [[about(2080), 12, 0.2], [about(3320), 16, 0.14], [about(5030), 22, 0.08]]);
+      return out;
+    }
+    case 'put down': {
+      const out = blank(0.25, rate);
+      burst(out, rate, rng, { size: 1.2, dies: 0.007, filter: bandPass(rate, 800, 0.7) });
+      ring(out, rate, 0, [[about(420), 50, 0.3], [about(1700), 40, 0.1]]);
+      return out;
+    }
+    // A short fluted phrase, lazy and never twice the same, that ends in a scratch.
+    case 'blackbird': {
+      const out = blank(2.6, rate);
+      let at = 0.02;
+      for (let n = 3 + Math.floor(rng() * 3); n > 0; n--) {
+        const [from, to, long] = [1700 + 1100 * rng(), 1600 + 1300 * rng(), 0.1 + 0.17 * rng()];
+        at = whistle(out, rate, at, [[0, from, 0], [0.025, from * 1.03, 0.5], [long * 0.6, to, 0.5], [long, to * (0.95 + 0.1 * rng()), 0]]) + 0.03 + 0.06 * rng();
+      }
+      for (let n = 0; n < 5; n++) at = whistle(out, rate, at, [[0, 4200 + 1500 * rng(), 0], [0.012, 5600, 0.12], [0.03, 3900, 0]]) + 0.012;
+      return out;
+    }
+    case 'sparrows': {
+      const out = blank(1.8, rate);
+      for (let at = 0.02; at < 1.6; at += 0.13 + 0.24 * rng()) {
+        const top = 4300 + 1300 * rng();
+        whistle(out, rate, at, [[0, top * 0.75, 0], [0.018, top, 0.35], [0.05, top * 0.72, 0.3], [0.07, top * 0.8, 0]]);
+      }
+      return out;
+    }
+    case 'rook': {
+      const out = blank(1.5, rate);
+      const throat = [bandPass(rate, 1050, 3), bandPass(rate, 1900, 4)];
+      for (let n = 0; n < 2; n++) {
+        const [start, pitch, long] = [0.02 + n * about(0.62), about(270), about(0.34)];
+        for (let k = 0; k < long * rate; k++) {
+          const t = k / rate;
+          const x = Math.exp(12 * (Math.cos(2 * Math.PI * pitch * (1 - 0.12 * (t / long)) * t) - 1)) - 0.11 + 0.4 * noise(rng);
+          out[Math.round(start * rate) + k] += 0.9 * Math.sin((Math.PI * t) / long) ** 0.6 * (throat[0](x) + throat[1](x));
+        }
+      }
+      return out;
+    }
+    // A tawny owl: one long note, a pause, and then the wavering one.
+    case 'owl': {
+      const out = blank(3.6, rate);
+      const pitch = about(790, 0.05);
+      whistle(out, rate, 0.02, [[0, pitch * 0.94, 0], [0.12, pitch, 0.5], [0.55, pitch * 0.97, 0.45], [0.75, pitch * 0.9, 0]], 0.03, rng);
+      whistle(out, rate, 1.75, [[0, pitch * 0.95, 0], [0.05, pitch * 0.97, 0.2], [0.12, pitch * 0.95, 0]]);
+      const waver = Array.from({ length: 21 }, (_, n) => [n * 0.065, pitch * (0.99 + (n % 2 ? 0.02 : -0.015) - 0.003 * n), n === 0 || n === 20 ? 0 : (0.25 + 0.25 * Math.sin((Math.PI * n) / 20)) * (n % 2 ? 1 : 0.55)] as const);
+      whistle(out, rate, 2.05, waver, 0.03, rng);
+      return out;
+    }
+    case 'owl calls': {
+      const out = blank(0.6, rate);
+      whistle(out, rate, 0.02, [[0, 1100, 0], [0.05, 1500, 0.2], [0.16, 1750, 0.35], [0.24, 2250, 0.4], [0.32, 1500, 0]], 0.12, rng);
+      return out;
+    }
+    default: {
+      const missing: never = name;
+      throw new Error(`No sound for ${String(missing)}`);
+    }
+  }
+}
+
+export function loop(name: LoopName): Float32Array {
+  const { seconds, rate } = LOOPS[name];
+  if (name === 'fire') return fire(seconds, rate, 11);
+  const rng = createRng(name.length * 53);
+  if (name === 'torch') {
+    // A small flame, that flutters.
+    return goesRound(seconds, rate, (length) => {
+      const [flame, flap, gust] = [bandPass(rate, 480, 0.6), wander(rate, 11, rng), wander(rate, 1.7, rng)];
+      return Float32Array.from({ length }, () => flame(noise(rng)) * 0.5 * (0.55 + 0.45 * flap()) * (0.8 + 0.2 * gust()));
+    });
+  }
+  // The wind: breath at several pitches at once, each coming and going by itself, as it finds its way round corners.
+  return goesRound(seconds, rate, (length) => {
+    const breaths = [[190, 0.8, 1], [340, 2.2, 0.8], [620, 4, 0.5], [980, 6, 0.25]].map(([hertz, q, size]) => ({ size, pass: bandPass(rate, hertz, q), swell: wander(rate, 0.35, rng), flurry: wander(rate, 1.6, rng) }));
+    return Float32Array.from({ length }, () => {
+      const x = noise(rng);
+      return breaths.reduce((sum, { size, pass, swell, flurry }) => sum + size * pass(x) * Math.max(0.08, 0.5 + 0.45 * swell() + 0.15 * flurry()), 0);
+    });
+  });
+}

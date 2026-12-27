@@ -71,6 +71,8 @@ const AS_THE_FOX: Habits = { stride: 1, swing: 1 };
 export interface Motion {
   /** The way it faces, in radians as a yaw: 0 is along -z, and it grows to the left. */
   readonly facing: number;
+  /** How far through a stride it is, from 0 to 1: a foot comes down at 1/4 and the other at 3/4. */
+  readonly stride: number;
   /**
    * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where it must face (in first
    * person, where the player looks); otherwise it turns to the way it goes, or to the wall it climbs or what it aims at.
@@ -157,6 +159,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
 
   return {
     get facing() { return facing; },
+    get stride() { return phase; },
 
     advance(player, seconds, fixed, act = {}) {
       time += seconds;
