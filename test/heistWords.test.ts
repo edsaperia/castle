@@ -94,9 +94,11 @@ describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
     return [...middles.slice(0, 4), ...inside.slice(0, 4)].map((spot) => ({ room, floor, exits, spot }));
   });
 
-  it('say left-hand or right-hand only of two that are both in the picture, and never the other as the player turns', () => {
-    let told = 0;
-    for (const { room, floor, exits, spot } of stands()) {
+  /** How often a hand was told, in all of the castle's places. */
+  let told = 0;
+  // In three shares: all the places in one test took 5 s on a slow machine of CI's, which is all that a test has.
+  it.each([0, 1, 2])('say left-hand or right-hand only of two that are both in the picture, and never the other as the player turns: share %i of 3', (share) => {
+    for (const { room, floor, exits, spot } of stands().filter((_, i) => i % 3 === share)) {
       for (const exit of exits.slice(0, 5)) {
         const hands = new Set<string>();
         for (const turn of TURNS) {
@@ -115,8 +117,8 @@ describe.each([102, 104, 109])('the words of the ways of castle %i', (seed) => {
         expect(hands.size, `${room} to ${exit.to}`).toBeLessThan(2);
       }
     }
-    expect(told).toBeGreaterThan(0);
   });
+  it('say so somewhere in the castle', () => expect(told).toBeGreaterThan(0));
 
   it('never send the player only “into a room” or “into a corridor”, but say what to look for, which is there', () => {
     const kinds = new Map<string, Set<string>>();

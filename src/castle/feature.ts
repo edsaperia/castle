@@ -135,6 +135,10 @@ export interface CastleFeature<Name extends string = string> {
     /** What is only seen there: the player meets the `solids` in its place. */
     shapes?(maker: MeshMaker, made: MadeOnLandAs<Name>): void;
     solids?(made: MadeOnLandAs<Name>): THREE.BufferGeometry[];
+    /** Holes in the ground where it goes down through it, as convex outlines, anticlockwise. */
+    pits?(made: MadeOnLandAs<Name>): readonly (readonly Point[])[];
+    /** The share of the sky's light at a place in its stone, or undefined where that is what the open ground gets. */
+    skyAt?(made: MadeOnLandAs<Name>, x: number, y: number, z: number): number | undefined;
   };
 
   /** Paints a picture for a castle's seed, on another thread and ahead of the rest. */

@@ -29,7 +29,7 @@ const NEARBY = 15;
 
 /**
  * Where each of the crew is when the heist begins: at their way in, inside. One whose way in the castle has not got (from
- * underneath, until there is a passage) starts in a room on the ground floor, not far from their first stop.
+ * underneath, where there is no secret passage) starts in a room on the ground floor, not far from their first stop.
  */
 export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
   // As the dressing has the plan: an open stairwell is one room there.

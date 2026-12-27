@@ -1,6 +1,6 @@
 // The cells of a whole plan, each with its sides and what is across them. The floor plan's walkways and the castle's
 // dressing both read these.
-import { completeCells, H, type Cell, type CutMap, type Point } from '../grid/grid';
+import { completeCells, cutAt, H, type Cell, type CutMap, type Point } from '../grid/grid';
 import { distance, sidesOf } from './plan';
 
 /** One cell, with its sides divided wherever the cell across them changes. */
@@ -39,4 +39,19 @@ export function planCellsOf(cuts: CutMap): ReadonlyMap<string, PlanCell> {
   }));
   madeCells.set(cuts, made);
   return made;
+}
+
+/** The cell over a place in plan, if the grid reaches that far. */
+export function cellAt(cuts: CutMap, cells: ReadonlyMap<string, unknown>, x: number, y: number): string | undefined {
+  const [u, v] = [Math.floor(x / H), Math.floor(y / H)];
+  const cut = cutAt(cuts, u, v);
+  if (!cut) return undefined;
+  // The square's two cells are centred on the corners whose numbers are both even, or both odd.
+  const corners = (u - v) % 2 === 0 ? [[u, v], [u + 1, v + 1]] : [[u + 1, v], [u, v + 1]];
+  const [main, gap] = corners[0][0] % 2 === 0 ? corners : [corners[1], corners[0]];
+  // How far from the main cell's centre the cut is, along the square's sides taken together.
+  const reach = { even: H, octagon: H + 0.5, offset: Math.SQRT1_2 }[cut];
+  const isMain = Math.abs(x - main[0] * H) + Math.abs(y - main[1] * H) <= reach;
+  const id = isMain ? `main:${main[0]},${main[1]}` : `gap:${gap[0]},${gap[1]}`;
+  return cells.has(id) ? id : undefined;
 }

@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan, firstPlan, planFor } from '../src/castle/createCastle';
 import { walksOf } from '../src/castle/askedRooms';
@@ -15,7 +14,8 @@ import { gatePlace } from '../src/heist/route';
 import { roomsOf } from '../src/heist/stages';
 import { linesAlong } from '../src/heist/guide';
 import { kindOf } from '../src/heist/beats';
-import { nameRooms } from '../src/heist/places';
+import { marksOf, nameRooms } from '../src/heist/places';
+import { leavingBeats } from '../src/heist/rounds';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
@@ -23,6 +23,7 @@ import { TICKS_PER_SECOND } from '../src/player/measures';
 import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { readRecipe, type RecipeRequest, type Symmetry } from '../src/recipe/recipe';
+import { flatGround } from './helpers/castleChecks';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => i);
 
@@ -112,7 +113,7 @@ describe('a castle for a heist', () => {
     let level: Level;
     let graph: NavGraph;
     beforeAll(() => { dressed = dressCastle(firstHeistPlan(recipe, seed)); });
-    beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+    beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
     beforeAll(() => {
       graph = buildNavGraph(dressed.storeys);
       while (!clearJoins(graph, level)(1000));
@@ -164,7 +165,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
   beforeAll(() => {
     dressed = dressCastle(firstHeistPlan(recipe, seed));
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     told = planFromAnswer(dressed, graph, level)!;
@@ -247,6 +248,36 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
       if (by === 'gate') expect(route.path.at(-1)).toBe(gate);
       else expect(told.plan.starts!.map(({ node }) => node)).toContain(route.path.at(-1));
     }
+  });
+
+  it('can be left after any round by each of the crew once, the one played first, each by a way that can be walked', () => {
+    const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed) };
+    for (const round of [1, 2, 3]) {
+      const last = told.plan.beats.filter((one) => one.round === round).at(-1)!;
+      const outs = leavingBeats(told.plan, round, last.who, guide, 23);
+      // Each who has left their way out; one who stands at it still is out with no beat.
+      const moved = (who: string) => told.plan.waysOut!.filter((one) => one.who === who && one.round <= round).at(-1)!.route.length >= 1;
+      expect(outs.map(({ who }) => who)).toEqual([...new Set([last.who, ...told.plan.crew])].filter(moved));
+      expect(outs.length).toBeGreaterThan(0);
+      for (const out of outs) {
+        expect(out.kind).toBe('out');
+        expect(out.round).toBe(round + 1);
+        expect(kindOf('out').isDone(out, { room: out.where.room, hasItem: false })).toBe(true);
+        expect(follow(out.route, `${out.who} out after round ${round}`), `${out.who} out after round ${round}`).toBeLessThanOrEqual(out.target);
+      }
+    }
+  });
+
+  it('is left, blown before anyone has gone anywhere, by each from where they started: none who came in the way they leave', () => {
+    const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed) };
+    const from = new Map(told.plan.starts!.map(({ who, node }) => [who, node]));
+    const outs = leavingBeats(told.plan, 1, 'fox', guide, 23, from);
+    for (const out of outs) {
+      expect(out.route.path[0], out.who).toBe(from.get(out.who));
+      expect(out.route.length, out.who).toBeGreaterThanOrEqual(1);
+    }
+    const stays = told.plan.waysOut!.filter(({ round, who, route }) => round === 1 && route.path.at(-1) === from.get(who));
+    for (const { who } of stays) expect(outs.map((out) => out.who)).not.toContain(who);
   });
 
   it('allows less for the same kind of beat in a later round, but never less than the walk takes', () => {

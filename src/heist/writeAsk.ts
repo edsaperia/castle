@@ -52,7 +52,7 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length): He
   const turns = [crew[0], ...shuffled(crew.slice(1), rng)];
   const stops: HeistStop[] = crew.map((who, i) => {
     const { wayIn, purpose, height } = WAY_IN[who];
-    // It is not worth trying again for a passage underneath, or a window over a tall wall: nearly every castle has one.
+    // The secret passage is found once the castle is done, and the window to climb to as it is dressed: no other try is made for them.
     return { id: `s${i + 1}`, who, wayIn, purpose, where: { height }, rank: wayIn === 'underneath' || wayIn === 'by a window' ? 'would like' : 'must' };
   });
   const left = new Set(ROUNDS.flatMap(({ rooms }) => shuffled(rooms, rng)));

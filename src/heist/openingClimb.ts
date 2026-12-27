@@ -56,7 +56,7 @@ export function startsOver(starts: readonly Start[], { climb: { wall: { goal }, 
 }
 
 /** The place of the graph nearest to somewhere to stand, if any is near. */
-function placeNear(graph: NavGraph, { x, y, z }: { x: number; y: number; z: number }): number | undefined {
+export function placeNear(graph: NavGraph, { x, y, z }: { x: number; y: number; z: number }): number | undefined {
   let [found, least]: [number | undefined, number] = [undefined, NEAR.across];
   for (let id = 0; id < graph.x.length; id++) {
     const far = Math.hypot(graph.x[id] - x, graph.y[id] + z);

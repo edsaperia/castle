@@ -53,7 +53,7 @@ export interface OpeningPage {
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The heist being played, or to be. */
-  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking'>;
+  readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
 }
 
 export interface Opening {
@@ -251,10 +251,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** The heist is over: what they brought is on the table, or nothing is, and how it went is beside them. */
   function comeHome() {
-    const { plan, clock, names, taken } = page.heist;
+    const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
     tavern!.back(clock.state === 'done' ? taken : []);
-    outcome = showOutcome(whole!, outcomeOf(plan, clock, names), [
+    outcome = showOutcome(whole!, outcomeOf(plan, clock, names, story), [
       { label: 'Again', choose: again },
       { label: 'Plan another', choose() {
         outcome?.remove();

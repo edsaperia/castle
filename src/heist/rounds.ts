@@ -1,0 +1,185 @@
+// The heist in rounds (Ed, 2026-12-27, issue #94): "Encounters get faster and harder. Leave early with smaller loot or
+// keep going for bigger loot but more risk." After each round but the last, the offer, to the crew as a whole: leave now
+// with what is held, or go deeper for what is further in. Leaving is a last short round, each of the crew walking out by
+// their own way, with quick cuts between them; blown, the same, as a scramble. What is carried out is what counts. Plain
+// data: play.ts plays it.
+import type { NavGraph } from '../guards/navigation';
+import type { ThingKind } from '../play/carry';
+import type { CrewName } from './ask';
+import { thingName } from './beats/pickUp';
+import { linesAlong, type Guide } from './guide';
+import { LOOT } from './loot';
+import { HEIST } from './measures';
+import { routeTo } from './route';
+import type { Beat, Plan, WayOut } from './plan';
+
+
+/** The round a beat is in; a plan with no rounds is all one. */
+export const roundOf = (beat: Beat): number => beat.round ?? 1;
+
+/** Whether beat `i` is the last of its round, with another round after it: where the offer is made. */
+export function isRoundEnd(plan: Plan, i: number): boolean {
+  const [beat, next] = [plan.beats[i], plan.beats[i + 1]];
+  return beat !== undefined && next !== undefined && beat.kind !== 'out' && next.kind !== 'out' && roundOf(next) > roundOf(beat);
+}
+
+/** What a list of things is worth. */
+export const worth = (things: readonly ThingKind[]): number => things.reduce((sum, kind) => sum + (LOOT[kind]?.worth ?? 0), 0);
+
+/** "the goblet and the candlestick", "the book". */
+export function listed(things: readonly ThingKind[]): string {
+  const named = things.map((kind) => `the ${thingName(kind)}`);
+  return named.length <= 1 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+}
+
+/** The things still to be had after beat `i`, in the rounds further in. */
+export const furtherIn = (plan: Plan, i: number): ThingKind[] => plan.beats.slice(i + 1).filter(({ kind }) => kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : []));
+
+/** The things the next round asks for. */
+export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
+  const round = roundOf(plan.beats[i + 1]);
+  return plan.beats.slice(i + 1).filter((beat) => roundOf(beat) === round && beat.kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : []));
+}
+
+/**
+ * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "Leave now with the
+ * goblet, worth 10, or go deeper for the book and the chess king, worth 45 more. 40 s in hand."
+ */
+export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number): string {
+  const leave = held.length ? `Leave now with ${listed(held)}, worth ${worth(held)}` : 'Leave now with nothing';
+  const deeper = next.length ? `, or go deeper for ${listed(next)}, worth ${worth(next)} more` : ', or go deeper';
+  return `${leave}${deeper}. ${inHandWords(inHand)}.`;
+}
+
+/** "40 s in hand", "13 s behind". */
+export const inHandWords = (inHand: number): string => (inHand >= 0 ? `${Math.round(inHand)} s in hand` : `${Math.round(-inHand)} s behind`).replace(/^./, (first) => first.toUpperCase());
+
+const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
+
+/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer, worth 10". */
+export const offerHeld = (held: readonly ThingKind[]): string => (held.length ? `${capital(listed(held))}, worth ${worth(held)}` : 'Nothing yet');
+
+/** And what going deeper is for, "The reliquary, worth 35 more". */
+export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more` : 'What is further in');
+
+/**
+ * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
+ * your left: the door, into a room. Then: out by the gate; or deeper, to the chapel."
+ */
+export function offerWay(out: { words: string; segments: readonly { room: string }[]; at: number } | undefined, deeper: typeof out, outBy: string, deeperTo: string): string[] {
+  if (!out || !deeper) return [];
+  const [outNext, deeperNext] = [out.segments[out.at + 1]?.room, deeper.segments[deeper.at + 1]?.room];
+  if (outNext !== undefined && outNext === deeperNext) {
+    const first = deeper.words.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? deeper.words;
+    return [`${first} Then: out ${outBy}; or deeper, to ${deeperTo}.`];
+  }
+  return [`Out ${outBy}: ${out.words}`, `Deeper, to ${deeperTo}: ${deeper.words}`];
+}
+
+/**
+ * The beats of leaving after `round`: each of the crew walking out by their own way, the one played now first, then the
+ * rest in the plan's order. Each by their way out after the round, from where they stand (`from`, places of the graph) or
+ * else from where the round leaves them; one who stands at it already is out with no beat. The walk, and a little to find it, is the target: getting out is not to be lingered over.
+ */
+export function leavingBeats(plan: Plan, round: number, first: CrewName | undefined, guide: Guide, hour: number, from?: ReadonlyMap<CrewName, number>): Beat[] {
+  const order = [...new Set([...(first ? [first] : []), ...plan.crew])];
+  return order.flatMap((who) => {
+    const given = (plan.waysOut ?? []).filter((one) => one.who === who && one.round <= round).at(-1);
+    if (!given) return [];
+    const end = given.route.path.at(-1)!;
+    // Each goes from where they stand, which an offer taken or a plan blown may have left off the way given: blown part
+    // way through a round, some have not yet gone where the round would have taken them.
+    const at = from?.get(who);
+    const again = at !== undefined ? routeTo(guide.graph, at, [end]) : undefined;
+    const way = again ? { ...given, route: again } : given;
+    // One who is at their way out already, never having left it, is simply gone: no cut to them for nothing.
+    if (way.route.length < 1) return [];
+    const room = guide.graph.room[end] || roomBefore(guide.graph, way.route.path);
+    if (!room) return [];
+    const by = way.by === 'gate' ? 'the gate' : way.by === 'over the wall' ? 'the wall' : 'the way they came';
+    const words = `Out by ${by}.`;
+    const stages = linesAlong(guide, way.route, `out by ${by}`).map(({ room: own, words: line }) => ({ room: own, words: line }));
+    const beat: Beat = {
+      kind: 'out', who, where: { room, floor: guide.graph.floor[end] }, hour, route: way.route, target: Math.round(way.route.length / HEIST.pace + HEIST.allowance.out),
+      needs: [], leaves: [], slower: {}, words, stages, named: { rooms: [], landmark: '' }, round: round + 1,
+    };
+    return [beat];
+  });
+}
+
+/** The last room a way passes through, for one that ends in a doorway. */
+function roomBefore(graph: NavGraph, path: readonly number[]): string | undefined {
+  for (let k = path.length - 1; k >= 0; k--) if (graph.room[path[k]]) return graph.room[path[k]];
+  return undefined;
+}
+
+/** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
+export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
+  if (isBlown) return out.length ? `Blown in round ${roundsDone}, but not empty-handed.` : `Blown in round ${roundsDone}, and away with nothing.`;
+  if (roundsDone >= rounds) return 'You have the crown.';
+  return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
+}
+
+/** What was got away with, and what was left: for the end of a heist. */
+export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
+  const away = out.length ? `away with ${listed(out)}, worth ${worth(out)}` : 'away with nothing';
+  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `You have the crown. ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
+  return `${how}.${behind}`;
+}
+
+/**
+ * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "The fox took the golden salt cellar, and got out by the gate."
+ */
+export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
+  return plan.crew.map((who) => {
+    // The beat a plan was blown on was not done, however long it went on.
+    const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
+    const took = own.flatMap(({ kind, item }) => (kind !== 'out' && item && taken.includes(item.kind) ? [item.kind] : []));
+    const walks = own.filter(({ kind, item }) => kind !== 'out' && !(item && taken.includes(item.kind))).length;
+    const out = own.find(({ kind }) => kind === 'out');
+    const deeds = [
+      ...(took.length ? [`took ${listed(took)}`] : []),
+      ...(walks ? [`went ahead to ${walks === 1 ? 'one place' : `${walks} places`}`] : []),
+      ...(out ? [`got ${out.words[0].toLowerCase()}${out.words.slice(1, -1)}`] : []),
+    ];
+    if (!deeds.length) return `The ${who} never had to stir.`;
+    const said = deeds.length === 1 ? deeds[0] : `${deeds.slice(0, -1).join(', ')}, and ${deeds.at(-1)}`;
+    return `The ${who} ${said}.`;
+  });
+}
+
+/** Which end a heist came to: the crown taken, left early at an offer, or blown and scrambled out of. */
+export type EndKind = 'crown' | 'left early' | 'blown';
+
+/** How one of the crew got out, for the escapes (src/heist/scenes/): by which way, from which room, with what. */
+export interface Escape {
+  readonly who: CrewName;
+  /** Their way out: the gate, or the way they came in. */
+  readonly by: WayOut['by'];
+  /** The room they got out from: where their way out ends, or where they stood if they never left it. */
+  readonly room: string;
+  /** The things they themselves picked up and carried out. */
+  readonly carrying: readonly ThingKind[];
+}
+
+export interface HeistEnd { readonly kind: EndKind; readonly escapes: readonly Escape[] }
+
+/**
+ * The end, as data: which end it was, and each of the crew's escape. `done` is how many beats were done, `taken` what was
+ * picked up, `round` the last round played (the plan's last, for the crown), `blownOn` the beat it was blown on.
+ */
+export function endOf(plan: Plan, done: number, taken: readonly ThingKind[], kind: EndKind, round: number, blownOn?: number): HeistEnd {
+  const escapes = plan.crew.flatMap((who): Escape[] => {
+    const way = (plan.waysOut ?? []).filter((one) => one.who === who && one.round <= round).at(-1);
+    if (!way) return [];
+    const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
+    const out = own.find((beat) => beat.kind === 'out');
+    const last = out ?? own.at(-1);
+    const room = last?.where.room ?? plan.starts?.find((start) => start.who === who)?.where.room ?? way.route.through[0] ?? '';
+    const carrying = own.flatMap(({ kind: beatKind, item }) => (beatKind !== 'out' && item && taken.includes(item.kind) ? [item.kind] : []));
+    return [{ who, by: way.by, room, carrying }];
+  });
+  return { kind, escapes };
+}

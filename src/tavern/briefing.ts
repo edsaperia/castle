@@ -3,6 +3,9 @@
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { CrewName } from '../heist/ask';
 import { thingName } from '../heist/beats/pickUp';
+import { LOOT } from '../heist/loot';
+import type { HeistPlay } from '../heist/play';
+import { worth } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { called, type NamedRoom } from '../heist/places';
@@ -57,11 +60,20 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, b
   return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. Fall ${blownAfter} seconds behind, and the plan is blown.` }];
 }
 
-/** How a heist went, once it is over. */
-export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>): Outcome {
+/**
+ * How a heist went, once it is over. With its `story` (`HeistPlay.story`), as the rounds ended it: what came of it, what
+ * was carried out and its worth, and what each of the crew did, after a scramble too.
+ */
+export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
   const late = lateness(behind(plan, clock));
+  const told = story && {
+    words: `${story.headline} ${capital(late)}.`,
+    haul: { things: story.carried.map((kind) => ({ name: capital(thingName(kind)), worth: LOOT[kind]?.worth ?? 0 })), worth: worth(story.carried) },
+    deeds: story.deeds,
+  };
   return {
-    words: clock.state === 'done' ? `You have the crown. ${capital(late)}.` : `The plan is blown: ${late}.`,
+    ...told,
+    words: told?.words ?? (clock.state === 'done' ? `You have the crown. ${capital(late)}.` : `The plan is blown: ${late}.`),
     beats: plan.beats.map(({ where, target }, i) => {
       const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };

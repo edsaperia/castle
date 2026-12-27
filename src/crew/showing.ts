@@ -76,7 +76,7 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Out over a sill (fox)', set: 'sill ahead', at: plays('out over the sill', 2.6, metres(0.9)) },
   { name: 'On to a sill (fox)', set: 'sill under', at: plays('on to the sill', 1.4, metres(1.4)) },
   { name: 'Flying (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, standing: false }), doing: { play: 'fly' }, up: OFF }) },
-  { name: 'Gliding (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, vy: metres(-1), standing: false }), doing: { play: 'glide', banks: Math.sin(t * 1.2) }, up: OFF }) },
+  { name: 'Gliding (bat)', at: (t) => ({ player: player({ z: metres(-5) * t, vy: metres(-1), standing: false }), doing: { play: 'glide', banks: Math.sin(t * 1.2), flies: { left: 0.5 * Math.sin(t * 1.2), up: 0.25 * Math.sin(t * 0.7) } }, up: OFF }) },
   { name: 'Out of a hole (dachshund)', at: plays('out of the hole', 2.9) },
   ...(['alert', 'sly', 'afraid', 'delighted', 'straining'] as const).map((feels) => ({ name: `Feeling ${feels}`, at: () => ({ player: player(), doing: { feels } }) })),
 ];
