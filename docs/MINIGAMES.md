@@ -120,7 +120,7 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 ## The bank shot (`src/minigames/bank/`)
 
-Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
 
 **The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
 
@@ -150,7 +150,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 ## The steady paw (`src/minigames/paw/`)
 
-Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
+Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
@@ -172,7 +172,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 ## The sweep (`src/minigames/sweep/`)
 
-Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
+Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
 
 **The skill:** a dash goes to the next dark strip between two rows, which no light ever reaches. The stick to the left or right chooses the side to land on; up, it goes over two rows at once; down, it only changes sides. A paw print shows where it lands, and the dots on the way are red where there is light just now. Hold the button to crouch, and let go to dash as the light leaves. In the light for a tenth of a second, Fox is seen and is back in the last dark strip, 0.9 s the poorer; after that the pools are a little smaller.
 

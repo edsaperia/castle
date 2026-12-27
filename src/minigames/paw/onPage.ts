@@ -4,9 +4,10 @@ import { GUARD_MODELS } from '../../guards/storybook/houses';
 import type { GuardBody } from '../../guards/guards';
 import { houseOf } from '../../houses';
 import type { Minigame, Playing } from '../minigame';
-import { CAMERA_UP, OUT, STANDS, STIRS } from './measures';
+import { CAMERA_UP, HOOK_UP, OUT, STANDS, STIRS } from './measures';
 import { startPaw, type PawRun } from './paw';
 import { facing, findTable, placeAt, type Table } from './place';
+import { createPawEars } from './sounds';
 import { createPawView, type PawView } from './view';
 import { resultWords, saysNow, TASK } from './words';
 
@@ -44,6 +45,7 @@ function play({ dressed }: OpenCastle, table: Table): Playing & { run: PawRun } 
     get verdict() { return run.result && resultWords(run.result, run.isFree, run.stirs); },
     ends: { ...feet, yaw },
     get others() { return [sleeper()]; },
+    heard: createPawEars(run, placeAt(table, OUT.hook, 0, HOOK_UP)),
     draw(stage, seconds) { (view ??= createPawView(stage, run, table, canSit)).draw(run, seconds); },
     dispose() {
       view?.dispose();
