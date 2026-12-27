@@ -1,14 +1,18 @@
 // The page that shows the crew side by side, turning, in any pose. What is chosen is kept in its address, so that a link
 // opens the same: `#pose=Climbing&who=bat&turn=3.14&dark&still=1.5` (`turn` in radians, `still` stops the time there).
 import * as THREE from 'three';
-import { hookShape, ropeShape, thingShape } from '../props/playThings';
+import { createHouseGuard, type HouseGuard } from '../guards/storybook/view';
+import { heldAt, HELMETS } from '../guards/storybook/holds';
+import { GUARD_MODELS } from '../guards/storybook/houses';
+import { HOUSE_NAMES, type HouseName } from '../houses';
+import { clubShape, hookShape, ropeShape, thingShape } from '../props/playThings';
 import { metres } from '../scale';
 import type { Animal } from './animal';
 import { CREW } from './crew';
 import { createFigure, type Figure } from './figure';
 import { createMotion } from './motion';
-import { BARS_AHEAD, HUG_APART, tallerBy } from './storybook/together';
-import { SHOWINGS, SHOWN_TABLE, type Showing } from './showing';
+import { BARS_AHEAD, BONKS_FROM, HUG_APART, tallerBy } from './storybook/together';
+import { BONK_LANDS, BONKS_EVERY, SHOWINGS, SHOWN_TABLE, type Showing } from './showing';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = find<HTMLCanvasElement>('#view');
@@ -45,11 +49,12 @@ const WALL = metres(0.25);
 /** The step a motion is made in, whatever the pictures' pace. */
 const STEP = 1 / 60;
 
-interface Shown { readonly animal: Animal; readonly stand: THREE.Group; readonly figure: Figure; motion: ReturnType<typeof createMotion>; readonly set: THREE.Group; readonly thing: THREE.Object3D; /** Another of them, facing it, for what they do together. */ readonly friend?: Friend }
+interface Shown { readonly animal: Animal; readonly stand: THREE.Group; readonly figure: Figure; motion: ReturnType<typeof createMotion>; readonly set: THREE.Group; readonly thing: THREE.Object3D; /** Another of them, facing it, for what they do together. */ readonly friend?: Friend; readonly guard?: HouseGuard }
 interface Friend { readonly animal: Animal; readonly figure: Figure; readonly motion: ReturnType<typeof createMotion> }
 let shown: Shown[] = [];
 let [time, turn] = [0, 0];
 let still: number | undefined;
+let drawnAt = 0;
 const showing = (): Showing => SHOWINGS[Math.max(0, poseMenu.selectedIndex)];
 
 /** The wall, ceiling or rope that goes with a pose, about an animal that faces -z. */
@@ -78,9 +83,14 @@ function setFor(kind: Showing['set'], up: number): THREE.Group {
   return group;
 }
 
+/** Whose guard it is that has them by the scruff: `&house=drool` in the address. */
+let house: HouseName = 'crumb';
+void GUARD_MODELS[house]?.load().then(() => { if (['guard', 'swung'].includes(showing().set ?? '')) setUp(); });
+
 function setUp() {
-  for (const { figure, stand, friend } of shown) {
+  for (const { figure, stand, friend, guard } of shown) {
     figure.dispose();
+    guard?.dispose();
     friend?.figure.dispose();
     scene.remove(stand);
   }
@@ -92,10 +102,19 @@ function setUp() {
     const figure = createFigure(animal);
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(metres(0.5), metres(0.52), metres(0.06), 40).translate(0, metres(-0.03), 0), stone);
     const set = setFor(pose.set, pose.at(0).up ?? 0);
-    const thing = new THREE.Mesh(thingShape('Candlestick'), things);
+    const thing = new THREE.Mesh(pose.set === 'swung' ? clubShape(CREW.indexOf(animal) % 2 === 0 ? 'Candlestick' : 'Loaf') : thingShape('Candlestick'), things);
     thing.visible = pose.set === 'thing';
     stand.add(figure.object, floor, set, thing);
     scene.add(stand);
+    if (pose.set === 'swung') {
+      figure.attach('grip').add(thing);
+    }
+    const model = pose.set === 'guard' || pose.set === 'swung' ? GUARD_MODELS[house]?.model : undefined;
+    if (model) {
+      const guard = createHouseGuard(model);
+      stand.add(guard.object);
+      return { animal, stand, figure, motion: createMotion(0, animal.habits, i + 1), set, thing, guard };
+    }
     if (pose.set === 'friend') {
       const other = CREW[(CREW.indexOf(animal) + 1) % CREW.length];
       const friend: Friend = { animal: other, figure: createFigure(other), motion: createMotion(Math.PI, other.habits, i + 11) };
@@ -117,7 +136,7 @@ function pass(seconds: number) {
     time += STEP;
     const { player, doing } = pose.at(time);
     for (const { animal, motion, friend } of shown) {
-      const beside = friend && { beside: tallerBy(animal.name, friend.animal.name) };
+      const beside = friend ? { beside: tallerBy(animal.name, friend.animal.name) } : pose.set === 'swung' ? { strikesAt: HELMETS[house] } : undefined;
       motion.advance(player, STEP, undefined, { ...doing, ...beside });
       friend?.motion.advance({ ...player, yaw: Math.PI }, STEP, undefined, { ...doing, beside: tallerBy(friend.animal.name, animal.name) });
     }
@@ -129,21 +148,28 @@ function draw(size?: readonly [number, number], nearer = 1) {
   const up = pose.at(time).up ?? 0;
   const isDark = isOn(dark);
   scene.background = isDark ? SHAPES : DAY;
-  for (const { stand, figure, motion, thing, friend } of shown) {
+  for (const { animal, stand, figure, motion, thing, friend, guard } of shown) {
     stand.rotation.y = turn;
-    figure.place(0, up, 0, 0, 0);
+    const held = guard && pose.set === 'guard' && heldAt(house, animal.name, false);
+    if (held) figure.place(metres(held.right), metres(held.up), -metres(held.ahead), 0, 0);
+    else figure.place(0, up, 0, 0, 0);
+    const into = time % BONKS_EVERY;
+    const clip = held || into < BONK_LANDS ? 'holding' : into < BONK_LANDS + 1.3 ? 'fall' : 'asleep';
+    guard?.show({ x: 0, y: 0, z: held ? 0 : -metres(BONKS_FROM), yaw: 0, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0, hasLantern: true, act: { clip } }, Math.max(0, time - drawnAt), 1, true);
     figure.apply(motion.pose());
     friend?.figure.place(0, up, -metres(HUG_APART / 2), Math.PI, 0);
     friend?.figure.apply(friend.motion.pose());
     for (const one of friend ? [figure, friend.figure] : [figure]) one.object.traverse((part) => { if (part instanceof THREE.SkinnedMesh) part.material = isDark ? shape : one.material; });
     // What it has thrown is gone.
+    if (pose.set === 'swung') thing.visible = true;
     if (pose.set === 'thing' || pose.set === 'table' || pose.set === 'underneath') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }
-    if (thing.visible) {
+    if (thing.visible && pose.set !== 'swung') {
       const isUnder = pose.set === 'underneath';
       const { x, y, z } = isUnder ? figure.feetAt() : figure.pawsAt();
       stand.worldToLocal(thing.position.set(x, y - metres(isUnder ? 0.24 : pose.set === 'table' ? 0.05 : 0.125), z));
     }
   }
+  drawnAt = time;
   const [width, height] = size ?? [canvas.clientWidth, canvas.clientHeight];
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
@@ -178,6 +204,11 @@ function addressed() {
   poseMenu.selectedIndex = Math.max(0, SHOWINGS.findIndex(({ name }) => name === said.get('pose')));
   whoMenu.value = CREW.find(({ name }) => name === said.get('who'))?.name ?? '';
   setOn(dark, said.has('dark'));
+  const guards = HOUSE_NAMES.find((name) => name === said.get('house') && GUARD_MODELS[name]);
+  if (guards && guards !== house) {
+    house = guards;
+    void GUARD_MODELS[house]!.load().then(() => { if (['guard', 'swung'].includes(showing().set ?? '')) setUp(); });
+  }
   const [asked, stop] = [Number(said.get('turn') ?? NaN), Number(said.get('still') ?? NaN)];
   setOn(turning, !Number.isFinite(asked));
   // To begin with, three-quarters on, facing the camera.

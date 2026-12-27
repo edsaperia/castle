@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (321 KB), `mouse.glb` (315 KB), `bat.glb` (340 KB) and `dachshund.glb` (317 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 42 to 51 clips of its own, 39 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (331 KB), `mouse.glb` (324 KB), `bat.glb` (349 KB) and `dachshund.glb` (326 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -72,6 +72,8 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `behind bars` | all | 4, going round | Paws round two bars of a cell and its nose out between them; a look each way along the passage; a sigh. The dachshund's nose is too long for that, and lies along them. |
 | `waves through` | all | 1.8 | From there and back to there: its left arm out between the bars, waving. |
 | `hug` | all | 2.2 | Two steps, a hug, and back to where it stood. `doing.beside` is how much taller the other is: the taller stoops, and the shorter goes up on its toes. |
+| `held by the scruff` | all | 2.4, going round | Curled up like a kitten, turning a little, with a kick now and then that does no good. |
+| `bonk` | all | 0.95 | Up with it over the head on tiptoe, a step or a leap in, down on the helmet, and back. `doing.strikesAt` is how high the helmet is, 1.2 to 1.75 m; those who can't reach leap. |
 | `look up for it` | all | 2, going round | Both paws held out and its nose up, from one foot to the other. |
 | `caught it` | all | 1 | From there: up to meet it, down with it, and it is held before its chest. |
 | `missed it` | all | 1.3 | From there: a start back, a look down at where it fell, and the paws come down. |
@@ -84,12 +86,14 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `lean on it` | dachshund | 1.3, going round | As `push`, and it won't budge. |
 | `proud` | dachshund | 2.5 | Dusts its coat, chest out, nose up, tail going. |
 
-- **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, `put away` is `gone` at 0.42, `let go` is `gone` at 0.22, `caught it` is `caught` at 0.15 and `missed it` is `fell` at 0.15. Between the two it is where `pawsAt()` says.
+- **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, `put away` is `gone` at 0.42, `let go` is `gone` at 0.22, `caught it` is `caught` at 0.15 `missed it` is `fell` at 0.15, and `bonk` is `lands` at 0.34. Between the two it is where `pawsAt()` says.
 - **How far off to stand:** `take` puts the paws 0.53 m before the fox, 0.39 m before the mouse, 0.45 m before the bat and 0.53 m before the dachshund, within 5 cm at any height.
 - **What is in its feet** hangs from `feetAt()` on the figure: a place under the soles, between the two, made for things some 0.25 m across.
 - **Where to stand, for the newer ones:** facing it square on, in metres from its place.
   - `behind bars` and `waves through`: the bars' middle is 0.40 m ahead (`BARS_AHEAD`), and it is before the middle of a gap between two bars. The middle of a cell's door is one.
   - `hug`: the two places are 1 m apart (`HUG_APART`), facing each other, and both begin in the same picture. `tallerBy(one, other)` gives `beside`.
+  - `held by the scruff`: put its place where `heldAt(house, animal, isLeading)` says (`src/guards/storybook/holds.ts`), from the guard's place, facing as he does. Its place is where the lowest of it is, so set free it falls from there.
+  - `bonk`: the middle of the helmet is 1 m ahead (`BONKS_FROM`), at `HELMETS[house]`. What it swings goes on `attach('grip')`, where +y is up out of the fist: `clubShape('Loaf')` or `clubShape('Candlestick')`, in `src/props/playThings.ts`.
   - `at a lock`: the lock's front is 0.39 m ahead, and its middle 1.02 m up.
   - `push`, `lean on it`, `pull`: the crate's near face is 0.59 m ahead, and its top 0.82 m up.
 - **Some move the body away from its place**, which is in the file as `isAway`, at the clip's beginning or its end: `out over the sill` ends away, and the other two begin so. There it is cut to or from, with no blend, so its place can be changed in the same picture.
