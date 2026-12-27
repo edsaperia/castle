@@ -10,7 +10,7 @@ ground, so that the feet stay where they are put. `loops` goes round.
 import math
 import numpy as np
 import mouse_shape as F
-from acting import Actor, Taking, ease, hold, keys, lifted, repertoire, step, wave
+from acting import Actor, Taking, ease, hold, keys, lifted, repertoire, step, through, wave
 from crewkit import A, euler, lerp
 
 CLIPS, clip = repertoire()
@@ -683,3 +683,49 @@ def wave_on(t):
     pricked(a, k)
     keep_keys(a, up=22 * k, swing=5 * beat * k)
     return a.cloth(1 + 2 * k)
+
+
+# ---------------------------------------------------------------- at a lock
+
+LOCK = A(0, -m(.39), m(1.02))        # its middle, on the front of the door, from where it stands (src/minigames/fit/)
+
+
+def at_lock(t):
+    """It is too high for a mouse, so it is up there with it: its feet on the door, both paws at the lock, an ear to the wood. It
+    feels, and stops, and listens, and feels again."""
+    busy = sum(math.sin(math.pi * (t - s) / .22) ** 2 for s in (.04, .36, .68) if s < t < s + .22)
+    turn = busy * math.sin(2 * math.pi * 11 * t)
+    b = wave(t)
+    a = body(at=(-.010 + .005 * b, -m(.065), m(.315) + .004 * b), hips=(-14, -3, 3), spine=(6, 0, 4), chest=(8 + b, 2, 4), neck=(4, 0, 2))
+    door = -m(.42)
+    for s, x, z in (('L', .092, .250), ('R', -.084, .205)):
+        a.leg(s, (x, door + .046, m(.17) + z - .10 + (.012 * busy if s == 'R' else 0)), (.9 if s == 'L' else -.9, -.4, .5), euler(-84, 0, 14 if s == 'L' else -14))
+    # Its left ear goes to the door, and stays there while the paws work.
+    a.level_head((-2, 10 - 2 * busy, -62 + 3 * b), .95)
+    a.put('L', LOCK + A(.060, .040, .010 + .012 * turn), (1, .4, -.6), (-.38, -1, -.05 + .10 * turn), (-.7, .1, -.7))
+    a.put('R', LOCK + A(.060, .040, -.045 - .012 * turn), (1, .4, -.6), (-.38, -1, .16 - .10 * turn), (-.7, .1, .4))
+    a.curl(.45 + .15 * turn, .45 - .15 * turn)
+    a.ears(24 + 5 * busy, -14, right=-4)
+    pricked(a, .55 * (1 - busy))
+    a.tail(-40, 10, 19, 6, wag=4, t=t, along=.08).hangs((3 * b, 4 * wave(t, .3), 0))
+    return a.cloth(4)
+
+
+clip('at a lock', 3.0, 60, loops=True)(at_lock)
+
+
+def it_gives(t):
+    """It clicks. Up it goes, ears and all; and then round, to see who else heard."""
+    def freed(up=0., turn=0., tilt=0., z=.395, ear=1.):
+        a = body(at=(0, .006, up), hips=(-1, 0, turn * .05), spine=(-1, 0, turn * .08), chest=(-4, 0, turn * .12), neck=(-3, 0, turn * .1))
+        a.foot('L', .066, -.012, max(0, up - .03), 26 if up > .01 else 0, 10).foot('R', .062, .014, max(0, up - .03), 26 if up > .01 else 0, 9)
+        a.level_head((-5, tilt, turn), .92)
+        paws(a, z=z)
+        a.curl(.7).ears(-9 * ear, 2, right=-9 * ear)
+        pricked(a, ear)
+        keep_keys(a, up=22 * ear)
+        return a.cloth(2)
+    return through(t, F.RIG, (0, at_lock(0)), (.10, at_lock(0)), (.26, freed(.075, -20, 0, .440)), (.38, freed(.0, 0)), (.50, freed(0, 52, 5)), (.62, freed(0, 52, 5)), (.78, freed(0, -50, -5)), (.86, freed(0, -50, -5)), (1, freed(0, 0, 0, .395, .7)))
+
+
+clip('it gives', 1.4, 42)(it_gives)
