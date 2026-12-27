@@ -20,7 +20,7 @@ export const SELDOM: readonly string[] = everyGoal(THINGS, EVERY_WORD.rooms.flat
 export const ALWAYS: readonly string[] = [
   ...VERBS, 'Then, here, last of all.',
   // The links between their scenes (#194).
-  ...['Mouse', 'Bat', 'Dog', 'Fox'].map((name) => `${name} unbars the door, so that ${name} can come through.`), 'I unbar the door, so that I can come through. Unbar the door. On to the door.',
+...['Mouse', 'Bat', 'Dog'].map((name) => `${name} unbars a door, so that ${name} can come through.`), 'I unbar a door, so that I can come through. Unbar the door.',
   'I climb, to an open window high up.', ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
