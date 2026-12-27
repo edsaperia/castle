@@ -37,7 +37,7 @@ It is made after the doors, the entrances, the furniture and the garden, so it c
 
 ## The water
 
-Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its windlass, a lead **tank** (a `basin`), an **upright pipe** and a **panel** of pipes over carved squares, one piece of which can be out of its place. The fountain is the garden's own (`isFed` in `garden.ts`), and the machine draws its water.
+Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its windlass, a **tank** (a `basin`), an **upright pipe** and a **panel** of pipes over carved squares, one piece of which can be out of its place. All are copper (Ed, 2026-12-27: "make them pretty copper ones, maybe with a bit of green on them"), from `src/props/copperWork.ts`: runs and bends of pipe, turned collars, goose's feet to hold them, rivets, and a goose's head. The fountain is the garden's own (`isFed` in `garden.ts`); the machine draws its water, and a copper goose that sings it out.
 
 - **Waterworks** (`waterworks.ts`, Goosemere): tank upstairs → pipe → panel in the cloister's walk → the fountain in the cloister's garden. Of 20 heists' castles 14 have all of it, one a fountain that goes by itself, and in 5 the cloister's garden is under 4 cells and has no space for one. It has no drain: with doors, barrels and wine racks, no cellar has a free wall and floor for a sluice.
 - **The mill** (`mill.ts`, Bearbridge): a wheel 7 m across against the wall of a ground-floor room by the river, and a sluice beside it. Its room has no works yet. Of 20 castles 11 have a place for it with open sky over the river; elsewhere the vaults come down too low by the banks.

@@ -307,10 +307,10 @@ function tieredFountain({ width: w }: GardenModel): GardenShapes {
   return shapes.finish();
 }
 
-/** The water of a basin fountain of a width: what lies in its basin, and what falls, which stops when nothing feeds it. */
-export const basinWater = (w: number) => ({
+/** The water of a basin fountain of a width: what lies in its basin, and what falls, which stops when nothing feeds it, `from` a distance from its middle and a height. */
+export const basinWater = (w: number, from: readonly [number, number] = [w * 0.01, w * 0.39]) => ({
   lies: pool(w * 0.425 / Math.cos(Math.PI / 8) * 0.985, w * 0.19, w * 0.17, 24).rotateY(Math.PI / 8),
-  falling: falls(10, [w * 0.01, w * 0.39], [w * 0.2, w * 0.19], w * 0.026, w * 0.08),
+  falling: falls(10, from, [w * 0.2, w * 0.19], w * 0.026, w * 0.08),
 });
 
 function basinFountain({ width: w }: GardenModel): GardenShapes {

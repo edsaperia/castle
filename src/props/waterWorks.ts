@@ -1,12 +1,10 @@
-// The parts of a castle's machines that water goes through (docs/MACHINES.md): a wheel, a sluice, a tank and pipes. Each is
+// The parts of a castle's machines that water goes through (docs/MACHINES.md): a wheel, a sluice, and a copper tank and pipes. Each is
 // about its own middle, in grid units, and faces along x.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
+import { addCopper, collar, gooseFoot, gooseHead, pipeBend, pipeRun, rivets, ROUND_EDGE, wetAt, type Wet } from './copperWork';
 import { box, Parts } from './parts';
 import { POOL } from './water';
-
-/** Lead, dull and pale where hands have been. */
-const lead = (): THREE.MeshStandardMaterial => Object.assign(new THREE.MeshStandardMaterial({ color: 0x8b9298, roughness: 0.5, metalness: 0.45 }), { name: 'Lead' });
 
 /** How broad the wheel is across its paddles, where its outer bearing is, and how far its axle goes in through the wall. */
 export const WHEEL = { broad: 0.55, bearing: 0.55, inwards: 1.7, paddles: 18 } as const;
@@ -79,19 +77,44 @@ export function sluice(library: MaterialLibrary, width: number): { object: THREE
 /** Its rim is so far over its middle, and it holds water up to a little under that. */
 const TANK = { high: 0.5, deep: 0.42 } as const;
 
-/** A lead tank on two stone brackets against a wall, whose face is at x = 0. `fill` is the height of its water, from 0 to 1. */
+/**
+ * A copper tank on two stone brackets against a wall, whose face is at x = 0: beaten sheets riveted at their edges, green at
+ * the water line and under the seams, with a goose's head for what runs over. `fill` is the height of its water, from 0 to 1.
+ */
 export function tank(library: MaterialLibrary, width: number, water: THREE.Material): { object: THREE.Group; fill(share: number): void } {
   const { high, deep } = TANK;
-  const [parts, own] = [new Parts(library), lead()];
+  const parts = new Parts(library);
+  const line = high * 0.36;
+  /** Green in a wavering band where the water stands, with runs that have dripped from it, and along the foot. */
+  const wet: Wet = (x, y, z) => {
+    const wave = Math.sin(z * 9) * 0.5 + Math.sin(z * 23 + x * 11) * 0.5;
+    const drip = Math.max(0, Math.sin(z * 31 + 1) * Math.sin(z * 13)) * 0.3;
+    return Math.max(1 - Math.abs(y - line - 0.012 * wave) / 0.045, y < line ? 0.8 - (line - y) / Math.max(0.02, drip) : 0, 0.75 - (y + high / 2) / (0.05 + 0.03 * wave), 0);
+  };
+  const sheet = (wide: number, tall: number, thick: number) => new THREE.BoxGeometry(wide, tall, thick, Math.max(1, Math.round(wide / 0.06)), Math.max(1, Math.round(tall / 0.035)), Math.max(1, Math.round(thick / 0.06)));
   for (const z of [-1, 1]) {
-    parts.addWith(own, box(deep, high, 0.03, deep / 2, 0, (z * width) / 2));
+    addCopper(parts, library, sheet(deep, high, 0.02).translate(deep / 2, 0, (z * width) / 2), wet);
     parts.add('Carved stone', box(deep * 0.9, 0.12, 0.14, deep * 0.45, -high / 2 - 0.08, z * width * 0.32)).add('Carved stone', box(deep * 0.5, 0.12, 0.14, deep * 0.25, -high / 2 - 0.2, z * width * 0.32));
-    parts.add('Wrought iron', box(0.012, high * 0.98, 0.035, deep + 0.008, 0, z * width * 0.3));
   }
-  parts.addWith(own, box(0.03, high, width, deep - 0.015, 0, 0)).addWith(own, box(0.03, high, width, 0.015, 0, 0)).addWith(own, box(deep, 0.03, width, deep / 2, -high / 2 + 0.015, 0));
-  // Cast on its front: a rim, and three round bosses.
-  for (const y of [-0.42, 0.45]) parts.addWith(own, box(0.03, 0.04, width + 0.05, deep + 0.004, y * high, 0));
-  for (const z of [-0.18, 0, 0.18]) parts.addWith(own, new THREE.CylinderGeometry(0.05, 0.06, 0.02, 12).rotateZ(-Math.PI / 2).translate(deep + 0.008, 0, z * width));
+  addCopper(parts, library, sheet(0.02, high, width).translate(deep, 0, 0), wet);
+  addCopper(parts, library, sheet(0.02, high, width).translate(0.01, 0, 0), wet);
+  addCopper(parts, library, sheet(deep, 0.02, width).translate(deep / 2, -high / 2 + 0.01, 0), wet);
+  // A rolled rim, a band at the foot, and straps between, all riveted.
+  const corner = (y: number) => [[0, -1], [1, -1], [1, 1], [0, 1]].map(([x, z]) => new THREE.Vector3(x * (deep + 0.012), y, (z * (width + 0.024)) / 2));
+  for (const [y, thick] of [[high / 2, 0.026], [-high / 2 + 0.02, 0.018]] as const) {
+    const at = corner(y);
+    for (let k = 0; k < 3; k++) addCopper(parts, library, pipeRun(thick, at[k], at[k + 1]), wet);
+    for (const k of [1, 2]) addCopper(parts, library, new THREE.SphereGeometry(thick * 1.25, 8, 6).translate(at[k].x, at[k].y, at[k].z), wet);
+  }
+  const out = new THREE.Vector3(1, 0, 0);
+  for (const z of [-0.5, -0.17, 0.17, 0.5]) {
+    const middle = z * (width - 0.09);
+    addCopper(parts, library, sheet(0.014, high * 0.93, 0.07).translate(deep + 0.014, 0, middle), wet);
+    for (const shape of rivets(Array.from({ length: 6 }, (_, k) => new THREE.Vector3(deep + 0.02, (k / 5 - 0.5) * high * 0.8, middle)), 0.012, out)) addCopper(parts, library, shape, wet);
+  }
+  // What runs over comes out of a goose, whose neck reaches out from the front.
+  const { shapes } = gooseHead(0.3);
+  for (const shape of shapes) addCopper(parts, library, shape.rotateZ(-0.5).translate(deep + 0.03, high * 0.13, 0), wetAt([new THREE.Vector3(deep + 0.03, high * 0.16, 0)], 0.08, 0.02), ROUND_EDGE);
   const surface = new THREE.Mesh(stillWater(deep - 0.05, width - 0.05).translate(deep / 2, 0, 0), water);
   const object = new THREE.Group();
   object.add(parts.build('Tank'), surface);
@@ -113,11 +136,23 @@ export function lit(shape: THREE.BufferGeometry, sky = 0.6): THREE.BufferGeometr
 
 const PIPE = 0.045;
 
+/** How far a pipe's middle is out from the wall. */
+const OFF = 0.095;
+
 /** An upright pipe on a wall whose face is at x = 0, its middle at the middle of its `long`. */
 export function uprightPipe(library: MaterialLibrary, long: number): THREE.Group {
-  const [parts, own] = [new Parts(library), lead()];
-  parts.addWith(own, new THREE.CylinderGeometry(PIPE, PIPE, long, 10).translate(0.08, 0, 0));
-  for (let y = -long / 2 + 0.2; y < long / 2; y += 0.55) parts.addWith(own, new THREE.CylinderGeometry(PIPE * 1.35, PIPE * 1.35, 0.06, 10).translate(0.08, y, 0)).add('Wrought iron', box(0.09, 0.03, 0.15, 0.045, y - 0.08, 0));
+  const parts = new Parts(library);
+  const at = (y: number) => new THREE.Vector3(OFF, y, 0);
+  const count = Math.max(1, Math.round(long / 0.6));
+  const joints = Array.from({ length: count }, (_, k) => at(((k + 0.5) / count - 0.5) * long));
+  const wet = wetAt(joints);
+  addCopper(parts, library, pipeRun(PIPE, at(-long / 2), at(long / 2)), wet);
+  for (const joint of joints) {
+    addCopper(parts, library, collar(PIPE, joint, new THREE.Vector3(0, 1, 0)), wet);
+    // It stands on a goose's foot, spread on the wall under the collar, where there is wall enough.
+    if (long > 0.5) for (const shape of gooseFoot(0.32)) addCopper(parts, library, shape.translate(0.002, joint.y - 0.12, 0), wet);
+    parts.add('Wrought iron', box(OFF, 0.02, 0.03, OFF / 2, joint.y - 0.06, 0));
+  }
   return parts.build('Pipe');
 }
 
@@ -131,25 +166,26 @@ const LOOSE = 4;
 export function pipePanel(library: MaterialLibrary): { object: THREE.Group; piece: THREE.Object3D } {
   const { across, up, square } = PANEL;
   const [wide, high] = [across * square, up * square];
-  const [parts, own] = [new Parts(library), lead()];
+  const parts = new Parts(library);
   parts.add('Carved stone', box(0.03, high, wide, 0.015, 0, 0));
   for (let i = 0; i <= across; i++) parts.add('Carved stone', box(0.055, high, i % across ? 0.022 : 0.05, 0.027, 0, (i / across - 0.5) * wide));
   for (let j = 0; j <= up; j++) parts.add('Carved stone', box(0.055, j % up ? 0.022 : 0.05, wide + 0.05, 0.027, (j / up - 0.5) * high, 0));
   parts.add('Carved stone', box(0.1, 0.06, wide + 0.16, 0.05, high / 2 + 0.05, 0));
-  const middle = ([i, j]: readonly [number, number]) => new THREE.Vector3(0.095, ((j + 0.5) / up - 0.5) * high, -((i + 0.5) / across - 0.5) * wide);
+  const middle = ([i, j]: readonly [number, number]) => new THREE.Vector3(OFF, ((j + 0.5) / up - 0.5) * high, -((i + 0.5) / across - 0.5) * wide);
   // From over the panel to under it.
   const places = [middle([COURSE[0][0], up]), ...COURSE.map(middle), middle([COURSE.at(-1)![0], -1])];
   const loose = new Parts(library);
+  const ends = COURSE.map((_, k) => places[k].clone().lerp(places[k + 1], 0.5));
+  // Water has got out at every other joint.
+  const wet = wetAt(ends.filter((_, k) => k % 2 === 0), 0.075, 0.2);
   COURSE.forEach((_, k) => {
     const [before, here, after] = [places[k], places[k + 1], places[k + 2]];
-    const [from, to] = [before.clone().lerp(here, 0.5), here.clone().lerp(after, 0.5)];
+    const [from, to] = [ends[k], here.clone().lerp(after, 0.5)];
     const into = k === LOOSE ? loose : parts;
-    // A straight piece, or a bend, with a collar at each of its ends.
-    into.addWith(own, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, here, to), 8, PIPE, 9));
-    for (const [end, other] of [[from, here], [to, here]]) {
-      const way = other.clone().sub(end).normalize();
-      into.addWith(own, new THREE.CylinderGeometry(PIPE * 1.4, PIPE * 1.4, 0.035, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way)).translate(...end.clone().addScaledVector(way, 0.02).toArray()));
-    }
+    const isBend = Math.abs(after.clone().sub(here).normalize().dot(here.clone().sub(before).normalize())) < 0.5;
+    addCopper(into, library, isBend ? pipeBend(PIPE, from, here, to) : pipeRun(PIPE, from, to), wet);
+    addCopper(into, library, collar(PIPE, from.clone().lerp(here, 0.12), here.clone().sub(from)), wet);
+    if (k === COURSE.length - 1) addCopper(into, library, collar(PIPE, to.clone().lerp(here, 0.12), here.clone().sub(to)), wet);
   });
   const piece = loose.build('The loose piece');
   const object = new THREE.Group();

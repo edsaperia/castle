@@ -36,7 +36,7 @@ export const waterworks: MachineMaker = {
     // With no walls for the rest, it is never dry.
     if (!tank || !panel) return { name: 'waterworks', parts: [spring] };
     const base = (tank.room.floor - 1) * FLOOR;
-    const [top, foot] = [FLOOR - 0.35, HIGH.panel + 0.62];
+    const [top, foot] = [FLOOR - 0.35, HIGH.panel + 0.53];
     const parts: Part[] = [
       { id: 'tank', kind: 'basin', what: 'tank', room: tank.room.id, at: before(tank, 0, 0, base + HIGH.tank), yaw: facing(tank.inwards), size: TANK_WIDE, rate: 0.1, ends: true },
       { id: 'pipe down', kind: 'pipe', what: 'upright', room: tank.room.id, at: before(tank, TANK_WIDE * 0.3, 0, base + (HIGH.tank - 0.25) / 2), yaw: facing(tank.inwards), size: HIGH.tank - 0.25, by: ['tank'], needs: ['water'], after: 0.6, rate: 1 },
