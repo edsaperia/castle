@@ -16,6 +16,7 @@ import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
+import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { bonking } from '../minigames/bonk/onPage';
 import { setGuardsInPlay } from '../guards/live';
@@ -270,6 +271,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let placing: ReturnType<typeof placeScenes> | undefined;
   /** Leaving: Dog's ride down on her way out, being looked for. */
   let seekingRide: RideSought | undefined;
+  let filmingRide: LaidTray['film'] | undefined;
   /** For `?try=`: whether the heist has gone to the beat with the minigame that is asked for, or its castle has no place for it. */
   let gone: 'not yet' | 'there' | 'no place' | 'nowhere' = 'not yet';
   /** As it was made, and as it is played, by how hard it is to be. */
@@ -357,7 +359,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     scramble.stop();
     tolls = false;
     forgetCapture();
-    seekingRide = undefined;
+    [seekingRide, filmingRide] = [undefined, undefined];
     clock = startClock();
     [countdown, isCounting] = [startCountdown(SLACK ?? HARDNESS[hardness.now].inHand), false];
     plan = made && paced(made, HARDNESS[hardness.now].times);
@@ -720,6 +722,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (scene !== undefined) countdown = { ...countdown, left: countdown.left + sceneSeconds(plan, scene) - given };
   }
 
+  /** Dog's ride keeps so far from what stands on either side, 1.1 m. */
+  const RIDE_WIDE = 0.55;
   /** What the plan's minigames are played with stands in the castle from now on, as it was laid; but not round somebody who is there already. */
   function standThings() {
     standing = new Map();
@@ -762,6 +766,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Dog's ride down, once it is found: in her beat out, if that has not been gone too far with. */
   function placeRide(share: number) {
+    if (!seekingRide && !filmingRide) return;
+    // What stands to be played with is no hindrance to it: whatever she would come through is taken away before she does.
+    for (const way of shutNow) castle?.shut.delete(way);
+    seekOn(share);
+    for (const way of shutNow) castle?.shut.add(way);
+  }
+
+  function seekOn(share: number) {
+    // The camera's line down it is worked out while she walks there.
+    if (filmingRide?.work(share)) filmingRide = undefined;
     if (!seekingRide || !plan) return;
     const until = performance.now() + share;
     let now = seekingRide.search.next();
@@ -771,6 +785,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // One who has walked on meanwhile takes it from where they are.
     const found = now.value && i === clock.beat && playing === RIDER && seen ? rideFrom(now.value, seen, roomOf(seen)) : now.value;
     seekingRide = undefined;
+    const laid = found?.laid as LaidTray | undefined;
+    filmingRide = laid?.film;
+    if (laid) for (const own of standing.values()) own.clear?.(({ x, y, z }) => laid.course.points.some((point) => Math.abs(point.y - y) < 0.5 && Math.hypot(point.x - x, point.z - z) < RIDE_WIDE));
     if (found && i >= clock.beat) plan = { ...plan, beats: plan.beats.map((beat, k) => (k === i ? { ...beat, game: laden(found, held()) } : beat)) };
     else if (tried.wants === RIDE_NAME) gone = tried.another() ? 'no place' : 'nowhere';
   }

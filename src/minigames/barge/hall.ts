@@ -38,13 +38,14 @@ export interface HallThings<View extends StandingView> {
   open(): void;
   show(stage: MinigameStage): View;
 }
-export interface Hall<View extends StandingView> extends Standing { readonly view: View | undefined; show(stage: MinigameStage): View; changed(): void }
+export interface Hall<View extends StandingView> extends Standing { /** The tiles whose things have been taken away. */ readonly gone: ReadonlySet<number>; readonly view: View | undefined; show(stage: MinigameStage): View; changed(): void }
 
 export function hallStanding<View extends StandingView>({ floor, next: beyond, things, isOpen, open, show }: HallThings<View>): Hall<View> {
   const { door, width, height } = floor;
   let view: View | undefined;
   let version = 0;
   let isPlayed = false;
+  const gone = new Set<number>();
   let shut: { of: number; ways: readonly ShutWay[] } | undefined;
   const middle = squareAt(floor, Math.floor(height / 2) * width + Math.floor(width / 2));
   const [c, r] = AHEAD[door.way];
@@ -58,7 +59,7 @@ export function hallStanding<View extends StandingView>({ floor, next: beyond, t
     around: { ...middle, radius: Math.hypot(width, height) * TILE / 2 + 1 },
     shut() {
       if (shut?.of === version) return shut.ways;
-      const all = things();
+      const all = things().filter(({ square }) => !gone.has(square));
       const isClear = isWalkable(floor, new Set(all.map(({ square }) => square)));
       // Left where nobody could get by, they are nobody's hindrance.
       const ways = [...(isOpen() ? [] : [{ at: [door.at.x, -door.at.z, door.at.y] as const, out: [...out] as [number, number], half: door.wide / 2, high: HIGH, thick: THICK }]), ...(isClear || !isOpen() ? all.map(on) : [])];
@@ -70,6 +71,12 @@ export function hallStanding<View extends StandingView>({ floor, next: beyond, t
       open();
       version++;
     },
+    clear(isWanted) {
+      const was = gone.size;
+      for (const { square } of things()) if (isWanted(squareAt(floor, square))) gone.add(square);
+      if (gone.size > was) version++;
+    },
+    gone,
     show(stage) { return view = show(stage); },
     get view() { return view; },
     get isPlayed() { return isPlayed; },

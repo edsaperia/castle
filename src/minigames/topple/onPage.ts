@@ -181,7 +181,7 @@ export function stand(place: LaidOut, isBare = false): Stands {
     open: () => { isOpen = true; },
     show(stage) {
       const view = createToppleView(stage, floor, run);
-      return { ...view, idle: () => view.idle(run, isOpen, isBare) };
+      return { ...view, idle: () => view.idle(run, isOpen, isBare, own.gone) };
     },
   });
   return standFor(place, Object.assign(own, { play: () => toppling(floor, run, own) }));

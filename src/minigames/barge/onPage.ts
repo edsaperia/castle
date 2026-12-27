@@ -169,7 +169,7 @@ export function stand(place: LaidBarge, isBare = false): Stands {
     open: () => { isOpen = true; },
     show(stage) {
       const view = createBargeView(stage, floor, run);
-      return { ...view, idle: () => view.idle(run, isOpen, isBare) };
+      return { ...view, idle: () => view.idle(run, isOpen, isBare, own.gone) };
     },
   });
   return standFor(place, Object.assign(own, { play: () => barging(floor, run, own) }));

@@ -13,7 +13,7 @@ import { PIECES, TAKES, type PieceKind } from './measures';
 import { cascade, type Fall } from './rules';
 import type { ToppleRun } from './run';
 
-export interface ToppleView { draw(run: ToppleRun, lift: number, dog: { x: number; y: number; z: number }): void; /** As it stands with nobody playing. */ idle(run: ToppleRun, isOpen: boolean, isBare?: boolean): void; dispose(): void }
+export interface ToppleView { draw(run: ToppleRun, lift: number, dog: { x: number; y: number; z: number }): void; /** As it stands with nobody playing. */ idle(run: ToppleRun, isOpen: boolean, isBare?: boolean, gone?: ReadonlySet<number>): void; dispose(): void }
 
 const KINDS = Object.keys(PIECES) as PieceKind[];
 const BITS = 14;
@@ -57,10 +57,11 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
   let heard = -1;
 
   const LATER = 60;
-  function show(now: ToppleRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false, isBare = false) {
+  function show(now: ToppleRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false, isBare = false, gone?: ReadonlySet<number>) {
     const isIdle = lift === undefined;
     set.playing(!isIdle);
     if (lift !== undefined) set.lid(lift);
+    if (gone) set.plinths(gone);
     const { pieces, falling, turning, rocked, moving } = now;
     const [beside, help] = isIdle ? [] : [now.beside, now.help];
     const time = isIdle ? now.time + LATER : now.time;
@@ -90,7 +91,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
       const [level, up] = [foot * (1 - Math.cos(over)) * TILE, foot * Math.sin(Math.max(0, over)) * TILE];
       const { x, y, z } = at(piece.square);
       set.quarter.setFromAxisAngle(set.upright, yaw).multiply(tilt.setFromAxisAngle(sideways, -over));
-      things[piece.kind].setMatrixAt(counts[piece.kind]++, set.matrix.compose(set.place.set(x + way.x * level, y + ON_TILES + up, z + way.z * level), set.quarter, set.size.setScalar(1)));
+      things[piece.kind].setMatrixAt(counts[piece.kind]++, set.matrix.compose(set.place.set(x + way.x * level, y + ON_TILES + up, z + way.z * level), set.quarter, set.size.setScalar(gone?.has(piece.square) ? 0 : 1)));
     });
     for (const kind of KINDS) {
       things[kind].count = counts[kind];
@@ -172,7 +173,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
 
   return {
     draw: show,
-    idle: (now, isOpen, isBare) => show(now, undefined, floor.origin, isOpen, isBare),
+    idle: (now, isOpen, isBare, gone) => show(now, undefined, floor.origin, isOpen, isBare, gone),
     dispose: () => set.dispose(),
   };
 }

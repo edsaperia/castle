@@ -16,7 +16,7 @@ export interface BargeView {
   /** `lift` is how far the room's lid is off, from 0 to 1, and `dog` where she is now. */
   draw(run: BargeRun, lift: number, dog: { x: number; y: number; z: number }): void;
   /** As it stands with nobody playing; `isOpen` once the way out is, though she never burst it. */
-  idle(run: BargeRun, isOpen: boolean, isBare?: boolean): void;
+  idle(run: BargeRun, isOpen: boolean, isBare?: boolean, gone?: ReadonlySet<number>): void;
   dispose(): void;
 }
 
@@ -57,10 +57,11 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
 
   /** Everything that has flown lies still so long after, in seconds. */
   const LATER = 60;
-  function show(now: BargeRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false, isBare = false) {
+  function show(now: BargeRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false, isBare = false, gone?: ReadonlySet<number>) {
     const isIdle = lift === undefined;
     set.playing(!isIdle);
     if (lift !== undefined) set.lid(lift);
+    if (gone) set.plinths(gone);
     const { state, charging, wound, broken } = now;
     const time = isIdle ? now.time + LATER : now.time;
     const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);
@@ -68,8 +69,8 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
     const isAiming = !isIdle && !charging && burstAt === undefined;
 
     // The jars that stand: those of the state, but for the ones broken in the charge under way.
-    const gone = new Set(broken.map(({ square }) => square));
-    const standing = state.jars.filter((square) => !charging || !gone.has(square));
+    const smashed = new Set(broken.map(({ square }) => square));
+    const standing = state.jars.filter((square) => (!charging || !smashed.has(square)) && !gone?.has(square));
     jars.count = standing.length;
     // Those that would break shiver as she winds up.
     const threatened = isAiming ? ahead.legs.flatMap(({ broke }) => broke.map(({ square }) => square)) : [];
@@ -82,7 +83,7 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
     if (charging) legs.forEach((leg, i) => {
       if (leg.what === 'crate' && i <= charging.index) flown.set(leg.from, at(leg.from, charging.charge.way, i < charging.index ? leg.length : charging.along));
     });
-    const crateSquares = state.crates;
+    const crateSquares = state.crates.filter((square) => !gone?.has(square));
     crates.count = crateSquares.length;
     crateSquares.forEach((square, i) => put(crates, i, flown.get(square) ?? at(square), turn));
     crates.instanceMatrix.needsUpdate = true;
@@ -144,7 +145,7 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
 
   return {
     draw: show,
-    idle: (now, isOpen, isBare) => show(now, undefined, floor.origin, isOpen, isBare),
+    idle: (now, isOpen, isBare, gone) => show(now, undefined, floor.origin, isOpen, isBare, gone),
     dispose: () => set.dispose(),
   };
 }

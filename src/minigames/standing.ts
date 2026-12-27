@@ -12,6 +12,8 @@ export interface Standing {
   shut(): readonly ShutWay[];
   /** Its way out is open to everybody from now on, whether or not it was played. */
   open(): void;
+  /** Takes away for good whatever of it stands where this says somebody is to go. */
+  clear?(isWanted: (at: { readonly x: number; readonly y: number; readonly z: number }) => boolean): void;
   /** Makes its drawing, once for each castle's stage, for the minigame to use as well. */
   show(stage: MinigameStage): StandingView;
   /** While it is played, which draws it itself. */

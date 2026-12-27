@@ -80,7 +80,11 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
 
   const { door } = floor;
   const plinths = many(plinthShape(TILE), blocks.length);
-  blocks.forEach((square, i) => put(plinths, i, at(square), turn + square * 1.3));
+  const standPlinths = (gone?: ReadonlySet<number>) => {
+    blocks.forEach((square, i) => put(plinths, i, at(square), turn + square * 1.3, ON_TILES, gone?.has(square) ? 0 : 1));
+    plinths.instanceMatrix.needsUpdate = true;
+  };
+  standPlinths();
 
   const barricade = add(new THREE.Mesh(barricadeShape(TILE), material));
   const doorAt = floor.door.at;
@@ -132,6 +136,8 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
   return {
     turn, material, add, many, put, at, worldWay, turnOf, glowing, bitsOf, drawBits, barAt, wide, matrix, place, quarter, size, upright,
     colours: { dull, lit, wanted },
+    /** The busts, but for those that have been taken away. */
+    plinths: standPlinths,
     /** It is being played, or not: then it is part of the hall, with its lid on. */
     playing(isOn: boolean) {
       if (isOn === ground.visible) return;

@@ -2,7 +2,7 @@
 // stone, with how much room there is on either side of it all along. The stone is asked for all of it.
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
-import { HALF, RIDE, SPIRAL } from './measures';
+import { HALF, RIDE } from './measures';
 
 /** One point of the line, `STEP` after the last: where it is, the way it goes, how it bends, how steep it is, and the room to the left and right of its middle for hers. */
 export interface CoursePoint {
@@ -151,42 +151,4 @@ export function at({ points }: Course, s: number, u = 0): { x: number; y: number
   const [dx, dz] = [mix(a.dx, b.dx), mix(a.dz, b.dz)];
   const long = Math.hypot(dx, dz) || 1;
   return { x: mix(a.x, b.x) - (dz / long) * u, y: mix(a.y, b.y), z: mix(a.z, b.z) + (dx / long) * u, dx: dx / long, dz: dz / long, bend: mix(a.bend, b.bend), drop: mix(a.drop, b.drop), left: mix(a.left, b.left), right: mix(a.right, b.right) };
-}
-
-/**
- * Which way to look from all along a course, as a turn about the upright for each of its points: the way it goes on the
- * whole. Round a spiral stair, where that is no way at all, it comes round slowly from the way in to the way out, so that
- * she goes round in the picture and not the picture round her.
- */
-export function looksAlong({ points }: Course): number[] {
-  const [behind, ahead] = [Math.round(metres(4) / STEP), Math.round(metres(6) / STEP)];
-  const ways = points.map((_, i) => {
-    let [x, z, count] = [0, 0, 0];
-    for (let k = Math.max(0, i - behind); k <= Math.min(points.length - 1, i + ahead); k++) [x, z, count] = [x + points[k].dx, z + points[k].dz, count + 1];
-    return Math.hypot(x, z) / count > 0.55 ? Math.atan2(-x, -z) : undefined;
-  });
-  const known = ways.findIndex((way) => way !== undefined);
-  if (known < 0) return ways.map(() => Math.atan2(-points[0].dx, -points[0].dz));
-  const looks: number[] = ways.map((way) => way ?? 0);
-  for (let i = 0; i < known; i++) looks[i] = ways[known]!;
-  const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  for (let i = known + 1; i < ways.length; i++) {
-    if (ways[i] !== undefined) { looks[i] = looks[i - 1] + turned(looks[i - 1], ways[i]!); continue; }
-    let on = i;
-    while (on < ways.length && ways[on] === undefined) on++;
-    const from = looks[i - 1];
-    const by = on < ways.length ? turned(from, ways[on]!) : 0;
-    for (let k = i; k < on; k++) looks[k] = from + by * (k - i + 1) / (on - i + 1);
-    i = on - 1;
-  }
-  // Evened out, over a couple of metres.
-  const by = Math.round(metres(2) / STEP);
-  return looks.map((_, i) => { let [sum, count] = [0, 0]; for (let k = Math.max(0, i - by); k <= Math.min(looks.length - 1, i + by); k++) [sum, count] = [sum + looks[k], count + 1]; return sum / count; });
-}
-
-/** How much of a spiral stair each point of a course is on, from 0 to 1, evened out over a few steps before and after. */
-export function windingAlong({ points }: Course): number[] {
-  const by = Math.round(metres(1.6) / STEP);
-  const tight = points.map(({ bend, drop }) => (Math.abs(bend) > SPIRAL && drop > 0.15 ? 1 : 0));
-  return tight.map((_, i) => { let [sum, count] = [0, 0]; for (let k = Math.max(0, i - by); k <= Math.min(tight.length - 1, i + by); k++) [sum, count] = [sum + tight[k], count + 1]; const k = Math.min(1, sum / count * 1.4); return k * k * (3 - 2 * k); });
 }

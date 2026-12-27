@@ -55,6 +55,14 @@ describe('what stands in a hall to be played with', () => {
     own.open();
     expect(own.shut()).toEqual([]);
   });
+  it('loses whatever stands where somebody is to ride', () => {
+    const { own } = stands([{ square: 5, wide: 0.6, high: 0.5 }, { square: 7, wide: 0.6, high: 0.5 }]);
+    const was = own.version;
+    own.clear!(({ x }) => x < TILE * 2);
+    expect([...own.gone]).toEqual([5]);
+    expect(own.shut()).toHaveLength(2);
+    expect(own.version).toBeGreaterThan(was);
+  });
   it('stands otherwise once it has been played', () => {
     const { own } = stands([]);
     const was = own.version;
