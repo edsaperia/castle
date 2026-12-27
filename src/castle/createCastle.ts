@@ -25,6 +25,7 @@ import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
 import { landWithout, pitsMap, pitsOf } from './pits';
+import { isFelledFor } from './secretPassage';
 import { Storeys, type Grille } from './storeys';
 import { watersIn, type Waters } from './waters';
 
@@ -125,7 +126,12 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
     if (isAll) one.land?.shapes?.(maker, madeBy(made, one));
   }
   const stone = placed(maker.finish()).map((mesh) => ({ ...mesh, ball: ballOf(mesh.positions) }));
-  for (const { light } of stone) for (let i = 3; i < light.length; i += 4) light[i] = Math.round(OPEN_SKY * 255);
+  const skies = FEATURES.flatMap(({ land, name }) => (land?.skyAt && (made as unknown as Record<string, unknown>)[name] ? [(x: number, y: number, z: number) => land.skyAt!((made as unknown as Record<string, unknown>)[name] as never, x, y, z)] : []));
+  for (const { light, positions } of stone) for (let i = 0; i * 4 < light.length; i++) {
+    let share: number | undefined;
+    for (const skyAt of skies) share ??= skyAt(positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1]);
+    light[i * 4 + 3] = Math.round((share ?? OPEN_SKY) * 255);
+  }
   return stone;
 }
 
@@ -163,11 +169,19 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
   const chance = chanceOf(plan.seed);
   const ground = layGround(terrain ?? terrainFor(recipe, plan.seed), plan, storeys, FEATURES.flatMap(({ land }) => land?.level?.({ plan, storeys, chance }) ?? []));
   const onLand = Object.fromEntries(FEATURES.flatMap(({ name, land }) => (land?.make ? [[name, land.make({ plan, storeys, chance, ground })]] : []))) as unknown as MadeOnLand;
+  // Trees make way for the secret passage's mouth.
+  const passage = onLand['secret passage'];
+  if (passage && passage.mouth !== 'fallen') {
+    const at = new THREE.Vector3();
+    const { trees } = ground.terrain;
+    ground.terrain = { ...ground.terrain, trees: trees.filter(({ x, y }) => { at.set(x, 0, -y).applyMatrix4(ground.toPlan); return !isFelledFor(passage, at.x, -at.z); }) };
+  }
   const [land, ...others] = [groundGeometry(ground.terrain), barriers(boundsOf(ground, storeys), ground.terrain.site.channel && LOW_BARRIER), trunks(ground.terrain)].map((geometry) => geometry.applyMatrix4(ground.toPlan));
-  const outdoors = [landWithout(land, pitsOf(storeys)), ...others];
+  const pits = [...pitsOf(storeys), ...FEATURES.flatMap((one) => one.land?.pits?.(madeBy(onLand, one)) ?? [])];
+  const outdoors = [landWithout(land, pits), ...others];
   const [stone, met] = [stoneOnLand(onLand, true), stoneOnLand(onLand, false)];
   const solids = FEATURES.flatMap((one) => one.land?.solids?.(madeBy(onLand, one)) ?? []);
-  return { ground, onLand, stone, pits: pitsMap(storeys), start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...met.map(geometryOf), ...solids]) };
+  return { ground, onLand, stone, pits: pitsMap(pits), start: startOn(plan, ground.approach), level: packMeshLevel([...outdoors, ...met.map(geometryOf), ...solids]) };
 }
 
 /** What is met in either of two levels. */

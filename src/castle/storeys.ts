@@ -198,6 +198,7 @@ export class Storeys {
     const opening = this.opening(floor, cell, side.beyond);
     // The plan's openings are all the ways there are; an edge can be shared along only part of its length.
     const isWay = opening !== undefined && isEdge(opening.edge, side);
+    if (this.isWayUnder(floor, cell, side)) return { kind: 'wall', opening: 'doorway' };
     if (isBuilt(here) || isBuilt(there)) {
       if (!isWay) {
         const grille = this.grille(floor, cell, side);
@@ -212,6 +213,12 @@ export class Storeys {
     // Now a wall-walk or a bridge, beside open air or another walk.
     if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
     return { kind: 'battlements' };
+  }
+
+  /** Whether the secret passage leaves by one of a cell's own sides. */
+  isWayUnder(floor: number, cell: string, side: Side): boolean {
+    const way = this.plan.underground?.wayUnder;
+    return !!way && floor === 0 && way.cell === cell && isEdge(way.edge, side);
   }
 
   isOverChannel(cell: string | undefined): boolean {
