@@ -71,6 +71,12 @@ await page.evaluate(() => {
   (window as any).heard = [];
   addEventListener('heist-cue', (event) => (window as any).heard.push((event as CustomEvent).detail));
   (window as any).cuts = [];
+  [(window as any).added, (window as any).faces] = [[], []];
+  // Each addition, and the countdown as it shows in the next picture, "+" and all: a slow machine's pictures are far apart.
+  addEventListener('heist-countdown', (event) => {
+    (window as any).added.push((event as CustomEvent).detail);
+    requestAnimationFrame(() => requestAnimationFrame(() => (window as any).faces.push(document.querySelector('#heist-countdown')!.textContent)));
+  });
   addEventListener('heist-cut', (event) => (window as any).cuts.push({ ...(event as CustomEvent).detail, state: (window as any).castleChecks.heist.clock.state }));
 });
 // A few steps along from the start on the wall-walk.
@@ -81,6 +87,25 @@ await page.waitForFunction(() => /\b(into|stair)\b/.test(document.querySelector(
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
 assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of \d+: to /);
 await picture('heist-1-setting-out');
+// The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
+const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
+assert.match(face, /^\d+:\d\d\+\d+:\d\d$/);
+const countdownClear = await page.evaluate(() => {
+  const box = document.querySelector('#heist-countdown')!.getBoundingClientRect();
+  return ['#cog', '#move-stick', '#jump', '#crouch', '#heist'].filter((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom; });
+});
+assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
+step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
+// A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
+const locked = await page.evaluate(async () => {
+  const { heist } = (window as any).castleChecks;
+  const [left, until] = [heist.left, performance.now() + 6000];
+  while (performance.now() < until);
+  await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+  return left - heist.left;
+});
+assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off the countdown`);
+step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
 step(`setting out the clock starts, and the words come back with the first line, and where the beat goes: "${await page.textContent('#heist .heist-line')}" / "${await page.textContent('#heist .heist-clock')}"`);
 /** Puts the player in the middle of a cell of a room, on a floor. */
 const intoRoom = (room: string, floor?: number, on = page) => on.evaluate(([room, floor]: [string, number | undefined]) => {
@@ -287,6 +312,11 @@ if (new Set(whose).size > 1) {
   assert.equal(cuts.filter(({ phase }) => phase === 'start').length, cuts.filter(({ phase }) => phase === 'end').length);
 }
 step(`the picture cut between the crew ${cuts.filter(({ phase }) => phase === 'start').length} times, by ${kinds.join(', ')}; the copy of the picture was not empty`);
+// Each scene added its time as it began, for the music to hear: one for each change of who is played, and the first.
+const added: { added: number; left: number }[] = await page.evaluate(() => (window as any).added);
+const changes = whose.filter((who, i) => i > 0 && who !== whose[i - 1]).length;
+assert.ok(added.length >= changes + 1 && added.every(({ added: seconds, left }) => seconds > 0 && left >= seconds), `the additions: ${JSON.stringify(added)}`);
+step(`each scene added its time as it began: ${added.map(({ added: seconds }) => `+${seconds} s`).join(', ')}`);
 
 /** Each of the crew walked out in turn, by being put where their way out ends: the cuts between them quick. */
 const getOut = async (name: string, begun: number) => {
@@ -350,11 +380,24 @@ await isAt(starts[0].at, 'fox');
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 await intoRoom(segments[1].room, segments[1].floor);
-const firstTarget = await heist<number>('heist.plan.beats[0].target');
-await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, { timeout: (firstTarget + 60) * 1000 });
+// The countdown runs: in the last ten seconds it is larger and warmer. Then time is let pass in one go, as the tavern's
+// check does, for the first scene alone is minutes long.
+await page.waitForFunction(() => (window as any).castleChecks.heist.isCounting, null, { timeout: 10_000 });
+const big = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize));
+const nearly = await page.evaluate(() => (window as any).castleChecks.heist.left - 8);
+await page.evaluate((seconds: number) => { const { heist } = (window as any).castleChecks; heist.advance(seconds, heist.player); }, nearly);
+await page.waitForFunction(() => document.querySelector('#heist-countdown')!.classList.contains('is-low'), null, { timeout: 10_000 });
+await page.waitForTimeout(400);
+const low = await page.evaluate(() => ({ face: document.querySelector('#heist-countdown .heist-time')!.textContent, size: parseFloat(getComputedStyle(document.querySelector('#heist-countdown')!).fontSize) }));
+assert.match(low.face!, /^0:0\d$/);
+assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px against ${big} px`);
+await picture('heist-countdown-low');
+await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(20, heist.player); });
+await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, { timeout: 10_000 });
 await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '').startsWith('Blown! '), null, { timeout: 10_000 });
+assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
-step(`standing still a room along, the plan is blown once over ${firstTarget} s and 30 more, and it says so: "${await page.textContent('#heist .heist-line')}"`);
+step(`the countdown reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
 const scramble = await getOut('scramble', (await page.evaluate(() => (window as any).cuts.length)) as number);
 const scrambled = await words();
 assert.match(scrambled, /^Blown in round 1, but away with nothing\. Left further in: .*the crown\./);

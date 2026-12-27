@@ -15,8 +15,8 @@ export const CUT_SECONDS: Record<CutKind, number> = { wipe: 0.8, iris: 1.4, stra
 /** Each of the crew's own leaning, which settles a tie: the mouse the iris, the bat the straight cut, the rest the wipe. */
 export const LEANING: Record<CrewName, CutKind> = { fox: 'wipe', mouse: 'iris', bat: 'straight', dachshund: 'wipe' };
 
-/** So many seconds behind the plan, a cut is straight: there is no time for anything else. */
-export const LATE = 10;
+/** With so few seconds left on the countdown, a cut is straight: there is no time for anything else. */
+export const HURRIED = 20;
 
 /** What the moment of a cut is. */
 export interface CutMoment {
@@ -24,8 +24,8 @@ export interface CutMoment {
   to: CrewName;
   /** Whether this is the first time they are seen in this heist. */
   isFirstMeeting: boolean;
-  /** How far behind the plan, in seconds (negative ahead). */
-  behind: number;
+  /** Seconds left on the countdown. */
+  left: number;
   /** Whether the beat just done ended on a sudden act: a thing snatched up. */
   isSudden: boolean;
 }
@@ -35,10 +35,10 @@ export interface CutMoment {
  * when the plan is running late or the beat ended on a sudden act; otherwise a wipe. When two fit, the leaning of whoever
  * is cut to settles it, and failing that the first meeting wins. The same moment always gives the same cut.
  */
-export function chooseCut({ to, isFirstMeeting, behind, isSudden }: CutMoment): CutKind {
+export function chooseCut({ to, isFirstMeeting, left, isSudden }: CutMoment): CutKind {
   const fits: CutKind[] = [];
   if (isFirstMeeting) fits.push('iris');
-  if (behind > LATE || isSudden) fits.push('straight');
+  if (left < HURRIED || isSudden) fits.push('straight');
   if (!fits.length) return 'wipe';
   return fits.includes(LEANING[to]) ? LEANING[to] : fits[0];
 }

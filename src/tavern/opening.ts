@@ -202,9 +202,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     {
       by: 'dice', name: 'How hard', now: () => HARDNESS[page.hardness.now].label,
       groups: () => [{ name: 'How hard', choices: HARDNESSES.map((one) => {
-        const { label, times, blownAfter } = HARDNESS[one];
+        const { label, times, inHand } = HARDNESS[one];
         const pace = times === 1 ? 'The plan’s own times' : `${Math.round(Math.abs(times - 1) * 100)}% ${times > 1 ? 'more' : 'less'} time`;
-        return { label, note: `${pace}; blown at ${blownAfter} s behind`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
+        return { label, note: `${pace}; ${inHand} s in hand to begin with`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
       }) }],
     },
     { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
@@ -323,7 +323,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (i < known.length) return known[i];
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
-      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].blownAfter)[i - known.length];
+      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
       tavern?.address(said?.who);
