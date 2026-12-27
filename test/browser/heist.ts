@@ -96,6 +96,16 @@ const countdownClear = await page.evaluate(() => {
 });
 assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
 step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
+// A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
+const locked = await page.evaluate(async () => {
+  const { heist } = (window as any).castleChecks;
+  const [left, until] = [heist.left, performance.now() + 6000];
+  while (performance.now() < until);
+  await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+  return left - heist.left;
+});
+assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off the countdown`);
+step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
 step(`setting out the clock starts, and the words come back with the first line, and where the beat goes: "${await page.textContent('#heist .heist-line')}" / "${await page.textContent('#heist .heist-clock')}"`);
 /** Puts the player in the middle of a cell of a room, on a floor. */
 const intoRoom = (room: string, floor?: number, on = page) => on.evaluate(([room, floor]: [string, number | undefined]) => {
