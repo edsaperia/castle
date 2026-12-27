@@ -33,11 +33,13 @@ const worthOf = (loot: SetOut['loot']) => loot.reduce((sum, { kind }) => sum + (
 /**
  * **Won**, and one star: everybody is home, however early they left (Ed, 2026-12-27: "Winning a castle is the lowest level of
  * not pushing your luck"). Nobody is while the plan is blown, or with one of them left behind. **Two**: deeper than the
- * first round, with the crown or a quarter of the rest. **Three**: the crown, and three quarters of the rest.
+ * first round, with the crown or a quarter of the rest. **Three**: the crown, and three quarters of the rest. `freed` is
+ * whether the friend who is locked up there was sprung, where the heist can tell: without them it is not won.
  */
-export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd): Verdict {
+export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
   if (kind === 'blown') return { isWon: false, stars: 0, next: 'The plan was blown. Leave while there is time, and it is won.' };
   if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, next: 'Somebody was left behind. Everybody home, and it is won.' };
+  if (freed === false) return { isWon: false, stars: 0, next: 'Your friend is still behind bars. Bring them home, and it is won.' };
   const out = new Set(escapes.flatMap(({ carrying }) => carrying));
   const carried = loot.filter((one) => out.has(one.kind));
   const [all, own] = [loot, carried].map((some) => worthOf(some.filter((one) => one.kind !== 'Crown')));
