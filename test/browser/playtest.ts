@@ -73,7 +73,7 @@ async function begin(own: URLSearchParams): Promise<string> {
 const picture = async (page: any): Promise<{ image: string; words: string }> => {
   // Two pictures on, so that what is shown is as it is now.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#jump'].map((one) => (document.querySelector(one) as HTMLElement | null)?.innerText?.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
+  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#jump'].map((one) => ([...document.querySelectorAll(one)] as HTMLElement[]).find((own) => getComputedStyle(own).display !== 'none')?.innerText.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
   return { words, image: (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64') };
 };
 
