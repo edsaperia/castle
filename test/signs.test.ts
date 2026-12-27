@@ -15,7 +15,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { SHIELD_COLOURS, signShield } from '../src/props/signShield';
 
 /** Castles as the page rolls them. */
-describe.each([102, 106, 109])('the signs at the forks of castle %i', (seed) => {
+describe.each([102, 104, 107, 109])('the signs at the forks of castle %i', (seed) => {
   let [dressed, graph, level, plan, plain, signed] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide, Guide];
   let signs: readonly Sign[] = [];
   beforeAll(() => {
@@ -30,6 +30,7 @@ describe.each([102, 106, 109])('the signs at the forks of castle %i', (seed) => 
   }, 60_000);
 
   const isAt = (sign: Sign, room: string, floor: number, exit: { x: number; y: number; to: string }) => sign.room === room && sign.floor === floor && sign.to === exit.to && Math.hypot(sign.door.x - exit.x, sign.door.y - exit.y) < 0.01;
+  const isNamed = (sign: Sign) => plan.beats.some(({ route }) => turningsOf(plain, route).some(({ isPlain, room, floor, way }) => !isPlain && isAt(sign, room, floor, way)));
   const roomed = () => [...new Set(signs.map(({ room, floor }) => `${floor} ${room}`))].map((key) => signs.filter(({ room, floor }) => `${floor} ${room}` === key));
 
   it('are only where the words alone cannot tell the way plainly, and always by the right way out there', () => {
@@ -43,16 +44,19 @@ describe.each([102, 106, 109])('the signs at the forks of castle %i', (seed) => 
   });
 
   it('are by wrong ways out too, in colours unlike each other within a room', () => {
-    expect(roomed().some((own) => own.length > 1)).toBe(true);
+    // Never one alone, which would mark the right door without a word.
+    for (const own of roomed()) expect(own.length).toBeGreaterThan(1);
     for (const own of roomed()) expect(new Set(own.map(({ colour }) => colour)).size).toBe(own.length);
   });
 
-  it('are nearer their own way out than any other', () => {
-    for (const { room, floor, at, to, door } of signs) {
+  it('are nearer their own way out than any other, and those the words name much nearer', () => {
+    for (const sign of signs) {
+      const { room, floor, at, to, door } = sign;
+      const least = isNamed(sign) ? 0.45 : 0;
       const far = (one: { x: number; y: number }) => Math.hypot(one.x - at.x, one.y + at.z);
       const own = far(door);
       const others = exitsOf(dressed.storeys, room, floor, graph).filter((one) => one.to !== to || Math.hypot(one.x - door.x, one.y - door.y) > 0.01);
-      for (const other of others) expect(far(other) - own, `${floor} ${room}`).toBeGreaterThan(0.45);
+      for (const other of others) expect(far(other) - own, `${floor} ${room}`).toBeGreaterThan(least);
     }
   });
 
@@ -65,7 +69,7 @@ describe.each([102, 106, 109])('the signs at the forks of castle %i', (seed) => 
         expect(hit?.distance, room).toBeCloseTo(0.4, 1);
       }
     }
-    for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)).toBeGreaterThan(1)));
+    for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)).toBeGreaterThan(0.55)));
   });
 
   it('can be seen from the way in, or from the floor before the way out', () => {

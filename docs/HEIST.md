@@ -52,9 +52,10 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 `signs.ts` hangs them once the beats' ways are known, for the forks those ways pass; `Plan.signs` holds them, `marksOf` gives them to the guide, and the lines are told again. The shield itself is `src/props/signShield.ts`.
 
 - The colours are red, blue, green, gold, black and white, dealt by the seed, no two alike in a room.
-- A sign hangs on flat, bare wall, so much nearer its own way out than any other (1 m) that nobody can take it for another's, 2.2 m from the next sign, and clear of the castle's own arms, which have shields too.
+- A sign hangs on flat, bare wall, so much nearer its own way out than any other (1 m) that nobody can take it for another's, 1.2 m from the next sign, and clear of the castle's own arms, which have shields too.
+- One by a wrong way out, which the words never name, need only be nearest to its own.
 - The player must be able to see all of it without looking far up or down: on coming in, a step or two inside, or from the floor before the way out.
-- If the right way out has no such place, that fork has no signs, for the others alone would mislead, and the line is what it was. That is so of 145 of the 326 forks that need one, in 48 castles as the page rolls them (seeds 100 to 147, with 1,278 forks passed in all); most are in corridors, with doors side by side.
+- If the right way out has no such place, that fork has no signs, for the others alone would mislead; nor has one where only the right way out has a place, for one shield alone would be an arrow. The line is then what it was. That is so of 167 of the 326 forks that need one, in 48 castles as the page rolls them (seeds 100 to 147, with 1,278 forks passed in all); most are in corridors, with doors side by side.
 - They are for the beats' ways, not for the ways out after each round.
 
 ## The timeline page
@@ -65,7 +66,7 @@ The music follows it: [MUSIC.md](MUSIC.md), *In the castle*.
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, and every way out walked.
-- `test/signs.test.ts`: in three castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other, flat on bare wall, named in the words, and change no other line.
+- `test/signs.test.ts`: in four castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other, flat on bare wall, named in the words, and change no other line.
 - `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the fox on the wall-walk, the clock as they set out, each line in turn and a step ticked, a wrong turn said at once, a beat's place reached, the cues for sounds, each next one of the crew where they are, the result, *Start again*, a blown plan, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words, at their tallest too, clear of the cog, the stick and the buttons. CI runs neither.
 
 ## Playtests
