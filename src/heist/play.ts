@@ -100,7 +100,7 @@ export interface HeistPlay {
   readonly isCrownOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
-  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken. */
+  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
@@ -1096,9 +1096,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // A door to unbar is reached on its barred side, close enough to lift the bar.
       const door = beat.kind === 'unbar' ? doors.find(({ door: own }) => own.by === i)?.door : undefined;
       if (door) return { x: door.at[0] + door.out[0] * DOOR_REACH * 0.6, y, z: -(door.at[1] + door.out[1] * DOOR_REACH * 0.6) };
-      // A key to take, and no more, is reached under its nail.
-      const key = beat.kind === 'key' && beat.hand === 1 ? keys.find(({ key: own }) => own.hands[0].beat === i)?.key : undefined;
-      if (key) return { x: key.at.x + key.facing[0] * 0.5, y: key.at.y - LINK_KEY.high, z: key.at.z - key.facing[1] * 0.5 };
+      // Where a link's key is to be had next in this beat: under its nail, or where the one who has it, or the one it goes
+      // to, was left. Once it has come to them, the beat's own end.
+      const one = beat.hand !== undefined ? keys.find(({ key: own }) => own.hands.some(({ beat: at }) => at === i)) : undefined;
+      if (one && one.handed < beat.hand!) {
+        const { hands, at, facing } = one.key;
+        if (one.handed === 0) return { x: at.x + facing[0] * 0.5, y: at.y - LINK_KEY.high, z: at.z - facing[1] * 0.5 };
+        const [holder, next] = [hands[one.handed - 1].who, hands[one.handed].who];
+        const spot = spots.get(beat.who === next ? holder : next);
+        if (spot) return { x: spot.x, y: spot.y, z: spot.z };
+      }
       return stand ? { x: stand.x, y, z: -stand.y } : { x: graph.x[end], y, z: -graph.y[end] };
     },
   };
