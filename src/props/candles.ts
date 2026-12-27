@@ -261,3 +261,44 @@ export function wallTorch(library: MaterialLibrary, {
   group.add(flameLight(0.6, metres(8), at(0, top + flameHeight * 0.6, z + metres(0.45))));
   return group;
 }
+
+export interface LanternSize {
+  /** Of its bracket, whose top is the highest of it. */
+  height: number;
+  /** From the wall to the middle of the lantern. */
+  projection: number;
+  /** How high the middle of its flame is over the bracket's foot. */
+  flame: number;
+}
+
+/** The cage that hangs from the bracket: half its width, and how high its floor and the foot of its roof are. */
+export const lanternCage = ({ height, projection, flame }: LanternSize) => ({ half: projection * 0.24, low: flame - height * 0.24, high: flame + height * 0.26 });
+
+/** A square iron lantern with a candle in it, hung from a scrolled bracket. Its back is at z = 0, for the wall, and the bracket's foot at height 0. */
+export function lantern(library: MaterialLibrary, { height = metres(0.72), projection = metres(0.6), flame: burns = metres(0.26) }: Partial<LanternSize> = {}): THREE.Group {
+  const parts = new Parts(library);
+  const iron = 'Wrought iron';
+  const { half, low, high } = lanternCage({ height, projection, flame: burns });
+  const thin = height * 0.016;
+  const arm = height * 0.9;
+  parts.add(iron, box(height * 0.13, height, thin, 0, height / 2, thin / 2));
+  for (const y of [0.08, 0.92]) parts.add(iron, ball(height * 0.022, 0, height * y, height * 0.022));
+  // The arm, its end curled up, and a scroll under it.
+  parts.add(iron, bar([at(0, arm, thin * 2), at(0, arm, projection), at(0, arm + height * 0.05, projection * 1.14), at(0, arm + height * 0.1, projection * 1.06)], thin * 1.5));
+  parts.add(iron, bar([at(0, height * 0.12, thin * 2), at(0, height * 0.3, projection * 0.3), at(0, height * 0.62, projection * 0.52), at(0, arm, projection * 0.62)], thin * 1.2));
+  parts.add(iron, new THREE.TorusGeometry(height * 0.075, thin, 6, 16).rotateY(Math.PI / 2).translate(0, arm - height * 0.1, projection * 0.24));
+  // Its roof, pierced at the top for the smoke, on a ring.
+  const roof = height * 0.17;
+  parts.add(iron, new THREE.TorusGeometry(height * 0.03, thin * 0.7, 6, 12).translate(0, high + roof + height * 0.03, projection));
+  parts.add(iron, new THREE.CylinderGeometry(half * 0.22, half * 1.55, roof, 4).rotateY(Math.PI / 4).translate(0, high + roof / 2, projection));
+  // Its floor, corner posts and a bar across each side.
+  for (const [y, wide] of [[low, 2.2], [high, 2.1]]) parts.add(iron, box(half * wide, thin * 1.6, half * wide, 0, y, projection));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.add(iron, box(thin * 1.4, high - low, thin * 1.4, x * half * 0.94, (low + high) / 2, projection + z * half * 0.94));
+  const flameHeight = (high - low) * 0.42;
+  const foot = burns - flameHeight / 2;
+  parts.addWith(WAX, new THREE.CylinderGeometry(half * 0.28, half * 0.3, foot - low, 10).translate(0, (foot + low) / 2, projection));
+  const group = parts.build('Lantern');
+  group.add(flame(flameHeight, at(0, foot, projection)));
+  group.add(flameLight(0.6, metres(8), at(0, burns, projection + metres(0.3))));
+  return group;
+}

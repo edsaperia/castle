@@ -1,6 +1,7 @@
 // All of the narrator's recordings in one file: how long its list is (four bytes), the list, then the recordings one after
 // another. One file to fetch and to keep for playing offline, and each phrase is opened only when it is first said, for all
 // of them opened at once would fill a phone's memory.
+import { ownKey, quoted } from './crew';
 import { keyOf, phrasesOf, type Phrase } from './phrases';
 
 /** Where each phrase's recording begins, after the list, and how many bytes it is. */
@@ -71,6 +72,8 @@ export function keysFor({ words, fall }: Pick<Phrase, 'words' | 'fall'>, pack: P
  * misleads.
  */
 export function recordingsFor(line: string, pack: Pick<Pack, 'has'>): { key: string; breath: number }[] | undefined {
+  const own = quoted(line);
+  if (own) return pack.has(ownKey(own)) ? [{ key: ownKey(own), breath: 0.3 }] : undefined;
   const said: { key: string; breath: number }[] = [];
   for (const phrase of phrasesOf(line)) {
     const keys = keysFor(phrase, pack);

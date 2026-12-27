@@ -3,9 +3,9 @@
 //
 // The body is an upright cylinder that starts one step's height above the feet. Whatever is lower than that passes under
 // it and is stepped on to; whatever is higher pushes it away, level, which is what makes it slide along walls.
-import type { Level } from './level';
+import type { Level, Pieces } from './level';
 import {
-  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, JUMP_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
+  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, HOP_HEIGHT, JUMP_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
 } from './measures';
 
 export interface Player {
@@ -220,6 +220,68 @@ function findRound(level: Level, x: number, y: number, z: number, wantX: number,
   return undefined;
 }
 
+/**
+ * Out of the corner behind a door that stands open (#220). Whoever walks at the doorway from the side the leaf opens to
+ * would go into the corner between it and the wall, and be held there by the doorway's moulding, a metre from the way
+ * round. So there, where the way it wants meets the leaf, the body is walked out along it to its free end and across, to
+ * the doorway's side, from where it goes on as it wants. Only the way changes, not the pace. Undefined where it is not
+ * in such a corner.
+ */
+export function outOfCorner(pieces: Pieces | undefined, { x, y, z }: Player, wantX: number, wantZ: number): readonly [number, number] | undefined {
+  if (!pieces) return undefined;
+  const want = Math.hypot(wantX, wantZ);
+  if (want === 0) return undefined;
+  for (const { hinge, run, length, wall, base } of pieces.leavesNear(x, z)) {
+    if (Math.abs(base - y) > CORNER.floor) continue;
+    const [rx, rz] = [x - hinge[0], z - hinge[1]];
+    const [along, behind] = [rx * run[0] + rz * run[1], rx * wall[0] + rz * wall[1]];
+    // Behind it, or past its end and not yet a body's width over to the doorway's side.
+    const clear = along > length ? -(BODY_RADIUS + CORNER.over) : 0;
+    if (behind <= clear || behind > CORNER.deep || along < -BODY_RADIUS || along > length + 2 * BODY_RADIUS) continue;
+    // Only where the way it wants meets the leaf: behind it, going over its line on the leaf itself (round its end the going
+    // round above does), or not over it but on
+    // into the corner towards its hinge; past its end on the doorway's side, coming back over its line round the end.
+    const [onwards, over] = [(wantX * run[0] + wantZ * run[1]) / want, -(wantX * wall[0] + wantZ * wall[1]) / want];
+    const meets = over > 0 ? along + (behind / over) * onwards : Infinity;
+    const isCaught = behind > 0 ? (over > 0 ? meets <= length : onwards < -CORNER.towards) : over < 0 && along - (behind / over) * onwards > length;
+    if (!isCaught) continue;
+    // Out along it until the body is clear of its end, then across; over its line, only across.
+    const out = behind <= 0 ? 0 : Math.min(1, Math.max(0, (length + BODY_RADIUS - along) / BODY_RADIUS));
+    const [wx, wz] = [run[0] * out - wall[0] * (1 - out), run[1] * out - wall[1] * (1 - out)];
+    const size = Math.hypot(wx, wz);
+    return [wx / size, wz / size];
+  }
+  return undefined;
+}
+/** The corner behind an open leaf: its floor so near the feet; going at least so much of the way towards its hinge; over its line by so much more than a body; and no further behind it than this, a body and a little. */
+const CORNER = { floor: 0.05, towards: 0.2, over: 0.05, deep: 0.3 } as const;
+
+/**
+ * Up onto something low that stands in a room, a pew, a bed, a chest or a low table, by a hop: from the floor it stands on,
+ * walking at it and held by it. Not crouched, nor from on top of something else, so that nothing is climbed by a stack of
+ * them; never onto stone, so that no parapet, sill or kerb is crossed; and never onto what can be knocked over. Gives the
+ * pace up that lifts the body's foot just over its top, or undefined.
+ */
+export function hopOnto(pieces: Pieces | undefined, { x, y, z }: Player, wayX: number, wayZ: number): number | undefined {
+  if (!pieces) return undefined;
+  for (const { at, along, half, base, top } of pieces.hopsNear(x, z)) {
+    if (Math.abs(base - y) > CORNER.floor || top - y <= STEP_HEIGHT || top - y > HOP_HEIGHT + HAIR) continue;
+    const [rx, rz] = [x - at[0], z - at[1]];
+    const [u, v] = [rx * along[0] + rz * along[1], -rx * along[1] + rz * along[0]];
+    const [cu, cv] = [Math.max(-half[0], Math.min(half[0], u)), Math.max(-half[1], Math.min(half[1], v))];
+    const [du, dv] = [cu - u, cv - v];
+    const far = Math.hypot(du, dv);
+    if (far > BODY_RADIUS + HOP.reach || far < HAIR) continue;
+    // The way to it, back in the drawing's coordinates, must be the way the body walks.
+    const [tx, tz] = [(du * along[0] - dv * along[1]) / far, (du * along[1] + dv * along[0]) / far];
+    if (tx * wayX + tz * wayZ < HOP.facing) continue;
+    return Math.sqrt(2 * GRAVITY * (top - y - STEP_HEIGHT + HOP.over));
+  }
+  return undefined;
+}
+/** A hop is begun this near, walking this squarely at it, and clears its top by so much under the body's lowest part. */
+const HOP = { reach: 0.03, facing: 0.5, over: 0.03 } as const;
+
 const towards = (from: number, to: number, most: number) => from + Math.min(most, Math.max(-most, to - from));
 
 /** One tick of the player's life. */
@@ -228,8 +290,12 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   const size = Math.hypot(wish.right, wish.forward);
   const pace = (wish.crouch ? CROUCH_SPEED : wish.fast ? FAST_SPEED : WALK_SPEED) / Math.max(1, size);
   const [sin, cos] = [Math.sin(player.yaw), Math.cos(player.yaw)];
-  const wantX = (wish.right * cos - wish.forward * sin) * pace;
-  const wantZ = (-wish.right * sin - wish.forward * cos) * pace;
+  const [askedX, askedZ] = [(wish.right * cos - wish.forward * sin) * pace, (-wish.right * sin - wish.forward * cos) * pace];
+  // Out of the corner behind an open door, at the same pace.
+  // Not crouched: whoever creeps behind a door to hide there goes where they mean to.
+  const corner = player.standing && !wish.crouch ? outOfCorner(level.pieces, player, askedX, askedZ) : undefined;
+  const asked = Math.hypot(askedX, askedZ);
+  const [wantX, wantZ] = corner ? [corner[0] * asked, corner[1] * asked] : [askedX, askedZ];
   const change = Math.hypot(wantX - player.vx, wantZ - player.vz);
   const share = change > 0 ? Math.min(1, (ACCELERATION * TICK) / change) : 0;
   const vx = player.vx + (wantX - player.vx) * share;
@@ -254,6 +320,9 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
     const speed = Math.hypot(vx, vz);
     const gotOn = moved ? (moved.x - player.x) * wayX + (moved.z - player.z) * wayZ : 0;
     if (gotOn < speed * TICK * ROUND.heldUp) {
+      // Held by something low that stands in a room: up onto it with a hop.
+      const hop = crouching ? undefined : hopOnto(level.pieces, player, wayX, wayZ);
+      if (hop !== undefined) return { ...player, vx, vz, vy: hop, standing: false, crouching };
       const way = wayRound(level, moved ?? player, wayX, wayZ);
       const round = way && attempt(way[0] * way[2] * speed * TICK, way[1] * way[2] * speed * TICK, vy);
       if (round) return round;
