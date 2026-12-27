@@ -212,8 +212,9 @@ both once, at the start.
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
 - `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
   has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
-- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:13` for another): Bearbridge at seed 16 on the heist's site, its other minigames left out, from the tavern's table to
-  home, with the push played out on the cells and Mouse through after; with `push`, only as far as the push.
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:13` for another castle in the table): Bearbridge at
+  seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
+  the cells and Mouse through after; with `push`, only as far as the push.
 - `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
   up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
