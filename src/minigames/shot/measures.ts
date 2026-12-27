@@ -32,6 +32,8 @@ export const CAMERA = { behind: metres(1.35), right: metres(0.85), above: metres
 export const SIZES = { lantern: metres(0.22), bell: metres(0.26), rope: metres(0.11) } as const;
 /** How long the rope of a sack is, all of which can be cut. */
 export const ROPE = metres(1.3);
+/** A sack whose rope is cut has fallen so far, times the seconds squared. */
+export const SACK_FALLS = 4.9;
 /** What hangs swings to and fro in this long. */
 export const SWINGS_IN = 2.5;
 /** A hit nearer the middle than this share of the size is dead centre. */

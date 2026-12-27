@@ -9,7 +9,7 @@ import { sub, type Vec } from '../../play/vec';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { ROPE, SIZES } from './measures';
+import { ROPE, SACK_FALLS, SIZES } from './measures';
 import { BRACKET } from './place';
 import type { ShotRun } from './shot';
 
@@ -123,7 +123,7 @@ export function createShotView({ group, carried }: MinigameStage, run: ShotRun):
         line.scale.set(1, long, 1);
         if (mark.kind === 'rope') {
           // Cut, the sack falls with the rope below the cut, and what is above it springs up.
-          const drop = since < 0 ? 0 : 4.9 * since * since;
+          const drop = since < 0 ? 0 : SACK_FALLS * since * since;
           if (since >= 0) line.scale.y = Math.max(long * 0.25, long / 2 - ROPE * 0.2);
           thing.position.set(hook.x + down.x * long, hook.y + down.y * long - drop, hook.z + down.z * long);
           thing.visible = drop < metres(9);
