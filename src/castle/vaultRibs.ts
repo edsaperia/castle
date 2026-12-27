@@ -61,7 +61,30 @@ export function vaultRibs(rows: Rows, bays: readonly Bay[], facets: readonly Fac
   };
   for (const a of linesA.slice(1, -1)) linesB.slice(1).forEach((b, j) => along(a, linesB[j], b, true));
   for (const b of linesB.slice(1, -1)) linesA.slice(1).forEach((a, j) => along(b, linesA[j], a, false));
-  return ribs;
+  return ribs.flatMap(({ kind, line }) => partsInside(line, isIn).map((part): VaultRib => ({ kind, line: part })));
+}
+
+/** How finely a rib is looked along for where it leaves its hall: into this many steps for each of its pieces. */
+const STEPS = 12;
+
+/** The parts of a line under the vault. A hall need not fill all of its bays, and a rib ends at the wall where it does not. */
+function partsInside(line: readonly Place[], isIn: (at: Point) => boolean): Place[][] {
+  const parts: Place[][] = [[]];
+  line.slice(1).forEach((q, i) => {
+    const p = line[i];
+    const at = (step: number): Place => [0, 1, 2].map((axis) => p[axis] + ((q[axis] - p[axis]) * step) / STEPS) as unknown as Place;
+    const isInside = Array.from({ length: STEPS }, (_, step) => { const [x, y] = at(step + 0.5); return isIn([x, y]); });
+    isInside.forEach((inside, step) => {
+      const part = parts.at(-1)!;
+      if (!inside) {
+        if (part.length) parts.push([]);
+      } else if (part.length === 0) part.push(at(step), at(step + 1));
+      // On from the piece before, or a step further along this one.
+      else if (step === 0) part.push(at(1));
+      else part[part.length - 1] = at(step + 1);
+    });
+  });
+  return parts.filter(({ length }) => length > 1);
 }
 
 /** Draws a rib: its underside and both its sides, hanging from its line. */
