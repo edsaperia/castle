@@ -37,7 +37,7 @@ function show(seed: number) {
     while (!clearJoins(graph, level)(1000));
     const { plan, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
     const names = nameRooms(dressed);
-    const marks = marksOf(dressed);
+    const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));

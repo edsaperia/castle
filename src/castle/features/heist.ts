@@ -1,15 +1,19 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
-// on, and gone once taken. The crown is the castle's own, on its stand, and is hidden there once taken.
+// on, and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The crown is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
 import { LOOT } from '../../heist/loot';
+import type { Sign } from '../../heist/signs';
 import type { ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
 import { thingShape } from '../../props/playThings';
+import { SHIELD_COLOURS, signShield } from '../../props/signShield';
 import { feature } from '../feature';
 
 const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
 const MOST = 8;
+const MOST_SIGNS = 64;
+const NONE: readonly Sign[] = [];
 
 export const heist = feature({
   name: 'heist',
@@ -25,12 +29,40 @@ export const heist = feature({
       object.add(mesh);
       return [kind, mesh] as const;
     }));
+    // The signs hang still, so they are placed once for each plan.
+    const { face, steel } = signShield();
+    const painted = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const rim = new THREE.MeshLambertMaterial({ color: 0x8a8d92 });
+    const shields = [new THREE.InstancedMesh(face, painted, MOST_SIGNS), new THREE.InstancedMesh(steel, rim, MOST_SIGNS)];
+    for (const mesh of shields) {
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      object.add(mesh);
+    }
+    let hung: readonly Sign[] | undefined;
+    const hang = (signs: readonly Sign[]) => {
+      hung = signs;
+      const turned = new THREE.Matrix4();
+      const colour = new THREE.Color();
+      signs.slice(0, MOST_SIGNS).forEach((sign, i) => {
+        turned.makeRotationY(sign.turn).setPosition(sign.at.x, sign.at.y, sign.at.z);
+        for (const mesh of shields) mesh.setMatrixAt(i, turned);
+        shields[0].setColorAt(i, colour.set(SHIELD_COLOURS[sign.colour]));
+      });
+      for (const mesh of shields) {
+        mesh.count = Math.min(signs.length, MOST_SIGNS);
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    };
     const place = new THREE.Matrix4();
     return {
       object,
       move() {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
+        const signs = play?.signs ?? NONE;
+        if (signs !== hung) hang(signs);
         for (const { kind, at, turn = 0, isTaken } of play?.things ?? []) {
           const mesh = kind === 'Crown' ? undefined : meshes.get(kind);
           if (!mesh || isTaken || mesh.count >= MOST) continue;
@@ -47,6 +79,12 @@ export const heist = feature({
           mesh.dispose();
         }
         material.dispose();
+        for (const mesh of shields) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
+        painted.dispose();
+        rim.dispose();
       },
     };
   },

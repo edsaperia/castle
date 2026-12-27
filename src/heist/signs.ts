@@ -1,0 +1,160 @@
+// Signs at the forks of a heist's ways: a shield of one plain colour by each way out, where the words alone can't tell
+// plainly which to take. The words name the colour of the right one ("the door by the green shield"). The others are no
+// less shields: nothing about the right one says that it is right, and its colour is any, so that a sign is never an arrow.
+import type { DressedCastle } from '../castle/dressCastle';
+import { propsOf } from '../castle/features';
+import { AGAINST_WALLS } from '../castle/furnish';
+import { isRoom } from '../castle/storeys';
+import { HALF_WALL } from '../castle/measures';
+import type { Point } from '../grid/grid';
+import type { Level } from '../player/level';
+import { EYE_HEIGHT } from '../player/measures';
+import { createRng } from '../rng';
+import { exitsOf, turningsOf, type Exit, type Guide, type Spot } from './guide';
+import type { PlanRoute } from './plan';
+
+/** The colours, which a player can tell apart across a dim room, and the words for them. */
+export const SIGN_COLOURS = ['red', 'blue', 'green', 'gold', 'black', 'white'] as const;
+export type SignColour = (typeof SIGN_COLOURS)[number];
+/** How large a sign is, in grid units: 56 by 68 cm. */
+export const SIGN = { width: 0.28, height: 0.34 } as const;
+
+export interface Sign {
+  /** The room and the floor it hangs on, and the room beyond the way out it hangs by. */
+  room: string;
+  floor: number;
+  to: string;
+  colour: SignColour;
+  /** The middle of that way out, in plan. */
+  door: { x: number; y: number };
+  /** Its own middle, in the drawing's coordinates, and how far round it is turned from facing +z. */
+  at: { x: number; y: number; z: number };
+  turn: number;
+}
+
+/** How high over the floor its middle may be, the likeliest first: at the eyes, or over a low door. */
+const HEIGHTS = [0.92, 1.05, 0.8, 1.3, 1.45, 1.75, 2.1];
+/** How far from the middle of its way out it may hang. */
+const FURTHEST = 1.7;
+/** So much nearer its own way out than any other, and so far from any other sign: nobody could tell whose it was. */
+const NEARER = 0.5;
+const APART = 1.1;
+/** It hangs this far clear of what else is on the walls, and further from the castle's own arms, which have shields too. */
+const CLEAR = 0.36;
+const FROM_ARMS = 0.9;
+const WITH_SHIELDS: ReadonlySet<string> = new Set(['Shield', 'Trophy', 'Crossed weapons']);
+/** Places along a wall are tried this far apart, and so many more once there is one, for one that can be seen on coming in. */
+const STEP = 0.12;
+const BETTER = 100;
+/** Seen without looking up or down: no further off the level than so much of how far away it is. */
+const OFF_LEVEL = 0.5;
+/** A step or two into a room. */
+const A_STEP = 0.8;
+/** Rays set out this far from a wall. */
+const BEFORE = 0.45;
+/** A wall is flat if rays find it no more than so much nearer or further than each other. */
+const FLAT = 0.012;
+
+/** Round the edge of a sign, as shares of half its size, and its middle. */
+const CORNERS = [[0, 0], [-1, 1], [1, 1], [-1, 0], [1, 0], [-0.7, -0.6], [0.7, -0.6], [0, -1]] as const;
+
+type Rays = Required<Pick<Level, 'cast'>>;
+
+/** Something on a wall, and how far from it a sign may hang. */
+interface Hung { x: number; y: number; z: number; clear: number }
+
+/** Where a sign can hang by a way out so that the player sees it, coming in or before the way out itself. */
+function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonly Sign[], room: string, floor: number, exit: Exit, others: readonly Exit[], from: Spot): Pick<Sign, 'at' | 'turn'> | undefined {
+  const { storeys } = guide;
+  const ground = (floor - 1) * 2;
+  const near = hung.filter(({ x, y, z }) => y > ground && y < ground + 2.6 && Math.hypot(x - exit.x, z + exit.y) < FURTHEST + FROM_ARMS);
+  const places: { at: Sign['at']; turn: number; score: number }[] = [];
+  const own = storeys.plan.rooms.find(({ id }) => id === room)!;
+  // Best seen on coming in; or a step inside; or else, for a way out round a corner, from the floor before it.
+  const eyeAt = (x: number, y: number) => ({ x, y: ground + EYE_HEIGHT, z: -y });
+  const [before] = own.cells.map((id) => storeys.cells.get(id)!.centre).sort((a, b) => Math.hypot(a[0] - exit.x, a[1] - exit.y) - Math.hypot(b[0] - exit.x, b[1] - exit.y));
+  const eyes = [eyeAt(from.x, from.y), eyeAt(from.x - Math.sin(from.yaw) * A_STEP, from.y + Math.cos(from.yaw) * A_STEP), eyeAt(before[0], before[1])];
+  for (const id of own.cells) {
+    const cell = storeys.cells.get(id)!;
+    if (Math.hypot(cell.centre[0] - exit.x, cell.centre[1] - exit.y) > FURTHEST + 1.5) continue;
+    cell.sides.forEach((side) => {
+      if (storeys.standing(floor, id, side).kind !== 'wall') return;
+      const run: Point = [(side.to[0] - side.from[0]) / side.length, (side.to[1] - side.from[1]) / side.length];
+      const inward: Point = [-run[1], run[0]];
+      for (let along = SIGN.width / 2 + 0.06; along <= side.length - SIGN.width / 2 - 0.06; along += STEP) {
+        const [x, y] = [side.from[0] + run[0] * along, side.from[1] + run[1] * along];
+        const far = Math.hypot(x - exit.x, y - exit.y);
+        if (far > FURTHEST || others.some((other) => Math.hypot(x - other.x, y - other.y) < far + NEARER) || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART)) continue;
+        HEIGHTS.forEach((height, k) => {
+          const score = far + k * 0.12;
+          places.push({ at: { x: x + inward[0] * BEFORE, y: ground + height, z: -(y + inward[1] * BEFORE) }, turn: Math.atan2(inward[0], -inward[1]), score });
+        });
+      }
+    });
+  }
+  places.sort((a, b) => a.score - b.score);
+  let best: { place: Pick<Sign, 'at' | 'turn'>; rank: number } | undefined;
+  let left = BETTER;
+  for (const { at, turn } of places) {
+    if (best && left-- <= 0) break;
+    const [nx, nz] = [Math.sin(turn), Math.cos(turn)];
+    if (near.some((other) => Math.hypot(other.x - at.x + nx * BEFORE, other.y - at.y, other.z - at.z + nz * BEFORE) < other.clear)) continue;
+    // Flat wall behind all of it, and nothing before it.
+    let deep: number | undefined;
+    const isFlat = CORNERS.every(([across, up]) => {
+      const [side, lift] = [across * SIGN.width / 2, up * SIGN.height / 2];
+      const hit = rays.cast(at.x + nz * side, at.y + lift, at.z - nx * side, -nx, 0, -nz, BEFORE + 0.1);
+      // The wall itself, and not a door that stands open against it or a bookcase, which are flat too.
+      if (!hit || Math.abs(hit.distance - (BEFORE - HALF_WALL)) > FLAT * 2 || Math.abs(hit.nx * nx + hit.nz * nz) < 0.99) return false;
+      deep ??= hit.distance;
+      return Math.abs(hit.distance - deep) < FLAT;
+    });
+    if (!isFlat) continue;
+    const place = { at: { x: at.x - nx * deep!, y: at.y, z: at.z - nz * deep! }, turn };
+    // Seen whole, past the pillars, and not only edge on.
+    const isSeen = (eye: Sign['at']) => CORNERS.every(([across, up]) => {
+      const [side, lift] = [across * SIGN.width * 0.42, up * SIGN.height * 0.42];
+      const [dx, dy, dz] = [place.at.x + nx * 0.08 + nz * side - eye.x, at.y + lift - eye.y, place.at.z + nz * 0.08 - nx * side - eye.z];
+      const away = Math.hypot(dx, dy, dz) || 1;
+      return (-dx * nx - dz * nz) / away > 0.17 && Math.abs(dy) / away < OFF_LEVEL && !rays.cast(eye.x, eye.y, eye.z, dx / away, dy / away, dz / away, away);
+    });
+    const seen = eyes.slice(0, best?.rank ?? eyes.length).findIndex(isSeen);
+    if (seen === 0) return place;
+    if (seen > 0) best = { place, rank: seen };
+  }
+  return best?.place;
+}
+
+/** The signs for the ways of a heist's plan. The same castle and ways always give the same ones. A fork where none can be seen by the right way out has none. */
+export function signsFor(dressed: DressedCastle, guide: Guide, level: Partial<Rays>, routes: readonly PlanRoute[], seed: number): Sign[] {
+  if (!level.cast) return [];
+  const rays = level as Rays;
+  const signs: Sign[] = [];
+  const hung: Hung[] = [
+    ...propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ model }) => AGAINST_WALLS.has(models[model].kind)).map(({ at: [x, y, z], model }) => ({ x, y: z + models[model].length / 2, z: -y, clear: WITH_SHIELDS.has(models[model].kind) ? FROM_ARMS : CLEAR }))),
+    ...dressed.lamps.filter(({ kind }) => kind === 'Wall torch').map(({ at: [x, y, z] }) => ({ x, y: z, z: -y, clear: CLEAR })),
+  ];
+  for (const { room, floor, next, way, cameFrom, spot, isPlain } of routes.flatMap((route) => turningsOf(guide, route))) {
+    if (isPlain || !isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room))) continue;
+    const rng = createRng([...`${seed} ${room} ${floor}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7));
+    const colours = SIGN_COLOURS.map((colour) => ({ colour, by: rng() })).sort((a, b) => a.by - b.by).map(({ colour }) => colour);
+    const here = () => signs.filter((sign) => sign.room === room && sign.floor === floor);
+    const isSigned = (exit: Exit) => here().some(({ to, door }) => to === exit.to && Math.hypot(door.x - exit.x, door.y - exit.y) < 0.1);
+    const all = exitsOf(guide.storeys, room, floor, guide.graph);
+    const right = all.find(({ to, x, y }) => to === way.to && x === way.x && y === way.y)!;
+    const exits = all.filter(({ to }) => to !== cameFrom).sort((a, b) => Number(b === right) - Number(a === right) || Number(b.to === next) - Number(a.to === next));
+    for (const exit of exits) {
+      if (isSigned(exit)) continue;
+      const colour = colours.find((one) => here().every((sign) => sign.colour !== one));
+      const place = colour && placeBy(guide, rays, hung, here(), room, floor, exit, all.filter((other) => other !== exit), spot);
+      if (!place) {
+        // With none by the right way out, the others would only mislead.
+        if (exit === right) break;
+        continue;
+      }
+      hung.push({ ...place.at, clear: CLEAR });
+      signs.push({ room, floor, to: exit.to, colour, door: { x: exit.x, y: exit.y }, ...place });
+    }
+  }
+  return signs;
+}
