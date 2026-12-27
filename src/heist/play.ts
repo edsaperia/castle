@@ -429,6 +429,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const isOnItsSide = dx * out[0] + dy * out[1] > 0;
       if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
         one.share = Math.min(1, seconds / DOOR_OPENS);
+        // A slow picture may open it wholly at once.
+        if (one.share === 1) castle?.shut.delete(one.door);
         cue('right');
       }
     }

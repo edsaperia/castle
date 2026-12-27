@@ -256,6 +256,9 @@ const offered: string[] = [];
 const last = new Map(starts.map(({ who, at }) => [who, at]));
 /** The links met on the way, by their words. */
 const links: string[] = [];
+/** The door of the first, and whether it has been seen open by the one who needed it. */
+let linkDoor: { at: [number, number, number]; out: [number, number]; for: number } | undefined;
+let isDoorSeen = false;
 for (let i = 0; i < count; i++) {
   const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
   const item = await heist<{ at: { x: number; y: number; z: number } } | undefined>(`heist.plan.beats[${i}].item`);
@@ -268,6 +271,15 @@ for (let i = 0; i < count; i++) {
     await page.waitForTimeout(800);
     await picture(`heist-${i + 2}-the-${(await heist<string>(`heist.plan.beats[${i}].item.kind`)).toLowerCase().replace(' ', '-')}`);
     isThingSeen = true;
+  }
+  // The one who needs the door, in their own scene, sees it standing open from their side.
+  if (pictures && linkDoor?.for === i && !isDoorSeen) {
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+    const [x, y, z] = linkDoor.at;
+    await placeAt({ x: x - linkDoor.out[0] * 1.2, y: z, z: -(y - linkDoor.out[1] * 1.2) }, Math.atan2(-linkDoor.out[0], linkDoor.out[1]));
+    await page.waitForTimeout(800);
+    await picture('heist-link-door-open');
+    isDoorSeen = true;
   }
   // A link: the door that one of the crew unbars for another is shut and solid until they come up to it on its barred side.
   const link = await heist<{ share: number; door: { at: [number, number, number]; out: [number, number]; for: number } } | undefined>(`heist.doors.find(({ door }) => door.by === ${i})`);
@@ -291,11 +303,8 @@ for (let i = 0; i < count; i++) {
     await placeAt(end);
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.doors.find(({ door }: { door: { by: number } }) => door.by === i).share === 1, i, { timeout: 10_000 });
     assert.equal(await solid(), false, 'the door is open, and not in the way');
-    if (pictures) {
-      await page.waitForTimeout(600);
-      await picture('heist-link-door-open');
-    }
     links.push(goal);
+    linkDoor = link.door;
   } else await placeAt(end);
   // A minigame in that room is played first.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));

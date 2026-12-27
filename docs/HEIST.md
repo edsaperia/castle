@@ -81,8 +81,8 @@ Ed, 2026-12-27: "Make all three, we can have variety based on scene / character"
 
 Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their parts connect." Six links were put to him on #94, and he said "Yes!" to all six. Each link is something one of the crew makes so in their scene that another's later scene really needs. It is seen in the castle, and said in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out." Links 2 (the key) and 3 (the lamps out) come next. Bat's courier minigame, Mouse's lock (#174) and Dog's push (#166) will each take the place of a walk where they fit.
 
-**Link 1, a door unbarred** (`links.ts`, the `linkDoors` feature, `linkWays.ts`):
-- **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is solid: the castle's level stops everybody at it.
+**Link 1, a door unbarred** (`links.ts`, the `linkDoors` feature, and the castle's `shut` ways, `src/castle/shutWays.ts`):
+- **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is in the castle's `shut` set, so its level stops everybody at it; it is taken out of the set the moment it is wholly open.
 - **The opener.** One of the others opens it by walking up to it on its barred side, within 1.2 m. The bar is lifted off, the door swings open over 0.8 s, and it stays open. From the other side it cannot be opened, so the one who needs it really needs the opener.
 - **Two ways to make it:**
   - Where one of the crew already goes through that door from its barred side before the other needs it, that beat opens it, and nothing is added.
@@ -91,9 +91,10 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 - **Getting out early,** blown or at an offer, the crew unbar any door still shut, so nobody is kept in.
 - **As data:** on the opener's beat, `links: [{ words, for, kind: 'door', beat, at }]` (`PlanLink`, for the plan on the table), and `leaves` a fact that the needing beat `needs`, with 30 s slower without it. On the plan, `doors` gives where each door is and which beats open and need it. `HeistPlay.doors` gives each door and how far open it is.
 - **Words:**
-  - The link: "Fox unbars the door into the corridor with tapestries on the ground floor, so that Dog can come through."
+  - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
   - The goal of an `unbar` scene says the same in the change's form.
-  - After it: "The door is unbarred."
+  - Near the door, on the screen: "Unbar the door."
+  - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
 In the four castles of the tests, there is a door to link in all four: one where two of the crew go through one door from its two sides, and three where somebody is sent.
 
