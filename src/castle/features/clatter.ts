@@ -4,11 +4,17 @@ import * as THREE from 'three';
 import { clatterInPlay } from '../../clatter/live';
 import type { Placed, Vec } from '../../clatter/clatter';
 import type { PieceShape } from '../../clatter/kinds';
+import type { Lying } from '../../clatter/pieces';
 import { CLATTER_SHAPES } from '../../props/clatter';
 import { lightByCorner } from '../castleLight';
 import type { CornerLight } from '../copies';
 import type { DressedCastle } from '../dressCastle';
-import { feature } from '../feature';
+import { feature, type InSight } from '../feature';
+
+/** A piece reaches no further than this from its own middle. */
+const AROUND = 0.75;
+/** What has rolled as near as this is drawn whatever room it came from. */
+const BY = 4;
 
 /** The light where something stands, as the stone near it has it: its room's number, lamplight from other rooms, and the sky's share. */
 function lightAt({ rooms, roomNumbers }: DressedCastle, room: string | undefined, { x, y, z }: Vec): CornerLight {
@@ -38,6 +44,19 @@ export const clatter = feature({
     const meshes = new Map<PieceShape, THREE.InstancedMesh>();
     const [matrix, place, turn, size] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
     let drawn = -1;
+    let inSight: InSight | undefined;
+    /** Which are drawn, as a word for each that changes when they do. */
+    let shown = '';
+    const ball = new THREE.Sphere();
+    /** Whether any of a thing may be seen: its pieces where they are now, whatever room they have rolled into. */
+    const isSeen = (one: Placed, pieces: readonly Lying[]) => {
+      if (!inSight) return true;
+      ball.makeEmpty();
+      for (const { x, y, z } of pieces) ball.expandByPoint(place.set(x, y, z));
+      ball.radius += AROUND;
+      const { eye } = inSight;
+      return inSight.sees(one.room ?? null, ball) || ball.distanceToPoint(place.set(eye.x, eye.y, eye.z)) < BY;
+    };
     let [litFor, lights]: [readonly Placed[] | undefined, CornerLight[]] = [undefined, []];
     const clear = () => {
       for (const mesh of meshes.values()) {
@@ -49,18 +68,23 @@ export const clatter = feature({
     };
     return {
       object,
+      showFor(seen) { inSight = { ...seen }; drawn = -1; },
       move() {
         const play = clatterInPlay(dressed);
         if (!play) {
           if (meshes.size) clear();
-          drawn = -1;
+          [drawn, shown] = [-1, ''];
           return;
         }
         if (play.version === drawn) return;
+        const seen = play.pieces.map((pieces, i) => isSeen(play.things[i], pieces));
+        const now = `${play.version} ${seen.map(Number).join('')}`;
         drawn = play.version;
+        if (now === shown) return;
+        shown = now;
         if (litFor !== play.things) [litFor, lights] = [play.things, play.things.map((one) => lightAt(dressed, one.room, one.at))];
         const counts = new Map<PieceShape, number>();
-        for (const { shape } of play.pieces.flat()) counts.set(shape, (counts.get(shape) ?? 0) + 1);
+        for (const { shape } of play.pieces.flatMap((all, i) => (seen[i] ? all : []))) counts.set(shape, (counts.get(shape) ?? 0) + 1);
         for (const [shape, count] of counts) {
           const own = meshes.get(shape);
           if (own && own.instanceMatrix.count >= count) continue;
@@ -73,7 +97,7 @@ export const clatter = feature({
           meshes.set(shape, mesh);
         }
         for (const mesh of meshes.values()) mesh.count = 0;
-        play.pieces.forEach((all, of) => all.forEach(({ shape, x, y, z, turn: [i, j, k, w], size: big }) => {
+        play.pieces.forEach((all, of) => seen[of] && all.forEach(({ shape, x, y, z, turn: [i, j, k, w], size: big }) => {
           const mesh = meshes.get(shape)!;
           (mesh.geometry.getAttribute('cornerLight') as THREE.InstancedBufferAttribute).setXYZW(mesh.count, ...lights[of]);
           mesh.setMatrixAt(mesh.count++, matrix.compose(place.set(x, y, z), turn.set(i, j, k, w), size.setScalar(big)));

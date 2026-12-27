@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createClatter, type Placed } from '../../src/clatter/clatter';
 import { FALLS } from '../../src/clatter/kinds';
 import { APART, PLACING } from '../../src/clatter/measures';
-import { allPlaced, type Way } from '../../src/clatter/place';
+import { allPlaced, suitsOf, type Way } from '../../src/clatter/place';
 import { heightOf } from '../../src/guards/navigation';
 import { BODY_RADIUS } from '../../src/player/measures';
 import { createFollowCamera } from '../../src/player/followCamera';
@@ -16,7 +16,7 @@ import { WALKERS, walkWay, type Walker } from './heistWalkers';
 const TO_A_SIDE = 0.75;
 export const waysOf = ({ plan }: Pick<HeistCastle, 'plan'>): Way[] => plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 }));
 export const placedIn = (castle: HeistCastle, harder = 0): Placed[] => allPlaced(castle.graph, castle.dressed.storeys, castle.level, {
-  ways: waysOf(castle), harder, seed: castle.plan.seed, keepOff: castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (castle.plan.starts ?? []).map(({ at }) => at),
+  ways: waysOf(castle), harder, suits: suitsOf(castle.dressed), seed: castle.plan.seed, keepOff: castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (castle.plan.starts ?? []).map(({ at }) => at),
 });
 
 /** The least room between a body on any way through the castle and a thing: from places a hand's width apart along every join. */
@@ -93,7 +93,7 @@ export function clatterHolds(seed: number, isRunInto = false) {
         const { radius, height } = FALLS[kind];
         expect(level.surfaceBelow(at.x, at.z, at.y + 0.1, at.y - 0.1)).toBeCloseTo(at.y, 2);
         expect(level.nearest(at.x, at.z, at.y + 0.02, at.y + height, radius)).toBeUndefined();
-        for (const { item } of plan.beats) if (item && Math.abs(item.at.y - at.y) < 1.5) expect(Math.hypot(item.at.x - at.x, item.at.z - at.z)).toBeGreaterThan(APART.things);
+        for (const { item } of plan.beats) if (item && Math.abs(item.at.y - at.y) < 1.5) expect(Math.hypot(item.at.x - at.x, item.at.z - at.z)).toBeGreaterThan(PLACING.at(-1)!.things);
       }
     });
 

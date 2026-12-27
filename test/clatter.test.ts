@@ -92,14 +92,20 @@ describe('a thing that can fall', () => {
 
 describe('a thing run into straight on', () => {
   it.each(KINDS)('throws the runner back, and %s goes over to the open side, out from behind them', (kind) => {
-    const { seen, clatter } = walkAt(kind, RUN, 0, 1.15, 0.1);
+    const { seen, clatter } = walkAt(kind, RUN, 0, 1.6);
     const thrown = seen.findIndex(({ vz }) => vz > 0.3);
     expect(thrown).toBeGreaterThan(0);
     // Back from it, and for a moment no further.
     expect(seen[thrown + 4].z).toBeGreaterThan(seen[thrown].z);
+    // Half a second's flinch, and then on.
+    expect(Math.max(...seen.slice(thrown + 6, thrown + 28).map(({ vx, vz }) => Math.hypot(vx, vz)))).toBeLessThan(0.4);
     // To the right, where the camera behind the shoulder looks past them.
     expect(clatter.things[0].away[0]).toBeGreaterThan(0.5);
     expect(clatter.things[0].away[1]).toBeLessThan(-0.5);
+  });
+
+  it('lets the runner run again after it', () => {
+    expect(walkAt('vase', RUN, 0, 2.6).seen.at(-1)!.vz).toBeLessThan(-1.6);
   });
 
   it('goes to the left if there is a wall on its right', () => {
@@ -131,6 +137,14 @@ describe('what has fallen', () => {
     const landed = walkAt('armour', RUN, 0, 1.2, 8).events.filter(({ kind }) => kind === 'lands');
     expect(landed.length).toBeGreaterThan(7);
     expect(landed.at(-1)).toMatchObject({ shape: 'helmet' });
+  });
+
+  it('rolls on past whoever ran into it, and ahead: the helmet, some metres of it', () => {
+    const { clatter } = walkAt('armour', RUN, 0, 1, 8);
+    // The wall is 3 behind it.
+    const helmet = clatter.things[0].pieces.find(({ shape }) => shape === 'helmet')!;
+    expect(helmet.z).toBeLessThan(-1.2);
+    expect(Math.abs(helmet.x)).toBeLessThan(1.2);
   });
 
   it('is in nobody’s way, and makes no more noise when walked through', () => {

@@ -41,6 +41,8 @@ export const CLATTER_SHAPES: Readonly<Record<PieceShape, () => THREE.BufferGeome
     lathe([[0, -0.25], [0.09, -0.25], [0.075, -0.2], [0.1, -0.16]], WHITE, 14), lathe([[0.1, -0.16], [0.165, -0.04], [0.17, 0.03]], BLUE, 14), lathe([[0.17, 0.03], [0.15, 0.1], [0.075, 0.17], [0.065, 0.22], [0.1, 0.27], [0.085, 0.27], [0.05, 0.2]], WHITE, 14),
     ring(-0.16, 0.1, 0.008, GILT), ring(0.03, 0.171, 0.008, GILT), ring(0.27, 0.095, 0.009, GILT),
   ]),
+  // What rolls on when the rest of it is in bits.
+  'vase lid': () => joined([lathe([[0, 0.045], [0.05, 0.035], [0.075, 0.005], [0.075, -0.01], [0.04, -0.015], [0, -0.015]], WHITE, 12), ring(0, 0.075, 0.006, GILT), ball(0, 0.06, 0, 0.02, 0.022, 0.02, GILT)]),
   // A curved bit of it.
   shard: () => { const own = new THREE.SphereGeometry(m(0.17), 3, 2, 0, 0.75, 1.1, 0.7); return joined([tinted(own.clone().translate(-m(0.12), 0, -m(0.05)).rotateZ(Math.PI / 2), BLUE), tinted(own.scale(-0.95, 0.95, 0.95).translate(m(0.115), 0, -m(0.05)).rotateZ(-Math.PI / 2), WHITE)]).center(); },
   'armour base': () => joined([box(0, 0, 0, 0.56, 0.09, 0.5, WOOD)]),

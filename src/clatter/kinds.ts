@@ -3,7 +3,7 @@
 import { metres } from '../scale';
 
 export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans';
-export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid';
+export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid';
 
 export interface Piece {
   readonly shape: PieceShape;
@@ -36,7 +36,7 @@ const piece = (shape: PieceShape, x: number, y: number, z: number, leaves: numbe
 export const FALLS: Readonly<Record<FallKind, FallShape>> = {
   vase: {
     radius: m(0.19), height: m(1.45), called: 'a vase',
-    pieces: [piece('pedestal', 0, 0.46, 0, 0.28, 0.14), piece('vase', 0, 1.17, 0, 0.12, 0.16, 'side', { goes: 'breaks' })],
+    pieces: [piece('pedestal', 0, 0.46, 0, 0.28, 0.14), piece('vase', 0, 1.17, 0, 0.12, 0.16, 'side', { goes: 'breaks' }), piece('vase lid', 0, 1.455, 0, 0.05, 0.075, 'side', { goes: 'rolls' })],
   },
   // It comes apart from the hands down, and the helmet is last.
   armour: {

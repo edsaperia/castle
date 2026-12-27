@@ -80,6 +80,8 @@ export interface Furnishing {
   block: Block | null;
   /** What else, of a piece that one can walk into, such as a stall. */
   more?: readonly Block[];
+  /** It can be knocked over (src/clatter/), which draws it and is in the player's way instead. */
+  isLoose?: true;
 }
 
 export interface Furnishings { models: Model[]; pieces: Furnishing[] }

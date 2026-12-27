@@ -12,7 +12,7 @@ import type { Hardness } from '../heist/hardness';
 import type { FallKind } from './kinds';
 import { setClatterInPlay } from './live';
 import { standing, type Lying } from './pieces';
-import { placeFallible } from './place';
+import { placeFallible, suitsOf } from './place';
 import { heardOf } from './sounds';
 import { breakagesTold, type Broken } from './words';
 
@@ -97,7 +97,7 @@ export function createClatterPlay(): ClatterPlay {
       if ((placedFor !== castle || (placedAt !== hardness && heist.clock.state === 'waiting')) && key) {
         [placedFor, placedAt] = [castle, hardness];
         placing = placeFallible(graph, castle.dressed.storeys, castle.level, {
-          harder: HARDER[hardness],
+          harder: HARDER[hardness], suits: suitsOf(castle.dressed),
           ways: plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 })), seed: plan.seed,
           keepOff: plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), starts: (plan.starts ?? []).map(({ at }) => at),
         });

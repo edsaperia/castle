@@ -87,7 +87,7 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Console table', 'a side table'], ['Portrait painting', 'a portrait'], ['Landscape painting', 'a painting'],
 ];
 /** And by its lamps, after its furniture. */
-const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'a tall candlestick'], ['Wall torch', 'a torch']];
+const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'an iron candelabrum'], ['Wall torch', 'a torch']];
 
 /** What is worth naming on the way. */
 const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corridor']);
@@ -125,7 +125,8 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
   for (const { props: { models, pieces } } of propsOf(dressed)) {
     for (const piece of pieces) {
       const words = MARKS[models[piece.model].kind];
-      if (words) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
+      // What can be knocked over may be in pieces by then.
+      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
     }
   }
   for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
@@ -137,7 +138,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
-    for (const piece of own) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */

@@ -62,13 +62,16 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
   const fresh = (): Own[] => placed.map((one, i) => ({ placed: one, lean: 0, pace: 0, away: [0, -1], leaning: 0, isTouched: false, fallen: undefined, rng: createRng(seed * 131 + i) }));
   let all = fresh();
   let events: ClatterEvent[] = [];
+  /** How much longer whoever had the last one over flinches. */
+  let flinching = 0;
   const tell = (event: ClatterEvent) => { events.push(event); };
 
-  function goOver(i: number, by: number) {
+  function goOver(i: number, by: number, onward?: readonly [number, number]) {
     const own = all[i];
     if (own.fallen) return;
     tell({ kind: 'goes over', of: i, at: own.placed.at, hard: by });
-    own.fallen = fallOf(own.placed, own.away, by, own.lean, level, own.rng);
+    flinching = TOUCH.flinches;
+    own.fallen = fallOf(own.placed, own.away, by, own.lean, level, own.rng, onward);
   }
 
   /** Which way it goes, for somebody who runs into it that way: to the side that it was hit on, and straight on to the right, where the camera is. */
@@ -93,6 +96,11 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
 
     settle(before, after) {
       let player = after;
+      if (flinching > 0) {
+        flinching -= 1 / 60;
+        const slower = Math.min(1, TOUCH.flinching / (Math.hypot(player.vx, player.vz) || 1));
+        player = { ...player, vx: player.vx * slower, vz: player.vz * slower };
+      }
       all.forEach((own, i) => {
         const { at, kind } = own.placed;
         const { radius, height } = FALLS[kind];
@@ -113,7 +121,7 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
           own.away = n;
           if (isRunning && into >= TOUCH.hits) {
             own.away = awayFrom(own.placed, n, player.vx, player.vz);
-            goOver(i, Math.min(1, 0.45 + into / 2));
+            goOver(i, Math.min(1, 0.45 + into / 2), [player.vx / pace, player.vz / pace]);
             const back = into * TOUCH.throwsBack;
             player = { ...player, vx: player.vx * TOUCH.staggers - n[0] * back, vz: player.vz * TOUCH.staggers - n[1] * back };
             return;
@@ -164,6 +172,7 @@ export function createClatter(placed: readonly Placed[], level: Level, seed: num
     reset() {
       all = fresh();
       events = [];
+      flinching = 0;
     },
   };
 }

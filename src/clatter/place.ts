@@ -1,6 +1,7 @@
 // Where things that can fall stand beside the ways of a heist: near enough to be touched by one who hurries, and never so
 // near any way through the room that one who keeps to its middle has less than the round's free room. Each is found by
 // trying the castle's own stone and furniture. Plans' places are the graph's: x and y in plan, which are the drawing's x and -z.
+import type { DressedCastle } from '../castle/dressCastle';
 import type { Storeys } from '../castle/storeys';
 import { heightOf as heightOfFloor, type NavGraph } from '../guards/navigation';
 import { FOLLOW } from '../player/followCamera';
@@ -21,7 +22,13 @@ export interface PlacingAsked {
   readonly seed: number;
   /** So many rounds on in how near they stand and how many there are, for a harder heist. */
   readonly harder?: number;
+  /** Suits of armour that the castle has already, by the wall behind them: where in plan, and which way they face. */
+  readonly suits?: readonly Suit[];
 }
+export interface Suit { readonly at: readonly [number, number, number]; readonly facing: number; readonly room: string }
+
+/** Those of a castle that can be knocked over. */
+export const suitsOf = ({ furnishings: { models, pieces } }: Pick<DressedCastle, 'furnishings'>): Suit[] => pieces.filter(({ model, isLoose }) => isLoose && models[model].kind === 'Suit of armour');
 
 /** What stands in which rooms, the likeliest twice. Nothing in a stair, on a wall-walk or under the sky. */
 const IN: Partial<Record<string, readonly FallKind[]>> = {
@@ -51,7 +58,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** It stops every few places tried, for a page that has pictures to draw. */
-export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, starts, seed, harder = 0 }: PlacingAsked): Generator<void, Placed[]> {
+export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
   const rng = createRng(seed ^ 0x7c1a);
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
@@ -109,9 +116,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     const near = (k: number) => (steps[k] ? Math.hypot(steps[k].x - x, steps[k].y - y) : Infinity);
     // Each time that the way comes nearest to it, if that is near.
     if (here === undefined || Math.abs(here - floor) > 1 || Math.hypot(px - x, py - y) > PASSES || near(i - 1) < near(i) || near(i + 1) <= near(i)) return true;
-    return SEEN.from.every((far) => {
-      if (s < far) return true;
-      const [from, next] = [at(s - far), at(s - far + LOOKS)];
+    function isPlainFrom(from: { x: number; y: number; height: number | undefined }, next: { x: number; y: number }): boolean {
       const [foot, going] = [from.height ?? floor, Math.atan2(next.y - from.y, next.x - from.x)];
       const aside = Math.atan2(y - from.y, x - from.x) - going;
       if (Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) > SEEN.within) return false;
@@ -120,16 +125,30 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
         const long = Math.hypot(dx, dy, dz);
         return !level.cast?.(eye.x, eye.y, eye.z, dx / long, dy / long, dz / long, long - radius);
       });
+    }
+    return SEEN.from.every((far) => {
+      if (s < far) return true;
+      const [on, next, last] = [at(s - far), at(s - far + LOOKS), at(Math.max(0, s - far - LOOKS))];
+      // On the way itself, and where somebody is who cuts its corners.
+      return [on, { ...on, x: (on.x + (last.x + next.x) / 2) / 2, y: (on.y + (last.y + next.y) / 2) / 2 }].every((from) => isPlainFrom(from, next));
     });
   }));
   /** Whether it is out of the way of the doorways, further from those that somebody comes in by, who has had no time to look. */
-  const isClearOfDoors = (x: number, y: number, room: string, radius: number) => walked.every(({ path }) => path.every((id, i) =>
-    graph.kind[id] !== 'way' || Math.hypot(graph.x[id] - x, graph.y[id] - y) > radius + (path.slice(i + 1, i + 3).some((next) => graph.room[next] === room) ? APART.wayIn : APART.doorway)));
+  const isClearOfDoors = (x: number, y: number, room: string, radius: number, wayIn: number) => walked.every(({ path }) => path.every((id, i) =>
+    graph.kind[id] !== 'way' || Math.hypot(graph.x[id] - x, graph.y[id] - y) > radius + (path.slice(i + 1, i + 3).some((next) => graph.room[next] === room) ? wayIn : APART.doorway)));
+
+  // Those that the castle has stand where they always did, a hand's breadth from the wall; but not in a small side room
+  // where nobody would have room to go by.
+  for (const { at: [x, y, z], facing, room } of suits) {
+    const out = FALLS.armour.radius + 0.02;
+    const [px, py] = [x + Math.cos(facing) * out, y + Math.sin(facing) * out];
+    if (nearestWay(px, py, z) >= FALLS.armour.radius + BODY_RADIUS + PLACING.at(-1)!.room) placed.push({ kind: 'armour', at: { x: px, y: z, z: -py }, turn: facing - Math.PI / 2, room });
+  }
 
   for (const { round, at, length } of walked) {
-    const { room: free, every, pairs } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
+    const { room: free, every, pairs, wayIn, things } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
     let tried = 0;
-    for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < MOST; s += STEP) {
+    for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < suits.length + MOST; s += STEP) {
       if (++tried % 2 === 0) yield;
       const on = at(s);
       const room = rooms.get(on.room);
@@ -153,8 +172,8 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
           .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
         const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6
-          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, APART.things) && isApart(x, y, starts, APART.starts)
-          && isClearOfDoors(x, y, on.room, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
+          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, starts, APART.starts)
+          && isClearOfDoors(x, y, on.room, radius, wayIn) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
         if (!best) return undefined;
         const spot = { x: best.x, y: floor, z: -best.y };
         // Armour looks at whoever comes by.
@@ -164,7 +183,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
 
       const first = put();
       if (!first) continue;
-      if (rng() < pairs && placed.length < MOST) put(first);
+      if (rng() < pairs && placed.length < suits.length + MOST) put(first);
       s += every * (0.75 + 0.5 * rng());
     }
   }

@@ -48,9 +48,11 @@ interface Flying {
 const SHARDS = 9;
 /** How long a lid rings, and a helmet rolls. */
 const RINGS = 1.7;
-const ROLLS = 1.9;
+const ROLLS = 2.6;
+/** What rolls sets off at this. */
+const ROLLS_AT = metres(3);
 
-export function fallOf(placed: Placed, away: readonly [number, number], hard: number, lean: number, level: Level, rng: Rng): Strewn {
+export function fallOf(placed: Placed, away: readonly [number, number], hard: number, lean: number, level: Level, rng: Rng, onward: readonly [number, number] = away): Strewn {
   const some = (size: number) => size * (2 * rng() - 1);
   const from = standing(placed, lean, away);
   const flying: Flying[] = FALLS[placed.kind].pieces.map((piece, i) => ({
@@ -143,19 +145,19 @@ export function fallOf(placed: Placed, away: readonly [number, number], hard: nu
           if (one.vy > FALL.rests * 2 && one.bounces < 4) continue;
           one.vy = 0;
           [one.state, one.since] = [one.piece.goes === 'rolls' ? 'rolls' : one.piece.goes === 'rings' ? 'rings' : 'lies', 0];
-          // What rolls goes on in a curve.
+          // What rolls goes on the way that whoever did it was going, past them and ahead, in a slight curve.
           if (one.state === 'rolls') {
-            const speed = Math.max(metres(0.7), Math.hypot(one.vx, one.vz) * 1.3);
-            const way = Math.atan2(one.vx, one.vz);
+            const way = Math.atan2(onward[0], onward[1]) + some(0.12);
+            const speed = ROLLS_AT * (0.4 + 0.6 * hard);
             [one.vx, one.vz] = [Math.sin(way) * speed, Math.cos(way) * speed];
           }
           one.spin = [0, 0, 0, 0];
         } else if (one.state === 'rolls') {
           const left = Math.max(0, 1 - one.since / ROLLS);
-          const curve = about(0, 1, 0, seconds * 1.1);
+          const curve = about(0, 1, 0, seconds * 0.25);
           const [vx, , vz] = turned(curve, one.vx, 0, one.vz);
           const speed = Math.hypot(vx, vz);
-          [one.vx, one.vz] = [vx * (1 - seconds * 0.9), vz * (1 - seconds * 0.9)];
+          [one.vx, one.vz] = [vx * (1 - seconds * 0.5), vz * (1 - seconds * 0.5)];
           goOn(one, seconds * left);
           if (speed > 1e-6) one.turn = times(about(vz / speed, 0, -vx / speed, ((speed * left) / one.lies) * seconds), one.turn);
           if (left > 0) continue;
