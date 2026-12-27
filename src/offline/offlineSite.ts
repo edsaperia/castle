@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { transformWithOxc, type Plugin } from 'vite';
+import { SITES, type Site } from '../site/sites.ts';
 import { drawHomeScreenIcon } from './homeScreenIcon.ts';
 
 /** The pages' own background, which is also the colour of the sky while the castle is built. */
@@ -14,9 +15,9 @@ const hashOf = (...parts: (string | Buffer)[]) => {
   return hash.digest('hex');
 };
 
-const manifest = (base: string) => ({
-  name: 'Castle',
-  short_name: 'Castle',
+const manifest = (base: string, name: string) => ({
+  name,
+  short_name: name,
   lang: 'en',
   id: base,
   start_url: base,
@@ -33,8 +34,11 @@ const manifest = (base: string) => ({
  * Makes the built site work with no connection and sit on a phone's home screen: every page is given the
  * head it needs, and once everything is written, a service worker is made that knows every file of it.
  * `npm run dev` has none of this. How it works: docs/OFFLINE.md.
+ *
+ * A site of another name than the castle's is called by it on its pages too, and tells its deploy in `commit.txt` which
+ * commit it is from.
  */
-export function offlineSite(): Plugin[] {
+export function offlineSite(site: Site = SITES.castle, commit = 'not deployed'): Plugin[] {
   let base = '/';
   let folder = '';
   return [
@@ -44,7 +48,13 @@ export function offlineSite(): Plugin[] {
       transformIndexHtml: {
         // Before Vite reads the pages, so that it builds the script like their own.
         order: 'pre',
-        handler: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/offline/keepOffline.ts' }, injectTo: 'body' }],
+        handler: (html, { filename }) => ({
+          html: html.replace(/<title>Castle\b/, `<title>${site.name}`),
+          tags: [
+            { tag: 'script', attrs: { type: 'module', src: '/src/offline/keepOffline.ts' }, injectTo: 'body' },
+            ...(site.description && filename.endsWith('/index.html') ? [{ tag: 'meta', attrs: { name: 'description', content: site.description }, injectTo: 'head' as const }] : []),
+          ],
+        }),
       },
     },
     {
@@ -64,14 +74,15 @@ export function offlineSite(): Plugin[] {
             'theme-color': colour,
             'mobile-web-app-capable': 'yes',
             'apple-mobile-web-app-capable': 'yes',
-            'apple-mobile-web-app-title': 'Castle',
+            'apple-mobile-web-app-title': site.name,
             'apple-mobile-web-app-status-bar-style': 'black-translucent',
           }).map(([name, content]) => ({ tag: 'meta', attrs: { name, content } })),
         ].map((tag) => ({ ...tag, injectTo: 'head' as const })),
       },
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(manifest(base)) });
-        for (const size of iconSizes) this.emitFile({ type: 'asset', fileName: iconName(size), source: drawHomeScreenIcon(size) });
+        this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(manifest(base, site.name)) });
+        if (site.isHeist) this.emitFile({ type: 'asset', fileName: 'commit.txt', source: `${commit}\n` });
+        for (const size of iconSizes) this.emitFile({ type: 'asset', fileName: iconName(size), source: drawHomeScreenIcon(size, site.isHeist ? 'crown' : 'castle') });
       },
       writeBundle: {
         order: 'post',
@@ -86,7 +97,7 @@ export function offlineSite(): Plugin[] {
           const source = join(import.meta.dirname, 'serviceWorker.ts');
           const { code } = await transformWithOxc(readFileSync(source, 'utf8'), source, { sourcemap: false });
           const version = hashOf(JSON.stringify(files), code).slice(0, 12);
-          writeFileSync(join(folder, 'service-worker.js'), `const SITE = ${JSON.stringify({ version, files })};\n${code}`);
+          writeFileSync(join(folder, 'service-worker.js'), `const SITE = ${JSON.stringify({ version, cachePrefix: site.cachePrefix, files })};\n${code}`);
         },
       },
     },

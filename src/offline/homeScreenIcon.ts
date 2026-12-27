@@ -64,9 +64,50 @@ function sky(y: number): Colour {
   return [96 + 158 * down, 122 + 84 * down, 168 + 8 * down];
 }
 
-function colourAt(x: number, y: number) {
-  for (let i = picture.length - 1; i >= 0; i--) if (picture[i].covers(x, y)) return picture[i].colour;
-  return sky(y);
+const gold: Colour = [240, 190, 74];
+const goldLit: Colour = [255, 226, 138];
+const goldShade: Colour = [184, 126, 44];
+const ruby: Colour = [186, 44, 62];
+const sapphire: Colour = [62, 104, 178];
+const moon: Colour = [246, 238, 208];
+const nightStone: Colour = [58, 62, 92];
+const nightEdge: Colour = [92, 98, 134];
+const disc = (cx: number, cy: number, radius: number, colour: Colour): Shape => ({ colour, covers: (x, y) => Math.hypot(x - cx, y - cy) < radius });
+/** One point of a crown: a triangle from its foot, as wide as `half` each way, up to its tip. */
+const point = (foot: number, half: number, tip: number, top: number, bottom: number, colour: Colour): Shape =>
+  ({ colour, covers: (x, y) => y >= top && y < bottom && Math.abs(x - (tip + (foot - tip) * ((y - top) / (bottom - top)))) < (half * (y - top)) / (bottom - top) });
+
+/** The heist's: the crown on a battlement, before the moon. */
+const crown: Shape[] = [
+  disc(50, 43, 31, moon),
+  point(35, 9, 28, 34, 60, goldShade),
+  point(65, 9, 72, 34, 60, goldShade),
+  point(50, 12, 50, 25, 60, gold),
+  point(39, 8.5, 38, 32, 60, gold),
+  point(61, 8.5, 62, 32, 60, gold),
+  ...([[28, 33, 2.8], [72, 33, 2.8], [38, 31, 2.8], [62, 31, 2.8], [50, 24, 3.4]] as const).map(([x, y, radius]) => disc(x, y, radius, goldLit)),
+  box(28, 55, 72, 67, gold),
+  box(28, 55, 72, 57, goldLit),
+  box(28, 65, 72, 67, goldShade),
+  disc(50, 61, 3.4, ruby),
+  disc(38, 61, 2.5, sapphire),
+  disc(62, 61, 2.5, sapphire),
+  merlons(-4, 104, 67, 77, 5, nightStone),
+  box(0, 77, 100, 100, nightStone),
+  box(0, 77, 100, 78.5, nightEdge),
+];
+/** A night sky, lighter low down. */
+const night = (y: number): Colour => {
+  const down = Math.min(1, y / 75);
+  return [22 + 34 * down, 26 + 36 * down, 56 + 52 * down];
+};
+
+const PICTURES = { castle: { shapes: picture, behind: sky }, crown: { shapes: crown, behind: night } } as const;
+export type IconPicture = keyof typeof PICTURES;
+
+function colourAt({ shapes, behind }: (typeof PICTURES)[IconPicture], x: number, y: number) {
+  for (let i = shapes.length - 1; i >= 0; i--) if (shapes[i].covers(x, y)) return shapes[i].colour;
+  return behind(y);
 }
 
 function chunk(name: string, data: Buffer) {
@@ -78,8 +119,8 @@ function chunk(name: string, data: Buffer) {
   return Buffer.concat([size, body, check]);
 }
 
-/** The castle's icon for a phone's home screen, as a square PNG with no transparency. */
-export function drawHomeScreenIcon(size: number) {
+/** A site's icon for a phone's home screen, as a square PNG with no transparency: the castle, or the heist's crown. */
+export function drawHomeScreenIcon(size: number, of: IconPicture = 'castle') {
   // Across and down each pixel, to smooth the edges. The large ones need fewer.
   const samples = size < 256 ? 3 : 2;
   const row = size * 3 + 1;
@@ -90,7 +131,7 @@ export function drawHomeScreenIcon(size: number) {
       for (let s = 0; s < samples * samples; s++) {
         const x = (i + ((s % samples) + 0.5) / samples) * 100 / size;
         const y = (j + (Math.floor(s / samples) + 0.5) / samples) * 100 / size;
-        colourAt(x, y).forEach((value, channel) => { sum[channel] += value; });
+        colourAt(PICTURES[of], x, y).forEach((value, channel) => { sum[channel] += value; });
       }
       sum.forEach((value, channel) => { pixels[j * row + 1 + i * 3 + channel] = Math.round(value / samples ** 2); });
     }

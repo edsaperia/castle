@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playEvadeOut } from '../helpers/playEvade.ts';
-import { playShotOut } from '../helpers/playShot.ts';
+import { letBatIn } from '../helpers/playGlide.ts';
+import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -96,8 +97,9 @@ await until('heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
 const own = await read<number>('heist.plan.beats.findIndex(({ game }) => game?.watch)');
 assert.ok(own > 0);
 for (let i = 0; i < 60 && await read<number>('heist.clock.beat') < own; i++) {
-  if (await read('minigames.isPlaying && minigames.playing.run.range !== undefined')) {
-    await playShotOut(page);
+  await letBatIn(page);
+  if (await read('minigames.isPlaying && minigames.playing.who !== "bat"')) {
+    await playOut(page);
     await until('!minigames.isPlaying', 120_000);
   }
   if (!await read('heist.isCutting')) {
@@ -111,6 +113,7 @@ for (let i = 0; i < 60 && await read<number>('heist.clock.beat') < own; i++) {
   await page.waitForTimeout(2000);
 }
 await until(`heist.clock.beat === ${own} && !heist.isCutting`);
+await letBatIn(page);
 assert.equal(await animal(), await read(`heist.plan.beats[${own}].who`));
 assert.equal(await read('minigames.isPlaying'), false);
 const before = await read<number>('heist.clock.elapsed');

@@ -9,7 +9,7 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'evade';
+export type Name = 'climb' | 'shot' | 'glide' | 'evade';
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
@@ -25,6 +25,8 @@ export interface Says { readonly task: string; readonly now?: string; /** What t
 /** A minigame under way. */
 export interface Playing {
   readonly round: Round;
+  /** Which of the crew it takes, by name: one that only the bat can do. Without it, whoever the player is. */
+  readonly who?: string;
   /** Lets one tick of the walk pass. */
   tick(seconds: number, asked: Asked): void;
   readonly body: Body;

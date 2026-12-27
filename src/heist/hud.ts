@@ -8,11 +8,15 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, shown larger, in place of an ordinary line. */ offer?: OfferView }
+
+/** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
+export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
 
 export interface HeistHud {
-  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing. */
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string): void;
+  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
+   * `ending`, at the end, says what was got away with, above the plan's own result. */
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string, ending?: string): void;
   hide(): void;
 }
 
@@ -43,6 +47,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...build());
+    box.classList.toggle('is-offer', key.startsWith('offer'));
     box.classList.remove('faded');
     clearTimeout(fading);
     if (key.startsWith('waiting') || key.startsWith('making')) fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
@@ -65,7 +70,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, told, before) {
+    show(plan, clock, carrying, told, before, ending) {
       if (before === '') {
         // Not what was said before, either, for the picture in which it is next seen.
         [box.hidden, shown] = [true, ''];
@@ -80,6 +85,25 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         if (before) return fill(`waiting ${before}`, () => [line(before), line(`${plan.beats.length} beats`, 'heist-clock')]);
         if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
+      }
+      if (clock.state === 'running' && told?.offer) {
+        // The biggest choice in the game: larger, and plain at a glance.
+        const { held, next, time: inHand, way } = told.offer;
+        const side = (title: string, what: string, className: string) => {
+          const own = document.createElement('div');
+          own.className = `heist-way ${className}`;
+          own.append(line(title, 'heist-way-title'), line(what, 'heist-way-what'));
+          return own;
+        };
+        const sides = document.createElement('div');
+        sides.className = 'heist-ways';
+        sides.append(side('Leave', held, 'is-out'), side('Go deeper', next, 'is-deeper'));
+        return fill(`offer ${told.words} ${way.join('|')} ${inHand}`, () => [
+          line('Leave now, or go deeper?', 'heist-offer-title'),
+          sides,
+          line(inHand, 'heist-offer-time'),
+          ...way.map((words) => line(words, 'heist-offer-way')),
+        ]);
       }
       if (clock.state === 'running') {
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
@@ -110,7 +134,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (clock.state === 'blown') {
         return fill(`blown ${clock.beat}`, () => [line(`The plan is blown: ${lateness(late)}.`), results(), button()]);
       }
-      return fill(`done ${clock.took.length}`, () => [line(`Done, ${lateness(late)}.`), results(), button()]);
+      return fill(`done ${clock.took.length} ${ending ?? ''}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(`Done, ${lateness(late)}.`), results(), button()]);
     },
     hide() {
       box.hidden = true;

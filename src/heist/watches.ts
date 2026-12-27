@@ -46,7 +46,7 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
   const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
   for (const round of new Set(beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    const ways = beats.flatMap((beat, i) => (i > 0 && beat.round === round && !beat.game ? throughs(beat, graph).map((through) => ({ beat, i, through, order: rng() })) : []))
+    const ways = beats.flatMap((beat, i) => (i > 0 && beat.round === round && !beat.game && !beat.comesIn ? throughs(beat, graph).map((through) => ({ beat, i, through, order: rng() })) : []))
       .filter(({ through }) => !taken.has(through.room)).sort((a, b) => a.order - b.order).slice(0, MOST);
     search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {
       for (const { beat, i, through } of ways) {

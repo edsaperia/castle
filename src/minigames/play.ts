@@ -24,8 +24,11 @@ export interface MinigamePlay {
   open(castle: OpenCastle, sky: Sky): void;
   /** Begins one in the castle being walked in, by its name or as it has been laid out already, in one room of it if one is named. `done` is told how it went. False if the castle has no place for it. */
   begin(which: string | ((castle: OpenCastle) => Playing), round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void, room?: string): boolean;
-  /** Begins one that is laid out already. It is drawn, but stands still until `isHeld` is set to false. */
-  hold(laid: (castle: OpenCastle) => Playing, done: (result: MinigameResult, ends: Spot) => void): void;
+  /**
+   * Begins one that is laid out already. It is drawn, but stands still until `isHeld` is set to false. With `isSeen`, it has the
+   * body and the camera from the first, for a picture that cuts to it.
+   */
+  hold(laid: (castle: OpenCastle) => Playing, done: (result: MinigameResult, ends: Spot) => void, isSeen?: boolean): void;
   isHeld: boolean;
   stop(): void;
   /** Lets time pass in the walk, with the minigame moving the player. `turned` is how far a swipe or the mouse has turned since the last picture. */
@@ -74,6 +77,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let isHeld = false;
   /** Begun while the player walks, it may go on from where they are. */
   let isJoining = false;
+  /** Held, it is seen as it will begin. */
+  let isSeen = false;
   /** Presses are heeded from this moment on. */
   let heedsFrom = 0;
   const held = new Set<string>();
@@ -148,7 +153,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   }
 
   return {
-    get isPlaying() { return playing !== undefined && playing.result === undefined && !isHeld; },
+    get isPlaying() { return playing !== undefined && playing.result === undefined && (!isHeld || isSeen); },
     get playing() { return playing; },
     pace: 1,
     open(next, sky) {
@@ -158,8 +163,9 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       alone();
     },
     begin, stop,
-    hold(laid, done) {
+    hold(laid, done, seen = false) {
       stop();
+      isSeen = seen;
       [last, back, near] = [undefined, 0, 0];
       playing = castle && laid(castle);
       [told, isHeld, isPressed] = [done, true, false];
@@ -178,7 +184,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
-        own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch });
+        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch });
         [isPressed, left, up] = [false, 0, 0];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
@@ -201,8 +207,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     get doing() { return playing?.body.doing ?? {}; },
     get facing() { return playing?.body.walks ? undefined : playing?.body.yaw ?? 0; },
     view(own, seconds) {
-      if (playing && !playing.result && !isHeld) {
+      if (playing && !playing.result && (!isHeld || isSeen)) {
         last = playing.camera(seconds);
+        // From somewhere far off, or somebody else, it is a cut.
+        if (before && Math.hypot(last.x - before.x, last.y - before.y, last.z - before.z) > FURTHEST_BACK) near = 0;
         if (near > 0 && before) {
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));

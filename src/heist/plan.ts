@@ -65,6 +65,8 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch };
+  /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
+  comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
   /** Seconds, from the end of the beat before (or the gate, for the first). */
   target: number;

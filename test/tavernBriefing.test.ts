@@ -72,6 +72,15 @@ describe('how it went', () => {
     ]);
   });
 
+  it('after leaving or a scramble, says what came of it in a few words, what was carried out with its worth, and what each did', () => {
+    // A salt cellar (15) and a reliquary (35): 50 in all. 45 of 50 and 70 of 60: 5 s behind.
+    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 50.', headline: 'Out after round 2 of 3.', carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['The fox took the reliquary.'] };
+    const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
+    expect(words).toBe('Out after round 2 of 3. 5 s behind.');
+    expect(haul).toEqual({ things: [{ name: 'Golden salt cellar', worth: 15 }, { name: 'Reliquary', worth: 35 }], worth: 50 });
+    expect(deeds).toEqual(['The fox took the reliquary.']);
+  });
+
   it('says a plan was blown, by how much, and leaves the beats that were not done without a time', () => {
     const { words, beats } = outcomeOf(PLAN, { state: 'blown', beat: 1, elapsed: 90, took: [50] }, NAMES);
     expect(words).toBe('The plan is blown: 30 s behind.');

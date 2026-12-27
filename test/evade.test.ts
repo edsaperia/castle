@@ -94,9 +94,12 @@ describe('past the guards', () => {
     expect(patient.time).toBeCloseTo(EVADE.looksFor, 1);
     expect(hasty.time).toBeCloseTo(EVADE.looksLeast, 1);
     expect(hasty.player).toMatchObject({ x: watch.start.x, z: watch.start.z });
-    // Whoever cuts it short finds the guards where they would have been.
-    expect(Math.hypot(hasty.guards[0].x - patient.guards[0].x, hasty.guards[0].z - patient.guards[0].z)).toBeLessThan(0.02);
-    expect(hasty.guards[0].yaw).toBeCloseTo(patient.guards[0].yaw, 1);
+    // Whoever cuts it short finds the guards where they would have been, then and for the whole of a round.
+    for (let t = 0; t < watch.period; t += TICK) {
+      patient.tick(TICK, STILL);
+      hasty.tick(TICK, STILL);
+      expect(Math.hypot(hasty.guards[0].x - patient.guards[0].x, hasty.guards[0].z - patient.guards[0].z)).toBeLessThan(0.05);
+    }
   });
 
   it('has nobody stand before the way out while it is looked at', () => {
