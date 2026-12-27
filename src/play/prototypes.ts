@@ -20,6 +20,10 @@ export interface Prototypes {
   advance(walk: Walk, seconds: number, wish: Wish): void;
   /** For the browser checks and the debug report. */
   readonly abilities: Abilities | undefined;
+  /** A press of the jump button: true if it is a jump, false if it let go of a hold instead. */
+  jump(): boolean;
+  /** Whether the crossbow is raised to aim down its sights. */
+  readonly isAiming: boolean;
 }
 
 /** Where the player's body is seen from, when it is not from its own eyes: in third person (docs/FOX.md). */
@@ -28,6 +32,8 @@ export interface Eyes {
   aim(): View | undefined;
   /** The body's own eye, turned the way the body faces, while the body is drawn: what it holds is before that. */
   body(): View | undefined;
+  /** Where the body holds what it carries, while it is drawn. */
+  paws(): { x: number; y: number; z: number } | undefined;
   /** Where a crown sits on the body, while it is drawn. */
   head?(): THREE.Object3D | undefined;
 }
@@ -87,12 +93,14 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
       view?.drawing.dispose();
       view = { stage, drawing: createPlayView(stage) };
     }
-    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body(), eyes?.head?.());
+    view.drawing.draw(abilities, walk.view(), seconds, eyes?.body(), { paws: eyes?.paws(), head: eyes?.head?.(), isAiming: controls.isAiming });
   });
 
   return {
     get isOn() { return isOn; },
     get abilities() { return abilities; },
+    get isAiming() { return controls.isAiming; },
+    jump: () => controls.jump(),
     enter(next) {
       castle = next;
       abilities = undefined;

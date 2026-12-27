@@ -7,8 +7,10 @@ import type { Point } from '../grid/grid';
 import { HOUSES } from '../materials/flags';
 import { REACH } from '../props/cloths';
 import { metres } from '../scale';
+import { BUTTRESS_WIDTH, standingUp } from './buttresses';
 import { chanceOf } from './chance';
 import type { DressedCastle } from './dressCastle';
+import { away, strip } from './footprint';
 import { FLOOR, HALF_WALL, PIER, wayThrough } from './measures';
 import type { Place } from './meshData';
 import { FINIAL_TOP, PINNACLE, SPIRE_PROFILE, spireShape, type SpireShape } from './roofs';
@@ -86,7 +88,7 @@ const MOST_OVERHEAD = 5;
 type Chance = (name: string) => number;
 
 /** What it needs of a castle: its walls and roofs, and the lamps in its halls. */
-type Hangable = Pick<DressedCastle, 'plan' | 'storeys' | 'roofs' | 'windows' | 'onWalls' | 'wideCeilings' | 'lamps'>;
+type Hangable = Pick<DressedCastle, 'plan' | 'storeys' | 'roofs' | 'windows' | 'onWalls' | 'wideCeilings' | 'lamps' | 'buttresses'>;
 
 export function placeCloths(dressed: Hangable): CastleCloths {
   const chance = chanceOf(dressed.plan.seed);
@@ -190,7 +192,11 @@ export function couldTouch(a: FlownCloth, b: FlownCloth): boolean {
   return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < Math.max(a.width, b.width) + SPARE;
 }
 
-function flyFromTops({ plan, storeys, roofs }: Hangable, chance: Chance): FlownCloth[] {
+function flyFromTops({ plan, storeys, roofs, buttresses }: Hangable, chance: Chance): FlownCloth[] {
+  const upright = standingUp(buttresses);
+  /** Whether a cloth could blow against a buttress, a flying one or a pinnacle, or its pole stands in one. */
+  const couldBlowOn = ({ at: [x, y, foot], pole, width, height }: FlownCloth) => upright.some(({ from, to, low, high }) =>
+    low < foot + pole + SPARE && high > foot + pole - height - width * Math.sin(REACH.limp) - SPARE && away(strip(from, to, BUTTRESS_WIDTH / 2), [x, y]) < width + SPARE);
   const shapeOf = (cell: string) => spireShape(cell, cell === plan.crown.cell, chance);
   const tops = new Tops(storeys, roofs, shapeOf);
   const flown: FlownCloth[] = [];
@@ -199,7 +205,7 @@ function flyFromTops({ plan, storeys, roofs }: Hangable, chance: Chance): FlownC
     for (const width of lengths) {
       const height = kind === 'Flag' ? width / FLAG.long : width * PENNANT.high * (on === 'spire' ? 1 : 1.3);
       const cloth: FlownCloth = { kind, on, at, width, height, house, pole: poleOf ?? height + CLEAR_POLE };
-      if (flown.some((other) => couldTouch(cloth, other)) || !fliesClear(tops, cloth)) continue;
+      if (flown.some((other) => couldTouch(cloth, other)) || couldBlowOn(cloth) || !fliesClear(tops, cloth)) continue;
       flown.push(cloth);
       return;
     }

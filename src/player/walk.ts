@@ -40,16 +40,20 @@ export function createWalk(level: Level, start: Player): Walk {
   let [lagBefore, lag] = [0, 0];
   // How far the eye is down for a crouch, before and after the last tick.
   let [lowBefore, low] = [0, 0];
+  /** A jump pressed in a picture too short for a tick waits for the next tick. */
+  let isJumpWaiting = false;
 
   return {
     get player() { return player; },
     look(left, up) { player = look(player, left, up); },
     advance(seconds, wish, own) {
       waiting += Math.min(seconds, LONGEST_CATCH_UP);
+      if (wish.jump) isJumpWaiting = true;
       while (waiting >= TICK - 1e-9) {
         waiting -= TICK;
         [before, lagBefore] = [player, lag];
-        player = own ? own(player) : tick(level, player, wish);
+        player = own ? own(player) : tick(level, player, { ...wish, jump: isJumpWaiting });
+        isJumpWaiting = false;
         const step = before.standing && player.standing ? player.y - before.y : 0;
         lag = Math.min(STEP_HEIGHT, Math.max(-STEP_HEIGHT, lag - step)) * EYE_LAG;
         lowBefore = low;

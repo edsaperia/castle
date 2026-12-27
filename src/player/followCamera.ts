@@ -24,6 +24,10 @@ export const FOLLOW = {
   /** With less room than this on the line it is at the eye; it comes back out only with `roomy`. */
   tight: metres(0.7),
   roomy: metres(1),
+  /** Aiming down the crossbow's sights: close over the right shoulder, looking exactly where the player does. */
+  aim: { behind: metres(1.2), right: metres(0.5), above: metres(0.2) },
+  /** How quickly it closes in to aim and goes back: the share still to go after a second. */
+  aiming: Math.exp(-6),
   /** How quickly it eases back out once there is room again: the share still to go after a second. */
   easeOut: Math.exp(-3),
 } as const;
@@ -35,8 +39,8 @@ export interface FollowView extends View {
 }
 
 export interface FollowCamera {
-  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture. */
-  follow(eye: View, seconds: number): FollowView;
+  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not. */
+  follow(eye: View, seconds: number, isAiming?: boolean): FollowView;
 }
 
 /** Steps along the line, as a share of the clearance; the edge is then found more closely by halves. */
@@ -73,18 +77,23 @@ export function createFollowCamera(level: Level): FollowCamera {
   /** How far out the camera is, as a share of the whole line, and whether it is at the eye. */
   let shown: number | undefined;
   let isFirstPerson = false;
+  /** How far in to the aim it has come, 0 to 1. */
+  let aim = 0;
 
   return {
-    follow(eye, seconds) {
+    follow(eye, seconds, isAiming = false) {
+      aim = (isAiming ? 1 : 0) - ((isAiming ? 1 : 0) - aim) * FOLLOW.aiming ** seconds;
+      const between = (out: number, closer: number) => out + (closer - out) * aim;
+      const [behind, right, above] = [between(FOLLOW.behind, FOLLOW.aim.behind), between(FOLLOW.right, FOLLOW.aim.right), between(FOLLOW.above, FOLLOW.aim.above)];
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + FOLLOW.pivot, eye.z] as const;
       // Back along the way the player looks, then to the right of it and up.
       const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
       const back = [sin * Math.cos(pitch), -Math.sin(pitch), cos * Math.cos(pitch)];
       const way = [
-        back[0] * FOLLOW.behind + cos * FOLLOW.right,
-        back[1] * FOLLOW.behind + FOLLOW.above,
-        back[2] * FOLLOW.behind - sin * FOLLOW.right,
+        back[0] * behind + cos * right,
+        back[1] * behind + above,
+        back[2] * behind - sin * right,
       ] as const;
       const length = Math.hypot(...way);
       const free = freeShare(level, pivot, way);
@@ -97,7 +106,7 @@ export function createFollowCamera(level: Level): FollowCamera {
         x: pivot[0] + way[0] * shown,
         y: pivot[1] + way[1] * shown,
         z: pivot[2] + way[2] * shown,
-        yaw, pitch: Math.max(-STEEPEST_LOOK, pitch - FOLLOW.tilt), distance: shown * length, isFirstPerson,
+        yaw, pitch: Math.max(-STEEPEST_LOOK, pitch - FOLLOW.tilt * (1 - aim)), distance: shown * length, isFirstPerson,
       };
     },
   };

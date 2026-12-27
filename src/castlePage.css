@@ -378,13 +378,16 @@ body:has(#diagnostic) #making {
   }
 }
 
-/* Crouching, on a phone: a round button in the bottom right corner, beside the prototypes' when they are on. C on a keyboard. */
-#crouch {
+/* Crouching and jumping, on a phone: round buttons in the bottom right corner, beside the prototypes' when they are on.
+   C and Space on a keyboard. */
+#crouch,
+#jump {
   display: none;
 }
 
 @media (pointer: coarse) {
-  body:not(.making) #crouch {
+  body:not(.making) #crouch,
+  body:not(.making) #jump {
     position: fixed;
     z-index: 2;
     right: calc(12px + env(safe-area-inset-right));
@@ -406,8 +409,16 @@ body:has(#diagnostic) #making {
     -webkit-tap-highlight-color: transparent;
   }
 
+  body:not(.making) #jump {
+    right: calc(12px + 56px + 10px + env(safe-area-inset-right));
+  }
+
   body.playing:not(.making) #crouch {
     right: calc(12px + 2 * 56px + 2 * 10px + env(safe-area-inset-right));
+  }
+
+  body.playing:not(.making) #jump {
+    right: calc(12px + 3 * 56px + 3 * 10px + env(safe-area-inset-right));
   }
 
   body:not(.making) #crouch.held {

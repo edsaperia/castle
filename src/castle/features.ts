@@ -5,6 +5,7 @@ import type { CastleFeature, Made, MadeOnLand } from './feature';
 import type { Furnishings } from './furnish';
 import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
+import { buttresses } from './features/buttresses';
 import { chapel } from './features/chapel';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
@@ -49,6 +50,7 @@ export const FEATURES: readonly AnyFeature[] = [
   lamps,
   doors,
   railings,
+  buttresses,
   chapel,
   furnishings,
   garden,

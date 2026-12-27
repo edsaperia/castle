@@ -149,6 +149,32 @@ describe('the camera behind the fox', () => {
   });
 });
 
+describe('aiming down the sights', () => {
+  // Aiming, it wants to be 1.2 m (0.6) behind, 0.5 m (0.25) to the right and 0.2 m (0.1) above, so 0.6576 from the
+  // pivot, and it looks exactly where the player does, so that the crosshair is true.
+  it('closes in over the right shoulder, and looks where the player does', () => {
+    const camera = createFollowCamera(createMeshLevel([floor]));
+    let seen = camera.follow(eyeOf(0, 0, 0), 0, true);
+    for (let i = 0; i < 120; i++) seen = camera.follow(eyeOf(0, 0, 0), 1 / 60, true);
+    expect(seen.x).toBeCloseTo(0.25, 3);
+    expect(seen.y).toBeCloseTo(0.875, 3);
+    expect(seen.z).toBeCloseTo(0.6, 3);
+    expect(seen.distance).toBeCloseTo(0.6576, 3);
+    expect(seen.pitch).toBeCloseTo(0, 5);
+  });
+
+  it('goes there smoothly, and back out when the aim is let go', () => {
+    const camera = createFollowCamera(createMeshLevel([floor]));
+    for (let i = 0; i < 60; i++) camera.follow(eyeOf(0, 0, 0), 1 / 60);
+    const first = camera.follow(eyeOf(0, 0, 0), 1 / 60, true);
+    expect(first.distance).toBeLessThan(1.432);
+    expect(first.distance).toBeGreaterThan(1.3);
+    let seen = first;
+    for (let i = 0; i < 120; i++) seen = camera.follow(eyeOf(0, 0, 0), 1 / 60, false);
+    expect(seen.distance).toBeCloseTo(1.432, 2);
+  });
+});
+
 describe('the camera on a spiral stair', () => {
   const H = 1.2071067811865475;
   const OCTAGON: Point[] = [[H, -0.5], [H, 0.5], [0.5, H], [-0.5, H], [-H, 0.5], [-H, -0.5], [-0.5, -H], [0.5, -H]];
