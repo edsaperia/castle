@@ -130,7 +130,8 @@ let cutCopied: boolean | undefined;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
-  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [];
+  // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
+  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
   for (const { who, at } of others) {
     let one = waiting.get(who);
@@ -731,6 +732,8 @@ Object.assign(window, {
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
     cut: () => ({ copied: cutCopied, copy: cutView.copy, isPlaying: cutView.isPlaying, progress: cutView.progress }),
+    /** Who of the crew is drawn besides the player. */
+    drawn: () => [...waiting].filter(([, { figure }]) => figure.object.visible).map(([who]) => who),
     /** Puts the cut playing part of its way, to look at it: with the castle held, it stays there. */
     seekCut(t: number) { cutView.seek(t); },
     minigames,
