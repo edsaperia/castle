@@ -19,12 +19,13 @@ export function saysNow(run: BankRun): string | undefined {
     if (latest.kind === 'rang') return 'The bell! They heard that.';
     if (latest.kind === 'so close') return 'So close!';
     if (latest.kind === 'missed') return happenings.at(-2)?.kind === 'so close' ? 'So close!' : 'Wide.';
-    if (latest.kind === 'nothing there') return 'Nothing there to bounce off. Find a shield.';
+    if (latest.kind === 'nothing there' && !run.isOnShield) return 'Nothing there to bounce off. Find a shield.';
   }
   if (flight) return undefined;
-  const isFirst = !happenings.some(({ kind }) => kind === 'loosed');
-  if (run.isOn) return run.isHeld ? 'Gold: let go!' : 'Gold. Hold, then let go.';
-  if (isFirst || bank.round === 1) return run.isOnShield ? 'Off the shield and on to the rope. Hold to aim finely, let go to shoot.' : 'Point at a shield.';
+  const loosed = happenings.filter(({ kind }) => kind === 'loosed').length;
+  if (!run.isOnShield) return loosed ? undefined : 'Point at a shield.';
+  if (!loosed) return run.isHeld ? 'Bring the dots on to a rope, and let go.' : 'Hold, to aim finely.';
+  if (bank.bells.length && loosed === 1) return 'Mind the bell. Past it by a whisker gives a second back.';
   return undefined;
 }
 

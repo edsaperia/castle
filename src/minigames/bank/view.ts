@@ -66,7 +66,11 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
   });
   const dots = add(new THREE.InstancedMesh(keep(new THREE.SphereGeometry(metres(0.035), 6, 5)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false })), DOTS));
   dots.setColorAt(0, new THREE.Color(1, 1, 1));
-  dots.renderOrder = 6;
+  dots.renderOrder = 7;
+  // The same dots, fainter, where a wall is before them.
+  const behind = add(new THREE.InstancedMesh(dots.geometry, keep(new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, fog: false })), DOTS));
+  behind.instanceMatrix = dots.instanceMatrix;
+  behind.renderOrder = 6;
   const bolts = add(new THREE.InstancedMesh(keep(boltShape().scale(2, 2, 1.6)), seen, 24));
   const trail = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.012), metres(0.002), 1, 5).translate(0, -0.5, 0)), keep(new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.5, depthWrite: false, fog: false }))));
   const flash = add(new THREE.Mesh(keep(new THREE.IcosahedronGeometry(metres(0.05), 0)), keep(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false, fog: false }))));
@@ -102,21 +106,23 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
       });
 
       // The dotted line: to the first shield, and only so far after it.
-      dots.count = 0;
+      dots.count = behind.count = 0;
       if (now.line) {
         const { legs, shown } = now.line;
         const first = legs[0].long;
         const end = Math.min(first + shown, legs.reduce((sum, { long }) => sum + long, 0));
-        const isGold = now.isOn;
         for (let far = metres(1.2) + ((time * 0.35) % DOT_EVERY); far < end && dots.count < DOTS; far += DOT_EVERY) {
           const at = placeOn(legs, far);
+          const { x, y, z } = now.camera;
+          if (Math.hypot(at.x - x, at.y - y, at.z - z) < metres(1.6)) continue;
           // It fades towards its end, after the bounce.
           const left = far < first ? 1 : 1 - (far - first) / Math.max(shown, 0.01);
           size.setScalar((far < first ? 0.75 : 0.55 + 0.75 * left) * (now.isHeld ? 1.15 : 1));
-          dots.setColorAt(dots.count, isGold ? white.setHex(0xffc52e) : now.isOnShield ? white.setHex(0xffffff) : white.setHex(0x9aa4b2));
+          dots.setColorAt(dots.count, now.isOnShield ? white.setHex(0xffffff) : white.setHex(0x9aa4b2));
           dots.setMatrixAt(dots.count++, matrix.compose(put(at), turn.identity(), size));
         }
         dots.instanceMatrix.needsUpdate = true;
+        behind.count = dots.count;
         if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
       }
 
@@ -149,6 +155,7 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
     dispose() {
       own.removeFromParent();
       dots.dispose();
+      behind.dispose();
       bolts.dispose();
       for (const one of made) one.dispose();
     },

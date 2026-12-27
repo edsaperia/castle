@@ -5,7 +5,7 @@ import { castIn } from '../../play/bolts';
 import { add, length, lookWay, scale, sub, unit, type Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BANK, CLANG, FINE, FLIES, FURTHEST, HELPS, LOOKS, RIDES, SHOULDER, SHOWN, SWIPE, TURN_RATE, WHISKER, WIDEST } from './measures';
+import { BANK, CLANG, CLOSES, FINE, FLIES, FURTHEST, HEEDS, HELPS, LOOKS, RIDES, SHOULDER, SHOWN, SWIPE, TURN_RATE, WHISKER, WIDEST } from './measures';
 import { lengthOf, meets, pathOf, placeOn, type Leg, type Near } from './path';
 import { cameraAt, turnTo, type Bank } from './place';
 
@@ -28,8 +28,6 @@ export interface BankRun {
   /** The dotted line now: the whole path as it would be, of which only so much is to be drawn; and whether it goes to a shield. */
   readonly line: { readonly legs: readonly Leg[]; readonly shown: number } | undefined;
   readonly isOnShield: boolean;
-  /** Whether it would cut a rope, in the round that shows it. */
-  readonly isOn: boolean;
   readonly isHeld: boolean;
   readonly flight: Flight | undefined;
   /** From 0 to 1: how slow time goes just now. */
@@ -70,10 +68,14 @@ export function startBank(bank: Bank, level: Level): BankRun {
   let flight: { legs: Leg[]; long: number; gone: number; since: number | undefined; nears: (Near & { far: number })[] } | undefined;
   let slow = 0;
   let clang = 0;
+  /** How far the picture has closed in, from 0 to 1. */
+  let closed = 0;
+  /** Since the last ride, while the stick is still pushed from before it. */
+  let ignored: number | undefined;
   /** The way the camera looks as it rides, which turns after the bolt. */
   let rides: Vec | undefined;
   let line: BankRun['line'];
-  let [isOnShield, isOn] = [false, false];
+  let isOnShield = false;
   let result: MinigameResult | undefined;
 
   const tell = (kind: BankKind, at3?: Vec) => {
@@ -96,13 +98,17 @@ export function startBank(bank: Bank, level: Level): BankRun {
   function lay() {
     const legs = pathOf(bank, cuts(), cast, eye, aimed(), turning);
     isOnShield = legs[0].ends === 'shield';
-    isOn = own.shows && legs.at(-1)!.ends === 'rope';
-    line = { legs, shown: isOnShield ? own.line + help() * HELPS.line : 0 };
+    line = { legs, shown: isOnShield ? lengthOf(legs.slice(1, -1)) + own.line + help() * HELPS.line : 0 };
   }
 
   function turn(seconds: number, asked: Asked) {
     const isFine = asked.isHeld;
-    const push = Math.hypot(asked.right, asked.up);
+    let push = Math.hypot(asked.right, asked.up);
+    if (ignored !== undefined) {
+      ignored += seconds;
+      if (push < HEEDS.push || ignored > HEEDS.after) ignored = undefined;
+      else push = 0;
+    }
     // Looking about, gentle pushes are gentler than they are small; aiming finely, the thumb gets just what it asks for.
     const rate = TURN_RATE * (isFine ? 1 : push) * (isFine ? FINE.held : 1) * (isOnShield ? FINE.onShield : 1) * seconds;
     const swipe = SWIPE.share * (isFine ? SWIPE.held : 1);
@@ -140,6 +146,7 @@ export function startBank(bank: Bank, level: Level): BankRun {
       const isCut = now.legs.at(-1)!.ends === 'rope';
       if (now.since < (isCut ? LOOKS.cut : LOOKS.missed)) return;
       flight = rides = undefined;
+      [closed, ignored] = [0, 0];
       if (cutAt.every((at) => at !== undefined) || clock > par * LONGEST) finish();
       return;
     }
@@ -199,6 +206,7 @@ export function startBank(bank: Bank, level: Level): BankRun {
     isHeld = asked.isHeld;
     turn(seconds, asked);
     lay();
+    closed += ((isHeld && isOnShield ? 1 : 0) - closed) * Math.min(1, CLOSES.rate * seconds);
     if (wasHeld && !asked.isHeld) {
       if (isOnShield) {
         const legs = line!.legs as Leg[];
@@ -210,6 +218,7 @@ export function startBank(bank: Bank, level: Level): BankRun {
         }
         flight = { legs, long: lengthOf(legs), gone: 0, since: undefined, nears };
         rides = legs[0].way;
+        loosedFrom = seen;
         tell('loosed');
       } else tell('nothing there');
     }
@@ -227,7 +236,10 @@ export function startBank(bank: Bank, level: Level): BankRun {
     const leg = legs[n];
     const stops = n === legs.length - 1 ? Math.max(start + RIDES.out, long - RIDES.stops) : start + leg.long;
     const eased = Math.min(stops, Math.max(n ? start + RIDES.out : 0, gone - RIDES.behind));
-    const on = placeOn(legs, eased);
+    // From where it was seen as it was loosed, on to the way of the bolt.
+    const joins = Math.min(1, gone / RIDES.behind);
+    const way = placeOn(legs, eased);
+    const on = joins < 1 ? add(loosedFrom, sub(way, loosedFrom), joins) : way;
     const over = eased < RIDES.behind ? 0 : cast(on, { x: 0, y: 1, z: 0 }, RIDES.over * 1.6) ? 0 : RIDES.over;
     const at = { ...on, y: on.y + over };
     const toward = sub(add(leg.from, leg.way, leg.long), at);
@@ -251,12 +263,19 @@ export function startBank(bank: Bank, level: Level): BankRun {
     const at = add(to, way, -far * (1 - 0.06 * ((time / SHOWN) % 1)));
     return { ...at, yaw: Math.atan2(-way.x, -way.z), pitch: Math.atan2(way.y, Math.hypot(way.x, way.z)) };
   }
+  /** Behind the shoulder, and nearer to the shield while the button is held: straight ahead, so that the middle of the picture stays where it is. */
+  function aiming(): Seeing {
+    const from = cameraAt(eye, yaw, pitch);
+    const far = line && isOnShield ? length(sub(add(eye, line.legs[0].way, line.legs[0].long), from)) : 0;
+    return { ...add(from, lookWay(yaw, pitch), far * CLOSES.by * closed), yaw, pitch };
+  }
+  let loosedFrom: Vec = eye;
   let seen: Seeing = { ...cameraAt(eye, yaw, pitch), yaw, pitch };
   function look() {
     const which = showing();
     if (which !== undefined) seen = shown(which);
     else if (flight) seen = riding();
-    else seen = { ...cameraAt(eye, yaw, pitch), yaw, pitch };
+    else seen = aiming();
   }
   lay();
   look();
@@ -272,7 +291,6 @@ export function startBank(bank: Bank, level: Level): BankRun {
     get showing() { return showing(); },
     get line() { return flight || showing() !== undefined ? undefined : line; },
     get isOnShield() { return isOnShield; },
-    get isOn() { return isOn; },
     get isHeld() { return isHeld; },
     get flight() { return flight; },
     get slowed() { return clamp(slow / WHISKER.lasts); },

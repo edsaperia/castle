@@ -189,7 +189,14 @@ function* tryPlace(level: Level, spots: readonly Rope[], feet: Vec, own: BankRou
     const far = length(to);
     return !cast(eye, scale(to, 1 / far), far + metres(0.25)) && [-0.4, -0.2, 0, 0.2].every((off) => !cast(camera, lookWay(side + off, 0), metres(2.2)));
   });
-  if (!isSeen || !ways.every(({ aim }) => { const from = cameraAt(eye, sideOf(eye, aim), 0.05); return isClear(cast, from, aim); })) return undefined;
+  if (!isSeen || !ways.every(({ aim }) => { const from = cameraAt(eye, sideOf(eye, aim), 0.05); 
+    // All of the shield in sight, and not half of it behind a corner.
+    const aside = unit({ x: aim.z - from.z, y: 0, z: from.x - aim.x });
+    return isClear(cast, from, aim) && [-0.6, 0.6].every((by) => {
+      const edge = add(aim, aside, by * own.shield);
+      return !cast(from, wayTo(from, edge), length(sub(edge, from)) - metres(0.1));
+    });
+  })) return undefined;
   return { shields, ropes, bells, feet, yaw, pitch: 0.05, ways };
 }
 

@@ -5,7 +5,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { parOf, startBank, type BankRun } from '../src/minigames/bank/bank';
 import { BANK, BELL, SHOULDER, SHOWN, WHISKER } from '../src/minigames/bank/measures';
 import { faceFor, pathOf, wayTo, type Shield } from '../src/minigames/bank/path';
-import { bankIn, type Bank } from '../src/minigames/bank/place';
+import { bankIn, cameraAt, type Bank } from '../src/minigames/bank/place';
 import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { castIn } from '../src/play/bolts';
 import { fits } from '../src/play/body';
@@ -78,7 +78,7 @@ describe('the bank shot', () => {
     const shown = () => run.line?.shown ?? 0;
     const shoot = (aside: number) => {
       for (let i = 0; i < 900 && !run.flight; i++) {
-        const from = run.camera;
+        const from = cameraAt(eye, run.yaw, run.pitch);
         const side = Math.atan2(from.x - (at.x + aside), from.z - at.z) - run.yaw;
         const up = Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)) - run.pitch;
         const isThere = i > 5 && Math.hypot(side, up) < 0.002;

@@ -2,7 +2,8 @@
 // each miss, as a person does. An instrument for tuning, and for the tests.
 import type { Level } from '../../src/player/level';
 import { startBank, type BankRun } from '../../src/minigames/bank/bank';
-import { sideOf, turnTo, type Bank } from '../../src/minigames/bank/place';
+import { SHOULDER } from '../../src/minigames/bank/measures';
+import { cameraAt, sideOf, turnTo, type Bank } from '../../src/minigames/bank/place';
 import { NOTHING_ASKED, type Asked } from '../../src/minigames/frame';
 import { createRng } from '../../src/rng';
 
@@ -46,7 +47,9 @@ export function banker(name: keyof typeof SKILLS, seed: number): Banker {
       off = { side: normal(rng) * share, up: normal(rng) * share, moment: normal(rng) * skill.moment };
     }
     const { aim, shields } = run.bank.ways[next];
-    const from = run.camera;
+    const { x, y, z } = run.bank.feet;
+    // From behind the shoulder, not from where the picture has closed in to.
+    const from = cameraAt({ x, y: y + SHOULDER, z }, run.yaw, run.pitch);
     const side = turnTo(run.yaw, sideOf(from, aim)) + off.side;
     const up = Math.atan2(aim.y - from.y, Math.hypot(aim.x - from.x, aim.z - from.z)) - run.pitch + off.up;
     const gap = Math.hypot(side, up);

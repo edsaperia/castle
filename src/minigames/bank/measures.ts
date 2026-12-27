@@ -11,11 +11,16 @@ export const SHOULDER = metres(1.5);
 export const CAMERA = { behind: metres(1.35), right: metres(0.7), above: metres(0.45) } as const;
 /** The stick turns the bow this fast at a full push; this share of that with the button held, and while the line is on a shield. */
 export const TURN_RATE = degrees(48);
-export const FINE = { held: 0.22, onShield: 0.4 } as const;
+export const FINE = { held: 0.3, onShield: 0.55 } as const;
 /** A swipe or the mouse turns it by this share of what it turns the view when walking, and by this share of that with the button held. */
 export const SWIPE = { share: 0.4, held: 0.4 } as const;
 /** It turns no further than this from the way it first faces, to the sides and up or down. */
 export const WIDEST = { side: degrees(85), up: degrees(45), down: degrees(35) } as const;
+
+/** With the button held the picture closes in by this share of the way to the shield, this fast. */
+export const CLOSES = { by: 0.2, rate: 6 } as const;
+/** After a ride the stick is heeded again once it has been let go to this, or this many seconds later. */
+export const HEEDS = { push: 0.25, after: 0.6 } as const;
 
 /** How far out from its wall the middle of a shield is. */
 export const SHIELD_OUT = metres(0.32);
@@ -58,16 +63,14 @@ export interface BankRound {
   readonly rope: number;
   /** Bells hung beside the way. */
   readonly bells: number;
-  /** How much of the way after the first bounce the dotted line shows. */
+  /** How much of the way after the last bounce the dotted line shows. */
   readonly line: number;
-  /** Whether the line turns gold when it would cut a rope. */
-  readonly shows: boolean;
 }
 
 export const BANK: Readonly<Record<Round, BankRound>> = {
-  1: { bounces: [1, 1], turning: 0, turns: { by: 0, every: 1 }, first: [metres(3.5), metres(7)], then: [metres(2.5), metres(6)], shield: metres(0.46), rope: metres(0.24), bells: 0, line: metres(3), shows: true },
-  2: { bounces: [1, 1], turning: 0, turns: { by: 0, every: 1 }, first: [metres(3.5), metres(8)], then: [metres(3), metres(7)], shield: metres(0.44), rope: metres(0.2), bells: 1, line: metres(2.2), shows: false },
-  3: { bounces: [1, 1, 1], turning: 1, turns: { by: degrees(6), every: 5 }, first: [metres(3.5), metres(9)], then: [metres(3), metres(8)], shield: metres(0.42), rope: metres(0.18), bells: 1, line: metres(1.9), shows: false },
-  4: { bounces: [1, 1, 2], turning: 1, turns: { by: degrees(7), every: 4.6 }, first: [metres(3.5), metres(9)], then: [metres(3), metres(8)], shield: metres(0.4), rope: metres(0.16), bells: 2, line: metres(1.6), shows: false },
-  5: { bounces: [1, 2, 2], turning: 2, turns: { by: degrees(8), every: 4.2 }, first: [metres(3.5), metres(10)], then: [metres(3), metres(9)], shield: metres(0.38), rope: metres(0.14), bells: 2, line: metres(1.3), shows: false },
+  1: { bounces: [1, 1], turning: 0, turns: { by: 0, every: 1 }, first: [metres(3.5), metres(7)], then: [metres(2.5), metres(6)], shield: metres(0.46), rope: metres(0.24), bells: 0, line: metres(9) },
+  2: { bounces: [1, 1], turning: 0, turns: { by: 0, every: 1 }, first: [metres(3.5), metres(7.5)], then: [metres(3), metres(7)], shield: metres(0.44), rope: metres(0.2), bells: 1, line: metres(3.6) },
+  3: { bounces: [1, 1, 1], turning: 1, turns: { by: degrees(6), every: 5 }, first: [metres(3.5), metres(8)], then: [metres(3), metres(8)], shield: metres(0.42), rope: metres(0.18), bells: 1, line: metres(2.6) },
+  4: { bounces: [1, 1, 2], turning: 1, turns: { by: degrees(7), every: 4.6 }, first: [metres(3.5), metres(8)], then: [metres(3), metres(8)], shield: metres(0.4), rope: metres(0.16), bells: 2, line: metres(2) },
+  5: { bounces: [1, 2, 2], turning: 2, turns: { by: degrees(8), every: 4.2 }, first: [metres(3.5), metres(8.5)], then: [metres(3), metres(9)], shield: metres(0.38), rope: metres(0.14), bells: 2, line: metres(1.5) },
 };

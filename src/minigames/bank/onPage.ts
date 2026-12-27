@@ -28,7 +28,6 @@ function play({ level }: OpenCastle, bank: Bank): Playing & { run: BankRun } {
     get button() { return run.showing !== undefined ? 'On' : run.isHeld ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',
-    get aim() { return run.line && { steady: run.isHeld ? 1 : 0.4, isOn: run.isOn, ready: 1 }; },
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
