@@ -64,7 +64,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   if (railing) {
     const { kind: part, hasBase, way } = railing;
     if (part === 'baluster') return baluster(library, length);
-    return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, { hasBase, ...(way && { way }) });
+    return part === 'post' ? railingPost(library) : part === 'stone' ? stoneBay(library, width) : railings(library, width, way ? { hasBase, way } : { hasBase, tall: length });
   }
   if (door) {
     const { way, hand, isRaised } = door;

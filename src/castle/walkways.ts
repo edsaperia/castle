@@ -9,7 +9,7 @@ import type { Point } from '../grid/grid';
 import { OUTDOORS } from './doors';
 import type { Furnishing, Furnishings } from './furnish';
 import { frameOf, pier } from './halfWall';
-import { FLOOR, HALF_WALL, PARAPET } from './measures';
+import { FLOOR, HALF_WALL, PARAPET, OVER_ROOM } from './measures';
 import type { MeshMaker, Place } from './meshData';
 import { isRoom, pointKey, type Filling, type Side, type Storeys } from './storeys';
 
@@ -24,7 +24,7 @@ const RISER = 0.1;
 const RAIL_IN = 0.08;
 const POST_HALF = 0.065;
 /** How far a stair's stone goes into the ground. */
-const FOOTING = 0.6;
+const GROUND_FOOTING = 0.6;
 
 /** A stretch of balustrade between two places at its foot, and the room it is in, or `OUTDOORS`. */
 export interface RailBay { room: string; from: Place; to: Place }
@@ -80,6 +80,7 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
     return along < 1e-6 ? start : along > lengths[i] - 1e-6 ? end : Math.min(end, Math.max(start, along));
   };
   const pieces = deckOf(walkway);
+  const footing = sides.some(({ edge: [p, q] }) => [p, q].some((at) => storeys.isOverRoom(at, WALKWAY_REACH))) ? OVER_ROOM : GROUND_FOOTING;
 
   for (const { side: i, from, to, low, high } of pieces) {
     const { at } = frames[i];
@@ -98,7 +99,7 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
       maker.face('Carved stone', [place(b, w - LIP, z - DEEP), place(a, w - LIP, z - DEEP), place(a, w + LIP, z - 0.07), place(b, w + LIP, z - 0.07)]);
       maker.face('Carved stone', [place(b, 0, z - DEEP), place(a, 0, z - DEEP), place(a, w - LIP, z - DEEP), place(b, w - LIP, z - DEEP)]);
     };
-    if (Math.abs(high - low) < 1e-6) tread(from, to, low, -FOOTING);
+    if (Math.abs(high - low) < 1e-6) tread(from, to, low, -footing);
     else {
       const steps = Math.round(Math.abs(high - low) / RISER);
       const [up, deep] = [(high - low) / steps, (to - from) / steps];
@@ -106,7 +107,7 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
         const [a, b] = [from + k * deep, from + (k + 1) * deep];
         // Each step is as high as its upper end.
         const top = up > 0 ? low + (k + 1) * up : low + k * up;
-        tread(a, b, top, -FOOTING);
+        tread(a, b, top, -footing);
         const [nose, below] = up > 0 ? [a, top - up] : [b, top + up];
         const riser = [at(nose, 0, below), at(nose, w, below), at(nose, w, top), at(nose, 0, top)];
         maker.face('Carved stone', up > 0 ? riser.reverse() : riser);
@@ -125,7 +126,7 @@ export function buildWalkway(maker: MeshMaker, rails: Rails, room: string, store
       const z = heightAt(i, along);
       if (z === undefined || z < 1e-6 || (atEnd ? endClosed : startClosed)) continue;
       const { at } = frames[i];
-      const foot = isStair ? -FOOTING : z - DEEP;
+      const foot = isStair ? -footing : z - DEEP;
       const face = [at(along, 0, foot), at(along, WALKWAY_REACH, foot), at(along, WALKWAY_REACH, z), at(along, 0, z)];
       maker.face(isStair ? 'Ashlar wall' : 'Carved stone', atEnd ? face : face.reverse());
       if (isStair) continue;

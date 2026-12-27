@@ -27,14 +27,16 @@ export interface Lanes {
 
 const middleOf = (from: Point, to: Point): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 
-export function lanesOf(storeys: Storeys, { floor, cells }: Pick<Room, 'floor' | 'cells'>): Lanes {
+export function lanesOf(storeys: Storeys, room: Pick<Room, 'floor' | 'cells'>): Lanes {
+  const { floor } = room;
+  const cells = storeys.levelCells(room);
   const own = new Set(cells);
   const doorways: Footprint[] = [];
   /** The room's ways, by the cell they are in. */
   const ways: { cell: string; at: Point }[] = [];
   for (const id of cells) {
     for (const side of storeys.cells.get(id)!.sides) {
-      const stand = storeys.standing(floor, id, side);
+      const stand = storeys.roundFloor(floor, id, side);
       if (stand.kind !== 'wall' || !stand.opening) continue;
       const [at, n] = [middleOf(side.from, side.to), leftOf(direction(side.from, side.to))];
       const isGrille = stand.opening.toLowerCase().endsWith('grille');

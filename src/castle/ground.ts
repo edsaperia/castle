@@ -14,7 +14,7 @@ import type { Terrain } from '../terrain/terrain';
 import { carryOn, layApproach, onRoad, type Approach, type Lie } from './approach';
 import { chanceOf } from './chance';
 import { isKept, layGrounds, type Grounds } from './grounds';
-import { entrancesOf, groundFall, inFrame, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, outOfFrame, startOut } from './entrances';
+import { CELL_REACH, entrancesOf, groundFall, inFrame, isUnderEntrance, levelPlaces, moatDepth, moatOf, MOAT_REACHES, MOAT_WATER, outerStone, outOfFrame, startOut } from './entrances';
 import type { Storeys } from './storeys';
 
 export interface CastleGround {
@@ -92,8 +92,6 @@ export function turnFor(terrain: Terrain): number {
 const PAST_MOAT = 0.8;
 /** A moat runs out before it comes to a river or a gorge: it is gone this near to the bank, and whole so much further away. */
 const MOAT_ENDS = { short: 1, over: 4 };
-/** From a cell's middle to about where its walls stand. */
-const CELL_REACH = 1.1;
 /** The road's bed is this wide either side of its middle, and runs out to the land's own height by the second distance.
  * It is sunk a little under the paving, but not at the gate's end, where the land is level: that comes over so many treads. */
 const BED = { flat: 2.4, out: 5.5, sunk: 0.06, over: 5 };

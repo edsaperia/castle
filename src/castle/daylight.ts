@@ -8,6 +8,8 @@ export interface LightSource {
   /** The level way into the room, of length 1. */
   inward: readonly [number, number];
   area: number;
+  /** It is in the ceiling, and shines down. */
+  isOverhead?: boolean;
 }
 
 /** A way between two rooms: it is a source in each, as bright as the other room is there. */
@@ -35,7 +37,7 @@ function from(source: LightSource, place: Place, normal: Place | null): number {
   const distance = Math.sqrt(square);
   // How squarely the face looks at the source, and the source at the face; stone all round throws some light back.
   const facing = normal ? Math.max(0, (dx * normal[0] + dy * normal[1] + dz * normal[2]) / distance) * 0.8 + 0.2 : 0.7;
-  const shining = Math.max(0, -(dx * inward[0] + dy * inward[1]) / distance) * 0.8 + 0.2;
+  const shining = Math.max(0, (source.isOverhead ? dz : -(dx * inward[0] + dy * inward[1])) / distance) * 0.8 + 0.2;
   return (STRENGTH * area * facing * shining) / (square + area);
 }
 

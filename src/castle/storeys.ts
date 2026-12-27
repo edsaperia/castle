@@ -4,6 +4,7 @@ import { distance } from '../architecture/plan';
 import { planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
 import type { FloorPlan, Opening, Room } from '../floorplan/floorPlan';
 import { cutAt, H, type CutMap, type Point } from '../grid/grid';
+import { FLOOR } from './measures';
 import { withOpenWells } from './wells';
 
 export type { PlanCell, Side };
@@ -56,12 +57,33 @@ const samePoint = (p: Point, q: Point) => distance(p, q) < 1e-6;
 const isEdge = ([p, q]: readonly [Point, Point], { from, to }: Side) =>
   (samePoint(p, from) && samePoint(q, to)) || (samePoint(p, to) && samePoint(q, from));
 
+/** A cell of a sunken hall. */
+export interface SunkenCell {
+  /** How far its hall's floor is under the ground floor. */
+  readonly depth: number;
+  /** The steps in it, if it has some: they go down from a door on one of its sides to its opposite side. */
+  readonly steps?: { readonly door: Side; readonly foot: Side };
+}
+
+/** A place, and eight round it. */
+const ROUND = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
+/** The side that steps go down from, and the opposite one. */
+function stepsFrom({ sides, centre: [x, y] }: PlanCell, edge: readonly [Point, Point]): { door: Side; foot: Side } {
+  const opposite = edge.map(([ex, ey]): Point => [2 * x - ex, 2 * y - ey]) as [Point, Point];
+  return { door: sides.find((side) => isEdge(edge, side))!, foot: sides.find((side) => isEdge(opposite, side))! };
+}
+
 export class Storeys {
   /** The plan, with each open stairwell made one room. */
   readonly plan: FloorPlan;
   readonly cells: ReadonlyMap<string, PlanCell>;
   /** The highest floor with anything on it. Bare towers and the top room's height can go past the plan's floors. */
   readonly highest: number;
+  /** The lowest: 1, or below that in a castle with rooms below ground. */
+  readonly lowest: number;
+  /** The cells of sunken halls, by id. */
+  readonly sunken: ReadonlyMap<string, SunkenCell>;
   private readonly fillings = new Map<string, Filling>();
   private readonly openings = new Map<string, Opening>();
   private readonly cuts: CutMap;
@@ -88,6 +110,11 @@ export class Storeys {
       for (let i = 0; i < floorsHigh; i++) for (const cell of room.cells) this.fillings.set(`${room.floor + i} ${cell}`, room);
     }
     this.highest = highest;
+    this.lowest = plan.underground?.lowest ?? 1;
+    this.sunken = new Map((plan.underground?.sunkenHalls ?? []).flatMap(({ room, depth, steps }) => plan.rooms.find(({ id }) => id === room)!.cells.map((id) => {
+      const edge = steps.find(({ cell }) => cell === id)?.edge;
+      return [id, { depth, steps: edge && stepsFrom(this.cells.get(id)!, edge) }] as const;
+    })));
     for (const { kind, bottom, top, over } of plan.stairs) {
       if (kind !== 'flight') continue;
       for (const [{ floor, cell }, beside] of [[bottom, over![0]], [top, over!.at(-1)!]] as const) this.flightEnds.add(`${floor} ${cell} ${beside}`);
@@ -99,7 +126,43 @@ export class Storeys {
   }
 
   at(floor: number, cell: string | undefined): Filling {
-    return cell === undefined ? undefined : this.fillings.get(`${floor} ${cell}`);
+    if (cell === undefined) return undefined;
+    // Below ground all else is earth, which is as good as stone, but for a river or a gorge.
+    return this.fillings.get(`${floor} ${cell}`) ?? (floor < 1 && this.lowest < 1 && this.cells.has(cell) && !this.channel.has(cell) ? 'solid' : undefined);
+  }
+
+  /** Which floor someone is on, by the height of their feet over the plan's ground. The floor of a sunken hall is the ground floor's. */
+  floorAt(feet: number, cell: string | undefined): number {
+    const floor = Math.floor(feet / FLOOR + 0.2) + 1;
+    return floor === 0 && cell !== undefined && this.sunken.has(cell) ? 1 : floor;
+  }
+
+  /** What is round someone whose feet are at a place in the drawing's coordinates. */
+  under(x: number, y: number, z: number): Filling {
+    const cell = this.cellAt(x, -z);
+    return this.at(this.floorAt(y, cell), cell);
+  }
+
+  /** How far a room's floor is under the level of its storey. */
+  dropOf({ floor, cells }: Pick<Room, 'floor' | 'cells'>): number {
+    return floor === 1 ? this.sunken.get(cells[0])?.depth ?? 0 : 0;
+  }
+
+  /** The cells of a room's floor that lie level: all of them, but for those with steps down into a sunken hall. */
+  levelCells({ floor, cells }: Pick<Room, 'floor' | 'cells'>): readonly string[] {
+    return floor === 1 && this.sunken.has(cells[0]) ? cells.filter((id) => !this.sunken.get(id)!.steps) : cells;
+  }
+
+  /** What stands on the sides of a level floor: as `standing`, but that the steps down into a sunken hall are a way in at their foot, and a wall along their sides. */
+  roundFloor(floor: number, cell: string, side: Side): Standing {
+    const steps = floor === 1 && side.beyond !== undefined ? this.sunken.get(side.beyond)?.steps : undefined;
+    if (!steps || !this.sunken.has(cell) || this.standing(floor, cell, side).kind !== 'clear') return this.standing(floor, cell, side);
+    return isEdge([steps.foot.from, steps.foot.to], side) ? { kind: 'wall', opening: 'arcade' } : WALL;
+  }
+
+  /** Whether there is a room right under the ground at a place, or within a little of it. */
+  isOverRoom([x, y]: Point, near = 0.1): boolean {
+    return this.lowest < 1 && ROUND.some(([dx, dy]) => this.fillings.has(`0 ${this.cellAt(x + dx * near, y + dy * near)}`));
   }
 
   /** The highest floor a room rises to here. */

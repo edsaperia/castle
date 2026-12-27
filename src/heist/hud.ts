@@ -83,7 +83,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
         if (before) return fill(`waiting ${before}`, () => [line(before), line(`${plan.beats.length} beats`, 'heist-clock')]);
-        if (plan.starts?.length) return fill('inside', () => [line(plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
+        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running' && told?.offer) {

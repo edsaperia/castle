@@ -610,7 +610,10 @@ class Planner {
           }
         }
       }
-      pieces.push({ ...court, id: pieces.length === 0 ? court.id : `${court.id}-${pieces.length + 1}`, cells: group });
+      // Another cloister may have been cut from the same court before.
+      let part = pieces.length + 1;
+      while (part > 1 && [...this.rooms, ...pieces].some(({ id }) => id === `${court.id}-${part}`)) part++;
+      pieces.push({ ...court, id: part === 1 ? court.id : `${court.id}-${part}`, cells: group });
     }
     this.rooms = [...this.rooms.filter((room) => room !== court), own, garden, ...pieces];
     this.fill();

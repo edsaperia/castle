@@ -38,7 +38,7 @@ export const wideHalls = feature({
     for (const room of storeys.plan.rooms) {
       if (!isWideHall(storeys.plan, room)) continue;
       const { piers, springing, rows, bays } = shapeOfHall(storeys.plan, storeys, room);
-      const foot = (room.floor - 1) * FLOOR;
+      const foot = (room.floor - 1) * FLOOR - storeys.dropOf(room);
       const maker = castle.inRoom(room.id);
       const style = shaftStyleOf(room, castle.chance);
       for (const at of piers) {

@@ -229,6 +229,8 @@ export interface Moat {
  * not too steep to climb out of.
  */
 const BANKS = { near: 0.3, wet: 2.05, dry: 1.6 };
+/** From a cell's middle to about where its walls stand. */
+export const CELL_REACH = 1.1;
 /** How far from the castle's stone it reaches. */
 export const MOAT_REACHES = 6.4;
 /** How deep its bed is under the castle's ground, and how high its water stands. No deeper than one can wade: 0.9 m. */

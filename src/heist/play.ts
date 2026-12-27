@@ -390,7 +390,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
     const { storeys } = castle!.dressed;
-    const here = storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z));
+    const here = storeys.under(x, y, z);
     return isRoom(here) ? here.id : undefined;
   };
 
@@ -562,18 +562,21 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), { words: `Meanwhile, the ${next}…`, mood: 'go', arrived: arrived?.words });
         return;
       }
-      if (clock.state === 'running') {
+      // Before they set out, the first line, as the player stands and faces there: told anew each picture, for nothing is done yet.
+      let setting: Guiding | undefined;
+      if (clock.state === 'running' || (clock.state === 'waiting' && playing && before === undefined)) {
         const beat = plan.beats[clock.beat];
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
-        guiding = told.state;
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+        if (clock.state === 'running') guiding = told.state;
+        else setting = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.
-        for (const one of told.cues) if (one !== 'arrived') cue(one);
+        if (clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
       }
       // Blown, the way out is a scramble, and said so.
       const words = guiding && (leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words);
-      hud.show(plan, clock, held(), guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }, before, ending());
+      hud.show(plan, clock, held(), (setting && { words: setting.words, mood: setting.mood }) ?? (guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
     },
     reset: () => reset(),
     endOf(i) {

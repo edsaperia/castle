@@ -3,6 +3,7 @@
 import { direction, leftOf } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import { FLOOR, HALF_WALL } from './measures';
+import type { Frame } from './halfWall';
 import type { MeshMaker, Place } from './meshData';
 
 /** A tilted square's half side. */
@@ -55,6 +56,37 @@ export function openFlight(maker: MeshMaker, guard: Guard, [first, corner, last]
   // The corner's two outer sides.
   const [on, aside] = [direction(first, corner), direction(last, corner)];
   for (const out of [on, aside]) guardSide(guard, corner, out, halfWay);
+}
+
+/** The level floor inside a sunken hall's door, past the piers beside it, and how far short of the cell's far side the steps end. */
+const INSIDE_DOOR = 0.25;
+const SHORT_OF_END = 0.06;
+
+/**
+ * The steps down into a sunken hall over one square cell, from a door in the side it is seen from: `ends` says at each
+ * end of that side whether the steps' own side there is open to the hall.
+ */
+export function sunkenSteps(maker: MeshMaker, guard: Guard, { at, length }: Frame, depth: number, ends: readonly [boolean, boolean]) {
+  const count = Math.round((depth * STEPS * 2) / FLOOR);
+  const [rise, tread] = [depth / count, (length - INSIDE_DOOR - SHORT_OF_END) / (count - 1)];
+  const noseOf = (i: number) => INSIDE_DOOR + i * tread;
+  const level = (from: number, to: number, z: number) => maker.face('Carved stone', [at(0, from, z), at(length, from, z), at(length, to, z), at(0, to, z)]);
+  const cheeks = (from: number, to: number, z: number) => {
+    if (ends[0]) maker.face('Ashlar wall', [at(0, to, -depth), at(0, from, -depth), at(0, from, z), at(0, to, z)]);
+    if (ends[1]) maker.face('Ashlar wall', [at(length, to, -depth), at(length, from, -depth), at(length, from, z), at(length, to, z)].reverse());
+  };
+  level(0, INSIDE_DOOR, 0);
+  cheeks(0, INSIDE_DOOR, 0);
+  for (let i = 0; i < count; i++) {
+    const [nose, z] = [noseOf(i), -(i + 1) * rise];
+    maker.face('Carved stone', [at(length, nose, z), at(0, nose, z), at(0, nose, z + rise), at(length, nose, z + rise)]);
+    level(nose, i < count - 1 ? noseOf(i + 1) : length, i < count - 1 ? z : -depth);
+    if (i < count - 1) cheeks(nose, noseOf(i + 1), z);
+  }
+  ends.forEach((isOpen, k) => {
+    const along = k === 0 ? HALF_CELL - EDGE : length - HALF_CELL + EDGE;
+    if (isOpen) guard(at(along, INSIDE_DOOR, -rise / 2), at(along, noseOf(count - 1), -depth + rise / 2));
+  });
 }
 
 /** A balustrade along one side of a square cell, the side towards `out`. */

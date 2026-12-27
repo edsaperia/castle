@@ -114,7 +114,8 @@ describe('the dentils of a castle', () => {
         expect(isBuilt(storeys.at(floor, inner))).toBe(true);
         expect(isBuilt(storeys.at(floor, outer))).toBe(false);
         if (!isBuilt(storeys.at(floor + 1, inner))) expect(course.foot + DENTIL.high).toBeCloseTo(floor * FLOOR - LEDGE.deep);
-        else expect(storeys.opening(floor, inner!, outer)).toBeDefined();
+        // Over a doorway, or a closed gate.
+        else expect([...storeys.plan.openings, ...storeys.grilles].some((one) => one.floor === floor && one.between.includes(inner!) && one.between.includes(outer!))).toBe(true);
       }
     });
   });
