@@ -23,6 +23,7 @@ import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { LIMITS, type ViewKind } from './player/settings';
 import { createWalk, type View, type Walk } from './player/walk';
+import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createSky } from './sky/sky';
@@ -47,8 +48,13 @@ const prototypes = createPrototypeMode(location.search, (() => { try { return lo
 const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), element('#copy-debug'), {
   aim: () => aimFromBody(),
   body: () => (fox.object.visible ? bodyEye : undefined),
+  paws: () => (fox.object.visible ? fox.pawsAt() : undefined),
   head: () => (fox.object.visible ? fox.attach('head') : undefined),
 });
+// The jump button is also the grab while the prototypes are on (Ed: "jump is also climb").
+controls.gateJump(() => abilities.jump());
+/** What the prototypes have the fox doing, and what was seen of them at the last picture. */
+let seenDoing: Watch = NOTHING_SEEN;
 const guardsPlay = createGuardsPlay(prototypes);
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
@@ -60,6 +66,9 @@ let walk: Walk | undefined;
 const fox = createFoxModel();
 let motion: FoxMotion | undefined;
 let follow: FollowCamera | undefined;
+/** How much nearer things look aiming down the sights, and how much they look so now. */
+const AIM_ZOOM = 1.35;
+let zoom = 1;
 /** Nearer the head than this, the camera would be inside the fox, which is not drawn. */
 const INSIDE_FOX = 0.3;
 /** Where the camera was at the last picture, and the fox's own eye, turned the way it faces. */
@@ -366,16 +375,21 @@ function walkAndDraw(now: number) {
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
-    const [{ x: fromX, z: fromZ }, wish] = [walk.player, controls.wish()];
+    const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
     abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third';
-    // In first person the fox faces where the player looks; in third it turns to the way it goes.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw);
-    const seen = isThird ? follow!.follow(own, seconds) : { ...own, distance: 0, isFirstPerson: true };
+    // Aiming down the sights: where the crosshair is, as the fox's own eye sees it.
+    const isAiming = abilities.isOn && abilities.isAiming;
+    const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
+    const acts = doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
+    seenDoing = acts.seen;
+    // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, acts.doing);
+    const seen = isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
@@ -386,7 +400,9 @@ function walkAndDraw(now: number) {
       fox.apply(motion!.pose());
     }
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
-    view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined);
+    // Aiming, the view closes in a little, as down a sight.
+    zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
+    view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     canvas.dataset.camera = `${settings.view} ${seen.isFirstPerson ? 'at the eye' : 'behind'} ${[seen.x, seen.y, seen.z, seen.distance].map((value) => value.toFixed(3)).join(' ')}`;
     // Where the player is and what the picture took, for the browser checks.
     const { x, y, z, yaw } = walk.player;

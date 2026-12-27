@@ -53,12 +53,17 @@ const BONES = {
   tail1: ['hips', [0, -0.04, 0.13]],
   tail2: ['tail1', [0, 0, 0.22]],
   tail3: ['tail2', [0, 0, 0.24]],
+  /** The crossbow slung on the back, and the one raised in the paws: only one of them is shown at a time. */
+  slung: ['chest', [0, 0, 0]],
+  raised: ['root', [0.1, 1.38, -0.12]],
 } as const satisfies Record<string, readonly [string | undefined, readonly [number, number, number]]>;
 type BoneName = keyof typeof BONES;
 const NAMES = Object.keys(BONES) as BoneName[];
 
 /** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. */
 export type Attachment = 'handL' | 'handR' | 'back' | 'head';
+/** Scaled to nothing, a bone's part is not seen: one geometry, so still one draw. */
+const HIDDEN = 1e-4;
 
 /** A part: its shape, in the bone's own space, the bone, and its colour, or `own` for a shape with colours of its own. */
 interface Part { geometry: THREE.BufferGeometry; bone: BoneName; colour: Colour | 'own' }
@@ -95,8 +100,10 @@ function parts(): Part[] {
   add('chest', 'leather', blob(0.2, 0.06, 0.13, 0, 0.17, 0, 8, 4));
   // The crossbow's strap, across the chest from the right shoulder, and the crossbow (#72's own shape) on the back.
   add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(-0.62).translate(0, 0.06, -0.176));
-  add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(0.62).translate(0, 0.06, 0.29));
-  add('chest', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).rotateX(Math.PI / 2).translate(0, -0.05, 0.31));
+  add('slung', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(0.62).translate(0, 0.06, 0.29));
+  add('slung', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).rotateX(Math.PI / 2).translate(0, -0.05, 0.31));
+  // Raised to the right shoulder, the butt at the shoulder and the bow ahead, aimed along the bone.
+  add('raised', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).translate(0, -0.02, -0.17));
   // A scarf round the neck, and drawn up over the muzzle, which leaves the eyes, the nose's tip and the ears free.
   add('neck', 'scarf', new THREE.TorusGeometry(0.075, 0.04, 4, 8).rotateX(Math.PI / 2).translate(0, 0.02, -0.005));
   add('chest', 'scarf', new THREE.BoxGeometry(0.06, 0.2, 0.015).rotateZ(0.15).translate(0.05, 0.1, 0.2));
@@ -217,6 +224,8 @@ export interface FoxModel {
   apply(pose: FoxPose): void;
   /** Something to hang a thing on, which moves with the fox. */
   attach(at: Attachment): THREE.Object3D;
+  /** Between the paws, in the drawing's coordinates, as the last pose and place have them: where a carried thing is held. */
+  pawsAt(): { x: number; y: number; z: number };
   dispose(): void;
 }
 
@@ -316,8 +325,18 @@ export function createFoxModel(): FoxModel {
         bone.rotation.set(ear.back, -side * ear.turn, side * 0.12);
       }
       bones.cloak.rotation.set(-pose.cloak, 0, 0);
+      const isRaised = pose.bow >= 0.5;
+      bones.slung.scale.setScalar(isRaised ? HIDDEN : 1);
+      bones.raised.scale.setScalar(isRaised ? 1 : HIDDEN);
+      bones.raised.position.y = BONES.raised[1][1] + pose.bob * METRES_PER_UNIT;
+      bones.raised.rotation.set(pose.bowPitch, 0, 0);
     },
     attach: (at) => attachments[at],
+    pawsAt() {
+      object.updateMatrixWorld(true);
+      const [left, right] = [bones.handL.getWorldPosition(new THREE.Vector3()), bones.handR.getWorldPosition(new THREE.Vector3())];
+      return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2, z: (left.z + right.z) / 2 };
+    },
     dispose() {
       geometry.dispose();
       material.dispose();

@@ -257,6 +257,68 @@ describe('crouching', () => {
   });
 });
 
+describe('jumping', () => {
+  // A jump leaves at 3.13 m/s (1.566 units), which rises 0.5 m (0.25) under 9.81 m/s², and is in the air 0.64 s.
+  const JUMP: Wish = { right: 0, forward: 0, fast: false, jump: true };
+
+  it('rises half a metre and comes down again where it began', () => {
+    const level = createMeshLevel([floor]);
+    let player: Player = { ...placePlayer(0, 0, 0), standing: true };
+    let highest = 0;
+    player = tick(level, player, JUMP);
+    expect(player.standing).toBe(false);
+    for (let i = 0; i < 60; i++) {
+      player = tick(level, player, STAND_STILL);
+      highest = Math.max(highest, player.y);
+    }
+    expect(highest).toBeCloseTo(0.25, 1);
+    expect(player.standing).toBe(true);
+    expect(player.y).toBeCloseTo(0, 6);
+  });
+
+  it('does not jump from the air: a second press on the way up does nothing', () => {
+    const level = createMeshLevel([floor]);
+    let player = tick(level, { ...placePlayer(0, 0, 0), standing: true }, JUMP);
+    const vy = player.vy;
+    player = tick(level, player, JUMP);
+    expect(player.vy).toBeLessThan(vy);
+  });
+
+  it('gets up on to a box 0.6 m high, which is more than a step', () => {
+    const level = createMeshLevel([floor, box(0.3, 0, -1, 2, 0.3, 1)]);
+    const start = { ...placePlayer(0, 0, 0, EAST), standing: true };
+    const walked = walkFor(level, start, 1.5, FORWARD);
+    expect(walked.y).toBeCloseTo(0, 3);
+    let player = tick(level, start, { ...FORWARD, jump: true });
+    player = walkFor(level, player, 1.5, FORWARD);
+    expect(player.y).toBeCloseTo(0.3, 3);
+    expect(player.standing).toBe(true);
+  });
+
+  it('stops rising at a low ceiling, and falls back', () => {
+    // A ceiling 1.9 m up (0.95): the head, at 1.75 m, has 0.15 m to rise.
+    const level = createMeshLevel([floor, box(-3, 0.95, -3, 3, 1.05, 3)]);
+    let player = tick(level, { ...placePlayer(0, 0, 0), standing: true }, JUMP);
+    let highest = 0;
+    for (let i = 0; i < 60; i++) {
+      player = tick(level, player, STAND_STILL);
+      highest = Math.max(highest, player.y);
+    }
+    expect(highest).toBeLessThan(0.08);
+    expect(player.standing).toBe(true);
+    expect(player.y).toBeCloseTo(0, 6);
+  });
+
+  it('is kept by the walk until a tick takes it, however short the picture', () => {
+    const walk = createWalk(createMeshLevel([floor]), { ...placePlayer(0, 0, 0), standing: true });
+    walk.advance(1 / 240, JUMP);
+    walk.advance(1 / 240, STAND_STILL);
+    walk.advance(1 / 60, STAND_STILL);
+    expect(walk.player.standing).toBe(false);
+    expect(walk.player.vy).toBeGreaterThan(0);
+  });
+});
+
 describe('a spiral stair', () => {
   const H = 1.2071067811865475;
   const OCTAGON: Point[] = [[H, -0.5], [H, 0.5], [0.5, H], [-0.5, H], [-H, 0.5], [-H, -0.5], [-0.5, -H], [0.5, -H]];

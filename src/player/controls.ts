@@ -16,6 +16,10 @@ export interface Controls {
   readonly touches: readonly TouchNote[];
   /** Whether the player has chosen to crouch: C, or the crouch button, turns it on and off. */
   readonly isCrouching: boolean;
+  /** Whether a jump has been pressed since this was last asked: Space, or the jump button. */
+  takeJump(): boolean;
+  /** Lets something else decide whether a press of the jump button is a jump: false keeps it for itself. */
+  gateJump(gate: () => boolean): void;
 }
 
 export interface TouchNote { words: string; at: number }
@@ -110,10 +114,16 @@ function createPad(turn: (right: number, down: number) => void): Side {
 /**
  * `surface` is what is clicked or touched. The ring is an element with a knob inside; its resting place is the page's.
  * `settings` is read at each use, so a change to it holds at once. `onLook` is told whenever a finger turns the view.
- * `crouchButton`, if there is one, turns crouching on and off, and is marked `held` while it is on.
+ * `crouchButton`, if there is one, turns crouching on and off, and is marked `held` while it is on; `jumpButton` jumps.
  */
-export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement): Controls {
+export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement, jumpButton?: HTMLElement): Controls {
   const held = new Set<string>();
+  let isJumpPressed = false;
+  let gate: () => boolean = () => true;
+  jumpButton?.addEventListener('pointerdown', (event) => {
+    event.preventDefault?.();
+    if (gate()) isJumpPressed = true;
+  });
   let isCrouching = false;
   const crouch = (on: boolean) => {
     isCrouching = on;
@@ -144,6 +154,10 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code in KEYS) event.preventDefault();
     if (event.code === 'KeyC' && !event.repeat) crouch(!isCrouching);
+    if (event.code === 'Space') {
+      event.preventDefault?.();
+      if (!event.repeat) isJumpPressed = true;
+    }
     held.add(event.code);
   });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
@@ -231,6 +245,12 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
   return {
     moveStick, lookPad, touches,
     get isCrouching() { return isCrouching; },
+    takeJump() {
+      const was = isJumpPressed;
+      isJumpPressed = false;
+      return was;
+    },
+    gateJump(next) { gate = next; },
     wish() {
       const wish = ownWish();
       // Crouched, never at the faster pace.

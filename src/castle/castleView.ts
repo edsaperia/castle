@@ -74,8 +74,9 @@ export interface CastleView {
   /**
    * Draws from a place, if anything has changed since the last picture. `seconds` is how long that one stood. `carrier`
    * is the eye of whoever holds the player's light, if that is not where the picture is drawn from (in third person).
+   * `zoom` above 1 narrows the view, as down a sight; what is in sight is still worked out for the whole of it.
    */
-  draw(view: View, seconds: number, carrier?: View): void;
+  draw(view: View, seconds: number, carrier?: View, zoom?: number): void;
   /**
    * Puts something that moves in the scene, the player's own body, lit as the land is and shaded indoors, where the sky
    * does not reach it. It moves itself, and is where `carrier` is.
@@ -406,7 +407,13 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       scene.add(object);
     },
 
-    draw(view, seconds, carrier = view) {
+    draw(view, seconds, carrier = view, zoom = 1) {
+      const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));
+      if (Math.abs(fov - camera.fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        changed = true;
+      }
       const same = last && (Object.keys(view) as (keyof View)[]).every((key) => view[key] === last![key]);
       if (!shown) return;
       time += Math.min(seconds, PAUSE);

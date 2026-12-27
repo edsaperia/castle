@@ -275,3 +275,33 @@ describe('crouching', () => {
     expect(controls.wish()).toEqual({ right: 0, forward: 1, fast: true });
   });
 });
+
+// Jumping: Space, or the Jump button on a phone. A press is kept until it is taken, once.
+describe('jumping', () => {
+  const key = (type: string, code: string) => window.dispatchEvent(Object.assign(new Event(type), { code }));
+  let jump: Element;
+  beforeEach(() => {
+    jump = new Element();
+    controls = createControls(surface as unknown as HTMLElement, ring() as unknown as HTMLElement, settings, () => {}, undefined, jump as unknown as HTMLElement);
+  });
+
+  it('is taken once for each press of Space, and not again while it is held', () => {
+    expect(controls.takeJump()).toBe(false);
+    key('keydown', 'Space');
+    expect(controls.takeJump()).toBe(true);
+    expect(controls.takeJump()).toBe(false);
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space', repeat: true }));
+    expect(controls.takeJump()).toBe(false);
+  });
+
+  it('is taken for a press of the button, unless the gate keeps it for something else', () => {
+    jump.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 4, pointerType: 'touch' }));
+    expect(controls.takeJump()).toBe(true);
+    let presses = 0;
+    controls.gateJump(() => ++presses % 2 === 1);
+    jump.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 4, pointerType: 'touch' }));
+    expect(controls.takeJump()).toBe(true);
+    jump.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 4, pointerType: 'touch' }));
+    expect(controls.takeJump()).toBe(false);
+  });
+});
