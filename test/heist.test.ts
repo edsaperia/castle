@@ -122,6 +122,13 @@ describe('a plan for a castle', () => {
     });
   });
 
+  it('leads no way through the crown room before the crown’s own beat', () => {
+    each(({ dressed, graph, plan }) => {
+      const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
+      for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route), beat.words).not.toContain(crownRoom);
+    });
+  });
+
   it('is the same for the same castle, and another for another', () => {
     each(({ dressed, graph, level, plan }) => expect(makePlan(dressed, graph, level)).toEqual(plan));
     expect(heists[0].plan.beats.map(({ where }) => where.room)).not.toEqual(heists[1].plan.beats.map(({ where }) => where.room));

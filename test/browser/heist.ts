@@ -93,6 +93,18 @@ for (let i = 0; i < count; i++) {
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
+// The crown, gone from its stand once taken: seen from a step back from where it was reached.
+if (pictures) {
+  const last = count - 1;
+  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${last})`);
+  const crown = await heist<{ x: number; y: number; z: number }>(`heist.plan.beats[${last}].item.at`);
+  const [dx, dz] = [end.x - crown.x, end.z - crown.z];
+  const far = Math.hypot(dx, dz) || 1;
+  // From the free eye (x and y in plan, z up), for in third person the fox would stand before the stand.
+  await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.lookFrom(x, y, z, yaw, -0.25), [crown.x + (dx / far) * 1.3, -(crown.z + (dz / far) * 1.3), crown.y + 0.5, Math.atan2(dx, dz)]);
+  await page.waitForTimeout(800);
+  await picture('heist-9-the-crown-taken');
+}
 const result = await words();
 assert.match(result, /^Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
