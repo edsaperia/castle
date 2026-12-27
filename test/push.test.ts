@@ -3,6 +3,9 @@ import { ROUNDS } from '../src/minigames/frame';
 import { PUSH } from '../src/minigames/push/measures';
 import { boardOf, isSolved, makePuzzle, solve, step, stepsOf, type Board, type Move, type PushState } from '../src/minigames/push/puzzle';
 import { createRng } from '../src/rng';
+import { pushing } from '../src/minigames/push/onPage';
+import { saysNow } from '../src/minigames/push/words';
+import type { PushFloor } from '../src/minigames/push/place';
 import { startPush, wayOf, type PushRun } from '../src/minigames/push/run';
 
 // Boards drawn by hand, the far row first: '#' stone, '.' floor, '_' a plate, 'C' a crate, 'D' the dog, 'B' a crate on a
@@ -237,6 +240,109 @@ describe('the push played', () => {
     go(run, RIGHT);
     for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result?.grade).toBe('badly');
+  });
+
+  it('asks the dog for its own movements: pull, push, leaning on one that will not go, and proud at the end', () => {
+    // Only where the floor lies matters to the body.
+    const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const floor = { width: 6, origin: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 }, away: { x: 0, y: 0, z: -1 }, entry: 0, camera: at, close: at } as unknown as PushFloor;
+    const play = (run: PushRun) => pushing(floor, run).body.doing.play;
+    const run = lane();
+    run.tick(TICK, stick(LEFT));
+    expect(play(run)).toBeUndefined();
+    finish(run);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    run.tick(TICK, stick(RIGHT));
+    expect(run.moving?.what).toBe('pull');
+    expect(play(run)).toBe('pull');
+    finish(run);
+    // Let go: walking back into it pushes it back against the wall, and then it will not go.
+    run.tick(TICK, tap());
+    run.tick(TICK, still);
+    run.tick(TICK, stick(LEFT));
+    expect(run.moving?.what).toBe('push');
+    expect(play(run)).toBe('push');
+    finish(run);
+    run.tick(TICK, stick(LEFT));
+    finish(run);
+    expect(run.happenings.at(-1)?.kind).toBe('blocked');
+    expect(play(run)).toBe('lean on it');
+    // Some time after the last try, it stands as before.
+    for (let i = 0; i < 60; i++) run.tick(TICK, still);
+    expect(play(run)).toBeUndefined();
+    // Back on to its plate by two pulls, and it is over: proud.
+    run.tick(TICK, tap());
+    go(run, RIGHT);
+    go(run, RIGHT);
+    run.tick(TICK, still);
+    expect(run.took).toBeLessThan(run.time);
+    expect(play(run)).toBe('proud');
+  });
+
+  it('goes one square for a short push of the stick, and on only if it is held a moment more', () => {
+    // A crate and its plate walled off at the back, so that it is not over before it begins.
+    const { board, state } = boardOf(['########', '#C_#####', '#D.....#', '########']);
+    const run = startPush({ board, start: state, best: 0, falseStarts: 0 }, 1, 25);
+    const hold = (way: number, seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += TICK) run.tick(TICK, stick(way)); finish(run); };
+    // A walk takes 0.24 s: held for 0.3 s, one square, though the stick is still held as it ends.
+    hold(RIGHT, 0.3);
+    expect(run.state.dog).toBe(8 + 1 + 1);
+    // Held 0.24 + 0.12 + 0.24 s and a little, two.
+    hold(RIGHT, 0.62);
+    expect(run.state.dog).toBe(8 + 1 + 3);
+    // Pointed afresh, at once.
+    run.tick(TICK, still);
+    run.tick(TICK, stick(LEFT));
+    expect(run.moving?.what).toBe('walk');
+  });
+
+  it('never moves a crate twice for one push of the stick: on only after 0.3 s more', () => {
+    const { board, state } = boardOf(['#########', '#C_######', '#DC.....#', '#########']);
+    const run = startPush({ board, start: state, best: 0, falseStarts: 0 }, 1, 25);
+    // A push takes 0.32 s; held 0.5 s, one push; held 0.32 + 0.3 + 0.32 s and a little, two.
+    for (let t = 0; t < 0.5; t += TICK) run.tick(TICK, stick(RIGHT));
+    finish(run);
+    expect(run.moves).toBe(1);
+    run.tick(TICK, still);
+    for (let t = 0; t < 0.96; t += TICK) run.tick(TICK, stick(RIGHT));
+    finish(run);
+    expect(run.moves).toBe(3);
+  });
+
+  it('shows which crate a tap would take: the one before the dog, or the only one beside it', () => {
+    const { board, state } = boardOf(['######', '#_.C.#', '#.CD.#', '######']);
+    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
+    // Two beside: at the start it faces away, at the one there.
+    expect(run.wouldTake).toBe(12 + 3);
+    // Round and back, it faces left, at the other.
+    go(run, RIGHT);
+    go(run, LEFT);
+    expect(run.state.dog).toBe(6 + 3);
+    expect(run.wouldTake).toBe(6 + 2);
+    // Turned to the wall below, it faces neither: none.
+    run.tick(TICK, stick(2));
+    expect(run.wouldTake).toBeUndefined();
+    const { board: one, state: alone } = boardOf(['######', '#_...#', '#.CD.#', '######']);
+    expect(startPush({ board: one, start: alone, best: 1, falseStarts: 0 }, 1, 25).wouldTake).toBe(6 + 2);
+  });
+
+  it('says what stopped it: a crate with something behind it, no room to pull, or stone', () => {
+    const { board, state } = boardOf(['#####', '#__##', '#CD.#', '#####']);
+    const run = startPush({ board, start: state, best: 1, falseStarts: 0 }, 1, 25);
+    run.tick(TICK, stick(LEFT));
+    expect(run.blocked).toBe('crate');
+    expect(saysNow(run)).toBe('It won’t go: something is behind it. Tap to take hold, then back away to pull.');
+    run.tick(TICK, tap());
+    for (let i = 0; i < 2; i++) go(run, RIGHT);
+    run.tick(TICK, stick(RIGHT));
+    expect(run.blocked).toBe('pull');
+    expect(saysNow(run)).toBe('No room behind Dog to pull it.');
+    run.tick(TICK, tap());
+    run.tick(TICK, still);
+    run.tick(TICK, stick(AWAY));
+    expect(run.blocked).toBe('stone');
+    expect(saysNow(run)).toBe('Stone: Dog can’t go that way.');
   });
 
   /** In the lane, the crate is in column 1 of row 1, and the board is 6 wide. */

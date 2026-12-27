@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import info from '../src/tavern/pictures/shapes.json';
 import places from '../src/tavern/places.json';
+import { CASTLES } from '../src/campaign/castles';
 import { animalNamed } from '../src/crew/crew';
 import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
 import { createRegards, faceOf, nodding, SITTERS, type Mood, type Sitter } from '../src/tavern/crewAtTable';
@@ -11,13 +11,21 @@ import { flicker } from '../src/tavern/lights';
 import type { ThingKind } from '../src/play/carry';
 import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
+import { ANY_TABLE, homeAt, tableAt, wordsFor } from '../src/tavern/tables';
+import { TAVERN_NAMES } from '../src/tavern/taverns';
 
-const PICTURES = 'src/tavern/pictures';
-const file = readFileSync(`${PICTURES}/shapes.bin`);
-const shapes = readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info.parts, info.step);
+/** Every tavern there are pictures of, and what its files hold. */
+const TAVERN_FILES = TAVERN_NAMES.map((name) => {
+  const folder = `src/tavern/pictures/${name}`;
+  const info = JSON.parse(readFileSync(`${folder}/shapes.json`, 'utf8')) as typeof import('../src/tavern/pictures/corner/shapes.json');
+  const file = readFileSync(`${folder}/shapes.bin`);
+  return { name, folder, info, shapes: readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info.parts, info.step) };
+});
 const boxOf = (geometry: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);
 
-describe('the pictures of the room', () => {
+it('has pictures of every tavern, and of no other', () => expect(readdirSync('src/tavern/pictures').sort()).toEqual([...TAVERN_NAMES].sort()));
+
+describe.each(TAVERN_FILES)('the pictures of the $name', ({ name, folder: PICTURES, info, shapes }) => {
   it('were made from where things are now: after a change to places.json, run the scripts in art/tavern/ again', () => {
     expect([info.camera, info.lookAt].flat().map((value) => value.toFixed(3))).toEqual([places.camera, places.lookAt].flat().map((value) => value.toFixed(3)));
     expect([info.field, info.aspect]).toEqual([places.field, places.aspect]);
@@ -27,14 +35,14 @@ describe('the pictures of the room', () => {
     const files = readdirSync(PICTURES);
     expect(files.filter((name) => name.endsWith('.webp')).sort()).toEqual(['front-candle.webp', 'front-fire.webp', 'front-moon.webp', 'room-candle.webp', 'room-fire.webp', 'room-moon.webp']);
     const bytes = files.reduce((sum, name) => sum + statSync(`${PICTURES}/${name}`).size, 0);
-    console.log(`the tavern's files: ${Math.round(bytes / 1000)} kB`);
+    console.log(`the ${name}'s files: ${Math.round(bytes / 1000)} kB`);
     expect(bytes).toBeGreaterThan(50_000);
-    expect(bytes).toBeLessThan(700_000);
+    expect(bytes).toBeLessThan(560_000);
   });
 
   it('are laid on few triangles', () => {
     const count = Object.values(shapes).reduce((sum, { index }) => sum + index!.count / 3, 0);
-    console.log(`the tavern's room: ${count} triangles`);
+    console.log(`the ${name}'s room: ${count} triangles`);
     expect(count).toBeGreaterThan(1000);
     expect(count).toBeLessThan(20_000);
   });
@@ -173,6 +181,65 @@ describe('what they look at', () => {
   });
 
   it('is the same for the same seed', () => expect(watch(5)).toEqual(watch(5)));
+});
+
+describe('a table with empty places', () => {
+  const room = () => ({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3(...(places.candle as [number, number, number])) } } });
+
+  it('seats only whoever is there, each on their own seat, and they never look at a place where nobody is', () => {
+    for (const present of [['fox'], ['fox', 'mouse'], ['fox', 'mouse', 'bat']] as Sitter[][]) {
+      const crew = createTavernCrew(room(), 1, undefined, present);
+      crew.advance(0, 0.1, { candle: 1, fire: 1, moon: 1 }, new THREE.Vector3(0.2, 1.86, 3.95));
+      expect(crew.object.children[0].children).toHaveLength(present.length);
+      // The fox's head is left of the table, whoever else is there.
+      expect(crew.headOf('fox').x).toBeLessThan(-0.3);
+      crew.dispose();
+      const regards = createRegards(3, present);
+      const seen = new Set<string>();
+      for (let time = 0; time < 240; time += 0.1) {
+        regards.advance(time);
+        for (const who of present) seen.add(regards.of(who).at);
+      }
+      for (const who of SITTERS) if (!present.includes(who)) expect(seen, `${who} is not there`).not.toContain(who);
+      expect(seen).toContain('plan');
+      expect(seen).toContain('viewer');
+    }
+  });
+
+  it('speaks to nobody who is not there', () => {
+    const regards = createRegards(3, ['fox']);
+    regards.address('mouse', 0);
+    expect(regards.addressed).toBeUndefined();
+    regards.address('fox', 0);
+    regards.advance(0.1);
+    expect(regards.of('fox').at).toBe('viewer');
+  });
+
+  it('is Fox alone in the barn for Mousehold, whose freed friend sits down after a win only', () => {
+    const table = tableAt('mousehold');
+    expect(table).toEqual({ at: 'barn', crew: ['fox'], freed: 'mouse', outfit: 1 });
+    expect(homeAt(table, true)).toEqual(['fox', 'mouse']);
+    expect(homeAt(table, false)).toEqual(['fox']);
+    expect(wordsFor(table)).toContain('A fox sits at a table');
+  });
+
+  it('has whoever goes to each castle of the campaign, and one more at each until all four are there', () => {
+    const tables = CASTLES.map(({ id }) => tableAt(id));
+    expect(tables.map(({ crew }) => crew.length)).toEqual([1, 2, 3, 4, 4, 4, 4]);
+    expect(tables.map(({ freed }) => freed)).toEqual(['mouse', 'bat', 'dachshund', undefined, undefined, undefined, undefined]);
+    // Whoever is freed at one castle is at the table for the next.
+    tables.slice(0, 3).forEach((table, i) => expect(homeAt(table, true)).toEqual(tables[i + 1].crew));
+    expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
+    // Each its own tavern, and clothes no worse than at the castle before.
+    expect(tables.map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds', 'harbour', 'inn', 'lodge', 'hotel']);
+    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 2, 2, 2, 2, 2]);
+  });
+
+  it('is all four in the smoky corner for any other castle, in what they have always worn', () => {
+    for (const castle of [undefined, null, '', 'elsewhere', 'toString']) expect(tableAt(castle)).toBe(ANY_TABLE);
+    expect(ANY_TABLE).toEqual({ at: 'corner', crew: ['fox', 'mouse', 'bat', 'dachshund'], outfit: 2 });
+    expect(wordsFor(ANY_TABLE)).toBe('A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
+  });
 });
 
 describe('small motions', () => {

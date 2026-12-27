@@ -33,6 +33,8 @@ export interface Doing {
   readonly banks?: number;
   /** With `hug`: how much taller the other is than it, at the shoulder, in metres; less than none if it is shorter (`tallerBy` in `storybook/together.ts`). */
   readonly beside?: number;
+  /** With `bonk`: how high over the feet, in metres, the helmet is that it comes down on, from 1.2 to 1.75 (`HELMETS` in `src/guards/storybook/holds.ts`). */
+  readonly strikesAt?: number;
 }
 
 const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });

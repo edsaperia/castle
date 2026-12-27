@@ -23,6 +23,8 @@ const RUBY = 0xb3202c;
 const SAPPHIRE = 0x2b4fb0;
 const EMERALD = 0x1f8a55;
 const GLASS = 0x7fb8c9;
+const CRUST = 0xb9742f;
+const CRUMB = 0xf0d49a;
 
 /** One part, in one colour. Only positions and normals are kept. */
 function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
@@ -181,4 +183,12 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         tinted(new THREE.SphereGeometry(metres(0.011), 8, 6).translate(0, metres(0.042), 0), IVORY),
       ]);
   }
+}
+
+/** Whatever comes to hand for a bonk: gripped at the middle, y = 0, with the end that does it up +y, some 0.35 m from the grip. */
+export function clubShape(kind: 'Loaf' | 'Candlestick'): THREE.BufferGeometry {
+  if (kind === 'Candlestick') return joined([lathe([[0, -0.14], [0.045, -0.13], [0.05, -0.1], [0.02, -0.085], [0.017, 0.2], [0.03, 0.22], [0.022, 0.24], [0.085, 0.31], [0.09, 0.335], [0, 0.335]], IRON)]);
+  // A long one, a day or two old, slashed along the top.
+  const slashes = [-0.04, 0.07, 0.18, 0.28].map((y) => tinted(new THREE.SphereGeometry(metres(0.03), 6, 4).scale(0.45, 1.5, 0.5).rotateZ(0.5).translate(0, metres(y), metres(-0.043)), CRUMB));
+  return joined([lathe([[0, -0.16], [0.03, -0.145], [0.045, -0.09], [0.05, 0.1], [0.05, 0.26], [0.035, 0.34], [0, 0.36]], CRUST), ...slashes]);
 }

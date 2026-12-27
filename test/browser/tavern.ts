@@ -2,7 +2,7 @@
 //   node test/browser/tavern.ts [folder for pictures, or -]
 // It opens at a phone's size held sideways, on a phone whose own page is upright, and on a computer; draws without an error;
 // draws the plan of the castle asked for; is not dark, nor all one colour; the candle goes out; and it says what a picture
-// takes. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// takes. The barn has Fox alone, and Mouse too after a win. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -40,6 +40,20 @@ const SCREENS = [
   { name: 'mouse', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=mouse' },
   { name: 'bat', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=bat' },
   { name: 'dachshund', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&view=dachshund' },
+  { name: 'barn', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold' },
+  { name: 'barn-spoken-to-nobody', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold&view=bat&speaker=bat' },
+  { name: 'barn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold&back=Goblet,Candlestick' },
+  { name: 'alehouse', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=belfry-crag' },
+  { name: 'shepherds', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=houndsmoor' },
+  { name: 'shepherds-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=houndsmoor&back=Goblet,Crown' },
+  { name: 'harbour', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere' },
+  { name: 'harbour-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere&back=Goblet,Crown' },
+  { name: 'inn', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=peacock-bridge' },
+  { name: 'inn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=peacock-bridge&back=Goblet,Crown' },
+  { name: 'lodge', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar' },
+  { name: 'lodge-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar&back=Goblet,Crown' },
+  { name: 'hotel', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=foxhall' },
+  { name: 'hotel-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=foxhall&back=Goblet,Crown' },
   { name: 'candle-out', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&candle=out' },
 ];
 const found = new Map<string, { mean: number; spread: number }>();
@@ -49,7 +63,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
   const errors: string[] = [];
   page.on('pageerror', (error: Error) => errors.push(error.message));
   page.on('console', (message: any) => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(`http://localhost:4389/castle/tavern.html?seed=12&still=20&drawn${asked}`);
+  await page.goto(`http://localhost:4389/castle/tavern.html?seed=54&still=20&drawn${asked}`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.shown, null, { timeout: 60_000 });
   const light = await lightness(page);
   found.set(name, light);
@@ -58,7 +72,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
   assert.equal(await page.isVisible('#note'), false, name);
   if (name !== 'candle-out') assert.ok(light.mean > 18 && light.spread > 12, `${name}: ${JSON.stringify(light)}`);
   if (name === 'phone-sideways') {
-    assert.equal(await page.getAttribute('#view', 'data-seed'), '12');
+    assert.equal(await page.getAttribute('#view', 'data-seed'), '54');
     const { triangles, draws } = await page.evaluate(() => (window as any).tavern.effort);
     // The room's shapes, the crew twice (once for their shadows), the smoke, the flame and the finish.
     assert.ok(triangles < 45_000 && draws < 25, `${triangles} triangles in ${draws} draws`);
