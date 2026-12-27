@@ -46,7 +46,8 @@ class Body:
 
 
 class Wardrobe:
-    def __init__(self, M, body, rig, own):
+    def __init__(self, M, body, rig, own, k=1.):
+        self.k = k          # how large its leathers are cut, beside a fox's
         self.M, self.B, self.R, self.own = M, body, rig, own      # own: its colour, light and dark
 
     # -- sheets round the trunk
@@ -84,7 +85,7 @@ class Wardrobe:
         s = self.M.tube(path, [(r, r * oval) for r in radii], ww, col, n=n, mat=mat, soft=soft, up=up)
         if edge:
             for k in (0, -1):
-                d = unit(b - a) * .007
+                d = unit(b - a) * .007 * self.k
                 r = radii[k] * 1.05
                 self.M.tube([path[k] - d, path[k] + d], [(r, r * oval)] * 2, ww if isinstance(ww, (str, dict)) else ww[k], edge, n=n, mat=mat, soft=soft, up=up)
         return s
@@ -116,8 +117,8 @@ class Wardrobe:
     # -- iron
     def lame(self, z, high, off, a0, a1, col, n=12, lip=STEEL, w=None, seed=1):
         """One band of banded mail: it stands off at the foot, over the next one down, and has a worn iron lip."""
-        s = self.band([(z + high, off), (z + high * .45, off + .009), (z, off + .013)], col, a0, a1, n, w=w, soft=.3)
-        self.band([(z + .008, off + .0145), (z - .002, off + .016)], lip, a0, a1, n, w=w, mat=METAL, soft=.25)
+        s = self.band([(z + high, off), (z + high * .45, off + .009 * self.k), (z, off + .013 * self.k)], col, a0, a1, n, w=w, soft=.3)
+        self.band([(z + .008 * self.k, off + .0145 * self.k), (z - .002, off + .016 * self.k)], lip, a0, a1, n, w=w, mat=METAL, soft=.25)
         return s
 
     def chain(self, s, r0, r1, c0=0, c1=None, across=3, down=3, aspect=1.):
@@ -203,6 +204,71 @@ class Wardrobe:
                 half = wide * (.30 + .34 * t) * (1 if i < 4 else .92)
                 P.append([mid - x * half - A(0, 0, .018 * (i == 4)), mid + n * .006, mid + x * half + A(0, 0, .012 * (i == 4))])
             self.M.grid(np.array(P), w, lambda r, q: col if (q + k) % 2 else (dark or shade(col, .82)), False, CLOTH, soft=.3, flip=side > 0)
+
+    # -- round the head and the neck
+    def hood(self, c, size, col, dark, n=16, deep=0., head='head', neck='neck'):
+        """A deep hood about the middle of a head `size` as large as a fox's: peaked, wide at the cheeks, and drawn in under the chin.
+        deep: how much further forward its brim comes."""
+        M = self.M
+        th = np.arange(n) * 2 * math.pi / n       # 0 under the chin, half way round at the crown
+        # How far forward each ring is at the crown and at the foot, how wide, how high, how deep; and how pointed it is at the top.
+        rows = [(-.130 - deep, -.075, .240, .222, .215, .5), (-.150 - deep, -.090, .250, .240, .225, .6), (-.120, -.070, .282, .266, .240, .6), (-.030, -.005, .304, .290, .250, .5), (.070, .080, .284, .292, .245, .4),
+                (.160, .155, .222, .258, .235, .3), (.245, .215, .142, .186, .200, .2), (.300, .245, .060, .100, .140, 0)]
+        P, W = [], []
+        for y1, y0, w, up, dn, point in rows:
+            ring, ww = [], []
+            for t in th:
+                v, u = -math.cos(t), math.sin(t)
+                h = .5 + .5 * v
+                x = math.copysign(abs(u) ** .82, u) * w * (1 - point * .34 * max(0, v) ** 1.5) * (1 - .46 * max(0, -v - .42) ** 1.1)
+                ring.append(A(*c) + A(x, y0 + (y1 - y0) * h, v * (up if v > 0 else dn) + .022 * max(0, v) ** 12) * size)
+                k = float(np.clip((-v - .1) / .9, 0, 1)) * (.55 if y0 > -.05 else .25)
+                ww.append({b: q for b, q in {head: 1 - k, neck: k}.items() if q > .02})
+            P.append(ring), W.append(ww)
+        s = M.grid(np.array(P), lambda r, c: W[r][c], lambda r, c: dark if r == 0 else col, True, CLOTH, soft=.45, flip=False)
+        M.cap(s.row(-1), A(*c) + A(0, .300, .010) * size, head, col, CLOTH, .45)
+        M.tube([P[1][i % n] for i in range(n + 1)], [.0065 * float(np.mean(size))] * (n + 1), [W[1][i % n] for i in range(n + 1)], dark, n=4, mat=CLOTH, soft=.5)
+        for a in (-.32, .32):       # a seam over the crown
+            M.line(s, [(n / 2 + a, r) for r in (1.1, 2, 3, 4, 5, 6)], .07, dark, .003, taper=False)
+        return s
+
+    def loop(self, about, wide, deep, thick, high, lean, w, tones, n=16, m=7, seed=0.):
+        """One turn of a scarf, with its folds."""
+        P = []
+        for j in range(n):
+            t = 2 * math.pi * j / n
+            d = A(math.sin(t), -math.cos(t), 0)
+            fr = .5 + .5 * math.cos(t)
+            c = A(*about) + d * A(wide, deep, 0) - A(0, 0, lean * fr)
+            ring = []
+            for i in range(m):
+                x = 2 * math.pi * i / m + .4
+                fold = 1 + .15 * math.sin(3 * x + 2.0 * t + seed)
+                ring.append(c + d * math.cos(x) * thick * fold * (1 + .35 * fr) + A(0, 0, 1) * math.sin(x) * high * fold)
+            P.append(ring)
+        P = np.array(P).transpose(1, 0, 2)
+        return self.M.grid(np.concatenate([P, P[:1]]), w, lambda r, c: tones[(r + c // 5) % len(tones)], True, CLOTH, soft=.5)
+
+    def flask(self, top, size, w, glass, light, cork=TAN):
+        """A small stoppered bottle that hangs from its neck; the glass has one bright side."""
+        t = A(*top)
+        rings = [(0, .20), (-.24, .19), (-.40, .46), (-.72, .50), (-.98, .34)]
+        th = np.arange(6) * math.pi / 3 + .3
+        P = np.array([[t + A(math.cos(a) * r, math.sin(a) * r, z) * size for a in th] for z, r in rings])
+        s = self.M.grid(P, w, lambda r, c: light if c in (3, 4) and r > 0 else glass, True, METAL, soft=.3, flip=True)
+        self.M.cap(s.row(-1), t + A(0, 0, -1.02) * size, w, glass, METAL, .3, flip=True)
+        self.M.tube([t - A(0, 0, .03) * size, t + A(0, 0, .22) * size], [.16 * size, .19 * size], w, cork, n=5, tip=.002, mat=CLOTH)
+
+    def lantern(self, top, size, w):
+        """Iron, and shuttered but for a line of light on each side."""
+        t = A(*top)
+        self.M.tube([t + A(math.sin(a) * .30, 0, -.30 + math.cos(a) * .30) * size for a in np.linspace(-1.9, 1.9, 7)], [.035 * size] * 7, w, IRON, n=4, mat=METAL)
+        self.M.tube([t + A(0, 0, -.30) * size, t + A(0, 0, -.52) * size], [.10 * size, .42 * size], w, IRON_D, n=6, base=True, mat=METAL, soft=.2)
+        self.M.tube([t + A(0, 0, -.52) * size, t + A(0, 0, -1.15) * size], [.30 * size, .33 * size], w, '#f0b04a', n=6, mat=GLOW, soft=.2)
+        for i in range(6):
+            a = i * math.pi / 3
+            self.M.box(t + A(math.cos(a) * .33, math.sin(a) * .33, -.83) * size, A(.15, .05, .64) * size, w, IRON_D if i % 3 else IRON, rz(math.degrees(a) + 90), METAL)
+        self.M.tube([t + A(0, 0, -1.14) * size, t + A(0, 0, -1.28) * size], [.42 * size, .40 * size], w, IRON_D, n=6, tip=.001, base=True, mat=METAL, soft=.2)
 
     # -- the brush
     def brushed(self, s, col, count=70, seed=8):

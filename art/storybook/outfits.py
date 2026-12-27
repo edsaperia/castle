@@ -5,6 +5,7 @@ An outfit is the same body on the same bones: other colours for the cloth, more 
 pieces of leather added. `dressed(F, 4)` makes an animal's `make` give it that outfit; `python export.py fox fox4.glb --outfit 4` writes it.
 """
 import colorsys
+import importlib
 import math
 import numpy as np
 import crewkit
@@ -422,9 +423,8 @@ def dressed(F, step):
     if step == 2:
         return
     who = F.__name__.split('_')[0]
-    if who == 'fox' and step in (1, 3, 5):
-        import fox_rogue
-        F.make = fox_rogue.make(F, step)
+    if who in ('fox', 'mouse') and step in (1, 3, 5):
+        F.make = importlib.import_module(f'{who}_rogue').make(F, step)
         return
     plain, patch, stitches = F.make, crewkit.Model.patch, crewkit.Model.stitches
 

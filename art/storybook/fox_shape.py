@@ -16,7 +16,7 @@ ORANGE, ORANGE_D, ORANGE_L, WHITE, SOCKS = '#e2712b', '#c4551f', '#ee8c42', '#fb
 KNIT = '#efe0bd'
 H = A(0, -.01, 1.27)
 BIG = 1.19
-LEGS = .92          # how long its legs are, against the first drawing of it: long enough to stroll at the game's pace
+LEGS = 1.03          # how long its legs are, against the first drawing of it: long enough to stroll at the game's pace
 DROP = .47 * (1 - LEGS)
 
 
@@ -59,7 +59,7 @@ FACES = {
 }
 
 
-def head(M, face):
+def head(M, face, big=BIG, eyes=(.066, .072, .040), lash=.42, brow=.013, slant=9, ears=1.):
     f = {**FACE, **face}
     sm, puff = f['smile'], f['puff']
     start = len(M.V)
@@ -113,12 +113,12 @@ def head(M, face):
     k = f.get('skew', 0)
     lips(M, skull, H, bend, -.15, -.074, .021 * (sm + k), .021 * (sm - k), 84, col=MOUTH if f['jaw'] > 2 else '#4a2323', gape=0 if f['teeth'] else .0021 * max(0, f['jaw']))
     for sd in (1, -1):
-        eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), (.066, .072, .040), f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=9,
-            lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6', thick=1.17, shine=(-.42, .33))
-    M.swell(start, (0, 0, 1.12), BIG)
+        eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), eyes, f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=slant,
+            lash_tip=lash, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=brow, iris_r=60, pupil_r=36, white='#fdf6e6', thick=1.17, shine=(-.42, .33))
+    M.swell(start, (0, 0, 1.12), big)
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = RIG0.at(b) - A(0, 0, .04)
-        ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(0, .082, 0), (.075, .112, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004)],
+        ear(M, sd, o, (sd * .36, .05, 1), (sd * .30, -1, .05), [(a * ears, w * ears, c) for a, w, c in ((0, .082, 0), (.075, .112, .0), (.175, .085, .004), (.26, .042, .006), (.305, .016, .004))],
             b, ORANGE_D, '#f3d3b4', rim=ORANGE, tipcol=SOCKS, tipn=1, dish=.9)
     return s
 
