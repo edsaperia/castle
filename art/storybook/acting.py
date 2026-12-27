@@ -15,12 +15,13 @@ def load(name):
 
 
 def repertoire():
-    """An animal's clips by name, and what puts one there. `goes`: metres of ground, wall or rope in one time through."""
+    """An animal's clips by name, and what puts one there. `goes`: metres of ground, wall or rope in one time through.
+    `marks`: moments of it by name, in seconds."""""
     clips = {}
 
-    def clip(name, seconds, frames, loops=False, goes=0.):
+    def clip(name, seconds, frames, loops=False, goes=0., marks=None):
         def keep(f):
-            clips[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f)
+            clips[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f, marks=marks or {})
             return f
         return keep
     return clips, clip
@@ -74,6 +75,49 @@ def hold(u, duty):
 def lifted(u, duty):
     """How far off its hold a paw is on its way to the next: 0 while it holds, 1 at most."""
     return max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
+
+
+class Between:
+    """A pose between two others, bone by bone, for whatever draws or writes one."""
+
+    def __init__(self, a, b, k, rig):
+        a, b = (getattr(x, 'p', x).solve() for x in (a, b))
+        self.solved = {}
+        for bone, (par, rest) in rig.bones.items():
+            if par is None:
+                R, o = np.eye(3), A(0, 0, 0)
+                o = lerp(a[bone][1], b[bone][1], k)
+                (Ra, Rb) = a[bone][0], b[bone][0]
+                self.solved[bone] = (Ra @ _part(Ra.T @ Rb, k), o)
+                continue
+            own = a[par][0].T @ a[bone][0]
+            to = b[par][0].T @ b[bone][0]
+            R, o = self.solved[par]
+            self.solved[bone] = (R @ own @ _part(own.T @ to, k), o + R @ (rest - rig.at(par)))
+
+    def solve(self):
+        return self.solved
+
+
+def through(t, rig, *keys):
+    """From one pose to the next at the times given, each pose an actor or a function of `t`; it slows down into each and out of it."""
+    make = lambda pose: pose(t) if callable(pose) else pose
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            return Between(make(a), make(b), ease((t - t0) / (t1 - t0)), rig)
+    return make(keys[-1][1])
+
+
+class Taking:
+    """How far through taking a thing from a table it is, at `t`: `out` to it, `up` with it, and then a `look` at it."""
+    SECONDS, TAKEN = 1.9, .55
+
+    def __init__(self, t):
+        self.out = float(keys(t, (0, 0), (.27, 1), (1, 1)))
+        self.up = float(keys(t, (0, 0), (.33, 0), (.60, 1), (1, 1)))
+        self.grip = ease((t - .24) / .07)
+        self.look = float(keys(t, (0, 0), (.58, 0), (.70, 1), (.86, -.8), (.98, 0), (1, 0)))
+        self.lean = self.out * (1 - self.up)
 
 
 class Actor:
@@ -199,6 +243,34 @@ class Actor:
         self.p._one('scarf1')
         self.p._below('scarf1')
         return self
+
+    def spot(self, s, at, of='chest'):
+        """Where a place of the body at rest is now, as `hand` takes it for `of='world'`."""
+        sg = A(1 if s == 'L' else -1, 1, 1)
+        R, o = self.p.solved[of]
+        return (R @ (A(*at) * sg - self.f.RIG.at(of)) + o) * sg
+
+    def way(self, s, d, of='chest'):
+        """Likewise a direction."""
+        sg = A(1 if s == 'L' else -1, 1, 1)
+        return (self.p.solved[of][0] @ (A(*d) * sg)) * sg
+
+    def take(self, k, rest, table, held, bend=(1, .5, -.4), rest_d=((-.1, -.6, -.8), (-.8, .2, -.2)), held_d=((-.35, -1, .25), (-1, .12, .15))):
+        """Both paws from `rest` (of the chest) to a thing on a table (in the world), and with it to `held` (of the chest)."""
+        for s in 'LR':
+            # Turned a little between the paws, as it is looked at.
+            sg = 1 if s == 'L' else -1
+            r, h = self.spot(s, rest), self.spot(s, A(*held) + A(0, .050 * sg, .014 * sg) * k.look)
+            # Out and over the edge of the table, not through it.
+            at = lerp(lerp(r, A(*table), k.out) + A(.03, .02, .05) * math.sin(math.pi * k.out), h, k.up) + A(0, .02, 0) * math.sin(math.pi * k.up)
+            d = lerp(lerp(self.way(s, rest_d[0]), A(-.18, -1, -.22), k.out), self.way(s, held_d[0]), k.up)
+            palm = lerp(lerp(self.way(s, rest_d[1]), A(-1, .1, .05), k.out), self.way(s, held_d[1]), k.up)
+            self.put(s, at, bend, d, palm)
+        return self
+
+    def put(self, s, at, bend, d, palm):
+        """A paw at a place in the world, exactly."""
+        return self.hand(s, at, bend, d, palm, of='world')
 
 
 def _about(axis, deg):
