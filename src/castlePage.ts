@@ -160,7 +160,7 @@ const scenes = createScenes({
     at.updateWorldMatrix(true, false);
     const m = at.matrixWorld.elements;
     // Down on to the head from the highest of it; the dachshund's is the candle on the front of its cap, and the crown goes behind that.
-    const [down, back] = (fox.animal.name === 'dachshund' ? [0.15, 0.05] : [0.03, 0]).map(metres);
+    const [down, back] = (fox.animal.name === 'dachshund' ? [0.19, 0.05] : [0.03, 0]).map(metres);
     return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
   },
   escapes: () => escapes,

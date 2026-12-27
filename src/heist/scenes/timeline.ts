@@ -13,6 +13,8 @@ const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 const OFFERED = 5.5;
 /** With the plan running late: quicker, but still a breath. A blown plan's escapes are quicker too. */
 const HURRIED = 0.72;
+/** Each change in a heist is so much shorter than the one before, down to a hurried one: by the sixth they know how it goes. */
+const SHORTER = 0.05;
 
 /** One part of a timeline: which of the escapes it is, for an escape. */
 export interface Piece { readonly part: Part; readonly seconds: number; readonly which: number }
@@ -26,6 +28,8 @@ export interface Timeline {
 export interface TimelineAsk {
   readonly hasThing: boolean;
   readonly isLate: boolean;
+  /** How many changes there have been in this heist before it. */
+  readonly before?: number;
   /** The least the plan is shown for, for a line that takes so long to say. */
   readonly plan?: number;
   /** How long each of the escapes is, in their order. Then they take the closing shot's place, but for a thing just taken. */
@@ -42,8 +46,8 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, isLate, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
-  const pace = isLate ? HURRIED : 1;
+export function timelineOf({ hasThing, isLate, before = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+  const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [

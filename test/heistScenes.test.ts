@@ -42,6 +42,11 @@ describe('when each part of a change is', () => {
     expect(taken.at(3.2)).toMatchObject({ part: 'plan', index: 1 });
     expect(taken.at(10.3)).toBeUndefined();
   });
+  it('is shorter each time, down to a breath, but for an offer and the end', () => {
+    const total = (before: number, more = {}) => timelineOf({ hasThing: true, isLate: false, before, ...more }).total;
+    expect([0, 1, 2, 5, 9].map((before) => Number(total(before).toFixed(2)))).toEqual([10.25, 9.74, 9.22, 7.69, 7.38]);
+    expect(total(5, { isOffer: true })).toBeCloseTo(total(0, { isOffer: true }), 6);
+  });
   it('waits on the plan for a line that takes long to say', () => {
     const long = timelineOf({ hasThing: true, isLate: false, plan: 6 });
     expect(long.pieces[1].seconds).toBe(6);

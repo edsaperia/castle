@@ -162,17 +162,40 @@ def wood(is_stained=False):
     both.inputs['Factor'].default_value = 1 if is_stained else 0
     links.new(ramp.outputs['Color'], both.inputs['A'])
     links.new(coat.outputs['Color'], both.inputs['B'])
-    links.new(both.outputs['Result'], nodes['Principled BSDF'].inputs['Base Color'])
+    # And a coat of its own colour on what it is known by, worn enough for the grain to show.
+    paints, over = nodes.new('ShaderNodeAttribute'), nodes.new('ShaderNodeMix')
+    paints.attribute_name, over.data_type = 'coat', 'RGBA'
+    worn = nodes.new('ShaderNodeMath')
+    worn.operation, worn.inputs[1].default_value = 'MULTIPLY', 0.78 if is_stained else 0
+    links.new(paints.outputs['Alpha'], worn.inputs[0])
+    links.new(worn.outputs[0], over.inputs['Factor'])
+    links.new(both.outputs['Result'], over.inputs['A'])
+    links.new(paints.outputs['Color'], over.inputs['B'])
+    links.new(over.outputs['Result'], nodes['Principled BSDF'].inputs['Base Color'])
     return material
 
 
-def stain(mesh):
+# What each pawn has painted in its own colour: the fox's coat, the mouse's hood, the bat's mask, the dachshund's cap. Told by
+# what colour it is on the crew themselves (red, green, blue, as they look), how high up it is, and how far to the front.
+PAINTED = {
+    'fox': lambda c, high, front: c[0] - c[2] > 0.4,
+    'mouse': lambda c, high, front: c[0] - c[2] > 0.3,
+    'bat': lambda c, high, front: max(c) < 0.3,
+    'dachshund': lambda c, high, front: high > 0.76 and max(c) < 0.85,
+}
+
+
+def stain(mesh, name):
     """How dark each corner of a mesh is, from its own colours and its picture, as a colour to multiply the wood by."""
     picture = next((node.image for node in mesh.materials[0].node_tree.nodes if node.type == 'TEX_IMAGE'), None)
     pixels = np.array(picture.pixels[:]).reshape(picture.size[1], picture.size[0], 4)[..., :3] if picture else None
     own, uv = mesh.color_attributes[0], mesh.uv_layers[0].data
-    made = mesh.color_attributes.new('stain', 'FLOAT_COLOR', 'CORNER')
+    made, coat = (mesh.color_attributes.new(kind, 'FLOAT_COLOR', 'CORNER') for kind in ('stain', 'coat'))
+    ink = linear(INKS[name])
+    heights, fronts = [v.co.z for v in mesh.vertices], [v.co.y for v in mesh.vertices]
+    low, tall, back, deep = min(heights), max(heights) - min(heights), min(fronts), max(fronts) - min(fronts)
     for polygon in mesh.polygons:
+        colours = []
         for loop in polygon.loop_indices:
             colour = np.array(own.data[loop if own.domain == 'CORNER' else mesh.loops[loop].vertex_index].color[:3])
             if pixels is not None:
@@ -181,13 +204,19 @@ def stain(mesh):
             light = float(np.clip(colour @ np.array([0.3, 0.55, 0.15]), 0, 1)) ** 0.45
             shade = 0.16 + 1.15 * light
             made.data[loop].color = (shade, shade * (0.9 + 0.1 * light), shade * (0.8 + 0.2 * light), 1)
+            colours.append(np.sqrt(np.clip(colour, 0, 1)))
+        middle = sum((mesh.vertices[v].co for v in polygon.vertices), Vector()) / len(polygon.vertices)
+        is_on = PAINTED[name](np.mean(colours, axis=0), (middle.z - low) / tall, (middle.y - back) / deep)
+        for loop in polygon.loop_indices:
+            coat.data[loop].color = (*[c * (0.55 + 0.6 * light) for c in ink[:3]], 1 if is_on else 0)
+
 
 
 def pawn(name):
     ink = paint('ink', linear(INKS[name], 0.85), 0.45)
     lime, face_wood = wood(), wood(True)
     head = cut(name, {'head', 'earL', 'earR'})
-    stain(head.data)
+    stain(head.data, name)
     # Carved: the same cuts as the crew have themselves, all of one wood.
     form = bmesh.new()
     form.from_mesh(head.data)

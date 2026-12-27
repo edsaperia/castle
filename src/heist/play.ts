@@ -212,6 +212,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean } } | undefined;
   /** An offer has just been taken, to go deeper. */
   let hasOffered = false;
+  /** How many changes there have been since the start. */
+  let changes = 0;
   /** Who is out of the castle, and so is not drawn in it. */
   let away = new Set<CrewName>();
   let met = new Set<CrewName>();
@@ -234,7 +236,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     plan = made && paced(made, HARDNESS[hardness.now].times);
     guiding = undefined;
     arrived = undefined;
-    [cut, changing, offer, leaving, away, hasOffered] = [undefined, undefined, undefined, undefined, new Set(), false];
+    [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
     toTheStart(isAgain);
@@ -425,7 +427,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [game, flown, flight, seekingFlight] = [undefined, 'not yet', undefined, undefined];
     if (playing) playAs();
     [seeking, openingClimb] = [undefined, undefined];
-    [cut, changing, offer, leaving, away, hasOffered] = [undefined, undefined, undefined, undefined, new Set(), false];
+    [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     [graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
     hud.hide();
@@ -503,7 +505,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const item = plan.beats[beat].item;
       const at = spots.get(to);
       return {
-        from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE,
+        from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE, before: changes,
         // Leaving, straight on to the next who is still inside.
         kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
         isSeen: changing.isSeen, isFlown: changing.isFlown,
@@ -531,6 +533,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         for (const who of changing.end.who) away.add(who);
         changing.end.isOver = true;
       } else {
+        if (!changing?.isOffer) changes++;
         const wasFlown = changing?.isFlown;
         changing = undefined;
         if (wasFlown && seen) cutTo('bat', { ...seen, standing: true });

@@ -46,7 +46,7 @@ const LINE = '#dbe9f5';
 const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
 /** Two pawns stand no nearer than this, in metres of the table. */
-const APART = 0.05;
+const APART = 0.082;
 /** Which way each paw goes back, on the picture: to its own side of the table. */
 const BACK: Readonly<Record<CrewName, OnPicture>> = { fox: [-1, -0.45], mouse: [-0.55, -1], bat: [0.4, -1], dachshund: [1, -0.45] };
 const { plan: sheet } = places;
@@ -146,7 +146,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
 
   /** Everything on the sheet, but for what stands on it. */
   function drawSheet(at: At, unit: number, { way, tick, on }: Inked, time: number, hasMarks: boolean) {
-    const { marks, next, offer } = progress!;
+    const { marks, next } = progress!;
     const thick = Math.max(1.3, Math.min(3.2, unit * 0.19));
     const floor = Math.min(blueprint!.floors.length, Math.max(1, next?.floor ?? 1));
     if (!floors.has(floor)) floors.set(floor, sketched(blueprint!.floors[floor - 1]));
@@ -190,26 +190,36 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       }
       pen.restore();
     });
-    // The offer: the whole way out, which they know, and of the way further in only how it begins.
-    if (offer) {
-      const [out, deeper] = [ease(on * 2), ease(on * 2 - 1)];
-      pen.setLineDash([thick * 3.2, thick * 3]);
-      stroke(at, [partOf(offer.out, out)], LINE, thick * 1.7, 0.95);
-      stroke(at, [partOf(offer.deeper, deeper * DEEPER)], GOLD, thick * 1.7, 0.95);
-      pen.setLineDash([]);
-      for (const [words, line, far, colour] of [['Leave', offer.out, out, LINE], ['Go deeper', offer.deeper, deeper * DEEPER, GOLD]] as const) {
-        // Beside the middle of what is drawn of it, clear of the words at the picture's foot.
-        const end = far > 0 ? at(partOf(line, far / 2).at(-1)!) : undefined;
-        if (!end || !hasMarks) continue;
-        pen.font = `italic ${Math.max(17, end.unit * 1.8)}px Georgia, serif`;
-        [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 5, Math.min(1, far * 4)];
-        [pen.strokeStyle, pen.fillStyle] = ['#142a4a', colour];
-        const x = end.at[0] + (words === 'Leave' ? 12 : -12);
-        pen.strokeText(words, x, end.at[1]);
-        pen.fillText(words, x, end.at[1]);
-      }
-    }
     if (hasMarks) column(at, marks, tick, on, time);
+  }
+
+  /** The offer: the whole way out, which they know, and of the way further in only how it begins; both by the one pencil, over the pawns. */
+  function drawOffer(at: At, unit: number, on: number, hasWords: boolean) {
+    const { offer } = progress!;
+    if (!offer) return;
+    const thick = Math.max(1.5, Math.min(3.4, unit * 0.2));
+    const ink = INKS[offer.who];
+    const [out, deeper] = [ease(on * 2), ease(on * 2 - 1)];
+    const both = [['Leave', offer.out, out], ['Go deeper', offer.deeper, deeper * DEEPER]] as const;
+    for (const [, line, far] of both) {
+      pen.setLineDash([]);
+      stroke(at, [partOf(line, far)], '#142a4a', thick * 3.4, 0.6);
+      pen.setLineDash([thick * 3.4, thick * 2.6]);
+      stroke(at, [partOf(line, far)], ink, thick * 1.8, 1);
+    }
+    pen.setLineDash([]);
+    if (!hasWords) return;
+    for (const [words, line, far] of both) {
+      // At the end of what is drawn of it, on its own side, so that neither is over the other; clear of the words at the foot.
+      const end = far > 0 ? at(partOf(line, words === 'Leave' ? far * 0.6 : far).at(-1)!) : undefined;
+      if (!end) continue;
+      pen.font = `italic 600 ${Math.max(19, end.unit * 2)}px Georgia, serif`;
+      [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = [words === 'Leave' ? 'left' : 'right', 'middle', 6, Math.min(1, far * 4)];
+      [pen.strokeStyle, pen.fillStyle] = ['#10233f', ink];
+      const [x, y] = [end.at[0] + (words === 'Leave' ? 13 : -13), Math.min(end.at[1], high * 0.72)];
+      pen.strokeText(words, x, y);
+      pen.fillText(words, x, y);
+    }
   }
 
   /** A pawn or a paw, or its mirror image, out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
@@ -246,7 +256,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     });
     // Beside each other, where they are in one place.
     const spots = placed.map(({ place }) => [...place] as [number, number]);
-    for (let turn = 0; turn < 6; turn++) {
+    for (let turn = 0; turn < 12; turn++) {
       spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => {
         const [du, dv] = [b[0] - a[0] || 0.01, b[1] - a[1]];
         const [far, want] = [Math.hypot(du, dv), APART / scale];
@@ -258,9 +268,11 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     if (stands > 0) {
       placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
         const to = at(place, lift);
-        if (to) put('pawn', who, to.at, to.unit / scale, stands);
+        // At an offer, only the one who draws it stands out.
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
       });
     }
+    drawOffer(at, at(middle)!.unit, on, down < 0.3);
     /** A paw with its pencil at a place, so far in from its own side of the table. */
     const reach = (who: CrewName, place: OnSheet, isIn: number, lift = 0) => {
       const to = isIn > 0 ? at(place, lift) : undefined;
@@ -408,6 +420,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const unit = high / NEAR;
       const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
       drawSheet(at, unit, { way: 1, tick: 1, on: 1, table: 0 }, 0, false);
+      drawOffer(at, unit, 1, false);
       const { next } = progress;
       const place = next && at(next.at)?.at;
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);

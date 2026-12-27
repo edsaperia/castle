@@ -34,6 +34,8 @@ export interface Change {
   readonly kind: CutKind;
   readonly side: 'left' | 'right';
   readonly isLate: boolean;
+  /** How many changes there have been in this heist before it. */
+  readonly before?: number;
   /** Its end has been seen already; and the offer between rounds, after which the same one goes on. */
   readonly isSeen?: boolean;
   readonly isOffer?: boolean;
@@ -197,7 +199,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isStill: isStill(), isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
