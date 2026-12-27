@@ -48,6 +48,8 @@ export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
 
+export type GroundChoice = 'any' | 'green';
+
 export type LootChoice = 'chance' | 'everyRound';
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
@@ -97,6 +99,8 @@ export interface CastleRecipe {
   floorsBelow: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
+  /** `green`: its site is never under snow, however high the land. `any`: as the land has it. */
+  ground: GroundChoice;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
   entrance: EntranceChoice;
   /** Whose castle it is: whose guards walk it, and whose arms are on its cloths, shields and windows. `none`: arms rolled from its seed. The plan is the same whatever it is. */
@@ -145,6 +149,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   buttresses: 'none',
   floorsBelow: 0,
   siteKind: 'valley',
+  ground: 'any',
   entrance: 'plain',
   house: 'none',
   criticalRoute: null,
@@ -211,6 +216,7 @@ const CHOICES = {
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
+  ground: { name: 'ground', values: ['any', 'green'] },
   entrance: { name: 'entrance', values: ['plain', 'gatehouse', 'moat', 'barbican', 'porch', 'any'] },
   house: { name: 'house', values: [...HOUSE_NAMES, 'none'] },
 } as const satisfies Partial<Record<keyof CastleRecipe, { name: string; values: readonly string[] }>>;

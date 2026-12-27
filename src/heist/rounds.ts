@@ -68,6 +68,22 @@ export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string
 /** And what going deeper is for, "The reliquary, worth 35 more". */
 export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more` : 'What is further in');
 
+/** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
+export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean }
+/** Standing so long at the place that the way deeper leads to, in seconds, is going deeper. */
+const SETTLED = 0.5;
+
+/**
+ * Which of an offer's two ways is taken, if either is yet: by the first room that is on one of them and not the other. Where
+ * all of one is the beginning of the other there is no such room. Then it is by its end: going up to the way out itself is
+ * leaving; and stopping at the place further in is going deeper, for whoever is on their way out only passes it.
+ */
+export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefined {
+  if ((out.at > 0 && deeper.at === 0) || (out.at === out.segments.length - 1 && out.isAtEnd)) return 'out';
+  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && deeper.at === deeper.segments.length - 1 && deeper.isAtEnd && deeper.still >= SETTLED)) return 'deeper';
+  return undefined;
+}
+
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
  * your left: the door, into a room. Then: out by the gate; or deeper, to the chapel."

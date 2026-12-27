@@ -29,7 +29,7 @@ import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, letOut, WHISPERS, type Freed } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
+import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
@@ -117,7 +117,7 @@ export interface HeistPlay {
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
   readonly offer: string | undefined;
   /** The offer's two ways from where it was made, room by room, for the checks: once the guide is on each. */
-  readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number } } | undefined;
+  readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number }; deeperAt: { x: number; y: number; z: number } } | undefined;
   /** Leaving, after an offer taken or a plan blown. */
   readonly isLeaving: boolean;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
@@ -129,7 +129,7 @@ export interface HeistPlay {
 /** A cut, as the page needs it: the kind, whom it cuts to and from, and for a wipe the side the next picture comes from. */
 export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; side: 'left' | 'right'; isPlaying: boolean; isTry: boolean }
 
-/** Within this of the way out itself (a gate, a window), in grid units, the offer is taken as leaving: 2 m. */
+/** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
 const OUT_REACH = 1;
 
 /** For the playtests (test/browser/heistPlaytest.ts): `?slack=600` puts that many seconds on the countdown to begin with. */
@@ -710,9 +710,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     get offerWays() {
       if (!offer || !graph) return undefined;
-      const end = offer.out.path.at(-1)!;
-      const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];
-      return { out: offer.byOut, deeper: offer.byDeeper, outAt: { x: graph.x[end], y, z: -graph.y[end] } };
+      const { x, y: north, height, floor } = graph;
+      const endOfWay = ({ path }: PlanRoute) => { const end = path.at(-1)!; return { x: x[end], y: Number.isNaN(height[end]) ? (floor[end] - 1) * 2 : height[end], z: -north[end] }; };
+      return { out: offer.byOut, deeper: offer.byDeeper, outAt: endOfWay(offer.out), deeperAt: endOfWay(offer.deeper) };
     },
     get isLastLooking() { return changing?.end !== undefined && !changing.end.isOver; },
     beginCut() {
@@ -835,17 +835,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const guide = { graph: graph!, storeys: castle.dressed.storeys, names: names!, marks };
         offer.byOut = guideOn(guide, offer.byOut, -1, offer.out, 'and away', spot, seconds).state;
         offer.byDeeper = guideOn(guide, offer.byDeeper, -2, offer.deeper, 'on', spot, seconds).state;
-        // Chosen by the first room that is on one way and not the other; or, for a way out that the way deeper goes on
-        // through (out by the window that the deeper way passes), by going up to the way out itself.
-        const end = offer.out.path.at(-1)!;
-        const isAtTheWayOut = offer.byOut.at === offer.byOut.segments.length - 1 && Math.hypot(graph!.x[end] - player.x, graph!.y[end] + player.z) <= OUT_REACH;
-        const [isOut, isDeeper] = [(offer.byOut.at > 0 && offer.byDeeper.at === 0) || isAtTheWayOut, offer.byDeeper.at > 0 && offer.byOut.at === 0];
-        if (isOut) {
+        const isAtEnd = ({ path }: PlanRoute) => Math.hypot(graph!.x[path.at(-1)!] - player.x, graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
+        const taken = offerTaken({ ...offer.byOut, isAtEnd: isAtEnd(offer.out) }, { ...offer.byDeeper, isAtEnd: isAtEnd(offer.deeper) });
+        if (taken === 'out') {
           leave(false);
           // Nobody has any way left to go: they get away from where they are.
           if (clock.state === 'done') return getAway(Math.max(0, clock.beat - 1), player);
         }
-        else if (isDeeper) [offer, guiding, hasOffered] = [undefined, undefined, true];
+        else if (taken === 'deeper') [offer, guiding, hasOffered] = [undefined, undefined, true];
         else {
           const way = offerWay(offer.byOut, offer.byDeeper, offer.outBy, offer.deeperTo);
           toSay = offered(way, offer.byOut.still);

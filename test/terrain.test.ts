@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteKind } from '../src/recipe/recipe';
-import { pointIndex, type Heightfield } from '../src/terrain/heightfield';
+import { pointIndex, positionOf, type Heightfield } from '../src/terrain/heightfield';
 import { findLakes } from '../src/terrain/lakes';
 import { generateTerrain, type Terrain } from '../src/terrain/terrain';
 import { chooseViewpoint } from '../src/terrain/viewpoint';
@@ -604,6 +604,20 @@ describe('the settings', () => {
     const [deep, usual] = [generateTerrain({ seed: 1, siteKind: 'coast', lakeDepth: 2 }), terrain(1, 'coast')];
     expect(count(deep, false)).toBeGreaterThan(count(usual, false));
     expect(Math.abs(count(deep, true) / count(usual, true) - 1)).toBeLessThan(0.05);
+  });
+
+  it('keep the castle’s site green on high land', () => {
+    const [high, green] = [terrain(8020), generateTerrain({ seed: 8020, isSiteGreen: true })];
+    const snowOnSite = ({ field: ground, site, snow }: Terrain) => snow.filter((amount, i) => amount > 0 && Math.hypot(positionOf(ground, i % ground.size) - site.x, positionOf(ground, Math.floor(i / ground.size)) - site.y) < site.radius).length;
+    expect(snowOnSite(high)).toBeGreaterThan(100);
+    expect(snowOnSite(green)).toBe(0);
+    expect(green.treeLine).toBeGreaterThan(green.site.height);
+    expect(green.field.heights).toEqual(high.field.heights);
+  });
+
+  it('change nothing where the castle’s site is green already', () => {
+    expect(terrain(1).site.height).toBeLessThan(30);
+    expect(generateTerrain({ seed: 1, isSiteGreen: true })).toEqual(terrain(1));
   });
 
   it('move the snow line', () => {

@@ -152,7 +152,7 @@ export interface Outdoors { ground: CastleGround; onLand: MadeOnLand; stone: Mes
 
 export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
-export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
+export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind, isSiteGreen: recipe.ground === 'green' });
 
 /**
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
