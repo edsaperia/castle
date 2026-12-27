@@ -23,7 +23,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, wipeFrom,
 import type { CutPhase } from './cutView';
 import type { CrewName } from './ask';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endingWords, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWay, offerWords, roundOf } from './rounds';
+import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWay, offerWords, roundOf } from './rounds';
 import type { OfferView } from './hud';
 import { routeTo } from './route';
 import type { ThingKind } from '../play/carry';
@@ -82,6 +82,8 @@ export interface HeistPlay {
   readonly isLeaving: boolean;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
   readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[] } | undefined;
+  /** Once it is over, for the escapes: which end it was, and how each of the crew got out, from where, with what. */
+  readonly end: HeistEnd | undefined;
 }
 
 /** A cut, as the page needs it: the kind, whom it cuts to and from, and for a wipe the side the next picture comes from. */
@@ -408,6 +410,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get cut() { return cut; },
     get offer() { return offer?.words; },
     get isLeaving() { return leaving !== undefined; },
+    get end() {
+      if (!plan || clock.state !== 'done') return undefined;
+      const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
+      const kind = !leaving ? 'crown' : leaving.isBlown ? 'blown' : 'left early';
+      return endOf(plan, clock.took.length, held(), kind, leaving?.round ?? rounds, leaving?.blownOn);
+    },
     get story() {
       const words = ending();
       if (!plan || words === undefined) return undefined;
