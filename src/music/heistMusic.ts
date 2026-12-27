@@ -38,6 +38,17 @@ export function momentOf({ isOn, plan, clock, room }: HeistToHear): { readonly m
   return { moment: isAtCrown ? 'crown room' : 'in play', behind: late };
 }
 
+/**
+ * What is heard as a beat is done, `next` being the one after it. A thing taken is always told of. Otherwise a cut to
+ * another of the crew says by itself that the beat is done, with a sound of its own (`heist-cut`), and two at once are a
+ * muddle: a wipe runs up the very strings that *beat done* is plucked on.
+ */
+export function cueAfter({ beats }: Pick<Plan, 'beats'>, next: number): 'taken' | 'beat done' | undefined {
+  const [done, then] = [beats[next - 1], beats[next]];
+  if (done.item) return 'taken';
+  return then && then.who !== done.who ? undefined : 'beat done';
+}
+
 /** The music before a heist, told by whoever shows the tavern and the flight. */
 export interface OpeningMusic {
   /**
@@ -194,7 +205,10 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
         }
         score.now(now.moment, now.behind);
         // The end has music of its own.
-        if (clock.beat > beat && clock.state === 'running') this.cue(plan!.beats[clock.beat - 1].item ? 'taken' : 'beat done');
+        if (clock.beat > beat && clock.state === 'running') {
+          const cue = cueAfter(plan!, clock.beat);
+          if (cue) this.cue(cue);
+        }
       }
       beat = clock.beat;
     },
