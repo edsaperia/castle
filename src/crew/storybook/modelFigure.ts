@@ -162,6 +162,9 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
   };
   const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
 
+  const mouth = model.mouthAt && hung('head', ...model.mouthAt);
+  let inMouth = 0;
+
   const body = new THREE.Group();
   body.add(mesh);
   const object = new THREE.Group();
@@ -274,6 +277,7 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     apply(pose) {
       const { performance } = pose;
       const made = performance?.of;
+      inMouth = performance?.inMouth ?? 0;
       if (performance) {
         heap(performance, stance);
         follow(pose, (part) => pose[part] === made![part]);
@@ -314,7 +318,8 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     pawsAt() {
       object.updateMatrixWorld(true);
       const [left, right] = [attachments.handL.getWorldPosition(new THREE.Vector3()), attachments.handR.getWorldPosition(new THREE.Vector3())];
-      return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2, z: (left.z + right.z) / 2 };
+      const between = left.lerp(right, 0.5);
+      return mouth && inMouth > 0 ? between.lerp(mouth.getWorldPosition(right), inMouth) : between;
     },
     dispose() {
       geometry.dispose();
