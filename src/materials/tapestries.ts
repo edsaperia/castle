@@ -2,6 +2,7 @@ import { TAPESTRY_UNIT, type TapestryDesign } from '../fitting';
 import { createRng, type Rng } from '../rng';
 import { dyesOf, flower, weave, type Dyes, type Weave } from './carpets';
 import type { Arms } from './flags';
+import { deeper } from './livery';
 import { figureAt, hare, hound, rider, stag, tree, walker, type Part } from './figures';
 import { shieldOfArms } from './paintings/portraits';
 import { cross, fleurDeLis, quatrefoil, star, tower } from './heraldry';
@@ -284,11 +285,16 @@ const PAINTERS: Record<TapestryDesign, (shared: Rng, arms?: Arms) => Painter> = 
     return scene(dyes, rng, [...people, keep, mound]);
   },
 
-  Heraldic: () => (dyes, rng) => {
-    const [first, second] = rng() < 0.5 ? [dyes.second, dyes.accents[2]] : [dyes.accents[1], dyes.dark];
+  Heraldic: (_shared, arms) => (dyes, rng) => {
+    const rolledPair = rng() < 0.5 ? [dyes.second, dyes.accents[2]] : [dyes.accents[1], dyes.dark];
     const division = pick(['plain', 'halves', 'quarters', 'chief', 'band'] as const, rng());
-    const charge = pick([fleurDeLis, tower, star, cross, quatrefoil], rng());
-    const metal = pick([WHITE, dyes.figure], rng());
+    const rolledCharge = pick([fleurDeLis, tower, star, cross, quatrefoil], rng());
+    const rolledMetal = pick([WHITE, dyes.figure], rng());
+    // A house's: its field and the field deeper, divided as rolled, with its beast in its metal (#213). A star and a
+    // tower would say somebody else's.
+    const [first, second]: Colour[] = arms ? [arms.field, deeper(arms.field, 0.72)] : rolledPair;
+    const charge = arms ? arms.figure : rolledCharge;
+    const metal: Colour = arms ? arms.metal : rolledMetal;
     return (u, v) => {
       const [x, y] = [u * 2 - 1, v * 2 - 1];
       const down = 0.1 - y;
@@ -313,8 +319,7 @@ const PAINTERS: Record<TapestryDesign, (shared: Rng, arms?: Arms) => Painter> = 
 };
 
 /** A tapestry's field: one square unit, `TAPESTRY_UNIT` wide, in several versions with the same edges. */
-export function tapestryField(design: TapestryDesign, seed: number, arms?: Arms): Sheet {
-  const dyes = dyesOf(seed);
+export function tapestryField(design: TapestryDesign, seed: number, arms?: Arms, dyes: Dyes = dyesOf(seed)): Sheet {
   const cloth = TAPESTRY_UNIT[design] > 0.5 ? SCENE : FINE;
   const size = Math.round(TAPESTRY_UNIT[design] * cloth.perUnit);
   const version = (k: number): Surface => {
