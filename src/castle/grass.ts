@@ -2,7 +2,9 @@
 // worked out one square of ground at a time, always the same for the same square.
 import type { Point } from '../grid/grid';
 import { hash01 } from '../materials/noise';
+import { KERB, wellsOf } from './lightWells';
 import { isPaved } from './paving';
+import { isInPit, squareIn } from './pits';
 import { isUnderEntrance } from './entrances';
 import { fromLine, type Covered } from './garden';
 import type { Land } from './land';
@@ -43,6 +45,8 @@ const valuesOf = ({ ground }: Ground, name: string) => ground.attributes.find((o
 export function createMeadow(land: Ground, storeys: Storeys, covered: readonly Covered[], toMap: (x: number, y: number) => readonly [number, number], level: number, season: SeasonChange, piers: readonly Point[] = [], isKept: (x: number, y: number) => boolean = () => false): Meadow {
   const { size, spacing } = land;
   const [positions, colours, grasses] = ['position', 'color', 'grasses'].map((name) => valuesOf(land, name));
+  /** Where a light well and its kerb are. */
+  const wells = wellsOf(storeys).map(({ well: { cell, at, half } }) => squareIn(at, storeys.cells.get(cell)!.cell.outline, half + KERB.wide + CLEAR_OF_PIECES));
   /** Whether a cell is bare earth, by its number. */
   const bare = new Map<string, boolean>();
   const isBare = (x: number, y: number) => {
@@ -59,6 +63,7 @@ export function createMeadow(land: Ground, storeys: Storeys, covered: readonly C
   return {
     at(x, y) {
       if (!isBare(x, y) || covered.some((ground) => fromLine([x, y], ground) < ground.radius + CLEAR_OF_PIECES)) return undefined;
+      if (wells.length > 0 && isInPit(wells, x, y)) return undefined;
       if (piers.some((pier) => Math.hypot(pier[0] - x, pier[1] - y) < FROM_PIERS)) return undefined;
       for (const [dx, dy] of ALL_ROUND) if (!isBare(x + dx, y + dy)) return undefined;
       const [mx, my] = toMap(x, y);

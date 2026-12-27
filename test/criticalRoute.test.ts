@@ -50,6 +50,18 @@ describe('where stops go, before any castle is laid out', () => {
   });
 });
 
+describe('what is dug below a castle built round a critical route', () => {
+  it.each([3, 5])('moves none of the ways that were asked for, seed %i', (seed) => {
+    const [bare, dug] = [0, 2].map((floorsBelow) => createFloorPlan({ ...DEMO_RECIPE, floorsBelow, criticalRoute: ASK }, seed));
+    expect(dug.rooms.filter(({ floor }) => floor < 1).length).toBeGreaterThan(2);
+    expect(dug.routes).toEqual(bare.routes);
+    expect(dug.critical!.stops).toEqual(bare.critical!.stops);
+    expect(dug.critical!.ways).toEqual(bare.critical!.ways);
+    const cellsOf = (plan: FloorPlan) => bare.critical!.stops.flatMap((one) => (one.given ? [plan.rooms.find(({ id }) => id === one.room)!.cells] : []));
+    expect(cellsOf(dug)).toEqual(cellsOf(bare));
+  });
+});
+
 describe('a castle built round a critical route', () => {
   let plan: FloorPlan;
   let critical: CriticalAnswer;

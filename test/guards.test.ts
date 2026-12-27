@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
@@ -11,6 +10,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, type Player } from '../src/player/movement';
 import { TARGETS } from '../src/prototypes/hits';
 import { GUARDS } from '../src/guards/tuning';
+import { flatGround } from './helpers/castleChecks';
 
 let graph: NavGraph;
 let patrols: Patrol[];
@@ -19,8 +19,7 @@ let isInside: (x: number, y: number, z: number) => boolean;
 beforeAll(() => {
   const plan = firstPlan(DEMO_RECIPE, 1);
   const dressed = dressCastle(plan);
-  const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  level = createMeshLevel([flat, ...castleSolids(dressed)]);
+  level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
   graph = buildNavGraph(dressed.storeys);
   while (!clearJoins(graph, level)(1000));
   patrols = planPatrols(graph, plan.gate, plan.seed);

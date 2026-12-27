@@ -24,7 +24,7 @@ export const guards = feature({
     /** Drawn with the room it is in, or with the outside. */
     const isSeen = ({ x, y, z }: GuardBody) => {
       if (!seen || Math.hypot(x - seen.eye.x, z - seen.eye.z) > FURTHEST) return false;
-      const here = storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z));
+      const here = storeys.under(x, y, z);
       return isIndoors(here) ? seen.rooms.has(here.id) : seen.outside;
     };
     return {

@@ -66,7 +66,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   /** Once the paths are clear: the guards, on their rounds. */
   function setGoing(own: OpenCastle, shown: Sky, paths: NavGraph) {
     const { storeys } = own.dressed;
-    const isInside = (x: number, y: number, z: number) => isIndoors(storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z)));
+    const isInside = (x: number, y: number, z: number) => isIndoors(storeys.under(x, y, z));
     const daylight = daylightOf(shown);
     guards = createGuards({ graph: paths, patrols: planPatrols(paths, own.plan.gate, own.plan.seed), level: own.level, isInside, daylight });
     untarget = guards.targets.map((target) => TARGETS.add(target));

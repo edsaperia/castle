@@ -106,7 +106,7 @@ function compoundGreatPier(castle: Building, at: Point, foot: number, top: numbe
   }
   if (foot === 0) castle.standOnGround(at);
   const whole = { at, from: 0, to: 2 * Math.PI };
-  compoundPier(castle.outsideAt(at), whole, GREAT_PILLAR, { base: foot, hasFoot: true, head: top - foot, sink: foot === 0 ? FOOTING : 0 }, shaftsIn(whole, WIDE_SHAFTS, top - foot));
+  compoundPier(castle.outsideAt(at), whole, GREAT_PILLAR, { base: foot, hasFoot: true, head: top - foot, sink: depth }, shaftsIn(whole, WIDE_SHAFTS, top - foot));
   return true;
 }
 

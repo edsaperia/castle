@@ -35,7 +35,7 @@ export function paneOf({ cell, side, foot, top, width }: CastleWindow, storeys: 
  */
 export function landingSides(window: CastleWindow, storeys: Storeys, travel: { x: number; y: number; z: number }): LandingSide[] {
   const room = storeys.plan.rooms.find(({ id }) => id === window.room)!;
-  const floor = (room.floor - 1) * FLOOR;
+  const floor = (room.floor - 1) * FLOOR - storeys.dropOf(room);
   const ceiling = storeys.topFloorOf(room, window.cell) * FLOOR;
   const [sx, sy] = storeys.cells.get(window.cell)!.centre;
   const reach = 20;

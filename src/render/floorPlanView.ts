@@ -23,7 +23,7 @@ export interface FloorPlanView {
 
 /** `covered` says how many pixels of the canvas lie under the page's controls on each side. */
 export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { right: number; bottom: number }): FloorPlanView {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
@@ -46,7 +46,11 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   site.position.z = -0.03;
   site.receiveShadow = true;
   const channelLand = new THREE.Group();
-  model.add(ground, site, channelLand);
+  // Where a hall is sunk or a light well opens, the ground is left out: it is drawn only where these have not been.
+  const pits = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }));
+  pits.renderOrder = -1;
+  for (const { material } of [ground, site]) leaveOutPits(material);
+  model.add(pits, ground, site, channelLand);
 
   const blocks = new THREE.MeshLambertMaterial({ vertexColors: true });
   /** Each route's line, and the same line faintly where something stands in front of it. */
@@ -62,7 +66,9 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   controls.minDistance = 8;
   controls.maxDistance = 260;
 
-  let floors: { under: THREE.Mesh; highest: THREE.Mesh; routes: THREE.Group }[] = [];
+  let floors: { floor: number; under: THREE.Mesh; highest: THREE.Mesh; routes: THREE.Group }[] = [];
+  /** How many floors there are from the ground up. */
+  let storeys = 1;
   let crown: THREE.Group | null = null;
   let shown = Infinity;
   let radius = 24;
@@ -90,11 +96,11 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
     } else if (!userMoved) {
       const halfUp = THREE.MathUtils.degToRad(camera.fov / 2);
       const across = (radius * 0.97) / (Math.tan(halfUp) * camera.aspect);
-      const up = (radius * (0.86 + 0.02 * Math.max(0, floors.length - 8))) / Math.tan(halfUp);
+      const up = (radius * (0.86 + 0.02 * Math.max(0, storeys - 8))) / Math.tan(halfUp);
       // From before the gate, a little to one side, and high enough to look into the courts.
       // A castle on bridges is seen along the water, from the side the gate is on.
       const from = (isCrossed ? new THREE.Vector3(0.36, 0.5, 1) : new THREE.Vector3(-0.42, 0.78, 0.8)).normalize();
-      controls.target.set(0, floors.length * 0.7, 0);
+      controls.target.set(0, storeys * 0.7, 0);
       camera.position.copy(controls.target).addScaledVector(from, Math.max(across, up));
       controls.update();
     }
@@ -102,14 +108,16 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
   }
 
   function applyFloors() {
-    floors.forEach(({ under, highest, routes }, i) => {
-      const floor = i + 1;
-      const top = Math.min(shown, floors.length);
+    const top = Math.min(shown, storeys);
+    floors.forEach(({ floor, under, highest, routes }) => {
       under.visible = floor < top;
       highest.visible = floor === top;
       routes.visible = floor <= top;
     });
-    if (crown) crown.visible = shown >= floors.length;
+    if (crown) crown.visible = shown >= storeys;
+    // Below ground there is no ground to look through.
+    ground.visible = site.visible = !isCrossed && top > 0;
+    channelLand.visible = top > 0;
     render();
   }
 
@@ -130,10 +138,15 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
       if (crown) model.remove(crown);
       radius = plan.footprint.radius;
       site.scale.set(radius, radius, 1);
-      ground.visible = site.visible = !plan.channel;
+      storeys = plan.floors.length;
+      pits.geometry.dispose();
+      pits.geometry = pitsOf(plan);
       for (const part of channelLand.children as THREE.Mesh[]) part.geometry.dispose();
       channelLand.clear();
-      if (plan.channel) channelLand.add(...landBeside(plan.channel, radius));
+      if (plan.channel) {
+        channelLand.add(...landBeside(plan.channel, radius));
+        for (const { material } of channelLand.children as THREE.Mesh[]) leaveOutPits(material as THREE.Material);
+      }
 
       const mesh = (geometry: THREE.BufferGeometry) => {
         const block = new THREE.Mesh(geometry, blocks);
@@ -141,7 +154,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
         return block;
       };
       const routes = focus ? [] : plan.routes.map((route) => routeLines(plan, route));
-      floors = buildBlocks(plan, focus).map(({ under, highest }, i) => {
+      floors = buildBlocks(plan, focus).map(({ floor, under, highest }, i) => {
         const group = new THREE.Group();
         routes.forEach((byFloor, route) => {
           if (!byFloor[i]) return;
@@ -151,7 +164,7 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
             group.add(line);
           }
         });
-        return { under: mesh(under), highest: mesh(highest), routes: group };
+        return { floor, under: mesh(under), highest: mesh(highest), routes: group };
       });
       for (const floor of floors) model.add(floor.under, floor.highest, floor.routes);
 
@@ -171,6 +184,20 @@ export function createFloorPlanView(canvas: HTMLCanvasElement, covered: () => { 
       applyFloors();
     },
   };
+}
+
+function leaveOutPits(material: THREE.Material) {
+  Object.assign(material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
+}
+
+/** The outlines of all that lies open below the ground. */
+function pitsOf(plan: FloorPlan): THREE.BufferGeometry {
+  const { sunkenHalls = [], lightWells = [] } = plan.underground ?? {};
+  const cells = new Set([...sunkenHalls.flatMap(({ room }) => plan.rooms.find(({ id }) => id === room)!.cells), ...lightWells.map(({ cell }) => cell),
+    ...plan.rooms.filter(({ kind, floor }) => kind === 'straightStair' && floor === 0).flatMap(({ cells: own }) => own)]);
+  const corners = completeCells(plan.floors[0].cuts).filter(({ id }) => cells.has(id)).flatMap(({ outline }) =>
+    THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []).flatMap((three) => three.flatMap((i) => [...outline[i], 0])));
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
 }
 
 const WATER = 0x7ba7bd;
@@ -227,7 +254,7 @@ function makeCrown(material: THREE.Material): THREE.Group {
   return crown;
 }
 
-/** A route as a tube, in one piece for each floor. A climb belongs to the floor it starts from. */
+/** A route as a tube, in one piece for each floor from the lowest. A climb belongs to the floor it starts from. */
 function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | undefined)[] {
   const cells = new Map(completeCells(plan.floors[0].cuts).map((cell) => [cell.id, cell]));
   const spirals = new Set(plan.stairs.filter(({ kind }) => kind === 'spiral').map(({ bottom }) => `${bottom.floor} ${bottom.cell}`));
@@ -235,11 +262,12 @@ function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | unde
     const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     return [[`${floor} ${one} ${other}`, middle], [`${floor} ${other} ${one}`, middle]] as const;
   }));
-  const pieces: THREE.BufferGeometry[][] = plan.floors.map(() => []);
+  const lowest = plan.underground?.lowest ?? 1;
+  const pieces: THREE.BufferGeometry[][] = Array.from({ length: plan.floors.length + 1 - lowest }, () => []);
   let last: THREE.Vector3 | null = null;
   const goTo = ([x, y]: Point, z: number, floor: number) => {
     const next = new THREE.Vector3(x, y, z + LINE_HEIGHT);
-    if (last && last.distanceTo(next) > 1e-6) pieces[floor - 1].push(rod(last, next));
+    if (last && last.distanceTo(next) > 1e-6) pieces[floor - lowest].push(rod(last, next));
     last = next;
   };
   const { edge: [p, q], inward } = plan.gate;
@@ -268,6 +296,8 @@ function routeLines(plan: FloorPlan, route: Route): (THREE.BufferGeometry | unde
     }
     // Where a stair comes out, the line is there already.
     if (before && before.floor < floor) return;
+    // Down a straight flight it goes on from the door to the steps.
+    if (next && next.floor < floor && climbed.has(`${next.floor} ${id}`)) return;
     if (next && next.floor > floor && spirals.has(`${floor} ${id}`)) climb(cell, floor, base);
     else goTo(middleOf(cell), base + (share ?? 0) * FLOOR_HEIGHT, floor);
   });

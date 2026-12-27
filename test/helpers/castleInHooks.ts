@@ -5,7 +5,8 @@ import type { FloorPlan } from '../../src/floorplan/floorPlan';
 import { createMeshLevel, openMeshLevel } from '../../src/player/meshLevel';
 import type { Level } from '../../src/player/level';
 import type { RecipeRequest } from '../../src/recipe/recipe';
-import { flatLand, type Standing } from './grandChecks';
+import { flatGround } from './castleChecks';
+import type { Standing } from './grandChecks';
 import { USUAL_RECIPE } from './usualRecipe';
 
 /*
@@ -32,6 +33,6 @@ export function standInHooks(request: RecipeRequest, seed: number, done: (castle
   let [plan, dressed, level]: [FloorPlan?, DressedCastle?, Level?] = [];
   beforeAll(() => { plan = firstPlan({ ...USUAL_RECIPE, ...request }, seed); });
   beforeAll(() => { dressed = dressCastle(plan!); });
-  beforeAll(() => { level = createMeshLevel([flatLand(), ...castleSolids(dressed!)]); });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed!.storeys), ...castleSolids(dressed!)]); });
   beforeAll(() => { done({ plan: plan!, dressed: dressed!, level: level!, start: startBefore(plan!) }); });
 }
