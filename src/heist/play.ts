@@ -108,7 +108,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     clock = startClock();
     guiding = undefined;
     arrived = undefined;
-    things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
+    things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
     toTheStart(isAgain);
   }

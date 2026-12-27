@@ -2,11 +2,13 @@
 // on, and gone once taken. The crown is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
+import { LOOT } from '../../heist/loot';
+import type { ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
 import { thingShape } from '../../props/playThings';
 import { feature } from '../feature';
 
-const KINDS = ['Goblet', 'Book', 'Candlestick', 'Chess king', 'Chess pawn'] as const;
+const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
 const MOST = 8;
 
 export const heist = feature({
@@ -29,10 +31,10 @@ export const heist = feature({
       move() {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
-        for (const { kind, at, isTaken } of play?.things ?? []) {
+        for (const { kind, at, turn = 0, isTaken } of play?.things ?? []) {
           const mesh = kind === 'Crown' ? undefined : meshes.get(kind);
           if (!mesh || isTaken || mesh.count >= MOST) continue;
-          mesh.setMatrixAt(mesh.count++, place.makeTranslation(at.x, at.y, at.z));
+          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turn).setPosition(at.x, at.y, at.z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
         // The crown is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
