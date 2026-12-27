@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BAND } from '../src/music/band';
-import { atLevel, collapse, performGame, splice } from '../src/music/game/atLevel';
+import { atLevel, collapse, crewOf, performGame, splice } from '../src/music/game/atLevel';
 import { gameProgramme } from '../src/music/game/programme';
 import { tensionAt, TENSIONS } from '../src/music/game/tension';
-import { GAME_MUSIC } from '../src/music/game/tunes';
+import { CREW, GAME_MUSIC } from '../src/music/game/tunes';
 import { perform, writtenNotes, writtenStrokes } from '../src/music/perform';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
@@ -73,24 +73,23 @@ describe('the music of the heist', () => {
     }
   });
 
-  it.each(each)('%s: the fox’s and the mouse’s tunes fit together, and over the bass, at every level', (_, music) => {
-    const met = LEVELS.map((level) => {
+  it.each(each)('%s: the crew’s tunes all fit together, and over the bass, at every level', (_, music) => {
+    const crew = crewOf(music);
+    expect(crew.length).toBeGreaterThanOrEqual(2);
+    for (const level of LEVELS) {
       const theme = atLevel(music, level);
-      const [fox, mouse, bass] = (['lute', 'recorder', 'plucked bass'] as const).map((name) => keysOf(theme, name));
-      let together = 0;
-      for (const [step, [key]] of fox) {
-        const other = mouse.get(step)?.[0];
-        if (other === undefined) continue;
-        together++;
-        expect(semitoneApart(key, other), `${TENSIONS[level].name}, step ${step}: the fox’s ${key} and the mouse’s ${other}`).toBe(false);
-      }
-      for (const [who, tune] of [['fox', fox], ['mouse', mouse]] as const) for (const [step, [key]] of tune) {
-        const under = bass.get(step)?.[0];
-        if (under !== undefined) expect(semitoneApart(key, under), `${TENSIONS[level].name}, step ${step}: the ${who}’s ${key} over ${under}`).toBe(false);
-      }
-      return together;
-    });
-    expect(met[1]).toBeGreaterThan(15);
+      const parts = [...crew.map((who) => CREW[who].plays), 'plucked bass' as const].map((name) => [name, keysOf(theme, name)] as const);
+      parts.forEach(([one, own], i) => parts.slice(i + 1).forEach(([other, theirs]) => {
+        let together = 0;
+        for (const [step, [key]] of own) {
+          const met = theirs.get(step)?.[0];
+          if (met === undefined) continue;
+          together++;
+          expect(semitoneApart(key, met), `${TENSIONS[level].name}, step ${step}: the ${one}’s ${key} and the ${other}’s ${met}`).toBe(false);
+        }
+        if (level === 1) expect(together, `${one} and ${other}`).toBeGreaterThan(6);
+      }));
+    }
   });
 
   it.each(each)('%s: each character sounds like themselves', (_, music) => {
@@ -132,7 +131,7 @@ describe('the music of the heist', () => {
 const mixes = new Map<string, [Float32Array, Float32Array]>();
 const made = new Map<string, Float32Array>();
 function heard(music: (typeof GAME_MUSIC)[number], level: number): [Float32Array, Float32Array] {
-  const theme = atLevel(music, level);
+  const theme = atLevel(music, level, ['fox', 'mouse']);
   if (!mixes.has(theme.id)) mixes.set(theme.id, mix(perform(theme, 1), { rate: 22050, made }));
   return mixes.get(theme.id)!;
 }
