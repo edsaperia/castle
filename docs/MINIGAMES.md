@@ -116,6 +116,12 @@ The lantern's light goes to and fro across the way; whoever is in it is seen, wh
 
 **Not under bridges.** The castles' bridges lead into closed courts 8 to 12 m across, and flying buttresses span 3.4 m, so a way under one could not go on from there. Tried in 16 castles, with none found.
 
+## The push (`src/minigames/push/`)
+
+Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
+made backwards from its solution; how hard is the number of moves in the best one. Everything about it is in
+[PUSH.md](PUSH.md).
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.

@@ -7,8 +7,8 @@ import { feature } from '../feature';
 export const minigames = feature({
   name: 'minigames',
 
-  view: ({ materials: { light } }) => () => {
-    const stage: MinigameStage = { group: new THREE.Group(), carried: light.uniforms };
+  view: ({ materials: { light, library } }) => () => {
+    const stage: MinigameStage = { group: new THREE.Group(), carried: light.uniforms, library };
     stage.group.name = 'Minigame';
     minigameStage.set(stage);
     return { object: stage.group, dispose: () => { if (minigameStage.latest === stage) minigameStage.set(undefined); } };
