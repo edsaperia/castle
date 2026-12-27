@@ -23,7 +23,8 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, wipeFrom,
 import type { CutPhase } from './cutView';
 import type { CrewName } from './ask';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { endingWords, furtherIn, isRoundEnd, leavingBeats, nextRoundThings, offerWords, roundOf } from './rounds';
+import { crewDeeds, endingHeadline, endingWords, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWay, offerWords, roundOf } from './rounds';
+import type { OfferView } from './hud';
 import { routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 
@@ -79,6 +80,8 @@ export interface HeistPlay {
   readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number } } | undefined;
   /** Leaving, after an offer taken or a plan blown. */
   readonly isLeaving: boolean;
+  /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
+  readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[] } | undefined;
 }
 
 /** A cut, as the page needs it: the kind, whom it cuts to and from, and for a wipe the side the next picture comes from. */
@@ -193,8 +196,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
    * After a round, the offer (rounds.ts): its words, and the guide along each way, out and deeper. Then, once taken or
    * blown, leaving: after which round, whether blown, and what was left further in.
    */
-  let offer: { words: string; out: PlanRoute; outBy: string; deeper: PlanRoute; deeperTo: string; byOut?: Guiding; byDeeper?: Guiding } | undefined;
-  let leaving: { round: number; rounds: number; isBlown: boolean; left: ThingKind[] } | undefined;
+  let offer: { words: string; view: Omit<OfferView, 'way'>; out: PlanRoute; outBy: string; deeper: PlanRoute; deeperTo: string; byOut?: Guiding; byDeeper?: Guiding } | undefined;
+  let leaving: { round: number; rounds: number; isBlown: boolean; left: ThingKind[]; blownOn?: number } | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
@@ -270,7 +273,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Each way named by where it goes, for the two may start through the same door.
     const outBy = way!.by === 'gate' ? 'by the gate' : way!.by === 'over the wall' ? 'over the wall' : 'the way you came';
     const place = names?.get(next.where.room);
-    return { words: offerWords(held(), nextRoundThings(plan, done), -behind(plan, clock)), out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
+    const [now, further, inHand] = [held(), nextRoundThings(plan, done), -behind(plan, clock)];
+    const view = { held: offerHeld(now), next: offerNext(further), time: inHandWords(inHand) };
+    return { words: offerWords(now, further, inHand), view, out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
   }
 
   /** The place of the graph each of the crew stands nearest: the one played as they are, the rest where they were left. */
@@ -293,6 +298,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     leaving = { round, rounds: new Set(plan.beats.map(roundOf)).size, isBlown, left: furtherIn(plan, clock.beat - 1).filter((kind) => !held().includes(kind)) };
     const outs = leavingBeats(plan, round, playing, { graph, storeys: castle!.dressed.storeys, names, marks }, plan.beats[done]?.hour ?? HEIST.firstHour, whereEach());
     // Blown part way through a beat, that beat is over, as long as it took: what came before still counts against the plan.
+    if (isBlown && clock.elapsed > 0 && clock.beat < plan.beats.length) leaving.blownOn = clock.beat;
     if (isBlown && clock.elapsed > 0 && clock.beat < plan.beats.length) clock = { ...clock, beat: clock.beat + 1, took: [...clock.took, clock.elapsed], elapsed: 0 };
     plan = { ...plan, beats: [...plan.beats.slice(0, clock.beat), ...outs] };
     // Everyone still at their way out (blown before anyone has gone far) is out at once.
@@ -337,7 +343,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     made = now.value;
     const { beats } = paced(made, HARDNESS[hardness.now].times);
     const isBegun = (i: number) => clock.state !== 'waiting' && i <= clock.beat;
-    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) ? beat : beats[i])) };
+    // Leaving, the beats still to come are the ways out, which have no minigames.
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])) };
   }
 
   /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
@@ -401,6 +408,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get cut() { return cut; },
     get offer() { return offer?.words; },
     get isLeaving() { return leaving !== undefined; },
+    get story() {
+      const words = ending();
+      if (!plan || words === undefined) return undefined;
+      const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
+      const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds);
+      return { ending: words, headline, carried: held(), deeds: crewDeeds(plan, clock.took.length, held(), leaving?.blownOn) };
+    },
     get offerWays() {
       if (!offer || !graph) return undefined;
       const end = offer.out.path.at(-1)!;
@@ -493,7 +507,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (isOut) leave(false);
         else if (isDeeper) [offer, guiding] = [undefined, undefined];
         else {
-          hud.show(plan, clock, held(), { words: offer.words, mood: 'go', arrived: arrived?.words, choices: [`Out ${offer.outBy}: ${offer.byOut.words}`, `Deeper, to ${offer.deeperTo}: ${offer.byDeeper.words}`] });
+          hud.show(plan, clock, held(), { words: offer.words, mood: 'go', arrived: arrived?.words, offer: { ...offer.view, way: offerWay(offer.byOut, offer.byDeeper, offer.outBy, offer.deeperTo) } });
           return;
         }
       }
@@ -535,7 +549,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
         cue('arrived');
         // The end of the heist: then a last look at each of the others.
-        if (clock.state === 'done') [lastLooks, looking] = [[...spots.keys()].filter((who) => who !== playing), ARRIVED];
+        // After leaving, the quick cuts out have just shown each of them: home comes at once.
+        if (clock.state === 'done' && !leaving) [lastLooks, looking] = [[...spots.keys()].filter((who) => who !== playing), ARRIVED];
         // The end of a round, and another after it: the offer to leave or go deeper.
         if (clock.state === 'running' && !leaving && isRoundEnd(plan, beatBefore)) offer = offerAfter(beatBefore, player);
         if (offer) return;

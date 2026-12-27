@@ -80,12 +80,60 @@
   font-weight: bold;
 }
 
-/* The offer between rounds: a line for each way, the door out and the door further in. */
-#heist .heist-choice {
-  margin-top: 2px;
-  padding-left: 10px;
-  border-left: 2px solid rgb(250 247 240 / 45%);
-  font-size: 14px;
+/* The offer between rounds, the biggest choice in the game: larger, at the top in the middle, clear of the cog and of the
+   thumbs on a phone held sideways. */
+#heist.is-offer {
+  left: 50%;
+  max-width: min(560px, 0.62 * var(--drawn-wide));
+  padding: 10px 16px 12px;
+  background: rgb(28 22 16 / 84%);
+  font-size: 17px;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+#heist .heist-offer-title {
+  margin-bottom: 8px;
+  color: #ffd98a;
+  font-size: 22px;
+}
+
+#heist .heist-ways {
+  display: flex;
+  gap: 10px;
+}
+
+#heist .heist-way {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(250 247 240 / 10%);
+}
+
+#heist .heist-way-title {
+  font: bold 13px/1.3 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#heist .is-out .heist-way-title {
+  color: #b9e3a8;
+}
+
+#heist .is-deeper .heist-way-title {
+  color: #ffc58a;
+}
+
+#heist .heist-offer-time {
+  margin-top: 6px;
+  color: #e9dcc2;
+  font: 14px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+#heist .heist-offer-way {
+  margin-top: 4px;
+  font-size: 16px;
 }
 
 /* At the end: what was got away with. */

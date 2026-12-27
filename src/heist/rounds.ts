@@ -48,8 +48,32 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number): string {
   const leave = held.length ? `Leave now with ${listed(held)}, worth ${worth(held)}` : 'Leave now with nothing';
   const deeper = next.length ? `, or go deeper for ${listed(next)}, worth ${worth(next)} more` : ', or go deeper';
-  const time = inHand >= 0 ? `${Math.round(inHand)} s in hand` : `${Math.round(-inHand)} s behind`;
-  return `${leave}${deeper}. ${time[0].toUpperCase()}${time.slice(1)}.`;
+  return `${leave}${deeper}. ${inHandWords(inHand)}.`;
+}
+
+/** "40 s in hand", "13 s behind". */
+export const inHandWords = (inHand: number): string => (inHand >= 0 ? `${Math.round(inHand)} s in hand` : `${Math.round(-inHand)} s behind`).replace(/^./, (first) => first.toUpperCase());
+
+const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
+
+/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer, worth 10". */
+export const offerHeld = (held: readonly ThingKind[]): string => (held.length ? `${capital(listed(held))}, worth ${worth(held)}` : 'Nothing yet');
+
+/** And what going deeper is for, "The reliquary, worth 35 more". */
+export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more` : 'What is further in');
+
+/**
+ * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
+ * your left: the door, into a room. Then: out by the gate; or deeper, to the chapel."
+ */
+export function offerWay(out: { words: string; segments: readonly { room: string }[]; at: number } | undefined, deeper: typeof out, outBy: string, deeperTo: string): string[] {
+  if (!out || !deeper) return [];
+  const [outNext, deeperNext] = [out.segments[out.at + 1]?.room, deeper.segments[deeper.at + 1]?.room];
+  if (outNext !== undefined && outNext === deeperNext) {
+    const first = deeper.words.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? deeper.words;
+    return [`${first} Then: out ${outBy}; or deeper, to ${deeperTo}.`];
+  }
+  return [`Out ${outBy}: ${out.words}`, `Deeper, to ${deeperTo}: ${deeper.words}`];
 }
 
 /**
@@ -89,10 +113,39 @@ function roomBefore(graph: NavGraph, path: readonly number[]): string | undefine
   return undefined;
 }
 
+/** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
+export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
+  if (isBlown) return out.length ? `Blown in round ${roundsDone}, but not empty-handed.` : `Blown in round ${roundsDone}, and away with nothing.`;
+  if (roundsDone >= rounds) return 'You have the crown.';
+  return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
+}
+
 /** What was got away with, and what was left: for the end of a heist. */
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number): string {
   const away = out.length ? `away with ${listed(out)}, worth ${worth(out)}` : 'away with nothing';
-  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `Every round done: ${away}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `You have the crown. ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
+}
+
+/**
+ * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "The fox took the golden salt cellar, and got out by the gate."
+ */
+export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
+  return plan.crew.map((who) => {
+    // The beat a plan was blown on was not done, however long it went on.
+    const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
+    const took = own.flatMap(({ kind, item }) => (kind !== 'out' && item && taken.includes(item.kind) ? [item.kind] : []));
+    const walks = own.filter(({ kind, item }) => kind !== 'out' && !(item && taken.includes(item.kind))).length;
+    const out = own.find(({ kind }) => kind === 'out');
+    const deeds = [
+      ...(took.length ? [`took ${listed(took)}`] : []),
+      ...(walks ? [`went ahead to ${walks === 1 ? 'one place' : `${walks} places`}`] : []),
+      ...(out ? [`got ${out.words[0].toLowerCase()}${out.words.slice(1, -1)}`] : []),
+    ];
+    if (!deeds.length) return `The ${who} never had to stir.`;
+    const said = deeds.length === 1 ? deeds[0] : `${deeds.slice(0, -1).join(', ')}, and ${deeds.at(-1)}`;
+    return `The ${who} ${said}.`;
+  });
 }

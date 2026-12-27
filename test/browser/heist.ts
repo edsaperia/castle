@@ -47,8 +47,6 @@ await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.d
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const count = await heist<number>('heist.plan.beats.length');
-/** Each beat's whole sentence, for the timeline page: read now, for leaving cuts the plan short. */
-const planned = await heist<string[]>('heist.plan.beats.map((beat) => beat.words)');
 assert.ok(count >= 4, `${count} beats`);
 assert.equal(await heist<string>('heist.clock.state'), 'waiting');
 await picture('heist-0-the-road');
@@ -202,7 +200,16 @@ for (let i = 0; i < count; i++) {
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
     assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. \d+ s (in hand|behind)\.$/);
-    assert.match(await words(), /Out (by the gate|over the wall|the way you came): .*Deeper, to .+: /);
+    // On the screen: larger, what each way is for plain at a glance, and the way to each, a shared door said once.
+    assert.match(await words(), /^Leave now, or go deeper\?Leave.+Go deeper.+(in hand|behind)(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)$/);
+    const clear = await page.evaluate(() => {
+      const box = document.querySelector('#heist')!.getBoundingClientRect();
+      const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });
+      const over = others.filter(([, r]) => r.width && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom).map(([selector]) => selector);
+      return { over, size: parseFloat(getComputedStyle(document.querySelector('#heist .heist-offer-title')!).fontSize) };
+    });
+    assert.deepEqual(clear.over, [], `the offer clear of the cog, the stick and the buttons`);
+    assert.ok(clear.size >= 20, `the offer's question at ${clear.size} px`);
     if (!offered.length) await picture('heist-offer');
     offered.push(offer);
     await choose('deeper');
@@ -253,7 +260,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^Every round done: away with .*, worth \d+\.Done, /);
+assert.match(result, /^You have the crown\. Away with .* and the crown, worth \d+\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
@@ -301,6 +308,8 @@ const getOut = async (name: string, begun: number) => {
 await page.click('#heist button');
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'waiting', null, { timeout: 10_000 });
 step('Start again puts the player back at the start, with the clock waiting');
+/** Each beat's whole sentence, for the timeline page: read now, the plan made again with its minigames in, for leaving cuts it short. */
+const planned = await heist<string[]>('heist.plan.beats.map((beat) => beat.words)');
 await isAt(starts[0].at, 'fox');
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });

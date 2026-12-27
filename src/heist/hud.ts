@@ -8,7 +8,10 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** Ways to choose between, a line each: the offer's. */ choices?: string[] }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, shown larger, in place of an ordinary line. */ offer?: OfferView }
+
+/** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
+export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
 
 export interface HeistHud {
   /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
@@ -44,6 +47,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...build());
+    box.classList.toggle('is-offer', key.startsWith('offer'));
     box.classList.remove('faded');
     clearTimeout(fading);
     if (key.startsWith('waiting') || key.startsWith('making')) fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
@@ -82,6 +86,25 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         if (plan.starts?.length) return fill('inside', () => [line(plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
+      if (clock.state === 'running' && told?.offer) {
+        // The biggest choice in the game: larger, and plain at a glance.
+        const { held, next, time: inHand, way } = told.offer;
+        const side = (title: string, what: string, className: string) => {
+          const own = document.createElement('div');
+          own.className = `heist-way ${className}`;
+          own.append(line(title, 'heist-way-title'), line(what, 'heist-way-what'));
+          return own;
+        };
+        const sides = document.createElement('div');
+        sides.className = 'heist-ways';
+        sides.append(side('Leave', held, 'is-out'), side('Go deeper', next, 'is-deeper'));
+        return fill(`offer ${told.words} ${way.join('|')} ${inHand}`, () => [
+          line('Leave now, or go deeper?', 'heist-offer-title'),
+          sides,
+          line(inHand, 'heist-offer-time'),
+          ...way.map((words) => line(words, 'heist-offer-way')),
+        ]);
+      }
       if (clock.state === 'running') {
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
         // Where the beat is going, so that every line is a step towards something named.
@@ -90,10 +113,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const goal = place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held} ${told?.choices?.join('|') ?? ''}`, () => [
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          ...(told?.choices ?? []).map((choice) => line(choice, 'heist-choice')),
           line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
         ]);
       }
