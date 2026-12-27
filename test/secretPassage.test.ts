@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { bothLevels, buildLand, buildStone, planFor, terrainFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
 import { passageLand } from '../src/castle/features/secretPassage';
 import { floorOf, insideOf, passagePits, type SecretPassage } from '../src/castle/secretPassage';
-import { isInPit } from '../src/castle/pits';
+import { isInPit, PITS_MAP } from '../src/castle/pits';
 import { Sightlines } from '../src/castle/sight';
 import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
@@ -92,6 +92,42 @@ describe.each([
       }
     }
     expect(looks).toBeGreaterThan(700);
+  });
+
+  it('shows stone to whoever looks into its mouth from any side, and never through to under the land', () => {
+    if (mouth === 'fallen') return;
+    const { roofed, end } = passage;
+    const heightAt = ([x, y]: Point) => passageLand(land.ground, planned.plan).heightAt(x, y);
+    const corners: number[] = [];
+    for (const { positions, index, material } of land.stone) if (material !== 'Ledge plants') for (const i of index) corners.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+    const tree = new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners), 3)));
+    // The hole is drawn from a map, so its edge can lie half a point of that map further out.
+    const [hole] = passagePits(passage);
+    const past = PITS_MAP.across / PITS_MAP.points / 2;
+    const alongs = hole.map(([x, y]) => (x - passage.from[0]) * passage.out[0] + (y - passage.from[1]) * passage.out[1]);
+    const wide = Math.hypot(hole[1][0] - hole[2][0], hole[1][1] - hole[2][1]) / 2 + past;
+    const [first, last] = [Math.min(...alongs) - past, Math.max(...alongs) + past];
+    const through: string[] = [];
+    let looks = 0;
+    for (let turn = 0; turn < 12; turn++) {
+      const eyeAt = at((roofed + end) / 2 + 2.5 * Math.cos((turn * Math.PI) / 6), 2.5 * Math.sin((turn * Math.PI) / 6));
+      const eye = new THREE.Vector3(eyeAt[0], heightAt(eyeAt) + EYE_HEIGHT, -eyeAt[1]);
+      for (let i = 0; i <= 40; i++) for (let k = 0; k <= 16; k++) {
+        const [along, aside] = [first + ((last - first) * i) / 40, wide * (k / 8 - 1)];
+        const target = at(along, aside);
+        const ray = new THREE.Ray(eye, new THREE.Vector3(target[0], heightAt(target), -target[1]).sub(eye).normalize());
+        const hit = tree.raycastFirst(ray, THREE.DoubleSide);
+        looks++;
+        // In at the end of its roof, one looks along the tunnel.
+        const straight = ray.direction.x * passage.out[0] - ray.direction.z * passage.out[1];
+        const roofAt = straight < 0 ? ray.at(((eye.x - passage.from[0]) * passage.out[0] + (-eye.z - passage.from[1]) * passage.out[1] - roofed) / -straight, new THREE.Vector3()) : undefined;
+        const floor = floorOf(passage, roofed);
+        if (roofAt && Math.abs((roofAt.x - passage.from[0]) * passage.out[1] - (-roofAt.z - passage.from[1]) * passage.out[0]) < 0.32 && roofAt.y > floor - 0.1 && roofAt.y < floor + 1.4 && (!hit || hit.point.distanceTo(eye) > roofAt.distanceTo(eye) - 1e-3)) continue;
+        if (!hit || hit.distance > 8 || hit.face!.normal.dot(ray.direction) > -1e-6) through.push(`from ${turn}: ${along.toFixed(2)} along, ${aside.toFixed(2)} aside`);
+      }
+    }
+    expect(looks).toBeGreaterThan(8000);
+    expect(through).toEqual([]);
   });
 
   it('has the ground over it everywhere, but for a hole over its open steps', () => {

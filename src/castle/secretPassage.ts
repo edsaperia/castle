@@ -28,6 +28,8 @@ const LENGTH = 0.6;
 const ROUGH = 0.025;
 /** The stone round its mouth: how wide, and how far it stands out of the ground. */
 const KERB = { wide: 0.14, high: 0.05 };
+/** How far the stone across its last step stands over the ground. */
+const SILL = 0.02;
 /** Half the width of the stone that shuts the light out round it. */
 const CASING = 0.45;
 /** It comes up this far past the wall at least, and no further than the second. */
@@ -73,6 +75,10 @@ export interface SecretPassage {
   /** The ground beside its open steps, to its right and its left, at each of `rimAt`. */
   rimAt: number[];
   rim: [number, number][];
+  /** How high the stone over the end of its roof is. */
+  lip: number;
+  /** The ground at its last step's end, and a kerb's width on: at the right, in the middle and at the left. */
+  sill: number[][];
 }
 
 const placeOn = ({ from, out }: Pick<SecretPassage, 'from' | 'out'>, along: number, aside: number): Point =>
@@ -99,7 +105,7 @@ export function layPassage(plan: FloorPlan, all: PassageLand, chance: (name: str
     if (found) return found;
   }
   const { edge: [p, q], out } = way;
-  return { from: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], out, treads: [{ to: FALLEN_AT, height: -FLOOR }], roofed: FALLEN_AT, end: FALLEN_AT, mouth: 'fallen', rimAt: [], rim: [] };
+  return { from: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], out, treads: [{ to: FALLEN_AT, height: -FLOOR }], roofed: FALLEN_AT, end: FALLEN_AT, mouth: 'fallen', rimAt: [], rim: [], lip: 0, sill: [] };
 }
 
 function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => number, { isByTrees, onward: far, dry }: (typeof TRIES)[number]): SecretPassage | null {
@@ -162,7 +168,9 @@ function layOut(way: WayUnder, land: PassageLand, chance: (name: string) => numb
   treads.push(...climb);
   const rimAt = Array.from({ length: Math.ceil((end - roofed) / 0.3) + 1 }, (_, i, all = Math.ceil((end - roofed) / 0.3)) => roofed + ((end - roofed) * i) / all);
   const rim = rimAt.map((s): [number, number] => [land.heightAt(...placeOn(line, s, HALF_WIDTH + KERB.wide)), land.heightAt(...placeOn(line, s, -HALF_WIDTH - KERB.wide))]);
-  return { ...line, treads, roofed, end, mouth: isHillside ? 'hillside' : 'hatch', rimAt, rim };
+  const across = (s: number) => [HALF_WIDTH + KERB.wide, 0, -HALF_WIDTH - KERB.wide].map((aside) => land.heightAt(...placeOn(line, s, aside)));
+  const lip = Math.max(...across(roofed - KERB.wide), ...across(roofed)) + KERB.high;
+  return { ...line, treads, roofed, end, mouth: isHillside ? 'hillside' : 'hatch', rimAt, rim, lip, sill: [across(end), across(end + KERB.wide)] };
 }
 
 /** How high its floor is at a distance from the cellar's wall. */
@@ -173,7 +181,8 @@ export function passagePits(passage: SecretPassage): Point[][] {
   if (passage.mouth === 'fallen') return [];
   const wide = HALF_WIDTH + KERB.wide / 2;
   const at = (along: number, aside: number) => placeOn(passage, along, aside);
-  return [[at(passage.roofed - KERB.wide / 2, wide), at(passage.end, wide), at(passage.end, -wide), at(passage.roofed - KERB.wide / 2, -wide)]];
+  const [first, last] = [passage.roofed - KERB.wide / 2, passage.end + KERB.wide / 2];
+  return [[at(first, wide), at(last, wide), at(last, -wide), at(first, -wide)]];
 }
 
 /** A lawn is left unmown this far round its mouth, and thins out over as much again. */
@@ -213,7 +222,7 @@ export function passageLight(passage: SecretPassage, x: number, y: number, z: nu
 }
 
 export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (name: string) => number) {
-  const { roofed, end, treads, rimAt, rim, mouth } = passage;
+  const { roofed, end, treads, rimAt, rim, lip, sill, mouth } = passage;
   const at = (along: number, aside: number, z: number): Place => [...placeOn(passage, along, aside), z];
   // The floor: worn slabs, with a face to each step.
   let from = 0;
@@ -294,7 +303,7 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
     maker.face(STONE, [at(far, CASING, foot), at(far, -CASING, foot), at(far, -CASING, top), at(far, CASING, top)]);
     return;
   }
-  close(rings[count], roofed, [lowest[count] - 0.05, Math.min(...rim[0]) + KERB.high], HALF_WIDTH + 0.001, true);
+  close(rings[count], roofed, [lowest[count] - 0.05, lip], HALF_WIDTH + 0.001, true);
 
   // The open steps' walls, up to a kerb on the ground.
   for (const [k, side] of [[0, 1], [1, -1]] as const) {
@@ -310,10 +319,36 @@ export function buildPassage(maker: MeshMaker, passage: SecretPassage, chance: (
     }
   }
   // Over the end of its roof.
-  const [lip, back] = [Math.min(...rim[0]) + KERB.high, roofed - KERB.wide];
+  const back = roofed - KERB.wide;
   const wide = HALF_WIDTH + KERB.wide;
-  maker.face(STONE, [at(roofed, wide, lip), at(roofed, -wide, lip), at(back, -wide, lip), at(back, wide, lip)].reverse());
-  maker.face(STONE, [at(back, wide, lip - 0.2), at(back, -wide, lip - 0.2), at(back, -wide, lip), at(back, wide, lip)]);
+  const under = Math.min(...rim[0]) - 0.2;
+  maker.face(STONE, [at(roofed, wide, lip), at(roofed, -wide, lip), at(back, -wide, lip), at(back, wide, lip)]);
+  maker.face(STONE, [at(back, wide, under), at(back, -wide, under), at(back, -wide, lip), at(back, wide, lip)].reverse());
+  for (const side of [1, -1]) {
+    const turned = (corners: Place[]) => (side > 0 ? corners : corners.reverse());
+    maker.face(STONE, turned([at(back, side * wide, under), at(roofed, side * wide, under), at(roofed, side * wide, lip), at(back, side * wide, lip)]));
+    maker.face(STONE, turned([at(roofed, side * wide, under), at(roofed, side * HALF_WIDTH, under), at(roofed, side * HALF_WIDTH, lip), at(roofed, side * wide, lip)]));
+  }
+
+  // A sill across the last step, hardly over the ground, which slopes there: and the kerbs' ends stand on it.
+  const asides = [wide, 0, -wide];
+  const near = sill[0].map((z) => Math.max(z, treads.at(-1)!.height) + SILL);
+  const far = sill[1].map((z) => z + SILL);
+  const deep = Math.min(...near, ...far) - 0.25;
+  const past = end + KERB.wide;
+  for (const k of [1, 2]) {
+    const [a, b] = [asides[k - 1], asides[k]];
+    maker.face(STONE, [at(end, b, near[k]), at(end, a, near[k - 1]), at(past, a, far[k - 1])]);
+    maker.face(STONE, [at(end, b, near[k]), at(past, a, far[k - 1]), at(past, b, far[k])]);
+    maker.face(STONE, [at(end, a, deep), at(end, b, deep), at(end, b, near[k]), at(end, a, near[k - 1])].reverse());
+    maker.face(STONE, [at(past, a, deep), at(past, b, deep), at(past, b, far[k]), at(past, a, far[k - 1])]);
+  }
+  for (const [k, side] of [[0, 1], [1, -1]] as const) {
+    const turned = (corners: Place[]) => (side > 0 ? corners : corners.reverse());
+    const top = rim.at(-1)![k] + KERB.high;
+    maker.face(STONE, turned([at(end, side * wide, deep), at(past, side * wide, deep), at(past, side * wide, far[k * 2]), at(end, side * wide, near[k * 2])]));
+    maker.face(STONE, turned([at(end, side * wide, deep), at(end, side * HALF_WIDTH, deep), at(end, side * HALF_WIDTH, top), at(end, side * wide, top)]));
+  }
 
   hide(maker, passage, chance, mouth);
 }
