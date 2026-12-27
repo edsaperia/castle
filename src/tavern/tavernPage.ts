@@ -1,0 +1,61 @@
+// The tavern on a page of its own. Its address can name the castle, as the castle's page does (`?seed=12`), and for pictures:
+// `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done.
+import { readAddress } from '../castle/address';
+import { blueprintOf } from '../castle/blueprint';
+import { withSite } from '../castle/createCastle';
+import { createWorkshop } from '../castle/workshop';
+import type { Sitter } from './crewAtTable';
+import { createTavern, type View } from './tavern';
+
+const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const [canvas, note] = [find<HTMLCanvasElement>('#view'), find('#note')];
+const address = new URLSearchParams(location.search);
+const asked = readAddress(location.search);
+const workshop = createWorkshop();
+
+const tell = (error: unknown) => {
+  console.error(error);
+  note.textContent = `The tavern cannot be shown. ${(error as Error).message}`;
+  note.hidden = false;
+};
+
+async function open() {
+  const tavern = await createTavern(canvas);
+  Object.assign(window, { tavern });
+  const still = address.has('still') ? Number(address.get('still')) : undefined;
+  let castles = 0;
+  async function plan(seed: number) {
+    const own = ++castles;
+    tavern.showPlan(undefined);
+    const planned = await workshop.make('plan', { recipe: withSite(asked.recipe, seed), seed });
+    if (own !== castles) return;
+    tavern.showPlan(blueprintOf(planned), address.has('drawn'));
+    canvas.dataset.seed = String(planned.seed);
+  }
+  const planned = plan(asked.seed ?? Math.floor(Math.random() * 1_000_000));
+  if (address.has('view')) tavern.look(address.get('view') as View);
+  if (address.get('candle') === 'out') tavern.light(false);
+  if (address.has('speaker')) tavern.speak(address.get('speaker') as Sitter);
+
+  if (still !== undefined) {
+    await planned;
+    for (let time = 0; time < still; time += 0.1) tavern.pass(0.1);
+    const draw = () => tavern.draw(0);
+    draw();
+    addEventListener('resize', draw);
+    canvas.dataset.shown = 'still';
+    return;
+  }
+  planned.catch(tell);
+  let before = performance.now();
+  const frame = (now: number) => {
+    requestAnimationFrame(frame);
+    // After a pause, such as another tab, it goes on from where it was.
+    const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
+    before = now;
+    tavern.draw(seconds);
+    canvas.dataset.shown = 'moving';
+  };
+  requestAnimationFrame(frame);
+}
+open().catch(tell);
