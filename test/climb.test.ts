@@ -4,7 +4,8 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { isRoom } from '../src/castle/storeys';
 import { judge, NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
 import { startClimb, type ClimbRun } from '../src/minigames/climb/climb';
-import { layHolds, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
+import { effort, layHolds, THINKS, type Climb, type Hold, type HoldKind } from '../src/minigames/climb/holds';
+import { CLIMB, IVY_SLIDES, LEAP as LEAP_FAR } from '../src/minigames/climb/measures';
 import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
 import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
 import { saysNow } from '../src/minigames/climb/words';
@@ -67,6 +68,36 @@ describe('what helps whoever climbs for the first time', () => {
     expect(run.aim?.hold).toBe(2);
     run.tick(TICK, { ...NOTHING_ASKED, press: true });
     expect(run.doing).toMatchObject({ kind: 'leaps', to: 2 });
+  });
+  it('one press far too soon costs little, and each more in a row costs more', () => {
+    const holds = [['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 5, 4.8], ['stone', 4, 5.7], ['stone', 5, 6.6], ['top', 4, 7.5]] as const;
+    /** The seconds from landing until the paws can leap again, for the first and the second fumble. */
+    const run = startClimb(drawn(holds, 1));
+    const waits: number[] = [];
+    for (let k = 0; k < 2; k++) {
+      until(run, () => run.doing.kind === 'leaps', { ...NOTHING_ASKED, press: true });
+      pass(run, 0.12);
+      run.tick(TICK, { ...NOTHING_ASKED, press: true });
+      until(run, () => run.doing.kind === 'holds');
+      const [landed, grip] = [run.time, run.grip];
+      until(run, () => run.doing.kind === 'leaps', { ...NOTHING_ASKED, press: true });
+      waits.push(run.time - landed);
+      expect(grip).toBeLessThan(1);
+    }
+    expect(waits[0]).toBeLessThan(0.55);
+    expect(waits[1]).toBeGreaterThan(waits[0] * 1.7);
+  });
+  it('what comes after ivy on the way is in reach even once the ivy has slid', () => {
+    let ivies = 0;
+    for (const round of [1, 2, 3, 4, 5] as const) for (let seed = 1; seed < 30; seed++) {
+      const way = layHolds(flatWall(), round, seed)?.holds.filter(({ isOnWay }) => isOnWay) ?? [];
+      way.slice(0, -1).forEach((one, i) => {
+        if (one.kind !== 'ivy') return;
+        ivies++;
+        expect(effort(way[i + 1].u - one.u, way[i + 1].v - (one.v - THINKS * CLIMB[round].ivyHolds * IVY_SLIDES)), `round ${round}, seed ${seed}`).toBeLessThanOrEqual(LEAP_FAR);
+      });
+    }
+    expect(ivies).toBeGreaterThan(20);
   });
   it('a fall is told with what it came of', () => {
     const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['top', 4, 5.2]]));

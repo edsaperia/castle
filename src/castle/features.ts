@@ -7,6 +7,7 @@ import { approach } from './features/approach';
 import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
 import { chapel } from './features/chapel';
+import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
 import { corbelledTowers } from './features/corbelledTowers';
 import { crown } from './features/crown';
@@ -72,6 +73,7 @@ export const FEATURES: readonly AnyFeature[] = [
   wallParts,
   guards,
   heist,
+  clatter,
   minigames,
 ];
 

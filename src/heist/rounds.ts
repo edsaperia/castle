@@ -52,8 +52,13 @@ export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
 
-/** "40 s in hand", "13 s behind". */
-export const inHandWords = (inHand: number): string => (inHand >= 0 ? `${Math.round(inHand)} s in hand` : `${Math.round(-inHand)} s behind`).replace(/^./, (first) => first.toUpperCase());
+/** "18 minutes in hand", to the half minute under five, "40 s in hand" under one, and "13 s behind". Never more than there is. */
+export function inHandWords(inHand: number): string {
+  if (inHand < 0) return `${Math.round(-inHand)} s behind`;
+  if (inHand < 60) return `${Math.floor(inHand)} s in hand`;
+  const halves = inHand < 300 ? Math.floor(inHand / 30) : Math.floor(inHand / 60) * 2;
+  return `${Math.floor(halves / 2)}${halves % 2 ? '½' : ''} minute${halves === 2 ? '' : 's'} in hand`;
+}
 
 const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
 
@@ -62,6 +67,22 @@ export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string
 
 /** And what going deeper is for, "The reliquary, worth 35 more". */
 export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more` : 'What is further in');
+
+/** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
+export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean }
+/** Standing so long at the place that the way deeper leads to, in seconds, is going deeper. */
+const SETTLED = 0.5;
+
+/**
+ * Which of an offer's two ways is taken, if either is yet: by the first room that is on one of them and not the other. Where
+ * all of one is the beginning of the other there is no such room. Then it is by its end: going up to the way out itself is
+ * leaving; and stopping at the place further in is going deeper, for whoever is on their way out only passes it.
+ */
+export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefined {
+  if ((out.at > 0 && deeper.at === 0) || (out.at === out.segments.length - 1 && out.isAtEnd)) return 'out';
+  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && deeper.at === deeper.segments.length - 1 && deeper.isAtEnd && deeper.still >= SETTLED)) return 'deeper';
+  return undefined;
+}
 
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on

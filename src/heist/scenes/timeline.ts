@@ -17,15 +17,12 @@ export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
 const PLAN = { inked: [0.04, 0.44], ticked: [0.42, 0.54], on: [0.54, 1], told: 0.54 } as const;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
-/** Whether the plan's words are still of the scene just done, and all it told besides; the offer's own words take longer to read. */
-export function isStillTold(share: number, told: number, isOffer = false): boolean {
-  const { own, gives } = planAt(share, told, isOffer);
-  return told > 0 ? gives < 1 : own < (isOffer ? 0.25 : 0.55);
-}
+/** The share of the plan's time that is for what is told. */
+const shareTold = (told: number, isOffer: boolean) => told / (told + planFor(isOffer, told));
 
 /** How far each thing on the plan has got, at a share of its part, `told` seconds of which are for what is told. */
 export function planAt(share: number, told: number, isOffer = false): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number } {
-  const part = told / (told + (isOffer ? OFFERED : SECONDS.plan));
+  const part = shareTold(told, isOffer);
   const from = PLAN.told * (1 - part);
   const own = share < from ? share / (1 - part) : share < from + part ? PLAN.told : (share - part) / (1 - part);
   return { own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
@@ -33,6 +30,9 @@ export function planAt(share: number, told: number, isOffer = false): { readonly
 
 /** The biggest choice in the game takes longer to read. */
 const OFFERED = 5.5;
+/** And with something told before it, there is still time for its words, which come after that. */
+const OFFERED_THEN = 7;
+const planFor = (isOffer: boolean, told: number) => (!isOffer ? SECONDS.plan : told ? OFFERED_THEN : OFFERED);
 /** With the plan running late: quicker, but still a breath. A blown plan's escapes are quicker too. */
 const HURRIED = 0.72;
 /** Each change in a heist is so much shorter than the one before, down to a hurried one: by the sixth they know how it goes. */
@@ -79,7 +79,7 @@ export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, to
   const pieces: Piece[] = [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isOffer ? OFFERED : SECONDS.plan) + told : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? planFor(isOffer, told) + told : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);
@@ -91,5 +91,26 @@ export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, to
       return { ...pieces[index], index, share: Math.max(0, time - starts[index]) / pieces[index].seconds };
     },
     startOf: (index) => starts[index],
+  };
+}
+
+/** The share of the plan's time at which its second line takes over from the first; at an offer, which is what the time is for, sooner. */
+const SECOND = { usual: 0.55, offer: 0.25 } as const;
+
+/**
+ * How far the telling over the plan has got, while a narrator may lengthen it. It never goes back: a plan made longer half
+ * way through is, for a while, less far on, and would say its first line again, and lengthen itself again, for ever.
+ */
+export function createTelling(isOffer: boolean, told = 0): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
+  // What one has made so for another is told in the first line's time, so the second waits until it has been shown.
+  const [part, usual] = [shareTold(told, isOffer), isOffer ? SECOND.offer : SECOND.usual];
+  const second = told > 0 ? part + Math.max(PLAN.told, usual) * (1 - part) : usual;
+  let furthest = 0;
+  const line = () => (furthest < second ? 0 : 1);
+  return {
+    on: (share) => (furthest = Math.max(furthest, share)),
+    get line() { return line(); },
+    /** How long the plan has to be for the line said now, begun `since` seconds into it, to be heard out. */
+    least: (since, seconds) => (line() ? since + seconds : (since + seconds) / second),
   };
 }

@@ -67,6 +67,9 @@ def sets(name):
         return [slab((-.35, -near - .4, h - .03), (.35, -near, h), '#8d6a44')]
     if name in ('push', 'pull', 'lean on it'):
         return [slab((-.42, -1.41 / F.SCALE, 0), (.42, -.59 / F.SCALE, .82 / F.SCALE), '#b98d5a')]
+    if name.startswith('bonk'):
+        h = 1.75 if 'high' in name else 1.2
+        return [slab((-.12, -.72 / F.SCALE, (h - .25) / F.SCALE), (.12, -.48 / F.SCALE, h / F.SCALE), '#9aa0a8')]
     if name in ('behind bars', 'waves through'):
         return [slab(((x - .5) * .1286 / F.SCALE - .016, -.418 / F.SCALE, 0), ((x - .5) * .1286 / F.SCALE + .016, -.382 / F.SCALE, 1.9 / F.SCALE), '#5a5a62') for x in range(-2, 4)]
     if name in ('at a lock', 'it gives'):

@@ -133,6 +133,8 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
         told = one.number;
         const out = metres(0.2) + clearanceAt(wall, spot.u, spot.v);
         if (one.kind === 'catch' || one.kind === 'spring') scatter(spot.u, spot.v, out, one.kind === 'spring' ? 7 : 3, one.kind === 'spring' ? 0xfff0c0 : 0xd8c39a, 0.6);
+        // What the feet kicked loose falls a long way.
+        if (one.kind === 'spring') scatter(spot.u, spot.v - PAWS_UP, out, 8, 0xc9b48c, 1.5);
         if (one.kind === 'crumbles') scatter(spot.u, spot.v, out, 12, 0x8a8478, 1.5);
         if (one.kind === 'tears') scatter(spot.u, spot.v, out, 14, 0x6b9444, 1);
         if (one.kind === 'lands') scatter(spot.u, spot.v - PAWS_UP, out, 9, 0xe0d0ad, 0.8);

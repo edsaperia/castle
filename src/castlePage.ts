@@ -15,14 +15,14 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { setGaolerInPlay } from './guards/live';
-import { nameHouse } from './houses';
+import { gaolerOf, setGaolerInPlay } from './guards/live';
+import { houseOf, nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed, fetchCrew } from './crew/crew';
+import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -49,8 +49,10 @@ import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
+import { createClatterPlay } from './clatter/play';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -58,6 +60,10 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
+import { aloud, beginning, GROANS, WARNINGS } from './heist/spoken';
+import { createNarrator, setUpNarratorControls } from './narrator/narrator';
+import { createVoice } from './narrator/voice';
+import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
@@ -101,6 +107,9 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+/** The tavern near it, who is there and what the crew wear. */
+const table = tableAt(campaign?.castle.id);
+wearOutfit(table.outfit);
 const hardness = campaign?.hardness ?? createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
@@ -108,6 +117,14 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
+/** What can be knocked over on the ways of a heist (src/clatter/). */
+const clatter = createClatterPlay(document.body);
+clatter.onCrash(({ at, carries }) => {
+  heistPlay.noise();
+  // Whoever may be near enough to hear it, such as the guards of a scene.
+  window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at, carries } }));
+});
+heistPlay.tellAtHome(() => clatter.told);
 // On the heist's own site there is nothing to turn off.
 if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
@@ -121,8 +138,22 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
-let guardEars: ReturnType<typeof createGuardEars> | undefined;
-wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
+let [guardEars, gaolerEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
+/** How near the gaoler has to be for his snoring to be listened to, in grid units. */
+const GAOLER_HEARD = 12;
+/** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
+const narrator = createNarrator(deviceStore, createVoice({
+  speaker,
+  fetchPack: async () => {
+    const answer = await fetch(narratorsRecordings);
+    if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
+    return answer.arrayBuffer();
+  },
+}), (isDown) => {
+  heistMusic.duck(isDown);
+  sounds.duck(isDown);
+});
+wakeOnTouch(speaker, () => (narrator.telling.voice && heistPlay.isOn) || sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 // The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
 // the music hears for itself, from the clock.
 addEventListener('heist-cue', (event) => {
@@ -131,11 +162,14 @@ addEventListener('heist-cue', (event) => {
   else if (kind === 'wrong') heistMusic.cue('wrong way');
 });
 // And each cut's own: a wipe and an iris are heard as they begin, a straight cut on the instant the picture changes.
-// The countdown: a scene's time added, and its warnings at half a minute and ten seconds left, heard in the music.
+// The countdown: a scene's time added, and its warnings at half a minute and ten seconds left, heard in the music and said by Fox.
 addEventListener('heist-countdown', (event) => {
   const { added, warning } = (event as CustomEvent<{ added?: number; warning?: 30 | 10 }>).detail;
   if (added) heistMusic.cue('time added');
-  else if (warning) heistMusic.cue(warning === 30 ? 'half a minute' : 'ten seconds');
+  else if (warning) {
+    heistMusic.cue(warning === 30 ? 'half a minute' : 'ten seconds');
+    narrator.warn(WARNINGS[warning]);
+  }
 });
 addEventListener('heist-cut', (event) => {
   const { kind, phase } = (event as CustomEvent<{ kind: 'wipe' | 'iris' | 'straight'; phase: string }>).detail;
@@ -321,10 +355,19 @@ const opening = createOpening({
     go() { minigames.isHeld = false; },
   },
   music: heistMusic.opening,
+  table: () => table,
   heist: heistPlay,
+  tell: (line) => narrator.tell(line && aloud(line)),
+});
+// The lines of the plan between scenes (src/heist/scenes/), which the plan waits for; then the way again.
+addEventListener('heist-says', (event) => {
+  const { words, hold } = (event as CustomEvent<{ words: string; hold(seconds: number): void }>).detail;
+  narrator.tell(aloud(words), hold);
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
+// A guard has one of the crew (src/heist/capture.ts).
+addEventListener('heist-capture', (event) => { if ((event as CustomEvent<{ phase: string } | undefined>).detail?.phase === 'led off') narrator.warn(GROANS); });
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -356,6 +399,7 @@ function untell(words: string) {
 function startWalk(start = castle?.start) {
   if (!castle || !start) return;
   walk = createWalk(castle.level, start);
+  clatter.meet(walk);
   motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
 }
@@ -426,14 +470,17 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
+    clatter.open(castle);
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
-    guardEars = createGuardEars(underfoot, castle.plan.seed);
+    [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     opening.ready(castle, heistPlay.spotOf('fox'));
+    // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
+    if (heistPlay.isOn && narrator.telling.voice) narrator.voice.prepare();
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -547,6 +594,8 @@ for (const name of ['look', 'move'] as const) {
 setUpTurnedSliders(element('#sensitivities'), page);
 setUpSoundControls(element('#music-kind'), 'music', heistMusic);
 setUpSoundControls(element('#music-kind'), 'sounds', sounds);
+setUpNarratorControls(element('#music-kind'), narrator);
+element('#heist').addEventListener('click', ({ target }) => { if (!(target as Element).closest('button')) narrator.again(); });
 setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
@@ -633,13 +682,19 @@ function frame(now: number) {
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   const guards = guardsPlay.bodies();
+  // The gaoler's snoring is heard about the dungeon, and all but nothing else of him.
+  const gaoler = castle && gaolerOf(castle.dressed)?.body;
+  const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
+  if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
+/** Whether a minigame had the player in the picture before. */
+let wasInGame = false;
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
@@ -673,6 +728,7 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);
     lookForEscapes();
@@ -684,6 +740,10 @@ function walkAndDraw(now: number) {
       if (change) scenes.begin(change, seenFrom, walk.player, motion!.facing);
     }
     heistMusic.follow(heistPlay, fox.animal.name);
+    narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
+    // One line as each minigame begins, but for the opening's climb.
+    if (isInMinigame && !wasInGame && heistPlay.isOn && !opening.hasPlayer) narrator.warn(beginning(minigames.playing?.intro));
+    wasInGame = isInMinigame;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing || scenes.isPlaying;
@@ -696,8 +756,8 @@ function walkAndDraw(now: number) {
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(took && !scenes.isPlaying && { took }) });
-    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true });
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    const ownView = opening.view(isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true });
     // Into the bat's flight the picture goes from over the castle, where the change has left it, and not from the room before.
     const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : (heistPlay.cut && !heistPlay.cut.isPlaying && scenes.over) || minigames.view(ownView, seconds);
     seenFrom = seen;
@@ -876,6 +936,7 @@ Object.assign(window, {
     guards: guardsPlay,
     /** Has the gaoler do as a check says, by whatever has a guard's body. */
     playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
+    clatter,
     heist: heistPlay,
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
@@ -888,6 +949,7 @@ Object.assign(window, {
     scenes,
     get escapes() { return escapes; },
     music: heistMusic,
+    narrator,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
     hold(on: boolean) { isHeld = on; },
     /** Where the player is and which way it faces, for a playtest to turn it by. */

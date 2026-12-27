@@ -14,16 +14,18 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 `castles.ts` is the one list. The map, the addresses and the castle's page all follow it, so a new name, order or size is one line.
 
-| | Castle | House (`house`) | Where | Across | Who plays | Rounds | How hard | Frees |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse |
-| 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat |
-| 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog |
-| 4 | Goosemere | geese (`honk`) | its own water | 80 m | all four | 3 | Usual | |
-| 5 | Peacock Bridge | peacocks (`preen`) | across a river | 96 m | all four | 3 | Usual | |
-| 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | |
-| 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | |
+| | Castle | House (`house`) | Where | Across | Who plays | Rounds | How hard | Frees | Guards |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Mousehold | mice (`crumb`) | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse | 0 |
+| 2 | Belfry Crag | bats (`dangle`) | a crag | 64 m | + Mouse | 2 | Easy | Bat | 1 |
+| 3 | Houndsmoor | hounds (`drool`) | an open moor | 72 m | + Bat | 2 | Usual | Dog | 1 |
+| 4 | Goosemere | geese (`honk`) | its own water | 80 m | all four | 3 | Usual | | 1 |
+| 5 | Peacock Bridge | peacocks (`preen`) | across a river | 96 m | all four | 3 | Usual | | 2 |
+| 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | | 2 |
+| 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | | 3 |
 
+- **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle from the second on has large rooms: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
+- **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
 - **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
@@ -59,7 +61,7 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 ## Not there yet
 
 - The table seats all four, whoever plays.
-- The guards themselves: in a heist nobody walks about yet. A tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
+- A tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
 
 ## Checks
 

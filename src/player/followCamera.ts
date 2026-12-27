@@ -57,6 +57,10 @@ export const FOLLOW = {
   aim: { behind: metres(1.2), right: metres(0.5), above: metres(0.2) },
   /** How quickly it closes in to aim and goes back: the share still to go after a second. */
   aiming: Math.exp(-6),
+  /** Looking past the player at something close before them: so much further to that side, and up. */
+  peek: { aside: metres(0.45), above: metres(0.2) },
+  /** How quickly it goes there and back: the share still to go after a second. */
+  peeking: Math.exp(-4),
   /** How quickly it eases back out once there is room again: the share still to go after a second. */
   easeOut: Math.exp(-3),
 } as const;
@@ -68,8 +72,8 @@ export interface FollowView extends View {
 }
 
 export interface FollowCamera {
-  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not. */
-  follow(eye: View, seconds: number, isAiming?: boolean): FollowView;
+  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not; or peeking past the player at what is close before them. */
+  follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean): FollowView;
 }
 
 /** Steps along the line, as a share of the clearance; the edge is then found more closely by halves. */
@@ -125,6 +129,8 @@ export function createFollowCamera(level: Level): FollowCamera {
   let isFirstPerson = false;
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
+  /** And how far out to peek past the player. */
+  let peek = 0;
   /** The place it goes to, how good each was when last tried, and where it is on its way over. */
   let chosen = 0;
   const scores = PLACES.map(() => 0);
@@ -174,7 +180,8 @@ export function createFollowCamera(level: Level): FollowCamera {
   }
 
   return {
-    follow(eye, seconds, isAiming = false) {
+    follow(eye, seconds, isAiming = false, isPeeking = false) {
+      peek = (isPeeking ? 1 : 0) - ((isPeeking ? 1 : 0) - peek) * FOLLOW.peeking ** seconds;
       aim = (isAiming ? 1 : 0) - ((isAiming ? 1 : 0) - aim) * FOLLOW.aiming ** seconds;
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + FOLLOW.pivot, eye.z] as const;
@@ -194,7 +201,7 @@ export function createFollowCamera(level: Level): FollowCamera {
         if (shown !== undefined) shown = Math.min(1, (shown * lengthOf(before)) / lengthOf(at));
       }
       const between = (out: number, closer: number) => out + (closer - out) * aim;
-      const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right, FOLLOW.aim.right), above: between(at.above, FOLLOW.aim.above), tilt: 0, costs: 0 }, yaw, pitch);
+      const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right + (at.right < 0 ? -1 : 1) * FOLLOW.peek.aside * peek, FOLLOW.aim.right), above: between(at.above + FOLLOW.peek.above * peek, FOLLOW.aim.above), tilt: 0, costs: 0 }, yaw, pitch);
       const length = Math.hypot(...way);
       const free = freeShare(level, pivot, way);
       // In at once, so that nothing ever comes between; out gently, so that it does not jump about by doorways.

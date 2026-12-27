@@ -1,13 +1,15 @@
 // A friend is sprung from the jail in a real Chromium (docs/HEIST.md, *Springing a friend*), in the castles of the campaign:
-//   npm run build && npx vite preview --port 4391 &
 //   node test/browser/spring.ts [folder for pictures, or -] [phone, or -] [one castle]
 // They wave and whisper as one comes; the keys, then the door, by walking up to each; both are seen as they meet; the offer
 // begins with them; leaving, each is seen to get away, them too; and Start again has them behind bars again. It places the
 // player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so CI does not
 // run it. It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -17,6 +19,9 @@ const limit = { timeout: 180_000 };
 /** Each castle with a seed whose jail is come to on foot, without the bat's flight, and who is in it. */
 const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 78, 'dachshund', 'Dog']] as const;
 
+const outDir = mkdtempSync(join(tmpdir(), 'castle-spring-'));
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4391, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 for (const [castle, seed, who, name] of CASTLES) {
   if (process.argv[4] && process.argv[4] !== castle) continue;
@@ -144,3 +149,5 @@ for (const [castle, seed, who, name] of CASTLES) {
   await context.close();
 }
 await browser.close();
+await new Promise((done) => server.httpServer.close(done));
+rmSync(outDir, { recursive: true, force: true });

@@ -18,6 +18,10 @@ export const playBeat = async (page: any, i: number): Promise<'over' | 'minigame
     // A room at a time, for the way is taken by the rooms walked through.
     const deeper = heist.offerWays?.deeper;
     if (!deeper) return undefined;
+    if (deeper.at > 0 && deeper.at === deeper.segments.length - 1) {
+      const { x, y, z } = heist.offerWays.deeperAt;
+      return void placePlayer(x, y + 0.02, z);
+    }
     const { room, floor } = deeper.segments[Math.min(deeper.segments.length - 1, deeper.at + 1)];
     const { storeys } = castle().dressed;
     const [x, y] = storeys.cells.get(storeys.plan.rooms.find(({ id }: { id: string }) => id === room).cells[0]).centre;

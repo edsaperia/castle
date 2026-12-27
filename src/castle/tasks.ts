@@ -43,7 +43,7 @@ let library: MaterialLibrary | undefined;
 let makeModels: ReturnType<typeof createModelMaker> | undefined;
 /** The land grown ahead, before the castle has a plan. */
 let grown: { key: string; terrain: Terrain } | undefined;
-const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} ${seed}`;
+const terrainKey = (recipe: RecipeRequest, seed: number) => `${recipe.siteKind} ${recipe.ground} ${seed}`;
 
 /** The castle to make, and whether it is built round its seed's heist. */
 export interface Wanted { recipe: RecipeRequest; seed: number; isHeist?: boolean }

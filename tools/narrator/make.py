@@ -1,0 +1,75 @@
+"""Records Fox: every phrase of phrases.json in his voice, one file each. See docs/NARRATOR.md, *Making the recordings*.
+
+    python tools/narrator/make.py <models> <folder> [phrase, ...]
+
+<models> holds Base (Qwen3-TTS-12Hz-1.7B-Base) and whisper (whisper-small.en); neither is kept in the repository. A phrase
+that is there already is not made again. Each is listened to by the second, and made again, up to four times, until it is
+heard to say its words and nothing after them."""
+import json, os, re, sys, time
+import numpy as np, soundfile as sf, torch
+from qwen_tts import Qwen3TTSModel
+from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODELS, FOLDER, *ONLY = sys.argv[1:]
+RATE, BATCH, TRIES = 24000, 8, 4
+# What the voice's first recording says (voices/fox.flac).
+SAYS = 'Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning, it is to be on this table. Off you go, then. Quietly.'
+NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 20 30 45 60'.split(), 'zero one two three four five six seven eight nine ten eleven twelve twenty thirty forty-five sixty'.split()))
+
+def name(phrase): return re.sub(r'[^a-z0-9]+', '-', phrase[:-1]) + ('.ends' if phrase[-1] == '.' else '.on') + '.wav'
+def plain(words):
+    """As two ears would agree on it: "bedchamber" and "bed chamber", "10" and "ten", "straight onto" and "straight on to"."""
+    words = re.sub(r'\d+', lambda n: NUMBERS.get(n[0], n[0]), words.lower())
+    # Spelt the American way, or as another word that sounds the same.
+    for one, ours in [('jeweled', 'jewelled'), ('armor', 'armour'), ('stare', 'stair'), ('pass ', 'past '), ('saks', 'sacks')]: words = words.replace(one, ours)
+    return re.sub(r'[^a-z]', '', words)
+
+def trimmed(sound):
+    """Without the quiet before and after, softened at each end, and as loud as the rest."""
+    step = RATE // 100
+    loud = np.array([np.sqrt((sound[i:i + step] ** 2).mean()) for i in range(0, len(sound) - step, step)])
+    on = np.where(loud > 0.008)[0]
+    if not len(on): return sound
+    own = sound[max(0, on[0] * step - RATE // 50):min(len(sound), (on[-1] + 1) * step + RATE // 20)].copy()
+    n = RATE // 120
+    own[:n] *= np.linspace(0, 1, n); own[-n:] *= np.linspace(1, 0, n)
+    voiced = own[np.abs(own) > 0.01]
+    own *= 0.11 / np.sqrt((voiced ** 2).mean())
+    return np.tanh(own * 1.1) / 1.1
+
+torch.set_num_threads(int(os.environ.get('THREADS', os.cpu_count())))
+speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=torch.bfloat16)
+listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper', dtype=torch.bfloat16)
+sound, rate = sf.read(f'{HERE}/voices/fox.flac')
+voice = speaker.create_voice_clone_prompt(ref_audio=(sound, rate), ref_text=SAYS)
+
+def heard(sounds):
+    """What is said in these, one after another: the ear hears half a minute at a time, however little is in it."""
+    quiet = np.zeros(RATE // 2)
+    sound = np.concatenate([part for own in sounds for part in (quiet, own)] + [quiet])
+    at = np.arange(int(len(sound) * 16000 / RATE)) * RATE / 16000
+    features = listener(np.interp(at, np.arange(len(sound)), sound), sampling_rate=16000, return_tensors='pt').input_features
+    return listener.batch_decode(ear.generate(features.to(ear.dtype)), skip_special_tokens=True)[0].strip()
+
+os.makedirs(FOLDER, exist_ok=True)
+wanted = ONLY or json.load(open(f'{HERE}/phrases.json'))
+share, shares = map(int, os.environ.get('SHARE', '1/1').split('/'))  # Several can work at once, each on its own share.
+left = [(phrase, 0) for phrase in wanted[share - 1::shares] if not os.path.exists(f'{FOLDER}/{name(phrase)}')]
+began = time.time()
+while left:
+    batch, left = left[:BATCH], left[BATCH:]
+    torch.manual_seed(1000 * batch[0][1] + 7)
+    sounds, _ = speaker.generate_voice_clone(text=[phrase[0].upper() + phrase[1:] for phrase, _ in batch], language=['English'] * len(batch), voice_clone_prompt=voice, max_new_tokens=60)
+    owns = [trimmed(np.asarray(sound)) for sound in sounds]
+    # All together first, and one by one only if that is not right.
+    is_all = plain(heard(owns)) == plain(' '.join(phrase for phrase, _ in batch))
+    for (phrase, tries), own in zip(batch, owns):
+        says = phrase if is_all else heard([own])
+        # So many letters a second is speech; far fewer is a phrase drawn out, or something said after it.
+        is_right = plain(says) == plain(phrase) and len(phrase) / (len(own) / RATE) > 7
+        if is_right or tries + 1 == TRIES:
+            sf.write(f'{FOLDER}/{name(phrase)}', own, RATE)
+            print(f'{"ok  " if is_right else "LOOK"} {len(own) / RATE:.2f}s {phrase!r}' + ('' if is_right else f' heard as {says!r}'), flush=True)
+        else: left.append((phrase, tries + 1))
+    print(f'     {len(left)} left after {time.time() - began:.0f}s', flush=True)

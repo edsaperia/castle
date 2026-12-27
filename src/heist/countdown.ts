@@ -28,6 +28,8 @@ export interface Countdown {
   readonly left: number;
   /** The last addition, and how long ago, in seconds of play, it was made. */
   readonly added?: { readonly seconds: number; readonly ago: number };
+  /** What a noise has last taken off it, the same way. */
+  readonly lost?: { readonly seconds: number; readonly ago: number };
   /** The beats a scene has begun at, each given its time once. */
   readonly scenes: readonly number[];
 }
@@ -57,7 +59,7 @@ export function beginScene(countdown: Countdown, plan: Plan, i: number): Countdo
   const start = sceneStart(plan, i);
   if (countdown.scenes.includes(start)) return countdown;
   const seconds = sceneSeconds(plan, start);
-  return { left: countdown.left + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
+  return { ...countdown, left: countdown.left + seconds, added: { seconds, ago: 0 }, scenes: [...countdown.scenes, start] };
 }
 
 /** The warning that time passing from `before` to `after` seconds left has crossed, if any: 30, or 10. */
@@ -70,7 +72,14 @@ export function warningBetween(before: number, after: number): 30 | 10 | undefin
 /** Time passes in play. It never goes below zero. */
 export function runDown(countdown: Countdown, seconds: number): Countdown {
   const added = countdown.added && { ...countdown.added, ago: countdown.added.ago + seconds };
-  return { ...countdown, left: Math.max(0, countdown.left - seconds), added };
+  const lost = countdown.lost && { ...countdown.lost, ago: countdown.lost.ago + seconds };
+  return { ...countdown, left: Math.max(0, countdown.left - seconds), added, lost };
+}
+
+/** A crash takes so many seconds off at once, and is shown to; two close together are shown as one. It never blows a plan by itself: a second is left. */
+export function loseTime(countdown: Countdown, seconds: number): Countdown {
+  const { left, lost } = countdown;
+  return { ...countdown, left: Math.max(Math.min(left, 1), left - seconds), lost: { seconds: seconds + (lost && lost.ago < COUNTDOWN.shown ? lost.seconds : 0), ago: 0 } };
 }
 
 /** "1:05", "0:09": as a clock shows it, the seconds rounded up, so that it reads 0:00 only at the end. */

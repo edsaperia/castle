@@ -52,32 +52,33 @@ const EYES: Readonly<Record<Sitter, { stays: readonly [number, number]; likes: r
 export type Mood = 'planning' | 'glad' | 'sorry';
 
 /** Whom each looks at as time goes on. While one of them is spoken to, by the narrator, that one looks up at the viewer, and most of the others at them. */
-export function createRegards(seed: number) {
+export function createRegards(seed: number, present: readonly Sitter[] = SITTERS) {
   const rng: Rng = createRng(seed);
   const now = Object.fromEntries(SITTERS.map((who) => [who, { at: 'plan' as Regard, since: 0, until: 9 + rng() * 6 }])) as Record<Sitter, { at: Regard; since: number; until: number }>;
   // To begin with, all of them are bent over the plan.
   let addressed: Sitter | undefined;
   let mood: Mood = 'planning';
+  const isThere = (what: Regard) => !SITTERS.includes(what as Sitter) || present.includes(what as Sitter);
   const choose = (who: Sitter): Regard => {
     if (addressed === who) return 'viewer';
     if (addressed && rng() < 0.75) return addressed;
     // With nothing to show for it, nobody meets another's eye.
     if (mood === 'sorry') return rng() < 0.75 ? 'plan' : 'candle';
-    const likes = EYES[who].likes.filter(([what]) => what !== now[who].at);
+    const likes = EYES[who].likes.filter(([what]) => what !== now[who].at && isThere(what));
     let left = rng() * likes.reduce((sum, [, much]) => sum + much, 0);
     return (likes.find(([, much]) => (left -= much) <= 0) ?? likes[0])[0];
   };
   return {
     get addressed() { return addressed; },
     address(who: Sitter | undefined, time: number) {
-      addressed = who;
+      addressed = who && isThere(who) ? who : undefined;
       // They turn one after another, not as one; whoever it is, first.
-      for (const one of SITTERS) now[one].until = Math.min(now[one].until, one === who ? time : time + 0.15 + rng() * 0.7);
+      for (const one of present) now[one].until = Math.min(now[one].until, one === addressed ? time : time + 0.15 + rng() * 0.7);
     },
     feel(next: Mood) { mood = next;
     },
     advance(time: number) {
-      for (const who of SITTERS) {
+      for (const who of present) {
         if (time < now[who].until) continue;
         const [least, most] = EYES[who].stays;
         now[who] = { at: choose(who), since: time, until: time + least + rng() * (most - least) };
