@@ -177,3 +177,25 @@ export function barrelsShape(size: number): THREE.BufferGeometry {
   }
   return joined(parts);
 }
+
+const SACKCLOTH = 0xf2e2bc;
+const SACK_SHADE = 0xe0c896;
+const CORD = 0x6b4f2e;
+
+/**
+ * Two full sacks lying together on a square `size` across, which the dog drags by their necks: soft, round and pale, so that
+ * what is pulled is never taken for a crate, which is pushed. It lies on the origin, the necks toward -z.
+ */
+export function sackShape(size: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [x, z, r, tone] of [[-0.16, 0.05, 0.27, SACKCLOTH], [0.17, -0.02, 0.25, SACK_SHADE]] as const) {
+    const radius = size * r;
+    // A plump body, flattened where it lies, and gathered to a neck tied with cord.
+    const body = new THREE.SphereGeometry(radius, 14, 10).scale(1, 0.62, 1.25).translate(x * size, radius * 0.6, z * size);
+    parts.push(tinted(body, tone));
+    const neck = new THREE.CylinderGeometry(radius * 0.18, radius * 0.4, radius * 0.5, 8).rotateX(-Math.PI / 2.4).translate(x * size, radius * 0.75, z * size - radius * 1.35);
+    parts.push(tinted(neck, tone));
+    parts.push(tinted(new THREE.TorusGeometry(radius * 0.22, radius * 0.06, 6, 10).translate(x * size, radius * 0.78, z * size - radius * 1.2), CORD));
+  }
+  return joined(parts);
+}

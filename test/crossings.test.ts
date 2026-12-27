@@ -14,7 +14,7 @@ import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
-const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, crossings }, seed);
+const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
   it('asks for none unless it is told to', () => expect(SEEDS.filter((seed) => asked(seed, 0).places)).toEqual([]));
@@ -55,6 +55,17 @@ describe('a heist that asks for the crew to cross', () => {
       expect(others.some((id) => paths[who].includes(id)), `seed ${seed}`).toBe(true);
     }
     expect(shared).toBeGreaterThan(30);
+  });
+});
+
+describe('a crossing where somebody is sprung', () => {
+  it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
+    const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
+      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
+      const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
+      return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
+    }));
+    expect(wrong).toEqual([]);
   });
 });
 

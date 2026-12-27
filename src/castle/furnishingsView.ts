@@ -1,5 +1,6 @@
 // The rooms' furnishings, drawn. Pieces that are the same are drawn at once, and only those in the rooms in sight; what is
 // small on them only when it is close by.
+import type { Snuffed } from './snuffed';
 import * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
 import { contactShadows, type Contact } from '../props/contactShadow';
@@ -92,7 +93,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 const isSame = <T>(some: readonly T[], others: readonly T[]) => some.length === others.length && some.every((one, i) => one === others[i]);
 
-export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore): FurnishingsView {
+export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore, snuffed?: Snuffed): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
   // What can be knocked over is drawn by whoever does the falling.
@@ -129,6 +130,12 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
     object.add(mesh);
   }
   let inSight: readonly Placed[] = [];
+  let version = snuffed?.version;
+  const spot = new THREE.Vector3();
+  const showFlames = () => flames.show(inSight.filter(({ room, place }) => !snuffed?.has(room, place.x, -place.z)).flatMap(({ model, matrix }) => kinds[model].open.flames.map(({ at, height }): Flame => {
+    spot.copy(at).applyMatrix4(matrix);
+    return [spot.x, spot.y, spot.z, height];
+  })));
 
   return {
     object,
@@ -171,13 +178,14 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
         const [was, own] = [before.get(i) ?? [], now.get(i) ?? []];
         if (!far && !isSame(was, own)) always.show(own);
       });
-      const spot = new THREE.Vector3();
-      flames.show(seen.flatMap(({ model, matrix }) => kinds[model].open.flames.map(({ at, height }): Flame => {
-        spot.copy(at).applyMatrix4(matrix);
-        return [spot.x, spot.y, spot.z, height];
-      })));
+      showFlames();
     },
-    burn(seconds) { store.flames.uniforms.seconds.value = seconds % 1000; },
+    burn(seconds) {
+      store.flames.uniforms.seconds.value = seconds % 1000;
+      if (!snuffed || version === snuffed.version) return;
+      version = snuffed.version;
+      showFlames();
+    },
     dispose() {
       for (const { always, small, far } of kinds) {
         always.dispose();

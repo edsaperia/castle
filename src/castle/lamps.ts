@@ -87,6 +87,9 @@ const lamp = (kind: LampKind, room: string | null, at: Place, facing: number, ch
   return { kind, room, at, chain, facing, light: [at[0] + Math.cos(facing) * out, at[1] + Math.sin(facing) * out, at[2] + up], strength, reach };
 };
 
+/** A candelabrum on the floor of a room. */
+export const standing = (room: string, at: Place, facing: number): Lamp => lamp('Floor candelabrum', room, at, facing);
+
 export interface LampOptions {
   storeys: Storeys;
   chance(name: string): number;

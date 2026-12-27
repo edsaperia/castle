@@ -28,10 +28,11 @@ const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(roun
 export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x51a7);
   const beats = [...plan.beats];
-  const taken = new Set<string>();
+  // Not on a beat that has its minigame already (Dog's push), nor in its room.
+  const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
-    const places = plan.beats.flatMap((beat, i) => (beat.round === round ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
+    const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
     search: for (const game of games.filter(({ isRough }) => !isRough)) {
       // The harder one in any of them, before an easier.
