@@ -42,6 +42,15 @@ export const withWaysIn = ({ stops, ways, dungeon, places }: CriticalRoute): Cri
   ways, ...(places ? { places } : {}), ...(dungeon ? { dungeon } : {}), stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
 });
 
+/**
+ * How a stretch of a way is gone along (#273): on foot, or crept (round a room, behind a guard), balanced (along a beam or a
+ * ledge), climbed, crawled (in a pipe or a crack), forced (through what has to be broken or shoved), or over the roofs.
+ */
+export const WAY_KINDS = ['walked', 'crept', 'balanced', 'climbed', 'crawled', 'forced', 'over'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
+/** Those that take a passage of their own: all but walking. */
+export type PassageKind = Exclude<WayKind, 'walked'>;
+
 /** The way from a stop to the same one's next. */
 export interface CriticalWay {
   from: string;
@@ -50,6 +59,8 @@ export interface CriticalWay {
   /** At most so many things are passed between the two: rooms, stairs and stretches of corridor. */
   mostRooms: number;
   rank: Rank;
+  /** Kinds of stretches that it is to have besides walking, in the order they come. Only a wish: what the castle has no passage for is walked. */
+  kinds?: readonly PassageKind[];
   /** Another way, which shares no room with the first. */
   second?: { climb: Climb; mostRooms: number; rank: Rank };
 }
@@ -106,7 +117,8 @@ export function criticalRefusals(route: unknown): string[] {
     else if (round < (last.get(who) ?? 1)) refusals.push(`The critical route's stop "${id}" is in round ${round}, after one of round ${last.get(who)}.`);
     else last.set(who, round);
   }
-  for (const { from, to } of ways as CriticalWay[]) {
+  for (const { from, to, kinds = [] } of ways as CriticalWay[]) {
+    for (const kind of kinds) if ((kind as WayKind) === 'walked' || !WAY_KINDS.includes(kind)) refusals.push(`The critical route's way from "${from}" to "${to}" has a stretch that is "${kind}", which is no kind of passage.`);
     const [one, other] = [byId.get(from), byId.get(to)];
     if (!one || !other) refusals.push(`The critical route has a way from "${from}" to "${to}", and one of them is no stop.`);
     else if (one.who !== other.who) refusals.push(`The critical route has a way from "${from}" to "${to}", which are stops of two of the crew.`);

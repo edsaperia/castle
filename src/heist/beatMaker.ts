@@ -112,7 +112,7 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const route = { ...found, length: found.length + (way?.extra ?? 0) + (friend?.past ?? 0) + walker.stepBack };
   const item = fit.item && way ? { ...fit.item, stand: way.stand, ...(way.bends.length ? { bends: way.bends } : {}) } : fit.item;
   const act = kind.act(place, item, friend);
-  const { words, named } = wordsFor(graph, route, place, act, names);
+  const { words, named } = wordsFor(graph, route, place, act, names, storeys.plan.passages);
   const stages = linesAlong({ graph, storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
   const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1));
   const beat: Beat = {
