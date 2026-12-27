@@ -8,9 +8,8 @@ import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { HEIST } from './measures';
 import type { Beat, Plan, Start, WayOut } from './plan';
-import { nameRooms, type NamedRoom } from './places';
+import { marksOf, nameRooms, type NamedRoom } from './places';
 import { gatePlace, placesIn, routeTo } from './route';
-import { roomMap } from './stages';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
@@ -82,7 +81,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const names = nameRooms(dressed);
   const atGate = gatePlace(graph, gate);
   const inside = reachable(graph, atGate);
-  const making = { graph, level, names, map: roomMap(dressed.storeys), inside };
+  const making = { graph, level, names, storeys: dressed.storeys, marks: marksOf(dressed), inside };
   const crownRoom = [...names.values()].find(({ kind }) => kind === 'topRoom')?.room;
   /** No way before the crown's own beat leads through its room, if there is another. */
   const crownPlaces = new Set(graph.room.flatMap((room, id) => (room !== undefined && room === crownRoom ? [id] : [])));

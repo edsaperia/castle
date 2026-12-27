@@ -7,9 +7,9 @@ import { createRng } from '../rng';
 import { BEAT_KINDS } from './beats';
 import { HEIST } from './measures';
 import type { Beat, Plan } from './plan';
-import { nameRooms, type NamedRoom } from './places';
+import { marksOf, nameRooms, type NamedRoom } from './places';
 import { gatePlace, placesIn, routeTo } from './route';
-import { roomMap, roomsOf } from './stages';
+import { roomsOf } from './stages';
 import { beatIn, type Walker } from './beatMaker';
 
 /** Rooms that are only ways between others are passed, never gone to. */
@@ -26,7 +26,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const { plan } = dressed;
   const rng = createRng((seed * 7919) ^ 0x4e157);
   const names = nameRooms(dressed);
-  const map = roomMap(dressed.storeys);
+  const marks = marksOf(dressed);
   const gate = gatePlace(graph, plan.gate);
   if (gate < 0) return { seed, crew: ['fox'], beats: [] };
   const inside = reachable(graph, gate);
@@ -50,7 +50,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   let picked = 0;
   /** Adds a beat in a room, of a kind, if the way there can be walked. */
   const add = (place: NamedRoom, kindName: string) => {
-    const made = beatIn({ graph, level, names, map, inside }, walker, place, kindName, 'fox', (ends) => {
+    const made = beatIn({ graph, level, names, storeys: dressed.storeys, marks, inside }, walker, place, kindName, 'fox', (ends) => {
       const found = routeTo(graph, walker.at, ends, place === crownRoom ? undefined : crownPlaces);
       if (!found || place === crownRoom) return found;
       // A room got to only the long way round the crown room is left for another: the crown room is kept for the last.

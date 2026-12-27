@@ -85,6 +85,25 @@ function topOf({ at: [x, y, z], facing, block }: Furnishing): { x: number; y: nu
   return { x: px, y: z + block.height, z: -py };
 }
 
+/** Something to see in a room, to tell a way out by: "the door beside a tapestry". Where it stands, in plan. */
+export interface Mark { words: string; x: number; y: number }
+const MARKS: Partial<Record<FurnishingKind, string>> = {
+  Tapestry: 'a tapestry', 'Suit of armour': 'a suit of armour', Banner: 'a banner', 'Portrait painting': 'a portrait', 'Landscape painting': 'a painting',
+  Trophy: 'a trophy of arms', 'Weapon rack': 'a weapon rack', Bookshelf: 'a bookshelf', 'Kitchen hearth': 'the hearth', Lectern: 'a lectern', Altar: 'the altar',
+};
+
+/** The things to see in each room that a way out can be told by, by room. */
+export function marksOf(dressed: DressedCastle): Map<string, Mark[]> {
+  const marks = new Map<string, Mark[]>();
+  for (const { props: { models, pieces } } of propsOf(dressed)) {
+    for (const piece of pieces) {
+      const words = MARKS[models[piece.model].kind];
+      if (words) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
+    }
+  }
+  return marks;
+}
+
 /** Every room of the castle, named, by its id. */
 export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;

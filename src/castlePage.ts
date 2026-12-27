@@ -82,6 +82,13 @@ heistMode.listen(() => void build(seedNow));
 const speaker = createSpeaker({ onSilent: 'quiet' });
 const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
 wakeOnTouch(speaker, () => heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn));
+// The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
+// the music hears for itself, from the clock.
+addEventListener('heist-cue', (event) => {
+  const kind = (event as CustomEvent<string>).detail;
+  if (kind === 'right') heistMusic.cue('stage done');
+  else if (kind === 'wrong') heistMusic.cue('wrong way');
+});
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -401,6 +408,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 let before = performance.now();
 let pictures = 0;
+/** For the playtests (test/browser/heistPlaytest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
+let isHeld = false;
 function frame(now: number) {
   // Asked for first, so that one picture that fails is not the last.
   requestAnimationFrame(frame);
@@ -415,7 +424,9 @@ function frame(now: number) {
   }
 }
 function walkAndDraw(now: number) {
-  const seconds = Math.max(0, now - before) / 1000;
+  // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
+  const shown = Math.max(0, now - before) / 1000;
+  const seconds = isHeld ? 0 : shown;
   before = now;
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
@@ -440,8 +451,8 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...acts.doing, feels } : acts.doing);
-    const seen = minigames.view(isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, feels && !isInMinigame ? { ...acts.doing, feels } : acts.doing);
+    const seen = minigames.view(isThird ? follow!.follow(own, shown, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
@@ -587,5 +598,9 @@ Object.assign(window, {
     heist: heistPlay,
     minigames,
     music: heistMusic,
+    /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
+    hold(on: boolean) { isHeld = on; },
+    /** Where the player is and which way it faces, for a playtest to turn it by. */
+    player: () => walk && { x: walk.player.x, y: walk.player.y, z: walk.player.z, yaw: walk.player.yaw },
   },
 });

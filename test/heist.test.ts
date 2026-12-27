@@ -7,9 +7,10 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
 import { FEATURES } from '../src/castle/features';
-import { followWay } from '../src/heist/following';
-import { floorName, nameRooms } from '../src/heist/places';
-import { guessesOf, roomMap, roomsOf } from '../src/heist/stages';
+import { bearing, bendTo, canSee, exitsOf, guideOn, linesAlong, segmentsOf, wayOut, type Guiding, type Spot } from '../src/heist/guide';
+import { kindOf } from '../src/heist/beats';
+import { floorName, marksOf, nameRooms } from '../src/heist/places';
+import { roomsOf } from '../src/heist/stages';
 import { HEIST } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -155,11 +156,15 @@ describe('a plan for a castle', () => {
     });
   });
 
-  it('names only what is on the way and the room arrived in, and never a turn, a direction, a distance or a map, in its whole sentence or its stages', () => {
-    const NEVER = /\b(left|right|turn|north|south|east|west|ahead|behind|straight|metres?|yards?|steps? away|map|marker|arrow|\d)/i;
+  // Left and right are allowed, as a person in your ear would say them (Ed's brief on #94): the ban on turns was our
+  // reading of his dislike of maps and markers, not his ruling. Compass points, distances, maps and markers stay out.
+  it('names only what is on the way and the room arrived in, and never a compass point, a distance or a map, in its whole sentence or its lines', () => {
+    const NEVER = /\b(north|south|east|west|metres?|yards?|steps? away|map|marker|arrow|\d)/i;
     each(({ plan }) => {
       for (const { words, named, route, where, stages } of plan.beats) {
         expect(words, words).not.toMatch(NEVER);
+        expect(words, words).not.toMatch(/\b(left|right)\b/);
+        for (const stage of stages) expect(stage.words, stage.words).not.toMatch(/way out, out/);
         for (const room of named.rooms) expect(room === where.room || route.through.includes(room), `${room} in "${words}"`).toBe(true);
         for (const stage of stages) expect(stage.words, stage.words).not.toMatch(NEVER);
         expect(words.endsWith('.')).toBe(true);
@@ -253,7 +258,8 @@ describe('the words of a plan', () => {
           const found = rooms.indexOf(stage.room, at);
           expect(found, `${stage.room} in "${words}"`).toBeGreaterThan(0);
           at = found;
-          expect(stage.words.length, stage.words).toBeLessThan(90);
+          // Longer than when a line only named a room (90): it now says which door, and into what.
+          expect(stage.words.length, stage.words).toBeLessThan(110);
           expect(stage.words.endsWith('.')).toBe(true);
         }
         expect(stages.at(-1)!.room).toBe(where.room);
@@ -263,47 +269,209 @@ describe('the words of a plan', () => {
     });
   });
 
-  it('go on a stage once its room is reached, and give a new way, without blame, from a room off the way', () => {
-    const [{ dressed, graph, plan }] = heists;
-    const own = { graph, map: roomMap(dressed.storeys), names: nameRooms(dressed), plan };
-    const beat = plan.beats.findIndex(({ stages }) => stages.length >= 2);
-    expect(beat).toBeGreaterThanOrEqual(0);
-    const { stages, route } = plan.beats[beat];
-    const rooms = roomsOf(graph, route);
-    let way = followWay(own, undefined, beat, rooms[0], { x: 0, y: 0 });
-    expect(way.stage).toBe(0);
-    way = followWay(own, way, beat, stages[0].room, { x: 0, y: 0 });
-    expect(way.stage).toBe(1);
-    expect(way.stages).toBe(stages);
-    // A room not on the way, from which the end can be got to: a new way from there.
-    const off = graph.room.findIndex((room, id) => room && !rooms.includes(room) && graph.kind[id] === 'cell' && graph.next[id].length > 0
-      && graph.floor[id] === graph.floor[route.path[0]] && Math.hypot(graph.x[id] - graph.x[route.path[0]], graph.y[id] - graph.y[route.path[0]]) < 6);
-    expect(off).toBeGreaterThanOrEqual(0);
-    way = followWay(own, way, beat, graph.room[off], { x: graph.x[off], y: graph.y[off] });
-    expect(way.stage).toBe(0);
-    expect(way.rooms[0]).toBe(graph.room[off]);
-    expect(way.rooms.at(-1)).toBe(plan.beats[beat].where.room);
-    expect(way.stages.at(-1)!.room).toBe(plan.beats[beat].where.room);
-    for (const { words } of way.stages) expect(words).not.toMatch(/wrong|lost|back|again|should|instead/i);
+  it('tell a door by the side it is on, as the player faces', () => {
+    // Facing north (yaw 0), a door to the west is on the left; facing south, on the right. Left is a positive bearing.
+    const here = { x: 0, y: 0 };
+    expect(bearing(here, 0, { x: -1, y: 0 })).toBeCloseTo(Math.PI / 2);
+    expect(bearing(here, Math.PI, { x: -1, y: 0 })).toBeCloseTo(-Math.PI / 2);
+    expect(bearing(here, 0, { x: 0, y: 5 })).toBeCloseTo(0);
+    expect(Math.abs(bearing(here, 0, { x: 0, y: -5 }))).toBeCloseTo(Math.PI);
+    // Facing west (yaw π/2: the drawing's forward is -sin yaw along x), a door to the north is on the right.
+    expect(bearing(here, Math.PI / 2, { x: 0, y: 3 })).toBeCloseTo(-Math.PI / 2);
   });
 
-  // An instrument, as the coordinator asked: how often a walker that knows only the words, and what it can see from each
-  // junction, has to guess, and between how many ways. It asserts only that the stages make it guess less than the last
-  // line alone would.
-  it('let a walker who knows only the words guess less often than the place alone would', () => {
-    let [beats, junctions, withStages, alone] = [0, 0, [] as number[], [] as number[]];
+  /** A beat whose way climbs a spiral stair, in the first castle that has one, and a spot in any room of it, on a floor. */
+  const climbing = () => {
+    // The first castle with a beat whose way climbs a spiral stair.
+    const climbs = ({ graph, plan }: Heist) => plan.beats.findIndex(({ route }) => segmentsOf(graph, route).some(({ room, floor, out }) => room.startsWith('stairTower') && out > floor));
+    const heist = heists.find((one) => climbs(one) >= 0)!;
+    const { dressed, graph, plan } = heist;
+    const names = nameRooms(dressed);
+    const guide = { graph, storeys: dressed.storeys, names };
+    const index = climbs(heist);
+    const beat = plan.beats[index];
+    const segments = segmentsOf(graph, beat.route);
+    const spotIn = (room: string, floor: number, yaw = 0): Spot => {
+      const id = graph.room.findIndex((own, k) => own === room && graph.floor[k] === floor && graph.kind[k] === 'cell');
+      const any = id >= 0 ? id : graph.room.findIndex((own) => own === room);
+      return { room, floor, x: graph.x[any], y: graph.y[any], yaw };
+    };
+    const act = kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item);
+    const step = (state: Guiding | undefined, spot: Spot, seconds = 0.5) => guideOn(guide, state, index, beat.route, act, spot, seconds);
+    /** Along the way, room by room, to segment k. */
+    const walkTo = (k: number) => {
+      let told = step(undefined, spotIn(segments[0].room, segments[0].floor));
+      for (let i = 1; i <= k; i++) told = step(told.state, spotIn(segments[i].room, segments[i].floor));
+      return told;
+    };
+    return { heist, guide, index, beat, segments, spotIn, step, walkTo, names };
+  };
+
+  it('tick a step done the moment its room is reached', () => {
+    const { segments, spotIn, step } = climbing();
+    let told = step(undefined, spotIn(segments[0].room, segments[0].floor));
+    const first = told.state.words;
+    expect(told.cues).toEqual([]);
+    told = step(told.state, spotIn(segments[1].room, segments[1].floor));
+    expect(told.state.at).toBe(1);
+    expect(told.cues).toEqual(['right']);
+    // Ticked: where they went, which they saw, rather than the line as it last stood.
+    expect(first).toMatch(/\binto\b|stair/);
+    expect(told.state.ticked?.words).toMatch(/^(Into|Out into|Onto) .+\.$/);
+    // Ticked for a moment, then gone.
+    told = step(told.state, spotIn(segments[1].room, segments[1].floor), 3);
+    expect(told.state.ticked).toBeUndefined();
+  });
+
+  it('say at once, and plainly, when the player goes the wrong way, and how to put it right', () => {
+    const { heist: { dressed }, segments, spotIn, step, walkTo } = climbing();
+    const rooms = segments.map(({ room }) => room);
+    // A room next to one on the way, but not on it.
+    const k = segments.findIndex(({ room, floor }) => exitsOf(dressed.storeys, room, floor).some(({ to }) => !rooms.includes(to)));
+    const start = segments[k];
+    const off = exitsOf(dressed.storeys, start.room, start.floor).find(({ to }) => !rooms.includes(to))?.to;
+    expect(off).toBeDefined();
+    let told = walkTo(k);
+    told = step(told.state, spotIn(off!, start.floor));
+    expect(told.cues).toEqual(['wrong']);
+    expect(told.state.mood).toBe('wrong');
+    expect(told.state.words).toMatch(new RegExp(`^Not that way\\. Back (through the (door|arch|way through) you came in by|out into |to the stair you came by)`));
+    // Where the graph has no way on at all (furniture can cut part of it off that a player can still walk out of), the same:
+    // back into the room they came from. Before, the line stuck on the old way, said as if from its first room.
+    const { heist: { graph }, guide, index, beat } = climbing();
+    const cut = { ...graph, next: graph.next.map((next, id) => (graph.room[id] === off ? [] : next)) };
+    const act = 'look';
+    let alone = guideOn({ ...guide, graph: cut }, undefined, index, beat.route, act, spotIn(segments[0].room, segments[0].floor), 0.5);
+    for (let i = 1; i <= k; i++) alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(segments[i].room, segments[i].floor), 0.5);
+    alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(off!, start.floor), 0.5);
+    expect(alone.state.segments[1].room).toBe(start.room);
+    expect(alone.state.words).toMatch(/^Not that way\. Back /);
+    // Back on the way: right again, and the way goes on from there.
+    told = step(told.state, spotIn(start.room, start.floor));
+    expect(told.cues).toEqual(['right']);
+    expect(told.state.mood).not.toBe('wrong');
+    expect(told.state.words).not.toMatch(/^Not that way/);
+  });
+
+  it('keep a stair’s line until the right floor, say how many more, and say when the player has gone too far', () => {
+    const { segments, spotIn, step, walkTo } = climbing();
+    const k = segments.findIndex(({ room, floor, out }) => room.startsWith('stairTower') && out > floor);
+    const stair = segments[k];
+    let told = walkTo(k - 1);
+    // Before it: which stair, and how far it goes.
+    expect(told.state.words).toMatch(new RegExp(`spiral stair.*[:,] up ${['', 'one', 'two', 'three'][stair.out - stair.floor]} floors?, to the `));
+    told = step(told.state, spotIn(stair.room, stair.floor));
+    expect(told.state.words).toMatch(/^Up a spiral stair: (one|two|three) floors?, to the /);
+    expect(told.state.mood).toBe('climb');
+    if (stair.out - stair.floor > 1) {
+      told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.floor + 1 });
+      expect(told.state.words).toMatch(/^Keep going: one more/);
+    }
+    // One floor too far.
+    told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out + 1 });
+    expect(told.state.words).toMatch(/^Too far: back down one floor, to the /);
+    expect(told.cues).toEqual(['wrong']);
+    // By height, as the page tells it: part way up the last flight, nearly there; below where they got on, the wrong way.
+    const at = (height: number) => step(told.state, { ...spotIn(stair.room, stair.floor), floor: Math.floor(height / 2 + 0.2) + 1, height });
+    told = at((stair.out - 1) * 2 - 0.9);
+    expect(told.state.words).toMatch(new RegExp(`^Nearly there: off at the next landing, on the ${floorName(stair.out)}\\.$`));
+    told = at((stair.floor - 1) * 2 - 2);
+    if (stair.floor > 1) expect(told.state.words).toBe('Wrong way: up this stair, not down.');
+    // On the floor to leave by: off here, and by which door.
+    told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out });
+    expect(told.state.words).toMatch(new RegExp(`^Off here, on the ${floorName(stair.out)}\\. (The|Just here|Go|Straight on|Turn round) `));
+  });
+
+  it('say more to a player who stands and hesitates', () => {
+    const { segments, spotIn, step, walkTo, names } = climbing();
+    // A room whose next on the way has something to look for.
+    const k = segments.findIndex((_, i) => {
+      const next = names.get(segments[i + 1]?.room ?? '');
+      return i < segments.length - 2 && next?.isNotable && next.landmark && !next.name.includes(next.landmark.replace(/^the /, '')) && !next.kind.startsWith('stair') && next.kind !== 'courtyard' && !segments[i].room.startsWith('stair');
+    });
+    expect(k).toBeGreaterThanOrEqual(0);
+    // Standing: left and right as the player faces now.
+    let told = step(walkTo(k).state, spotIn(segments[k].room, segments[k].floor), 0.5);
+    const short = told.state.words;
+    expect(short).not.toMatch(/Look for/);
+    for (let s = 0; s < 5; s++) told = step(told.state, spotIn(segments[k].room, segments[k].floor), 1);
+    expect(told.state.words).toMatch(/Look for /);
+    expect(told.state.words, `${short} / ${told.state.words}`).toContain(short.replace(/\.$/, ''));
+  });
+
+  // An instrument, as the coordinator asked: how often a walker who knows only the words has to guess. Following the
+  // lines, coming into each room the way it walks, a walker guesses wherever a line does not pick out one way out.
+  // Playtesters were sent at walls and barred gates by a way out pointed at as the crow flies.
+  it('tell a way out that cannot be seen from where the player stands by the way there, never through a wall', () => {
+    let [unseen, told, held] = [0, 0, 0];
     each(({ dressed, graph, plan }) => {
-      const [map, names] = [roomMap(dressed.storeys), nameRooms(dressed)];
+      const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed) };
       for (const beat of plan.beats) {
-        beats++;
-        junctions += roomsOf(graph, beat.route).length - 1;
-        withStages.push(...guessesOf(graph, beat.route, map, names, beat.stages));
-        alone.push(...guessesOf(graph, beat.route, map, names, beat.stages.slice(-1)));
+        const segments = segmentsOf(graph, beat.route);
+        segments.slice(0, -1).forEach((segment, i) => {
+          const { door } = segment;
+          const room = dressed.storeys.plan.rooms.find(({ id }) => id === segment.room)!;
+          if (!door || room.kind.startsWith('stair') || segment.out !== segment.floor) return;
+          // From the middle of the cell of the room farthest from its way out, of those from which it can be walked to without
+          // leaving the room: furniture can cut a room in parts.
+          const end = graph.room.findIndex((id, k) => id === '' && graph.floor[k] === segment.out && Math.hypot(graph.x[k] - door.x, graph.y[k] - door.y) < 0.01);
+          const reach = new Set([end]);
+          const queue = [end];
+          while (queue.length) {
+            for (const next of graph.next[queue.shift()!]) {
+              const isOwn = graph.floor[next] === segment.out && (graph.room[next] === room.id || (graph.room[next] === '' && graph.next[next].every((other) => graph.room[other] === room.id)));
+              if (isOwn && !reach.has(next)) { reach.add(next); queue.push(next); }
+            }
+          }
+          const own = [...reach].filter((k) => graph.kind[k] === 'cell').map((k) => ({ x: graph.x[k], y: graph.y[k] }));
+          const spot = own.sort((a, b) => Math.hypot(b.x - door.x, b.y - door.y) - Math.hypot(a.x - door.x, a.y - door.y))[0];
+          if (!spot) return;
+          if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
+          unseen++;
+          const words = wayOut(guide, { room: room.id, floor: segment.out }, spot, 0, segments[i + 1].room, door).words;
+          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round)( to the end)?, then (left|right): /.test(words)) {
+            told++;
+            // Walking towards the turn, the turn stays the one first told: it does not flicker as the player goes.
+            const bend = bendTo(guide, { room: room.id, floor: segment.out }, spot, door)!;
+            for (const t of [0.3, 0.6]) {
+              const on = { x: spot.x + (bend.first.x - spot.x) * t, y: spot.y + (bend.first.y - spot.y) * t };
+              // Once the way out is in sight there is no bend to tell.
+              const later = bendTo(guide, { room: room.id, floor: segment.out }, on, door);
+              if (later && Math.hypot(bend.first.x - on.x, bend.first.y - on.y) > 1.5) {
+                held++;
+                expect(later.turn, room.id).toBe(bend.turn);
+              }
+            }
+          }
+          else expect(words, `${room.id}: "${words}"`).toMatch(/^Just here /);
+        });
       }
     });
-    const share = (guesses: number[]) => `${guesses.length} guesses in ${beats} beats (${junctions} rooms passed), between ${guesses.length ? (guesses.reduce((a, b) => a + b, 0) / guesses.length).toFixed(1) : 0} ways on average`;
-    console.log(`with stages: ${share(withStages)}; with the place alone: ${share(alone)}`);
+    console.log(`${unseen} ways out out of sight from the far side of their rooms, ${told} told by the way there, ${held} turns held while walking to them`);
+    expect(unseen).toBeGreaterThan(0);
+    expect(told).toBeGreaterThan(0);
+  });
+
+  it('let a walker who follows the lines never guess', () => {
+    let [beats, rooms, guesses, byMarks, bending, inside] = [0, 0, 0, 0, 0, 0];
+    each(({ dressed, graph, plan }) => {
+      const names = nameRooms(dressed);
+      for (const beat of plan.beats) {
+        const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
+        beats++;
+        byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
+        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round)( to the end)?, then (left|right): /.test(words)).length;
+        inside += lines.filter(({ words }) => / Then just inside, (on your (left|right)|back on yourself), /.test(words)).length;
+        rooms += lines.length;
+        guesses += lines.filter(({ isOne }) => !isOne).length;
+      }
+    });
+    console.log(`${guesses} guesses in ${beats} beats, ${rooms} lines, ${byMarks} telling a way out by something beside it, ${bending} round a bend, ${inside} with the turn just inside the next room`);
+    // A turn a step inside the next room is said before its door, so that the player does not walk on past it.
+    expect(inside).toBeGreaterThan(0);
+    // Something to see beside a way out is used where ways out of a kind are on the same side.
+    expect(byMarks).toBeGreaterThan(0);
     expect(beats).toBeGreaterThan(20);
-    expect(withStages.length).toBeLessThan(alone.length);
+    expect(guesses).toBe(0);
   });
 });
