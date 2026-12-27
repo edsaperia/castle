@@ -23,7 +23,7 @@ The music goes down by 9 decibels under the voice, and the world's sounds by 3.
 
 Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on your left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
 
-All of them are in one file, `src/narrator/recordings.pack`: a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
+All of them are in one file, `src/narrator/recordings.pack` (806 phrases, 4.1 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
 
 ## Making the recordings
 

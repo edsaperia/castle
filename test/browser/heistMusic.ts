@@ -29,8 +29,9 @@ const page = await context.newPage();
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 await page.addInitScript(() => {
-  // The music alone: the sounds of the world have a switch and a check of their own (sounds.ts).
+  // The music alone: the sounds of the world and Fox's voice have switches and checks of their own (sounds.ts, narrator.ts).
   localStorage.setItem('castle sounds', '{"isOn":false,"volume":0.7}');
+  localStorage.setItem('castle narrator', '{"voice":false}');
   // How loud what goes to the speaker is, and how long the player's own work on the page's thread takes.
   const own = ((window as any).sound = { contexts: [] as AudioContext[], meters: [] as AnalyserNode[], ticks: [] as number[] });
   const Context = window.AudioContext;
