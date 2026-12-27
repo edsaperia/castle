@@ -53,6 +53,8 @@ step('a rough one that goes wrong is over, and tells the heist so');
 assert.equal(await begins(), true);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.seconds > 0.3, null, limit);
 assert.equal(await page.locator('#minigame-actions button[data-action="leave it"]').count(), 0);
+// Stuck: by itself, the shot is over at three times its par, which can be the very moment that the button comes.
+await page.evaluate(() => { (window as any).castleChecks.minigames.playing.tick = () => {}; });
 await page.waitForSelector('#minigame-actions:not([hidden]) button[data-action="leave it"]', limit);
 // It goes as it is touched, so it is touched where it is and not looked for again.
 const box = (await page.locator('#minigame-actions button[data-action="leave it"]').boundingBox())!;
