@@ -5,4 +5,4 @@ import type { StopPurpose } from '../recipe/criticalRoute';
 
 /** What the rooms that were asked for as the castle's only ones are for: no other room is to be the same. */
 export const onlyPurposes = ({ critical }: FloorPlan): ReadonlySet<StopPurpose> =>
-  new Set((critical?.stops ?? []).flatMap(({ asked, given }) => (given && asked.isOnly ? [asked.purpose] : [])));
+  new Set((critical?.stops ?? []).flatMap(({ asked, given }) => (given && asked.isOnly && !asked.wayIn ? [asked.purpose] : [])));

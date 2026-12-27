@@ -3,7 +3,8 @@
 import type { Climb, CriticalRoute, CriticalStop, CriticalWay, Height, StopPurpose } from '../recipe/criticalRoute';
 
 /** Stops that are not rooms of their own on a path: its two ends, and those that are found on the finished plan. */
-const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way']);
+const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way', 'wall-walk', 'cellar']);
+const ON_GROUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'court', 'store room', 'cellar']);
 /** Rooms that nobody walks through on the way to another. They stand beside the path. */
 export const BESIDE_THE_WAY: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber']);
 
@@ -28,7 +29,10 @@ export function floorsFor(stops: readonly CriticalStop[], ways: readonly Critica
   let best = new Map<number, { cost: number; route: number[] }>();
   stops.forEach((stop, i) => {
     const way = ways.find(({ from, to }) => i > 0 && from === stops[i - 1].id && to === stop.id);
-    const choices = stop.purpose === 'gate hall' ? [1] : stop.purpose === 'crown room' ? [floors] : stop.purpose === 'court' ? [1] : floorsOf(stop.where.height, floors);
+    const choices = ON_GROUND.has(stop.purpose) ? [1] : stop.purpose === 'crown room' ? [floors]
+      // The wall-walk is on one of these, whichever the walls come out with.
+      : stop.purpose === 'wall-walk' ? [2, 3].filter((floor) => floor <= floors)
+        : stop.wayIn === 'from above' && floors > 1 ? floorsOf(stop.where.height === 'ground' ? 'high' : stop.where.height, floors) : floorsOf(stop.where.height, floors);
     const next: typeof best = new Map();
     for (const floor of choices) {
       const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : 0;

@@ -5,6 +5,11 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 ## The ask (`src/recipe/criticalRoute.ts`, the recipe's `criticalRoute`)
 
 - **Stops**, in order, each somebody's (`who`): what its room is for (`purpose`), how high it is (`ground`, `low`, `high`, `top`), whether it is to be the castle's only one (`isOnly`), and whether the plan can do without it (`rank`: `must` or `would like`).
+- **A way in** (`wayIn`) at the first stop of one who doesn't come by the gate (Ed, 2026-12-27: "Each gets their own way in."). It decides what the room is:
+  - `over the wall`: the nearest stretch of the wall-walk. The way on is down or up, as high as the wall is.
+  - `from above`: a room on one of the high floors, of the purpose asked for, with a wall to the open air.
+  - `in a chest`: a store room on the ground floor, by a court if it can be, with a chest in it.
+  - `underneath`: not given yet. It needs a passage from a cellar.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
 These are the parts of `src/heist/ask.ts` that the generator reads. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
@@ -16,7 +21,7 @@ These are the parts of `src/heist/ask.ts` that the generator reads. An ask that 
 3. **Floor plan** (`placeStop` in `layOut.ts`). A stop is six cells or more where they fit. A chapel is three cells wide and four or five long, two storeys high, with an octagon for its apse, and is entered at the other end; or else a plain long room. Great halls are two storeys high too, and kitchens and stables stand by a court if they can. The next stair up is near. None of the castle's own rooms opens from a stop.
 4. **Dressing** (`src/castle/askedRooms.ts` and those who use it). The room is furnished for its purpose. It keeps some walls without windows, and has no balcony and mostly no fireplace, for its shelves, racks or pictures. No other room is made what is to be the only one: it is a parlour or a picture gallery instead. A castle may still have other great halls, on other floors.
 
-Stops of three kinds are not rooms of their own, but are found on the finished plan: the **gate hall** and the **crown room**, the nearest **court**, and a **way**, which is a room on its floor near the stops before and after it.
+Some stops are not rooms of their own, but are found on the finished plan: the **gate hall** and the **crown room**, the nearest **court**, the **wall-walk**, and a **way**, which is a room on its floor near the stops before and after it.
 
 ## What can't be given
 
@@ -24,7 +29,7 @@ The ground floor takes no more than about four stops. If no castle is found with
 
 ## The answer (`plan.critical`)
 
-- **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
+- **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
 

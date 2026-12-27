@@ -416,7 +416,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     case 'parlour': return ['Day bed', 'Console table', 'Dresser', 'Chess table', 'Globe', 'Day bed'];
     case 'store room': {
       const goods = (['Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood', 'Chest'] as const).map((want, i) => ({ want, by: chance(`goods ${i}`) })).sort((a, b) => a.by - b.by).map(({ want }) => want);
-      return [goods, ...goods.slice(1), ...goods, ...goods];
+      return [as.isAsked ? 'Chest' : goods, ...goods.slice(as.isAsked ? 0 : 1), ...goods, ...goods];
     }
     case 'kitchen': return ['Kitchen hearth', 'Work table', 'Bread oven', 'Pan rack', 'Dresser', ...(isByCourt ? ['Water butt'] as const : []), 'Barrels', 'Pan rack', 'Sacks',
       ...(isLarge ? ['Work table', 'Crates', 'Firewood', 'Bottle rack', 'Sacks', 'Dresser', 'Work table', 'Barrels'] as const : [])];

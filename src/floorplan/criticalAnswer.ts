@@ -1,5 +1,6 @@
 // What a finished floor plan has of the critical route it was asked for (docs/CRITICAL_ROUTE.md).
-import type { Climb, CriticalRoute, CriticalStop, CriticalWay } from '../recipe/criticalRoute';
+import { completeCells } from '../grid/grid';
+import type { Climb, CriticalRoute, CriticalStop, CriticalWay, StopPurpose } from '../recipe/criticalRoute';
 import { floorsFor } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
 import type { CriticalAnswer, FloorPlan, Fork, Room, WayOn } from './floorPlan';
@@ -80,6 +81,25 @@ class RoomGraph {
   }
 }
 
+const NONE: Partial<Record<StopPurpose, string>> = {
+  court: 'No court can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.',
+};
+
+const cornerOf = (cell: string) => cell.split(':')[1].split(',').map(Number);
+/** The four cells side by side with one, as `src/grid/` names them. */
+const besides = (cell: string) => {
+  const [u, v] = cornerOf(cell);
+  return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => `${(u + a) % 2 === 0 ? 'main' : 'gap'}:${u + a},${v + b}`);
+};
+const farOut = (cell: string) => Math.hypot(...cornerOf(cell));
+const octagonsOf = (plan: FloorPlan) => new Set(completeCells(plan.floors[0].cuts).filter(({ shape }) => shape === 'octagon').map(({ id }) => id));
+/** How many cells it is from one to each other over these. */
+function stepsFrom(from: string, cells: ReadonlySet<string>): Map<string, number> {
+  const steps = new Map([[from, 0]]);
+  for (const here of steps.keys()) for (const next of besides(here)) if (cells.has(next) && !steps.has(next)) steps.set(next, steps.get(here)! + 1);
+  return steps;
+}
+
 const climbOf = (from: number, to: number): Climb => (from === to ? 'level' : to > from ? 'up' : 'down');
 
 /** What there is of each thing asked for. `dropped` says why some stops were given up before the castle was laid out. */
@@ -100,6 +120,11 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const at = own.indexOf(stop);
     return [own[at - 1], own[at + 1]].map((one) => one && !dropped.has(one.id) ? found.get(one.id) : undefined);
   };
+  const isTaken = new Set([...plan.rooms.flatMap((room) => Array.from({ length: room.floorsHigh }, (_, i) => room.cells.map((cell) => `${room.floor + i} ${cell}`)).flat()), ...plan.floors.flatMap(({ floor, solid }) => solid.map((cell) => `${floor} ${cell}`))]);
+  const octagons = octagonsOf(plan);
+  /** The sides of a room that have only open air beyond them, wide enough to come in by. On the wall, only those away from the castle's middle. */
+  const entriesOf = ({ kind, floor, cells }: Room) => cells.filter((cell) => !octagons.has(cell)).flatMap((cell) => besides(cell)
+    .filter((beyond) => !octagons.has(beyond) && !isTaken.has(`${floor} ${beyond}`) && (kind !== 'wallWalk' || farOut(beyond) > farOut(cell))).map((beyond) => ({ cell, beyond })));
   // Those with rooms of their own first, for the rest are found between them.
   for (const stop of asked.stops) {
     if (dropped.has(stop.id)) continue;
@@ -114,16 +139,39 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       const courts = plan.rooms.filter(({ kind, id }) => kind === 'courtyard' && !taken.has(id)).map((room) => ({ room, way: graph.way(from.id, room.id) })).filter(({ way }) => way);
       const [nearest] = courts.sort((x, y) => x.way!.passed - y.way!.passed);
       if (nearest) found.set(stop.id, nearest.room);
+    } else if (stop.purpose === 'wall-walk') {
+      const walls = plan.rooms.filter(({ kind, id }) => kind === 'wallWalk' && !taken.has(id)).map((room) => ({ room, way: graph.way(room.id, from.id) })).filter(({ way }) => way);
+      const [nearest] = walls.sort((x, y) => x.way!.passed - y.way!.passed);
+      if (nearest) found.set(stop.id, nearest.room);
     } else if (stop.purpose === 'way') {
       // The nearest on its floor to the stops before and after, but not right beside either.
       const far = [...new Set([before ?? from, after ?? from])].map((one) => graph.passedTo(one.id));
+      const isFromAbove = stop.wayIn === 'from above';
       const fit = plan.rooms.filter(({ id, kind, floor }) => floor === floorOf.get(stop.id) && !taken.has(id) && !NOT_STOPS.has(kind) && far.every((passed) => passed.has(id)))
+        .filter((room) => !isFromAbove || (room.floor > 1 && entriesOf(room).some(({ beyond }) => !isTaken.has(`${room.floor - 1} ${beyond}`))))
         .map((room) => ({ room, by: far.reduce((sum, passed) => sum + passed.get(room.id)! + (passed.get(room.id)! < 2 ? 1.5 : 0), 0) + (room.place || room.connection ? 0 : 1) }));
       const [nearest] = fit.sort((x, y) => x.by - y.by || (x.room.id < y.room.id ? -1 : 1));
       if (nearest) found.set(stop.id, nearest.room);
     }
     const room = found.get(stop.id);
     if (room) taken.add(room.id);
+  }
+
+  const entries = new Map<string, { cell: string; beyond: string }>();
+  for (const { id, wayIn } of asked.stops) {
+    const room = found.get(id);
+    if (!room || (wayIn !== 'over the wall' && wayIn !== 'from above')) continue;
+    const next = neighboursOf(asked.stops.find((stop) => stop.id === id)!)[1];
+    const first = next && graph.next.get(room.id)?.find(({ room: beyond }) => beyond === graph.way(room.id, next.id)?.rooms[1]);
+    // The nearest to the door they go on by, but a few steps from it on the wall.
+    const steps = first ? stepsFrom(first.from, new Set(room.cells)) : new Map<string, number>();
+    const far = ({ cell }: { cell: string }) => Math.abs((steps.get(cell) ?? 99) - (wayIn === 'over the wall' ? 3 : 1));
+    // A roof right below would leave no space for a window, and a balcony's door has the wall already.
+    const doors = new Set(plan.walkways.flatMap((one) => one.doors.filter(({ floor }) => floor === room.floor).map(({ between }) => between.join(' '))));
+    const poor = ({ cell, beyond }: { cell: string; beyond: string }) => (isTaken.has(`${room.floor - 1} ${beyond}`) ? 100 : 0) + (doors.has(`${cell} ${beyond}`) || doors.has(`${beyond} ${cell}`) ? 100 : 0);
+    const [entry] = entriesOf(room).sort((x, y) => poor(x) - poor(y) || far(x) - far(y) || (x.cell + x.beyond < y.cell + y.beyond ? -1 : 1));
+    if (entry) entries.set(id, entry);
+    else found.delete(id);
   }
 
   const forks: Fork[] = [];
@@ -134,7 +182,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const first = graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    if (climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
+    // Down from the wall, or up, is however high the wall is.
+    if (asked.stops.find(({ id }) => id === way.from)!.wayIn !== 'over the wall' && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       const [before, after] = [first.rooms[i - 1], first.rooms[i + 1]];
       const ways = graph.next.get(id)!;
@@ -157,8 +206,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
   return {
     stops: asked.stops.map((stop) => {
       const room = found.get(stop.id);
-      return room ? { asked: stop, given: true, room: room.id, floor: room.floor }
-        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (stop.purpose === 'court' ? 'No court can be reached.' : 'There is no room for it on that floor.') };
+      const entry = entries.get(stop.id);
+      return room ? { asked: stop, given: true, room: room.id, floor: room.floor, ...(entry ? { entry } : {}) }
+        : { asked: stop, given: false, why: dropped.get(stop.id) ?? (NONE[stop.purpose] ?? (stop.wayIn === 'from above' ? 'Its room has no wall to the open air.' : 'There is no room for it on that floor.')) };
     }),
     ways: asked.ways.map(answerWay),
     forks,

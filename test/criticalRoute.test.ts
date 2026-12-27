@@ -185,6 +185,66 @@ describe('castles for many asks', () => {
   });
 });
 
+describe('a way in of their own', () => {
+  const IN: CriticalRoute = {
+    stops: [
+      { ...stop('f1', 'fox', 'way', 'ground', 'must'), wayIn: 'over the wall' }, stop('f2', 'fox', 'kitchen', 'ground'),
+      { ...stop('b1', 'bat', 'study', 'high', 'must'), wayIn: 'from above' }, stop('b2', 'bat', 'chapel', 'high'),
+      { ...stop('m1', 'mouse', 'way', 'ground', 'must'), wayIn: 'in a chest' }, stop('m2', 'mouse', 'library', 'low'),
+      { ...stop('d1', 'dachshund', 'way', 'ground'), wayIn: 'underneath' }, stop('d2', 'dachshund', 'games room', 'low'),
+    ],
+    ways: [way('f1', 'f2', 'down'), way('b1', 'b2', 'level'), way('m1', 'm2', 'up'), way('d1', 'd2', 'up')],
+  };
+  let castle: DressedCastle;
+  let answer: CriticalAnswer;
+  const at = (id: string) => {
+    const one = given(answer.stops).find(({ asked }) => asked.id === id)!;
+    return { ...one, own: castle.plan.rooms.find((room) => room.id === one.room)! };
+  };
+  beforeAll(() => {
+    castle = dressCastle(createFloorPlan({ ...DEMO_RECIPE, criticalRoute: IN }, 6));
+    answer = castle.plan.critical!;
+  }, 60_000);
+
+  it('is answered as it was asked, and nobody has to come by the gate', () => {
+    expect(answer.stops.map(({ asked }) => asked)).toEqual(IN.stops);
+    expect(given(answer.stops).map(({ asked }) => asked.id)).toEqual(['f1', 'f2', 'b1', 'b2', 'm1', 'm2', 'd2']);
+    for (const { rooms } of given(answer.ways)) expect(castle.plan.rooms.filter(({ id, kind }) => kind === 'gateHall' && rooms.includes(id))).toEqual([]);
+  });
+
+  it('over the wall is on the wall-walk, from the side away from the castle, and leads on down', () => {
+    const { own, entry, floor } = at('f1');
+    expect(own.kind).toBe('wallWalk');
+    expect(own.cells).toContain(entry!.cell);
+    const out = (cell: string) => Math.hypot(...cell.split(':')[1].split(',').map(Number));
+    expect(out(entry!.beyond)).toBeGreaterThan(out(entry!.cell));
+    expect(roomAt(castle.plan).has(spotKey({ floor, cell: entry!.beyond }))).toBe(false);
+    expect(wayOf(answer, 'f1').given).toBe(true);
+  });
+
+  it('from above is by a window of a high room, with nothing but air outside it', () => {
+    const { own, entry, floor } = at('b1');
+    expect(own.purpose).toBe('study');
+    expect(floor).toBeGreaterThan(3);
+    for (const on of [floor, floor - 1]) expect(roomAt(castle.plan).has(spotKey({ floor: on, cell: entry!.beyond }))).toBe(false);
+    const { sides } = castle.storeys.cells.get(entry!.cell)!;
+    const window = castle.windows.find(({ floor: on, cell, side }) => on === floor && cell === entry!.cell && sides[side].beyond === entry!.beyond)!;
+    // 1.6 m across.
+    expect(window.width).toBeGreaterThan(0.8);
+  });
+
+  it('in a chest is into a store room on the ground floor, with a chest in it', () => {
+    const { own, floor } = at('m1');
+    expect([floor, own.purpose, castle.workRooms.get(own.id)?.use]).toEqual([1, 'store room', 'store room']);
+    const { models, pieces } = castle.furnishings;
+    expect(pieces.some(({ room, model }) => room === own.id && models[model].kind === 'Chest')).toBe(true);
+  });
+
+  it('from underneath is not given, while no castle has a passage there', () => {
+    expect(answer.stops[6]).toEqual({ asked: IN.stops[6], given: false, why: 'The castle has no passage from underneath.' });
+  });
+});
+
 describe('what a castle cannot give', () => {
   it('is left out, the would likes before the musts, and there is still a castle', () => {
     const PURPOSES = ['kitchen', 'stables', 'library', 'great hall', 'guard room', 'games room', 'study', 'portrait gallery'] as const;
@@ -219,6 +279,7 @@ describe('an ask that cannot be read', () => {
     expect(criticalRefusals({ stops: [ASK.stops[0], ASK.stops[0]], ways: [] })).toEqual(['Two stops of the critical route are called "s1".']);
     expect(criticalRefusals({ stops: ASK.stops, ways: [way('s1', 's9', 'up')] })).toEqual(['The critical route has a way from "s1" to "s9", and one of them is no stop.']);
     expect(criticalRefusals({ stops: ASK.stops, ways: [way('s1', 's4', 'up')] })).toEqual(['The critical route has a way from "s1" to "s4", which are stops of two of the crew.']);
+    expect(criticalRefusals({ stops: [{ ...ASK.stops[1], wayIn: 'by balloon' as 'from above' }], ways: [] })).toEqual(['The critical route\'s stop "s2" is come in to "by balloon", which is no way in.']);
     const reading = readRecipe({ criticalRoute: { stops: [{ ...ASK.stops[1], purpose: 'dungeon' as 'way' }], ways: [] } });
     expect(reading).toEqual({ ok: false, refusals: ['The critical route\'s stop "s2" is for "dungeon", which no room is.'] });
   });

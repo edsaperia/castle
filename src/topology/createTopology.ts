@@ -109,7 +109,7 @@ class TopologyMaker {
         const isBeside = BESIDE_THE_WAY.has(stop.purpose);
         const place = this.putOnPath(isBeside ? 'junction' : 'destinationRoom', path, floor, this.onPath[path][floor - 1].length);
         standsAt.set(stop.id, place);
-        const own = { id: stop.id, purpose: stop.purpose };
+        const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}) };
         if (!isBeside) {
           place.stop = own;
           continue;

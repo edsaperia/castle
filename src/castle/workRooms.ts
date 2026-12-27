@@ -42,7 +42,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   };
 
   /** What tells whether a room suits. */
-  const measured = plan.rooms.filter(({ kind, openToSky, purpose }) => (kind === 'chamber' && !openToSky) || purpose === 'kitchen' || purpose === 'stables').map((room) => {
+  const measured = plan.rooms.filter(({ kind, openToSky, purpose }) => (kind === 'chamber' && !openToSky) || purpose === 'kitchen' || purpose === 'stables' || purpose === 'store room').map((room) => {
     let [area, isByCourt] = [0, false];
     const walls: OpenWall[] = [];
     for (const id of room.cells) {
@@ -71,7 +71,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
 
   function choose(use: WorkUse, suits: (one: Measured) => boolean, by: (one: Measured) => number): Measured | undefined {
     // One that a heist's plan asked for comes before any that would suit.
-    const asked = measured.find(({ room: { purpose } }) => purpose !== undefined && purpose === (use === 'stable' ? 'stables' : use));
+    const asked = measured.find(({ room: { id, purpose } }) => purpose !== undefined && !chosen.has(id) && use !== 'store room' && purpose === (use === 'stable' ? 'stables' : use));
     if (asked) {
       chosen.set(asked.room.id, { use, isByCourt: asked.isByCourt });
       return asked;
@@ -94,7 +94,10 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
   choose('stable', ({ room, area, walls, hasWayOut }) => room.floor === 1 && hasWayOut && area > SMALLEST.stable && walls.length >= 2, ({ at }) => distance(at, gate));
 
-  // Store rooms are small, and near the kitchen.
+  // Store rooms that a heist's plan asked for, which somebody comes into in a chest.
+  for (const { room, isByCourt } of measured) if (room.purpose === 'store room') chosen.set(room.id, { use: 'store room', isByCourt });
+
+  // The rest are small, and near the kitchen.
   for (let k = 0; kitchen && k < STORES.most; k++) {
     choose('store room', ({ room, area, at }) => !isWayThrough(room) && room.floor === kitchen.room.floor && area < STORES.largest && distance(at, kitchen.at) < STORES.reach,
       ({ area, at }) => distance(at, kitchen.at) + area);

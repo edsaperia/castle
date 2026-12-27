@@ -104,7 +104,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **crossing**, **nave**, **aisle**, **transept**, **choir**, **apse**: the parts of a cathedral plan.
 - **high bridge**: a walkway on one arch between two towers.
 - **rooms in sequence**: rooms that a route walks through one after another, made of its corridor and the free cells beside it, in castles with large or grand rooms. One is a **way through** (`isWayThrough`).
-- **critical route** / **stop** / **way**: the rooms and ways that one of a heist's crew uses, in order, which a castle is built round / a room on it, for a **purpose** / how they get from one stop to the next. A **fork** is a room on a way with more than one way on.
+- **critical route** / **stop** / **way**: the rooms and ways that one of a heist's crew uses, in order, which a castle is built round / a room on it, for a **purpose** / how they get from one stop to the next. A **fork** is a room on a way with more than one way on. **way in**: where one of the crew gets into the castle: over the wall, from above, in a chest or underneath.
 - **junction** / **waypoint**: in a topology, a place where paths meet or split / where a path just goes on, such as the foot or head of a stair.
 - **top room**: the special destination room on the top floor.
 - **material**: a surface made by code from a seed, such as *ashlar wall*; most repeat without a seam. **brushwork**: the short strokes every texture is painted over with.

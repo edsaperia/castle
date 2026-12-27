@@ -1,7 +1,7 @@
 import { carriedCells, CHANNEL_ANGLE, CHANNEL_REACH, channelFor, joined, piersInChannel, type ChannelPlan } from './channel';
 import { answerCritical } from './criticalAnswer';
 import { floorsFor } from '../topology/criticalStops';
-import type { CriticalRoute, CriticalStop, StopPurpose } from '../recipe/criticalRoute';
+import { withWaysIn, type CriticalRoute, type CriticalStop, type StopPurpose } from '../recipe/criticalRoute';
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
@@ -91,7 +91,8 @@ const MOST_ON_GROUND = 4;
  * Lays out a castle round a critical route. What the castle has no place for is given up a stop at a time, the last that
  * the plan *would like* first and the *musts* last, so that there is a castle wherever there would be one without.
  */
-function roundCriticalRoute(recipe: CastleRecipe, asked: CriticalRoute, seed: number, { radius, searches, edge }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
+function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
+  const asked = withWaysIn(original);
   const dropped = new Map<string, string>();
   const floors = new Map<string, number>();
   const drop = (id: string, why: string) => dropped.set(id, why);
@@ -138,13 +139,15 @@ function roundCriticalRoute(recipe: CastleRecipe, asked: CriticalRoute, seed: nu
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
   function withAnswer(plan: FloorPlan, topology: Topology): FloorPlan {
-    return { ...plan, recipe, critical: answerCritical(plan, asked, topology, dropped) };
+    const critical = answerCritical(plan, asked, topology, dropped);
+    // Each is answered as it was asked.
+    return { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
   }
 }
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route

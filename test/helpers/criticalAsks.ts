@@ -7,6 +7,7 @@ const PURPOSES: readonly StopPurpose[] = ['kitchen', 'chapel', 'library', 'great
 /**
  * An ask as a heist's plan would make it, from a seed: up to three of the crew, one of whom comes in by the gate and one
  * of whom ends at the crown, with two to `most` stops each and no purpose twice. The gate, the crown and two more are musts.
+ * With all four, each has a way in of their own, and none comes by the gate.
  */
 export function randomAsk(seed: number, crew = 1 + (seed % 3), most = 4): CriticalRoute {
   const rng = createRng(seed * 31 + 7);
@@ -20,7 +21,12 @@ export function randomAsk(seed: number, crew = 1 + (seed % 3), most = 4): Critic
     let level = one === 0 ? 0 : below(3);
     const own: CriticalStop[] = [];
     const add = (purpose: StopPurpose, height: Height, rank: CriticalStop['rank']) => own.push({ id: `s${stops.length + own.length + 1}`, who, purpose, where: { height }, isOnly: purpose !== 'way' && purpose !== 'court', rank });
-    if (one === 0) add('gate hall', 'ground', 'must');
+    const wayIn = crew === 4 ? (['over the wall', 'from above', 'in a chest', 'underneath'] as const)[one] : undefined;
+    if (wayIn) {
+      add('way', wayIn === 'from above' ? 'high' : 'ground', wayIn === 'underneath' ? 'would like' : 'must');
+      own[0] = { ...own[0], wayIn };
+      if (wayIn === 'from above') level = 2;
+    } else if (one === 0) add('gate hall', 'ground', 'must');
     for (let i = 1 + below(most - 1); i >= 0; i--) {
       const purpose = rng() < 0.12 ? 'way' : rng() < 0.08 ? 'court' : left.pop() ?? 'way';
       // Work is done on the ground, and nobody sleeps or baths there.
@@ -32,8 +38,8 @@ export function randomAsk(seed: number, crew = 1 + (seed % 3), most = 4): Critic
     if (one === crew - 1) add('crown room', 'top', 'must');
     own.slice(1).forEach((to, i) => {
       const [a, b] = [LEVELS.indexOf(own[i].where.height), LEVELS.indexOf(to.where.height)];
-      const climb: Climb = a === b ? 'level' : b > a ? 'up' : 'down';
-      const mostRooms = climb === 'level' ? 8 : 13 * Math.abs(b - a);
+      const climb: Climb = own[i].wayIn === 'over the wall' ? 'down' : a === b ? 'level' : b > a ? 'up' : 'down';
+      const mostRooms = climb === 'level' ? 8 : 13 * Math.max(1, Math.abs(b - a));
       ways.push({ from: own[i].id, to: to.id, climb, mostRooms, rank: 'would like', ...(rng() < 0.4 ? { second: { climb, mostRooms: mostRooms + 12, rank: 'would like' as const } } : {}) });
     });
     stops.push(...own);

@@ -246,7 +246,7 @@ export interface Fork { way: { from: string; to: string }; room: string; floor: 
  * asked for is there once, given or not. Whether a room could be furnished for its purpose is known only once it has been.
  */
 export interface CriticalAnswer {
-  stops: Given<CriticalStop, { room: string; floor: number }>[];
+  stops: Given<CriticalStop, { room: string; floor: number; /** For one who comes in over the wall or from above: the cell they come to, and the open one that they come from. */ entry?: { cell: string; beyond: string } }>[];
   /** `rooms` go from stop to stop, both among them. `passed` counts the things between: rooms, stairs, and stretches of corridor. */
   ways: Given<CriticalWay, { rooms: string[]; passed: number; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
   forks: Fork[];
