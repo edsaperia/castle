@@ -47,7 +47,7 @@ FACES = {
     'sly': dict(upL=8, upR=24, low=-20, ltilt=-4, tilt=7, look=(.42, .0), browL=-9, browR=19, browtilt=-2, browbend=6, smile=.85, skew=.55, ear=(-4, 6, 0)),
     'afraid': dict(up=72, low=-64, iris=.62, pupil=.7, tilt=-14, brow=18, browtilt=20, jaw=15, smile=-.5, ear=(62, 24, 0)),
     'delighted': dict(up=22, low=21, brow=16, browbend=8, jaw=26, smile=1.0, ear=(-10, -6, 0), puff=1),
-    'straining': dict(up=4, low=-2, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-1.0, ear=(46, 14, 0), puff=1.6),
+    'straining': dict(up=3, low=-3, tilt=16, ltilt=0, brow=-34, browtilt=-24, jaw=15, teeth=1, smile=-1.0, ear=(46, 14, 0), puff=1.6),
 }
 
 
@@ -106,7 +106,7 @@ def head(M, face):
     lips(M, skull, H, bend, -.15, -.074, .021 * (sm + k), .021 * (sm - k), 84)
     for sd in (1, -1):
         eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), (.066, .072, .040), f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=9,
-            lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6')
+            lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6', thick=1.17, shine=(-.42, .33))
     M.swell(start, (0, 0, 1.12), BIG)
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = RIG0.at(b) - A(0, 0, .04)
@@ -320,8 +320,8 @@ def bow(M):
     o = RIG0.at('bow')
     W = 'bow'
     start = len(M.V)
-    M.box(o + A(0, .06, -.012), (.030, .30, .036), W, '#6b4530', taper=.8)
-    M.box(o + A(0, .20, -.035), (.026, .07, .060), W, '#54352a', taper=.8)
+    M.box(o + A(0, .010, -.012), (.030, .22, .036), W, '#6b4530', taper=.8)
+    M.box(o + A(0, .100, -.030), (.026, .05, .056), W, '#54352a', taper=.8)
     for s in (1, -1):
         M.tube([o + A(0, -.075, .005), o + A(s * .075, -.070, .008), o + A(s * .145, -.030, .008)], [.013, .011, .006], W, '#4d5260', n=4, tip=.01, mat=METAL)
         q = [o + A(s * .145, -.030, .012), o + A(s * .145, -.030, .006), o + A(0, .055, .008), o + A(0, .055, .014)]
@@ -331,4 +331,4 @@ def bow(M):
     # Turned to lie along the paw, so that a paw that points ahead with its palm in holds it level.
     R = Pose(RIG0).paw('R', (0, -1, 0), (1, 0, 0)).T
     for i in range(start, len(M.V)):
-        M.V[i] = R @ (M.V[i] - o) + o + unit(A(-.09, -.035, -.155)) * .06
+        M.V[i] = R @ (M.V[i] - o) * 1.55 + o + unit(A(-.09, -.035, -.155)) * .06

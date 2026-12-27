@@ -254,10 +254,11 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     else if (hold?.on === 'rope') state = 'rope';
     else if (!standing) {
       const now = states[states.length - 1].name;
-      fallingFor += seconds;
-      // The top of a step is not a fall. A jump turns into one as it comes down.
+      // Going up is no fall yet.
+      if (cue.fallSpeed <= 0.05) fallingFor += seconds;
+      // The top of a step is not a fall. A jump turns into one as it comes down, and so does letting go of a hold.
       if (cue.fallSpeed > 0.05) state = 'jump';
-      else state = fallingFor > 0.12 || now === 'jump' || now === 'fall' ? 'fall' : 'ground';
+      else state = fallingFor > 0.12 || now !== 'ground' ? 'fall' : 'ground';
     }
     if (standing || hold) fallingFor = 0;
     if (state === 'play' && doing.play !== played) {
@@ -266,7 +267,9 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     } else if (state === 'play') playedAt += seconds;
     if (states[states.length - 1].name !== state) {
       if (state === 'play') playedAt = 0;
-      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: 6, wall: 6.5, ceiling: 4.5, rope: 5.5, play: 4 }[state];
+      // From a wall, a ceiling or a rope it falls out of its hold; from the ground it is falling already.
+      const held = ['wall', 'ceiling', 'rope'].includes(states[states.length - 1].name);
+      const comes = { ground: ledge || cue.overLedge ? 9 : 6, jump: 16, fall: held ? 3.6 : 6, wall: 6.5, ceiling: 3.4, rope: 5.5, play: 4 }[state];
       states.push({ name: state, since: 0, weight: 0, comes });
     }
     for (const act of states) {
@@ -360,7 +363,9 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     // Along the rope it swings on.
     const rope = hold?.on === 'rope' ? hold.up : undefined;
     const [aheadTo, leftTo] = rope ? [Math.atan2(rope[2], Math.max(0.2, rope[1])), Math.atan2(-rope[0], Math.max(0.2, rope[1]))] : [0, 0];
-    tilt = { ahead: toward(tilt.ahead, aheadTo * 0.85, 9), left: toward(tilt.left, leftTo * 0.85, 9) };
+    // Let go of, it comes upright more slowly than a rope can pull it.
+    const swings = rope ? 9 : 3.6;
+    tilt = { ahead: toward(tilt.ahead, aheadTo * 0.85, swings), left: toward(tilt.left, leftTo * 0.85, swings) };
 
     // What trails: it is left behind by a turn, a start and a rise, and swings on past a stop.
     hastened = toward(hastened, clamp((speed - lastSpeed) / seconds, -16, 16), 14);

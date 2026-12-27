@@ -730,10 +730,14 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     if True:
         gap = (bu - bl).max()
         sunk, unlit = (.80 if gap <= 15 else 1.0), (.78 if gap <= 26 else 1.0)
-        disc(iris_r * face['iris'], 1.012 * sunk, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
-        disc(pupil_r * face['iris'] * face['pupil'], 1.024 * sunk, pupil, EYE, 8)
-        disc(9.5, 1.04 * unlit, '#ffffff', GLOW, 6, unit(g + A(shine[0] * side, shine[1], 0)))
-        disc(4.5, 1.04 * unlit, '#ffffff', GLOW, 5, unit(g + A(-shine[0] * side * .75, -shine[1] * .75, 0)))
+        disc(iris_r * face['iris'], 1.034 * sunk, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
+        disc(pupil_r * face['iris'] * face['pupil'], 1.066 * sunk, pupil, EYE, 8)
+        for size, way in ((9.5, 1), (4.5, -.75)):
+            lit = unit(g + A(shine[0] * side * way, shine[1] * way, 0))
+            # A light that a lid has come down over is put out.
+            high = math.degrees(math.atan2(lit[1], lit[2]))
+            over = high > np.interp(math.degrees(math.asin(lit[0])), al, bu) - 1 or high < np.interp(math.degrees(math.asin(lit[0])), al, bl) + 6
+            disc(size, .78 if over else 1.095 * unlit, '#ffffff', GLOW, 6 if way == 1 else 5, lit)
     top = 118
     rows = [lid(al, lerp(np.full(7, float(top)), bu, t)) for t in (0, .36, .7, 1)]
     M.grid(at(np.array(rows), thick), bone, skin, False, FUR, soft=.7, flip=ccw)

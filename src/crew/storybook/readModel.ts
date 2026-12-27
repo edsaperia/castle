@@ -103,6 +103,7 @@ export function readModel(file: ArrayBuffer): Model {
     });
     clips[name] = { name, seconds, loops, goes, tracks };
   }
+  takeSides(clips);
 
   const { attributes } = primitive;
   return {
@@ -112,6 +113,24 @@ export function readModel(file: ArrayBuffer): Model {
     triangles: read(primitive.indices) as Uint16Array, faces: read(primitive.extras.faces) as Uint8Array,
     picture: bytesOf(json.images[0].bufferView), crownAt: json.extras.crownAt, backAt: json.extras.backAt, ears: json.extras.ears,
   };
+}
+
+/**
+ * Four numbers and the same four negated are one turn, but halfway between two turns depends on which is used. So each clip
+ * is written once and for all on the side that is nearer to standing: then a blend goes by way of a natural pose, and never
+ * changes its way round in the middle, as it does if the shorter way is looked for afresh in every picture.
+ */
+function takeSides(clips: Readonly<Record<string, Clip>>): void {
+  const standing = new Map(clips.stand?.tracks.filter(({ isMove }) => !isMove).map(({ bone, values }) => [bone, values.slice(0, 4)]));
+  for (const { tracks } of Object.values(clips)) for (const { bone, isMove, values } of tracks) {
+    if (isMove) continue;
+    let near: ArrayLike<number> = standing.get(bone) ?? [0, 0, 0, 1];
+    for (let i = 0; i < values.length; i += 4) {
+      const key = values.subarray(i, i + 4);
+      if (key[0] * near[0] + key[1] * near[1] + key[2] * near[2] + key[3] * near[3] < 0) for (let j = 0; j < 4; j++) key[j] = -key[j];
+      near = key;
+    }
+  }
 }
 
 /** Every bone's turn against its parent, four numbers each, and where the whole of it is moved to, in metres. */
@@ -164,11 +183,9 @@ export function mixStance(into: Stance, other: Stance, weight: number, mask?: Ar
   for (let i = 0; i < to.length; i += 4) {
     const k = weight * (mask ? mask[i / 4] : 1);
     if (k <= 0) continue;
-    // The short way round.
-    const sign = to[i] * from[i] + to[i + 1] * from[i + 1] + to[i + 2] * from[i + 2] + to[i + 3] * from[i + 3] < 0 ? -k : k;
     let long = 0;
     for (let j = i; j < i + 4; j++) {
-      to[j] = to[j] * (1 - k) + from[j] * sign;
+      to[j] = to[j] * (1 - k) + from[j] * k;
       long += to[j] * to[j];
     }
     const share = 1 / Math.sqrt(long || 1);

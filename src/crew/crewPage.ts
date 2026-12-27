@@ -117,11 +117,12 @@ function draw(size?: readonly [number, number], nearer = 1) {
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   // As near as shows them all, with the menus under them; narrow, they stand further off.
+  const isHigh = pose.set === 'rope';
   const isRaised = up > 0 || pose.set !== undefined || pose.name === 'Jumping';
-  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isRaised ? 3 : shown.length > 1 ? 2.25 : 2.2)];
+  const [across, tall] = [metres(1.1) + APART * (shown.length - 1), metres(isHigh ? 3.7 : isRaised ? 3 : shown.length > 1 ? 2.25 : 2.2)];
   const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const away = Math.max(tall / 2 / half, across / 2 / (half * camera.aspect)) + metres(0.6);
-  const middle = metres(isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
+  const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
   // For a film of its face, it looks close at its head.
   if (nearer > 1) {
     const face = metres(1.45);

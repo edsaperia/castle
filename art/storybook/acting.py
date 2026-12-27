@@ -142,11 +142,22 @@ class Actor:
             self.p._one('ear' + s)
         return self
 
+    def elbow_out(self, s):
+        """How many degrees that side of the cape has to lift for the elbow to stay under it."""
+        rest, (R, o) = self.f.RIG, self.p.solved['chest']
+        elbow = R.T @ (self.p.solved['fore' + s][1] - o) + rest.at('chest')
+        top, low = rest.at(f'cape{s}1'), rest.at(f'cape{s}2')
+        down = max(.10, top[2] - elbow[2])
+        cape = math.degrees(math.atan2(low[1] - top[1], top[2] - low[2]))
+        return math.degrees(math.atan2(elbow[1] + .062 - top[1], down)) - cape
+
     def cloth(self, lift=0., side=0., ripple=0., t=0., scarf=None, spread=0., n=1):
         """The cape lifted out behind by its middle; `side` swings it to its left; `spread` opens its edges."""
         for s, sg, late in (('L', 1, .10), ('M', 0, 0), ('R', -1, .16)):
             a = lift * (1 if s == 'M' else .75) + ripple * wave(t, late, n)
             b = lift * .25 + ripple * 1.3 * wave(t, late + .18, n)
+            if sg:
+                a = max(a, self.elbow_out(s))
             o = -sg * spread - side
             self.p.rots[f'cape{s}1'] = euler(a, o, 0)
             self.p.rots[f'cape{s}2'] = euler(b, o * .4, 0)

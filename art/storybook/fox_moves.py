@@ -109,7 +109,8 @@ def preen(t):
     at = lerp(at, chest, rub)
     d = lerp(A(.29, -.6, -.7), A(-.18, -.42, 1), up)
     d = lerp(d, A(-1, -.1, .25), max(near, rub))
-    pal = lerp(A(-1, -.1, -.1), lerp(A(-.35, 1, .1), A(.35, -1, .1), turn), up)
+    over = math.radians(109 + 180 * turn)       # by way of facing its chest, as a wrist goes
+    pal = lerp(A(-1, -.1, -.1), A(math.cos(over), math.sin(over), .1), up)
     pal = lerp(pal, A(.1, 1, 0), rub)
     a.hand('L', at, (1, .35, -.75), d, pal)
     a.curl(.25 + .25 * up - .2 * turn + .25 * rub, .5)
@@ -491,15 +492,18 @@ def over(t):
     """Up over a ledge. The game brings the whole of it up and over; here are the paws pressing down, a knee and the rise."""
     k = float(keys(t, (0, 0), (.28, 1), (.55, 1), (1, 0)))
     knee = float(keys(t, (0, 0), (.22, .1), (.48, 1), (.66, 1), (1, 0)))
-    hang_ = 1 - ease(t / .3)
+    hang_ = 1 - ease(t / .46)
     a = Actor(F, at=(0, .05 * k, -.175 * k - .01), hips=(42 * k, 0, 0), spine=(10 * k, 0, 0), chest=(4 * k - 3, 0, 0), neck=(-9 * k, 0, 0))
     a.foot('L', .085, -.10 * knee + .10 * hang_, .02 * knee - .16 * hang_, 30 * hang_, 10, 22 * k)
     a.foot('R', .080, .19 * k, .03 * math.sin(math.pi * t) - .16 * hang_, 46 * k + 10 * hang_, 8, 14 * k)
     a.level_head((-4 * k, 0, 0), .8)
     z = F.RIG.at('armL')[2]
     down = lerp(HAND_REST[2], .115, k)
+    # From over its head to under its shoulders, the paws go round in front, out of the shoulders' way.
+    round_ = math.sin(math.pi * hang_)
     for q in 'LR':
-        a.hand(q, (lerp(HAND_REST[0], .165, k), lerp(HAND_REST[1], -.225, k), lerp(down, z + .16, hang_)), (.9, .6, .1), (0, -1 if k > .1 else -.4, lerp(-1, 0, k)), (-.4 * (1 - k), 0, -1), of='world')
+        at = (lerp(HAND_REST[0], .165, k) + .03 * round_, lerp(HAND_REST[1], -.225, max(k, hang_)) - .13 * round_, lerp(down, z + .16, hang_))
+        a.hand(q, at, (.9, .6, -.5 + .6 * k), (0, -.4 - .6 * k, lerp(-1, 0, max(k, hang_))), (-.4 * (1 - k), 0, -1), of='world')
     a.curl(.1)
     a.tail(-44 + 46 * k, 0, 13 - 7 * k, 0, tip=.35)
     a.ears(12 * k, 4)
@@ -541,8 +545,8 @@ def aim(t):
     a.p.solve()
     a.foot('L', .10, -.12, 0, 0, 8).foot('R', .11, .09, 0, 0, 26)
     z = F.RIG.at('armL')[2] + .045 + .003 * b
-    a.hand('R', (.085, -.215, z), (.9, .5, -.6), (0, -1, 0), (-1, 0, 0), of='world')
-    a.hand('L', (.035, -.335, z - .030), (.6, .2, -1), (-.85, -.45, .15), (-.1, .1, 1), of='world')
+    a.hand('R', (.095, -.235, z), (.9, .5, -.6), (0, -1, 0), (-1, 0, 0), of='world')
+    a.hand('L', (.030, -.365, z - .045), (.6, .2, -1), (-.85, -.45, .15), (-.1, .1, 1), of='world')
     a.curl(.6, .8)
     a.level_head((3, 8, 2), 1)
     a.tail(-40, 10, 14, 4, tip=.35)
@@ -559,8 +563,8 @@ def shot(t):
     p.solve()
     z = F.RIG.at('armL')[2] + .045
     a.foot('L', .10, -.12, 0, 0, 8).foot('R', .11, .09, 0, 0, 26)
-    a.hand('R', (.085, -.215 + .045 * k, z + .030 * k), (.9, .5, -.6), (0, -1, .16 * k), (-1, 0, 0), of='world')
-    a.hand('L', (.035, -.335 + .045 * k, z - .030 + .035 * k), (.6, .2, -1), (-.85, -.45, .15), (-.1, .1, 1), of='world')
+    a.hand('R', (.095, -.235 + .045 * k, z + .030 * k), (.9, .5, -.6), (0, -1, .16 * k), (-1, 0, 0), of='world')
+    a.hand('L', (.030, -.365 + .045 * k, z - .045 + .035 * k), (.6, .2, -1), (-.85, -.45, .15), (-.1, .1, 1), of='world')
     a.curl(.6, .9)
     a.level_head((3 - 5 * k, 8, 2), 1)
     a.ears(20 * k, 4)
@@ -568,17 +572,20 @@ def shot(t):
     return a
 
 
-@clip('throw', .52, 18)
+@clip('throw', .62, 20)
 def throw(t):
-    """Back like a card player's, and over with a flick; the other paw points the way."""
-    back = float(keys(t, (0, 0), (.30, 1), (.46, 0), (1, 0)))
-    over_ = float(keys(t, (0, 0), (.30, 0), (.50, 1), (.68, .85), (1, 0)))
-    a = upright(0, -34 * back + 30 * over_, 9 * over_ - 6 * back)
+    """The game lets the thing go as this begins, so there is no drawing back: a flick out from the chest like a card player's, held to see
+    it land, while the other paw swings back for balance."""
+    out = float(keys(t, (0, 0), (.30, 1), (.56, .94), (1, 0)))
+    a = upright(0, 26 * out, 8 * out)
     z = F.RIG.at('armL')[2]
-    at = A(*HAND_REST) + back * (A(.235, .13, z + .11) - A(*HAND_REST)) + over_ * (A(.06, -.36, z + .02) - A(*HAND_REST))
-    a.hand('R', at, (.9, .7 * back + .2, -.2 - .5 * over_), (.2 - .3 * over_, .3 * back - 1.1 * over_ - .2, .9 * back - .15 * over_ - .4 * (1 - back - over_)), (-1 + over_, -.4 * back, -.8 * over_))
-    a.hand('L', (HAND_REST[0] - .04 * back, HAND_REST[1] - .27 * back - .02, HAND_REST[2] + .27 * back), (.9, .4, -.5), (.05, -1 * back - .2, -.9 * (1 - back) + .05), (-.6, 0, -.8))
-    a.curl(.15, .8 * (1 - over_))
+    near, far = A(*HAND_REST), A(.10, -.385, z + .035)
+    # Up and over on its way out, so that the wrist leads.
+    at = lerp(near, far, out) + A(0, -.02, .07) * math.sin(math.pi * out)
+    a.hand('R', at, (.9, .4, -.5), (.05 + .1 * out, lerp(-.35, -1, out), lerp(-.9, .12, out)), (-1, 0, -.35 * out))
+    a.hand('L', (HAND_REST[0] + .04 * out, HAND_REST[1] + .17 * out, HAND_REST[2] + .05 * out), (.8, .8, -.2), (.25 * out + .1, .35 * out - .15, -.95), (-1, 0, 0))
+    a.curl(.25, .75 * (1 - ease(t / .2)) + .12)
+    a.ears(-6 * out, 4)
     return a
 
 
