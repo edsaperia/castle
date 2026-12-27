@@ -60,6 +60,7 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
+import type { CrewName } from './heist/ask';
 import { aloud, beginning, GROANS, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { createVoice } from './narrator/voice';
@@ -123,6 +124,7 @@ clatter.onCrash(({ at, carries }) => {
   heistPlay.noise();
   // Whoever may be near enough to hear it, such as the guards of a scene.
   window.dispatchEvent(new CustomEvent('heist-noise', { detail: { at, carries } }));
+  if (heistPlay.isOn) narrator.own(fox.animal.name as CrewName, 'oh no');
 });
 heistPlay.tellAtHome(() => clatter.told);
 // On the heist's own site there is nothing to turn off.
@@ -367,7 +369,12 @@ addEventListener('heist-says', (event) => {
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
 // A guard has one of the crew (src/heist/capture.ts).
-addEventListener('heist-capture', (event) => { if ((event as CustomEvent<{ phase: string } | undefined>).detail?.phase === 'led off') narrator.warn(GROANS); });
+addEventListener('heist-capture', (event) => {
+  const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
+  // Whoever it is cries out; for one with no voice of their own, Fox groans.
+  if (who && phase === 'led off' && !narrator.own(who, 'caught')) narrator.warn(GROANS);
+  if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
+});
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
 const isDrawing = () => document.body.classList.contains('drawing');
@@ -728,6 +735,7 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);

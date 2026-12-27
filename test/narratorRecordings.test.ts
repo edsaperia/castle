@@ -25,6 +25,8 @@ import { INTRO as GLIDE } from '../src/minigames/glide/words';
 import { aloud, beginning, forTheEar, GROANS, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
+import { CREW_NAMES } from '../src/heist/ask';
 import { readPack, recordingsFor } from '../src/narrator/pack';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -39,8 +41,13 @@ describe('Fox’s recordings', () => {
     expect(chosen.filter((key) => !pack.has(key))).toEqual([]);
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
-  it('are none of what a friend says for themselves, through the bars or once they are out', () => {
-    expect([...Object.values(WHISPERS), ...Object.values(THANKS)].filter((line) => recordingsFor(line, pack))).toEqual([]);
+  it('have each of the crew’s own lines in their own voice, or in nobody’s', () => {
+    for (const own of everyOwnLine()) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
+    const voiced = new Set(everyOwnLine().map(({ who }) => who));
+    for (const lines of [WHISPERS, THANKS]) for (const who of CREW_NAMES) {
+      expect(quoted(lines[who])?.who, lines[who]).toBe(who);
+      expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual(voiced.has(who) ? [who] : undefined);
+    }
   });
   it('are small enough for a phone’s first visit', () => {
     expect(file.byteLength / 1e6).toBeLessThan(5);

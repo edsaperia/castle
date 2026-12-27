@@ -20,6 +20,12 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
 
+## The crew's own voices
+
+`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice, for when they have the thing, when something goes over with a crash, when a guard has them and when he has them no more. They are at least 6 seconds apart, take turns, and give way to any line of a scene. A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mouse."*) is theirs to say, and never Fox's.
+
+Mouse (Ed, 2026-12-27: "Mouse voice is good") and Fox have theirs. Bat's and Dog's wait for Ed's choice; until then their own lines are shown and not said, and when they are caught Fox groans.
+
 ## How a line is made
 
 Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on your left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on your left* (`keysFor` in `pack.ts`).
@@ -32,7 +38,7 @@ The voice is made by [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B
 
 > A man of about forty-five with a deep, warm, steady voice. British English with a gentle Yorkshire accent. Plain-spoken, dry humour, reassuring, like a friend in your ear on a dangerous night. Calm, clear and quite close to the microphone.
 
-`tools/narrator/voices/fox.flac` is what came of that, and every phrase is made in the same voice from it. The models (some 9 GB) are never kept here. After a change to the heist's words:
+`tools/narrator/voices/fox.flac` is what came of that, and every phrase is made in the same voice from it. The crew's are made in the same way: `voices.json` has what was asked for each, and what their first recording says. The models (some 9 GB) are never kept here. After a change to the heist's words:
 
 1. `npx vitest run lines --config tools/narrator/vitest.config.ts` writes the lines of 40 castles, told from many places in each room (`LINES_COUNT`; about 30 s a castle).
 2. `npx vitest run choose --config tools/narrator/vitest.config.ts` chooses the phrases, `tools/narrator/phrases.json`, and says how many lines of castles it did not look at would go unsaid. What is said in every castle is in `always.ts`.

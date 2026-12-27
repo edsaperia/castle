@@ -130,6 +130,12 @@ try {
   assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('Leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
   assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
+  // One of the crew cries out in their own voice, when a guard has them.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
+  await until('checks.narrator.voice.last === "“Help! A guard has got me!” says Mouse."', 20_000);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'bat', phase: 'led off' } })));
+  await until('checks.narrator.voice.last.startsWith("Oh no.")', 20_000);
+  step('Mouse cries out in her own voice as a guard takes her, and for one with none Fox groans');
   // A minigame: one line as it begins.
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
   await until('/^(Too much light in here\\. )?Out with the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
