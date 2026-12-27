@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
+import { bothLevels, buildLand, buildStone, planFor, terrainFor, type Outdoors, type Planned, type Stone } from '../src/castle/createCastle';
 import { passageLand } from '../src/castle/features/secretPassage';
 import { floorOf, insideOf, passagePits, type SecretPassage } from '../src/castle/secretPassage';
 import { isInPit } from '../src/castle/pits';
 import { Sightlines } from '../src/castle/sight';
+import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
@@ -110,10 +111,30 @@ describe.each([
   });
 });
 
+describe('a mouth among trees, of seed 32', () => {
+  const recipe = settle({}, 32);
+  let land: Outdoors;
+  let planned: Planned;
+  beforeAll(() => { planned = planFor(recipe, 32); });
+  beforeAll(() => { land = buildLand(recipe, 32, planned); });
+
+  it('has no tree standing in the way out of it, though trees grew there', () => {
+    const { from, out, roofed, end } = land.onLand['secret passage']!;
+    const inTheWay = (trees: readonly { x: number; y: number }[]) => trees.filter(({ x, y }) => {
+      const at = new THREE.Vector3(x, 0, -y).applyMatrix4(land.ground.toPlan);
+      const [dx, dy] = [at.x - from[0], -at.z - from[1]];
+      const along = dx * out[0] + dy * out[1];
+      return along > roofed && along < end + 1 && Math.abs(dx * out[1] - dy * out[0]) < 1;
+    }).length;
+    expect(inTheWay(terrainFor(recipe, planned.plan.seed).trees)).toBeGreaterThan(0);
+    expect(inTheWay(land.ground.terrain.trees)).toBe(0);
+  });
+});
+
 describe('the page’s castles', () => {
   const plans: FloorPlan[] = [];
   // A few in each hook, for each to have a hook's own time.
-  for (const seeds of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]) beforeAll(() => { for (const seed of seeds) plans.push(planFor(settle({}, seed), seed).plan); });
+  for (const seeds of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]) beforeAll(() => { for (const seed of seeds) plans.push(planFor(settle(seed % 2 ? {} : { floorsBelow: 2 }, seed), seed).plan); });
 
   it('nearly all have a passage where they have rooms below, and none comes up by a gate', () => {
     const dug = plans.filter(({ rooms }) => rooms.some(({ floor, kind }) => floor === 0 && ['cellar', 'storeRoom', 'crypt'].includes(kind)));
@@ -121,6 +142,14 @@ describe('the page’s castles', () => {
     expect(dug.length).toBeGreaterThan(8);
     expect(ways.length).toBeGreaterThan(dug.length * 0.7);
     for (const { plan, way } of ways) {
+      // Its line, and its walls to each side, go through nothing that is dug.
+      const storeys = new Storeys(plan);
+      for (let along = 0.2; along < way.clearAt + 6; along += 0.2) for (const aside of [-0.45, 0, 0.45]) {
+        const [x, y] = [0, 1].map((k) => (way.edge[0][k] + way.edge[1][k]) / 2 + way.out[k] * along + [way.out[1], -way.out[0]][k] * aside);
+        const cell = storeys.cellAt(x, y);
+        expect([0, -1].map((floor) => typeof storeys.at(floor, cell) === 'object')).toEqual([false, false]);
+        expect(cell !== undefined && storeys.sunken.has(cell)).toBe(false);
+      }
       const [mx, my] = [0, 1].map((k) => (way.edge[0][k] + way.edge[1][k]) / 2 + way.out[k] * (way.clearAt + 4));
       for (const { edge: [p, q] } of plan.gates) expect(Math.hypot((p[0] + q[0]) / 2 - mx, (p[1] + q[1]) / 2 - my)).toBeGreaterThan(7);
     }
