@@ -122,7 +122,9 @@ try {
     const { x, y, z } = await checks<{ x: number; y: number; z: number }>(`checks.heist.endOf(${beat})`);
     await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0), [x, y, z]);
     await until(`checks.heist.clock.beat > ${beat}`, 90_000);
-    // The plan is told, and then the way of whoever is next.
+    // The plan is told; an offer is held there until it is answered; and then the way of whoever is next.
+    await until('checks.scenes.isAsking || (!checks.heist.isChanging && checks.heist.toSay)', 180_000);
+    if (await checks('checks.scenes.isAsking')) await page.tap('.offer-answer[data-answer=deeper]');
     await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
     // Slow pictures are slow time: the way is said as soon as a third of a second of play has gone.
     await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)) && !/^(Leave now|“)/.test(said.at(-1)); }, null, { timeout: 60_000 });
