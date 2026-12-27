@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { planningShare } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, furtherIn, offerHeld, offerNext, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
@@ -90,5 +91,12 @@ describe('the heist in rounds', () => {
     expect(endingHeadline([], false, 1, 3)).toBe('Out after round 1 of 3, with nothing.');
     expect(endingHeadline(['Silver ewer'], true, 2, 3)).toBe('Blown in round 2, but not empty-handed.');
     expect(endingHeadline([], true, 1, 3)).toBe('Blown in round 1, and away with nothing.');
+  });
+});
+
+describe('making the plan', () => {
+  // At 60, 30, 15, 5 and 2 pictures a second.
+  it('is given more of each picture where pictures come slowly, and never more than 60 ms', () => {
+    expect([16, 32, 64, 200, 480, 5000].map(planningShare)).toEqual([4, 4, 8, 25, 60, 60]);
   });
 });

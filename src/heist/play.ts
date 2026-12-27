@@ -16,7 +16,7 @@ import { placeGames } from './games';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
 import type { MinigamePlay } from '../minigames/play';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
-import { HEIST } from './measures';
+import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { bearing, guideOn, type Cue, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, wipeFrom, type CutChoice, type CutKind } from './cuts';
@@ -118,9 +118,6 @@ export interface Spot { x: number; y: number; z: number; yaw: number }
 /** So far from where they start, 0.6 m, the player is on the way, and the clock starts. */
 const SET_OUT = 0.3;
 
-/** How long a phone's page gives each picture to clearing furniture from the graph, in milliseconds. */
-const CLEARING_SHARE = 4;
-
 /**
  * `mode` is the heist's own switch, which this puts in the cog's panel `panel`, before `before`. `again` puts the player
  * back at the start, as the cog's *Start again* does. `playAs` makes the player one of the crew, at a spot in the drawing's
@@ -162,6 +159,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let clearing: ((ms: number) => boolean) | undefined;
   /** The search for the climb it opens with, while it goes on, and what it found. */
   let seeking: ReturnType<typeof findOpeningClimb> | undefined;
+  /** When the last picture was drawn. */
+  let drawnAt = performance.now();
   let openingClimb: OpeningClimb | 'looking' | undefined;
   /** Seconds that the way in cost, on the clock from its start. */
   let owed = 0;
@@ -333,9 +332,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** Minigames are placed while the heist goes on, for it takes a phone a while; a beat already begun is left as it is. */
-  function placeMore() {
+  function placeMore(share: number) {
     if (!placing || !plan) return;
-    const until = performance.now() + CLEARING_SHARE;
+    const until = performance.now() + share;
     let now = placing.next();
     while (!now.done && performance.now() < until) now = placing.next();
     if (!now.done) return;
@@ -460,14 +459,19 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     advance(seconds, player, before) {
       seen = player;
+      const now = performance.now();
+      const share = planningShare(now - drawnAt);
+      drawnAt = now;
       if (!mode.isOn() || !castle?.plan.critical) return;
       if ((clearing || seeking) && graph) {
-        if (clearing?.(CLEARING_SHARE)) {
+        if (clearing?.(share)) {
           clearing = undefined;
           seeking = findOpeningClimb(castle, graph, startsOf(castle.dressed, graph).find(({ who }) => who === 'fox'), OPENING_ROUND, castle.plan.seed);
         } else if (!clearing) {
-          const { done, value } = seeking!.next();
-          if (!done) return hud.show(undefined, clock, [], undefined, before);
+          let sought = seeking!.next();
+          while (!sought.done && performance.now() < now + share) sought = seeking!.next();
+          if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
+          const { value } = sought;
           [seeking, openingClimb] = [undefined, value];
           const own = startsOf(castle.dressed, graph);
           made = planFromAnswer(castle.dressed, graph, castle.level, value ? startsOver(own, value, graph) : own)?.plan;
@@ -484,7 +488,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
-      placeMore();
+      placeMore(share);
       if (game && !game.isOver) return;
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
