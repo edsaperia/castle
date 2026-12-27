@@ -1,0 +1,201 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
+import { rangeIn, turnTo, type Mark, type Range } from '../src/minigames/shot/place';
+import { startShot, type ShotRun } from '../src/minigames/shot/shot';
+import { resultWords, taskOf } from '../src/minigames/shot/words';
+import { fits } from '../src/play/body';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { metres } from '../src/scale';
+import { bareHall, hallRange, shooter, shootOut, TICK } from './helpers/shooters';
+
+const M = metres(1);
+const hall = bareHall();
+/** One still lantern straight ahead, so far off, its middle 1.5 m up, as high as the bow. */
+const ahead = (far: number, round: Round = 1, more: Partial<Mark> = {}): Range => ({
+  round, seed: 1, feet: { x: -11 * M, y: 0, z: 0 }, yaw: -Math.PI / 2, pitch: 0, room: 'hall',
+  marks: [{ kind: 'lantern', hook: { x: (far - 11) * M, y: 2.12 * M, z: 0 }, chain: 0.4 * M, out: { x: -1, y: 0, z: 0 }, swing: 0, phase: 0, ...more }],
+});
+const HOLD = { ...NOTHING_ASKED, press: false, isHeld: true };
+const pass = (run: ShotRun, seconds: number, asked = NOTHING_ASKED) => { for (let i = 0; i < Math.round(seconds / TICK); i++) run.tick(TICK, asked); };
+const kinds = (run: ShotRun) => run.happenings.map(({ kind }) => kind);
+/** Turns the bow until it points a little over the first mark, steadies it, and looses. */
+function shootAt(run: ShotRun, over = 0) {
+  for (let i = 0; i < 240; i++) {
+    const [at, from] = [run.middle(0), run.camera];
+    const to = { x: at.x - from.x, y: at.y + over - from.y, z: at.z - from.z };
+    const side = turnTo(run.yaw, Math.atan2(-to.x, -to.z));
+    const up = Math.atan2(to.y, Math.hypot(to.x, to.z)) - run.pitch;
+    run.tick(TICK, { right: -side * 60, up: up * 60, press: false, isHeld: i > 190 });
+  }
+  run.tick(TICK, NOTHING_ASKED);
+}
+
+describe('the shot', () => {
+  it('looses a bolt when the held button is let go, and hits what the ring is on', () => {
+    const run = startShot(ahead(7), hall);
+    // At 7 m a bolt falls 8 cm.
+    shootAt(run, 0.08 * M);
+    expect(kinds(run)).toContain('loosed');
+    pass(run, 0.5);
+    expect(run.hitAt[0]).toBeDefined();
+    expect(run.misses).toBe(0);
+    pass(run, 1.5);
+    expect(run.result?.grade).toBe('well');
+  });
+
+  it('drops the bolt as it flies: straight at a far mark falls low, and over it hits', () => {
+    // At 16 m, 55 m/s: 0.29 s, in which it falls 41 cm.
+    const straight = startShot(ahead(16, 5), hall);
+    shootAt(straight);
+    pass(straight, 0.6);
+    expect(straight.hitAt[0]).toBeUndefined();
+    expect(straight.misses).toBe(1);
+    expect(straight.lastMiss!.up).toBeLessThan(0);
+    const over = startShot(ahead(16, 5), hall);
+    shootAt(over, 0.41 * M);
+    pass(over, 0.6);
+    expect(over.hitAt[0]).toBeDefined();
+  });
+
+  it('sways, steadies while the breath is held, and shakes when it runs out', () => {
+    const run = startShot(ahead(7, 5), hall);
+    const spread = (seconds: number, asked = NOTHING_ASKED) => {
+      const seen: number[] = [];
+      for (let i = 0; i < seconds / TICK; i++) {
+        run.tick(TICK, asked);
+        seen.push(run.yaw);
+      }
+      return Math.max(...seen) - Math.min(...seen);
+    };
+    const loose = spread(1.4);
+    pass(run, 0.4, HOLD);
+    const held = spread(1.2, HOLD);
+    expect(held).toBeLessThan(loose * 0.3);
+    // The round's breath is 1.8 s.
+    pass(run, 0.4, HOLD);
+    expect(kinds(run)).toContain('gasps');
+    expect(run.steady).toBeLessThan(1);
+  });
+
+  it('looses nothing while the bow is being wound', () => {
+    const run = startShot(ahead(7), hall);
+    for (let i = 0; i < 2; i++) {
+      pass(run, 0.2, HOLD);
+      run.tick(TICK, NOTHING_ASKED);
+    }
+    expect(run.bolts).toBe(3);
+    pass(run, 1.5);
+    pass(run, 0.2, HOLD);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.bolts).toBe(2);
+  });
+
+  it('is turned by a swipe as well as by the stick, and only so far', () => {
+    const run = startShot(ahead(7), hall);
+    run.tick(TICK, { ...NOTHING_ASKED, turnLeft: 0.5, turnUp: 0 });
+    expect(turnTo(-Math.PI / 2, run.yaw)).toBeCloseTo(0.2, 1);
+    pass(run, 5, { ...NOTHING_ASKED, right: 1 });
+    expect(turnTo(-Math.PI / 2, run.yaw)).toBeGreaterThan(-1.15);
+  });
+
+  it('cuts a rope anywhere along it, but not beside it', () => {
+    const rope: Partial<Mark> = { kind: 'rope', chain: 1.3 * M, hook: { x: -4 * M, y: 2.15 * M, z: 0 } };
+    for (const over of [-0.25, 0.3]) {
+      const run = startShot(ahead(7, 1, rope), hall);
+      shootAt(run, (0.08 + over) * M);
+      pass(run, 0.5);
+      expect(run.hitAt[0]).toBeDefined();
+    }
+  });
+
+  it('ends when the bolts are spent, at best badly', () => {
+    const run = startShot(ahead(7), hall);
+    for (let i = 0; i < 4; i++) {
+      pass(run, 0.1, { ...HOLD, up: 1 });
+      run.tick(TICK, NOTHING_ASKED);
+      pass(run, 1.6);
+    }
+    expect(run.bolts).toBe(0);
+    pass(run, 2);
+    expect(run.result?.grade).toBe('badly');
+    expect(run.result?.mistakes).toBe(4);
+  });
+
+  it('ends by itself for one who does nothing at all', () => {
+    const run = shootOut(ahead(7), hall, () => NOTHING_ASKED);
+    expect(run.result?.grade).toBe('badly');
+  });
+
+  it('is told in a line', () => {
+    const marks = (kinds: Mark['kind'][]) => ({ ...ahead(7), marks: kinds.map((kind) => ({ ...ahead(7).marks[0], kind })) });
+    expect(taskOf(marks(['lantern', 'lantern']))).toBe('Put out the lanterns.');
+    expect(taskOf(marks(['lantern', 'rope', 'bell']))).toBe('Put out the lantern, cut the sack’s rope and ring the bell.');
+    const result = { quality: 1, grade: 'well' as const, seconds: 5, par: 9, noises: 0, mistakes: 0, clean: 1 };
+    expect(resultWords(result, 0, 2)).toBe('Every one, and not a bolt wasted.');
+    expect(resultWords(result, 1, 2)).toBe('One still there. It will have to do.');
+  });
+});
+
+/** The middle of what a kind of player gets over nine halls. */
+function middling(name: Parameters<typeof shooter>[0], round: Round): number {
+  return Array.from({ length: 9 }, (_, seed) => {
+    const range = hallRange(round, seed);
+    const { result } = shootOut(range, hall, shooter(name, range, seed));
+    expect(result).toBeDefined();
+    return result!.quality;
+  }).sort((a, b) => a - b)[4];
+}
+
+describe('the skill of the shot', () => {
+  it('is worth getting better at', () => {
+    const [master, practised, careful] = (['master', 'practised', 'careful'] as const).map((name) => middling(name, 4));
+    expect(master).toBeGreaterThan(practised + 0.1);
+    expect(practised).toBeGreaterThan(careful + 0.1);
+  });
+  it('lets one who has played a few times do the first round well', () => expect(middling('practised', 1)).toBeGreaterThan(0.7));
+  it('is no use shooting wildly', () => expect(middling('masher', 2)).toBeLessThan(0.35));
+});
+
+describe('a place to shoot in a real castle', () => {
+  let dressed: DressedCastle;
+  let level: Level;
+  let ranges: Range[];
+  beforeAll(() => {
+    dressed = dressCastle(firstPlan({ floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3, symmetry: 'none', entrance: 'any' }, 3));
+    level = createMeshLevel(castleSolids(dressed));
+    ranges = ROUNDS.map((round) => rangeIn(dressed.storeys, level, round, 1)!);
+  });
+
+  it('is found for every round, with somewhere to stand', () => {
+    for (const range of ranges) {
+      expect(range).toBeDefined();
+      expect(fits(level, range.feet)).toBe(true);
+    }
+  });
+
+  it('has every mark in plain sight, as far off as the round says', () => {
+    const FAR = [[6, 8], [6.5, 10], [7.5, 12], [8.5, 14], [10, 17]];
+    ranges.forEach((range, i) => {
+      const run = startShot(range, level);
+      range.marks.forEach((mark, k) => {
+        const [at, { x, y, z }] = [run.middle(k), range.feet];
+        const [dx, dy, dz] = [at.x - x, at.y - (y + 1.5 * M), at.z - z];
+        const far = Math.hypot(dx, dy, dz);
+        expect(level.cast!(x, y + 1.5 * M, z, dx / far, dy / far, dz / far, far)).toBeUndefined();
+        const level2d = Math.hypot(mark.hook.x - x, mark.hook.z - z) / M;
+        expect(level2d).toBeGreaterThanOrEqual(FAR[i][0]);
+        expect(level2d).toBeLessThanOrEqual(FAR[i][1]);
+      });
+    });
+  });
+
+  it('is the same for the same castle, round and seed', () => expect(rangeIn(dressed.storeys, level, 3, 1)).toEqual(ranges[2]));
+
+  it('can be shot out by one who shoots well', () => {
+    const { hitAt } = shootOut(ranges[2], level, shooter('master', ranges[2], 1));
+    expect(hitAt.every((one) => one !== undefined)).toBe(true);
+  });
+});

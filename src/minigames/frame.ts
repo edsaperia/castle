@@ -12,6 +12,9 @@ export interface Asked {
   readonly up: number;
   readonly press: boolean;
   readonly isHeld: boolean;
+  /** How far a swipe or the mouse has turned to the left and up since the last tick, in radians. */
+  readonly turnLeft?: number;
+  readonly turnUp?: number;
 }
 export const NOTHING_ASKED: Asked = { right: 0, up: 0, press: false, isHeld: false };
 

@@ -393,7 +393,7 @@ function walkAndDraw(now: number) {
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
     const isInMinigame = minigames.isPlaying;
-    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump);
+    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();

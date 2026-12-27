@@ -24,8 +24,8 @@ export interface MinigamePlay {
   /** Begins one in the castle being walked in. `done` is told how it went. False if the castle has no place for it. */
   begin(name: string, round: Round, seed: number, done?: (result: MinigameResult, ends: Spot) => void): boolean;
   stop(): void;
-  /** Lets time pass in the walk, with the minigame moving the player. */
-  advance(walk: Walk, seconds: number, wish: Wish, isPressed: boolean): void;
+  /** Lets time pass in the walk, with the minigame moving the player. `turned` is how far a swipe or the mouse has turned since the last picture. */
+  advance(walk: Walk, seconds: number, wish: Wish, isPressed: boolean, turned?: { left: number; up: number }): void;
   /** What the paws do, and the way the body faces, while it plays. */
   readonly doing: Doing;
   readonly facing: number;
@@ -55,7 +55,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   let told: ((result: MinigameResult, ends: Spot) => void) | undefined;
   let [round, turn] = [asked?.round ?? 1 as Round, asked?.turn ?? 0];
   let isPressed = false;
-  let held = 0;
+  const held = new Set<string>();
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: View | undefined;
   let back = 0;
@@ -74,15 +74,22 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     leave: () => { location.href = 'minigames.html'; },
   });
 
-  surface.addEventListener('pointerdown', (event) => {
+  // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
+  const press = (by: string) => {
     if (!playing || playing.result) return;
-    if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
     isPressed = true;
-    held = event.pointerId;
+    held.add(by);
+  };
+  surface.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
+    press(`pointer ${event.pointerId}`);
   });
-  const letGo = ({ pointerId }: PointerEvent) => { if (pointerId === held) held = 0; };
-  surface.addEventListener('pointerup', letGo);
-  surface.addEventListener('pointercancel', letGo);
+  document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => held.delete(`pointer ${pointerId}`));
+  window.addEventListener('keydown', ({ code, repeat }) => { if (code === 'Space' && !repeat) press(code); });
+  window.addEventListener('keyup', ({ code }) => held.delete(code));
+  // What is let go while the page is not looking is never heard of.
+  window.addEventListener('blur', () => held.clear());
 
   function stop() {
     clearTimeout(card);
@@ -99,6 +106,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     playing = castle && minigameNamed(name)?.begin(castle, own, seed);
     told = done;
     isPressed = false;
+    held.clear();
     return playing !== undefined;
   }
 
@@ -123,13 +131,14 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       alone();
     },
     begin, stop,
-    advance(walk, seconds, wish, press) {
+    advance(walk, seconds, wish, press, turned = { left: 0, up: 0 }) {
       const own = playing;
       if (!own) return;
       if (press) isPressed = true;
+      let { left, up } = turned;
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => {
-        own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held !== 0 || press });
-        isPressed = false;
+        own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up });
+        [isPressed, left, up] = [false, 0, 0];
         const { x, y, z, yaw, standing, vy } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false };
       });

@@ -92,6 +92,36 @@
   background: #e2674a;
 }
 
+/* The aim: a ring that closes as the bow steadies, gold when it is on its mark, and drawn round as the bow is wound. */
+#minigame-aim {
+  --size: calc(26px + 26px * var(--open, 1));
+
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: conic-gradient(#faf7f0 var(--ready, 360deg), rgb(47 43 38 / 45%) 0);
+  mask: radial-gradient(circle at center, #000 2px, transparent 3px calc(var(--size) / 2 - 3.5px), #000 calc(var(--size) / 2 - 2.5px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#minigame-aim.shown {
+  display: block;
+}
+
+#minigame-aim.on {
+  background: #ffc83d;
+}
+
+.making #minigame-aim {
+  display: none;
+}
+
 #minigame-card {
   position: fixed;
   z-index: 3;

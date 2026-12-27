@@ -187,6 +187,8 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     get meter() { return run.grip; },
     get seconds() { return run.time; },
     par: run.par,
+    another: 'Another wall',
+    counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run.isHelped); },
     ends: top.arrival,
