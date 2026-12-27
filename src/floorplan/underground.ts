@@ -53,8 +53,13 @@ interface Dig {
   };
 }
 
-export function digUnderground(plan: FloorPlan): FloorPlan {
-  return plan.recipe.floorsBelow === 0 ? plan : new Digger(plan).dig();
+export interface DigOptions {
+  /** Routes, by their place in the plan's list, that somebody has asked for as they are: they are neither moved nor cut, and none goes down. */
+  keptRoutes?: readonly number[];
+}
+
+export function digUnderground(plan: FloorPlan, { keptRoutes = [] }: DigOptions = {}): FloorPlan {
+  return plan.recipe.floorsBelow === 0 ? plan : new Digger(plan, new Set(keptRoutes)).dig();
 }
 
 class Digger {
@@ -77,7 +82,7 @@ class Digger {
   private wells: LightWell[] = [];
   private dips = new Set<number>();
 
-  constructor(private readonly plan: FloorPlan) {
+  constructor(private readonly plan: FloorPlan, private readonly kept: ReadonlySet<number>) {
     this.cells = planCellsOf(plan.floors[0].cuts);
     this.rng = createRng(plan.seed * 7877 + 11);
     const { symmetry, symmetryDegree } = plan.recipe;
@@ -414,7 +419,8 @@ class Digger {
     const beside = new Map<string, Shaft[]>();
     for (const shaft of this.shaftsFrom(1, true)) beside.set(shaft.before, [...(beside.get(shaft.before) ?? []), shaft]);
     const digs: Dig[] = [];
-    for (const route of this.routes) {
+    for (const [number, route] of this.routes.entries()) {
+      if (this.kept.has(number)) continue;
       const ground = route.slice(0, route.findIndex(({ floor }) => floor > 1)).map(({ cell }) => cell);
       const connection = (i: number) => this.in(1, ground[i])?.connection ?? null;
       const isCorridor = (i: number) => this.in(1, ground[i])?.kind === 'corridor';
@@ -588,6 +594,12 @@ class Digger {
     if (floor.length < CELLS.sunkenFloor || !this.isConnected(floor)) return false;
     const lit = hall.cells.flatMap((one) => this.cells.get(one)!.sides.filter(({ beyond, length }) => length > 0.99 && beyond !== undefined && !this.solid.has(beyond) && (this.in(1, beyond) === undefined || this.in(1, beyond)!.openToSky)));
     if (lit.length < LIT_WALLS) return false;
+    // Nobody steps off a flight but at its foot.
+    const footOf = new Map(steps.map((one) => [one.cell, this.onFrom(one.from, one.cell)!]));
+    const isShut = (a: string, b: string) => [[a, b], [b, a]].some(([on, beside]) => footOf.has(on) && footOf.get(on) !== beside && hall.cells.includes(beside));
+    const openings = this.openings.filter(({ floor: on, kind, between: [a, b] }) => on !== 1 || kind !== 'open' || !isShut(a, b));
+    if (this.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === 1 && route[i - 1].floor === 1 && isShut(route[i - 1].cell, spot.cell)))) return false;
+    this.openings = openings;
     this.sunken = [...this.sunken, { room: hall.id, depth: SUNK, steps: steps.map(({ cell: one, edge }) => ({ cell: one, edge })) }];
     return true;
   }

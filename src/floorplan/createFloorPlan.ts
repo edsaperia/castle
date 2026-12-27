@@ -44,6 +44,8 @@ export interface FloorPlanOptions {
    * from the plan's x axis: `siteEdge` measures it on a terrain. Without it, the wall follows an edge made up here.
    */
   edge?: readonly number[];
+  /** Routes, by number, that are to stay just as they are laid: nothing dug below the ground moves or cuts them (`underground.ts`). */
+  keptRoutes?: readonly number[];
 }
 
 /**
@@ -52,7 +54,7 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
@@ -66,7 +68,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
     for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
       effort.left -= grandWork;
       const plan = tryFloorPlan(reading.recipe, topology, seed, { radius, edge }, attempt, effort);
-      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return digUnderground(plan);
+      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return digUnderground(plan, { keptRoutes });
     }
   } catch (error) {
     if (!(error instanceof OutOfEffort)) throw error;

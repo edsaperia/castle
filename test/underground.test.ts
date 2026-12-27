@@ -178,6 +178,13 @@ describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
       const open = hall.cells.flatMap((cell) => cells.get(cell)!.sides.filter(({ beyond, length }) => length > 0.99 && !solid.has(beyond!) && (at.get(`1/${beyond}`)?.openToSky ?? true)));
       expect(open.length).toBeGreaterThan(1);
       for (const cell of hall.cells) expect(at.get(`0/${cell}`), 'nothing is dug under it').toBeUndefined();
+      // One leaves the steps by their foot alone, straight on from their door.
+      for (const { cell, edge: [p, q] } of steps) {
+        const inside = plan.openings.filter(({ floor: on, kind, between }) => on === 1 && kind === 'open' && between.includes(cell));
+        expect(inside, cell).toHaveLength(1);
+        const [[r, s], [x, y]] = [inside[0].edge, cells.get(cell)!.centre];
+        expect(Math.hypot((p[0] + q[0] + r[0] + s[0]) / 4 - x, (p[1] + q[1] + r[1] + s[1]) / 4 - y)).toBeLessThan(1e-6);
+      }
     }
   });
 
@@ -211,6 +218,26 @@ describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
       expect(wells.map((cell) => imageOf(motion, cell)).sort()).toEqual(wells);
     }
   });
+});
+
+describe('a route that somebody has asked for as it is', () => {
+  // Each has a route that would go down.
+  const KEPT: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 58], [{ floorsBelow: 2 }, 13], [{ ...VALLEY, floorsBelow: 2 }, 4]];
+  it.each(KEPT)('is neither moved nor cut by what is dug under %o, seed %i', (recipe, seed) => {
+    const bare = firstPlan({ ...recipe, floorsBelow: 0 }, seed);
+    const dug = firstPlan(recipe, bare.seed);
+    const moved = bare.routes.flatMap((route, i) => (JSON.stringify(route) === JSON.stringify(dug.routes[i]) ? [] : [i]));
+    expect(moved.length).toBeGreaterThan(0);
+    const keptRoutes = [moved[0]];
+    const kept = firstPlan(recipe, bare.seed, { keptRoutes });
+    expect(kept.routes[moved[0]]).toEqual(bare.routes[moved[0]]);
+    expect(kept.underground!.dips).not.toContain(moved[0]);
+    const at = roomAt(kept);
+    const before = roomAt(bare);
+    for (const spot of kept.routes[moved[0]]) expect(at.get(spotKey(spot))!.cells).toEqual(before.get(spotKey(spot))!.cells);
+    const steps = new Set(walks(kept).flatMap(([a, b]) => [`${a} ${b}`, `${b} ${a}`]));
+    kept.routes[moved[0]].slice(1).forEach((spot, k) => expect(steps.has(`${spotKey(kept.routes[moved[0]][k])} ${spotKey(spot)}`)).toBe(true));
+  }, 5000);
 });
 
 describe('floors below ground', () => {
