@@ -475,7 +475,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;

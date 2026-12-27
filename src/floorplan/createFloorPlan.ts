@@ -188,7 +188,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
@@ -334,6 +334,7 @@ class Writer {
     const purposes = new Map(this.topology.places.flatMap((one) => (one.stop ? [[one.id, one.stop.purpose] as const] : [])));
     /** Each draft room's id. */
     const halls = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great hall' ? [id] : [])));
+    const towers = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great tower' ? [id] : [])));
     const names = building.rooms.map(({ kind: drafted, floor, floorsHigh, cells, place, connection }): string => {
       if (cells.length === 0) return '';
       // A stop's room that is the castle's feasting hall is a great hall like any, but that a route goes to it.
@@ -342,7 +343,7 @@ class Writer {
       const name = `${kind}-${counts.get(kind)}`;
       const asked = place === null ? undefined : purposes.get(place);
       const purpose = !this.topology.crew && asked === 'chapel' && (cells.length < SMALLEST_CHAPEL || floorsHigh < 2) ? undefined : asked;
-      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}) });
+      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}), ...(place !== null && towers.has(place) && floorsHigh > 1 && floor + floorsHigh - 1 === building.mainFloors ? { rises: this.recipe.towerRise } : {}) });
       return name;
     });
 

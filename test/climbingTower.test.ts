@@ -20,6 +20,8 @@ import { roomAt, walkable, walks } from './helpers/floorPlans';
 
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
 const heistPlan = (id: string, seed: number) => planFor(recipeOf(id, seed), seed, true).plan;
+/** Goosemere as it was before it had a cloister: 80 m across, where some castles have few places for a tower. */
+const smallerGoosemere = (seed: number) => planFor({ ...recipeOf('goosemere', seed), size: 20, grandFeature: 'none', cloisters: 0 }, seed, true).plan;
 /** A cell's place in rows and columns, one apart from cell to cell, and its name again. */
 const placeOf = (cell: string) => { const [u, v] = cell.split(':')[1].split(',').map(Number); return [(u + v) / 2, (v - u) / 2]; };
 const cellAt = ([a, b]: readonly number[]) => `${(a - b) % 2 === 0 ? 'main' : 'gap'}:${a - b},${a + b}`;
@@ -74,7 +76,7 @@ describe('the climbing tower', () => {
   });
 
   it('is no long walk from the fox’s first room: Goosemere, seed 7, whose own castle has none nearer than 50 cells', () => {
-    const plan = heistPlan('goosemere', 7);
+    const plan = smallerGoosemere(7);
     expect(plan.seed).not.toBe(7);
     expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);
   });
@@ -137,7 +139,7 @@ describe('the climbing tower', () => {
   it('is three cells wide where it can be, and two where the wall has no long flat stretch near enough', () => {
     const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
     expect(widths).toEqual([3, 3, 3, 3, 3]);
-    expect(heistPlan('goosemere', 9).climbingTower!.cells).toHaveLength(4);
+    expect(smallerGoosemere(9).climbingTower!.cells).toHaveLength(4);
   });
 
   it('is only in a heist’s castle', () => {

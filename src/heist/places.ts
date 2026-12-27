@@ -53,6 +53,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   // A jail is one by its cells, whether or not its table found a place.
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
+  { fits: (_, { purpose }) => purpose === 'bell tower', reading: { name: 'bell tower', landmark: 'the bells overhead' } },
   { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
@@ -74,6 +75,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
 const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   gateHall: { name: 'gate hall', landmark: 'the armour by the gate' },
   courtyard: { name: 'court', landmark: 'the open sky' },
+  cloister: { name: 'cloister', landmark: 'the garden through the arches' },
   wallWalk: { name: 'wall-walk', landmark: 'the battlements' },
   bridge: { name: 'bridge', landmark: 'the drop on either side' },
   stairTower: { name: 'spiral stair', landmark: 'the turning steps' },

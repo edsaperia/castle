@@ -2,12 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
+import { dressCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
+const heistPlan = (id: string, seed: number) => planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan;
 /** Within a square wall, which needs no land first and is quicker to plan. */
 const quick = (seed: number) => planFor(settle({ ...houndsmoor, curtainWall: 'square' }, seed), seed, true).plan;
 
@@ -44,8 +46,52 @@ describe('the heist of a castle with a feasting hall', () => {
     expect(plan.critical!.ways.some((way) => way.given && way.rooms.includes(hall.id))).toBe(true);
   });
 
-  it('is asked for by nobody else', () => {
-    for (const { id, recipe } of CASTLES) if (id !== 'houndsmoor') expect(heistRecipe(settle(recipe, 1), 1).criticalRoute!.places, id).toBeUndefined();
+  it('is asked for only where a castle’s recipe names one', () => {
+    for (const { recipe } of CASTLES) expect(heistRecipe(settle(recipe, 1), 1).criticalRoute!.places !== undefined).toBe((recipe.grandFeature ?? 'none') !== 'none');
     expect(writeAsk(1, 4, 3)).not.toHaveProperty('places');
+  });
+});
+
+describe('the heist of a castle with a bell tower, or a cloister', () => {
+  it.each([['belfry-crag', 'bell tower'], ['goosemere', 'cloister']] as const)('has one stop there, and still something to take in every round, and its crown: %s', (id, purpose) => {
+    const { recipe } = castleNamed(id)!;
+    for (let seed = 1; seed <= 200; seed++) {
+      const ask = heistRecipe(settle(recipe, seed), seed).criticalRoute!;
+      const stops = ask.stops as readonly HeistStop[];
+      expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
+      for (const one of [purpose, 'crown room']) expect(stops.filter((stop) => stop.purpose === one), `seed ${seed}, ${one}`).toHaveLength(1);
+      if (recipe.frees) expect(stops.some((stop) => stop.purpose === 'dungeon'), `seed ${seed}`).toBe(true);
+      for (let round = 1; round <= recipe.rounds!; round++) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('is given the tower: nine cells, right through the top floor and four storeys over it, with nothing above: seed %i', (seed) => {
+    const plan = heistPlan('belfry-crag', seed);
+    const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'bell tower')!;
+    const tower = plan.rooms.find(({ id }) => stop.given && id === stop.room)!;
+    expect(tower.cells).toHaveLength(9);
+    expect(tower.rises).toBe(4);
+    expect(tower.floor + tower.floorsHigh - 1).toBe(3);
+  });
+
+  it.each([1, 2, 3, 4])('is given the walk of its cloister: seed %i', (seed) => {
+    const plan = heistPlan('goosemere', seed);
+    const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'cloister')!;
+    expect(stop.given && stop.room).toBe(plan.cloisters[0].walk);
+  });
+
+  it('is open from the tower’s floor to its ceiling, with three bells hanging in it, one over the other, and their ropes in reach', () => {
+    const { plan, storeys, bells } = dressCastle(heistPlan('belfry-crag', 1));
+    const tower = plan.rooms.find(({ rises }) => rises)!;
+    for (let floor = 2; floor <= 7; floor++) for (const cell of tower.cells) expect(storeys.at(floor, cell)).toMatchObject({ id: tower.id });
+    expect(bells!.room).toBe(tower.id);
+    const heights = bells!.bells.map(({ at }) => at[2]);
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    // Over head height, and under the ceiling: 4 m and 28 m over the ground.
+    for (const { at: [, , z], radius, rope } of bells!.bells) {
+      expect(z - radius * 2).toBeGreaterThan(2 + 1.5);
+      expect(z).toBeLessThan(14);
+      expect(rope - 2).toBeCloseTo(0.75);
+    }
   });
 });

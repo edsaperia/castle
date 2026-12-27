@@ -57,16 +57,27 @@ function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPu
   }
 }
 
+/** What a stop in each grand feature is for, how high it may be, the likeliest first, and the least that the feature is. */
+const GRAND: Record<Exclude<GrandFeature, 'none'>, { purpose: StopPurpose; heights: readonly Height[]; least?: CriticalPlace['least'] }> = {
+  'great hall': { purpose: 'great hall', heights: ['low', 'ground'], least: { squares: [3, 5], high: 2 } },
+  'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], least: { squares: [3, 3], high: 4 } },
+  cloister: { purpose: 'cloister', heights: ['ground'] },
+};
+
 /**
- * The castle's grand feature as a place of the heist's: the room of one of its stops, with something to take. That is the
- * stop that is for it already, or else the deepest that is not high up, for a hall takes the floors over it.
+ * The castle's grand feature as a place of the heist's: the room of one of its stops. That is the stop that is for it
+ * already, or else the deepest at one of its heights; and rather one whose round has something else to take, where there
+ * is nothing in the feature itself.
  */
 function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): CriticalPlace {
-  const free = stops.filter(({ wayIn, purpose }) => !wayIn && purpose !== 'dungeon' && purpose !== 'crown room');
-  const isLow = ({ where: { height } }: HeistStop) => height === 'ground' || height === 'low';
-  const stop = free.find(({ purpose }) => purpose === is) ?? free.filter(isLow).at(-1) ?? free.at(-1)!;
-  Object.assign(stop, { purpose: is, isOnly: true, thing: THINGS[is], rank: 'must', where: { ...stop.where, height: isLow(stop) ? stop.where.height : 'low' } });
-  return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, least: { squares: [3, 5], high: 2 }, rank: 'must' };
+  const { purpose, heights, least } = GRAND[is];
+  const free = stops.filter((stop) => !stop.wayIn && stop.purpose !== 'dungeon' && stop.purpose !== 'crown room');
+  const hasMore = (stop: HeistStop) => THINGS[purpose] !== undefined || stops.some((other) => other !== stop && other.round === stop.round && other.thing);
+  const fits = free.filter(({ where: { height } }) => heights.includes(height));
+  const stop = free.find((one) => one.purpose === purpose) ?? fits.filter(hasMore).at(-1) ?? free.filter(hasMore).at(-1) ?? fits.at(-1) ?? free.at(-1)!;
+  delete stop.thing;
+  Object.assign(stop, { purpose, isOnly: true, ...(THINGS[purpose] ? { thing: THINGS[purpose] } : {}), rank: 'must', where: { ...stop.where, height: heights.includes(stop.where.height) ? stop.where.height : heights[0] } });
+  return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, ...(least ? { least } : {}), rank: 'must' };
 }
 
 /**

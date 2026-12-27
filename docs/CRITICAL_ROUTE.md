@@ -56,10 +56,14 @@ The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/p
 
 ## Grand features
 
-Each of the campaign's castles is to have one thing to be remembered by, with the heist going through it (#213). The recipe's `grandFeature` names it. So far there is one, `great hall`, which Houndsmoor has.
+Each of the campaign's castles is to have one thing to be remembered by, with the heist going through it (#213). The recipe's `grandFeature` names it, and the heist then always has one stop in it (`placeFor` in `src/heist/writeAsk.ts`), which the ask says as a *place* (`CriticalPlace`) whose `by` names that stop.
 
-1. **The ask** (`placeFor` in `src/heist/writeAsk.ts`) has one of its stops there, with something to take: the one that is for a great hall already, or else the deepest that is not high up. It says so as a *place* (`CriticalPlace`), whose `by` names that stop.
-2. **The topology** hands on what the stop's room is to be (`Place.stop.is`).
-3. **The floor plan** lays that room out in the feature's own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place: a hall of 15 to 21 cells, two storeys high, or three where a floor is left over it. Where none has a place, it is a stop's usual room. It is a `greatHall` in the finished plan, so it is vaulted, furnished and lit as one.
+| `grandFeature` | In | The stop is for | What its room is | Of 20 castles |
+|---|---|---|---|---|
+| `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
+| `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
+| `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
 
-Of 20 castles of Houndsmoor, 20 have the hall and in all of them somebody's way goes there; in 6, two of the crew's do. The others' halls, on no route, were passed in 3 of 20.
+- **Which stop:** the one that is for it already, or else the deepest at a height that suits it. Where there is nothing to take in the feature itself, it is one whose round has something else.
+- **A hall and a tower** are laid out with the floor's other rooms, in their own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place; where none has, it is a stop's usual room. The topology hands on what the room is to be (`Place.stop.is`).
+- **The tower's storeys over the top floor** are not in the plan's floors, as the crown room's second one is not: the room says so (`rises`), and the dressing builds them. Three bells hang in it (`src/castle/features/bells.ts`).

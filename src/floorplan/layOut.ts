@@ -53,6 +53,8 @@ const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
 /** The rooms that are a castle's grand feature, the largest first, and the most storeys that each rises. */
 const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
   'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
+  // Its corners are octagons, which rise as turrets.
+  'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
 };
 const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
 /** Rooms two storeys high, where there is a floor over them. */
@@ -674,8 +676,8 @@ export class LayoutMaker {
     const shapes = STOP_SHAPES[purpose] ?? AMPLE;
     const high = TALL_STOPS.has(purpose) && floor < this.floors ? 2 : 1;
     const feature = FEATURES[this.featureOf.get(place)!];
-    // As high as leaves a floor over it, for its arches to carry; it is never lower than two storeys.
-    const rises = feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
+    // As high as leaves a floor over it, for its arches to carry, and never lower than two storeys; or a tower, right up.
+    const rises = feature?.high === Infinity ? [this.floors - floor + 1] : feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));

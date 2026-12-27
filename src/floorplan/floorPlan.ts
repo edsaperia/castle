@@ -41,6 +41,8 @@ export interface Room {
   connection: { from: string; to: string } | null;
   /** Only for a stop of a critical route, or its dungeon: what it is to be furnished for. */
   purpose?: RoomPurpose;
+  /** Only for a tower that is a castle's grand feature: how many storeys it goes on over the plan's floors, open all the way up. */
+  rises?: number;
 }
 
 /** Whether a room is a chamber that a route goes through, or a link between two of them: it stands for a part of the topology. */

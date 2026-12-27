@@ -89,7 +89,7 @@ class RoomGraph {
 }
 
 const NONE: Partial<Record<StopPurpose, string>> = {
-  court: 'No court can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.', dungeon: 'The castle has no place for a dungeon.',
+  court: 'No court can be reached.', cloister: 'No cloister can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.', dungeon: 'The castle has no place for a dungeon.',
 };
 
 const cornerOf = (cell: string) => cell.split(':')[1].split(',').map(Number);
@@ -156,8 +156,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     }
     const [before, after] = neighboursOf(stop);
     const from = before ?? after ?? gateHall;
-    if (stop.purpose === 'court') {
-      const courts = plan.rooms.filter(({ kind, id }) => kind === 'courtyard' && !taken.has(id)).map((room) => ({ room, way: graph.way(from.id, room.id) })).filter(({ way }) => way);
+    if (stop.purpose === 'court' || stop.purpose === 'cloister') {
+      const courts = plan.rooms.filter(({ kind, id }) => kind === (stop.purpose === 'court' ? 'courtyard' : 'cloister') && !taken.has(id)).map((room) => ({ room, way: graph.way(from.id, room.id) })).filter(({ way }) => way);
       const [nearest] = courts.sort((x, y) => x.way!.passed - y.way!.passed);
       if (nearest) found.set(stop.id, nearest.room);
     } else if (stop.purpose === 'wall-walk') {
