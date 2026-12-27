@@ -1,17 +1,21 @@
-// Where the swoop is played: a hall with free air at the height of candle flames, the candles in it, and the best line
-// through them all. The stone is asked for all of it. Places are the drawing's: x and z level, y up. Plain data.
+// Where the swoop is played: a hall with free air at the height of candle flames, all that burns in it, and the best line
+// through them. The candles are the hall's own: its candelabra, chandeliers and torches, and those on its tables. The stone is asked for all of it. Places are the drawing's: x and z level, y up. Plain data.
 import type { DressedCastle } from '../../castle/dressCastle';
+import type { Model } from '../../castle/furnish';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
+import { hasCandles, type FurnitureKind } from '../../furnitureFitting';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Spot } from '../minigame';
-import { HALL, MEASURES } from './measures';
+import { FLYING, HALL } from './measures';
 import { flownAlong, passes } from './line';
 
 export interface Place { readonly x: number; readonly z: number }
+/** Something of the hall's own that burns: where its flames are, the height he flies at to put it out, and how far round there its flames are. */
+export interface Candle extends Place { readonly y: number; readonly reach: number }
 
 /** The free air of a room at one height, on a grid. */
 export interface Air {
@@ -28,6 +32,7 @@ export interface Air {
   readonly places: readonly Place[];
 }
 
+type Dressed = Pick<DressedCastle, 'storeys' | 'lamps' | 'candlelit' | 'furnishings'>;
 /** The map is drawn so finely. */
 const GRID = 0.2;
 
@@ -40,7 +45,7 @@ export interface Hall {
   readonly y: number;
   readonly air: Air;
   readonly start: Spot;
-  readonly candles: readonly Place[];
+  readonly candles: readonly Candle[];
   /** A line through all of them, and how long he flies along it. */
   readonly best: readonly Place[];
   readonly length: number;
@@ -142,6 +147,22 @@ export function airOf(x0: number, z0: number, wide: number, deep: number, free: 
 const isHall = (room: Room) => !room.openToSky && !/stair|bridge|gallery|wallWalk/i.test(room.kind);
 
 /** The rooms that may do, the most of them first. */
+/** All that burns in a room, or none if that is a fire, which no wing puts out, or something too high for him. */
+export function candlesOf({ storeys, lamps, candlelit, furnishings }: Dressed, room: Room): Candle[] | undefined {
+  const own = [...lamps, ...candlelit].filter((lamp) => lamp.room === room.id);
+  const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
+  if (own.some(({ kind }) => kind === 'Fireplace') || furnishings.fires.some((fire) => fire.room === room.id)) return undefined;
+  const candles = own.map(({ kind, light: [x, y, z] }): Candle => ({ x, z: -y, y: Math.max(floor + HALL.high, z - (kind === 'Chandelier' ? HALL.under : 0)), reach: metres(0.7) }));
+  for (const { room: where, model, at: [x, y], facing, block } of furnishings.pieces) {
+    if (where !== room.id || !burns(furnishings.models[model])) continue;
+    const out = block ? (block.from + block.to) / 2 : 0;
+    candles.push({ x: x + Math.cos(facing) * out, z: -(y + Math.sin(facing) * out), y: floor + HALL.high, reach: out + metres(0.7) });
+  }
+  return candles.some(({ y }) => y > floor + HALL.highest) ? undefined : candles;
+}
+/** Whether a piece has candles on it. */
+const burns = ({ kind, furniture }: Model): boolean => kind === 'Trestle table' || (furniture !== undefined && hasCandles(kind as FurnitureKind, furniture.design));
+
 export const hallsOf = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isHall(room) && room.cells.length >= 3).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
 
 /** The free air in a room, all in one piece, or none if there is too little. It stops now and then. */
@@ -227,49 +248,50 @@ function* orderOf(start: Place, all: readonly Place[], air: Pick<Air, 'far'>): G
   return order;
 }
 
-export function* layHall({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, room: Room): Generator<void, Hall | undefined> {
+export function* layHall(dressed: Dressed, level: Level, round: Round, seed: number, room: Room): Generator<void, Hall | undefined> {
+  const candles = candlesOf(dressed, room);
+  if (!candles || candles.length < HALL.fewest || candles.length > HALL.most) return undefined;
+  const { storeys } = dressed;
   const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
   const air = yield* airIn(storeys, level, room, floor);
   if (!air) return undefined;
+  /** Where he flies by each: as near as he fits. */
+  const by = candles.map((one) => air.nearest(one));
+  if (by.some((at, i) => Math.hypot(at.x - candles[i].x, at.z - candles[i].z) > FLYING.reach * 0.92)) return undefined;
   const rng = createRng(seed * 47 + round);
-  const { candles: count } = MEASURES[round];
   /** Clear floor, to stand on. */
   const stands = (at: Place, radius: number) => {
     const y = level.surfaceBelow(at.x, at.z, floor + 0.2, floor - 0.2);
     return y !== undefined && !level.nearest(at.x, at.z, y + 0.06, y + metres(1.7), radius);
   };
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     yield;
-    const chosen: Place[] = [];
     let start: Place | undefined;
-    for (let tries = 0; tries < 400 && chosen.length < count; tries++) {
+    for (let tries = 0; tries < 60 && !start; tries++) {
       const at = air.places[Math.floor(rng() * air.places.length)];
-      if (!stands(at, start ? HALL.off : metres(0.4))) continue;
-      if (!start) start = at;
-      else if ([start, ...chosen].every((one) => Math.hypot(one.x - at.x, one.z - at.z) > HALL.apart)) chosen.push(at);
+      if (candles.every((one) => Math.hypot(one.x - at.x, one.z - at.z) > HALL.apart) && stands(at, metres(0.4))) start = at;
     }
-    if (!start || chosen.length < count) continue;
-    yield;
-    const order = yield* orderOf(start, chosen, air);
+    if (!start) continue;
+    const order = yield* orderOf(start, by, air);
     const best: Place[] = [];
     for (const [k, i] of order.entries()) {
-      best.push(...air.round(k === 0 ? start : chosen[order[k - 1]], chosen[i]));
+      best.push(...air.round(k === 0 ? start : by[order[k - 1]], by[i]));
       yield;
     }
     const flown = flownAlong(start, best, air);
     yield;
-    if (!chosen.every((one) => passes(flown, one))) continue;
-    const last = chosen[order.at(-1)!];
-    const beside = Array.from({ length: 12 }, (_, k) => ({ x: last.x + Math.cos((k * Math.PI) / 6) * metres(1.3), z: last.z + Math.sin((k * Math.PI) / 6) * metres(1.3) })).find((one) => stands(one, metres(0.4)));
-    if (!beside) continue;
+    if (!candles.every((one) => passes(flown, one))) continue;
     const clear: Place[] = [];
     for (const [k, at] of air.places.entries()) {
       if (k % 40 === 0) yield;
-      if ([...chosen, ...clear].every((one) => Math.hypot(one.x - at.x, one.z - at.z) > metres(1)) && stands(at, metres(0.4))) clear.push(at);
+      if ([...candles, ...clear].every((one) => Math.hypot(one.x - at.x, one.z - at.z) > metres(1)) && stands(at, metres(0.4))) clear.push(at);
     }
+    if (clear.length === 0) continue;
     const heading = (from: Place, to: Place) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
+    const last = flown.at(-1)!;
+    const down = [...clear].sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z))[0];
     const corners = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.map(({ from: [x, y] }) => ({ x, z: -y })));
-    return { room: room.id, round, seed, floor, y: floor + HALL.high, air, start: { ...start, y: floor, yaw: heading(start, best[0]) }, candles: chosen, best, length: flown.at(-1)!.s, ends: { ...beside, y: floor, yaw: heading(beside, last) }, clear, corners };
+    return { room: room.id, round, seed, floor, y: floor + HALL.high, air, start: { ...start, y: floor, yaw: heading(start, best[0]) }, candles, best, length: last.s, ends: { ...down, y: floor, yaw: last.yaw }, clear, corners };
   }
   return undefined;
 }
@@ -277,11 +299,13 @@ export function* layHall({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
 /** So many of the largest are looked in first, in an order from the seed; then the rest. */
 const LARGEST = 8;
 /** A hall for a round and a seed, or none. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
-export function* findHall(castle: { dressed: Pick<DressedCastle, 'storeys'>; level: Level }, round: Round, seed: number, wanted?: string): Generator<void, Hall | undefined> {
+export function* findHall(castle: { dressed: Dressed; level: Level }, round: Round, seed: number, wanted?: string): Generator<void, Hall | undefined> {
   const rng = createRng(seed * 7 + 5);
   const all = hallsOf(castle.dressed).filter(({ id }) => wanted === undefined || id === wanted);
+  // The castle's candlelit halls first.
+  const isLit = new Set(castle.dressed.candlelit.map(({ room }) => room));
   const order = [...all.slice(0, LARGEST).map((room) => ({ room, at: rng() })).sort((a, b) => a.at - b.at).map(({ room }) => room), ...all.slice(LARGEST)];
-  for (const room of order) {
+  for (const room of [...order.filter(({ id }) => isLit.has(id)), ...order.filter(({ id }) => !isLit.has(id))]) {
     const hall = yield* layHall(castle.dressed, castle.level, round, seed, room);
     if (hall) return hall;
   }

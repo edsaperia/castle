@@ -13,6 +13,9 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
 }
 
 async function leave(page: any): Promise<void> {
-  await page.waitForSelector('#minigame-actions:not([hidden]) button[data-action="leave it"]', { timeout: 120_000 });
-  await page.keyboard.press('KeyL');
+  const button = '#minigame-actions:not([hidden]) button[data-action="leave it"]';
+  await page.waitForSelector(button, { timeout: 120_000 });
+  // It goes as it is pressed, so it is pressed where it is and not looked for again.
+  const { x, y, width, height } = await page.locator(button).boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
 }

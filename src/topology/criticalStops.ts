@@ -86,7 +86,7 @@ export function crossingsOf({ stops, ways, places = [] }: CriticalRoute, floors:
     return floorsFor(own, ways, floors).map((floor, i) => [own[i].id, floor] as const);
   }));
   return places.flatMap((place): Crossing[] => {
-    if (place.is !== 'crossing') return [];
+    if (place.by.length < 2) return [];
     const [at, other] = place.by;
     const by = place.by.find((use) => 'from' in use);
     const stop = 'at' in at ? stops.find(({ id }) => id === at.at) : undefined;
