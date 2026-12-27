@@ -12,8 +12,11 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am with you again.' : `${NAMES[who]} is with us.`);
 export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
 
-/** Of the scene just done: what it has made so for another, before what it was itself. */
-export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>): string {
+/** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
+export const ANOTHER_WAY = 'Another way, then.';
+
+/** Of the scene just done: what it has made so for another, before what it was itself. `isMissed`, that its guard or its shot was never met. */
+export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>, isMissed = false): string {
   const { item, where } = plan.beats[beat];
   const just = justDone(plan.beats, beat + 1);
   const friend = just.find((one) => one.friend)?.friend;
@@ -21,6 +24,7 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
   const link = just.flatMap(({ links = [] }) => links).at(-1);
   if (link) return link.words;
   if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.`;
+  if (isMissed) return ANOTHER_WAY;
   const place = names.get(where.room);
   return place ? `${capital(called(place))}, as planned.` : 'As planned.';
 }
@@ -35,7 +39,9 @@ const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+/** Of the crown, by whoever passes it before its time. */
+export const LATER = 'The crown. That one is for last.';
 /** And when the wall is climbed, and the first beat is somebody else's. */
 export const OVER_THE_WALL = 'That is the wall.';
 
