@@ -124,7 +124,7 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     expect(own.length).toBeGreaterThanOrEqual(3);
   });
 
-  it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 2], ['goosemere', 'cloister', 20]] as const)('has what the heist asked for on a table there: %s, %s, seed %i', (id, purpose, seed) => {
+  it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 5], ['goosemere', 'cloister', 20]] as const)('has what the heist asked for on a table there: %s, %s, seed %i', (id, purpose, seed) => {
     const dressed = dressCastle(heistPlan(id, seed));
     const stop = dressed.storeys.plan.critical!.stops.find(({ asked }) => asked.purpose === purpose)!;
     expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
