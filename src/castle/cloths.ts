@@ -502,6 +502,8 @@ function hangOutside(dressed: Hangable, chance: Chance): HungCloth[] {
 function hangOverhead({ plan, storeys, lamps, wideCeilings }: Hangable, chance: Chance): HungCloth[] {
   return plan.rooms.flatMap((room) => {
     if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.cells.length < 2) return [];
+    // Up a bell tower one looks at its bells.
+    if (room.rises) return [];
     const own = lamps.filter((lamp) => lamp.room === room.id && lamp.kind === 'Chandelier');
     // All the banners of a room face one way: along one of the lines its cells run in.
     const facing = chance(`overhead way ${room.id}`) < 0.5 ? Math.PI / 4 : -Math.PI / 4;

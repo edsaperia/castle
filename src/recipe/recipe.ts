@@ -48,10 +48,13 @@ export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
 
-/** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have. */
-export type ClimbingTowerChoice = 'none' | 'one';
+/** `one`: a heist's castle has a tower for its climber to go up the outside of, to an open window, whatever its own walls have: on the fourth floor, or the top one of a lower castle. `low`: on the third floor, however high the castle. */
+export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 
 export type GroundChoice = 'any' | 'green';
+
+/** The grand features that a heist can be made to go through, so far. */
+export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister';
 
 export type LootChoice = 'chance' | 'everyRound';
 
@@ -77,7 +80,7 @@ export interface CastleRecipe {
   chapel: ChapelChoice;
   /** How many towers of several cells, reserved for rooms of their own, rise over the rest of the castle. */
   greatTowers: number;
-  /** How many storeys the great towers may stand over the castle's top floor. Without great towers it makes no difference. */
+  /** How many storeys the great towers may stand over the castle's top floor, and a tower that is its grand feature does. Without either it makes no difference. */
   towerRise: number;
   /** How many of the paths climb several floors by one open stairwell. */
   stairwells: number;
@@ -122,6 +125,8 @@ export interface CastleRecipe {
   loot: LootChoice;
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
   climbingTower: ClimbingTowerChoice;
+  /** What the castle is to be remembered by (#213). A heist has a stop in it, and its room is laid out for that. Without a heist it makes no difference. */
+  grandFeature: GrandFeature;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -166,6 +171,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   crossings: 0,
   loot: 'chance',
   climbingTower: 'none',
+  grandFeature: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -223,7 +229,8 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
-  climbingTower: { name: 'climbing tower', values: ['none', 'one'] },
+  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister'] },
+  climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },

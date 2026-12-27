@@ -10,6 +10,7 @@ import { cellId, centreOf, DIRECTIONS, makeLattice, sharedEdge } from './lattice
 
 /** The room of its window is no higher than this, however high the castle: it is to be on the way in, not a climb down again. */
 const HIGHEST = 4;
+const LOW = 3;
 /** Open cells wanted straight out from it. */
 const AIR = 3;
 /** On the front it stands this far to the side of the gate, clear of its towers and of the road, and nowhere is it nearer than that to a gate. */
@@ -17,7 +18,7 @@ const OFF_GATE = 9;
 /** It keeps this far from the way of a secret passage under the ground, to its middle. */
 const OFF_PASSAGE = 5;
 /** No more cells than this from its door to the climber's first stop. The window's own way is a few longer (`src/castle/climbWindow.ts`). */
-const FURTHEST = 32;
+const FURTHEST = 26;
 /** Cells along the wall. The narrow one is for a wall with few long flat stretches, such as one with eight sides: a wide one is worth so many cells more of a walk. */
 const WIDTHS = [{ asides: [-1, 0, 1], dearer: 0 }, { asides: [0, 1], dearer: 8 }, { asides: [-1, 0], dearer: 8 }] as const;
 /** What each unit that it stands behind the front is worth, in cells walked from it: one is to see it from the road. */
@@ -104,6 +105,7 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
   if (!best) return plan;
 
   const { own, door, foot, floor: entry, stair } = best;
+  // A low window still has the tower go on over it, for it to stand over the castle.
   const to = Math.min(plan.floors.length, Math.max(entry + 1, Math.min(HIGHEST, plan.recipe.floors)));
   // The four grid squares round the stair are cut to make it an octagon. All others stay just as they are.
   const [u, v] = [lattice.a(stair) - lattice.b(stair), lattice.a(stair) + lattice.b(stair)];
@@ -131,6 +133,6 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
       ]),
     ],
     stairs: [...plan.stairs, ...storeys.slice(1).map((floor) => ({ kind: 'spiral' as const, room: stairs.id, bottom: { floor: floor - 1, cell: id(stair) }, top: { floor, cell: id(stair) } }))],
-    climbingTower: { rooms: rooms.map((room) => room.id), stair: stairs.id, cells: own.map(id), entry, to },
+    climbingTower: { rooms: rooms.map((room) => room.id), window: rooms[(plan.recipe.climbingTower === 'low' ? Math.min(to, Math.max(entry + 1, LOW)) : to) - entry].id, stair: stairs.id, cells: own.map(id), entry, to },
   };
 }

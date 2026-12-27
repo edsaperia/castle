@@ -13,8 +13,8 @@ import { createTopology } from '../src/topology/createTopology';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
-const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
-const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, crossings }, seed);
+const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, 'none', false, crossings);
+const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
   it('asks for none unless it is told to', () => expect(SEEDS.filter((seed) => asked(seed, 0).places)).toEqual([]));
@@ -33,7 +33,7 @@ describe('a heist that asks for the crew to cross', () => {
 
   it('leaves something to take in every round that was to have it, and never in a room that both stop in before the second of them', () => {
     for (const seed of SEEDS) {
-      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 1);
+      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 'none', false, 1);
       const [first, second] = places![0].by;
       if ('at' in first && 'at' in second) expect(stops.find(({ id }) => id === first.at)!.thing, `seed ${seed}`).toBeUndefined();
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);

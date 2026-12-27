@@ -1,4 +1,4 @@
-import type { StopPurpose } from '../recipe/criticalRoute';
+import type { PlaceKind as FeatureKind, StopPurpose } from '../recipe/criticalRoute';
 
 /**
  * - `entrance`: where every path starts, on floor 1.
@@ -16,7 +16,7 @@ export interface Place {
   /** Floor 1 is the ground floor. */
   floor: number;
   /** Only for a stop of a critical route: which stop it is, and what its room is to be for. */
-  stop?: { id: string; purpose: StopPurpose; isFromAbove?: boolean; /** For a crossing: the least block of tilted squares it is to have. */ squares?: readonly [number, number]; /** And the stop of the other of them, where both stop there. */ also?: string };
+  stop?: { id: string; purpose: StopPurpose; isFromAbove?: boolean; /** For a crossing: the least block of tilted squares it is to have. */ squares?: readonly [number, number]; /** And the stop of the other of them, where both stop there. */ also?: string; /** The grand feature that its room is to be. */ is?: FeatureKind };
 }
 
 /** One edge of the graph. It can be walked both ways; a climb is written from its lower end to its upper end, whichever way its path goes. */

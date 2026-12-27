@@ -67,3 +67,17 @@ In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlsc
 - Two stops on one floor are often one stretch of corridor apart.
 - Where no crossing is asked for, rooms for two of the crew to meet in are there by chance, and there are few.
 - With an ask, a castle may have fewer open stairwells and ways down than its recipe says.
+
+## Grand features
+
+Each of the campaign's castles is to have one thing to be remembered by, with the heist going through it (#213). The recipe's `grandFeature` names it, and the heist then always has one stop in it (`placeFor` in `src/heist/writeAsk.ts`), which the ask says as a *place* (`CriticalPlace`) whose `by` names that stop.
+
+| `grandFeature` | In | The stop is for | What its room is | Of 20 castles |
+|---|---|---|---|---|
+| `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
+| `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
+| `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
+
+- **Which stop:** the one that is for it already, or else the deepest at a height that suits it. It always has something to take, which is nowhere else in that heist (`GRAND`): the salt cellar in the hall; the astrolabe in the tower and the jewelled book in the cloister, or the next on the list where another room has that. It lies on a desk, or a reading table, or in the cloister a console table (`src/castle/chambers.ts`, *bell tower* and *cloister*).
+- **A hall and a tower** are laid out with the floor's other rooms, in their own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place; where none has, it is a stop's usual room. The topology hands on what the room is to be (`Place.stop.is`).
+- **The tower's storeys over the top floor** are not in the plan's floors, as the crown room's second one is not: the room says so (`rises`), and the dressing builds them. Three bells hang in it (`src/castle/features/bells.ts`), and nothing else: no banner, chandelier, painting or shield over its first storey, and torches on its walls instead (Ed's coordinator, 2026-12-27: "the bells are what one looks up for"). Their ropes are `src/props/bellRope.ts`.
