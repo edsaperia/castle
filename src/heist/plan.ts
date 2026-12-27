@@ -3,7 +3,10 @@
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
 import type { WayIn } from '../recipe/criticalRoute';
+import type { Round as GameRound } from '../minigames/frame';
+import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
+import type { Sign } from './signs';
 
 /**
  * Something one beat leaves for a later one: a door left unlocked, a rope left hanging, a guard asleep. None are made yet;
@@ -57,6 +60,8 @@ export interface Beat {
   hour: number;
   /** For a beat that picks something up. */
   item?: PlanItem;
+  /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
+  game?: { name: Name; round: GameRound; seed: number; room: string };
   route: PlanRoute;
   /** Seconds, from the end of the beat before (or the gate, for the first). */
   target: number;
@@ -102,6 +107,8 @@ export interface Plan {
   beats: Beat[];
   /** For a castle built round its heist: where each of the crew starts. Without it, there is only the fox, at the gate. */
   starts?: Start[];
+  /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
+  signs?: Sign[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
 }

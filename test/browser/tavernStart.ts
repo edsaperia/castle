@@ -1,8 +1,8 @@
 // The opening of a heist in the built castle page, on `vite preview`, at the size of a phone held sideways:
 //   node test/browser/tavernStart.ts [folder for pictures, or -] [seed]
 // With `?heist` the four are at their table while the castle is made; every setting works by touch and is kept; *Let's go*
-// is told by the narrator, goes down to the plan, flies round the castle and leaves the player with the fox on the wall, whom the stick takes over the
-// top, where the clock starts; a press in the air skips it; and it says how much graphics memory each part holds, counted
+// is told by the narrator, goes down to the plan, flies round the castle and leaves the player with the fox on the wall, whom the minigame of the
+// climb takes over the top, where the clock starts; a press in the air skips it; and it says how much graphics memory each part holds, counted
 // from what is asked of the browser's graphics. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playClimbOut } from '../helpers/playClimb.ts';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -59,9 +61,11 @@ await page.addInitScript(() => {
     w.began[stage] = performance.now();
     if (stage !== 'wall' || w.onWall) return;
     // In the picture it is reached in, and after the next two.
-    const words = () => { const box = document.querySelector<HTMLElement>('#heist')!; return { words: box.hidden ? '' : box.textContent, isFaded: box.classList.contains('faded') }; };
-    const atOnce = words();
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.words }; })));
+    // The minigame's words, while the heist's own wait.
+    const words = () => { const box = document.querySelector<HTMLElement>('#minigame')!; return { words: box.hidden ? '' : box.textContent, isFaded: false }; };
+    const heist = document.querySelector<HTMLElement>('#heist')!;
+    const atOnce = { ...words(), heist: heist.hidden ? '' : heist.textContent };
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.heist }; })));
   });
 });
 const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
@@ -159,29 +163,46 @@ await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.
 await page.waitForTimeout(500);
 const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
 assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
-assert.match(onWall.words, /^Over the wall\./);
+assert.match(onWall.words, /^Up the wall, and over the top\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
+assert.equal(await page.isVisible('#heist'), false);
+assert.ok(!(await page.evaluate(() => (window as any).castleChecks.drawn()) as string[]).includes('fox'), 'there are two foxes');
 await picture('start-wall');
 const low = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
 const playedAs = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
 assert.equal(await playedAs(), 'fox');
 step('*Let’s go*: down to the plan, into the air, and a press goes straight to the wall');
 
-// Up with the stick, as a thumb does it.
 const cdp = await context.newCDPSession(page);
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+/** Once the fox is over the wall, whoever's beat is first sets out, by the stick. */
+async function setOut() {
+  await until('over');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+// The page catches the first cut itself, as it begins, and holds it: it can begin and end while a script asks after it.
+await page.evaluate(() => {
+  const { heist, cut, hold } = (window as any).castleChecks;
+  const at = () => { if (heist.cut && cut().isPlaying) { hold(true); (window as any).caught = heist.cut.kind; } else requestAnimationFrame(at); };
+  at();
+});
+// Up by the minigame, which a script plays well.
+await playClimbOut(page);
 await page.evaluate(() => {
   const at = () => { const w = window as any; if (w.castleChecks.opening.stage === 'wall') w.highest = Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]); requestAnimationFrame(at); };
   at();
 });
 await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'over', null, limit);
 const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.heard) as string[];
-assert.ok(climbed.includes('climbing') && !climbed.some((name) => name.startsWith('step on')), `heard on the wall: ${climbed.join(', ')}`);
+// By the climb's own sounds, and not by the walk's as well.
+assert.ok(climbed.includes('leap') && climbed.includes('paws catch') && !climbed.includes('step on grass'), `heard on the wall: ${climbed.join(', ')}`);
+console.log(`    heard on the wall: ${[...new Set(climbed)].join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
 if (first !== 'fox') {
   // The picture cuts to them as it does later on: by an iris, for they have not been met, from the fox where it is.
-  const kind = await (await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (!heist.cut || !cut().isPlaying) return false; hold(true); return heist.cut.kind; }, null, { ...limit, polling: 'raf' })).jsonValue();
+  const kind = await (await page.waitForFunction(() => (window as any).caught, null, limit)).jsonValue();
   const saidMeanwhile = (await page.textContent('#heist'))!;
   for (const [name, t] of [['closing', 0.25], ['opening', 0.8]] as const) {
     await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), t);
@@ -197,12 +218,11 @@ if (first !== 'fox') {
 }
 assert.equal(await playedAs(), first);
 // Whoever it is sets out.
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await setOut();
 const high = await page.evaluate(() => (window as any).highest) as number;
 assert.ok(high > low + 0.5, `from ${low} to ${high}`);
 await picture('start-over');
-step(`the stick takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
+step(`the climb takes the fox over the wall, from ${(low * 2).toFixed(1)} m to ${(high * 2).toFixed(1)} m, and the clock starts`);
 assert.equal(await page.isVisible('#cog'), true);
 
 await page.tap('#cog');
@@ -212,14 +232,19 @@ assert.equal(await playedAs(), 'fox');
 step('*Start again* puts the fox back on the wall');
 
 // The whole heist, by putting the player where each beat's way ends; then home.
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await playClimbOut(page);
+await setOut();
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
 for (let i = 0; i < beats; i++) {
   await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
   await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
+  // A shot in that room is played first, and then the player walks on to where the beat ends.
+  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
+  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, limit);
 }
 await until('home');
@@ -248,10 +273,8 @@ assert.equal(await page.locator('#tavern').count(), 0);
 step('*Again*: the same heist, from the wall');
 
 // Blown: hardly anywhere, for longer than the plan allows.
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
-await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await playClimbOut(page);
+await setOut();
 await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);

@@ -2,13 +2,17 @@
 // searching: each beat in the room that was given, by the way that was given. What was not given is dropped, and the plan
 // says so.
 import type { DressedCastle } from '../castle/dressCastle';
+import type { Level } from '../player/level';
 import type { CriticalAnswer } from '../floorplan/floorPlan';
 import { findPathToAny, reachable, type NavGraph, type Solid } from '../guards/navigation';
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
+import { kindOf } from './beats';
+import { linesAlong } from './guide';
 import { HEIST } from './measures';
 import type { Beat, Plan, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
+import { signsFor } from './signs';
 import { gatePlace, placesIn, routeTo } from './route';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
@@ -73,9 +77,10 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
 /**
  * The plan of the heist that a castle was built round: a beat at each stop given, in the order of play, each by the way
  * given when there is one (kept to its rooms) and else by the shortest. A stop not given is dropped, and so is its beat;
- * the plan says so. Undefined if the castle was built round none. The graph must be cleared of furniture (`clearJoins`).
+ * the plan says so. Undefined if the castle was built round none. `starts` is
+ * where each of them starts, if not where `startsOf` has them. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid & Pick<Level, 'cast'>, starts: Start[] = startsOf(dressed, graph)): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -85,7 +90,6 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const crownRoom = [...names.values()].find(({ kind }) => kind === 'topRoom')?.room;
   /** No way before the crown's own beat leads through its room, if there is another. */
   const crownPlaces = new Set(graph.room.flatMap((room, id) => (room !== undefined && room === crownRoom ? [id] : [])));
-  const starts = startsOf(dressed, graph);
   const [dropped, unkept]: string[][] = [[], []];
   for (const one of critical.stops) if (!one.given) (askedOf(one).wayIn ? unkept : dropped).push(`${askedOf(one).who}'s ${askedOf(one).wayIn ?? askedOf(one).purpose}: ${one.why}`);
 
@@ -148,5 +152,10 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     return { who, round, by: out.by, route, target: Math.round(route.length / HEIST.pace) };
   }
 
-  return { plan: { seed, crew: starts.map(({ who }) => who), beats, starts, waysOut }, dropped, unkept };
+  // The signs are hung for the ways as they turned out, and then the ways are told again with them.
+  const guide = { graph, storeys: dressed.storeys, names, marks: making.marks };
+  const signs = signsFor(dressed, guide, level, beats.map(({ route }) => route), seed);
+  const signed = { ...guide, marks: marksOf(dressed, signs) };
+  for (const beat of beats) beat.stages = linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item)).map(({ room, words }) => ({ room, words }));
+  return { plan: { seed, crew: starts.map(({ who }) => who), beats, starts, signs, waysOut }, dropped, unkept };
 }

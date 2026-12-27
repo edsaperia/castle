@@ -24,7 +24,7 @@ const NEAR = 0.012;
 
 /** Which way a miss went, and what to do about it. */
 function ofMiss({ right, up }: { right: number; up: number }, isFirst: boolean): string {
-  if (Math.abs(right) > Math.abs(up)) return right > 0 ? 'Wide, to the right.' : 'Wide, to the left.';
+  if (Math.abs(right) > Math.abs(up)) return right > 0 ? 'Too far right.' : 'Too far left.';
   if (up < 0) return isFirst || up < -4 * NEAR ? 'Low. A bolt falls as it flies: aim higher.' : 'A little low.';
   return up > 4 * NEAR ? 'High.' : 'A little high.';
 }

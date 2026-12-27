@@ -31,6 +31,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
       const now = saysNow(run);
       return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
+    intro: range.marks.some(({ kind }) => kind === 'lantern') ? 'Too much light in here. Out with the crossbow.' : 'Out with the crossbow.',
     get button() { return run.winding > 0 ? 'Winding' : run.steady <= 0.2 ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
     get meter() { return run.breath; },
     meterName: 'Breath',
@@ -56,8 +57,8 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
 export const shot: Minigame = {
   name: 'shot',
   label: 'The shot',
-  begin(castle, round, seed) {
-    const range = rangeIn(castle.dressed.storeys, castle.level, round, seed);
+  begin(castle, round, seed, room) {
+    const range = rangeIn(castle.dressed.storeys, castle.level, round, seed, room);
     return range && play(castle, range);
   },
 };

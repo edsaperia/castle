@@ -12,8 +12,8 @@ const LOOSE = 0x8a8478;
 const CRACK = 0x2e251d;
 const SLAB = 0xf2e4c2;
 const MOSS = 0x7d8f4a;
-const OAK = 0x6e4c2e;
-const IRON = 0x34343a;
+const OAK = 0x84603a;
+const ROPE = 0xc9ac72;
 const LEAVES = [0x5f8a3c, 0x7ba34c, 0x4a7034, 0x93b862] as const;
 
 /** Colours a shape, each face a stroke of its own, and knocks its corners about by up to `rough`. */
@@ -117,15 +117,19 @@ export function ivyHold(): THREE.BufferGeometry {
 
 /** How far out of the wall the beam's ring is, that the hook takes. */
 export const BEAM_OUT = metres(0.8);
-/** An old oak beam end with an iron ring, and a strut under it. */
+/** A straight oak beam out of the wall, with a rope wound twice round its end and hanging from it, a loop at its foot. */
 export function beamHold(): THREE.BufferGeometry {
   const rng = createRng(67);
-  const long = metres(1);
+  const long = metres(0.95);
+  const [thick, high] = [metres(0.2), metres(0.12)];
+  // The rope's windings are square, as the beam is.
+  const winding = (z: number) => hewn(box(thick + metres(0.05), thick + metres(0.05), metres(0.045), 0, high, z), ROPE, rng);
   return joined([
-    hewn(new THREE.BoxGeometry(metres(0.2), metres(0.2), long, 1, 1, 4).translate(0, metres(0.12), long / 2), OAK, rng, metres(0.008), 0.16),
-    hewn(new THREE.BoxGeometry(metres(0.11), metres(0.11), metres(0.72)).rotateX(0.85).translate(0, -metres(0.2), metres(0.26)), OAK, rng, 0, 0.16),
-    hewn(box(metres(0.23), metres(0.23), metres(0.05), 0, metres(0.12), BEAM_OUT), IRON, rng),
-    hewn(new THREE.TorusGeometry(metres(0.07), metres(0.016), 6, 10).translate(0, -metres(0.05), BEAM_OUT), IRON, rng),
+    hewn(new THREE.BoxGeometry(thick, thick, long, 1, 1, 4).translate(0, high, long / 2), OAK, rng, metres(0.008), 0.16),
+    winding(BEAM_OUT - metres(0.03)),
+    winding(BEAM_OUT + metres(0.03)),
+    hewn(post(metres(0.026), metres(0.3), 0, -metres(0.13), BEAM_OUT), ROPE, rng),
+    hewn(new THREE.TorusGeometry(metres(0.12), metres(0.026), 5, 14).scale(1, 1.3, 1).translate(0, -metres(0.42), BEAM_OUT), ROPE, rng),
   ]);
 }
 
