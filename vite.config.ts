@@ -2,6 +2,7 @@
 import { readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { offlineSite } from './src/offline/offlineSite.ts';
+import { frontPage } from './src/site/frontPage.ts';
 import { siteNamed } from './src/site/sites.ts';
 
 // Which site is built: the castle, or with SITE=heist the heist (docs/OFFLINE.md, "Two sites from one repository").
@@ -18,7 +19,7 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_COMMIT': JSON.stringify(commit.slice(0, 12)), 'import.meta.env.VITE_SITE': JSON.stringify(JSON.stringify(site)) },
   // GitHub Pages serves the site at /castle/, or at /heist/.
   base: site.base,
-  plugins: [offlineSite(site, commit)],
+  plugins: [frontPage(site), offlineSite(site, commit)],
   // Without this, tests read every stylesheet as empty.
   test: { css: true },
   build: {
