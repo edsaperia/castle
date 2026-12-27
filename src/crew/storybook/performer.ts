@@ -395,7 +395,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     aim = ramp(aim, doing.aim !== undefined, 0.24);
     if (doing.aim) aimUp = toward(aimUp, doing.aim.pitch, 22);
     sinceShot = doing.shot ? 0 : sinceShot + seconds;
-    // A throw takes the whole of it if it stands, and only its upper body on the way somewhere. 
+    // A throw takes the whole of it if it stands, and only its upper body on the way somewhere.
     if (doing.threw) {
       begin('throw', onFoot && isStill ? 'all' : 'upper');
       passing = { feels: temper.threw, left: 1.1 };

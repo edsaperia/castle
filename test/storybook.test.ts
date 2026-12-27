@@ -202,7 +202,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
           });
         }, motion);
         expect(counted.length).toBeGreaterThan(5);
-        // As many as there are, and each within 5 pictures of 60 a second: less than anybody hears.
+        // Each within 5 pictures of 60 a second: less than anybody hears.
         for (const step of counted.slice(1, -1)) expect(least(touched.map((one) => Math.abs(one - step))), `at ${pace * 2} m/s, picture ${step}`).toBeLessThanOrEqual(5);
       }
     });
