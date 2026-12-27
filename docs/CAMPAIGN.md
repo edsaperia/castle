@@ -38,7 +38,7 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 
 | | |
 |---|---|
-| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
 | ★★★ | the crown, and three quarters of the rest |
@@ -60,11 +60,10 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 
 ## Not there yet
 
-- The table seats all four, whoever plays.
-- A tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
+- A tavern for each castle on the map (`tavern` in `drawMap.ts` draws one plain house for all).
 
 ## Checks
 
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a castle won, the next opened and blown, tried again, and free play. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.
