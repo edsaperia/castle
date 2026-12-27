@@ -3,7 +3,10 @@
 // says so.
 import { openDungeon } from '../castle/dungeon';
 import type { DressedCastle } from '../castle/dressCastle';
+import { FIT } from '../minigames/fit/measures';
 import { lockedCells } from '../minigames/fit/place';
+import { snatchIn } from '../minigames/snatch/lay';
+import { parOf as snatchPar } from '../minigames/snatch/snatch';
 import type { Level } from '../player/level';
 import type { CriticalAnswer } from '../floorplan/floorPlan';
 import { findPathToAny, reachable, type NavGraph } from '../guards/navigation';
@@ -136,29 +139,39 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
   }
 
   /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
-  function friendIn(who: CrewName, by: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
+  function friendIn(who: CrewName, by: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number; par?: number } | undefined {
     const { cells, keys } = dressed.dungeon!.places;
     const inRoom = placesIn(graph, place.room, inside);
     const come = routeTo(graph, walker.at, inRoom, crownPlaces)?.path.at(-1);
     if (come === undefined) return undefined;
     const [x, y, height] = [graph.x[come], graph.y[come], graph.height[come] + 0.7];
-    const seen = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }, cell) => {
-      const front = { x: ax + ox * 0.4, y: ay + oy * 0.4 };
+    const fronts = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }) => ({ x: ax + ox * 0.4, y: ay + oy * 0.4 }));
+    const inSight = fronts.map((front, cell) => {
       const [dx, dy] = [front.x - x, front.y - y];
       const far = Math.hypot(dx, dy);
       const isHidden = far > 0.01 && level.cast?.(x, height, -y, dx / far, 0, -dy / far, far) !== undefined;
-      return { cell, front, by: far + (isHidden ? 100 : 0) };
-    }).sort((a, b) => a.by - b.by)[0];
+      return { cell, by: far + (isHidden ? 100 : 0) };
+    }).sort((a, b) => a.by - b.by);
+    const [seen] = inSight;
     const to = (spot: { x: number; y: number }) => (id: number) => Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y);
     const nearest = (away: (id: number) => number) => [...inRoom].sort((a, b) => away(a) - away(b))[0];
-    const [node, byKeys] = [nearest(to(seen.front)), nearest(to({ x: keys.x, y: -keys.z }))];
+    const before = (cell: number) => nearest(to(fronts[cell]));
+    const game = { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 } as const;
+    const dungeon = openDungeon(dressed.dungeon!.places)!;
     // Mouse goes straight to the door, if there is room before it to be at its lock.
-    const isPicked = by === 'mouse' && lockedCells(openDungeon(dressed.dungeon!.places)!, level).some(({ into }) => into === cells[seen.cell].room);
-    if (isPicked) return { who, cell: seen.cell, by: 'lock', node, lock: { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 }, past: 0 };
+    if (by === 'mouse' && lockedCells(dungeon, level).some(({ into }) => into === cells[seen.cell].room)) {
+      return { who, cell: seen.cell, by: 'lock', node: before(seen.cell), game, past: 0, par: FIT[game.round].par };
+    }
+    // And Bat flies, in a jail with the air for it, to whichever cell it can be done at.
+    if (by === 'bat') for (const { cell } of inSight) {
+      const snatch = snatchIn({ dressed, dungeon, level }, cell, game.round, game.seed);
+      if (snatch) return { who, cell, by: 'snatch', node: before(cell), game, past: 0, par: snatchPar(snatch) };
+    }
+    const [node, byKeys] = [before(seen.cell), nearest(to({ x: keys.x, y: -keys.z }))];
     return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
   }
 
-  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number }): ReturnType<typeof beatIn> {
+  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number; par?: number }): ReturnType<typeof beatIn> {
     const by = (find: Parameters<typeof beatIn>[5]) => (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', who, find, stop.round);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);

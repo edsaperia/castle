@@ -30,7 +30,10 @@ import type { Level } from '../src/player/level';
 import { openMeshLevel } from '../src/player/meshLevel';
 import type { Point } from '../src/grid/grid';
 import { placePlayer, type Player } from '../src/player/movement';
+import { snatchIn } from '../src/minigames/snatch/lay';
+import { snatching } from '../src/minigames/snatch/onPage';
 import { fitter, FITTERS, TICK } from './helpers/fitters';
+import { snatcher, SNATCHERS } from './helpers/snatchers';
 import { walkTo, type Waypoint } from './helpers/walkRoutes';
 
 const FIRST_THREE = CASTLES.slice(0, 3);
@@ -148,7 +151,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
       // Mouse needs no keys: at the door the lock begins, and filled, it swings that very door open.
       expect(beat.who).toBe('mouse');
       expect(isAtDoor(dungeon, friend!, player)).toBe(true);
-      const own = fitIn({ dressed: stone.dressed, dungeon, level }, friend!.lock!.round, friend!.lock!.seed, dungeon.cells[friend!.cell].room)!;
+      const own = fitIn({ dressed: stone.dressed, dungeon, level }, friend!.game!.round, friend!.game!.seed, dungeon.cells[friend!.cell].room)!;
       const picking = fitting(own.locked, own.puzzle, level);
       expect(dungeon.cells.map(({ door: one }) => one.share)).toEqual(dungeon.cells.map(() => 0));
       const picks = fitter(FITTERS.middling);
@@ -157,6 +160,24 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
       expect(dungeon.keys.isTaken).toBe(false);
       player = placePlayer(picking.ends.x, picking.ends.y + 0.02, picking.ends.z, picking.ends.yaw);
       picking.dispose();
+      player = goes(player, wayOver(level, player, spot(door, 0.4).at));
+    } else if (friend!.by === 'snatch') {
+      // Bat takes them on the wing: from where he stands in the jail, twice down and once back up, and never through stone.
+      expect(beat.who).toBe('bat');
+      const own = snatchIn({ dressed: stone.dressed, dungeon, level }, friend!.cell, friend!.game!.round, friend!.game!.seed)!;
+      const flying = snatching(own, dungeon);
+      flying.joins!(player);
+      const presses = snatcher(SNATCHERS.middling, seed);
+      for (let t = 0; t < 120 && !flying.result; t += TICK) {
+        flying.tick(TICK, presses(flying.run));
+        const { at, part } = flying.run;
+        if (part !== 'up' && part !== 'lands' && part !== 'waits') expect(level.nearest(at.x, at.z, at.y - 0.05, at.y + 0.05, metres(0.16)), `${part} at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`).toBeUndefined();
+      }
+      expect(dungeon.keys.isTaken).toBe(true);
+      expect(dungeon.cells.map(({ door: one }) => one.share)).toEqual(dungeon.cells.map((_, k) => (k === friend!.cell ? 1 : 0)));
+      player = placePlayer(flying.ends.x, flying.ends.y + 0.02, flying.ends.z, flying.ends.yaw);
+      flying.dispose();
+      expect(door.share).toBe(1);
       player = goes(player, wayOver(level, player, spot(door, 0.4).at));
     } else {
       // Up to the keys, and back to the door, over whatever floor of the jail is open.

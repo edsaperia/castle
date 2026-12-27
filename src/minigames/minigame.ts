@@ -10,7 +10,7 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop';
+export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
 export type Seen = View & { readonly distance?: number };
@@ -78,8 +78,8 @@ export interface Playing {
   readonly others: readonly GuardBody[];
   /** Those of the crew who are in it besides the player, drawn as the crew are. */
   readonly friends?: readonly Friend[];
-  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
-  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark; and how strong, for one between near walls. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number; readonly strength?: number };
   /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
   readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

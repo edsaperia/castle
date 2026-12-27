@@ -4,7 +4,6 @@ import type { NavGraph, Solid } from '../guards/navigation';
 import { BODY_RADIUS } from '../player/measures';
 import type { CrewName } from './ask';
 import { kindOf } from './beats';
-import { FIT } from '../minigames/fit/measures';
 import type { Friend } from './friend';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, PlanItem, PlanRoute } from './plan';
@@ -96,9 +95,9 @@ function approaches(graph: NavGraph, level: Solid, item: PlanItem, inRoom: reado
 /**
  * A beat in a room, of a kind, by the way `find` gives to the places it could end at; undefined if the room does not fit
  * the kind or there is no way. With it, where the walker is after it. The later the round, the less time it allows.
- * With a `friend` to be let out, it ends before their door, `past` further on than the way there, for the keys.
+ * With a `friend` to be let out, it ends before their door, `past` further on than the way there, for the keys, and `par` is what a minigame there takes.
  */
-export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number, friend?: Friend & { past: number }): { beat: Beat; walker: Walker } | undefined {
+export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number, friend?: Friend & { past: number; par?: number }): { beat: Beat; walker: Walker } | undefined {
   const { graph, level, names, storeys, marks, inside } = making;
   const kind = kindOf(kindName);
   const fit = kind.fits(place);
@@ -115,11 +114,11 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const act = kind.act(place, item, friend);
   const { words, named } = wordsFor(graph, route, place, act, names);
   const stages = linesAlong({ graph, storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
-  // A lock takes its own time in place of looking for the keys.
-  const allowance = friend?.lock ? HEIST.allowance.walk + FIT[friend.lock.round].par : HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1);
+  // A minigame takes its own time in place of looking for the keys.
+  const allowance = friend?.par !== undefined ? HEIST.allowance.walk + friend.par : HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1);
   const target = Math.round(route.length / HEIST.pace + allowance);
   const beat: Beat = {
-    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node, ...(friend.lock ? { lock: friend.lock } : {}) } } : {}),
+    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node, ...(friend.game ? { game: friend.game } : {}) } } : {}),
     route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
   };
   return { beat, walker: { at: route.path.at(-1)!, stepBack: way?.extra ?? 0, hour: walker.hour + target / 3600 } };
