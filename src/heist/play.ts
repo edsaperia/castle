@@ -9,7 +9,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, runDown, sceneSeconds, startCountdown, type Countdown } from './countdown';
+import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
@@ -368,8 +368,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     countdown = beginScene(countdown, plan, clock.beat);
     // For the music: the moment of each addition, and what is left then.
     if (countdown.scenes.length > before) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: countdown.added!.seconds, left: countdown.left } }));
+    const was = countdown.left;
     countdown = runDown(countdown, seconds);
     isCounting = true;
+    // The warnings, for the music and the sounds: half a minute left, and ten seconds.
+    const warning = warningBetween(was, countdown.left);
+    if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: countdown.left } }));
     if (countdown.left > 0) return;
     if (game && !game.isOver) {
       minigames.stop();
