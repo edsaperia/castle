@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import type { OpenCastle } from '../src/castle/createCastle';
+import type { Playing } from '../src/minigames/minigame';
+import { paw as pawGame } from '../src/minigames/paw/onPage';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
 import { BREATH, PAW, WHISKER } from '../src/minigames/paw/measures';
 import { parOf, startPaw, type PawRun } from '../src/minigames/paw/paw';
@@ -70,6 +73,21 @@ describe('the steady paw', () => {
     // Kinder now: the ring is wider.
     expect(scraped.gap).toBeGreaterThan(PAW[3].gap);
     expect(scraped.isHeld).toBe(false);
+  });
+
+  it('leaves the keys with Fox only when the ring has come off the hook', () => {
+    const table: Table = { round: 1, seed: 1, room: 'chamber-1', wall: { x: 0, y: 0, z: 0 }, out: { x: 0, z: 1 } };
+    const castle = { dressed: { plan: { seed: 1 } } } as unknown as OpenCastle;
+    const played = pawGame.beginLaid!(castle, table)! as Playing & { run: PawRun };
+    expect(played.leaves).toBeUndefined();
+    const who = paws('master', 1);
+    for (let i = 0; i < 60 * 60 && !played.result; i++) played.tick(TICK, who(played.run));
+    expect(played.leaves).toMatchObject({ room: 'chamber-1', fact: 'has keys' });
+    // Given up, or slept through, he has them still.
+    const idle = pawGame.beginLaid!(castle, table)!;
+    for (let i = 0; i < 60 * 120 && !idle.result; i++) idle.tick(TICK, NOTHING_ASKED);
+    expect(idle.result).toBeDefined();
+    expect(idle.leaves).toBeUndefined();
   });
 
   it('ends by itself when nothing is done', () => {

@@ -43,6 +43,8 @@ function play({ dressed }: OpenCastle, table: Table): Playing & { run: PawRun } 
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run.isFree, run.stirs); },
     ends: { ...feet, yaw },
+    // For whoever has a locked door to come to (#94): off the hook, however many clinks it took.
+    get leaves() { return run.result && run.isFree ? { room: table.room, crates: [], plates: [], fact: 'has keys' as const } : undefined; },
     get others() { return [sleeper()]; },
     draw(stage, seconds) { (view ??= createPawView(stage, run, table, canSit)).draw(run, seconds); },
     dispose() {

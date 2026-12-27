@@ -122,7 +122,7 @@ export interface MinigameLeaves {
   /** And each sack, on the castle's own cells. */
   readonly sacks?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made' | 'has keys';
 }
 
 /**
