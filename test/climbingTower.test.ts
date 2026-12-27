@@ -72,6 +72,12 @@ describe('the climbing tower', () => {
     }
   });
 
+  it('is no long walk from the fox’s first room: Goosemere, seed 7, whose own castle has none nearer than 50 cells', () => {
+    const plan = heistPlan('goosemere', 7);
+    expect(plan.seed).not.toBe(7);
+    expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);
+  });
+
   it('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without', () => {
     for (const [id, seed] of [['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['peacock-bridge', 2]] as const) {
       const asked = heistPlan(id, seed);
