@@ -50,6 +50,8 @@ const SCREENS = [
   { name: 'harbour-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere&back=Goblet,Crown' },
   { name: 'inn', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=peacock-bridge' },
   { name: 'inn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=peacock-bridge&back=Goblet,Crown' },
+  { name: 'lodge', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar' },
+  { name: 'lodge-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar&back=Goblet,Crown' },
   { name: 'candle-out', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&candle=out' },
 ];
 const found = new Map<string, { mean: number; spread: number }>();
