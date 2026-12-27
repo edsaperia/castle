@@ -1,0 +1,47 @@
+# Below the ground
+
+Crypts, cellars, store rooms, halls that are half sunken, light wells, and routes that go down on their way up (Ed, 2026-12-26: "It would be nice to have halls that are half sunken. Also light wells with railings"). The recipe asks for them: `floorsBelow` is how many floors there may be below ground, from 0 to 2. It is 0 unless asked for.
+
+So far this is the floor plan alone, and `floorplan.html` draws it. The walkable castle does not draw it yet, and neither its form nor its address offers it.
+
+The code is `src/floorplan/underground.ts`, which works on a finished floor plan as the walkways do ([WALKWAYS.md](WALKWAYS.md)). It has random numbers of its own, so nothing else about a castle changes.
+
+## What comes out
+
+- **Rooms, openings and stairs** below ground are in the plan's own lists, on floor 0 and, under that, floor −1. A floor's height is (floor − 1) × 2 units, as over the ground. `plan.floors` still starts at floor 1: whatever is on no list below it is earth.
+- **`plan.underground`** is there only in a castle that asks for floors below ground:
+  - `lowest`: the lowest floor with a room on it. It is 1 if there was no space for any.
+  - `sunkenHalls`: each hall, how deep it is, and the cell of each flight of steps with its door's edge.
+  - `lightWells`: each one's place and size, the court it opens in and the room under it.
+  - `dips`: which of the `routes` go below ground.
+
+## What there is
+
+| | One floor below | Two |
+|---|---|---|
+| Parts on the first floor below, each with a stair of its own | up to 2 | up to 3 |
+| Parts on the second | | up to 2 |
+| Sunken halls | up to 1 | up to 2 |
+| Light wells | up to 2 | up to 3 |
+| Routes that go down | up to 1 | up to 1 |
+
+With a symmetry each comes with all its images, or not at all, so there can be more.
+
+- **A part** is a passage from the foot of its stair, 3 to 7 cells long, with 2 to 4 rooms along it. A **crypt** (4 to 10 cells) lies right under a great hall or a destination room. A **cellar** has 4 to 7 cells and a **store room** 2 or 3. None is a closet of one cell.
+- **A stair down** is a straight one over two cells. It takes a corner of a chamber, which keeps 3 cells or more, or the whole of a chamber of two cells. With `usual` rooms a chamber may keep one.
+- **A route goes down** by one stair and up by another, through a crypt between them. Each stair is beside the route's corridor or takes a straight stretch of it. What is left of the corridor keeps the rooms that hang on it, and gets a door of its own if both stairs cut it off.
+- **A sunken hall** is a great hall on the ground floor, or a large chamber, whose floor lies half a storey down: 2 m. Inside each of its doors ten steps go down over one cell. Its walls stand as high as before, so its windows are high over its floor and low over the ground outside. It has at least two walls to the open, for those windows.
+- **A light well** is a square opening, 1.8 m across, in the middle of a court's cell, over a room or passage on the first floor below. There is nothing over it, and people can go past it everywhere.
+
+## Promises, each tested
+
+- Nothing over the ground changes, but for the chambers that stairs take a corner of and the corridor of a route that goes down.
+- Every room is still reached, and **there is no new way round**: each part hangs on one stair.
+- The number of separate routes stays exact, and one route still passes over another if one did.
+- Nobody digs under the curtain wall, under a sunken hall, or in or beside a river or a gorge.
+
+## Known limits
+
+- With a quarter turn and `usual` rooms there is seldom a chamber that a stair fits in, so most of those castles have only sunken halls, or nothing.
+- Light wells open in courts, not in the ground outside the walls, where the moat, the road and the gardens are.
+- There is no way out under the walls, and no water gate, yet.

@@ -14,6 +14,7 @@ import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Openi
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
+import { digUnderground } from './underground';
 import { vary } from './vary';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
@@ -65,7 +66,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
     for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
       effort.left -= grandWork;
       const plan = tryFloorPlan(reading.recipe, topology, seed, { radius, edge }, attempt, effort);
-      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
+      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return digUnderground(plan);
     }
   } catch (error) {
     if (!(error instanceof OutOfEffort)) throw error;

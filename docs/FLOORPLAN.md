@@ -12,6 +12,7 @@ The second stage of the [generator](GENERATOR.md): a recipe's [topology](TOPOLOG
 
 - **mirrored**: whether the whole plan is its own image in the mirror through the gate. **core**: with the symmetry degree `core`, the cells where everything is symmetric.
 - **walkways** and **cloisters**: galleries, balconies, outside stairs, and walks round gardens, put on once everything else is done ([WALKWAYS.md](WALKWAYS.md)). A walkway's doors are listed with it, and not in **openings**.
+- **underground**: in a castle that asks for floors below ground, its sunken halls, its light wells and the routes that go down. Its rooms are listed with the others, on floors 0 and −1 ([UNDERGROUND.md](UNDERGROUND.md)).
 - **air**, **arches**, **towers**, **stairwells** and **scales**: the grand things (below). A castle that asks for none has only the air in the upper storeys of its halls.
 
 The footprint is a disc of radius 24 units unless another is asked for (22 to 32). Everything is centred on (0, 0).

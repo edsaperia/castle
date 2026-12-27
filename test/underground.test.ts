@@ -1,0 +1,236 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { planCellsOf, type PlanCell } from '../src/architecture/planCells';
+import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { findCrossings } from '../src/floorplan/crossings';
+import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
+import type { Point } from '../src/grid/grid';
+import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
+import { MOTIONS } from '../src/symmetry/symmetry';
+import { gather, roomAt, spotKey, walkable, walks } from './helpers/floorPlans';
+import { countSeparatePaths, type Edges } from './helpers/separatePaths';
+
+const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
+const CASES: [string, RecipeRequest, number][] = [
+  ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 1], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 9], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
+  ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 9], ['one across a gorge', { ...VALLEY, siteKind: 'gorge', floorsBelow: 2 }, 4],
+  ['a plain one', { floorsBelow: 1 }, 1], ['a plain one with two floors', { floorsBelow: 2 }, 3], ['a mirrored one', { symmetry: 'mirror', floorsBelow: 2 }, 9],
+  ['one that turns by quarters', { symmetry: 'quarterTurn', pathsToTopRoom: 4, floorsBelow: 2 }, 10], ['one of two floors', { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 0, floorsBelow: 2 }, 5],
+];
+
+const BELOW: readonly Room['kind'][] = ['crypt', 'cellar', 'storeRoom'];
+
+/** Ways to walk, by the doors of walkways too: from one door of each to its others, or from its court. */
+function allWalks(plan: FloorPlan): Edges {
+  return [...walks(plan), ...plan.walkways.flatMap(({ kind, over, doors }) => {
+    const ends = doors.map(({ floor, between: [cell] }) => spotKey({ floor, cell }));
+    const court = kind === 'outsideStair' ? [spotKey({ floor: 1, cell: plan.rooms.find(({ id }) => id === over)!.cells[0] })] : [];
+    const all = [...court, ...ends];
+    return all.slice(1).map((end) => [all[0], end] as const);
+  })];
+}
+
+/** The same between rooms, and how many ways round there are: ways that could each be shut with every room still reached. */
+function waysRound(plan: FloorPlan): number {
+  const at = roomAt(plan);
+  // A stairwell's upper storeys are air, but for the landings that the flights reach.
+  const edges = gather(allWalks(plan), (key) => at.get(key)!.id);
+  const nodes = new Set(edges.flat());
+  let parts = 0;
+  const seen = new Set<string>();
+  for (const node of nodes) if (!seen.has(node)) { parts++; for (const one of walkable(edges, node)) seen.add(one); }
+  return edges.length - nodes.size + parts;
+}
+
+describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
+  let plan: FloorPlan;
+  /** The same castle with nothing below it. */
+  let bare: FloorPlan;
+  let cells: ReadonlyMap<string, PlanCell>;
+  let at: Map<string, Room>;
+  let below: Room[];
+  beforeAll(() => {
+    bare = firstPlan({ ...recipe, floorsBelow: 0 }, seed);
+    plan = firstPlan(recipe, bare.seed);
+    cells = planCellsOf(plan.floors[0].cuts);
+    at = roomAt(plan);
+    below = plan.rooms.filter(({ floor }) => floor < 1);
+  });
+  const isNextTo = (one: string, other: string) => cells.get(one)!.sides.some(({ beyond, length }) => beyond === other && length > 0.99);
+  const spread = (own: readonly string[]) => {
+    const seen = new Set([own[0]]);
+    for (const here of seen) for (const { beyond, length } of cells.get(here)!.sides) if (beyond !== undefined && length > 0.99 && own.includes(beyond)) seen.add(beyond);
+    return seen.size;
+  };
+
+  it('there are rooms, no lower than was asked for', () => {
+    expect(below.length).toBeGreaterThan(3);
+    expect(below.some(({ kind }) => BELOW.includes(kind))).toBe(true);
+    expect(plan.underground!.lowest).toBe(Math.min(...below.map(({ floor }) => floor)));
+    expect(plan.underground!.lowest).toBeGreaterThanOrEqual(1 - recipe.floorsBelow!);
+  });
+
+  it('nothing over the ground is changed, but for the chambers that stairs take a corner of and the corridor of a route that goes down', () => {
+    const { rooms: _rooms, openings: _openings, stairs: _stairs, routes: _routes, recipe: _recipe, underground: _underground, ...rest } = plan;
+    const { rooms, openings: __openings, stairs, routes, recipe: __recipe, ...same } = bare;
+    expect(rest).toEqual(same);
+    const now = new Map(plan.rooms.map((room) => [room.id, room]));
+    const changed = rooms.filter((room) => JSON.stringify(now.get(room.id)) !== JSON.stringify(room));
+    expect(changed.filter(({ kind, floor, place }) => floor !== 1 || place !== null || kind !== 'chamber' && kind !== 'corridor')).toEqual([]);
+    // What a stair leaves of a chamber is no closet, in a castle that has none.
+    if (recipe.roomSizes) for (const { id, kind } of changed) if (kind === 'chamber' && now.has(id)) expect(now.get(id)!.cells.length).toBeGreaterThan(2);
+    // A corridor is only the route's own.
+    if (plan.underground!.dips.length === 0) expect(changed.filter(({ kind }) => kind === 'corridor')).toEqual([]);
+    expect(plan.stairs.slice(0, stairs.length)).toEqual(stairs);
+    routes.forEach((route, i) => { if (!plan.underground!.dips.includes(i)) expect(plan.routes[i]).toEqual(route); });
+  });
+
+  it('each cell is in one room, under a room or a court, and never under the curtain wall or by a river or a gorge', () => {
+    const solid = new Set(plan.floors[0].solid);
+    const { angle, halfWidth } = plan.channel ?? { angle: 0, halfWidth: -1 };
+    const isWet = (id: string) => { const [x, y] = cells.get(id)!.centre; return Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) < halfWidth; };
+    const taken = new Set<string>();
+    for (const { id, floor, floorsHigh, cells: own } of below) {
+      for (let on = floor; on < Math.min(1, floor + floorsHigh); on++) for (const cell of own) {
+        expect(taken.has(`${on} ${cell}`), `${id} ${cell}`).toBe(false);
+        taken.add(`${on} ${cell}`);
+        expect(at.get(`1/${cell}`), `over ${id}`).toBeDefined();
+        expect(solid.has(cell)).toBe(false);
+        expect([cell, ...cells.get(cell)!.sides.flatMap(({ beyond }) => beyond ?? [])].some(isWet), id).toBe(false);
+      }
+    }
+  });
+
+  it('its rooms hang together, and none but a passage is a closet', () => {
+    for (const { id, kind, cells: own, floor } of below) {
+      expect(spread(own), id).toBe(own.length);
+      if (BELOW.includes(kind)) expect(own.length, id).toBeGreaterThan(1);
+      const inside = plan.openings.filter((one) => one.floor === floor && one.kind === 'open' && one.between.every((cell) => own.includes(cell)));
+      if (kind !== 'straightStair') expect(inside.length, id).toBe(own.flatMap((cell, i) => own.slice(i + 1).filter((other) => isNextTo(cell, other))).length);
+    }
+    for (const { floor, kind, between: [one, other] } of plan.openings) expect(kind === 'open', `${one} ${other} on ${floor}`).toBe(at.get(`${floor}/${one}`) === at.get(`${floor}/${other}`));
+  });
+
+  it('every stair runs straight from a door at its head to one at its foot', () => {
+    const added = plan.stairs.slice(bare.stairs.length);
+    expect(added.length).toBeGreaterThan(0);
+    for (const { kind, room, bottom, top } of added) {
+      expect(kind).toBe('straight');
+      const own = plan.rooms.find(({ id }) => id === room)!;
+      const foot = own.cells.find((cell) => cell !== top.cell)!;
+      const doorOf = (floor: number, cell: string) => {
+        const doors = plan.openings.filter((one) => one.floor === floor && one.kind !== 'open' && one.between.includes(cell));
+        expect(doors, `${room} on ${floor}`).toHaveLength(1);
+        return cells.get(doors[0].between.find((id) => id !== cell)!)!.centre;
+      };
+      expect(own).toMatchObject({ kind: 'straightStair', floor: bottom.floor, floorsHigh: 2 });
+      const line = [doorOf(top.floor, top.cell), cells.get(top.cell)!.centre, cells.get(foot)!.centre, doorOf(bottom.floor, foot)];
+      const steps = line.slice(1).map(([x, y], i): Point => [x - line[i][0], y - line[i][1]]);
+      for (const [dx, dy] of steps) expect(Math.hypot(dx - steps[0][0], dy - steps[0][1])).toBeLessThan(1e-6);
+    }
+  });
+
+  it('every room can still be reached, by no more ways round than before', () => {
+    const [seen, before] = [plan, bare].map((one) => walkable(allWalks(one), spotKey(one.gate)));
+    const isReached = (reached: Set<string>, { floor, floorsHigh, cells: own }: Room) => own.some((cell) => Array.from({ length: floorsHigh }, (_, i) => `${floor + i}/${cell}`).some((key) => reached.has(key)));
+    const known = new Set(bare.rooms.filter((room) => !isReached(before, room)).map(({ id }) => id));
+    expect(plan.rooms.filter((room) => !known.has(room.id) && !isReached(seen, room)).map(({ id }) => id)).toEqual([]);
+    expect(waysRound(plan)).toBe(waysRound(bare));
+  });
+
+  it('there are just as many separate routes, and each can be walked', () => {
+    const [hall, top] = (['gateHall', 'topRoom'] as const).map((kind) => plan.rooms.find((room) => room.kind === kind)!.id);
+    expect(countSeparatePaths(gather(walks(plan), (key) => at.get(key)!.id), hall, top)).toBe(plan.recipe.pathsToTopRoom);
+    const steps = new Set(walks(plan).flatMap(([a, b]) => [`${a} ${b}`, `${b} ${a}`]));
+    const used = new Map<string, number>();
+    plan.routes.forEach((route, i) => {
+      expect([route[0], route.at(-1)]).toEqual([{ floor: 1, cell: plan.gate.cell }, { floor: plan.crown.floor, cell: plan.crown.cell }]);
+      route.slice(1).forEach((spot, k) => expect(steps.has(`${spotKey(route[k])} ${spotKey(spot)}`), `${spotKey(route[k])} to ${spotKey(spot)}`).toBe(true));
+      for (const spot of route) {
+        const room = at.get(spotKey(spot))!;
+        if (room.id === hall || room.id === top) continue;
+        expect(used.get(spotKey(spot)) ?? i).toBe(i);
+        used.set(spotKey(spot), i);
+      }
+      expect(route.some(({ floor }) => floor < 1)).toBe(plan.underground!.dips.includes(i));
+    });
+  });
+
+  it('one route still passes over another, if one did', () => {
+    if (findCrossings(bare).length > 0) expect(findCrossings(plan).length).toBeGreaterThan(0);
+  });
+
+  it('a sunken hall has steps down inside each door, a floor that hangs together, and walls to the open for its high windows', () => {
+    for (const { room, depth, steps } of plan.underground!.sunkenHalls) {
+      const hall = plan.rooms.find(({ id }) => id === room)!;
+      expect(depth).toBe(1);
+      expect(hall.floor).toBe(1);
+      const doors = plan.openings.filter(({ floor, between }) => floor === 1 && between.filter((cell) => hall.cells.includes(cell)).length === 1);
+      expect(steps.map(({ edge }) => JSON.stringify(edge)).sort()).toEqual(doors.map(({ edge }) => JSON.stringify(edge)).sort());
+      const taken = steps.map(({ cell }) => cell);
+      expect(new Set(taken).size).toBe(taken.length);
+      const floor = hall.cells.filter((cell) => !taken.includes(cell));
+      expect(floor.length).toBeGreaterThan(5);
+      expect(spread(floor)).toBe(floor.length);
+      const solid = new Set(plan.floors[0].solid);
+      const open = hall.cells.flatMap((cell) => cells.get(cell)!.sides.filter(({ beyond, length }) => length > 0.99 && !solid.has(beyond!) && (at.get(`1/${beyond}`)?.openToSky ?? true)));
+      expect(open.length).toBeGreaterThan(1);
+      for (const cell of hall.cells) expect(at.get(`0/${cell}`), 'nothing is dug under it').toBeUndefined();
+    }
+  });
+
+  it('a light well opens in a court under the sky, over its own room, and leaves a way past', () => {
+    const { lightWells } = plan.underground!;
+    for (const { room, court, cell, at: middle, half } of lightWells) {
+      expect(at.get(`0/${cell}`)!.id).toBe(room);
+      expect(at.get(`1/${cell}`)).toMatchObject({ id: court, kind: 'courtyard' });
+      for (let floor = 2; floor <= plan.floors.length; floor++) expect(at.get(`${floor}/${cell}`) ?? plan.floors[floor - 1].solid.find((id) => id === cell)).toBeUndefined();
+      expect(cells.get(cell)!.cell.shape).toBe('tiltedSquare');
+      expect(middle).toEqual(cells.get(cell)!.centre);
+      // At least 1 m between its edge and the cell's, for railings and to pass them.
+      expect(1.7071 / 2 - half).toBeGreaterThan(0.4);
+      const wells = lightWells.map((well) => well.cell);
+      const left = plan.rooms.find(({ id }) => id === court)!.cells.filter((id) => !wells.includes(id));
+      expect(spread(left)).toBe(left.length);
+    }
+  });
+
+  it('it is the same on every side of a symmetry', () => {
+    const { symmetry } = plan.recipe;
+    const imageOf = (motion: (typeof MOTIONS)['none'][number], id: string) => {
+      const [u, v] = id.split(':')[1].split(',').map(Number);
+      const [a, b] = [(u + v) / 2, (v - u) / 2];
+      const [c, d] = [motion.aa * a + motion.ab * b, motion.ba * a + motion.bb * b];
+      return `${(c - d) % 2 === 0 ? 'main' : 'gap'}:${c - d},${c + d}`;
+    };
+    for (const motion of MOTIONS[symmetry]) {
+      for (const { kind, floor, cells: own } of below) expect(at.get(`${floor}/${imageOf(motion, own[0])}`)?.kind).toBe(kind);
+      const wells = plan.underground!.lightWells.map(({ cell }) => cell).sort();
+      expect(wells.map((cell) => imageOf(motion, cell)).sort()).toEqual(wells);
+    }
+  });
+});
+
+describe('floors below ground', () => {
+  it('are none unless they are asked for, and at most two', () => {
+    const plan = firstPlan({}, 1);
+    expect(plan.recipe.floorsBelow).toBe(0);
+    expect('underground' in plan).toBe(false);
+    expect(plan.rooms.every(({ floor }) => floor > 0)).toBe(true);
+    const refusals = (floorsBelow: number) => { const reading = readRecipe({ floorsBelow }); return reading.ok ? [] : reading.refusals; };
+    expect(refusals(-1)).toEqual(['A castle cannot have fewer than 0 floors below ground. This recipe asks for -1.']);
+    expect(refusals(3)).toEqual(['The generator makes at most 2 floors below ground for now. This recipe asks for 3.']);
+  });
+
+  /** What each kind of castle has below ground, over some seeds. */
+  const SEEDS = Array.from({ length: 6 }, (_, i) => i + 1);
+  const plans: FloorPlan[] = [];
+  for (const seed of SEEDS) beforeAll(() => { plans.push(firstPlan({ ...VALLEY, floorsBelow: 2 }, seed)); });
+  it('have crypts, cellars, store rooms, sunken halls, light wells and routes that go down', () => {
+    const count = (least: number, of: (plan: FloorPlan) => number) => expect(plans.reduce((sum, plan) => sum + Number(of(plan) > 0), 0), of.toString()).toBeGreaterThanOrEqual(least);
+    for (const kind of BELOW) count(5, ({ rooms }) => rooms.filter((room) => room.kind === kind).length);
+    count(5, ({ underground }) => Number(underground!.lowest === -1));
+    count(3, ({ underground }) => underground!.sunkenHalls.length);
+    count(3, ({ underground }) => underground!.lightWells.length);
+    count(3, ({ underground }) => underground!.dips.length);
+  });
+});

@@ -83,6 +83,8 @@ export interface CastleRecipe {
   cloisters: number;
   /** They stand where the finished castle has space for them, so its rooms and its routes are the same without. */
   buttresses: ButtressChoice;
+  /** How many floors may have rooms below the ground: crypts, cellars, store rooms, sunken halls and light wells. The rest of the castle is the same without. */
+  floorsBelow: number;
   /** For the terrain; the topology ignores it. */
   siteKind: SiteKind;
   /** The floor plan is the same whatever it is: it is laid out before the finished plan's gates (`src/entrance/`). */
@@ -113,11 +115,12 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   walkways: 'none',
   cloisters: 0,
   buttresses: 'none',
+  floorsBelow: 0,
   siteKind: 'valley',
   entrance: 'plain',
 };
 
-type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters';
+type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
@@ -143,6 +146,7 @@ const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: strin
   towerRise: { name: 'storeys that great towers rise', least: 1, tooFew: 'A great tower rises at least 1 storey over the rest of the castle.', most: 6 },
   stairwells: { name: 'open stairwells', least: 0, tooFew: 'A castle cannot have fewer than 0 open stairwells.', most: 4 },
   descents: { name: 'times a route goes down', least: 0, tooFew: 'A route cannot go down fewer than 0 times.', most: 3 },
+  floorsBelow: { name: 'floors below ground', least: 0, tooFew: 'A castle cannot have fewer than 0 floors below ground.', most: 2 },
   greatArches: { name: 'great arches', least: 0, tooFew: 'A castle cannot have fewer than 0 great arches.', most: 8 },
   scales: { name: 'scales', least: 1, tooFew: 'A castle has its own shape at 1 scale at least.', most: 3 },
   magic: { name: 'steps of magic', least: 0, tooFew: 'Magic cannot be less than 0.', most: 3 },
