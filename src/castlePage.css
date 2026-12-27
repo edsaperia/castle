@@ -8,8 +8,8 @@
 #options {
   position: fixed;
   z-index: 3;
-  top: calc(8px + env(safe-area-inset-top));
-  right: calc(8px + env(safe-area-inset-right));
+  top: calc(8px + var(--safe-top));
+  right: calc(8px + var(--safe-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -54,7 +54,7 @@ body #options #controls {
   /* A phone held sideways has little height, and Safari's own bars take some of it. */
   flex-wrap: nowrap;
   justify-content: flex-start;
-  max-height: calc(100dvh - 72px);
+  max-height: calc(var(--drawn-high) - 72px);
   overflow-y: auto;
 }
 
@@ -105,8 +105,8 @@ body #options #controls[hidden] {
 body.drawing #making {
   top: auto;
   right: auto;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + var(--safe-bottom));
+  left: calc(16px + var(--safe-left));
   transform: none;
   padding: 8px 12px;
   border: 1px solid #dbe9f5;
@@ -117,8 +117,8 @@ body.drawing #making {
 
 #chooser {
   box-sizing: border-box;
-  width: min(680px, calc(100% - 24px));
-  max-height: calc(100% - 24px);
+  width: min(680px, calc(var(--drawn-wide) - 24px));
+  max-height: calc(var(--drawn-high) - 24px);
   padding: 16px;
   border: 0;
   border-radius: 12px;
@@ -250,8 +250,8 @@ body:has(#diagnostic) #making {
 #diagnostic {
   position: fixed;
   z-index: 4;
-  top: calc(4px + env(safe-area-inset-top));
-  left: calc(4px + env(safe-area-inset-left));
+  top: calc(4px + var(--safe-top));
+  left: calc(4px + var(--safe-left));
   box-sizing: border-box;
   max-width: min(440px, 60%);
   margin: 0;
@@ -269,7 +269,7 @@ body:has(#diagnostic) #making {
 #copy-by-hand {
   position: fixed;
   z-index: 6;
-  inset: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  inset: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -355,6 +355,18 @@ body:has(#diagnostic) #making {
   touch-action: pan-y;
 }
 
+/* On a page drawn sideways the sliders are moved by src/player/turnedSliders.ts. A browser counts the ways of a drag by the
+   glass, so there the page's up and down is across. The same words as in walkPage.css. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #sensitivities {
+    touch-action: pan-x;
+  }
+
+  #sensitivities input[type='range'] {
+    pointer-events: none;
+  }
+}
+
 #view-kind .tick,
 #sensitivities .tick {
   justify-content: flex-start;
@@ -390,8 +402,8 @@ body:has(#diagnostic) #making {
   body:not(.making) #jump {
     position: fixed;
     z-index: 2;
-    right: calc(12px + env(safe-area-inset-right));
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: calc(12px + var(--safe-right));
+    bottom: calc(12px + var(--safe-bottom));
     display: block;
     width: 56px;
     height: 56px;
@@ -410,15 +422,15 @@ body:has(#diagnostic) #making {
   }
 
   body:not(.making) #jump {
-    right: calc(12px + 56px + 10px + env(safe-area-inset-right));
+    right: calc(12px + 56px + 10px + var(--safe-right));
   }
 
   body.playing:not(.making) #crouch {
-    right: calc(12px + 2 * 56px + 2 * 10px + env(safe-area-inset-right));
+    right: calc(12px + 2 * 56px + 2 * 10px + var(--safe-right));
   }
 
   body.playing:not(.making) #jump {
-    right: calc(12px + 3 * 56px + 3 * 10px + env(safe-area-inset-right));
+    right: calc(12px + 3 * 56px + 3 * 10px + var(--safe-right));
   }
 
   body:not(.making) #crouch.held {

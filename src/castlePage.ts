@@ -22,6 +22,7 @@ import { createFoxMotion, type FoxMotion } from './player/foxMotion';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { LIMITS, type ViewKind } from './player/settings';
+import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
@@ -41,7 +42,7 @@ const fullScreen = element<HTMLButtonElement>('#full-screen');
 const making = element('#making');
 const link = element<HTMLAnchorElement>('#this-castle');
 
-const { controls, settings, set } = setUpControls(canvas);
+const { controls, page, settings, set } = setUpControls(canvas);
 const asked = readAddress(location.search);
 const workshop = createWorkshop();
 /** The trial gameplay, off unless `?play` or the player turns it on (src/prototypes/). */
@@ -303,6 +304,7 @@ for (const name of ['look', 'move'] as const) {
     show();
   });
 }
+setUpTurnedSliders(element('#sensitivities'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));
@@ -466,7 +468,7 @@ function report(): string {
     sky: sky ? `${sky.season}, ${sky.weather}, ${sky.hour.toFixed(1)} h` : 'none yet',
     pitch: walk?.player.pitch ?? 0, lookTouch: controls.lookPad.touch, settings, lastWalk: walkRecord.read(now / 1000),
     touches: controls.touches.map(({ words, at }) => ({ words, ago: (now - at) / 1000 })),
-    screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
+    screen: `${screen.width} by ${screen.height} at ${devicePixelRatio}, page ${innerWidth} by ${innerHeight}${page.isTurned ? ' drawn sideways' : ''}, ${screen.orientation?.type ?? 'way up not known'}, ${isOnHomeScreen ? 'home-screen app' : 'in the browser'}`,
   });
 }
 const copyBox = createCopyBox(element('#copy-by-hand'));

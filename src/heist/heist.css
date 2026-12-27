@@ -2,9 +2,9 @@
 #heist {
   position: fixed;
   z-index: 2;
-  top: calc(10px + env(safe-area-inset-top));
-  left: calc(10px + env(safe-area-inset-left));
-  max-width: min(440px, 52vw);
+  top: calc(10px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  max-width: min(440px, 0.52 * var(--drawn-wide));
   padding: 8px 12px 9px;
   border-radius: 8px;
   background: rgb(36 32 28 / 72%);
