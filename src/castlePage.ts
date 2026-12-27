@@ -267,7 +267,7 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
     const standing = { ...placePlayer(at.x, at.y, at.z, at.yaw), standing: true, vx: cast?.vx ?? 0, vz: cast?.vz ?? 0 };
     one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? does);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
-    one.figure.apply(one.motion.pose(cast?.pose?.(one.motion.pose())));
+    one.figure.apply(one.motion.pose());
   }
 }
 /** How much nearer things look aiming down the sights, and how much they look so now. */

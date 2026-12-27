@@ -137,7 +137,7 @@ const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get(
 
 /** Somebody behind bars sees so far, 12 m, and past their own door; and waves for so long, in every so many seconds. */
 const [SEES, THROUGH] = [6, 0.7];
-const WAVES = { for: 1.6, every: 3.4 } as const;
+const WAVES = { for: 1.8, every: 4.6 } as const;
 
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
@@ -321,7 +321,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever was locked up here, once they are out. */
   const sprung = (): CrewName | undefined => (plan?.friend && castle?.dungeon && !prisoners.has(plan.friend) ? plan.friend : undefined);
 
-  /** Those behind bars who see the player come: they turn to them, wave, and the first time, whisper. */
+  /** Those behind bars who see the player come: they wave, and the first time, whisper. */
   function lookOut(player: Player, seconds: number) {
     waved += seconds;
     for (const [who] of prisoners) {
@@ -335,12 +335,18 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const past = Math.min(far, THROUGH);
       const isHidden = far > past && castle!.level.cast?.(at.x + ux * past, at.y + 0.6, at.z + uz * past, ux, 0, uz, far - past) !== undefined;
       if (isHidden) { seenBy.delete(who); continue; }
-      spots.set(who, { ...at, yaw: Math.atan2(-dx, -dz) });
       if (!seenBy.has(who)) waved = 0;
       seenBy.add(who);
       if (!whispered.has(who)) line = { who, words: WHISPERS[who] };
       whispered.add(who);
     }
+  }
+
+  /** Holding on to the bars, until the door begins to go; and to whoever they see, waving through them. */
+  function behindBars(who: CrewName): Doing {
+    if (castle!.dungeon!.cells[prisoners.get(who)!].door.share > 0) return { feels: 'delighted' };
+    if (!seenBy.has(who)) return { play: 'behind bars' };
+    return { feels: 'delighted', play: waved % WAVES.every < WAVES.for ? 'waves through' : 'behind bars' };
   }
 
   /** The things picked up so far. */
@@ -414,6 +420,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!outs.length) clock = { ...clock, state: 'done' };
     else if (isBlown) clock = { ...clock, state: 'running', elapsed: 0 };
     [offer, guiding] = [undefined, undefined];
+  }
+
+  /** The end of the heist, after a beat: each who is still inside is seen to get away. */
+  function getAway(beat: number, player: Player) {
+    if (!playing) return;
+    const others = [...spots.keys()].filter((who) => who !== playing && !away.has(who) && !prisoners.has(who));
+    changing = { beat, player, isOn: false, end: { who: leaving ? [playing, ...others] : [...others, playing], isOver: false } };
+    arrived = undefined;
   }
 
   /** At the end, what was got away with and what was left. */
@@ -722,8 +736,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     tryCut,
     others() {
-      const isWaving = waved % WAVES.every < WAVES.for;
-      return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) && seenBy.has(who) ? { doing: { feels: 'delighted', ...(isWaving ? { play: 'wave on' } : {}) } as Doing } : {}) }));
+      return [...spots].filter(([who]) => who !== playing && !away.has(who)).map(([who, at]) => ({ who, at, ...(prisoners.has(who) ? { doing: behindBars(who) } : {}) }));
     },
     takeLine() {
       const said = line;
@@ -827,7 +840,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const end = offer.out.path.at(-1)!;
         const isAtTheWayOut = offer.byOut.at === offer.byOut.segments.length - 1 && Math.hypot(graph!.x[end] - player.x, graph!.y[end] + player.z) <= OUT_REACH;
         const [isOut, isDeeper] = [(offer.byOut.at > 0 && offer.byDeeper.at === 0) || isAtTheWayOut, offer.byDeeper.at > 0 && offer.byOut.at === 0];
-        if (isOut) leave(false);
+        if (isOut) {
+          leave(false);
+          // Nobody has any way left to go: they get away from where they are.
+          if (clock.state === 'done') return getAway(Math.max(0, clock.beat - 1), player);
+        }
         else if (isDeeper) [offer, guiding, hasOffered] = [undefined, undefined, true];
         else {
           const way = offerWay(offer.byOut, offer.byDeeper, offer.outBy, offer.deeperTo);
@@ -887,10 +904,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         cue('arrived');
         // The end of the heist: each of them getting away, whoever has the crown last, but for those already seen to.
         if (clock.state === 'done' && playing) {
-          const others = [...spots.keys()].filter((who) => who !== playing && !away.has(who) && !prisoners.has(who));
-          changing = { beat: beatBefore, player, isOn: false, end: { who: leaving ? [playing, ...others] : [...others, playing], isOver: false } };
-          arrived = undefined;
-          return;
+          return getAway(beatBefore, player);
         }
         // The end of a round, and another after it: the offer to leave or go deeper.
         if (clock.state === 'running' && !leaving && isRoundEnd(plan, beatBefore)) offer = offerAfter(beatBefore, player);

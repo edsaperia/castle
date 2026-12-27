@@ -6,8 +6,10 @@ import { bothLevels, buildLand, buildStone, planFor, type Outdoors, type Planned
 import { openDungeon, withDungeonWays, type Dungeon } from '../src/castle/dungeon';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { checkPlan } from '../src/heist/checkPlan';
+import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
+import { metres } from '../src/scale';
 import { NAMES } from '../src/heist/crewNames';
+import { checkPlan } from '../src/heist/checkPlan';
 import { atTheBars, comingOut, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
@@ -117,6 +119,9 @@ describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as con
     // And whoever is let out can walk from behind the bars to where they go on from, and back out of the jail.
     const { from, to, stands } = comingOut(dungeon, friend!, level);
     expect(from).toEqual(atTheBars(dungeon, friend!.cell, level));
+    // Their paws are on the bars, and the two are as far apart as a hug is made for.
+    expect(Math.hypot(from.x - door.x, from.z - door.z)).toBeCloseTo(metres(BARS_AHEAD), 6);
+    expect(Math.hypot(to.x - stands.x, to.z - stands.z)).toBeCloseTo(metres(HUG_APART), 6);
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
     expect(() => goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands), at(friend!.node), ...[...path].reverse().map(at)])).not.toThrow();
   });

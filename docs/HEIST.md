@@ -190,6 +190,18 @@ The results, round by round, are on PR #110.
 
 What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many places to tell one by, and the camera shows mostly wall on a spiral stair.
 
+## Springing a friend
+
+Ed, 2026-12-27: "we start with fox, he springs mouse from the mouse castle to join the crew, etc?" A recipe with `frees` (`mouse`, `bat` or `dachshund`; in an address `&frees=mouse`) has somebody locked up in its [dungeon](UNDERGROUND.md), and **round 1 ends in that jail**. The first three castles of the campaign ask for it. Other recipes have `null`, and their heists are as they were.
+
+- **Seeing them:** they hold on to the bars, and wave through them to whoever comes within 12 m and in sight; the first time, they whisper (*"“Psst! In here!” whispers Mouse."*).
+- **Letting them out** (`friend.ts`): by walking up to things and nothing more. Within 1.1 m of the ring of keys it is taken; then within 1.3 m of the door it swings open in 1.1 s. The line says which is next: *"find the keys, and let Mouse out"*, *"you have the keys. Now Mouse’s door"*. The keys hang on the gaoler's board, or on the bars beside the first cell where there was no wall for one. What opens a cell knows nothing of who is in it, so that one of the crew who is caught can be sprung the same way.
+- **Free:** they walk out, Mouse and Dog hug whoever came and Bat bows ([CREW.md](CREW.md), `hug` and `bow`), they say one line, and a bundle of their things is gone from the gaoler's table. The camera (`shotOfTwo` in `scenes/shots.ts`) looks for a place that sees both faces. Then on the plan their pawn is put down for the first time, over *"Mouse is with us."*, and the offer begins with them: *"Leave now with Mouse, and the silver ewer, worth 10, or …"*.
+- **With the crew:** from that beat on `crewAfter(plan, done)` counts them: a pawn, an escape of their own at the end, and a line at home. They are never asked to walk out. They play the first beat of round 2, from the jail, where that round has more than one (in 226 castles of 240).
+- **Not left behind:** the offer comes only after the jail, so whoever leaves at it, takes the crown or is blown in round 2 has them along. Blown in round 1, they are still inside: `HeistPlay.story.freed` is false, and home says *"Mouse is still in the dungeon."*
+- **In the plan:** a beat of the kind `spring` with `friend: { who, cell, by: 'keys', node }`, and `plan.friend`; `plan.crew` stays those who came in. `checkPlan` knows it.
+- **Every castle has it:** the jail is asked for as a *must*, and a castle that has none is passed over for the next seed's, up to twelve. Of 240 castles, 80 seeds of each of the first three, every one could be won by the player's own movement. That took three things, all only with `frees`: nothing stands in the ways of the jail, a cell high up is never beyond the crown room, and the graph of places goes round a court's outside stair (`navigation.ts`), which had shut the way in 5 castles of 90.
+
 ## The campaign
 
 Seven castles on a road, from small to large, each opened by winning the one before: [CAMPAIGN.md](CAMPAIGN.md). What a heist came to there is `verdictOn` in `src/campaign/verdict.ts`, from this heist's end and its plan.

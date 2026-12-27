@@ -2,7 +2,9 @@
 // castle to join the crew, etc?"). What opens a cell is kept apart from who is in it, so that one of the crew who has
 // been caught can be sprung the same way. Plain rules over the castle's dungeon: play.ts goes by them.
 import type { Dungeon } from '../castle/dungeon';
+import { BARS_AHEAD, HUG_APART } from '../crew/storybook/together';
 import type { Level } from '../player/level';
+import { metres } from '../scale';
 import type { CrewName } from './ask';
 
 /** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board. */
@@ -43,8 +45,8 @@ export interface Freed {
   readonly words: string;
 }
 
-/** How far within the bars they wait, how far before the door they come, and how far beyond that the other stands: the furthest that is free. */
-const [WITHIN, BEFORE, APART] = [0.36, 0.36, [0.52, 0.42, 0.32]];
+/** How far within the bars they wait, for their paws to be on them; and how far before the door the other steps back to, the furthest that is free. They come out to where a hug needs them. */
+const [WITHIN, BACK] = [metres(BARS_AHEAD), [0.86, 0.78, 0.68]];
 /** Half the width that they need. */
 const WIDE = 0.13;
 
@@ -62,8 +64,8 @@ export function comingOut(dungeon: Dungeon, { who, cell }: Pick<Friend, 'who' | 
   const { door } = dungeon.cells[cell];
   const [dx, dz] = [-Math.sin(door.yaw), -Math.cos(door.yaw)];
   const out = (by: number) => ({ x: door.x + dx * by, y: door.y, z: door.z + dz * by });
-  const far = APART.find((one) => { const { x, z } = out(BEFORE + one); return !level.nearest(x, z, door.y + 0.2, door.y + 0.6, WIDE); }) ?? APART.at(-1)!;
-  return { who, from: atTheBars(dungeon, cell, level), to: { ...out(BEFORE), yaw: door.yaw }, stands: { ...out(BEFORE + far), yaw: door.yaw + Math.PI }, side: [dz, -dx], words: THANKS[who] };
+  const far = BACK.find((one) => { const { x, z } = out(one); return !level.nearest(x, z, door.y + 0.2, door.y + 0.6, WIDE); }) ?? BACK.at(-1)!;
+  return { who, from: atTheBars(dungeon, cell, level), to: { ...out(far - metres(HUG_APART)), yaw: door.yaw }, stands: { ...out(far), yaw: door.yaw + Math.PI }, side: [dz, -dx], words: THANKS[who] };
 }
 
 /** Who is glad in which way: the bat is above a hug. */

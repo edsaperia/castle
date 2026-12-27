@@ -16,6 +16,7 @@ import { metres } from '../../scale';
 import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
+import { tallerBy } from '../../crew/storybook/together';
 import { GREETS, type Freed } from '../friend';
 import type { Escape, Escapes } from './escapes';
 import { NAMES } from '../crewNames';
@@ -78,7 +79,7 @@ export interface ScenesPage {
 }
 
 /** Another of the crew in a scene, who walks and acts in it. */
-export interface Cast { readonly who: CrewName; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }; readonly vx: number; readonly vz: number; readonly doing: Doing; readonly pose?: (own: Pose) => Partial<Pose> }
+export interface Cast { readonly who: CrewName; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }; readonly vx: number; readonly vz: number; readonly doing: Doing }
 
 export interface Scenes {
   readonly isPlaying: boolean;
@@ -136,12 +137,8 @@ const AHEAD: Readonly<Record<CrewName, number>> = { fox: metres(0.06), mouse: me
 const [ARMS, BODY] = [[0.4, 0.48, 0.58, 0.7, 0.85].map(metres), 0.14];
 /** Up to it at a walk, in grid units a second, but never for longer than this. */
 const [STEPS, LONGEST] = [0.75, 0.85];
-/** A friend let out, in seconds: the other steps back, they come out, they greet each other, and that is over; they speak from the first of that. */
-const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], meets: [2.05, 2.5], greets: [2.1, 2.7], over: [4.4, 4.9] } as const;
-/** How near they come to each other for a hug: 0.5 m. */
-const HUGS = metres(0.5);
-const HUGGING: readonly [Limb, Limb] = [{ swing: 1.2, spread: 0.45, bend: 0.75 }, { swing: 1.35, spread: 0.35, bend: 0.75 }];
-const BOWING: readonly [Limb, Limb] = [{ swing: 0.7, spread: -0.15, bend: 1.5 }, { swing: -0.5, spread: 0.5, bend: 0.3 }];
+/** A friend let out, in seconds: the other steps back, they come out, and they greet each other, and speak. */
+const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
 /** From one who is away to the next: each of a film's ways in turn. */
@@ -300,35 +297,22 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   const leaning = ({ at }: ThingToTake) => (stand ? Math.min(0.7, Math.max(0, Math.hypot(stand.x - at.x, stand.z - at.z) - ARMS[1]) * 3) : 0);
 
   /** A friend comes out of their cell to whoever let them out, and they greet each other. */
-  function meet(walk: Walk, friend: Freed, t: number, seconds: number) {
-    const { from, to, stands } = friend;
-    const isHug = GREETS[friend.who] === 'hug';
-    const met = ease(within(GREETING.meets, t)) * (1 - ease(within(GREETING.over, t))) * (isHug ? 1 : 0);
-    const greets = ease(within(GREETING.greets, t)) * (1 - ease(within(GREETING.over, t)));
-    // Each goes half of the way that is left between them.
-    const apart = Math.hypot(stands.x - to.x, stands.z - to.z);
-    const nearer = (met * Math.max(0, apart - HUGS)) / 2 / (apart || 1);
-    const [fx, fz] = [to.x + (stands.x - to.x) * nearer, to.z + (stands.z - to.z) * nearer];
-    const [sx, sz] = [stands.x + (to.x - stands.x) * nearer, stands.z + (to.z - stands.z) * nearer];
+  function meet(walk: Walk, { who, from, to, stands, words }: Freed, t: number, seconds: number) {
     const back = ease(within(GREETING.back, t));
-    const [x, z] = [mix(start!.player.x, sx, back), mix(start!.player.z, sz, back)];
+    const [x, z] = [mix(start!.player.x, stands.x, back), mix(start!.player.z, stands.z, back)];
     walk.advance(seconds, STAND_STILL, (player) => ({ ...player, x, z, vx: seconds > 0 ? (x - player.x) / seconds : 0, vz: seconds > 0 ? (z - player.z) / seconds : 0, standing: true }));
     facing = start!.facing + wrap(stands.yaw - start!.facing) * ease(within([0, 0.7], t));
-    doing = { feels: 'delighted' };
     const comes = within(GREETING.comes, t);
-    const at = { x: mix(from.x, fx, comes), y: to.y, z: mix(from.z, fz, comes), yaw: from.yaw + wrap(to.yaw - from.yaw) * ease(within([0.2, 0.8], t)) };
-    const by = seconds > 0 && cast ? [(at.x - cast.at.x) / seconds, (at.z - cast.at.z) / seconds] : [0, 0];
-    cast = { who: friend.who, at, vx: by[0], vz: by[1], doing: { feels: 'delighted' }, pose: (own) => greeting(own, greets, isHug) };
-    holding = { out: 0, up: 0, away: 0 };
-    hugs = isHug ? greets : 0;
-    if (t >= GREETING.greets[0]) say(friend.words, friend.who);
+    const at = { ...to, x: mix(from.x, to.x, comes), z: mix(from.z, to.z, comes) };
+    const [vx, vz] = seconds > 0 && cast ? [(at.x - cast.at.x) / seconds, (at.z - cast.at.z) / seconds] : [0, 0];
+    // Both begin a hug in the same picture. To a bow, the other only looks on.
+    const isMeeting = t >= GREETING.greets;
+    const [play, other] = [GREETS[who], change!.from];
+    const greeting = (one: CrewName, beside: CrewName): Doing => ({ feels: 'delighted', ...(isMeeting && (play === 'hug' || one === who) ? { play, beside: tallerBy(one, beside) } : {}) });
+    doing = greeting(other, who);
+    cast = { who, at, vx, vz, doing: greeting(who, other) };
+    if (isMeeting) say(words, who);
   }
-  /** How far into a hug whoever is played is. */
-  let hugs = 0;
-  const greeting = (own: Pose, k: number, isHug: boolean): Partial<Pose> => {
-    const limbs = isHug ? HUGGING : BOWING;
-    return { lean: own.lean + (isHug ? 0.14 : 0.62) * k, arms: [mixLimb(own.arms[0], limbs[0], k), mixLimb(own.arms[1], limbs[1], k)], head: { ...own.head, pitch: mix(own.head.pitch, isHug ? 0.05 : -0.35, k), roll: isHug ? 0.18 * k : own.head.roll } };
-  };
 
   /** The scene's end, acted. */
   function act(walk: Walk, seconds: number) {
@@ -468,7 +452,6 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get facing() { return facing; },
     get cast() { return cast; },
     pose(own) {
-      if (part === 'closing' && hugs > 0) return greeting(own, hugs, true);
       if (part !== 'closing' || !arms || holding.out <= 0) return undefined;
       const { out, up, away, on = 0 } = holding;
       const both = own.arms.map((arm, i) => mixLimb(mixLimb(mixLimb(arm, arms![i], out), HELD[i], up), AWAY[i], away)).map((arm) => (on > 0 ? mixLimb(arm, on < 0.99 ? CROWNING : { swing: 0.1, spread: 0.12, bend: 0.3 }, ease(on)) : arm));
