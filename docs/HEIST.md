@@ -146,6 +146,10 @@ The results, round by round, are on PR #110.
 
 What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many places to tell one by, and the camera shows mostly wall on a spiral stair.
 
+## The campaign
+
+Seven castles on a road, from small to large, each opened by winning the one before: [CAMPAIGN.md](CAMPAIGN.md). What a heist came to there is `verdictOn` in `src/campaign/verdict.ts`, from this heist's end and its plan.
+
 ## The heist first, then its castle
 
 Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest." With the heist on, the page makes the seed's heist first, then the castle round it, then the plan from what the castle gave. The same seed gives the same heist again. With it off, a seed's castle is as it always was, so the two are different castles, and the switch in the cog makes the castle anew.

@@ -25,7 +25,7 @@ import { FLIES_FOR, flightTo, onPicture, overhead, type Flight } from './flight'
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
-import { narrate, showOutcome, type Narration } from './narration';
+import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
 import { createWaiting, type Waiting } from './waiting';
@@ -52,6 +52,8 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
+  readonly campaign?: { readonly name: string; toMap(): void; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
 }
@@ -173,7 +175,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     page.sky.set(sky);
   }
 
-  const settings: Setting[] = [
+  const ownControls: Setting = { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() };
+  const { campaign } = page;
+  const settings: Setting[] = campaign ? [{ by: 'plan', name: campaign.name, now: () => 'Back to the map', open: () => campaign.toMap() }, ownControls] : [
     {
       by: 'window', name: 'Hour and weather',
       now: () => {
@@ -204,7 +208,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         return { label, note: `${pace}; ${inHand} s in hand to begin with`, isChosen: page.hardness.now === one, choose: () => page.hardness.set(one) };
       }) }],
     },
-    { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() },
+    ownControls,
   ];
 
   /** Sits everybody down: to plan, or `home` from a heist. */
@@ -252,17 +256,17 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
     tavern!.back(clock.state === 'done' ? taken : []);
-    outcome = showOutcome(whole!, outcomeOf(plan, clock, names, story), [
-      { label: 'Again', choose: again },
-      { label: 'Plan another', choose() {
-        outcome?.remove();
-        outcome = undefined;
-        tavern!.sitDown();
-        go('table');
-        page.another();
-        sitDown();
-      } },
-    ]);
+    const another = () => {
+      outcome?.remove();
+      outcome = undefined;
+      tavern!.sitDown();
+      go('table');
+      page.another();
+      sitDown();
+    };
+    const usual = outcomeOf(plan, clock, names, story);
+    const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }] };
+    outcome = showOutcome(whole!, told, choices);
   }
 
   /** The same heist from its start, on the wall. */

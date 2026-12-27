@@ -12,6 +12,8 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 
 **Home.** After the crown comes the heist's last look at each of the others, and two seconds after the last of them they are back at the table; after leaving at an offer between rounds, or a blown plan scrambled out of, in five seconds ([HEIST.md](HEIST.md), *Rounds*). Whatever was carried out is on the plan, and they are glad. If nothing was, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: what came of it, what was carried out with its worth and the worth of it all, what each of the crew did, and each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
 
+**In the campaign** ([CAMPAIGN.md](CAMPAIGN.md)) the castle, its sky and how hard it is are the map's, so by the plan is only the way back to the map, and at home the stars come first, with *On to* the next castle, *Once more* or *Try again*, and *Back to the map*.
+
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 
 | File | What it is |
