@@ -65,4 +65,7 @@ Each of the campaign's castles has one plant on its outside walls, its house's, 
 - `src/materials/housePlants.ts` says whose is which and paints each plant's sheet, four seasons of it, as large as the mixture's sheet, whose place it takes. `src/castle/housePlants.ts` grows them.
 - They start by the front gate and go on all round the castle, in some courts too. They do not ask which way is north.
 - They keep off windows, ways, slits, banners, lanterns, the brackets of balconies, and the wall that a heist's climber goes up.
+- Foxhall's vine nearest the front gate has a lantern of its own under its arm (`plantLantern` in `src/castle/lamps.ts`), for its leaves are lost in the dark otherwise.
+- The house is read from the plan's recipe, and not by the seed: a seed without a floor plan hands its castle on to the next one, which the stone's thread has not been told the house of.
+- In winter the ivy keeps its leaves, with snow on them, and the brambles some of theirs. The others are bare wood with hips or berries.
 - Checked by `test/housePlants.test.ts`.
