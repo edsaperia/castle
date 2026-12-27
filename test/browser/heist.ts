@@ -47,8 +47,11 @@ await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist
 await picture('heist-0-the-road-later');
 step('a few seconds on, the words fade from the road');
 
-// Into the gate hall: the clock starts.
-const firstWords = await heist<string>('heist.plan.beats[0].stages[0].words');
+// Into the gate hall: the clock starts. The cues for sounds are listened for from here on.
+await page.evaluate(() => {
+  (window as any).heard = [];
+  addEventListener('heist-cue', (event) => (window as any).heard.push((event as CustomEvent).detail));
+});
 const intoTheGateHall = () => page.evaluate(() => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const [x, y] = castle().dressed.storeys.cells.get(castle().plan.gate.cell).centre;
@@ -56,23 +59,64 @@ const intoTheGateHall = () => page.evaluate(() => {
 });
 await intoTheGateHall();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
-await page.waitForFunction((first: string) => document.querySelector('#heist')!.textContent!.includes(first), firstWords, { timeout: 10_000 });
+await page.waitForFunction(() => /\b(into|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
+assert.match(await page.textContent('#heist .heist-clock') as string, /^Beat 1 of \d+: to /);
 await picture('heist-1-at-the-gate');
-step(`at the gate the clock starts, and the words come back with the first stage: "${firstWords}"`);
-// Into the first stage's room: the line goes on to the next stage.
-const stages = await heist<{ room: string; words: string }[]>('heist.plan.beats[0].stages');
-if (stages.length >= 2) {
-  await page.evaluate((room: string) => {
-    const { castle, placePlayer } = (window as any).castleChecks;
+step(`at the gate the clock starts, and the words come back with the first line, and where the beat goes: "${await page.textContent('#heist .heist-line')}" / "${await page.textContent('#heist .heist-clock')}"`);
+/** Puts the player in the middle of a cell of a room, on a floor. */
+const intoRoom = (room: string, floor?: number) => page.evaluate(([room, floor]: [string, number | undefined]) => {
+  const { castle, placePlayer } = (window as any).castleChecks;
+  const { storeys } = castle().dressed;
+  const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
+  const [x, y] = storeys.cells.get(own.cells[0]).centre;
+  placePlayer(x, ((floor ?? own.floor) - 1) * 2 + 0.02, -y, 0);
+}, [room, floor] as [string, number | undefined]);
+let isWrongTried = false;
+// Into the next room of the way: the step is ticked.
+const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
+if (segments.length >= 3) {
+  await intoRoom(segments[1].room, segments[1].floor);
+  // Read as it shows: it is gone again after a few seconds.
+  const ticked = await (await page.waitForFunction(() => {
+    const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
+    return done.startsWith('✓ ') && `"${done}", then "${next}"`;
+  }, null, { timeout: 10_000 })).jsonValue();
+  await picture('heist-1-a-step-ticked');
+  step(`in the next room of the way, the step is ticked: ${ticked}`);
+  // Into a room off the way, next to one on it: said at once, and how to put it right. The first room on the way, after
+  // the one just entered, with a way out that is off the way; the player is taken there room by room, then off.
+  const { k, off } = await page.evaluate((segments: { room: string; floor: number }[]) => {
+    const { castle } = (window as any).castleChecks;
     const { storeys } = castle().dressed;
-    const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
-    const [x, y] = storeys.cells.get(own.cells[0]).centre;
-    placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
-  }, stages[0].room);
-  await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), stages[1].words, { timeout: 10_000 });
-  await picture('heist-1-the-next-stage');
-  step(`in the first stage's room, the line goes on: "${stages[1].words}"`);
+    const rooms = new Set(segments.map(({ room }) => room));
+    for (let k = 1; k < segments.length - 1; k++) {
+      const here = segments[k];
+      if (storeys.plan.rooms.find(({ id }: { id: string }) => id === here.room)?.kind.startsWith('stair')) continue;
+      for (const { floor, between } of storeys.plan.openings) {
+        if (floor !== here.floor) continue;
+        const [a, b] = between.map((cell: string) => storeys.at(floor, cell));
+        if (!a?.id || !b?.id) continue;
+        if (a.id === here.room && !rooms.has(b.id) && b.kind !== 'courtyard') return { k, off: b.id as string };
+        if (b.id === here.room && !rooms.has(a.id) && a.kind !== 'courtyard') return { k, off: a.id as string };
+      }
+    }
+    return { k: 0, off: undefined };
+  }, segments);
+  for (let i = 2; i <= k; i++) {
+    await intoRoom(segments[i].room, segments[i].floor);
+    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.guiding.at === i, i, { timeout: 10_000 });
+  }
+  if (off) {
+    await intoRoom(off, segments[k].floor);
+    isWrongTried = true;
+    const wrong = await (await page.waitForFunction(() => {
+      const words = document.querySelector('#heist .heist-line.is-wrong')?.textContent ?? '';
+      return words.startsWith('Not that way.') && words;
+    }, null, { timeout: 10_000 })).jsonValue();
+    await picture('heist-1-the-wrong-way');
+    step(`in a room off the way: "${wrong}"`);
+  }
 }
 
 // Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
@@ -91,10 +135,18 @@ for (let i = 0; i < count; i++) {
     isThingSeen = true;
   }
   await placeAt(end);
+  if (i === 0) {
+    // The place reached said bigger, for a moment: read as it shows.
+    const arrived = await (await page.waitForFunction(() => {
+      const words = document.querySelector('#heist .heist-arrived')?.textContent ?? '';
+      return words.startsWith('✓ ') && words;
+    }, null, { timeout: 10_000 })).jsonValue();
+    step(`a beat's place reached is said bigger: "${arrived}"`);
+  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
   if (i < count - 1) {
-    const next = await heist<string>(`heist.plan.beats[${i + 1}].stages[0].words`);
-    await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), next, { timeout: 10_000 });
+    // The place just reached said bigger, and the next beat's line.
+    await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.startsWith(`Beat ${n} of`), i + 2, { timeout: 10_000 });
     if (i < 2) await picture(`heist-${i + 2}-beat-${i + 2}`);
   }
 }
@@ -119,7 +171,11 @@ const result = await words();
 assert.match(result, /^Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
-step(`each beat's first stage shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
+step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
+// The cues for sounds: a step done, a wrong turn, a place reached.
+const heard = await page.evaluate(() => (window as any).heard as string[]);
+for (const cue of ['right', 'arrived', ...(isWrongTried ? ['wrong'] : [])]) assert.ok(heard.includes(cue), `the cue "${cue}" among ${JSON.stringify(heard)}`);
+step(`the cues for sounds were sent: ${[...new Set(heard)].join(', ')}`);
 
 // Start again, and wait at the gate too long: the plan is blown.
 await page.click('#heist button');

@@ -139,7 +139,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const room = roomOf(player);
       // The clock starts at the gate: on the first step into the castle's own rooms.
       if (clock.state === 'waiting' && room !== undefined) clock = atTheGate(clock);
-      const beatBefore = clock.beat;
+      const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // A thing is taken by walking up to it.
@@ -148,7 +148,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK);
       }
       arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
-      if (clock.beat !== beatBefore || clock.state === 'done') {
+      // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
+      if (wasRunning && (clock.beat !== beatBefore || clock.state === 'done')) {
         // A beat done: its place said for a moment, the bigger moment.
         const place = names!.get(plan.beats[beatBefore].where.room);
         arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
@@ -157,7 +158,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item);
-        const floor = Math.floor(player.y / 2 + 0.2) + 1;
+        // Nearly at a floor's own height: on a stair, the floor is said reached only at its landing.
+        const floor = Math.floor(player.y / 2 + 0.08) + 1;
         const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names! }, guiding, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw }, seconds);
         guiding = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.

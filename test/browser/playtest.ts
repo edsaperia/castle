@@ -104,7 +104,7 @@ createServer((request, response) => {
         // Right is a smaller yaw.
         await page.evaluate((radians: number) => { const { player, face } = (window as any).castleChecks; face(player().yaw - radians); }, (degrees * Math.PI) / 180);
         // The camera comes round behind the fox, while the walk and the clock stay held.
-        await page.waitForTimeout(900);
+        await page.waitForTimeout(1500);
         return answer(`turn ${degrees}`);
       }
       case '/walk': await hold('KeyW', seconds); return answer(`walk ${seconds}`);

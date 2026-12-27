@@ -62,6 +62,8 @@ const isStair = (names: ReadonlyMap<string, NamedRoom>, room: string) => STAIRS.
 const TICKED = 2.5;
 /** Seconds stood still before the line says more, and more again. */
 const HESITANT = [4, 10];
+/** Nearer than this, in grid units, a way out is just here. */
+const CLOSE = 1.6;
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
 const MOVING = 0.15;
 /** Within so many radians of straight ahead is straight on; beyond so many, behind. */
@@ -170,12 +172,17 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   }
   const side = sideOf(bearing(spot, facing, exit));
   const distance = (one: Exit) => Math.hypot(one.x - spot.x, one.y - spot.y);
-  const alike = exits.filter((one) => sideOf(bearing(spot, facing, one)) === side).sort((a, b) => distance(a) - distance(b));
-  const nth = alike.indexOf(exit);
-  const which = alike.length === 1 ? '' : alike.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : `${ORDINALS[nth] ?? 'last'} `;
-  const where = { straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[side];
-  // A stair is named once: "the spiral stair on your right", not "the stair on your right, into a spiral stair".
+  const nounOf = (one: Exit) => noun(one, names.get(one.to));
   const what = kind === 'stair' ? beyond!.short : kind;
+  const where = { straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[side];
+  // Right beside the player: just here.
+  if (distance(exit) < CLOSE && side !== 'behind') return { words: `Just here ${side === 'straight' ? 'ahead' : where}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
+  // Told apart from ways out of the same kind on the same side: by the room beyond, if that is named otherwise, or else by
+  // how near. Never counted among things of other kinds.
+  const alike = exits.filter((one) => nounOf(one) === kind && (kind !== 'stair' || names.get(one.to)?.short === beyond?.short) && sideOf(bearing(spot, facing, one)) === side).sort((a, b) => distance(a) - distance(b));
+  const sameName = alike.filter((one) => one === exit || (names.get(one.to) && beyond && called(names.get(one.to)!, true) === called(beyond, true)));
+  const nth = sameName.indexOf(exit);
+  const which = sameName.length === 1 ? '' : sameName.length === 2 ? (nth === 0 ? 'nearer ' : 'farther ') : nth === 0 ? 'nearest ' : nth === sameName.length - 1 ? 'far ' : `${ORDINALS[nth] ?? 'last'} `;
   const lead = side === 'behind' ? `Turn round: the ${which}${what} behind you` : `The ${which}${what} ${where}`;
   return { words: kind === 'stair' ? `${lead}.` : `${lead}, ${into(beyond, next)}.`, isOne: true };
 }
@@ -197,7 +204,8 @@ function more(guide: Guide, segments: readonly Segment[], at: number, help: numb
   const next = guide.names.get(segments[at + 1]?.room ?? '');
   const after = guide.names.get(segments[at + 2]?.room ?? '');
   const parts: string[] = [];
-  if (next?.landmark && next.isNotable) parts.push(`Look for ${next.landmark}.`);
+  // What to look for, unless the name says it already, or it is a stair, which the line names.
+  if (next?.landmark && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind)) parts.push(`Look for ${next.landmark}.`);
   // Only what is worth naming: "a room" tells nobody anything.
   if (help > 1 && after?.isNotable) parts.push(`After it, ${called(after, true)}.`);
   return parts.length ? ` ${parts.join(' ')}` : '';
@@ -217,7 +225,7 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   const wrong = state.isWrong && next.room === state.cameFrom ? 'Not that way. ' : '';
   // To a stair that climbs: how far, said before it is taken.
   const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}.` : '';
-  const said = climb ? out.words.replace(/\.$/, climb) : out.words;
+  const said = climb ? out.words.replace(/\.$/, out.words.includes(':') ? climb.replace(/^:/, ',') : climb) : out.words;
   return { words: `${wrong}${offHere}${offHere ? said[0].toLowerCase() + said.slice(1) : said}${more(guide, segments, at, help)}`, mood: wrong ? 'wrong' : 'go' };
 }
 
@@ -264,7 +272,8 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
     const entering = { ...now, room: spot.room, cameFrom: before, visits, still: 0, facing: isMoving ? walked : spot.yaw };
     const ahead = now.segments.findIndex((segment, i) => i > now.at && segment.room === spot.room);
     if (ahead >= 0) {
-      now = { ...entering, at: ahead, isWrong: false, ticked: now.words ? { words: now.words, left: TICKED } : undefined };
+      // Ticked: where they went, which they saw, whatever the line last said as they turned.
+      now = { ...entering, at: ahead, isWrong: false, ticked: { words: `${capital(into(guide.names.get(spot.room), spot.room))}.`, left: TICKED } };
       cues.push(ahead === now.segments.length - 1 ? 'arrived' : 'right');
     } else if (now.segments[now.at].room !== spot.room) {
       // Off the way: found again from here. Most often that is back the way they came, and the line says so.

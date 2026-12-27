@@ -312,7 +312,9 @@ describe('the words of a plan', () => {
     told = step(told.state, spotIn(segments[1].room, segments[1].floor));
     expect(told.state.at).toBe(1);
     expect(told.cues).toEqual(['right']);
-    expect(told.state.ticked?.words).toBe(first);
+    // Ticked: where they went, which they saw, rather than the line as it last stood.
+    expect(first).toMatch(/\binto\b|stair/);
+    expect(told.state.ticked?.words).toMatch(/^(Into|Out into|Onto) .+\.$/);
     // Ticked for a moment, then gone.
     told = step(told.state, spotIn(segments[1].room, segments[1].floor), 3);
     expect(told.state.ticked).toBeUndefined();
@@ -344,7 +346,7 @@ describe('the words of a plan', () => {
     const stair = segments[k];
     let told = walkTo(k - 1);
     // Before it: which stair, and how far it goes.
-    expect(told.state.words).toMatch(new RegExp(`spiral stair .*: up ${['', 'one', 'two', 'three'][stair.out - stair.floor]} floors?, to the `));
+    expect(told.state.words).toMatch(new RegExp(`spiral stair.*[:,] up ${['', 'one', 'two', 'three'][stair.out - stair.floor]} floors?, to the `));
     told = step(told.state, spotIn(stair.room, stair.floor));
     expect(told.state.words).toMatch(/^Up a spiral stair: (one|two|three) floors?, to the /);
     expect(told.state.mood).toBe('climb');
@@ -358,20 +360,24 @@ describe('the words of a plan', () => {
     expect(told.cues).toEqual(['wrong']);
     // On the floor to leave by: off here, and by which door.
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out });
-    expect(told.state.words).toMatch(new RegExp(`^Off here, on the ${floorName(stair.out)}: the `));
+    expect(told.state.words).toMatch(new RegExp(`^Off here, on the ${floorName(stair.out)}: (the|just here) `));
   });
 
   it('say more to a player who stands and hesitates', () => {
     const { segments, spotIn, step, walkTo, names } = climbing();
     // A room whose next on the way has something to look for.
-    const k = segments.findIndex((_, i) => i < segments.length - 2 && names.get(segments[i + 1].room)?.isNotable && names.get(segments[i + 1].room)?.landmark && !segments[i].room.startsWith('stair'));
+    const k = segments.findIndex((_, i) => {
+      const next = names.get(segments[i + 1]?.room ?? '');
+      return i < segments.length - 2 && next?.isNotable && next.landmark && !next.name.includes(next.landmark.replace(/^the /, '')) && !next.kind.startsWith('stair') && !segments[i].room.startsWith('stair');
+    });
     expect(k).toBeGreaterThanOrEqual(0);
-    let told = walkTo(k);
+    // Standing: left and right as the player faces now.
+    let told = step(walkTo(k).state, spotIn(segments[k].room, segments[k].floor), 0.5);
     const short = told.state.words;
     expect(short).not.toMatch(/Look for/);
-    for (let s = 0; s < 6; s++) told = step(told.state, spotIn(segments[k].room, segments[k].floor), 1);
+    for (let s = 0; s < 5; s++) told = step(told.state, spotIn(segments[k].room, segments[k].floor), 1);
     expect(told.state.words).toMatch(/Look for /);
-    expect(told.state.words.startsWith(short.replace(/\.$/, ''))).toBe(true);
+    expect(told.state.words, `${short} / ${told.state.words}`).toContain(short.replace(/\.$/, ''));
   });
 
   // An instrument, as the coordinator asked: how often a walker who knows only the words has to guess. Following the
