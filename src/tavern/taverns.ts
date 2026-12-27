@@ -23,6 +23,6 @@ export const TAVERNS: Readonly<Record<TavernName, TavernLook>> = {
   harbour: { words: 'A fishermen’s inn over the water at night, with a porthole, nets, and a red curtain drawn across', burns: { candle: 2.1, fire: 0.9, moon: 2 }, fire: [1, 0.55, 0.22], flickers: 0.3 },
   inn: { words: 'A coaching inn at night, with a fire, socks drying over it, and a coat left over a trunk', burns: { candle: 2, fire: 1, moon: 1.4 }, fire: [1, 0.4, 0.13], flickers: 1 },
   lodge: { words: 'A mountain lodge of logs and furs on a snowy night, with skis on the wall and a carved owl in the clock', burns: { candle: 2, fire: 0.95, moon: 1.8 }, fire: [1, 0.52, 0.2], flickers: 0.5 },
-  hotel: { words: 'The velvet snug of a grand hotel at night, with a chandelier, a duke’s portrait, and a bill that hangs from the table to the floor', burns: { candle: 1.9, fire: 1.3, moon: 1.4 }, fire: [1, 0.66, 0.38], flickers: 0.12 },
+  hotel: { words: 'The velvet snug of a grand hotel at night, with a chandelier, a duke’s portrait, and a bill that hangs from the table and runs along the floor to the door', burns: { candle: 1.9, fire: 1.3, moon: 1.4 }, fire: [1, 0.66, 0.38], flickers: 0.12 },
 };
 export const TAVERN_NAMES = Object.keys(TAVERNS) as TavernName[];

@@ -19,9 +19,9 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Belfry Crag | `corner`: the smoky corner, a roadside alehouse here | Fox and Mouse; Bat after a win | 2 | 475 |
 | Houndsmoor | `shepherds`: whitewash and a good fire, wool on everything, and an empty chair with a fleece over it | Fox, Mouse and Bat; Dog after a win, in the basket that waits | 3 | 462 |
 | Goosemere | `harbour`: a fishermen's inn over the water, with a red curtain across it, an anchor on the plan and an empty lobster pot | all four | 3 | 441 |
-| Peacock Bridge | `inn`: a coaching inn, with a good fire, socks over it, and somebody's coat over a trunk | all four | 4 | 481 |
+| Bearbridge | `inn`: a coaching inn, with a good fire, socks over it, and somebody's coat over a trunk | all four | 4 | 481 |
 | Owlscar | `lodge`: logs, furs and snow, a carved owl in the clock, skis on the wall and a pile of logs | all four | 4 | 435 |
-| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill on the table, which reaches the floor | all four | 5 | 429 |
+| Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill, which hangs from the table and goes on along the floor to the door | all four | 5 | 429 |
 | any other | `corner`: the smoky corner | all four | 2 | 475 |
 
 To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.

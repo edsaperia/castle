@@ -38,11 +38,11 @@ describe('the campaign’s castles', () => {
   });
 
   it('have the ids that players’ stars are kept by: never change one', () => {
-    expect(CASTLES.map(({ id }) => id).sort()).toEqual(['belfry-crag', 'foxhall', 'goosemere', 'houndsmoor', 'mousehold', 'owlscar', 'peacock-bridge']);
+    expect(CASTLES.map(({ id }) => id).sort()).toEqual(['bearbridge', 'belfry-crag', 'foxhall', 'goosemere', 'houndsmoor', 'mousehold', 'owlscar']);
   });
 
   it('have a house each, whose arms are on the map', () => {
-    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank']);
+    expect(CASTLES.map(({ recipe }) => recipe.house)).toEqual(['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank']);
     const beasts = CASTLES.map(({ recipe }) => beastPath(recipe.house));
     expect(new Set(beasts).size).toBe(7);
     // As many dots as the arms themselves have.
@@ -170,6 +170,20 @@ describe('what is kept', () => {
       expect(record.starsOf('mousehold')).toBe(1);
       expect(store.all.get('castle campaign unread')).toBe(text);
     }
+  });
+
+  it('keeps the stars that a castle won under the name it had before', () => {
+    const [bearbridge, owlscar] = CASTLES.slice(4, 6);
+    expect([castleNamed('peacock-bridge'), castleNamed('bearbridge'), castleNamed(null)]).toEqual([bearbridge, bearbridge, undefined]);
+    const store = kept({ mousehold: 1, 'peacock-bridge': 2 });
+    const record = createRecord(store);
+    expect([record.starsOf('bearbridge'), record.furthest]).toEqual([2, owlscar]);
+    // Fewer are not taken, and more are kept under its name now; the old ones stay for an older version.
+    expect([record.won('bearbridge', 1), record.starsOf('bearbridge')]).toEqual([undefined, 2]);
+    expect([record.won('bearbridge', 3), record.starsOf('bearbridge')]).toEqual([undefined, 3]);
+    expect(JSON.parse(store.getItem('castle campaign')!).stars).toEqual({ mousehold: 1, 'peacock-bridge': 2, bearbridge: 3 });
+    const ids = CASTLES.flatMap(({ id, was = [] }) => [id, ...was]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('reads nothing but whole stars from none to three', () => {
