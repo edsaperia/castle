@@ -53,3 +53,13 @@ The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/p
 - Two stops on one floor are often one stretch of corridor apart.
 - Rooms for two of the crew to meet in are there by chance, and there are few.
 - With an ask, a castle may have fewer open stairwells and ways down than its recipe says.
+
+## Grand features
+
+Each of the campaign's castles is to have one thing to be remembered by, with the heist going through it (#213). The recipe's `grandFeature` names it. So far there is one, `great hall`, which Houndsmoor has.
+
+1. **The ask** (`placeFor` in `src/heist/writeAsk.ts`) has one of its stops there, with something to take: the one that is for a great hall already, or else the deepest that is not high up. It says so as a *place* (`CriticalPlace`), whose `by` names that stop.
+2. **The topology** hands on what the stop's room is to be (`Place.stop.is`).
+3. **The floor plan** lays that room out in the feature's own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place: a hall of 15 to 21 cells, two storeys high, or three where a floor is left over it. Where none has a place, it is a stop's usual room. It is a `greatHall` in the finished plan, so it is vaulted, furnished and lit as one.
+
+Of 20 castles of Houndsmoor, 20 have the hall and in all of them somebody's way goes there; in 6, two of the crew's do. The others' halls, on no route, were passed in 3 of 20.

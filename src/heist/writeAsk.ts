@@ -1,8 +1,8 @@
 // The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
-import { DEFAULT_RECIPE, readRecipe, type Captive, type LootChoice, type RecipeRequest } from '../recipe/recipe';
-import type { Climb, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import { DEFAULT_RECIPE, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
+import type { Climb, CriticalPlace, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
@@ -58,11 +58,23 @@ function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPu
 }
 
 /**
+ * The castle's grand feature as a place of the heist's: the room of one of its stops, with something to take. That is the
+ * stop that is for it already, or else the deepest that is not high up, for a hall takes the floors over it.
+ */
+function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): CriticalPlace {
+  const free = stops.filter(({ wayIn, purpose }) => !wayIn && purpose !== 'dungeon' && purpose !== 'crown room');
+  const isLow = ({ where: { height } }: HeistStop) => height === 'ground' || height === 'low';
+  const stop = free.find(({ purpose }) => purpose === is) ?? free.filter(isLow).at(-1) ?? free.at(-1)!;
+  Object.assign(stop, { purpose: is, isOnly: true, thing: THINGS[is], rank: 'must', where: { ...stop.where, height: isLow(stop) ? stop.where.height : 'low' } });
+  return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, least: { squares: [3, 5], high: 2 }, rank: 'must' };
+}
+
+/**
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, feature: GrandFeature = 'none'): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -108,6 +120,7 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       return other;
     });
   });
+  const places = feature === 'none' ? [] : [placeFor(feature, stops)];
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {
@@ -117,7 +130,7 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
     });
   });
-  return { stops, ways, dungeon: true, ...(frees ? { frees } : {}) };
+  return { stops, ways, dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 
 /**
@@ -139,5 +152,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees) };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.grandFeature) };
 }

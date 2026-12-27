@@ -103,13 +103,15 @@ class TopologyMaker {
 
   /** Puts each of the crew's stops on their path, or beside it, and joins the path to the next one before and after a second way. */
   private addStops() {
+    // A place that is a room of somebody's own stop, and no crossing, is what that room is to be.
+    const features = new Map((this.recipe.criticalRoute?.places ?? []).filter(({ is }) => is !== 'crossing').flatMap(({ is, by }) => by.flatMap((use) => ('at' in use ? [[use.at, is] as const] : []))));
     for (const [path, { stops, loops }] of this.crew) {
       const standsAt = new Map<string, Draft>();
       for (const { stop, floor } of stops) {
         const isBeside = BESIDE_THE_WAY.has(stop.purpose);
         const place = this.putOnPath(isBeside ? 'junction' : 'destinationRoom', path, floor, this.onPath[path][floor - 1].length);
         standsAt.set(stop.id, place);
-        const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}) };
+        const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}), ...(features.has(stop.id) ? { is: features.get(stop.id)! } : {}) };
         if (!isBeside) {
           place.stop = own;
           continue;

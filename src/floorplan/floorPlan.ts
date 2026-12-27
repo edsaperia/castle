@@ -8,7 +8,7 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `gateHall`: the hall behind the front gate, where every route starts.
  * - `topRoom`: the special destination room on the top floor, where every route ends.
  * - `destinationRoom`: any other room the topology asks for.
- * - `greatHall`, `chamber`: rooms of the castle's own, on no route. A great hall is two floors high, or up to four in a
+ * - `greatHall`, `chamber`: rooms of the castle's own, on no route, but for a hall that a heist asked for as the castle's grand feature. A great hall is two floors high, or up to four in a
  *   castle of large or grand rooms. There a chamber may also be one that a route goes through (`isWayThrough`).
  * - `towerRoom`: a chamber that is one octagon.
  * - `corridor`: a way between rooms, one cell wide. A junction or waypoint of the topology is one cell of it.

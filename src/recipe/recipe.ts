@@ -53,6 +53,9 @@ export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 
 export type GroundChoice = 'any' | 'green';
 
+/** The grand features that a heist can be made to go through, so far. */
+export type GrandFeature = 'none' | 'great hall';
+
 export type LootChoice = 'chance' | 'everyRound';
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
@@ -120,6 +123,8 @@ export interface CastleRecipe {
   loot: LootChoice;
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
   climbingTower: ClimbingTowerChoice;
+  /** What the castle is to be remembered by (#213). A heist has a stop in it, and its room is laid out for that. Without a heist it makes no difference. */
+  grandFeature: GrandFeature;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -163,6 +168,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   watches: 3,
   loot: 'chance',
   climbingTower: 'none',
+  grandFeature: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -219,6 +225,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
+  grandFeature: { name: 'grand feature', values: ['none', 'great hall'] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },

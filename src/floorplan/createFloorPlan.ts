@@ -153,7 +153,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
-    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
+    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(asked.places ? { places: asked.places } : {}) } };
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
@@ -333,8 +333,11 @@ class Writer {
     const rooms: Room[] = [];
     const purposes = new Map(this.topology.places.flatMap((one) => (one.stop ? [[one.id, one.stop.purpose] as const] : [])));
     /** Each draft room's id. */
-    const names = building.rooms.map(({ kind, floor, floorsHigh, cells, place, connection }): string => {
+    const halls = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great hall' ? [id] : [])));
+    const names = building.rooms.map(({ kind: drafted, floor, floorsHigh, cells, place, connection }): string => {
       if (cells.length === 0) return '';
+      // A stop's room that is the castle's feasting hall is a great hall like any, but that a route goes to it.
+      const kind = drafted === 'destinationRoom' && place !== null && halls.has(place) && floorsHigh > 1 ? 'greatHall' : drafted;
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
       const name = `${kind}-${counts.get(kind)}`;
       const asked = place === null ? undefined : purposes.get(place);
