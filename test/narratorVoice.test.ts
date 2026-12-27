@@ -206,13 +206,13 @@ describe('the narrator', () => {
     narrator.warn('Ten seconds.');
     expect(said).toEqual(['now: Thirty seconds.', 'now: Ten seconds. Brief.']);
   });
-  it('says a scene’s own line at once, over the heist’s, which waits until it is over', () => {
+  it.each([undefined, ''])('says a scene’s own line at once, over the heist’s, which waits until it is over, told by %j', (none) => {
     const { said, narrator } = make();
     narrator.tell('Tonight.');
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.follow(1, { step: 'a', words: 'A.' });
     expect(said).toEqual(['now: Tonight.']);
-    narrator.tell(undefined);
+    narrator.tell(none);
     narrator.follow(1, { step: 'a', words: 'A.' });
     narrator.follow(1, { step: 'a', words: 'A.' });
     expect(said).toEqual(['now: Tonight.', 'hush', 'after: A.']);

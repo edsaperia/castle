@@ -115,7 +115,8 @@ try {
     await until(`checks.heist.clock.beat > ${beat}`, 90_000);
     // The plan is told, and then the way of whoever is next.
     await until(`!checks.heist.isChanging && !checks.minigames.isPlaying && checks.heist.toSay`, 180_000);
-    await page.waitForTimeout(1500);
+    // Slow pictures are slow time: the way is said as soon as a third of a second of play has gone.
+    if (await checks('checks.heist.offer === undefined')) await page.waitForFunction(() => { const { said, plans } = window as any; return !plans.includes(said.at(-1)); }, null, { timeout: 60_000 });
   }
   const { plans, said } = await page.evaluate(() => ({ plans: (window as any).plans, said: (window as any).said })) as { plans: string[]; said: string[] };
   assert.ok(plans.length >= 2);

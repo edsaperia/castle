@@ -25,7 +25,7 @@ export interface Narrator {
   follow(seconds: number, now: ToSay | undefined): void;
   /** Says a warning at once. If it cuts off the heist's line, that is said again after it, briefly. */
   warn(line: string): void;
-  /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With no line, stops, and the heist's go on. */
+  /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With none, or an empty one, stops, and the heist's go on. */
   tell(line: string | undefined, hold?: (seconds: number) => void): void;
   /** Says the heist's line again. */
   again(): void;
@@ -74,9 +74,9 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       voice.say(rest ? `${line} ${rest}` : line, 'now');
     },
     tell(line, hold) {
-      show(line);
-      isTelling = line !== undefined;
-      if (line === undefined) {
+      show(line || undefined);
+      isTelling = Boolean(line);
+      if (!line) {
         turns.reset();
         voice.hush();
       } else if (telling.voice) voice.say(line, 'now', hold);
