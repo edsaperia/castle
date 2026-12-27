@@ -158,8 +158,13 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
   where Dog left them, and the grille is up.
 - **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
-  nearest its way on the picture; the button takes hold of a sack beside it and lets go; the camera rises high over the
-  board as the lid comes off, every cell outlined, and at the end comes down to face the grille as it goes up.
+  nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
+  wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
+- **Seen**: the camera rises high over the board as the lid comes off. What is in sight is worked out from inside every
+  room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
+  cells round them are darkened. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
+  does, dark for a wall; the plate's cell is ringed in gold and the other's way edged in blue. The grille, which the lid
+  leaves whole, goes up as soon as the plate is held; at the end the picture looks down at it from over the board.
 
 ## The files
 
@@ -207,8 +212,10 @@ both once, at the start.
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
 - `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
   has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
-- `node test/browser/dogsWork.ts`: Goosemere at seed 12 on the heist's site, from the tavern's table to home, with the
-  push played out on the cells and Mouse through after.
+- `node test/browser/dogsWork.ts [folder] [push]`: Goosemere at seed 12 on the heist's site, from the tavern's table to
+  home, with the push played out on the cells and Mouse through after; with `push`, only as far as the push.
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=goosemere&seed=12&dogs&out=…`: the heist played by script
+  up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
 
