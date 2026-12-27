@@ -2,7 +2,7 @@
 // `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done.
 import { readAddress } from '../castle/address';
 import { blueprintOf } from '../castle/blueprint';
-import { withSite } from '../castle/createCastle';
+import { settle } from '../castle/wish';
 import { createWorkshop } from '../castle/workshop';
 import type { Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
@@ -27,7 +27,7 @@ async function open() {
   async function plan(seed: number) {
     const own = ++castles;
     tavern.showPlan(undefined);
-    const planned = await workshop.make('plan', { recipe: withSite(asked.recipe, seed), seed });
+    const planned = await workshop.make('plan', { recipe: settle(asked.recipe, seed), seed });
     if (own !== castles) return;
     tavern.showPlan(blueprintOf(planned), address.has('drawn'));
     canvas.dataset.seed = String(planned.seed);
