@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE } from '../src/castle/createCastle';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
 import { Sightlines } from '../src/castle/sight';
+import { isBuilt } from '../src/castle/storeys';
 import type { LightWell, Room } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { placePlayer, tick } from '../src/player/movement';
@@ -11,8 +12,8 @@ import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from '.
 const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
 /** Among them are sunken halls, wells, routes that go down, and rooms two floors down. */
 const CASES: [string, RecipeRequest, number][] = [
-  ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 1], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 9], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
-  ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 9], ['a plain one with two floors', { floorsBelow: 2 }, 3],
+  ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 8], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 13], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
+  ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 10], ['a plain one with two floors', { floorsBelow: 2 }, 3],
   ['a mirrored one', { symmetry: 'mirror', floorsBelow: 2 }, 9], ['one that turns by halves', { symmetry: 'halfTurn', floorsBelow: 2 }, 3],
 ];
 
@@ -48,7 +49,7 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
   let below: Room[];
   let halls: Room[];
   beforeAll(() => {
-    castle = standCastle({ entrance: 'gatehouse', ...recipe }, seed);
+    castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed);
     reached = onFoot(castle);
     const { rooms, underground } = castle.plan;
     below = rooms.filter(({ floor, kind }) => floor < 1 && kind !== 'straightStair');
@@ -99,12 +100,12 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
 });
 
 describe('light wells', () => {
-  /** Castles that have some: over a passage, over a cellar, and two in one castle. */
-  const WITH_WELLS: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 1], [{ ...VALLEY, floorsBelow: 1 }, 8], [{ ...VALLEY, floorsBelow: 2 }, 3]];
+  /** Castles that have two or three each, over passages, cellars and crypts. */
+  const WITH_WELLS: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 3], [{ ...VALLEY, floorsBelow: 1 }, 8], [{ ...VALLEY, floorsBelow: 2 }, 7]];
   let castles: { castle: Standing; wells: readonly LightWell[]; see: ReturnType<typeof looker>; sight: Sightlines }[] = [];
   beforeAll(() => {
     castles = WITH_WELLS.map(([recipe, seed]) => {
-      const castle = standCastle({ entrance: 'gatehouse', ...recipe }, seed);
+      const castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed);
       return { castle, wells: castle.plan.underground!.lightWells, see: looker(castle), sight: new Sightlines(castle.dressed.storeys) };
     });
   }, 60_000);
@@ -129,7 +130,8 @@ describe('light wells', () => {
   });
 
   it('are closed all round: from below, what is seen of the outside is seen up through their mouths', () => {
-    eachWell(({ castle: { dressed: { storeys } }, see }, { at: [x, y], half, cell }) => {
+    const isInMouth = (u: number, v: number, half: number) => Math.max(Math.abs(u + v), Math.abs(u - v)) * Math.SQRT1_2 < half + 0.01;
+    eachWell(({ castle: { dressed: { storeys } }, see, wells }, { at: [x, y], half, cell }) => {
       const mouth = storeys.cells.get(cell)!.sides;
       const room = storeys.at(0, cell) as Room;
       const eyes = [[x, y], ...mouth.flatMap(({ beyond, from, to }): Point[] => (storeys.at(0, beyond) === room ? [[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]] : []))];
@@ -145,7 +147,9 @@ describe('light wells', () => {
         // Where it passes the lower edge of the shaft.
         const over = 1.2 - 0.46;
         const [gx, gy] = [from[0] + (way[0] / rise) * over - x, from[1] + (way[1] / rise) * over - y];
-        expect(Math.max(Math.abs(gx + gy), Math.abs(gx - gy)) * Math.SQRT1_2, `${ex} ${ey} ${way}`).toBeLessThan(half + 0.01);
+        // Or that of another well, through a door.
+        if (wells.some(({ at }) => at[0] !== x && isInMouth(gx + x - at[0], gy + y - at[1], half))) continue;
+        expect(isInMouth(gx, gy, half), `${ex} ${ey} ${way}`).toBe(true);
       }
       expect(up).toBeGreaterThan(100);
     });
@@ -192,7 +196,7 @@ describe('light wells', () => {
         if (typeof here === 'object' && here.id === (feet === 0 ? well.court : well.room) && !castle.level.nearest(x, -y, feet + 0.3, feet + 0.85, BODY_RADIUS)) eyes.push([x, y, feet]);
       }
       // From a walk or a window high over the court.
-      for (const feet of [2, 4, 8]) eyes.push([well.at[0] + 1.6, well.at[1] + 0.3, feet]);
+      for (const feet of [2, 4, 8]) if (!isBuilt(storeys.at(feet / 2 + 1, storeys.cellAt(well.at[0] + 1.6, well.at[1] + 0.3)))) eyes.push([well.at[0] + 1.6, well.at[1] + 0.3, feet]);
       for (const [x, y, feet] of eyes) {
         const { rooms, outside } = sight.from(x, y, feet, feet + EYE_HEIGHT);
         for (let i = 0; i < 300; i++) {

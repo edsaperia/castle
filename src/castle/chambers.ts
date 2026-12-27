@@ -65,6 +65,8 @@ export interface FloorOptions {
   lamps: readonly Lamp[];
   /** What the room's door leaves take up, standing open. */
   leaves: readonly Footprint[];
+  /** Whether every one of its cells is to be walked into, and not only its ways and what stands there. */
+  isWhole?: boolean;
 }
 
 /** One room's floor: what is free of it, and what already stands there. */
@@ -101,7 +103,7 @@ export class RoomFloor {
   private readonly walked: Point[][] = [];
   private taken = 0;
 
-  constructor({ storeys, room, hasWindow, lamps, leaves }: FloorOptions) {
+  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false }: FloorOptions) {
     const level = storeys.levelCells(room);
     const cells = new Set(level);
     this.outlines = level.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
@@ -130,6 +132,7 @@ export class RoomFloor {
       });
     }
     this.area = area;
+    if (isWhole) this.ways.push(...level.map((id): Point => [...storeys.cells.get(id)!.centre]));
     const { doorways, necks, between } = lanesOf(storeys, room);
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];

@@ -7,7 +7,7 @@ import type { Point } from '../grid/grid';
 import { createRng, type Rng } from '../rng';
 import { MOTIONS, type Motion } from '../symmetry/symmetry';
 import { findCrossings } from './crossings';
-import type { FloorPlan, LightWell, Opening, Room, RoomKind, Route, Spot, Stair, SunkenHall } from './floorPlan';
+import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, type RoomKind, type Route, type Spot, type Stair, type SunkenHall } from './floorPlan';
 
 /** How far down the floor of a sunken hall is: 2 m, ten steps of 20 cm. */
 export const SUNK = 1;
@@ -44,7 +44,7 @@ interface Dig {
   doors: [string, string][];
   /** For a stretch of a route, which goes down by the first of its two stairs and up by the second. */
   route?: {
-    /** A cell of the corridor that it leaves. */
+    /** A cell of the corridor or the room that it leaves. */
     corridor: string;
     /** Where that is closed, if neither stair is in it. */
     cut?: [string, string];
@@ -107,8 +107,9 @@ class Digger {
   dig(): FloorPlan {
     const below = this.plan.recipe.floorsBelow as 1 | 2;
     const most = MOST[below];
-    this.sinkHalls(most.sunkenHalls);
+    // The hardest to find a place for first.
     this.sendRouteDown(most.dips);
+    this.sinkHalls(most.sunkenHalls);
     const parts = this.digParts(0, most.parts, () => this.shaftsFrom(1));
     if (parts > 0) this.digParts(-1, most.deeper, () => this.shaftsFrom(0));
     this.openWells(most.wells);
@@ -228,13 +229,17 @@ class Digger {
     if (!own || own.floorsHigh > 1 || own.place !== null) return false;
     const ways = [head, foot].flatMap((cell) => this.waysThrough(upper, cell));
     if (own.kind === 'corridor') {
-      // Nothing may hang on it that would be cut off: the corridor only goes on past its two ends.
+      // Nothing may hang on it that would be cut off: the corridor, or the route, only goes on past its two ends.
       const nextTo = (cell: string) => this.openings.filter(({ floor, between }) => floor === upper && between.includes(cell)).map(({ between: [one, other] }) => (one === cell ? other : one));
       const on = nextTo(foot).filter((cell) => cell !== head);
-      const isAlong = on.length <= 1 && on.every((cell) => this.in(upper, cell)!.kind === 'corridor') && nextTo(head).every((cell) => cell === before || cell === foot);
+      const isAlong = on.length <= 1 && on.every((cell) => ['corridor', 'gateHall'].includes(this.in(upper, cell)!.kind) || isWayThrough(this.in(upper, cell)!)) && nextTo(head).every((cell) => cell === before || cell === foot);
       return isRoute && own.connection !== null && isSameWay(own.connection, this.in(upper, foot)?.connection ?? null) && isAlong;
     }
-    if (!(isRoute ? ['corridor', 'gateHall'] : ['corridor', 'greatHall', 'chamber', 'courtyard']).includes(from.kind) || own.kind !== 'chamber' || this.in(upper, foot) !== own || own.connection !== null) return false;
+    if (own.kind !== 'chamber' || this.in(upper, foot) !== own) return false;
+    if (isRoute) {
+      // From a corridor, the gate hall, or a room that the route goes through, which can give up a corner of its own.
+      if (!['corridor', 'gateHall'].includes(from.kind) && !isWayThrough(from) || own.connection !== null && own !== from) return false;
+    } else if (!['corridor', 'greatHall', 'chamber', 'courtyard'].includes(from.kind) || own.connection !== null) return false;
     // A sunken hall's floor is lower than a stair's head.
     if (this.sunken.some(({ room }) => room === from.id || room === own.id)) return false;
     const left = own.cells.filter((cell) => cell !== head && cell !== foot);
@@ -411,53 +416,14 @@ class Digger {
   // A route that goes down.
 
   /**
-   * Sends a route down on the ground floor: by a stair in its corridor or beside it, through a crypt, and up by another
-   * further along. The corridor between is closed, or taken by the stairs, so the number of separate routes stays what it
-   * was. What is left of the corridor keeps whatever hangs on it.
+   * Sends a route down on the ground floor: by a stair beside it or on it, in its corridor or in a corner of a room that it
+   * goes through, then through a crypt, and up by another further along. The way over them is closed, or taken by the
+   * stairs, so the number of separate routes stays what it was. What is left of it keeps whatever hangs on it.
    */
   private sendRouteDown(most: number) {
     const beside = new Map<string, Shaft[]>();
     for (const shaft of this.shaftsFrom(1, true)) beside.set(shaft.before, [...(beside.get(shaft.before) ?? []), shaft]);
-    const digs: Dig[] = [];
-    for (const [number, route] of this.routes.entries()) {
-      if (this.kept.has(number)) continue;
-      const ground = route.slice(0, route.findIndex(({ floor }) => floor > 1)).map(({ cell }) => cell);
-      const connection = (i: number) => this.in(1, ground[i])?.connection ?? null;
-      const isCorridor = (i: number) => this.in(1, ground[i])?.kind === 'corridor';
-      /** The stairs that leave the ground floor at a place on the route: one beside it, or in the two cells after it. */
-      const down = (i: number) => [
-        ...(beside.get(ground[i]) ?? []).map((shaft) => ({ shaft, isBeside: true })),
-        ...this.shaftIn(ground.slice(i, i + 3)).map((shaft) => ({ shaft, isBeside: false })),
-      ];
-      const up = (j: number) => [
-        ...(beside.get(ground[j]) ?? []).map((shaft) => ({ shaft, isBeside: true })),
-        ...this.shaftIn(ground.slice(Math.max(0, j - 2), j + 1).reverse()).map((shaft) => ({ shaft, isBeside: false })),
-      ];
-      for (let i = 0; i + 2 < ground.length; i++) {
-        if (!isCorridor(i + 1)) continue;
-        for (const one of down(i)) {
-          for (let j = i + 2; j < ground.length && isCorridor(j - 1) && isSameWay(connection(j - 1), connection(i + 1)); j++) {
-            for (const other of up(j)) {
-              // Where a stair is beside the corridor, the cell before it is the corridor's own, or the gate hall's.
-              if (other.isBeside && !isSameWay(connection(j), connection(i + 1))) continue;
-              const [first, last] = [i + (one.isBeside ? 1 : 3), j - (other.isBeside ? 1 : 3)];
-              if (!one.isBeside && !other.isBeside && last < first - 1) continue;
-              const dig = this.dipBetween(one.shaft, other.shaft);
-              if (!dig) continue;
-              const corridor = ground[i + 1];
-              if (one.isBeside && other.isBeside) {
-                const k = i + Math.floor((j - i) / 2);
-                digs.push({ ...dig, route: { corridor, cut: [ground[k], ground[k + 1]] } });
-              } else if (one.isBeside || other.isBeside || last < first) digs.push({ ...dig, route: { corridor } });
-              else {
-                const door = this.otherDoor(ground.slice(first, last + 1), [one.shaft, other.shaft]);
-                if (door) digs.push({ ...dig, route: { corridor, door } });
-              }
-            }
-          }
-        }
-      }
-    }
+    const digs = this.routes.flatMap((route, number) => (this.kept.has(number) ? [] : this.dipsOf(route.slice(0, route.findIndex(({ floor }) => floor > 1)).map(({ cell }) => cell), beside)));
     let sent = 0;
     // Where one route passes over another, one still does.
     const hasCrossing = findCrossings(this.plan).length > 0;
@@ -465,9 +431,65 @@ class Digger {
     for (const dig of this.shuffled(digs).slice(0, TRIED)) if (sent < most && this.forImages((image) => this.put(dig, image), keepsCrossing)) sent++;
   }
 
+  /** All the ways for one route to go down, by its cells on the ground floor before it first goes up. */
+  private dipsOf(ground: readonly string[], beside: ReadonlyMap<string, readonly Shaft[]>): Dig[] {
+    const roomAt = (i: number) => this.in(1, ground[i])!;
+    /** The stairs that leave the route at a place, going on or coming back: beside it, or in its next two cells. From a room, any beside its cells, counted at the last place in it that way. */
+    const shaftsAt = (i: number, way: 1 | -1) => {
+      const [room, next] = [roomAt(i), ground[i + way]];
+      const isPassed = isWayThrough(room) && next !== undefined && room.cells.includes(next);
+      const own = isPassed ? [] : isWayThrough(room) ? room.cells : [ground[i]];
+      return [
+        ...own.flatMap((cell) => beside.get(cell) ?? []).map((shaft) => ({ shaft, isBeside: true })),
+        ...this.shaftIn([0, 1, 2].map((k) => ground[i + way * k])).map((shaft) => ({ shaft, isBeside: false })),
+      ];
+    };
+    const digs: Dig[] = [];
+    ground.forEach((_, i) => {
+      for (const one of shaftsAt(i, 1)) {
+        // All between is on one way from place to place, so that the way under it is that way and no other.
+        let way = roomAt(i).connection;
+        for (let j = i + 1; j < ground.length; j++) {
+          const room = roomAt(j);
+          way ??= room.connection;
+          if (!way) break;
+          const isOn = isSameWay(room.connection, way);
+          if (!isOn && !isEndOf(room, way) || !isSameWay(roomAt(i).connection, way) && !isEndOf(roomAt(i), way)) break;
+          for (const other of shaftsAt(j, -1)) {
+            const dig = this.dipBetween(one.shaft, other.shaft);
+            const corridor = ground.slice(i, j + 1).find((cell) => this.in(1, cell)!.connection !== null)!;
+            if (!dig) continue;
+            if (one.isBeside && other.isBeside) {
+              const cut = this.cutBetween(ground.slice(i, j + 1));
+              if (cut) digs.push({ ...dig, route: { corridor, cut } });
+              continue;
+            }
+            const [first, last] = [i + (one.isBeside ? 1 : 3), j - (other.isBeside ? 1 : 3)];
+            if (one.isBeside || other.isBeside || last === first - 1) digs.push({ ...dig, route: { corridor } });
+            else if (last >= first) {
+              const door = this.otherDoor([...new Set(ground.slice(first, last + 1).flatMap((cell) => (isWayThrough(this.in(1, cell)!) ? this.in(1, cell)!.cells : [cell])))], [one.shaft, other.shaft]);
+              if (door) digs.push({ ...dig, route: { corridor, door } });
+            }
+          }
+          if (!isOn) break;
+        }
+      }
+    });
+    return digs;
+  }
+
+  /** Where to close the way between two places on a route: nearest to the middle, in a corridor or between two rooms. */
+  private cutBetween(cells: readonly string[]): [string, string] | undefined {
+    const middle = (cells.length - 1) / 2;
+    const all = cells.slice(1).flatMap((next, i) => (this.in(1, cells[i]) !== this.in(1, next) || this.in(1, next)!.kind === 'corridor' ? [i] : []));
+    if (all.length === 0) return undefined;
+    const i = all.reduce((best, one) => (Math.abs(one + 0.5 - middle) < Math.abs(best + 0.5 - middle) ? one : best));
+    return [cells[i], cells[i + 1]];
+  }
+
   /** The stair down in a corridor's two cells after a place, if they run straight on. */
-  private shaftIn([before, head, foot]: readonly string[]): Shaft[] {
-    if (!foot || this.onFrom(before, head) !== foot || this.in(1, head)?.kind !== 'corridor') return [];
+  private shaftIn([before, head, foot]: readonly (string | undefined)[]): Shaft[] {
+    if (!before || !head || !foot || this.onFrom(before, head) !== foot || this.in(1, head)?.kind !== 'corridor') return [];
     const after = this.onFrom(head, foot);
     const shaft = after && { before, head, foot, after };
     return shaft && this.canSink(1, shaft, true) ? [shaft] : [];
@@ -533,17 +555,33 @@ class Digger {
       this.open(1, 'doorway', door[0], door[1]);
     }
     const at = (route: Route, cell: string) => route.findIndex((spot) => spot.floor === 1 && spot.cell === cell);
-    const index = this.routes.findIndex((route) => at(route, up.before) >= 0 && !this.dips.has(this.routes.indexOf(route)));
+    /** Where a route is in the room of a cell that it need not go through: at its first place there, or its last. */
+    const inRoom = (route: Route, cell: string, isLast: boolean) => {
+      const room = this.in(1, cell);
+      if (!room || !isWayThrough(room)) return at(route, cell);
+      const places = route.flatMap((spot, i) => (spot.floor === 1 && room.cells.includes(spot.cell) ? [i] : []));
+      return (isLast ? places.at(-1) : places[0]) ?? -1;
+    };
+    const index = this.routes.findIndex((route, i) => inRoom(route, up.before, true) >= 0 && !this.dips.has(i) && !this.kept.has(i));
     if (index < 0) return false;
     const route = this.routes[index];
     // By its own way as far as the stair, which can also start elsewhere in the gate hall.
-    const start = at(route, down.before) >= 0 ? route.slice(0, at(route, down.before) + 1).map(({ cell }) => cell) : this.walk(1, route[0].cell, down.before);
+    const [leaves, comes] = [inRoom(route, down.before, false), inRoom(route, up.before, true)];
+    const aside = this.walk(1, route[Math.max(0, leaves)].cell, down.before);
+    const start = aside && [...route.slice(0, Math.max(0, leaves)).map(({ cell }) => cell), ...aside];
+    const back = this.walk(1, up.before, route[comes].cell);
     const under = this.walk(0, down.foot, up.foot);
-    if (!under || !start) return false;
+    if (!under || !start || !back) return false;
+    // Not by way of any other room.
+    const isWithin = (cells: readonly string[], cell: string) => cells.every((one) => this.in(1, one) === this.in(1, cell));
+    if (leaves >= 0 && !isWithin(aside, down.before) || !isWithin(back, up.before)) return false;
     const spot = (floor: number) => (cell: string): Spot => ({ floor, cell });
     this.routes = this.routes.map((was, i) => (i !== index ? was
-      : [...start.map(spot(1)), spot(1)(down.head), spot(0)(down.head), ...under.map(spot(0)), spot(0)(up.head), spot(1)(up.head), ...route.slice(at(route, up.before))]));
+      : [...start.map(spot(1)), spot(1)(down.head), spot(0)(down.head), ...under.map(spot(0)), spot(0)(up.head), spot(1)(up.head), ...back.map(spot(1)), ...route.slice(comes + 1)]));
     this.dips.add(index);
+    // The stairs may take cells that it went by before, but none that a route still goes by.
+    const taken = new Set([down, up].flatMap(({ head, foot }) => [head, foot]));
+    if (this.routes.some((one, i) => one.some(({ floor, cell }, k) => floor === 1 && taken.has(cell) && !(i === index && one[k + 1]?.floor === 0 || i === index && one[k - 1]?.floor === 0)))) return false;
     // Nobody on the route goes along what is left between: it is a passage like any other.
     if (door) for (const cell of route.filter(({ floor }) => floor === 1).map((one) => one.cell)) {
       const room = this.in(1, cell);
@@ -584,7 +622,8 @@ class Digger {
     if (!hall || !canSinkFloor(hall)) return false;
     // It lies across a mirror line, and is its own image.
     if (this.sunken.some(({ room }) => room === hall.id)) return true;
-    if (hall.cells.some((one) => this.banks.has(one))) return false;
+    // Nor over a room.
+    if (hall.cells.some((one) => this.banks.has(one) || this.in(0, one))) return false;
     const steps = hall.cells.flatMap((one) => this.waysThrough(1, one).filter(({ between }) => between.some((id) => !hall.cells.includes(id))).map(({ between, edge }) => ({ cell: one, from: between.find((id) => id !== one)!, edge })));
     const taken = new Set(steps.map((one) => one.cell));
     if (steps.length === 0 || taken.size < steps.length) return false;
@@ -643,5 +682,8 @@ class Digger {
 const canSinkFloor = ({ kind, floor, cells }: Room): boolean => floor === 1 && (kind === 'greatHall' || kind === 'chamber') && cells.length > CELLS.sunkenFloor;
 
 const isSameWay = (one: Room['connection'], other: Room['connection']) => one !== null && other !== null && one.from === other.from && one.to === other.to;
+
+/** Whether a room is where a way from place to place starts or ends. */
+const isEndOf = ({ kind, place }: Room, way: NonNullable<Room['connection']>) => kind === 'gateHall' || place !== null && (place === way.from || place === way.to);
 
 const placeKey = ([x, y]: Point) => `${Math.round(x * 100)},${Math.round(y * 100)}`;

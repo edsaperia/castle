@@ -11,8 +11,8 @@ import { countSeparatePaths, type Edges } from './helpers/separatePaths';
 
 const VALLEY = { ...DEMO_RECIPE, siteKind: 'valley' } as const;
 const CASES: [string, RecipeRequest, number][] = [
-  ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 1], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 9], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
-  ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 9], ['one across a gorge', { ...VALLEY, siteKind: 'gorge', floorsBelow: 2 }, 4],
+  ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 8], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 13], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
+  ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 9], ['one across a gorge', { ...VALLEY, siteKind: 'gorge', floorsBelow: 2 }, 14],
   ['a plain one', { floorsBelow: 1 }, 1], ['a plain one with two floors', { floorsBelow: 2 }, 3], ['a mirrored one', { symmetry: 'mirror', floorsBelow: 2 }, 9],
   ['one that turns by quarters', { symmetry: 'quarterTurn', pathsToTopRoom: 4, floorsBelow: 2 }, 10],
   ['one whose other routes offer a short cut', { ...VALLEY, floorsBelow: 1 }, 58], ['one whose route goes down between two chambers', { floorsBelow: 2 }, 13], ['one whose routes pass over each other where one could go down', { floors: 3, pathsToTopRoom: 2, floorsBelow: 1 }, 56],
@@ -222,7 +222,7 @@ describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
 
 describe('a route that somebody has asked for as it is', () => {
   // Each has a route that would go down.
-  const KEPT: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 58], [{ floorsBelow: 2 }, 13], [{ ...VALLEY, floorsBelow: 2 }, 4]];
+  const KEPT: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 8], [{ floorsBelow: 2 }, 13], [{ ...VALLEY, floorsBelow: 2 }, 13]];
   it.each(KEPT)('is neither moved nor cut by what is dug under %o, seed %i', (recipe, seed) => {
     const bare = firstPlan({ ...recipe, floorsBelow: 0 }, seed);
     const dug = firstPlan(recipe, bare.seed);
@@ -252,7 +252,7 @@ describe('floors below ground', () => {
   });
 
   /** What each kind of castle has below ground, over some seeds. */
-  const SEEDS = Array.from({ length: 6 }, (_, i) => i + 1);
+  const SEEDS = Array.from({ length: 8 }, (_, i) => i + 1);
   const plans: FloorPlan[] = [];
   for (const seed of SEEDS) beforeAll(() => { plans.push(firstPlan({ ...VALLEY, floorsBelow: 2 }, seed)); });
   it('have crypts, cellars, store rooms, sunken halls, light wells and routes that go down', () => {

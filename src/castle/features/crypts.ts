@@ -25,7 +25,7 @@ export const crypts = feature({
     const { width, depth, height } = TOMB;
     for (const room of storeys.plan.rooms) {
       if (room.kind !== 'crypt') continue;
-      const floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesOf(doors)(room.id) });
+      const floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesOf(doors)(room.id), isWhole: true });
       const walls = room.cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side, i): OpenWall[] => {
         const stand = storeys.standing(room.floor, id, side);
         return stand.kind === 'wall' && !stand.opening && side.length > 1.5 ? [{ name: `${id} ${i}`, side }] : [];
