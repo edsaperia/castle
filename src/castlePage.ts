@@ -30,6 +30,7 @@ import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
+import { createMinigamePlay } from './minigames/play';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 
@@ -55,8 +56,10 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
   paws: () => (fox.object.visible ? fox.pawsAt() : undefined),
   head: () => (fox.object.visible ? fox.attach('head') : undefined),
 });
+/** The minigames (src/minigames/): one is under way only if the address or the heist begins it. */
+const minigames = createMinigamePlay(canvas, page);
 // The jump button is also the grab while the prototypes are on (Ed: "jump is also climb").
-controls.gateJump(() => abilities.jump());
+controls.gateJump(() => minigames.isPlaying || abilities.jump());
 /** What the prototypes have the fox doing, and what was seen of them at the last picture. */
 let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
@@ -208,6 +211,7 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     heistPlay.open(castle);
+    minigames.open(castle, sky);
   } catch (error) {
     if (own !== latest) return;
     sheet.end();
@@ -284,6 +288,7 @@ const onPress = (button: HTMLButtonElement, act: () => void) => button.addEventL
   act();
 });
 onPress(element('#start-again'), () => {
+  minigames.stop();
   startWalk();
   guardsPlay.reset();
   heistPlay.reset();
@@ -387,21 +392,23 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     walk.look(left, up);
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, { ...controls.wish(), jump: controls.takeJump() }];
-    abilities.advance(walk, seconds, wish);
+    const isInMinigame = minigames.isPlaying;
+    if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump);
+    else abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
-    if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
+    if (!isInMinigame && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     heistPlay.advance(seconds, walk.player);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
-    const isThird = settings.view === 'third';
+    const isThird = settings.view === 'third' || isInMinigame;
     // Aiming down the sights: where the crosshair is, as the fox's own eye sees it.
-    const isAiming = abilities.isOn && abilities.isAiming;
+    const isAiming = abilities.isOn && abilities.isAiming && !isInMinigame;
     const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
-    const acts = doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
+    const acts = isInMinigame ? { doing: minigames.doing, seen: NOTHING_SEEN } : doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
     seenDoing = acts.seen;
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, acts.doing);
-    const seen = isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isInMinigame ? minigames.facing : isThird ? undefined : walk.player.yaw, acts.doing);
+    const seen = minigames.view(isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true }, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
     const feet = own.y + (own.lowered ?? 0) - EYE_HEIGHT;
@@ -410,6 +417,7 @@ function walkAndDraw(now: number) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
       fox.apply(motion!.pose());
+      minigames.draw(seconds, fox.pawsAt());
     }
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
@@ -544,5 +552,6 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    minigames,
   },
 });

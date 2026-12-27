@@ -47,6 +47,11 @@ export interface ClimbRun {
   /** Clean springs in a row. */
   readonly streak: number;
   readonly falls: number;
+  /** Leaps so far, and how many of them were clean springs. */
+  readonly leaps: number;
+  readonly clean: number;
+  /** Whether a rope had to be let down. */
+  readonly isHelped: boolean;
   /** The hold that the button would go to now, for the drawing to show; and whether only a clean spring would. */
   readonly aim: { hold: number; needsSpring: boolean } | undefined;
   /** From 0, too soon, to 1, the moment, and back to 0, too late: how good a time it is to leap for a clean spring. */
@@ -93,7 +98,7 @@ export function startClimb(climb: Climb): ClimbRun {
   let doing: Doing = { kind: 'holds', hold: 0, since: -10 };
   let spot: Spot = { u: holds[0].u, v: holds[0].v };
   let grip = 1;
-  let [streak, falls, noises, clean] = [0, 0, 0, 0];
+  let [streak, falls, noises, clean, leaps] = [0, 0, 0, 0, 0];
   let lastLedge = 0;
   let isHelped = false;
   /** A press in the air: in time for a clean spring, or a fumble, or kept from a slow reach. */
@@ -140,6 +145,7 @@ export function startClimb(climb: Climb): ClimbRun {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
     const to = pick(push, furthestNow(isClean), true);
+    leaps++;
     kept = undefined;
     if (to !== undefined && holds[to].kind === 'beam') {
       const far = Math.hypot(holds[to].u - spot.u, holds[to].v - spot.v);
@@ -450,6 +456,9 @@ export function startClimb(climb: Climb): ClimbRun {
     get grip() { return clamp(grip); },
     get streak() { return streak; },
     get falls() { return falls; },
+    get leaps() { return leaps; },
+    get clean() { return clean; },
+    get isHelped() { return isHelped; },
     get aim() { return aim; },
     get timing() { return timing; },
     wear(hold) {

@@ -38,7 +38,7 @@ const MARGIN = metres(0.7);
 /** The feet are so far over the ground at the start. */
 const FIRST_STEP = metres(0.7);
 /** The most tries at a way up. It nearly always takes a few. */
-const TRIES = 400;
+const TRIES = 300;
 /** A swing: how far aside and up the beam is, and how far on and up the hold beyond it. */
 const SWING = { aside: metres(1.75), up: metres(1.7), beyond: metres(3.5), rise: metres(0.25) } as const;
 
@@ -73,7 +73,7 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
   /** Which leg it is on, how high that is, and whether it is on its way up to it. */
   let [leg, level, isTurning] = [0, lowest, false];
   /** Swings are spread over the legs. */
-  const swingLegs = new Set(Array.from({ length: own.swings }, (_, i) => Math.min(legs - 1, Math.floor(((i + rng()) / own.swings) * legs))));
+  const swingLegs = new Set(Array.from({ length: own.swings }, (_, i) => Math.min(legs - 1, Math.max(own.swings > 1 || own.loose > 0.2 ? 0 : 1, Math.floor(((i + rng()) / own.swings) * legs)))));
   let length = 0;
   let sinceLedge = 0;
   let wasSoft = false;

@@ -37,7 +37,7 @@ export const IVY_SLIDES = metres(0.3);
 export const OVER = 0.9;
 
 /** The hook: how far off a beam can be, how fast the hook flies, and how fast the grip goes on the rope, as a share. */
-export const HOOK = { range: metres(4.2), pace: metres(12), tires: 0.6 } as const;
+export const HOOK = { range: metres(3), pace: metres(12), tires: 0.6 } as const;
 /** The stick pumps a swing that has grown small: radians it is kept at least. */
 export const LEAST_SWING = 0.75;
 /** Let go of the rope, one flies on for this long at most. */

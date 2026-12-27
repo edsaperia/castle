@@ -52,6 +52,8 @@ const FURTHEST_OUT = metres(1);
 const ROUNDING = metres(0.6);
 /** A body is this wide to each side, beside a buttress. */
 const BESIDE = metres(0.4);
+/** Holds keep so far from what hangs on the wall. */
+const SPARE = metres(0.12);
 const STOREYS = 2;
 
 const turnBetween = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
@@ -157,8 +159,27 @@ function proudAt(level: Level, pieces: readonly Piece[], u: number, v: number): 
   return hit && from - hit.distance;
 }
 
+/** Something that hangs on a wall, such as a banner or a torch, which no hold goes on: the middle of its top in plan and its height there, how wide it is and how far down it goes. */
+export interface Cover { readonly at: readonly [x: number, y: number, z: number]; readonly width: number; readonly height: number }
+
+/** Where leaves are, by `leafKey`, in squares of 25 cm. */
+export type Leaves = ReadonlySet<string>;
+export const leafKey = (x: number, y: number, z: number): string => [x, y, z].map((value) => Math.round(value / metres(0.25))).join();
+/** Whether anything grows at a place on the wall, or just out from it. */
+const isGrown = (leaves: Leaves, { at: [x, y], out }: ReturnType<typeof faceAt>, v: number) =>
+  leaves.size > 0 && [0, 0.12].some((off) => leaves.has(leafKey(x + out[0] * metres(off), y + out[1] * metres(off), v)));
+
+/** Whether something hangs over a place on the wall. */
+const isCovered = (covers: readonly Cover[], [x, y]: Point, v: number) =>
+  covers.some(({ at: [cx, cy, top], width, height }) => Math.hypot(cx - x, cy - y) < width / 2 + SPARE && v < top + SPARE && v > top - height - SPARE);
+/** Covers near enough to a stretch to be on it. */
+const coversOn = (covers: readonly Cover[], { left, right }: Stretch) => {
+  const [x, y] = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
+  return covers.filter(({ at, width }) => Math.hypot(at[0] - x, at[1] - y) < 0.9 + width / 2);
+};
+
 /** A run of wall looked at closely; undefined if it cannot be climbed. */
-function survey(level: Level, run: readonly Stretch[]): ClimbWall | undefined {
+function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[], leaves: Leaves): ClimbWall | undefined {
   let start = 0;
   let pieces: Piece[] = run.map(({ left, length, way, out }) => {
     const piece = { start, length, from: left, right: way, out };
@@ -186,17 +207,22 @@ function survey(level: Level, run: readonly Stretch[]): ClimbWall | undefined {
   if (foot > metres(2)) return undefined;
   foot = Math.max(foot, metres(-1));
 
+  const hung = run.flatMap((one) => coversOn(covers, one));
   const proud: number[][] = [];
   let bad = 0;
   for (let v = foot + SQUARE / 2; v < walk + metres(1.5); v += SQUARE) {
     const row: number[] = [];
-    for (let u = SQUARE / 2; u < width; u += SQUARE) row.push(Math.round((proudAt(level, pieces, u, v) ?? -1) * 1000) / 1000);
+    for (let u = SQUARE / 2; u < width; u += SQUARE) {
+      const face = faceAt(pieces, u);
+      const isHung = isCovered(hung, face.at, v) || isGrown(leaves, face, v);
+      row.push(isHung ? -1 : Math.round((proudAt(level, pieces, u, v) ?? -1) * 1000) / 1000);
+    }
     if (v > foot + metres(1) && v < walk && Math.max(...row) > FURTHEST_OUT) return undefined;
     if (v < walk) bad += row.filter((out) => Math.abs(out) >= UNEVEN).length / row.length;
     proud.push(row);
   }
   const share = (bad * SQUARE) / (walk - foot);
-  if (share > 0.4) return undefined;
+  if (share > 0.6) return undefined;
 
   // Over the top where the battlements are low, with room to stand behind them.
   const tops: { -readonly [K in keyof Top]: Top[K] }[] = [];
@@ -235,26 +261,26 @@ function cutTo(run: readonly Stretch[]): Stretch[][] {
   return cuts;
 }
 
-/** Straight and wide is best. */
-const worth = (run: readonly Stretch[]) =>
-  run.reduce((sum, { length }) => sum + length, 0) - run.slice(1).reduce((sum, one, i) => sum + Math.abs(turnBetween(run[i].way, one.way)), 0) * 1.5;
+/** Straight, wide and bare is best. */
+const worth = (run: readonly Stretch[], covers: readonly Cover[]) =>
+  run.reduce((sum, one) => sum + one.length - 1.5 * coversOn(covers, one).filter(({ width }) => width > metres(1)).length, 0) - run.slice(1).reduce((sum, one, i) => sum + Math.abs(turnBetween(run[i].way, one.way)), 0) * 1.5;
+
+/** What the walls must be clear of. */
+export interface OnThem { readonly covers: readonly Cover[]; readonly leaves: Leaves }
 
 /**
- * Up to `most` walls of a castle that can be climbed, the straightest and widest first, no two of them sharing a part.
- * Always the same for the same castle.
+ * The walls of a castle that can be climbed, the straightest, widest and barest first, no two of them sharing a part.
+ * Always the same for the same castle. Each is looked at only when it is asked for, for that takes some milliseconds.
  */
-export function findWalls(storeys: Storeys, level: Level, most = 3): ClimbWall[] {
-  if (!level.cast) return [];
-  const found: ClimbWall[] = [];
+export function* findWalls(storeys: Storeys, level: Level, { covers, leaves }: OnThem): Generator<ClimbWall, undefined> {
+  if (!level.cast) return;
   const used = new Set<Stretch>();
-  const all = runs(stretches(storeys)).flatMap(cutTo).sort((a, b) => worth(b) - worth(a));
-  for (const run of all) {
-    if (found.length >= most) break;
+  const all = runs(stretches(storeys)).flatMap(cutTo).map((run) => ({ run, own: worth(run, covers) })).sort((a, b) => b.own - a.own);
+  for (const { run } of all) {
     if (run.some((one) => used.has(one))) continue;
-    const wall = survey(level, run);
+    const wall = survey(level, run, covers, leaves);
     if (!wall) continue;
-    found.push(wall);
     for (const one of run) used.add(one);
+    yield wall;
   }
-  return found;
 }
