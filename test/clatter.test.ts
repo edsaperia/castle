@@ -90,6 +90,28 @@ describe('a thing that can fall', () => {
   });
 });
 
+describe('a thing run into straight on', () => {
+  it.each(KINDS)('throws the runner back, and %s goes over to the open side, out from behind them', (kind) => {
+    const { seen, clatter } = walkAt(kind, RUN, 0, 1.15, 0.1);
+    const thrown = seen.findIndex(({ vz }) => vz > 0.3);
+    expect(thrown).toBeGreaterThan(0);
+    // Back from it, and for a moment no further.
+    expect(seen[thrown + 4].z).toBeGreaterThan(seen[thrown].z);
+    // To the right, where the camera behind the shoulder looks past them.
+    expect(clatter.things[0].away[0]).toBeGreaterThan(0.5);
+    expect(clatter.things[0].away[1]).toBeLessThan(-0.5);
+  });
+
+  it('goes to the left if there is a wall on its right', () => {
+    const walled = createMeshLevel([new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.BoxGeometry(0.2, 4, 20).translate(0.45, 2, 0)]);
+    const clatter = createClatter([{ kind: 'vase', at: { x: 0, y: 0, z: 0 }, turn: 0 }], walled, 1);
+    let player = placePlayer(0, 0.01, 1.5);
+    for (let i = 0; i < 90; i++) player = clatter.settle(player, tick(walled, player, RUN));
+    expect(clatter.things[0].isOver).toBe(true);
+    expect(clatter.things[0].away[0]).toBeLessThan(-0.5);
+  });
+});
+
 describe('what has fallen', () => {
   it.each(KINDS)('%s comes to lie on the floor, this side of the wall, and stays as it lies', (kind) => {
     const { clatter } = walkAt(kind, RUN, 0.1, 1.2, 8);

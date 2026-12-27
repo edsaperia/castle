@@ -9,7 +9,7 @@ Beside the ways of a heist stand things that can be knocked over: **vases** on p
 | Passes clear of it, or pushes at it crouched, for however long | Nothing |
 | Brushes it at a walk | Rocks, with a clink; whoever did it pricks up their ears |
 | Goes on leaning on it, for 0.9 s | Goes over |
-| Runs into it | Goes over at once, and takes most of the runner's pace |
+| Runs into it | Goes over at once, to the open side, where the camera sees it, and throws the runner back a step |
 
 One that goes over comes apart, each piece in its own time (the armour's helmet is last, and rolls), and the pieces lie there until the heist begins again. They are in nobody's way then. A crash costs `HEIST.hush` on the clock, the same as any other noise in a heist, and a wince. It never ends a heist by itself. Home at the tavern says who knocked over what.
 
@@ -37,8 +37,12 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 - **A crash is told** to whoever asks: `clatter.onCrash(({ at, room, by, kind }) => …)`, with the place in the drawing's coordinates. The page's clock listens; a guard who can hear should too.
 - **A new kind** needs a line in `FallKind`, its entry in `FALLS`, a shape for each new piece, its rooms in `place.ts`, its name in `words.ts` and its sounds in `sounds.ts`.
 
+**What fresh players said** (three, 2026-12-27, seeds 3, 9 and 12, with pictures and words only): all of them saw every vase and suit of armour in good time, none knocked one over, and two asked for them to be more in the way. One brushed a candlestick just inside a door, which the fox's own head had hidden. Since then none stands near a door that somebody comes in by, the camera's own sight is asked, they come nearer to the way, and some stand in pairs.
+
 The suits of armour and candelabra that a castle has anyway are part of its stone and don't fall.
 
 ## Checks
+
+`node test/browser/clatter.ts` plays it in the built page: crept at, run into, heard, paid for, told of and put back.
 
 `test/clatter.test.ts` has the rules, and `test/clatterCastle3.test.ts` and `test/clatterCastle9.test.ts` what holds in a castle. `npm run clatter` asserts the same of forty castles, seeds 1 to 40, in about five minutes; run it after a change to `place.ts` or to the rooms or furniture near the ways. The walkers in `test/helpers/heistWalkers.ts` stand for players: one careful, one hasty, one who runs and looks, one who runs and doesn't, one who creeps.
