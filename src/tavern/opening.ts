@@ -52,6 +52,8 @@ export interface OpeningPage {
   readonly climb: { lay(climb: Climb, done: (late: number) => void): void; go(): void };
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
+  /** The narrator, who says each line of the briefing, and how it went. */
+  tell(line: string | undefined): void;
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isLastLooking' | 'story'>;
 }
@@ -252,10 +254,13 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const { plan, clock, names, taken, story } = page.heist;
     if (!plan || !names) return leave();
     tavern!.back(clock.state === 'done' ? taken : []);
-    outcome = showOutcome(whole!, outcomeOf(plan, clock, names, story), [
+    const how = outcomeOf(plan, clock, names, story);
+    page.tell(how.words);
+    outcome = showOutcome(whole!, how, [
       { label: 'Again', choose: again },
       { label: 'Plan another', choose() {
         outcome?.remove();
+        page.tell(undefined);
         outcome = undefined;
         tavern!.sitDown();
         go('table');
@@ -276,6 +281,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** Takes the table away and gives its memory back. */
   function close() {
     menu?.remove();
+    if (briefing || outcome) page.tell(undefined);
     briefing?.remove();
     outcome?.remove();
     [briefing, outcome] = [undefined, undefined];
@@ -321,6 +327,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].blownAfter)[i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
+      page.tell(said?.words);
       tavern?.address(said?.who);
       tavern?.look(!said ? 'all' : said.who ?? 'plan');
     }, () => {
@@ -446,6 +453,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       isForWall = stage === 'over';
     },
     failed(words) {
+      if (briefing) page.tell(undefined);
       briefing?.remove();
       briefing = undefined;
       whole?.classList.remove('is-briefing');

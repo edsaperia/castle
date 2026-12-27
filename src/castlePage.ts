@@ -44,6 +44,9 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
+import { createNarrator, setUpNarratorControls } from './narrator/narrator';
+import { createVoice } from './narrator/voice';
+import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
@@ -102,7 +105,20 @@ sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
 let guardEars: ReturnType<typeof createGuardEars> | undefined;
-wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
+/** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
+const narrator = createNarrator(deviceStore, createVoice({
+  speaker,
+  fetchPack: async () => {
+    const answer = await fetch(narratorsRecordings);
+    if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
+    return answer.arrayBuffer();
+  },
+  device: globalThis.speechSynthesis,
+}), (isDown) => {
+  heistMusic.duck(isDown);
+  sounds.duck(isDown);
+});
+wakeOnTouch(speaker, () => (narrator.isAloud && heistPlay.isOn) || sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 // The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
 // the music hears for itself, from the clock.
 addEventListener('heist-cue', (event) => {
@@ -232,6 +248,7 @@ const opening = createOpening({
   },
   music: heistMusic.opening,
   heist: heistPlay,
+  tell: (line) => narrator.tell(line),
 });
 // At the table nothing of the castle is heard.
 addEventListener('castle opening', (event) => { if (['table', 'home'].includes((event as CustomEvent<string>).detail)) sounds.quiet(); });
@@ -446,6 +463,8 @@ for (const name of ['look', 'move'] as const) {
 setUpTurnedSliders(element('#sensitivities'), page);
 setUpSoundControls(element('#music-kind'), 'music', heistMusic);
 setUpSoundControls(element('#music-kind'), 'sounds', sounds);
+setUpNarratorControls(element('#music-kind'), narrator);
+element('#heist').addEventListener('click', ({ target }) => { if (!(target as Element).closest('button')) narrator.again(); });
 setUpTurnedSliders(element('#music-kind'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
@@ -561,6 +580,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
+    narrator.follow(seconds, isInMinigame || opening.hasPlayer && !isClimbing ? undefined : heistPlay.toSay);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing;

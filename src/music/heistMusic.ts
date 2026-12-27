@@ -49,6 +49,9 @@ export function cueAfter({ beats }: Pick<Plan, 'beats'>, next: number): 'taken' 
   return then && then.who !== done.who ? undefined : 'beat done';
 }
 
+/** What is left of the music under the narrator's voice: 9 decibels less. */
+export const UNDER_A_VOICE = 0.35;
+
 /** The music before a heist, told by whoever shows the tavern and the flight. */
 export interface OpeningMusic {
   /**
@@ -74,6 +77,8 @@ export interface HeistMusic {
   follow(heist: HeistToHear, animal: string): void;
   /** A short sound, in time with the music and in tune with it. Nothing, if there is no music. */
   cue(name: CueName): void;
+  /** Goes down under the narrator's voice, and up again after it. */
+  duck(isDown: boolean): void;
   set(change: Partial<SoundSettings>): void;
   readonly settings: SoundSettings;
   /** For the browser checks: which performance is heard, by its theme's section. */
@@ -83,6 +88,8 @@ export interface HeistMusic {
 /** `air` is the tavern's fire and voices, which have the *Sounds* switch, not this one; `clock` gives the time in seconds. */
 export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' }), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
   let settings = readSound(store, KEY);
+  let isDucked = false;
+  const volume = () => settings.volume * (isDucked ? UNDER_A_VOICE : 1);
   let score: Score | undefined;
   let cues: Cues | undefined;
   let who: Crew = 'fox';
@@ -92,7 +99,7 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
   const seed = 1;
   const performances = new Map<Crew, readonly Performance[]>();
   const played = (own: Crew) => performances.get(own) ?? performances.set(own, performHeist(CASTLE_MUSIC, seed, own)).get(own)!;
-  player.setVolume(settings.volume);
+  player.setVolume(volume());
   player.onChange = (state) => { if (state === 'stopped') isOver = true; };
 
   /** The opening, while it lasts: what is shown, and how long the flight is and when it began. */
@@ -170,10 +177,16 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
       const at = player.position();
       return at && (score ?? opening?.score ?? handed)?.performances[at.which]?.theme.sections[0].name;
     },
+    duck(isDown) {
+      if (isDown === isDucked) return;
+      isDucked = isDown;
+      // Down as the voice begins, and back up without a jump.
+      player.setVolume(volume(), isDown ? 0.08 : 0.35);
+    },
     set(change) {
       settings = { ...settings, ...change };
       saveSound(store, KEY, settings);
-      player.setVolume(settings.volume);
+      player.setVolume(volume());
       if (!settings.isOn) hush();
       else if (change.isOn) playTavern();
     },

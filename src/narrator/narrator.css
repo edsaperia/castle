@@ -1,0 +1,18 @@
+/* The heist's words, by how the narrator tells: smaller under a voice, and gone when it is to be heard alone. The clock, the
+   offer's two sides and the results stay, for they are not said. */
+[data-narrated='small'] #heist .heist-line,
+[data-narrated='small'] #heist .heist-offer-way {
+  font-size: 13px;
+}
+
+[data-narrated='none'] #heist .heist-line,
+[data-narrated='none'] #heist .heist-offer-way {
+  display: none;
+}
+
+/* A press on them has them said again. */
+[data-narrated='small'] #heist,
+[data-narrated='none'] #heist {
+  cursor: pointer;
+  touch-action: manipulation;
+}
