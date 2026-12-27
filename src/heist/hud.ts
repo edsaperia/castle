@@ -157,9 +157,17 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
       const key = `${clockFace(view.left)} ${isAdded ? view.added!.seconds : ''} ${view.left <= COUNTDOWN.low}`;
       if (key === faceShown) return;
+      // A new addition flies in, from below.
+      if (isAdded && !plus.textContent) {
+        plus.classList.remove('is-new');
+        void plus.offsetWidth;
+        plus.classList.add('is-new');
+      }
       faceShown = key;
       digits.textContent = clockFace(view.left);
       plus.textContent = isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      // Half a minute left, then ten seconds: by more than colour, for it pulses, and then grows and beats each second.
+      face.classList.toggle('is-warned', view.left <= COUNTDOWN.warn && view.left > COUNTDOWN.low);
       face.classList.toggle('is-low', view.left <= COUNTDOWN.low);
     },
     hide() {

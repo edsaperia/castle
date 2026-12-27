@@ -1,12 +1,12 @@
 // The other three, where the flight passes them: the mouse in its chest on a cart at the gate, the bat on the battlements, and
 // the dachshund digging at the foot of the wall. They are only for the flight, and each has a small lantern to be seen by.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { OpenCastle } from '../castle/createCastle';
 import { animalNamed } from '../crew/crew';
 import { createFigure } from '../crew/figure';
 import type { Pose } from '../crew/motion';
 import type { Level } from '../player/level';
+import { EARTH, handcart, tinted } from '../props/cart';
 import { metres } from '../scale';
 import { sitting } from './crewAtTable';
 import type { Flight, Spot } from './flight';
@@ -44,30 +44,6 @@ export function placeSeen(level: Level, flight: Flight, from: number, to: number
     }
   }
   return best;
-}
-
-function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
-  const loose = geometry.index ? geometry.toNonIndexed() : geometry;
-  loose.deleteAttribute('uv');
-  const { r, g, b } = new THREE.Color(colour);
-  loose.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: loose.getAttribute('position').count * 3 }, (_, i) => [r, g, b][i % 3]), 3));
-  return loose;
-}
-const [WOOD, DARK, IRON, EARTH] = [0x7a5433, 0x4a301c, 0x3b3b3e, 0x4b3826];
-const box = (wide: number, high: number, deep: number, x: number, y: number, z: number) => new THREE.BoxGeometry(wide, high, deep).translate(x, y, z);
-
-/** A handcart with an open chest on it, in metres, its shafts towards +z. */
-function cart(): THREE.BufferGeometry {
-  const wheel = (x: number) => [tinted(new THREE.TorusGeometry(0.42, 0.045, 5, 18).rotateY(Math.PI / 2).translate(x, 0.45, 0), DARK), ...[0, 1, 2].map((k) => tinted(box(0.03, 0.8, 0.05, 0, 0, 0).rotateX((k * Math.PI) / 3).translate(x, 0.45, 0), WOOD))];
-  return mergeGeometries([
-    ...wheel(-0.62), ...wheel(0.62),
-    tinted(box(1.08, 0.07, 1.7, 0, 0.55, 0), WOOD), tinted(box(1.3, 0.06, 0.06, 0, 0.45, 0), IRON),
-    ...[-0.42, 0.42].map((x) => tinted(box(0.06, 0.06, 1.3, x, 0.55, 1.4), WOOD)),
-    // The chest: four sides, a floor, bands, and its lid thrown back.
-    ...[-0.46, 0.46].map((x) => tinted(box(0.05, 0.5, 0.7, x, 0.84, -0.2), DARK)), ...[-0.55, 0.15].map((z) => tinted(box(0.94, 0.5, 0.05, 0, 0.84, z), DARK)),
-    ...[-0.3, 0.3].map((x) => tinted(box(0.06, 0.52, 0.76, x, 0.84, -0.2), IRON)),
-    tinted(new THREE.CylinderGeometry(0.36, 0.36, 0.94, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-1.9).translate(0, 1.18, -0.78), DARK),
-  ])!;
 }
 
 /** A small lantern, lit, with a glow about it that needs no light to be seen. */
@@ -124,7 +100,7 @@ export function createWaiting(castle: OpenCastle, flight: Flight): Waiting {
   const ground = castle.level.surfaceBelow(by.x, by.z, 6, -20);
   if (ground !== undefined) {
     const yaw = Math.atan2(out.x, out.z);
-    put({ ...by, y: ground }, yaw, cart(), lit(0.75, 1.0, 0.7));
+    put({ ...by, y: ground }, yaw, handcart(), lit(0.75, 1.0, 0.7));
     const back = metres(0.2);
     // It looks out, and ducks.
     animal('mouse', { x: by.x - Math.sin(yaw) * back, y: ground + metres(0.32), z: by.z - Math.cos(yaw) * back }, yaw + Math.PI, (time) => ({ ...sitting('mouse', animalNamed('mouse'), time), lean: 0, bob: -0.09 * Math.max(0, Math.sin(time * 0.9)) ** 6 }));

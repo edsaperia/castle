@@ -4,6 +4,7 @@
 // heard; the tune goes over to another of the crew; the cog turns it down and off, and it is kept; it stops while the
 // page is hidden; it takes next to nothing of the picture's time. Then, unless `short`, standing still until the plan is
 // blown, which takes some two minutes. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -124,15 +125,12 @@ try {
   const count = await checks<number>('checks.heist.plan.beats.length');
   for (let i = 0; i < count - 1; i++) {
     await letBatIn(page);
-    await place(await checks(`checks.heist.endOf(${i})`));
-    // A shot in that room is played first, and then the player walks on to where the beat ends.
-    await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-    if (await checks('checks.minigames.isPlaying && checks.minigames.playing.who !== "bat"')) {
+    while (await playBeat(page, i) === 'minigame') {
+      if (await letBatIn(page)) continue;
       await playShotOut(page);
       await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
-      if (await checks<number>('checks.heist.clock.beat') === i) await place(await checks(`checks.heist.endOf(${i})`));
     }
-    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
+    await skipChange(page);
   }
   await heard('Swagger');
   step('far ahead, the band swaggers');
@@ -181,6 +179,7 @@ try {
   await place(await checks(`checks.heist.endOf(${count - 1})`));
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, { timeout: 10_000 });
   await heard('Done');
+  await skipChange(page);
   await page.waitForTimeout(2000);
   const done = await level();
   assert.ok(done > -40, `the finale at ${done.toFixed(1)} dB`);
