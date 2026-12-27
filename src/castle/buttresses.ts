@@ -62,8 +62,9 @@ export const FLYER_WIDTH = 0.18;
 const REACH = { low: 0.42, high: 0.2, inNarrows: 0.24 };
 /** Left between a buttress and what stands in the open, such as railings, for the player to pass (0.25 wide). */
 const PASSING = 0.32;
-/** A flying buttress's pier: from its corner to its near side and its far side, against a wall and standing free. */
-const PIER_SIDES = { against: [-0.14, 0.42], free: [-0.21, 0.21], on: [-0.14, 0.26] } as const;
+/** A flying buttress's pier: from its corner to its near side and its far side, against a wall and standing free, and half its width. The round post where low walls end, 0.15 in radius, is inside it. */
+export const PIER_SIDES = { against: [-0.17, 0.42], free: [-0.21, 0.21], on: [-0.17, 0.26] } as const;
+export const PIER_HALF = 0.16;
 /** An arch leaves its pier this high over the deck, well over the player's head (0.875), and at least this high over a roof. */
 const SPRINGING = 1.15;
 const OVER_ROOF = 0.45;
@@ -186,7 +187,7 @@ export function placeButtresses(castle: Building): Buttresses {
   });
   const lamps = made.lamps.filter(({ room }) => room === null);
   const isClear = (from: Point, to: Point, low: number, high: number) => {
-    const own = strip(from, to, BUTTRESS_WIDTH / 2 + 0.04);
+    const own = strip(from, to, PIER_HALF + 0.01);
     return !inTheWay.some(({ covered, foot }) => foot > low - FLOOR && foot < high && overlaps(own, covered))
       && !lamps.some(({ at: [x, y, z] }) => z > low - 0.2 && z < high + 0.6 && overlaps(own, { at: [x, y], run: [1, 0], long: 0.16, wide: 0.16 }));
   };
@@ -319,8 +320,7 @@ function pinnacleOn(maker: MeshMaker, at: Frame, middle: number, half: number, b
 }
 
 /** The stages of a buttress from its foot up, each set back over a sloping ledge, from just inside the wall's face. */
-function stagesUp(maker: MeshMaker, at: Frame, reaches: readonly number[], foot: number, top: number, isOnGround: boolean, endsIn: 'slope' | 'flat') {
-  const half = BUTTRESS_WIDTH / 2;
+function stagesUp(maker: MeshMaker, at: Frame, half: number, reaches: readonly number[], foot: number, top: number, isOnGround: boolean, endsIn: 'slope' | 'flat') {
   const back = HALF_WALL - 0.02;
   const low = foot - (isOnGround ? FOOTING : 0.02);
   const plinth = foot + 0.24;
@@ -366,14 +366,14 @@ function flyerStone(maker: MeshMaker, at: Frame, far: number, { springing, head 
 
 export function buildButtress(maker: MeshMaker, { at: [x, y], out, place, foot, top, stages, hasPinnacle }: Buttress) {
   const at = frameOf([x, y], out);
-  stagesUp(maker, at, stages, foot, top, foot === 0 && place !== 'roof', hasPinnacle ? 'flat' : 'slope');
+  stagesUp(maker, at, BUTTRESS_WIDTH / 2, stages, foot, top, foot === 0 && place !== 'roof', hasPinnacle ? 'flat' : 'slope');
   if (hasPinnacle) pinnacleOn(maker, at, HALF_WALL + stages.at(-1)! / 2 - 0.01, stages.at(-1)! / 2 + 0.01, top);
 }
 
 export function buildFlyingButtress(maker: MeshMaker, { at: [x, y], out, span, deck, flyers, pier: { kind, foot, top } }: FlyingButtress) {
   const at = frameOf([x, y], out);
   const [near, far] = PIER_SIDES[kind].map((side) => span + side);
-  const half = BUTTRESS_WIDTH / 2;
+  const half = PIER_HALF;
   for (const flyer of flyers) flyerStone(maker, at, near + 0.01, flyer);
   if (kind === 'free') {
     block(maker, at, [near - 0.05, far + 0.05], half + 0.05, -FOOTING, 0.3);
@@ -390,7 +390,7 @@ export function buildFlyingButtress(maker: MeshMaker, { at: [x, y], out, span, d
     } else {
       const reach = PIER_SIDES.against[1] - HALF_WALL;
       const storeys = Math.max(1, Math.min(2, Math.round((deck - foot) / FLOOR)));
-      stagesUp(maker, frameOf([x + out[0] * span, y + out[1] * span], out), Array.from({ length: storeys }, (_, i) => reach + 0.1 * (storeys - 1 - i)), foot, deck, foot === 0, 'flat');
+      stagesUp(maker, frameOf([x + out[0] * span, y + out[1] * span], out), half, Array.from({ length: storeys }, (_, i) => reach + 0.1 * (storeys - 1 - i)), foot, deck, foot === 0, 'flat');
     }
   }
   pinnacleOn(maker, at, (near + far) / 2, half - 0.01, top);

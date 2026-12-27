@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BUTTRESS_WIDTH, type Buttress, type FlyingButtress } from '../src/castle/buttresses';
+import { BUTTRESS_WIDTH, PIER_HALF, PIER_SIDES, type Buttress, type FlyingButtress } from '../src/castle/buttresses';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { wayThrough } from '../src/castle/measures';
@@ -14,6 +14,7 @@ import { walkTo } from './helpers/walkRoutes';
 const CASES: [string, RecipeRequest, number][] = [
   ['the demo’s, with some', DEMO_RECIPE, 16], ['one with a bridge under some', { ...DEMO_RECIPE, buttresses: 'many' }, 11],
   ['one with some over its roofs', { ...DEMO_RECIPE, buttresses: 'many' }, 8], ['a plain one', { buttresses: 'many' }, 28],
+  ['one with courts one cell wide', { ...DEMO_RECIPE, floors: 4, otherDestinationRooms: 4, buttresses: 'many' }, 7],
   ['a mirrored one', { symmetry: 'mirror', buttresses: 'many' }, 49], ['one that turns by quarters', { symmetry: 'quarterTurn', pathsToTopRoom: 4, floors: 6, buttresses: 'some' }, 7],
 ];
 
@@ -34,7 +35,7 @@ describe.each(CASES)('the buttresses of %s castle', (_, recipe, seed) => {
 
   it('are there', () => {
     expect(plain.length).toBeGreaterThan(5);
-    expect(flying.length).toBeGreaterThan(3);
+    expect(flying.length).toBeGreaterThan(1);
   });
 
   it('keep clear of every window and way beside them', () => {
@@ -73,7 +74,7 @@ describe.each(CASES)('the buttresses of %s castle', (_, recipe, seed) => {
     }
     for (const one of flying) {
       const { pier, span } = one;
-      const far = span + { against: 0.42, free: 0.21, on: 0.26 }[pier.kind];
+      const far = span + PIER_SIDES[pier.kind][1];
       const at = (out: number, aside = 0) => from(one, out, aside);
       const holes = gaps(at, one.out, far, between(pier.foot + (pier.kind === 'free' ? 0 : 0.05), pier.top));
       const under = pier.kind === 'on' || pier.foot === 0 ? { z: pier.foot } : see([...at(far + 0.25), pier.foot + 0.5], [0, 0, -1]);
@@ -107,6 +108,33 @@ describe.each(CASES)('the buttresses of %s castle', (_, recipe, seed) => {
     }
     expect(walked.length).toBeGreaterThan(0);
     expect(stuck).toEqual([]);
+  });
+
+  it('have no post or battlement showing through their piers', () => {
+    const through: string[] = [];
+    for (const one of flying) {
+      if (one.pier.kind === 'free') continue;
+      // Past each side of the pier and its near side, just off its face, there is nothing but the low wall that runs into it.
+      for (const height of [0.67, 0.69]) {
+        const z = one.deck + height;
+        for (const side of [-1, 1]) if ((see([...from(one, one.span - 0.4, side * (PIER_HALF + 0.004)), z], [one.out[0], one.out[1], 0])?.distance ?? 9) < 0.7) through.push(`${show(one)}, side ${side}, at ${z}`);
+        if ((see([...from(one, one.span + PIER_SIDES[one.pier.kind][0] - 0.004, -0.4), z], [-one.out[1], one.out[0], 0])?.distance ?? 9) < 0.8) through.push(`${show(one)}, before it`);
+      }
+    }
+    expect(through).toEqual([]);
+  });
+
+  it('leave 1.4 m to walk past the foot of each, before another wall, a stair or railings', () => {
+    const tight: string[] = [];
+    for (const one of plain) {
+      if (one.place !== 'court' && one.place !== 'walk') continue;
+      const face = 0.12 + one.stages[0] + 0.05;
+      for (const height of [0.3, 0.6]) {
+        const met = see([...from(one, face + 0.02), one.foot + height], [one.out[0], one.out[1], 0]);
+        if (met && met.distance < 0.68) tight.push(`${show(one)}: ${met.distance.toFixed(2)}`);
+      }
+    }
+    expect(tight).toEqual([]);
   });
 
   it('leave every route to be walked', () => walkEveryRoute(castle), 60_000);

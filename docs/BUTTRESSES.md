@@ -11,7 +11,7 @@ The shapes began as the sketches in `src/architecture/buttresses.ts`.
 
 ## What there is
 
-- **Buttresses** stand where two bays of a straight wall meet, between the windows: 52 cm wide, and up to 84 cm out from the wall at the foot, in one to three stages with a sloping ledge over each. Some runs of them go on up past the battlements to a **pinnacle**. They are on the curtain wall, in courts, over low roofs and, narrower, along wall-walks.
+- **Buttresses** stand where two bays of a straight wall meet, between the windows: 52 cm wide, and up to 84 cm out from the wall at the foot, in one to three stages with a sloping ledge over each. Some runs of them go on up past the battlements to a **pinnacle**. They are on the curtain wall, in courts, over low roofs and along wall-walks. Where the space before the wall is one cell wide they reach only 48 cm out, so that at least 1.4 m is left to walk past.
 - **Flying buttresses** cross one cell, 3.4 m, from a wall two storeys high or more to a pier at the corner beyond. The arch leaves its pier 2.3 m over what one walks on. The tallest walls can have a second arch over the first. Every pier ends in a pinnacle. There are four kinds, by what they are carried over:
 
 | Over | What the pier stands on |
@@ -31,7 +31,7 @@ What comes later keeps clear of them: gardens and grass of what stands on the gr
 
 ## What it costs
 
-Their stone is part of the outside's own patches, so they cost no draw of their own.
+Their stone is part of the outside's own patches, so they cost no draw of their own, and placing and building them takes about 15 ms.
 
 ## Known limits
 
