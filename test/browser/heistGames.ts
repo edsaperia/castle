@@ -97,8 +97,12 @@ await page.evaluate(() => {
   (window as any).castleChecks.placePlayer(x + 0.6, y, z, 0);
 });
 await until('heist.clock.state === "running"');
-// Past what is shown between the scenes, and further in at the offer if the round is over.
-await playBeat(page, 0);
+// Past what is shown between the scenes, and further in at the offer, for the first beat is the whole of round 1 here. The
+// first beat may have a shot on its way, which is played first.
+while (await playBeat(page, 0) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
+  await playShotOut(page);
+  await until('!minigames.isPlaying', 120_000);
+}
 await skipChange(page);
 await page.waitForFunction(() => (window as any).atTheCut, null, limit);
 const atTheCut = await page.evaluate(() => (window as any).atTheCut) as { isHeld: boolean; seconds: number; high: number };
