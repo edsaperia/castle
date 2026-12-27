@@ -1,13 +1,13 @@
 // What is said at the recipe: the task, what matters just now, and how it went.
 import type { MinigameResult, Round } from '../frame';
-import { RECIPE } from './measures';
-import type { RecipeRun } from './recipe';
+import { BREW } from './measures';
+import type { BrewRun } from './brew';
 
 export const INTRO = 'Follow your nose, Mouse. And the smoke.';
-export const taskOf = (round: Round): string => `Find the right ${RECIPE[round].takes === 3 ? 'three' : 'four'} bottles, in order.`;
+export const taskOf = (round: Round): string => `Find the right ${BREW[round].takes === 3 ? 'three' : 'four'} bottles, in order.`;
 const SAID_FOR = 2.5;
 
-export function saysNow({ round, happenings, time, tries, rack, pouring, since, cursor, held }: RecipeRun): string | undefined {
+export function saysNow({ round, happenings, time, tries, rack, pouring, since, cursor, held }: BrewRun): string | undefined {
   const last = happenings.filter(({ kind }) => ['not full', 'helped'].includes(kind)).at(-1);
   const isLatest = (kind: string) => last?.kind === kind && time - last.at < SAID_FOR;
   if (since !== undefined) return happenings.some(({ kind }) => kind === 'gold') ? 'That’s the one. One sip, and a guard sleeps till noon.' : 'It’s turning…';
@@ -20,7 +20,7 @@ export function saysNow({ round, happenings, time, tries, rack, pouring, since, 
     return cursor ? 'Arrows choose, Space puts a bottle in the rack.' : held === undefined ? 'Put bottles in the rack: tap one, or drag it.' : undefined;
   }
   // What the smoke means stays there until it has been read a few times.
-  if (tries.length <= 3) return RECIPE[round].isEachSeen ? 'Gold: right. Blue: in another place. None: not in it.' : 'Gold puff: one is in its place. Blue: one belongs elsewhere.';
+  if (tries.length <= 3) return BREW[round].isEachSeen ? 'Gold: right. Blue: in another place. None: not in it.' : 'Gold puff: one is in its place. Blue: one belongs elsewhere.';
   return undefined;
 }
 

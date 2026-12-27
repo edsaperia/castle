@@ -9,10 +9,10 @@ import type { BenchPlace } from '../bench';
 import { ease } from '../crane';
 import { createPolishes } from '../polishes';
 import type { MinigameStage } from '../stage';
-import { BOTTLE, DONE, HIGH, MIDDLE, POT, POURS, RACK, RECIPE, SLATE, TOP, UNIT } from './measures';
-import { inRack, inRow, together, type RecipeRun, type Smoke } from './recipe';
+import { BOTTLE, DONE, HIGH, MIDDLE, POT, POURS, RACK, BREW, SLATE, TOP, UNIT } from './measures';
+import { inRack, inRow, together, type BrewRun, type Smoke } from './brew';
 
-export interface RecipeView { draw(run: RecipeRun, seconds: number): void; dispose(): void }
+export interface BrewView { draw(run: BrewRun, seconds: number): void; dispose(): void }
 
 const COLOURS: Readonly<Record<Smoke, number>> = { gold: 0xffc53d, blue: 0x4f9dff, none: 0x6d675f };
 /** How high a bottle's middle lies, and one that is held. */
@@ -21,8 +21,8 @@ const DEEP = 0.85;
 /** A puff is seen for so many seconds, and is made of so many balls. */
 const [LASTS, BALLS] = [2.6, 6];
 
-export function createRecipeView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: RecipeRun): RecipeView {
-  const { takes, isEachSeen } = RECIPE[run.round];
+export function createBrewView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: BrewRun): BrewView {
+  const { takes, isEachSeen } = BREW[run.round];
   const rng = createRng(run.seed * 41 + 7);
   const own = new THREE.Group();
   own.position.set(at.x, at.y, at.z);

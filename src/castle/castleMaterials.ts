@@ -20,6 +20,8 @@ export interface CastleMaterials {
   get(name: Exclude<CastleMaterial, 'Stained glass' | 'Stained glass from outside'>): THREE.Material;
   /** Builds the next castle of other stone: the pictures of all in it that differs. The last castle changes with it. */
   rebuild(pictures: ReadonlyMap<MaterialName, SurfacePicture>): void;
+  /** Other plants on the walls, from their sheet of pictures. The last castle's change with them. */
+  replant(climbers: Uint8Array<ArrayBuffer>): void;
   /** What the climbers and the flowers look like. */
   setSeason(season: Season): void;
   /** Moves the water: the time in seconds. */
@@ -50,6 +52,10 @@ export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Arr
         const { map, normalMap } = (made.get(name) ?? {}) as { map?: THREE.Texture; normalMap?: THREE.Texture };
         for (const copy of [map, normalMap]) if (copy) copy.needsUpdate = true;
       }
+    },
+    replant(climbers) {
+      (leaves.map!.image as { data: Uint8Array }).data = climbers;
+      leaves.map!.needsUpdate = true;
     },
     setSeason(season) {
       inBloom.map!.offset.y = seasonShift(season);

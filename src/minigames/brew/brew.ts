@@ -3,17 +3,17 @@
 // no browser.
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Round, type Touch } from '../frame';
-import { BOTTLE, DONE, FINGER, HELP, HOME, KEYS, POT, POURS, RACK, RECIPE, ROW } from './measures';
+import { BOTTLE, DONE, FINGER, HELP, HOME, KEYS, POT, POURS, RACK, BREW, ROW } from './measures';
 
 export type Smoke = 'gold' | 'blue' | 'none';
 export interface Place { readonly x: number; readonly y: number }
 /** One that was poured: which bottles, from the left, and the smoke of each. */
 export interface Try { readonly order: readonly number[]; readonly smoke: readonly Smoke[]; readonly at: number }
 
-export type RecipeKind = 'taken' | 'racked' | 'put back' | 'not full' | 'poured' | 'smoke' | 'helped' | 'right' | 'gold';
-export interface RecipeHappening extends Happening<RecipeKind> { readonly bottle?: number }
+export type BrewKind = 'taken' | 'racked' | 'put back' | 'not full' | 'poured' | 'smoke' | 'helped' | 'right' | 'gold';
+export interface BrewHappening extends Happening<BrewKind> { readonly bottle?: number }
 
-export interface RecipeRun {
+export interface BrewRun {
   readonly round: Round;
   readonly seed: number;
   /** The bottles that belong in it, in their order. */
@@ -33,7 +33,7 @@ export interface RecipeRun {
   readonly took: number;
   readonly par: number;
   readonly since: number | undefined;
-  readonly happenings: readonly RecipeHappening[];
+  readonly happenings: readonly BrewHappening[];
   readonly result: MinigameResult | undefined;
   tick(seconds: number, asked: Asked): void;
 }
@@ -46,7 +46,7 @@ export const together = (smoke: readonly Smoke[]): Smoke[] => [...smoke].sort((a
 /** Which bottles, in which order, for a round and a seed. */
 export function answerFor(round: Round, seed: number): number[] {
   const rng = createRng((seed * 3671 + round * 53) ^ 0x4d1);
-  const { bottles, takes } = RECIPE[round];
+  const { bottles, takes } = BREW[round];
   const left = [...Array(bottles).keys()];
   const answer = Array.from({ length: takes }, () => left.splice(Math.floor(rng() * left.length), 1)[0]);
   // What one would try first, from the left, is never it.
@@ -58,14 +58,14 @@ export const inRack = (place: number): Place => ({ x: RACK.x + RACK.each * place
 const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** `onBench` is the place on the bench under one on the picture. */
-export function startRecipe(round: Round, seed: number, onBench: (place: { x: number; y: number }) => Place | undefined, answer = answerFor(round, seed)): RecipeRun {
-  const { bottles, takes, par } = RECIPE[round];
+export function startBrew(round: Round, seed: number, onBench: (place: { x: number; y: number }) => Place | undefined, answer = answerFor(round, seed)): BrewRun {
+  const { bottles, takes, par } = BREW[round];
   const all = [...Array(bottles).keys()];
   const rack: (number | undefined)[] = Array.from({ length: takes }, () => undefined);
   const given = new Set<number>();
   const at: Place[] = all.map(inRow);
   const tries: Try[] = [];
-  const happenings: RecipeHappening[] = [];
+  const happenings: BrewHappening[] = [];
   let [time, quietSince, helps, moves] = [0, 0, 0, 0];
   let held: { bottle: number; from: number | undefined; finger?: { id: number; began: Place; at: Place; off: Place; isFar: boolean } } | undefined;
   let onPot: { id: number } | undefined;
@@ -73,7 +73,7 @@ export function startRecipe(round: Round, seed: number, onBench: (place: { x: nu
   let rightAt: number | undefined;
   let cursor: Place | undefined;
   let result: MinigameResult | undefined;
-  const tell = (kind: RecipeKind, bottle?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(bottle !== undefined && { bottle }) });
+  const tell = (kind: BrewKind, bottle?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(bottle !== undefined && { bottle }) });
   const placeOf = (bottle: number) => { const own = rack.indexOf(bottle); return own < 0 ? undefined : own; };
   const homeOf = (bottle: number) => { const own = placeOf(bottle); return own === undefined ? inRow(bottle) : inRack(own); };
   const isFull = () => rack.every((bottle) => bottle !== undefined);

@@ -3,7 +3,7 @@
 import { createMaterialLibrary, MATERIAL_NAMES, surfacePicture, tilingSurface, type MaterialLibrary, type MaterialName, type SurfacePicture } from '../materials/library';
 import type { HouseChoice } from '../houses';
 import { stoneOf } from '../materials/houseStone';
-import { paintClimbers } from '../materials/climbers';
+import { climbersOf } from '../materials/housePlants';
 import { paintFlowers } from '../materials/flowers';
 import type { Surface } from '../materials/surface';
 import { mergeSolids, packSolids, type PackedLevel, type Solids } from '../player/meshLevel';
@@ -107,8 +107,8 @@ export const TASKS = {
   /** The picture of the flowers in the gardens, in all seasons, the same for every castle. */
   flowers: (_: null): Uint8Array<ArrayBuffer> => paintFlowers(LIBRARY_SEED),
 
-  /** The picture of the ivy and the wisteria, in all seasons, the same for every castle. */
-  climbers: (_: null): Uint8Array<ArrayBuffer> => paintClimbers(LIBRARY_SEED),
+  /** The picture of what grows on a castle's walls, in all seasons: its own house's plant, or the ivy and the wisteria of all the others. */
+  climbers: ({ house }: { house?: HouseChoice }): Uint8Array<ArrayBuffer> => climbersOf(house, LIBRARY_SEED),
 
   /** Some of the pieces that furnish rooms. */
   furnishings: (models: readonly Model[]): PackedModels => {

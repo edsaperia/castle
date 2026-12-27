@@ -1,5 +1,5 @@
 // Six bottles that nobody takes for one another, by shape as well as by what is in them, for the recipe
-// (`src/minigames/recipe/`). Only shapes: each stands about its own middle, a unit and three quarters high, y up.
+// (`src/minigames/brew/`). Only shapes: each stands about its own middle, a unit and three quarters high, y up.
 import * as THREE from 'three';
 
 type Profile = readonly (readonly [radius: number, height: number])[];

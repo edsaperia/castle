@@ -2,10 +2,10 @@
 import type { Vec } from '../../play/vec';
 import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
-import type { RecipeKind, RecipeRun } from './recipe';
+import type { BrewKind, BrewRun } from './brew';
 
 /** Listens to one run. Called each picture, it gives what is new. `at` is where the bench is. */
-export function createRecipeEars(run: RecipeRun, at: Vec): () => HeardAt[] {
+export function createBrewEars(run: BrewRun, at: Vec): () => HeardAt[] {
   const rng = createRng(run.seed * 37 + 1);
   let told = 0;
   return () => {
@@ -16,7 +16,7 @@ export function createRecipeEars(run: RecipeRun, at: Vec): () => HeardAt[] {
       told = number;
       // Each bottle clinks on its own note.
       const note = 1.2 + 0.12 * bottle;
-      const SOUNDS: Readonly<Record<RecipeKind, () => void>> = {
+      const SOUNDS: Readonly<Record<BrewKind, () => void>> = {
         taken: () => add('taken', 0.4, note),
         racked: () => add('put down', 0.7, note * 1.2),
         'put back': () => add('put down', 0.5, note),

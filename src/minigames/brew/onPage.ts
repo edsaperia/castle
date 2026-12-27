@@ -5,24 +5,24 @@ import { benchPlaceIn, onBench, type BenchPlace } from '../bench';
 import { ease, evenly } from '../crane';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Seen } from '../minigame';
-import { startRecipe, type RecipeRun } from './recipe';
+import { startBrew, type BrewRun } from './brew';
 import { BENCH, DONE, HIGH, MIDDLE, UNIT } from './measures';
-import { createRecipeEars } from './sounds';
-import { createRecipeView, type RecipeView } from './view';
+import { createBrewEars } from './sounds';
+import { createBrewView, type BrewView } from './view';
 import { INTRO, resultWords, saysNow, taskOf } from './words';
 
 const [WAITS, COMES_IN, GOES_BACK] = [0.5, 0.8, 0.9];
 
-export const recipePlaceIn = (castle: Pick<OpenCastle, 'dressed' | 'level'>, seed: number, room?: string): BenchPlace | undefined => benchPlaceIn(castle, BENCH, seed, room);
+export const brewPlaceIn = (castle: Pick<OpenCastle, 'dressed' | 'level'>, seed: number, room?: string): BenchPlace | undefined => benchPlaceIn(castle, BENCH, seed, room);
 
-export function brewing(place: BenchPlace, round: Round, seed: number): Playing & { run: RecipeRun; place: BenchPlace } {
+export function brewing(place: BenchPlace, round: Round, seed: number): Playing & { run: BrewRun; place: BenchPlace } {
   const { at, over, behind, stand } = place;
-  const run = startRecipe(round, seed, (on) => {
+  const run = startBrew(round, seed, (on) => {
     const own = onBench(place, BENCH, on);
     return own && { x: own.x / UNIT + MIDDLE.x, y: own.y / UNIT + MIDDLE.y };
   });
-  const ears = createRecipeEars(run, { x: at.x, y: at.y + HIGH, z: at.z });
-  let view: RecipeView | undefined;
+  const ears = createBrewEars(run, { x: at.x, y: at.y + HIGH, z: at.z });
+  let view: BrewView | undefined;
   let waited = 0;
   const comesIn = WAITS + COMES_IN;
 
@@ -62,7 +62,7 @@ export function brewing(place: BenchPlace, round: Round, seed: number): Playing 
     get leaves() { return run.result && { room: place.room, crates: [], plates: [], fact: 'potion made' as const }; },
     others: [],
     heard: ears,
-    draw(stage, seconds) { (view ??= createRecipeView(stage, place, run)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createBrewView(stage, place, run)).draw(run, seconds); },
     dispose() {
       view?.dispose();
       view = undefined;
@@ -71,11 +71,11 @@ export function brewing(place: BenchPlace, round: Round, seed: number): Playing 
   };
 }
 
-export const recipe: Minigame = {
-  name: 'recipe',
+export const brew: Minigame = {
+  name: 'brew',
   label: 'The recipe',
   begin(castle, round, seed, room) {
-    const place = recipePlaceIn(castle, seed, room);
+    const place = brewPlaceIn(castle, seed, room);
     return place && brewing(place, round, seed);
   },
   beginLaid(_, laid) {

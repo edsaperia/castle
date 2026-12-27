@@ -9,6 +9,8 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
+import type { Answer } from '../offering';
+import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { partOf, type OnSheet, type Progress } from './progress';
@@ -21,12 +23,17 @@ import slant from './pictures/slant.webp';
 import './scenes.css';
 
 /** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far what is told besides has got (what was made so for another), how far it has gone on to the next, and how much of the table is left before the castle. */
-export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number }
+export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number; /** The way that was pressed, and how far it is inked and the other rubbed out. */ readonly chosen?: { readonly way: Answer; readonly share: number } }
 
 export interface PlanView {
-  show(blueprint: Blueprint, progress: Progress): void;
+  /** `asks`: the offer is answered here, by a press on one of two buttons. */
+  show(blueprint: Blueprint, progress: Progress, asks?: Asks): void;
   /** Draws it. The whole of the sheet is at a share of 0 of the way down, and `over` at 1. */
   draw(down: number, inked: Inked, time: number): void;
+  /** Which of the offer's two ways a place on the picture is on, by its words or its line, in the page's pixels. */
+  wayAt(x: number, y: number): Answer | undefined;
+  /** Whether its buttons can be pressed. */
+  readyFor(isReady: boolean): void;
   /** The lines alone, over the real castle as a view has it, so strong. */
   drawOver(view: View, strength: number): void;
   hide(): void;
@@ -47,6 +54,8 @@ const DEEPER = 0.4;
 const LINE = '#dbe9f5';
 const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
+/** A press so near to a way or its words is on it, unless it is as near to the other by no more than this, in pixels. */
+const [THUMB, PLAIN] = [24, 14];
 /** Two pawns stand no nearer than this, in metres of the table. */
 const APART = 0.082;
 /** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
@@ -65,6 +74,12 @@ const [REACHED, SPARE] = [0.58, 0.05];
 const BACK: Readonly<Record<CrewName, OnPicture>> = { fox: [-1, -0.45], mouse: [-0.55, -1], bat: [0.4, -1], dachshund: [1, -0.45] };
 const { plan: sheet } = places;
 
+/** How far a place is from a straight line between two others. */
+function toLine([x, y]: readonly [number, number], [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const k = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - dx * k, y - ay - dy * k);
+}
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 const share = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -98,7 +113,7 @@ function crown(pen: CanvasRenderingContext2D) {
 type At = (place: OnSheet, high?: number) => { readonly at: OnPicture; readonly unit: number } | undefined;
 
 /** `own` is the table of the tavern they set out from; without it, or if it cannot be had, it is the smoky corner's, which the site always keeps. */
-export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant: string; readonly above: string }): PlanView {
+export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant: string; readonly above: string }, answer: (way: Answer) => void = () => {}): PlanView {
   const box = document.createElement('div');
   box.id = 'heist-plan';
   box.hidden = true;
@@ -133,6 +148,14 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   /** Where an offer's words are, once for each showing: they stay while the paw draws. */
   let labels: { readonly wide: number; readonly high: number; readonly all: readonly Placed[] } | undefined;
   let [wide, high, dense] = [1, 1, 1];
+  const buttons = createOfferButtons(box, answer);
+  let asks: Asks | undefined;
+  /** The offer's two ways as last drawn, on the picture. */
+  let drawn: (readonly (readonly [number, number])[])[] = [];
+  /** What was pressed, as last drawn, for the lines over the real castle. */
+  let inkedLast: Inked['chosen'];
+  /** How much of a way is still there to be seen: the one that was not pressed is rubbed out. */
+  const leftOf = (way: Answer, chosen: Inked['chosen']) => (chosen && chosen.way !== way ? 1 - ease(chosen.share * 1.6) : 1);
 
   function fit() {
     Object.assign(box.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
@@ -221,13 +244,30 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
 
   /** The offer: the whole way out, which they know, and of the way further in only how it begins; both by the one pencil, over the pawns. */
-  function drawOffer(at: At, unit: number, on: number) {
+  function drawOffer(at: At, unit: number, on: number, chosen?: Inked['chosen']) {
     const { offer } = progress!;
     if (!offer) return;
     const thick = Math.max(1.5, Math.min(3.4, unit * 0.2));
     const ink = INKS[offer.who];
     const [out, deeper] = [ease(on * 2), ease(on * 2 - 1)];
-    const both = [['Leave', offer.out, out], ['Go deeper', offer.deeper, deeper * DEEPER]] as const;
+    const both = [['out', offer.out, out], ['deeper', offer.deeper, deeper * DEEPER]] as const;
+    drawn = both.map(([, line, far]) => partOf(line, far).map((place) => at(place)!.at));
+    if (asks) {
+      // Pencilled faintly until one is pressed: then the other is rubbed out, and that one is inked over its pencil.
+      for (const [way, line, far] of both) {
+        pen.setLineDash([thick * 3, thick * 2.4]);
+        stroke(at, [partOf(line, far)], '#142a4a', thick * 2.4, 0.4 * leftOf(way, chosen));
+        stroke(at, [partOf(line, far)], LINE, thick * 1.2, 0.75 * leftOf(way, chosen));
+      }
+      pen.setLineDash([]);
+      const own = chosen && both.find(([way]) => way === chosen.way)!;
+      if (own) {
+        const inked = [partOf(partOf(own[1], own[2]), chosen.share)];
+        stroke(at, inked, '#142a4a', thick * 3.4, 0.6);
+        stroke(at, inked, ink, thick * 1.9, 1);
+      }
+      return;
+    }
     for (const [, line, far] of both) {
       pen.setLineDash([]);
       stroke(at, [partOf(line, far)], '#142a4a', thick * 3.4, 0.6);
@@ -238,11 +278,11 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
 
   /** What each of the two ways is, over everything, for the paw is where they are drawn: beside the castle, with a line to the end of its way. */
-  function drawOfferWords(at: At, on: number, pawns: readonly OnSheet[]) {
+  function drawOfferWords(at: At, on: number, pawns: readonly OnSheet[], chosen?: Inked['chosen']) {
     const { offer } = progress!;
     if (!offer) return;
     const ink = INKS[offer.who];
-    const both = [['Leave', offer.out, ease(on * 2)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1)]] as const;
+    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
     const size = Math.max(19, at(middle)!.unit * 2);
     pen.font = `italic 600 ${size}px Georgia, serif`;
     if (!labels || labels.wide !== wide || labels.high !== high) labels = { wide, high, all: whereLabels(at, both.map(([words, line]) => ({ wide: pen.measureText(words).width, high: size, end: at(line.at(-1)!)!.at })), pawns) };
@@ -260,6 +300,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.strokeText(words, left, (top + foot) / 2);
       pen.fillText(words, left, (top + foot) / 2);
     });
+    if (asks && !chosen) buttons.show(asks, both.map(([, , far]) => Math.min(1, far * 2)), ink);
   }
   function whereLabels(at: At, all: readonly ToPlace[], pawns: readonly OnSheet[]): Placed[] {
     const { left, right, low, top } = blueprint!.extent;
@@ -292,7 +333,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
 
   /** The pawns where everybody is, and whichever paw has something to do. */
-  function drawPieces(at: At, { way, tick, gives, on }: Inked, down: number, stands: number, time: number) {
+  function drawPieces(at: At, { way, tick, gives, on, chosen }: Inked, down: number, stands: number, time: number) {
     const { pawns, next, offer, ways: walked, links, sprung, caught } = progress!;
     const last = walked.at(-1);
     const isEnd = !next && !offer;
@@ -378,7 +419,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
         if (to && caught?.who === who) { pen.save(); drawBars(pen, to.at, (0.105 * to.unit) / scale, caught.isNew ? share(0.76, 1, gives) : 1); pen.restore(); }
       });
     }
-    drawOffer(at, at(middle)!.unit, on);
+    drawOffer(at, at(middle)!.unit, on, chosen);
     /** Whether an arm comes from the other side of the table than its owner's: only for what is too far off, for it is only so long. */
     const isAcross = (who: CrewName, x: number) => (who === 'fox' ? x > wide * REACHED : who === 'dachshund' && x < wide * (1 - REACHED));
     /** And whether it still gets there from one side or the other, once it is out, with a little to spare. */
@@ -394,8 +435,11 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     if (isEnd) return;
     if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
-      reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
-      if (down < 0.3) drawOfferWords(at, on, spots);
+      if (chosen) reach(offer.who, partOf(chosen.way === 'out' ? out : deeper, chosen.share).at(-1)!, Math.min(share(-0.1, 0.12, chosen.share), 1 - share(0.92, 1, chosen.share)));
+      else       reach(offer.who, way < 1 || tick < 1 ? tip : on < 0.5 ? out.at(-1)! : deeper.at(-1)!, Math.min(share(-0.25, 0, way), 1 - Math.max(share(0.9, 1, on), down * 4)), way < 1 ? 0.004 * Math.max(0, Math.sin(time * 19)) : 0);
+      // Answered, the buttons are gone at once, and the words of the way that was pressed go with the picture.
+      if (asks && (down > 0 || chosen)) buttons.hide();
+      if (down < (asks ? 0.01 : 0.3)) drawOfferWords(at, on, spots, chosen);
       return;
     }
     const isBack = share(0, 0.32, on);
@@ -497,7 +541,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   return {
     get isShown() { return !box.hidden; },
     tall: NEAR,
-    show(next, how) {
+    show(next, how, asked) {
+      buttons.hide();
+      asks = asked;
       if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
       [blueprint, progress, scale, labels] = [next, how, sheetScale(next), undefined];
       ways = how.ways.map(({ line }) => wandering(line));
@@ -508,6 +554,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     },
     draw(down, inked, time) {
       if (!blueprint || !progress) return;
+      inkedLast = inked.chosen;
       fit();
       const to = progress.next?.at ?? progress.offer?.out[0] ?? middle;
       // Up over it first, then to the place, and then down, or the place would fly off the side.
@@ -545,12 +592,26 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const unit = high / NEAR;
       const at: At = ([a, b]) => { const place = on({ x: (a + b) * Math.SQRT1_2, y: 0, z: -(b - a) * Math.SQRT1_2 }); return place && { at: place, unit }; };
       drawSheet(at, unit, { way: 1, tick: 1, gives: 1, on: 1, table: 0 }, 0, false);
-      drawOffer(at, unit, 1);
+      drawOffer(at, unit, 1, inkedLast);
       const { next } = progress;
       const place = next && at(next.at)?.at;
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);
     },
+    readyFor: (isReady) => buttons.readyFor(isReady),
+    wayAt(x, y) {
+      if (!asks || !labels || drawn.length < 2) return undefined;
+      const far = drawn.map((line, i) => {
+        const { left, right, top, foot } = labels!.all[i].box;
+        const toWords = Math.hypot(Math.max(0, left - x, x - right), Math.max(0, top - y, y - foot));
+        // The two begin together: only what is a way's own tells which.
+        const ends = line.slice(1).map((to, k) => toLine([x, y], line[k], to));
+        return Math.min(toWords, ...ends);
+      });
+      const nearest = far[0] < far[1] ? 0 : 1;
+      return far[nearest] <= THUMB && Math.abs(far[0] - far[1]) > PLAIN ? (['out', 'deeper'] as const)[nearest] : undefined;
+    },
     hide() {
+      buttons.hide();
       box.hidden = true;
       box.style.opacity = '';
     },

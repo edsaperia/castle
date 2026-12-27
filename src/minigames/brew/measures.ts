@@ -3,7 +3,7 @@
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 
-export interface RecipeRound {
+export interface BrewRound {
   /** How many bottles there are, and how many go in. */
   readonly bottles: number;
   readonly takes: number;
@@ -12,7 +12,7 @@ export interface RecipeRound {
   /** Seconds that the plan gives it. */
   readonly par: number;
 }
-export const RECIPE: Readonly<Record<Round, RecipeRound>> = {
+export const BREW: Readonly<Record<Round, BrewRound>> = {
   1: { bottles: 4, takes: 3, isEachSeen: true, par: 25 },
   2: { bottles: 6, takes: 3, isEachSeen: true, par: 40 },
   3: { bottles: 5, takes: 3, isEachSeen: false, par: 60 },

@@ -26,6 +26,7 @@ import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshDat
 import { isPaved } from './paving';
 import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
+import { plantOf } from '../materials/housePlants';
 import { shadeOutside } from './skyShade';
 import { CELL_REACH, entrancesOf, groundFall, isUnderEntrance, moatDepth, moatOf, outerStone, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
@@ -534,7 +535,8 @@ class Dresser {
       growTuft(maker, plant, frame.at(along, HALF_WALL + 0.01, FLOOR - 0.01), 0.28 + 0.34 * roll('ledge size'), roll('ledge turn'));
       if (roll('hanging') < 0.35 && !hasHole) {
         const [wide, high] = [Math.min(length * 0.8, 1), 0.9 + 0.6 * roll('hanging long')];
-        hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
+        // A house's castle has its own plant on its walls, and no other.
+        if (!plantOf(this.plan.recipe.house)) hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
         this.takeWall(frame, wide, floor * FLOOR - high, floor * FLOOR);
       }
     }
