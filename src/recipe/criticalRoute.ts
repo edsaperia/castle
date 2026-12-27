@@ -25,7 +25,7 @@ export interface CriticalStop {
   /** Whose stop it is. */
   who: string;
   purpose: StopPurpose;
-  where: { height: Height; near?: 'gate' | 'crown' | 'the stop before' };
+  where: { height: Height; near?: 'gate' | 'crown' | 'the stop before' | 'the top of its height' | 'the foot of its height' };
   /** Where they get in, at the first stop of one who doesn't come by the gate. It says what the room is, but for one from above or by a window. */
   wayIn?: WayIn;
   /** The round of the heist it is played in, from 1. After each, the whole crew leaves or goes on (Ed, 2026-12-27). A way in is before the first, and has none. */

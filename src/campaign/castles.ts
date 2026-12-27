@@ -64,13 +64,13 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard', isGaolerLight: true,
-    recipe: { house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, roomSizes: 'large', stairwells: 1, curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
+    recipe: { house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
     sky: { season: 'winter', weather: 'snow', time: 'night' },
   },
   {
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
     id: 'foxhall', name: 'Foxhall', setting: 'on a crag, within two rings of walls', hardness: 'hard', isGaolerLight: true,
-    recipe: { house: 'swank', watches: 3, loot: 'everyRound', size: 28, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
+    recipe: { house: 'swank', watches: 3, loot: 'everyRound', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },
 ];

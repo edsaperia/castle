@@ -260,9 +260,31 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
 
   const ways = asked.ways.map(answerWay);
 
+  /** An open stairwell is there if whoever was to come through it goes all the way up it, or down. Its rooms are its landings, in the order of its floors. */
+  function answerStairwell(place: CriticalPlace, not: (why: string) => Given<CriticalPlace, PlaceGiven>): Given<CriticalPlace, PlaceGiven> {
+    const routes = place.by.map((use) => ways.find(({ asked: { from, to } }) => 'from' in use && from === use.from && to === use.to));
+    if (!routes.every((way) => way?.given)) return not('A way of somebody who was to come there was not given.');
+    const rooms = (routes as { rooms: string[] }[]).map((way) => way.rooms);
+    for (const { from, to, landings, cells } of plan.stairwells) {
+      const own = landings.map((cell, i) => plan.rooms.find((room) => room.floor === from + i && room.cells.includes(cell))!);
+      if (to - from + 1 < (place.least?.high ?? 1) || !rooms.every((way) => own.every(({ id }) => way.includes(id)))) continue;
+      const doorTo = (landing: string, other: string | undefined): WayOn | null => {
+        const step = graph.next.get(landing)?.find((one) => one.room === other);
+        return step ? { from: step.from, to: step.to, room: step.room } : null;
+      };
+      const by = rooms.map((way, i) => {
+        const [first, last] = [own[0].id, own.at(-1)!.id].sort((a, b) => way.indexOf(a) - way.indexOf(b));
+        return { who: place.by[i].who, in: doorTo(first, way[way.indexOf(first) - 1]), out: doorTo(last, way[way.indexOf(last) + 1]) };
+      });
+      return { asked: place, given: true, rooms: own.map(({ id }) => id), floor: from, by, offers: { ...offersOf(plan, own[0], octagons), cells: cells.length, squares: [3, 3], high: to - from + 1 } };
+    }
+    return not('Their way does not go up an open stairwell so high.');
+  }
+
   /** A place is there only if all who were to come there do: each at their stop in it, or on a way that goes through it. */
   function answerPlace(place: CriticalPlace): Given<CriticalPlace, PlaceGiven> {
     const not = (why: string) => ({ asked: place, given: false as const, why });
+    if (place.is === 'stairwell') return answerStairwell(place, not);
     const routes = place.by.map((use) => ('at' in use ? undefined : ways.find(({ asked: { from, to } }) => from === use.from && to === use.to)));
     const at = place.by.map((use) => ('at' in use ? found.get(use.at)?.id : undefined));
     if (place.by.some((use, i) => ('at' in use ? !at[i] : !routes[i]?.given))) return not('A stop or a way of somebody who was to come there was not given.');
