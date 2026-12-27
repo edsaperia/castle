@@ -31,6 +31,13 @@ describe.each([1, 3, 8])('a puzzle box in the heist of castle %i', (seed) => {
     expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + PAR[laid.round]);
   });
 
+  it('is in a proper room, unless its beat has none with a place for it', () => {
+    const kindOf = (id: string) => castle.dressed.storeys.plan.rooms.find((room) => room.id === id)!.kind;
+    const isProper = (id: string) => ['chamber', 'destinationRoom'].includes(kindOf(id));
+    const proper = [...beat.route.through, beat.where.room].filter((id) => isProper(id) && boxPlaceIn(castle, laid.seed, id));
+    expect(isProper(laid.place.room)).toBe(proper.length > 0);
+  });
+
   it('stands on clear floor in its room, with Mouse on level floor before it, looking at it', () => {
     const { at, away, right, stand } = laid.place;
     const { storeys } = castle.dressed;
