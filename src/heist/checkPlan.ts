@@ -37,6 +37,15 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       }
     }
   }
+  for (const { id, room, by } of plan.places ?? []) {
+    if (!rooms.has(room)) problems.push(`the place ${id} is in ${room}, and there is no such room`);
+    by.forEach(({ who, beat, endsThere }, i) => {
+      const own = plan.beats[beat];
+      if (!own || own.who !== who) problems.push(`the place ${id} has ${who} in beat ${beat + 1}, which is not theirs`);
+      else if (endsThere ? own.where.room !== room : !own.route.path.some((node) => graph.room[node] === room)) problems.push(`beat ${beat + 1} does not go to the place ${id}`);
+      if (i > 0 && beat <= by[i - 1].beat) problems.push(`the place ${id} is come to by ${who} before ${by[i - 1].who}`);
+    });
+  }
   plan.beats.forEach((beat, i) => {
     const say = (what: string) => problems.push(`beat ${i + 1} (${beat.kind} to ${beat.where.room}): ${what}`);
     if (!BEAT_KINDS.some(({ kind }) => kind === beat.kind)) say('no such kind of beat');
