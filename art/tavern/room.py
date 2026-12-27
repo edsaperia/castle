@@ -170,6 +170,10 @@ for layer in args.only.split(','):
         # The night outside is the moon's.
         for thing in ('sky', 'hill', 'full moon'):
             bpy.data.objects[thing].hide_render = name != 'moon'
+        # So is a lamp's own brightness that lamp's.
+        for thing in bpy.data.objects:
+            if thing.get('lit by'):
+                thing.hide_render = thing['lit by'] != name
         # The candle's shadows of the crew are the page's own, for they move; the others' are in the pictures.
         if args.crew:
             bpy.data.objects['crew'].hide_render = name == 'candle'

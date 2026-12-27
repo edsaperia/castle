@@ -513,3 +513,10 @@ def splay(material, x0, x1, z0, z1, deep=0.26, narrow=0.8):
 def dark_behind(high=0.9):
     put('earth', shape([(-9, -9, -0.06), (9, -9, -0.06), (9, 9, -0.06), (-9, 9, -0.06)], [(0, 1, 2, 3)]), FLOOR, exported=False)
     put('dark behind', shape([(-9, BACK + 0.012, -1), (9, BACK + 0.012, -1), (9, BACK + 0.012, high), (-9, BACK + 0.012, high)], [(0, 1, 2, 3)]), FLOOR, exported=False)
+
+
+def pane(deep=0.0):
+    """Where the night is seen: nothing in the picture, but the page needs something to lay the sky on."""
+    w = WINDOW
+    a, b, c, d, y = w['x'] - w['wide'] / 2, w['x'] + w['wide'] / 2, w['z'] - w['high'] / 2, w['z'] + w['high'] / 2, BACK + deep
+    flat('pane', [(a, y, c), (b, y, c), (b, y, d), (a, y, d)], IRON)
