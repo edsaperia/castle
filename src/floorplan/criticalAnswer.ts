@@ -179,9 +179,10 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const not = (why: string) => ({ asked: way, given: false as const, why });
     const [from, to] = [found.get(way.from), found.get(way.to)];
     if (!from || !to) return not('One of its two stops was not given.');
-    // Whoever doesn't come by the gate keeps out of its hall, if there is another way.
+    // Whoever doesn't come by the gate keeps out of its hall, if there is another way that is as short as was asked.
     const guarded = new Set([from, to].includes(gateHall) ? [] : [gateHall.id]);
-    const first = graph.way(from.id, to.id, guarded) ?? graph.way(from.id, to.id);
+    const round = graph.way(from.id, to.id, guarded);
+    const first = round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
     // Down from the wall, or up, is however high the wall is.
