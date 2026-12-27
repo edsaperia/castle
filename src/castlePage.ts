@@ -62,8 +62,9 @@ import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
 import type { CrewName } from './heist/ask';
-import { aloud, beginning, GROANS, WARNINGS } from './heist/spoken';
+import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
+import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
@@ -373,8 +374,7 @@ addEventListener('castle opening', (event) => { if ((event as CustomEvent<string
 // A guard has one of the crew (src/heist/capture.ts).
 addEventListener('heist-capture', (event) => {
   const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
-  // Whoever it is cries out; for one with no voice of their own, Fox groans.
-  if (who && phase === 'led off' && !narrator.own(who, 'caught')) narrator.warn(GROANS);
+  if (who && phase === 'led off') narrator.own(who, 'caught');
   if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
 });
 // At the table nothing of the castle is heard.
@@ -702,6 +702,29 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
+/** Who has had a word of their own as they were first played in this heist, and as they sat down; and how often the table has been sat down at. */
+const greeted = new Set<string>();
+let tables = 0;
+/** What the crew say for themselves (src/narrator/crew.ts) at the table, and as each is first played. */
+function sayTheirOwn() {
+  if (!heistPlay.isOn) return;
+  const { stage } = opening;
+  if (stage === 'table' || stage === 'home') {
+    const { clock, plan, taken } = heistPlay;
+    const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
+    // Once Fox has said how it went.
+    if (greeted.has(stage) || (stage === 'home' && (!narrator.isTelling || narrator.voice.isSpeaking))) return;
+    const who = speakerAt(stage === 'home' && plan ? plan.crew : table.crew, moment, tables);
+    if (!who || !narrator.own(who, moment)) return;
+    greeted.add(stage);
+    tables++;
+  } else if (heistPlay.clock.state === 'waiting') greeted.clear();
+  else if (stage === 'over' && heistPlay.clock.state === 'running' && !heistPlay.isChanging && !minigames.isPlaying) {
+    const who = fox.animal.name as CrewName;
+    if (!greeted.has(who) && narrator.own(who, 'first')) greeted.add(who);
+  }
+}
+addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
 /** Whether a minigame had the player in the picture before. */
 let wasInGame = false;
 function walkAndDraw(now: number) {
@@ -710,6 +733,7 @@ function walkAndDraw(now: number) {
   const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
+  sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk.
     if (walk) heistPlay.advance(0, walk.player, '');

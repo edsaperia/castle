@@ -22,7 +22,7 @@ import { everyLastLine } from '../src/heist/scenes/words';
 import type { ThingKind } from '../src/play/carry';
 import { INTRO as FIT } from '../src/minigames/fit/words';
 import { INTRO as GLIDE } from '../src/minigames/glide/words';
-import { aloud, beginning, forTheEar, GROANS, meanwhile, WARNINGS } from '../src/heist/spoken';
+import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
 import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
@@ -41,16 +41,15 @@ describe('Fox’s recordings', () => {
     expect(chosen.filter((key) => !pack.has(key))).toEqual([]);
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
-  it('have each of the crew’s own lines in their own voice, or in nobody’s', () => {
+  it('have each of the crew’s own lines, in their own voice', () => {
     for (const own of everyOwnLine()) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
-    const voiced = new Set(everyOwnLine().map(({ who }) => who));
     for (const lines of [WHISPERS, THANKS]) for (const who of CREW_NAMES) {
       expect(quoted(lines[who])?.who, lines[who]).toBe(who);
-      expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual(voiced.has(who) ? [who] : undefined);
+      expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
     }
   });
   it('are small enough for a phone’s first visit', () => {
-    expect(file.byteLength / 1e6).toBeLessThan(5);
+    expect(file.byteLength / 1e6).toBeLessThan(6);
   });
   it('tell any way, to anything a room can be known by [to be recorded]', () => {
     const sides = ['straight ahead', 'on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'behind you', 'at the far end'];
@@ -72,7 +71,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kind], 270, 'mouse'), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(36);
-  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), GROANS, ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: find the keys, and let ${name} out.`, `The dungeon: you have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: look for the barred cells.', FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', beginning(undefined)])).toEqual([]);
+  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: find the keys, and let ${name} out.`, `The dungeon: you have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: look for the barred cells.', FIT, GLIDE, 'Too much light in here. Out with the crossbow.', 'This lot needs shifting. Over to you, Dog.', beginning(undefined)])).toEqual([]);
 });
 
 describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {

@@ -6,5 +6,13 @@
  "mouse": {
   "says": "Is anybody there? No. Good. Three steps, and stop, and listen. I can fit through that, I think. I can fit through nearly anything.",
   "asked": "A young woman of about twenty-five with a light, quick, bright voice. British English with a soft Welsh lilt. Nervous but brave: she whispers fast, close to the microphone, a little out of breath, and is easily delighted. Clear consonants. Never shrill, never a cartoon."
+ },
+ "bat": {
+  "says": "I am the night. I am the shadow on the wall. I am... wait, is somebody there? Oh. It's only you. As I was saying: tremble, for I have come for the crown.",
+  "asked": "A very young man of about seventeen with a light tenor voice that is not deep enough for the villain he is pretending to be. British English, posh and precise. He puts on a dark, dramatic, sinister manner and draws out his words, but he sounds boyish, and his voice jumps up when he is surprised. Funny, proud, close to the microphone."
+ },
+ "dachshund": {
+  "says": "Right! Listen! I'm in charge of holes. Nobody else touches the holes! You, hold that. You, mind out. Did you hear something? I heard something! Leave it to me!",
+  "asked": "A small, sharp, high, squeaky woman's voice, bossy and yappy like a terrier that thinks it is ten times its size. British English with a chirpy London accent. Snappy, brisk, very fast little bursts, excitable and fearless, with a yap in it. Clear words, close to the microphone."
  }
 }

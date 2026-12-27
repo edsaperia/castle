@@ -12,6 +12,8 @@ export interface Telling { readonly voice: boolean; readonly words: boolean }
 const KEY = 'castle narrator';
 /** The crew's own words are at least so many seconds apart. */
 const OWN_APART = 6;
+/** And begin within this, once asked for, in seconds: it takes a moment to open a recording. */
+const OWN_BEGINS = 0.5;
 
 /** Whatever is kept gives switches that work: both are on at first. */
 export function readTelling(store: Store): Telling {
@@ -29,7 +31,7 @@ export interface Narrator {
   follow(seconds: number, now: ToSay | undefined): void;
   /** Says a warning at once. If it cuts off the heist's line, that is said again after it, briefly. */
   warn(line: string): void;
-  /** One of the crew says something of their own, in their own voice. Whether they can: not every one of them has a voice. */
+  /** One of the crew says something of their own, in their own voice. Whether they can be heard, though they may hold their tongue: over a scene's own line, or on the heels of the last. */
   own(who: CrewName, moment: Moment): boolean;
   /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With none, or an empty one, stops, and the heist's go on. */
   tell(line: string | undefined, hold?: (seconds: number) => void): void;
@@ -50,6 +52,8 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
   /** How often each moment has had a word of the crew's, and when the last was. */
   const said = new Map<Moment, number>();
   let lastOwn = -Infinity;
+  /** The word being said is one of theirs, and the way waits for its end, unless it is wrong. */
+  let isOwn = false;
   voice.onSpeaking = under;
   let shown: string | undefined;
   /** Words switched off are shown all the same whenever the line cannot be heard: the way is never lost with them. */
@@ -77,19 +81,26 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (!telling.voice || isTelling) return;
       // A line's turn waits for the voice: it is not used up in silence.
       if (!voice.canBeHeard) return;
+      if (!voice.isSpeaking && now() - lastOwn > OWN_BEGINS) isOwn = false;
+      if (isOwn && !toSay?.isWrong) return;
       const next = turns.advance(seconds, toSay, voice.isSpeaking);
-      if (next) voice.say(next.words, next.when);
+      if (next) {
+        isOwn = false;
+        voice.say(next.words, next.when);
+      }
     },
     warn(line) {
       if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
+      isOwn = false;
       const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
       voice.say(rest ? `${line} ${rest}` : line, 'now');
     },
     own(who, moment) {
       const line = ownLine(who, moment, said.get(moment));
-      if (!line || !telling.voice || !voice.canBeHeard || !voice.has(line)) return false;
-      // Over a scene's own line, or on the heels of the last, nothing: it is only a word in passing.
-      if (isTelling || now() - lastOwn < OWN_APART) return true;
+      if (!telling.voice || !voice.canBeHeard || !voice.has(line)) return false;
+      // Only a word in passing.
+      if ((isTelling && voice.isSpeaking) || now() - lastOwn < OWN_APART) return true;
+      isOwn = true;
       said.set(moment, (said.get(moment) ?? 0) + 1);
       lastOwn = now();
       voice.say(line, 'now', { isStory: true });

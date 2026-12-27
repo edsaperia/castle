@@ -15,16 +15,16 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. Quickly, now."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
 - **Sums are for the eye** (`aloud`): the offer is *"Leave now, or go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
-- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. When a guard has one of the crew (`heist-capture`) he says *"Oh no."*
+- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
 
 ## The crew's own voices
 
-`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice, for when they have the thing, when something goes over with a crash, when a guard has them and when he has them no more. They are at least 6 seconds apart, take turns, and give way to any line of a scene. A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mouse."*) is theirs to say, and never Fox's.
+`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice (Ed, 2026-12-27: "Mouse voice is good", "Bat d and dog d voices"). They speak as they sit down at the table, one of them each time; as each is first played in a heist; when they have the thing; when something goes over with a crash; when a guard has them, and when he has them no more; and home again, once Fox has said how it went. Lines that come often have two or three ways, in turn. They are at least 6 seconds apart and give way to a scene's line; the way waits for their end, but for a wrong turn.
 
-Mouse (Ed, 2026-12-27: "Mouse voice is good") and Fox have theirs. Bat's and Dog's wait for Ed's choice; until then their own lines are shown and not said, and when they are caught Fox groans.
+A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mouse."*) is theirs to say, and never Fox's.
 
 ## How a line is made
 
