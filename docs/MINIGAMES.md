@@ -88,7 +88,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 | Owlscar | 5 | 20 | | |
 | Foxhall | 7 | 20 | | |
 
-Without a tower they opened with a climb of 2 to 3 m over the battlements. A plan takes as long to make as before: about 0.1 s, and 1 s for Houndsmoor.
+Without a tower they opened with a climb of 2 to 3 m over the battlements. Putting a tower on a plan takes 2 ms, but a castle with no place for one costs the time of the next seed's: at the middle of 20 seeds Goosemere takes 0.23 s to plan and not 0.13 s, and at worst 0.95 s and not 0.44 s. The others take up to a third longer.
 
 **How many castles have one:** 38 of the seeds 1 to 40, with a walk of 48 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
