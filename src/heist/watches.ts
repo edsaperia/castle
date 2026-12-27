@@ -12,6 +12,7 @@ import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
 import { placeGames, placeRough, type RoughAsked } from './games';
+import { withDogsWork } from './dogsPlace';
 import { called, type NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
@@ -37,7 +38,7 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
-  const settled = yield* placeWatches(yield* placeGames(plan, dressed, level, names), dressed, level, names, graph);
+  const settled = yield* placeWatches(yield* placeGames(withDogsWork(plan, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
   return yield* placeRough(settled, plan, dressed, level, names, { ...rough, graph });
 }
 

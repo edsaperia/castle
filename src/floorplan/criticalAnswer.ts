@@ -154,6 +154,12 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       if (jail) found.set(stop.id, jail);
       continue;
     }
+    // Where two of them stop in one place, the second is where the first is.
+    const shared = asked.places?.flatMap(({ by }) => (by.some((use) => 'at' in use && use.at === stop.id) ? by : [])).map((use) => ('at' in use ? found.get(use.at) : undefined)).find((one) => one);
+    if (shared) {
+      found.set(stop.id, shared);
+      continue;
+    }
     const [before, after] = neighboursOf(stop);
     const from = before ?? after ?? gateHall;
     if (stop.purpose === 'court' || stop.purpose === 'cloister') {
@@ -266,11 +272,13 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const routes = place.by.map((use) => ('at' in use ? undefined : ways.find(({ asked: { from, to } }) => from === use.from && to === use.to)));
     const at = place.by.map((use) => ('at' in use ? found.get(use.at)?.id : undefined));
     if (place.by.some((use, i) => ('at' in use ? !at[i] : !routes[i]?.given))) return not('A stop or a way of somebody who was to come there was not given.');
-    const rooms = plan.rooms.filter(({ id }) => place.by.every((use, i) => ('at' in use ? at[i] === id : (routes[i] as { rooms: string[] }).rooms.includes(id))) && (place.is !== 'crossing' || !NOT_STOPS.has(plan.rooms.find((room) => room.id === id)!.kind)));
+    const rooms = plan.rooms.filter(({ id }) => place.by.every((use, i) => ('at' in use ? at[i] === id : (routes[i] as { rooms: string[] }).rooms.includes(id))) && (place.is === 'cloister' || !NOT_STOPS.has(plan.rooms.find((room) => room.id === id)!.kind)));
     if (!rooms.length) return not('Their ways do not meet.');
     const answers = rooms.map((room) => ({ room, offers: offersOf(plan, room, octagons) }));
     const [wide, long] = [...(place.least?.squares ?? [0, 0])].sort((x, y) => x - y);
-    const fit = answers.find(({ offers: { squares, high, overlookedFrom } }) => squares[0] >= wide && squares[1] >= long && high >= (place.least?.high ?? 1) && (!place.least?.isOverlooked || overlookedFrom.length > 0));
+    // A grand feature may have octagons among its cells, such as a tower's turrets: they are its floor too.
+    const isWide = ([least, most]: readonly number[]) => least >= wide && most >= long;
+    const fit = answers.find(({ room, offers: { squares, high, overlookedFrom } }) => (isWide(squares) || (place.is !== 'crossing' && isWide(offersOf(plan, room, new Set()).squares))) && high >= (place.least?.high ?? 1) && (!place.least?.isOverlooked || overlookedFrom.length > 0));
     if (!fit) return not('The room where they meet is smaller than was asked for.');
     const { room, offers } = fit;
     const doorTo = (other: string | undefined): WayOn | null => {
@@ -302,7 +310,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
 }
 
 /** What a room has to offer, measured from the plan. */
-export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, cells, openToSky }: Room, octagons: ReadonlySet<string> = octagonsOf(plan)): PlaceGiven['offers'] {
+export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, rises = 0, cells, openToSky }: Room, octagons: ReadonlySet<string> = octagonsOf(plan)): PlaceGiven['offers'] {
   // A tilted square is a cell that is no octagon and has none beside it.
   const isSquare = (cell: string) => !octagons.has(cell) && besides(cell).every((one) => !octagons.has(one));
   const at = (cell: string) => { const [u, v] = cornerOf(cell); return [(u + v) / 2, (u - v) / 2] as const; };
@@ -322,7 +330,7 @@ export function offersOf(plan: FloorPlan, { id, floor, floorsHigh, cells, openTo
   }
   const overlookedFrom = [...new Set(plan.walkways.filter(({ over, floor: on }) => over === id && on > floor).flatMap(({ doors }) => doors.flatMap(({ floor: on, between: [inner] }) =>
     plan.rooms.filter((room) => room.id !== id && on >= room.floor && on < room.floor + room.floorsHigh && room.cells.includes(inner)).map((room) => room.id))))];
-  return { cells: cells.length, squares, high: floorsHigh, isOpenToSky: openToSky, isOverWater: cells.some((cell) => plan.channel?.cells.includes(cell)), overlookedFrom };
+  return { cells: cells.length, squares, high: floorsHigh + rises, isOpenToSky: openToSky, isOverWater: cells.some((cell) => plan.channel?.cells.includes(cell)), overlookedFrom };
 }
 
 /** Rooms that join the paths of two of the crew: a destination room with a way in from each, or a room on a link. */
