@@ -34,7 +34,7 @@ export interface Tavern {
   spot(thing: Thing): { x: number; y: number };
   /** One of them is spoken to: they look up, and the others turn to them. */
   address(who: Sitter | undefined): void;
-  /** They are back: with so many things to put on the plan, or with nothing, by a candle that burns low. */
+  /** They are back: with so many things to put on the plan, or with nothing, by a candle that burns low. The table stands to the left, for what is written on the right. */
   back(loot: readonly ThingKind[]): void;
   /** They sit down to plan, the table clear. */
   sitDown(): void;
@@ -56,6 +56,8 @@ export interface Tavern {
 const [ACROSS, UP] = [3.25, 2.12];
 /** How bright the candle is when they come back with nothing. */
 const LOW = 0.5;
+/** How far to the left the picture stands then, as a share of its width, where it is wider than it is tall. */
+const ASIDE = 0.15;
 /** From the camera to what it looks at, in metres. */
 const FAR = new THREE.Vector3(...CAMERA).distanceTo(new THREE.Vector3(...LOOK_AT));
 /** The slow move in as the scene opens: from how much further off, and how many seconds. */
@@ -76,6 +78,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
   let [time, lit, size] = [0, 1, ''];
   let isLit = true;
   let isLow = false;
+  let isAside = false;
   let view: View = 'all';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const [eye, target] = [new THREE.Vector3(...CAMERA), new THREE.Vector3(...LOOK_AT)];
@@ -90,7 +93,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     if (at === 'over the plan') return { eye: new THREE.Vector3(PLAN.at[0], TABLE.top + DIVE.over, PLAN.at[1]), target: new THREE.Vector3(PLAN.at[0], TABLE.top, PLAN.at[1]), close: 1 };
     const on = at === 'plan' ? new THREE.Vector3(PLAN.at[0], TABLE.top + 0.1, PLAN.at[1]) : crew.headOf(at).add(new THREE.Vector3(0, -0.12, 0));
     // Nearer, but never far from where the pictures were made, or they would tear.
-    return { eye: home.lerp(on, 0.13), target: on, close: at === 'plan' ? 0.55 : 0.5 };
+    return { eye: home.lerp(on, 0.13), target: on, close: at === 'plan' ? 0.7 : 0.5 };
   }
 
   /** The way down to the plan, since when and from where. */
@@ -157,12 +160,12 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
     },
     address: (who) => crew.address(who, time),
     back(loot) {
-      isLow = !loot.length;
+      [isLow, isAside] = [!loot.length, true];
       crew.feel(isLow ? 'sorry' : 'glad');
       crew.showLoot(loot);
     },
     sitDown() {
-      isLow = false;
+      [isLow, isAside] = [false, false];
       crew.feel('planning');
       crew.showLoot([]);
     },
@@ -180,6 +183,9 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1): Promise
       camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
       const over = THREE.MathUtils.radToDeg(2 * Math.atan(DIVE.tall / 2 / DIVE.over));
       camera.fov = THREE.MathUtils.lerp(fieldFor(close), over, down);
+      const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
+      if (isAside && wide > high) camera.setViewOffset(wide, high, wide * ASIDE, 0, wide, high);
+      else camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
 
