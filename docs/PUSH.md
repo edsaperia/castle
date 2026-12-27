@@ -152,7 +152,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
   seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
   seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
-  Dog's work. So far only by address: `?castle=goosemere&seed=12`, `goosemere&seed=3`, `peacock-bridge&seed=16`.
+  Dog's work. So far only by address: `?castle=goosemere&seed=12`, `goosemere&seed=3`, `bearbridge&seed=16`.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay

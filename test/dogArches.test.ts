@@ -23,7 +23,7 @@ describe('the castles found for Dog’s work', () => {
     const table = [{ castle: 'goosemere', seed: 12, doorways: [{ floor: 1, between: ['a', 'b'] as const }] }];
     expect(dogArchesFor({ house: 'honk' }, 12, table)).toEqual(table[0].doorways);
     expect(dogArchesFor({ house: 'honk' }, 13, table)).toEqual([]);
-    expect(dogArchesFor({ house: 'preen' }, 12, table)).toEqual([]);
+    expect(dogArchesFor({ house: 'scratch' }, 12, table)).toEqual([]);
     expect(dogArchesFor({}, 12, table)).toEqual([]);
   });
 

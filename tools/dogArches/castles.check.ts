@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { DOG_ARCHES } from '../../src/heist/dogArchesTable';
 import { dogArchesOf } from './find';
+import { castleNamed } from '../../src/campaign/castles';
 
 it('finds where Dog works', () => {
   const [castle, first, last] = [process.env.DOG_CASTLE ?? 'goosemere', Number(process.env.DOG_FIRST ?? 1), Number(process.env.DOG_LAST ?? 20)];
@@ -13,7 +14,8 @@ it('finds where Dog works', () => {
     console.log(`${castle} ${seed}: ${one ? `for ${one.work.forWho}, ${one.work.moves} moves, ${one.doorways.length} arches, ${one.work.longer.toFixed(0)} longer round` : 'none'}`);
     if (one) found.push({ castle: one.castle, seed: one.seed, doorways: one.doorways });
   }
-  const kept = [...DOG_ARCHES.filter((one) => one.castle !== castle || one.seed < first || one.seed > last), ...found].sort((a, b) => a.castle.localeCompare(b.castle) || a.seed - b.seed);
+  // A castle that has been renamed or taken away is dropped; it is found again under its own name.
+  const kept = [...DOG_ARCHES.filter((one) => castleNamed(one.castle)?.id === one.castle && (one.castle !== castle || one.seed < first || one.seed > last)), ...found].sort((a, b) => a.castle.localeCompare(b.castle) || a.seed - b.seed);
   writeFileSync('src/heist/dogArchesTable.ts', `// Made by \`npm run dog-arches\` (tools/dogArches/): for each castle and seed in it, the doorways that become arcades so that
 // Dog's work lays there (src/heist/dogArches.ts). Don't edit it by hand; make it again after a change to the generator,
 // when test/dogArches.test.ts says it is stale.
