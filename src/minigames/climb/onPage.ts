@@ -202,8 +202,11 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       return run.aim && climb.holds[run.aim.hold].kind === 'beam' ? 'Hook' : 'Leap';
     },
     get meter() { return run.grip; },
+    meterName: 'Grip',
     get seconds() { return run.time; },
     par: run.par,
+    another: 'Another wall',
+    counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run.isHelped); },
     get ends() { return run.doing.kind === 'done' || run.doing.kind === 'goes over' ? run.doing.top.arrival : climb.top.arrival; },
