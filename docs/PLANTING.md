@@ -19,7 +19,7 @@ Sizes in grid units, 2 m each.
 
 | Piece | Across | High | Kinds |
 |---|---|---|---|
-| Topiary | 0.3 to 1.2 | twice that | cone, ball, spiral, tiers, and now and then a peacock |
+| Topiary | 0.3 to 1.2 | twice that | cone, ball, spiral, tiers, and now and then a bear |
 | Rose bush | 0.25 to 0.8 | the same | pink, white |
 | Rose arbour | 0.8 to 1.6 | 1.35 times that | one walks through it |
 | Flower bed | up to 4 by 4 | flowers up to 0.5 | edged with low box or with stone |

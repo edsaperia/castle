@@ -12,7 +12,7 @@ Ed's words: "guards that patrol the castle and can spot you / chase / catch / lo
 
 A castle can be somebody's (Ed, 2026-12-27: "How about each castle has a different animal, and that's also the livery?"). Its house's animal then walks its rounds in the full dress of the Pope's Swiss Guard, in the house's two colours, and the house's arms are on the flags, banners, shields and portraits, and on its glass where that is of the *House arms* pattern (the *Shields* pattern is the same glass in every castle). **One plain colour for the crew, two stripes for a guard**: that is how a mouse on guard is never taken for Mouse.
 
-**Whose castle it is** is `house` in the castle recipe, or `?house=crumb` in the address: `crumb` (mice), `dangle` (bats), `drool` (hounds), `honk` (geese), `preen` (peacocks), `hoot` (owls), `swank` (foxes), `nod` (cats), `fleece` (sheep), or `none`, which is what it is if nothing is said: arms rolled from the seed and the plain guards, as before. All nine have their arms, and **the campaign's seven have their guards**; Nod's and Fleece's castles, for free play, have the plain ones until theirs are made. The plan of a castle is the same whoever's it is.
+**Whose castle it is** is `house` in the castle recipe, or `?house=crumb` in the address: `crumb` (mice), `dangle` (bats), `drool` (hounds), `honk` (geese), `scratch` (bears), `hoot` (owls), `swank` (foxes), `nod` (cats), `fleece` (sheep), or `none`, which is what it is if nothing is said: arms rolled from the seed and the plain guards, as before. All nine have their arms, and **the campaign's seven have their guards**; Nod's and Fleece's castles, for free play, have the plain ones until theirs are made. The plan of a castle is the same whoever's it is.
 
 `src/houses.ts` keeps whose the castle of a seed is. Everything with arms on it asks `housesOf(seed)` (`src/materials/flags.ts`), and every order to another thread takes the names along. The colours and beasts are in `src/materials/houseArms.ts`, which `art/guards/livery.py` writes from the guards' own.
 
@@ -39,9 +39,9 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `alarm` | 0.6 | A jump, and the halberd levelled. |
 | `hold up`, then `holding` | 0.45 | Somebody held out by the scruff at arm's length; the halberd stands by itself. |
 | `lead` | round | Walking with them so, the halberd on his back. |
-| `fall`, then `asleep` | 1.3 | Round and round, and down: Crumb and Dangle on their backs with their helmets beyond them, Drool on his nose like a tree. Honk sits, his neck in a knot; Preen faints, his train over him; Hoot sits, and his head runs down; Swank sits in his ruff. |
+| `fall`, then `asleep` | 1.3 | Round and round, and down: Crumb and Dangle on their backs with their helmets beyond them, Drool on his nose like a tree. Honk sits, his neck in a knot; Scratch goes down like a rug, everything out to the sides; Hoot sits, and his head runs down; Swank sits in his ruff. |
 | `get up` | 1.2 | And everything picked up again. |
-| `habit begins`, then `habit` | 0.3 to 0.9 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. Honk stretches out his neck and honks; Preen's tail goes up, 2 m across, and nobody sees past him; Hoot's head goes right round, to his left, in 7 s, stopping before and after; Swank struts, his nose too high to see what is under it. |
+| `habit begins`, then `habit` | 0.3 to 0.9 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. Honk stretches out his neck and honks; Scratch goes up and down with his back against whatever is behind him, his eyes shut, and hums; Hoot's head goes right round, to his left, in 7 s, stopping before and after; Swank struts, his nose too high to see what is under it. |
 | `habit ends` | the same | Back to his post. |
 | `asleep hanging` (Dangle) | round | Knocked out where he hangs: he holds on by one foot. |
 
@@ -50,6 +50,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 - **`head`** in the body turns his head from the way he faces, and **`isBareheaded`** leaves his helmet off, as a gaoler's. **`hasKeys`** hangs a ring of keys on his belt, and **`isByCandle`** lights him as his lantern would.
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
 - **Where his fist is**, and how high his helmet: `src/guards/storybook/holds.ts`, for whoever he has by the scruff and whoever bonks him ([CREW.md](CREW.md), *Movements for the scenes*).
+- **What Scratch scratches on** is upright, 0.34 m behind his place, and he has his back to it: a wall, a pillar or a door-post (`RUBS` in `art/guards/acts.py`). `habit begins` takes him back to it, and `habit ends` home again.
 - **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 
